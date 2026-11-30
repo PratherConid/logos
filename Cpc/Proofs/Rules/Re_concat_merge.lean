@@ -313,9 +313,8 @@ private theorem type_and_facts
         Term.Boolean true := by
     have hReduce : joined xs s t ys =
         __eo_list_concat_rec xs (rightTail s t ys) := by
-      simp [joined, __eo_list_concat, hXsList, hRightTailList,
-        __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not]
+      exact RuleProofs.list_concat_reduce (Term.UOp UserOp.re_concat)
+        xs (rightTail s t ys) hXsList hRightTailList
     rw [hReduce]
     exact eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.re_concat) xs (rightTail s t ys)

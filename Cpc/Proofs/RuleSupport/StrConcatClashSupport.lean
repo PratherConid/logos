@@ -585,19 +585,15 @@ theorem concat_clash_rev_list_concat_facts (a z : Term)
   change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠
+        (Term.Boolean true)
+        (__eo_requires
+          (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.str_concat) a)
+            (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z))
+          (Term.Boolean true) (__eo_list_concat_rec a z))) ≠
     Term.Stuck at h
-  have hA := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInner := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hZ := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInner
+  have hA := eo_requires_eq_of_ne_stuck _ _ _ h
+  have hInner := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
+  have hZ := eo_requires_eq_of_ne_stuck _ _ _ hInner
   exact ⟨hA, hZ⟩
 
 theorem concat_clash_rev_list_concat_eq_rec (a z : Term)
@@ -607,20 +603,18 @@ theorem concat_clash_rev_list_concat_eq_rec (a z : Term)
   change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠
+        (Term.Boolean true)
+        (__eo_requires
+          (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.str_concat) a)
+            (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z))
+          (Term.Boolean true) (__eo_list_concat_rec a z))) ≠
     Term.Stuck at h
-  have hOuter := eo_requires_eq_result_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInner := eo_requires_eq_result_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInnerNe
-  exact hOuter.trans hInner
+  have hOuter := eo_requires_eq_result_of_ne_stuck _ _ _ h
+  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
+  have hInner := eo_requires_eq_result_of_ne_stuck _ _ _ hInnerNe
+  have hInner2Ne := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hInnerNe
+  have hInner2 := eo_requires_eq_result_of_ne_stuck _ _ _ hInner2Ne
+  exact hOuter.trans (hInner.trans hInner2)
 
 theorem concat_clash_rev_smt_typeof_list_of_non_none (a : Term)
     (hList :

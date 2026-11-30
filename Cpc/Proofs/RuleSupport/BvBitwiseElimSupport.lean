@@ -554,6 +554,7 @@ theorem bvor_generated_nil_marker
           (Term.Numeral (native_nat_to_int w)))) = Term.Boolean true := by
   rw [bvor_generated_nil_eq_zero w hNe]
   simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z, __eo_is_eq,
+    __eo_and, __eo_is_bin, __eo_is_bin_internal,
     native_and, native_not, SmtEval.native_not, native_teq]
 
 theorem bvxor_generated_nil_marker
@@ -566,6 +567,7 @@ theorem bvxor_generated_nil_marker
           (Term.Numeral (native_nat_to_int w)))) = Term.Boolean true := by
   rw [bvxor_generated_nil_eq_zero w hNe]
   simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z, __eo_is_eq,
+    __eo_and, __eo_is_bin, __eo_is_bin_internal,
     native_and, native_not, SmtEval.native_not, native_teq]
 
 private theorem smt_typeof_nil

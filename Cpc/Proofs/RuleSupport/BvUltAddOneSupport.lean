@@ -100,27 +100,36 @@ def program (x ys zs c w P1 P2 : Term) : Term :=
 private theorem listConcatPartsOfNeStuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨hA, support_eo_requires_cond_eq_of_non_stuck hTail⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
+/-- A concatenation that is not stuck is of two lists ending in the same
+nil. -/
+private theorem listConcatNilEqOfNeStuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_get_nil_rec f b = __eo_get_nil_rec f a := by
+  simp only [__eo_list_concat] at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
+  have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
+  exact support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ h3)
+
+private theorem eoEqSelfTrue (N : Term) (hN : N ≠ Term.Stuck) :
+    __eo_eq N N = Term.Boolean true := by
+  cases N <;> simp [__eo_eq, native_teq] at hN ⊢
+
+/-- Two lists ending in the same nil concatenate. -/
 private theorem listConcatReduce (f a b : Term) :
     __eo_is_list f a = Term.Boolean true ->
     __eo_is_list f b = Term.Boolean true ->
+    __eo_get_nil_rec f a = __eo_get_nil_rec f b ->
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  intro hA hB
-  simp [__eo_list_concat, hA, hB, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
+  intro hA hB hNil
+  have hEq := eoEqSelfTrue (__eo_get_nil_rec f b)
+    (eo_get_nil_rec_ne_stuck_of_is_list_true f b hB)
+  simp only [__eo_list_concat]
+  rw [hA, hB, hNil, hEq]
+  simp [__eo_requires, native_ite, native_teq, native_not,
+    SmtEval.native_not]
 
 private theorem premiseShape (x ys zs c w P1 P2 : Term) :
     x ≠ Term.Stuck -> ys ≠ Term.Stuck -> zs ≠ Term.Stuck ->
@@ -214,8 +223,17 @@ private theorem guardedListsAndReductions
   have hParts := listConcatPartsOfNeStuck op ys (add c zs)
     (by simpa [guardedIncList] using hIncNe)
   have hZsList := eo_is_list_tail_true_of_cons_self op c zs hParts.2
+  have hIncListNe :
+      __eo_list_concat op ys (add c zs) ≠ Term.Stuck := by
+    simpa [guardedIncList] using hIncNe
+  have hIncNil := listConcatNilEqOfNeStuck op ys (add c zs) hIncListNe
+  have hConsNil :
+      __eo_get_nil_rec op (add c zs) = __eo_get_nil_rec op zs :=
+    eo_get_nil_rec_cons_self_eq_of_tail_list op c zs (by decide) hZsList
   have hIncEq := listConcatReduce op ys (add c zs) hParts.1 hParts.2
+    hIncNil.symm
   have hBaseEq := listConcatReduce op ys zs hParts.1 hZsList
+    (hIncNil.symm.trans hConsNil)
   exact ⟨hParts.1, hZsList,
     by simpa [guardedIncList, incList] using hIncEq,
     by simpa [guardedBaseList, baseList] using hBaseEq⟩

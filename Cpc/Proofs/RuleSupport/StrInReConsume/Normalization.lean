@@ -735,6 +735,22 @@ theorem StrInReConsumeInternal.consume_parts_reprod_concat_rec_local :
       rw [hStep]
       exact Or.inl hZ
 
+theorem StrInReConsumeInternal.consume_list_concat_stuck_right_local
+    (f a : Term) :
+    __eo_list_concat f a Term.Stuck = Term.Stuck := by
+  apply Classical.byContradiction
+  intro hNe
+  have hList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe).2
+  cases f <;> simp [__eo_is_list] at hList
+
+theorem StrInReConsumeInternal.consume_list_concat_stuck_left_local
+    (f z : Term) :
+    __eo_list_concat f Term.Stuck z = Term.Stuck := by
+  apply Classical.byContradiction
+  intro hNe
+  have hList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe).1
+  cases f <;> simp [__eo_is_list] at hList
+
 theorem StrInReConsumeInternal.consume_parts_reprod_list_concat_local
     (a z : Term)
     (hA : StrInReConsumeInternal.consume_parts_reprod_local a)
@@ -743,29 +759,11 @@ theorem StrInReConsumeInternal.consume_parts_reprod_list_concat_local
         (__eo_list_concat (Term.UOp UserOp.str_concat) a z) ∨
       __eo_list_concat (Term.UOp UserOp.str_concat) a z =
         Term.Stuck := by
-  have hDef : __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_requires
-        (__eo_is_list (Term.UOp UserOp.str_concat) a)
-        (Term.Boolean true)
-        (__eo_requires
-          (__eo_is_list (Term.UOp UserOp.str_concat) z)
-          (Term.Boolean true)
-          (__eo_list_concat_rec a z)) := rfl
-  rw [hDef]
-  rcases StrInReConsumeInternal.consume_eo_requires_2way_local
-      (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) with h1 | h1
-  · rw [h1]
-    rcases StrInReConsumeInternal.consume_eo_requires_2way_local
-        (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z) with h2 | h2
-    · rw [h2]
-      exact StrInReConsumeInternal.consume_parts_reprod_concat_rec_local a z hA hZ
-    · rw [h2]
-      exact Or.inr rfl
-  · rw [h1]
-    exact Or.inr rfl
+  by_cases hStuck :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z = Term.Stuck
+  · exact Or.inr hStuck
+  · rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hStuck]
+    exact StrInReConsumeInternal.consume_parts_reprod_concat_rec_local a z hA hZ
 
 /-- FACTS-0: `__str_flatten` outputs are reproducing chunk lists. -/
 theorem StrInReConsumeInternal.consume_parts_reprod_str_flatten_local :
@@ -782,55 +780,10 @@ theorem StrInReConsumeInternal.consume_parts_reprod_str_flatten_local :
         · exact StrInReConsumeInternal.consume_parts_reprod_list_concat_local _ _ h1 h2
         · right
           rw [h2]
-          have hDef : __eo_list_concat (Term.UOp UserOp.str_concat)
-              (__str_flatten
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.str_concat) a) a2))
-              Term.Stuck =
-            __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp.str_concat) a) a2)))
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.str_concat) Term.Stuck)
-                (Term.Boolean true)
-                (__eo_list_concat_rec
-                  (__str_flatten
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.str_concat) a) a2))
-                  Term.Stuck)) := rfl
-          rw [hDef]
-          have hInner :
-              __eo_requires
-                  (__eo_is_list (Term.UOp UserOp.str_concat)
-                    Term.Stuck)
-                  (Term.Boolean true)
-                  (__eo_list_concat_rec
-                    (__str_flatten
-                      (Term.Apply
-                        (Term.Apply (Term.UOp UserOp.str_concat) a)
-                        a2))
-                    Term.Stuck) =
-                Term.Stuck := rfl
-          rw [hInner]
-          exact StrInReConsumeInternal.consume_eo_requires_stuck_third_local _ _
+          exact StrInReConsumeInternal.consume_list_concat_stuck_right_local _ _
       · right
         rw [h1]
-        have hDef : __eo_list_concat (Term.UOp UserOp.str_concat)
-            Term.Stuck (__str_flatten b) =
-          __eo_requires
-            (__eo_is_list (Term.UOp UserOp.str_concat) Term.Stuck)
-            (Term.Boolean true)
-            (__eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten b))
-              (Term.Boolean true)
-              (__eo_list_concat_rec Term.Stuck (__str_flatten b))) :=
-          rfl
-        rw [hDef]
-        rfl
+        exact StrInReConsumeInternal.consume_list_concat_stuck_left_local _ _
   | case3 t tail hNC ih =>
       rcases StrInReConsumeInternal.consume_is_str_shape_local t with hStr | hStr
       · rcases StrInReConsumeInternal.consume_is_str_true_string_local t hStr with ⟨w, rfl⟩
@@ -843,28 +796,7 @@ theorem StrInReConsumeInternal.consume_parts_reprod_str_flatten_local :
             (StrInReConsumeInternal.consume_parts_reprod_substrWord_local w w.length 0) hT
         · right
           rw [hT]
-          have hDef : __eo_list_concat (Term.UOp UserOp.str_concat)
-              (substrWord w 0 w.length) Term.Stuck =
-            __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (substrWord w 0 w.length))
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.str_concat) Term.Stuck)
-                (Term.Boolean true)
-                (__eo_list_concat_rec (substrWord w 0 w.length)
-                  Term.Stuck)) := rfl
-          rw [hDef]
-          have hInner :
-              __eo_requires
-                  (__eo_is_list (Term.UOp UserOp.str_concat)
-                    Term.Stuck)
-                  (Term.Boolean true)
-                  (__eo_list_concat_rec (substrWord w 0 w.length)
-                    Term.Stuck) =
-                Term.Stuck := rfl
-          rw [hInner]
-          exact StrInReConsumeInternal.consume_eo_requires_stuck_third_local _ _
+          exact StrInReConsumeInternal.consume_list_concat_stuck_right_local _ _
       · rw [__str_flatten.eq_3 t tail hNC, hStr, eo_ite_false]
         rcases ih with hT | hT
         · have hTNe := StrInReConsumeInternal.consume_parts_reprod_ne_stuck_local hT
@@ -1023,22 +955,7 @@ theorem StrInReConsumeInternal.consume_re_list_concat_stuck_left_local (z : Term
 theorem StrInReConsumeInternal.consume_re_list_concat_stuck_right_local (a : Term) :
     __eo_list_concat (Term.UOp UserOp.re_concat) a Term.Stuck =
       Term.Stuck := by
-  have hDef : __eo_list_concat (Term.UOp UserOp.re_concat) a
-      Term.Stuck =
-    __eo_requires
-      (__eo_is_list (Term.UOp UserOp.re_concat) a)
-      (Term.Boolean true)
-      (__eo_requires
-        (__eo_is_list (Term.UOp UserOp.re_concat) Term.Stuck)
-        (Term.Boolean true)
-        (__eo_list_concat_rec a Term.Stuck)) := rfl
-  have hInner :
-      __eo_requires
-          (__eo_is_list (Term.UOp UserOp.re_concat) Term.Stuck)
-          (Term.Boolean true)
-          (__eo_list_concat_rec a Term.Stuck) = Term.Stuck := rfl
-  rw [hDef, hInner]
-  exact StrInReConsumeInternal.consume_eo_requires_stuck_third_local _ _
+  exact StrInReConsumeInternal.consume_list_concat_stuck_right_local _ a
 
 theorem StrInReConsumeInternal.consume_rev_flat_chain_concat_rec_local :
     ∀ a z : Term,
@@ -1116,29 +1033,11 @@ theorem StrInReConsumeInternal.consume_rev_flat_chain_list_concat_local
         (__eo_list_concat (Term.UOp UserOp.re_concat) a z) ∨
       __eo_list_concat (Term.UOp UserOp.re_concat) a z =
         Term.Stuck := by
-  have hDef : __eo_list_concat (Term.UOp UserOp.re_concat) a z =
-      __eo_requires
-        (__eo_is_list (Term.UOp UserOp.re_concat) a)
-        (Term.Boolean true)
-        (__eo_requires
-          (__eo_is_list (Term.UOp UserOp.re_concat) z)
-          (Term.Boolean true)
-          (__eo_list_concat_rec a z)) := rfl
-  rw [hDef]
-  rcases StrInReConsumeInternal.consume_eo_requires_2way_local
-      (__eo_is_list (Term.UOp UserOp.re_concat) a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) with h1 | h1
-  · rw [h1]
-    rcases StrInReConsumeInternal.consume_eo_requires_2way_local
-        (__eo_is_list (Term.UOp UserOp.re_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z) with h2 | h2
-    · rw [h2]
-      exact StrInReConsumeInternal.consume_rev_flat_chain_concat_rec_local a z hA hZ
-    · rw [h2]
-      exact Or.inr rfl
-  · rw [h1]
-    exact Or.inr rfl
+  by_cases hStuck :
+      __eo_list_concat (Term.UOp UserOp.re_concat) a z = Term.Stuck
+  · exact Or.inr hStuck
+  · rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hStuck]
+    exact StrInReConsumeInternal.consume_rev_flat_chain_concat_rec_local a z hA hZ
 
 /--
 FACTS-1: `__re_flatten` outputs satisfy the rev-flat invariant — the

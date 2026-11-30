@@ -36,51 +36,14 @@ private theorem term_ne_stuck_of_eo_is_list_true (f x : Term)
 private theorem eo_list_concat_str_concat_lists_of_ne_stuck (a z : Term)
     (h : __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ∧
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true := by
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠
-    Term.Stuck at h
-  have hA := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hZ := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInnerNe
-  exact ⟨hA, hZ⟩
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck (Term.UOp UserOp.str_concat) a z h
 
 private theorem eo_list_concat_str_concat_eq_rec_of_ne_stuck (a z : Term)
     (h : __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_list_concat_rec a z := by
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠
-    Term.Stuck at h
-  have hOuter := eo_requires_eq_result_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInner := eo_requires_eq_result_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInnerNe
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) =
-    __eo_list_concat_rec a z
-  rw [hOuter, hInner]
+      __eo_list_concat_rec a z :=
+  eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.str_concat) a z h
 
 private theorem str_value_len_numeral_of_ne_stuck (x : Term)
     (h : __str_value_len x ≠ Term.Stuck) :

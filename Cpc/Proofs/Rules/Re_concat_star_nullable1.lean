@@ -171,19 +171,11 @@ by
                     Term.Apply (Term.Apply (Term.UOp UserOp.eq) (lhs1 a1 a2 a3)) (rhs1 a1 a3) :=
                 RuleProofs.mk_apply_eq_apply_eq_of_ne_stuck hLhsNe hRhsNe
               -- The list-concatenation `lhs1` is structurally well formed.
-              have hReqOuter :
-                  __eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) a1) (Term.Boolean true)
-                    (__eo_requires
-                      (__eo_is_list (Term.UOp UserOp.re_concat)
-                        (RuleProofs.tReConcat RuleProofs.tSigma (RuleProofs.tReConcat a2 a3)))
-                      (Term.Boolean true)
-                      (__eo_list_concat_rec a1
-                        (RuleProofs.tReConcat RuleProofs.tSigma (RuleProofs.tReConcat a2 a3)))) ≠
-                    Term.Stuck := hLhsNe
-              have hXsList := RuleProofs.eo_requires_arg_eq_of_ne_stuck hReqOuter
-              have hReqInner := RuleProofs.eo_requires_eq_result_of_ne_stuck _ _ _ hReqOuter
-              rw [hReqInner] at hReqOuter
-              have hBList := RuleProofs.eo_requires_arg_eq_of_ne_stuck hReqOuter
+              have hLists :=
+                eo_list_concat_lists_of_ne_stuck (Term.UOp UserOp.re_concat) a1
+                  (RuleProofs.tReConcat RuleProofs.tSigma (RuleProofs.tReConcat a2 a3)) hLhsNe
+              have hXsList := hLists.1
+              have hBList := hLists.2
               have hAB :=
                 eo_is_list_tail_true_of_cons_self (Term.UOp UserOp.re_concat) RuleProofs.tSigma
                   (RuleProofs.tReConcat a2 a3) hBList

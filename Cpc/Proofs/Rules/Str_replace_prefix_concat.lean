@@ -131,6 +131,7 @@ private theorem program_info (t ts rs r : Term)
     __eo_is_list Term.str_concat ts = Term.Boolean true ∧
     __eo_is_list Term.str_concat rs = Term.Boolean true ∧
     __eo_is_list Term.str_concat (mkConcat r rs) = Term.Boolean true ∧
+    joined ts rs ≠ Term.Stuck ∧
     __eo_prog_str_replace_prefix_concat t ts rs r = conclusion t ts rs r := by
   rw [__eo_prog_str_replace_prefix_concat.eq_5 t ts rs r ht hts hrs hr] at h ⊢
   have h1 := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
@@ -144,7 +145,7 @@ private theorem program_info (t ts rs r : Term)
   have hrsList := support_eo_requires_cond_eq_of_non_stuck hinner
   have hright := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
   have hrList := support_eo_requires_cond_eq_of_non_stuck hright
-  refine ⟨htsList, hrsList, hrList, ?_⟩
+  refine ⟨htsList, hrsList, hrList, h6, ?_⟩
   rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h,
     eo_mk_apply_eq_apply_of_ne_stuck _ _ h1,
     eo_mk_apply_eq_apply_of_ne_stuck _ _ h2,
@@ -167,9 +168,11 @@ private theorem conclusion_typed (t ts rs r : Term) (T : SmtType)
     (hr : __smtx_typeof (__eo_to_smt r) = SmtType.Seq T)
     (hrList : __eo_is_list Term.str_concat (mkConcat r rs) = Term.Boolean true)
     (htsList : __eo_is_list Term.str_concat ts = Term.Boolean true)
-    (hrsList : __eo_is_list Term.str_concat rs = Term.Boolean true) :
+    (hrsList : __eo_is_list Term.str_concat rs = Term.Boolean true)
+    (hJoinedNe : joined ts rs ≠ Term.Stuck) :
     RuleProofs.eo_has_bool_type (conclusion t ts rs r) := by
   have hjoin := StringRewriteSupport.list_concat_has_seq_type ts rs T htsList hrsList hts hrs
+    hJoinedNe
   have hsource := concat_type t (joined ts rs) T ht hjoin
   have hpat := concat_type t ts T ht hts
   have hl : __smtx_typeof (__eo_to_smt (lhs t ts rs r)) = SmtType.Seq T := by
@@ -208,14 +211,15 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     (hr : __smtx_typeof (__eo_to_smt r) = SmtType.Seq T)
     (hrList : __eo_is_list Term.str_concat (mkConcat r rs) = Term.Boolean true)
     (htsList : __eo_is_list Term.str_concat ts = Term.Boolean true)
-    (hrsList : __eo_is_list Term.str_concat rs = Term.Boolean true) :
+    (hrsList : __eo_is_list Term.str_concat rs = Term.Boolean true)
+    (hJoinedNe : joined ts rs ≠ Term.Stuck) :
     eo_interprets M (conclusion t ts rs r) true := by
   rcases eval_seq M hM t T ht with ⟨tv, hte⟩
   rcases eval_seq M hM ts T hts with ⟨tsv, htse⟩
   rcases eval_seq M hM rs T hrs with ⟨rsv, hrse⟩
   rcases eval_seq M hM r T hr with ⟨rv, hre⟩
   have hjoin := StringRewriteSupport.list_concat_eval M hM ts rs T tsv rsv
-    htsList hrsList hts hrs htse hrse
+    htsList hrsList hts hrs htse hrse hJoinedNe
   have helem : __smtx_elem_typeof_seq_value tv = __smtx_elem_typeof_seq_value rv := by
     have he (a : Term) (sa : SmtSeq) (ha : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
         (hae : __smtx_model_eval M (__eo_to_smt a) = SmtValue.Seq sa) :
@@ -241,7 +245,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     simp only [eval_replace, eval_concat, hte, htse, hjoin, hre]
     simp [__smtx_model_eval_str_concat, native_seq_concat, Smtm.native_unpack_pack_seq,
       __smtx_model_eval_str_replace, elem_typeof_pack_seq, helem, ← List.append_assoc, prefix_replace]
-  exact RuleProofs.eo_interprets_eq_of_rel M _ _ (conclusion_typed t ts rs r T ht hts hrs hr hrList htsList hrsList)
+  exact RuleProofs.eo_interprets_eq_of_rel M _ _ (conclusion_typed t ts rs r T ht hts hrs hr hrList htsList hrsList hJoinedNe)
     (by rw [heq]; exact RuleProofs.smt_value_rel_refl _)
 
 private theorem translated_ne (a : Term) (h : RuleProofs.eo_has_smt_translation a) : a ≠ Term.Stuck := by
@@ -279,7 +283,7 @@ public theorem cmd_step_str_replace_prefix_concat_properties
             | nil =>
               change __eo_typeof (__eo_prog_str_replace_prefix_concat t ts rs r) = Term.Bool at hTy
               rcases program_info t ts rs r (translated_ne t hCmd.1) (translated_ne ts hCmd.2.1)
-                (translated_ne rs hCmd.2.2.1) (translated_ne r hCmd.2.2.2.1) (term_ne_stuck_of_typeof_bool hTy) with ⟨htsList, hrsList, hrList, he⟩
+                (translated_ne rs hCmd.2.2.1) (translated_ne r hCmd.2.2.2.1) (term_ne_stuck_of_typeof_bool hTy) with ⟨htsList, hrsList, hrList, hJoinedNe, he⟩
               change StepRuleProperties M _ (__eo_prog_str_replace_prefix_concat t ts rs r)
               rw [he] at hTy ⊢
               have hl : __eo_typeof (lhs t ts rs r) ≠ Term.Stuck :=
@@ -288,12 +292,12 @@ public theorem cmd_step_str_replace_prefix_concat_properties
               rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq t ts T hpat with ⟨ht, hts⟩
               have hjoin := (StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq t (joined ts rs) T hsource).2
               unfold joined at hjoin
-              rw [StringRewriteSupport.list_concat_reduce ts rs htsList hrsList] at hjoin
+              rw [StringRewriteSupport.list_concat_reduce ts rs htsList hrsList hJoinedNe] at hjoin
               have hrs := StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq ts rs T htsList hjoin
               have htS := smtx_typeof_of_eo_seq t T hCmd.1 ht
               have htsS := smtx_typeof_of_eo_seq ts T hCmd.2.1 hts
               have hrsS := smtx_typeof_of_eo_seq rs T hCmd.2.2.1 hrs
               have hrS := smtx_typeof_of_eo_seq r T hCmd.2.2.2.1 hr
-              exact ⟨fun _ => conclusion_facts M hM t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList,
+              exact ⟨fun _ => conclusion_facts M hM t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList hJoinedNe,
                 RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                  (conclusion_typed t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList)⟩
+                  (conclusion_typed t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList hJoinedNe)⟩

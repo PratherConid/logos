@@ -188,6 +188,16 @@ private theorem type_and_facts
         ((native_unpack_seq spat).length = 1 →
           eo_interprets M (concl t pat repl pfx middle) true) := by
   let T := __eo_to_smt_type U
+  have hLeftNe : leftSource t pfx middle ≠ Term.Stuck :=
+    StringRewriteSupport.term_ne_stuck_of_eo_typeof_seq _ U hSourceEoTy
+  have hMiddleJoinedList0 :
+      __eo_is_list op (middleJoined middle t pfx) = Term.Boolean true :=
+    eo_is_list_tail_true_of_cons_self op t (middleJoined middle t pfx)
+      (eo_list_concat_lists_of_ne_stuck _ _ _ hLeftNe).2
+  have hMiddleNe : middleJoined middle t pfx ≠ Term.Stuck := by
+    intro h
+    rw [h] at hMiddleJoinedList0
+    simp [__eo_is_list] at hMiddleJoinedList0
   have hTTy : __smtx_typeof (__eo_to_smt t) = SmtType.Seq T := by
     simpa [T] using StrEqReplSupport.smtx_typeof_of_eo_seq
       t U hTTrans hTEoTy
@@ -247,14 +257,14 @@ private theorem type_and_facts
           (__eo_list_concat (Term.UOp UserOp.str_concat) middle
             (endTail t pfx))) = SmtType.Seq T
     rw [StringRewriteSupport.list_concat_reduce middle (endTail t pfx)
-      hMiddleList hEndList]
+      hMiddleList hEndList hMiddleNe]
     simpa [T] using
       StrLeqConcatNarySupport.smtx_typeof_list_concat_rec_of_eo_type
         middle (endTail t pfx) U hMiddleList hMiddleTrans
         hEndTrans hMiddleRecEoTy
   rcases StringRewriteSupport.list_concat_eval_prefix_of_translation
       M hM middle (endTail t pfx) endOut hMiddleList hEndList
-      hMiddleTrans hEndEval with
+      hMiddleTrans hEndEval hMiddleNe with
     ⟨smiddle, hMiddleEval, hMiddleUnpack⟩
   have hMiddleUnpack' : native_unpack_seq smiddle =
       StringRewriteSupport.listEvalPrefix M middle ++ native_unpack_seq st := by
@@ -264,7 +274,7 @@ private theorem type_and_facts
     eo_is_list_cons_self_true_of_tail_list op t
       (middleJoined middle t pfx) (by simp)
       (StringRewriteSupport.list_concat_is_list middle (endTail t pfx)
-        hMiddleList hEndList)
+        hMiddleList hEndList hMiddleNe)
   have hLeftTailTy :
       __smtx_typeof (__eo_to_smt (leftTail t middle pfx)) =
         SmtType.Seq T :=
@@ -282,10 +292,10 @@ private theorem type_and_facts
         SmtType.Seq T :=
     StringRewriteSupport.list_concat_has_seq_type pfx
       (leftTail t middle pfx) T hPfxList hLeftTailList
-      hPfxTy hLeftTailTy
+      hPfxTy hLeftTailTy hLeftNe
   rcases StringRewriteSupport.list_concat_eval_prefix_of_translation
       M hM pfx (leftTail t middle pfx) leftTailOut
-      hPfxList hLeftTailList hPfxTrans hLeftTailEval with
+      hPfxList hLeftTailList hPfxTrans hLeftTailEval hLeftNe with
     ⟨sleft, hLeftEval, hLeftUnpack⟩
   have hLeftUnpack' : native_unpack_seq sleft =
       (((StringRewriteSupport.listEvalPrefix M pfx ++ native_unpack_seq st) ++
@@ -716,7 +726,9 @@ by
                         Term.Apply Term.Seq U := by
                     rw [← StringRewriteSupport.list_concat_reduce a4
                       (StrReplaceOnePreProof.leftTail a1 a5 a4)
-                      hOuterLists.1 hLeftTailList]
+                      hOuterLists.1 hLeftTailList
+                      (StringRewriteSupport.term_ne_stuck_of_eo_typeof_seq
+                        _ U hSourceEoTy)]
                     exact hSourceEoTy
                   have hLeftTailEoTy :=
                     StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq
@@ -734,7 +746,9 @@ by
                         Term.Apply Term.Seq U := by
                     rw [← StringRewriteSupport.list_concat_reduce a5
                       (StrReplaceOnePreProof.endTail a1 a4)
-                      hMiddleLists.1 hEndList]
+                      hMiddleLists.1 hEndList
+                      (StringRewriteSupport.term_ne_stuck_of_eo_typeof_seq
+                        _ U hMiddleJoinedEoTy)]
                     exact hMiddleJoinedEoTy
                   have hEndEoTy :=
                     StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq

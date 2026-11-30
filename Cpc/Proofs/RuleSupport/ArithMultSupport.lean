@@ -2851,13 +2851,48 @@ private theorem MultListFactors.concat_rec
 private theorem MultListFactors.concat
     {M : SmtModel} {a b : Term} {ka kb : ArithKind}
     {va vb : List ArithValue}
-    (ha : MultListFactors M a ka va) (hb : MultListFactors M b kb vb) :
+    (ha : MultListFactors M a ka va) (hb : MultListFactors M b kb vb)
+    (hNe : __eo_list_concat multOp a b ≠ Term.Stuck) :
     MultListFactors M (__eo_list_concat multOp a b) kb (va ++ vb) := by
-  have haList := MultListFactors.is_list ha
-  have hbList := MultListFactors.is_list hb
-  simpa [__eo_list_concat, haList, hbList, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not, multOp] using
-    MultListFactors.concat_rec ha hb
+  have hReq : ∀ x y z : Term, __eo_requires x y z ≠ Term.Stuck ->
+      __eo_requires x y z = z := by
+    intro x y z h
+    by_cases hxy : native_teq x y = true
+    · by_cases hxOk : native_not (native_teq x Term.Stuck) = true
+      · simp [__eo_requires, hxy, hxOk, SmtEval.native_ite]
+      · simp [__eo_requires, hxy, hxOk, SmtEval.native_ite] at h
+    · simp [__eo_requires, hxy, SmtEval.native_ite] at h
+  have hReqNe : ∀ x y z : Term, __eo_requires x y z ≠ Term.Stuck ->
+      z ≠ Term.Stuck := by
+    intro x y z h
+    rw [← hReq x y z h]
+    exact h
+  simp only [__eo_list_concat] at hNe ⊢
+  have h2 := hReqNe _ _ _ hNe
+  have h3 := hReqNe _ _ _ h2
+  rw [hReq _ _ _ hNe, hReq _ _ _ h2, hReq _ _ _ h3]
+  exact MultListFactors.concat_rec ha hb
+
+/-- The comparison's recursion is stuck on a stuck accumulator, so a
+well-typed result has non-stuck sides: in particular each concatenation
+of factor lists in the accumulator ends in one nil (both Int or both
+Real). -/
+private theorem abs_rec_rel_args_ne_stuck {B op l r : Term}
+    (hTy : __eo_typeof (__mk_arith_mult_abs_comparison_rec B
+      (__eo_mk_apply (__eo_mk_apply op l) r)) = Term.Bool) :
+    l ≠ Term.Stuck ∧ r ≠ Term.Stuck := by
+  have hRecStuck : ∀ B, __mk_arith_mult_abs_comparison_rec B Term.Stuck =
+      Term.Stuck := by
+    intro B; cases B <;> simp [__mk_arith_mult_abs_comparison_rec]
+  have hLeftStuck : ∀ x, __eo_mk_apply Term.Stuck x = Term.Stuck := by
+    intro x; cases x <;> rfl
+  have hRightStuck : ∀ x, __eo_mk_apply x Term.Stuck = Term.Stuck := by
+    intro x; cases x <;> rfl
+  constructor <;> intro h <;> subst h
+  · rw [hRightStuck, hLeftStuck, hRecStuck] at hTy
+    change Term.Stuck = Term.Bool at hTy; cases hTy
+  · rw [hRightStuck, hRecStuck] at hTy
+    change Term.Stuck = Term.Bool at hTy; cases hTy
 
 private theorem MultListFactors.singleton
     (M : SmtModel) (t : Term) (v : ArithValue)
@@ -3843,8 +3878,12 @@ private theorem arith_mult_abs_comparison_rec_has_bool_type
             ⟨nt, nu, htList, huList⟩
           cases hAcc with
           | gt _ _ ka kb va vb ha hb =>
-              have hLeft := MultListFactors.concat ha htList
-              have hRight := MultListFactors.concat hb huList
+              have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+                (op := Term.UOp UserOp.gt)
+                (l := __eo_list_concat multOp a (multSingleton t))
+                (r := __eo_list_concat multOp b (multSingleton u)) (by rw [ite_eq_left hEqSelfRaw] at hTy; exact hTy)
+              have hLeft := MultListFactors.concat ha htList hArgsNe.1
+              have hRight := MultListFactors.concat hb huList hArgsNe.2
               have hRelEq :
                   __eo_mk_apply
                     (__eo_mk_apply (Term.UOp UserOp.gt)
@@ -3911,8 +3950,12 @@ private theorem arith_mult_abs_comparison_rec_has_bool_type
         | gt _ _ ka kb va vb ha hb =>
             rcases abs_gt_factor_type M hM t u (by simpa [relTerm] using hHeadType)
               with ⟨nt, nu, htList, huList⟩
-            have hLeft := MultListFactors.concat ha htList
-            have hRight := MultListFactors.concat hb huList
+            have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+              (op := Term.UOp UserOp.gt)
+              (l := __eo_list_concat multOp a (multSingleton t))
+              (r := __eo_list_concat multOp b (multSingleton u)) hTy
+            have hLeft := MultListFactors.concat ha htList hArgsNe.1
+            have hRight := MultListFactors.concat hb huList hArgsNe.2
             have hRelEq :
                 __eo_mk_apply
                   (__eo_mk_apply (Term.UOp UserOp.gt)
@@ -3933,8 +3976,12 @@ private theorem arith_mult_abs_comparison_rec_has_bool_type
         | eq _ _ ka kb va vb ha hb =>
             rcases abs_eq_factor_type M hM t u (by simpa [relTerm] using hHeadType)
               with ⟨nt, nu, htList, huList⟩
-            have hLeft := MultListFactors.concat ha htList
-            have hRight := MultListFactors.concat hb huList
+            have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+              (op := Term.UOp UserOp.eq)
+              (l := __eo_list_concat multOp a (multSingleton t))
+              (r := __eo_list_concat multOp b (multSingleton u)) hTy
+            have hLeft := MultListFactors.concat ha htList hArgsNe.1
+            have hRight := MultListFactors.concat hb huList hArgsNe.2
             have hRelEq :
                 __eo_mk_apply
                   (__eo_mk_apply (Term.UOp UserOp.eq)
@@ -4156,8 +4203,12 @@ private theorem facts_arith_mult_abs_comparison_rec
           cases hAcc with
           | gt _ _ ka kb va vb ha hb hLt =>
               have hPos := abs_factor_nonzero_factors M t z nt htTy htEval hZero hNotEqTrue
-              have hLeft := MultListFactors.concat ha htList
-              have hRight := MultListFactors.concat hb huList
+              have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+                (op := Term.UOp UserOp.gt)
+                (l := __eo_list_concat multOp a (multSingleton t))
+                (r := __eo_list_concat multOp b (multSingleton u)) (by rw [ite_eq_left hEqSelfRaw] at hTy; exact hTy)
+              have hLeft := MultListFactors.concat ha htList hArgsNe.1
+              have hRight := MultListFactors.concat hb huList hArgsNe.2
               have hNewLt :
                   factorMagnitude (vb ++ [nu]) < factorMagnitude (va ++ [nt]) :=
                 factorMagnitude_append_lt_append_of_lt_eq_pos hLt hEqAbs hPos
@@ -4226,8 +4277,12 @@ private theorem facts_arith_mult_abs_comparison_rec
         | gt _ _ ka kb va vb ha hb hLt =>
             rcases abs_gt_factor_factors M hM t u (by simpa [relTerm] using hHeadTrue)
               with ⟨nt, nu, htList, huList, hGt⟩
-            have hLeft := MultListFactors.concat ha htList
-            have hRight := MultListFactors.concat hb huList
+            have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+              (op := Term.UOp UserOp.gt)
+              (l := __eo_list_concat multOp a (multSingleton t))
+              (r := __eo_list_concat multOp b (multSingleton u)) hTy
+            have hLeft := MultListFactors.concat ha htList hArgsNe.1
+            have hRight := MultListFactors.concat hb huList hArgsNe.2
             have hNewLt :
                 factorMagnitude (vb ++ [nu]) < factorMagnitude (va ++ [nt]) :=
               factorMagnitude_append_lt_append_of_lt_lt hLt hGt
@@ -4253,8 +4308,12 @@ private theorem facts_arith_mult_abs_comparison_rec
         | eq _ _ ka kb va vb ha hb hEq =>
             rcases abs_eq_factor_factors M hM t u (by simpa [relTerm] using hHeadTrue)
               with ⟨nt, nu, _htTy, _htEval, htList, huList, hEqPrem⟩
-            have hLeft := MultListFactors.concat ha htList
-            have hRight := MultListFactors.concat hb huList
+            have hArgsNe := abs_rec_rel_args_ne_stuck (B := B)
+              (op := Term.UOp UserOp.eq)
+              (l := __eo_list_concat multOp a (multSingleton t))
+              (r := __eo_list_concat multOp b (multSingleton u)) hTy
+            have hLeft := MultListFactors.concat ha htList hArgsNe.1
+            have hRight := MultListFactors.concat hb huList hArgsNe.2
             have hNewEq :
                 factorMagnitude (va ++ [nt]) = factorMagnitude (vb ++ [nu]) :=
               factorMagnitude_append_eq_append_of_eq_eq hEq hEqPrem

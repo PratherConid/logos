@@ -6533,9 +6533,12 @@ by
     simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
       __eo_requires, __eo_is_ok, native_ite, native_teq, native_not]
   have hEnvList := hEnv.is_list
+  have hEnvNil := hEnv.get_nil_eq
+  have hNilNil := (EoSmtVarEnv.nil).get_nil_eq
   cases hEnv <;>
     simp [__eo_list_concat, __eo_list_concat_rec, __eo_requires,
-      hNilList, hEnvList, native_ite, native_teq, native_not]
+      hNilList, hEnvList, hEnvNil, hNilNil, __eo_eq,
+      native_ite, native_teq, native_not]
 
 /-- `__is_closed_rec` agrees with `__eo_is_closed_rec` on a beta redex whose
 body (under the variables of its lambda) and arguments it agrees on. -/

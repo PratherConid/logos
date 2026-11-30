@@ -71,6 +71,13 @@ theorem is_list
 by
   simpa using hEnv.to_smt.is_list
 
+theorem get_nil_eq
+    {env : Term} {vars : List EoVarKey}
+    (hEnv : EoVarEnv env vars) :
+  __eo_get_nil_rec Term.__eo_List_cons env = Term.__eo_List_nil :=
+by
+  simpa using hEnv.to_smt.get_nil_eq
+
 theorem cons_mk_apply
     {s : native_String} {T env : Term} {vars : List EoVarKey}
     (hEnv : EoVarEnv env vars) :
@@ -605,6 +612,7 @@ theorem concat :
         have hVsList := hVs.is_list
         have hEnvList := hEnv.is_list
         simpa [__eo_list_concat, __eo_requires, hVsList, hEnvList,
+          hVs.get_nil_eq, hEnv.get_nil_eq, __eo_eq,
           native_ite, native_teq, native_not]
           using concat_rec hVs hEnv
 

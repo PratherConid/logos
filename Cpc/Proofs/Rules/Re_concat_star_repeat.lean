@@ -162,8 +162,8 @@ private theorem type_and_facts
       __eo_is_list (Term.UOp UserOp.re_concat) (joined xs r ys) =
         Term.Boolean true := by
     have hReduce : joined xs r ys = __eo_list_concat_rec xs (shortTail r ys) := by
-      simp [joined, __eo_list_concat, hXsList, hShortList, __eo_requires,
-        native_ite, native_teq, native_not, SmtEval.native_not]
+      exact RuleProofs.list_concat_reduce (Term.UOp UserOp.re_concat)
+        xs (shortTail r ys) hXsList hShortList
     rw [hReduce]
     exact eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.re_concat) xs (shortTail r ys)

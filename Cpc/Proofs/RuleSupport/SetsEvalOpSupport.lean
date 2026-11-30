@@ -784,6 +784,29 @@ theorem listLookup_isBool (M : SmtModel) :
       · next a x y => exact absurd rfl (hnc a x y)
       · rfl
 
+/-- An `__eo_list_meq` that is not stuck is the conjunction of its two
+`__eo_list_minclude_rec` checks; what it requires besides, that the two lists
+end in the same nil, holds. -/
+theorem eo_list_meq_eq_and_of_ne_stuck (f a b : Term)
+    (h : __eo_list_meq f a b ≠ Term.Stuck) :
+    __eo_list_meq f a b =
+      __eo_and
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (Term.Boolean true))
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (Term.Boolean true)) := by
+  simp only [__eo_list_meq] at h ⊢
+  generalize __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = c at h ⊢
+  by_cases hc : native_teq c (Term.Boolean true) = true
+  · have hc' : c = Term.Boolean true := by simpa [native_teq] using hc
+    subst c
+    simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  · simp [__eo_requires, hc, native_ite] at h
+
 /-- If `__eo_list_meq` on two element lists evaluates to `true`, their `listLookup`
 membership characteristic values agree everywhere. -/
 theorem listLookup_meq
@@ -808,7 +831,8 @@ theorem listLookup_meq
         (__eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) X)
           (Term.Boolean true) (__eo_get_elements_rec X))
         (Term.Boolean true)) = Term.Boolean true := by
-    simpa [__eo_list_meq] using hMeq
+    rw [← eo_list_meq_eq_and_of_ne_stuck _ X Y (by rw [hMeq]; simp)]
+    exact hMeq
   obtain ⟨hXY, hYX⟩ := eo_and_eq_true hMeq'
   -- The minclude checks force the `is_list` requirements to hold.
   have hrXne :
@@ -1018,12 +1042,19 @@ theorem concat_parts {a b : Term}
       __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) a)
         (Term.Boolean true)
         (__eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) b)
-          (Term.Boolean true) (__eo_list_concat_rec a b)) := rfl
+          (Term.Boolean true)
+          (__eo_requires
+            (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp._at__at_TypedList_cons) a)
+              (__eo_get_nil_rec (Term.UOp UserOp._at__at_TypedList_cons) b))
+            (Term.Boolean true) (__eo_list_concat_rec a b))) := rfl
   rw [hOuter] at h ⊢
   have hListA := req_arg_eq h
   have hInner := req_result h
   rw [hInner] at h ⊢
-  exact ⟨hListA, req_arg_eq h, req_result h⟩
+  have hListB := req_arg_eq h
+  have hInner2 := req_result h
+  rw [hInner2] at h ⊢
+  exact ⟨hListA, hListB, req_result h⟩
 
 theorem setof_parts {L : Term}
     (h : __eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons) L ≠ Term.Stuck) :
@@ -1559,7 +1590,8 @@ theorem guard_eval_ne_stuck (a b : Term)
             (Term.Boolean true)
             (__eo_get_elements_rec (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
               (__eval_sets_op a))))
-          (Term.Boolean true)) from rfl] at hGuard
+          (Term.Boolean true)) from
+        eo_list_meq_eq_and_of_ne_stuck _ _ _ (by rw [hGuard]; simp)] at hGuard
   obtain ⟨hXY, _⟩ := eo_and_eq_true hGuard
   have hreqXne :
       __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons)
@@ -1642,7 +1674,8 @@ theorem union_model_eval_rel
             (Term.Boolean true)
             (__eo_get_elements_rec (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
               (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_union) s) t)))))
-          (Term.Boolean true)) from rfl] at hGuard
+          (Term.Boolean true)) from
+        eo_list_meq_eq_and_of_ne_stuck _ _ _ (by rw [hGuard]; simp)] at hGuard
   obtain ⟨hXY, hYX⟩ := eo_and_eq_true hGuard
   have hreqXne :
       __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons)
@@ -1783,7 +1816,8 @@ theorem inter_model_eval_rel
             (Term.Boolean true)
             (__eo_get_elements_rec (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
               (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_inter) s) t)))))
-          (Term.Boolean true)) from rfl] at hGuard
+          (Term.Boolean true)) from
+        eo_list_meq_eq_and_of_ne_stuck _ _ _ (by rw [hGuard]; simp)] at hGuard
   obtain ⟨hXY, hYX⟩ := eo_and_eq_true hGuard
   have hreqYne :
       __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons)
@@ -1913,7 +1947,8 @@ theorem minus_model_eval_rel
             (Term.Boolean true)
             (__eo_get_elements_rec (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
               (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_minus) s) t)))))
-          (Term.Boolean true)) from rfl] at hGuard
+          (Term.Boolean true)) from
+        eo_list_meq_eq_and_of_ne_stuck _ _ _ (by rw [hGuard]; simp)] at hGuard
   obtain ⟨hXY, hYX⟩ := eo_and_eq_true hGuard
   have hreqYne :
       __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons)

@@ -253,6 +253,28 @@ private theorem list_concat_right_is_list_of_ne_stuck {f a b : Term}
       simp [__eo_list_concat, __eo_requires, hA, hB, native_ite, native_teq,
         native_not, SmtEval.native_not] at hConcat ⊢
 
+private theorem list_concat_nil_eq_of_ne_stuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  change __eo_requires (__eo_is_list f a) (Term.Boolean true)
+      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
+        (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
+          (Term.Boolean true) (__eo_list_concat_rec a b))) ≠ Term.Stuck at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
+    (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
+  have hEq := support_eo_requires_cond_eq_of_non_stuck h2
+  unfold __eo_eq at hEq
+  split at hEq <;> simp_all [native_teq]
+
+private theorem list_concat_eq_rec_of_nil_eq (f a b : Term)
+    (hA : __eo_is_list f a = Term.Boolean true)
+    (hB : __eo_is_list f b = Term.Boolean true)
+    (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
+    __eo_list_concat f a b = __eo_list_concat_rec a b := by
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
+  simp [__eo_list_concat, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not]
+
 private theorem mult_lists_of_result_bool
     (c ts r ss P : Term)
     (hProgEq :
@@ -282,6 +304,37 @@ private theorem mult_lists_of_result_bool
     eo_is_list_tail_true_of_cons_self multOp (modTotalTerm r c) ss hTailList
   exact ⟨hTsList, hSsList⟩
 
+/-- When the rule's conclusion is well typed, `ts` and `ss` have the same
+nil: its left side concatenates `ts` with a list whose tail is `ss`. -/
+private theorem mult_nil_eq_of_result_bool
+    (c ts r ss P : Term)
+    (hProgEq :
+      __eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P) =
+        multConclusion c ts r ss)
+    (hResultTy :
+      __eo_typeof (__eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P)) =
+        Term.Bool) :
+    __eo_get_nil_rec multOp ts = __eo_get_nil_rec multOp ss := by
+  rw [hProgEq] at hResultTy
+  change __eo_typeof_eq (__eo_typeof (lhsTerm c ts r ss))
+      (__eo_typeof (rhsTerm c ts r ss)) = Term.Bool at hResultTy
+  have hOperands :=
+    RuleProofs.eo_typeof_eq_bool_operands_not_stuck
+      (__eo_typeof (lhsTerm c ts r ss))
+      (__eo_typeof (rhsTerm c ts r ss)) hResultTy
+  have hConcatNe :
+      __eo_list_concat multOp ts (multTerm (modTotalTerm r c) ss) ≠
+        Term.Stuck :=
+    mod_total_arg_ne_stuck_of_type_ne_stuck
+      (__eo_list_concat multOp ts (multTerm (modTotalTerm r c) ss)) c
+      hOperands.1
+  have hTailList := list_concat_right_is_list_of_ne_stuck hConcatNe
+  have hSsList :=
+    eo_is_list_tail_true_of_cons_self multOp (modTotalTerm r c) ss hTailList
+  exact (list_concat_nil_eq_of_ne_stuck _ _ _ hConcatNe).trans
+    (eo_get_nil_rec_cons_self_eq_of_tail_list multOp (modTotalTerm r c) ss
+      (by decide) hSsList)
+
 private theorem mult_arg_types_of_result_bool
     (c ts r ss P : Term)
     (hTsTrans : RuleProofs.eo_has_smt_translation ts)
@@ -304,16 +357,11 @@ private theorem mult_arg_types_of_result_bool
   have hOuter := typeof_mod_total_args_int_of_ne_stuck
     (__eo_list_concat multOp ts (multTerm (modTotalTerm r c) ss)) c
     hOperands.1
-  have hTailList :
-      __eo_is_list multOp (multTerm (modTotalTerm r c) ss) =
-        Term.Boolean true :=
-    eo_is_list_cons_self_true_of_tail_list multOp (modTotalTerm r c) ss
-      (by decide) hLists.2
   have hConcatEq :
       __eo_list_concat multOp ts (multTerm (modTotalTerm r c) ss) =
-        __eo_list_concat_rec ts (multTerm (modTotalTerm r c) ss) := by
-    simp [__eo_list_concat, hLists.1, hTailList, __eo_requires,
-      native_ite, native_teq, native_not, SmtEval.native_not]
+        __eo_list_concat_rec ts (multTerm (modTotalTerm r c) ss) :=
+    eo_list_concat_eq_rec_of_ne_stuck _ _ _
+      (mod_total_arg_ne_stuck_of_type_ne_stuck _ c hOperands.1)
   have hConcatTy :
       __eo_typeof
           (__eo_list_concat_rec ts (multTerm (modTotalTerm r c) ss)) =
@@ -362,7 +410,8 @@ private theorem build_mult_lists
     (hSsInt : __eo_typeof ss = Term.Int)
     (hTsType : MulListTypeOrNil ts)
     (hTsList : __eo_is_list multOp ts = Term.Boolean true)
-    (hSsList : __eo_is_list multOp ss = Term.Boolean true) :
+    (hSsList : __eo_is_list multOp ss = Term.Boolean true)
+    (hNil : __eo_get_nil_rec multOp ts = __eo_get_nil_rec multOp ss) :
     ∃ nc nts nr nss,
       __smtx_model_eval M (__eo_to_smt c) = SmtValue.Numeral nc ∧
       __smtx_model_eval M (__eo_to_smt r) = SmtValue.Numeral nr ∧
@@ -399,14 +448,14 @@ private theorem build_mult_lists
   · have hLeftEq :
         __eo_list_concat multOp ts (multTerm (modTotalTerm r c) ss) =
           multTerm (modTotalTerm r c) ss := by
-      simp [__eo_list_concat, hTsList, MulListEval.is_list hLeftTail,
-        __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not, hTsNil]
+      rw [list_concat_eq_rec_of_nil_eq _ _ _ hTsList (MulListEval.is_list hLeftTail)
+        (hNil.trans (eo_get_nil_rec_cons_self_eq_of_tail_list multOp
+          (modTotalTerm r c) ss (by decide) hSsList).symm), hTsNil]
     have hRightEq :
         __eo_list_concat multOp ts (multTerm r ss) = multTerm r ss := by
-      simp [__eo_list_concat, hTsList, MulListEval.is_list hRightTail,
-        __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not, hTsNil]
+      rw [list_concat_eq_rec_of_nil_eq _ _ _ hTsList (MulListEval.is_list hRightTail)
+        (hNil.trans (eo_get_nil_rec_cons_self_eq_of_tail_list multOp
+          r ss (by decide) hSsList).symm), hTsNil]
     refine ⟨nc, 1, nr, nss, hCEval, hREval, ?_, ?_⟩
     · rw [hLeftEq]
       simpa using hLeftTail
@@ -426,14 +475,15 @@ private theorem typed___eo_prog_arith_mod_over_mod_mult_impl
     MulListTypeOrNil ts ->
     __eo_is_list multOp ts = Term.Boolean true ->
     __eo_is_list multOp ss = Term.Boolean true ->
+    __eo_get_nil_rec multOp ts = __eo_get_nil_rec multOp ss ->
     __eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P) =
       multConclusion c ts r ss ->
     RuleProofs.eo_has_bool_type
       (__eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P)) := by
   intro hCTrans _hTsTrans hRTrans hSsTrans hCInt hRInt hSsInt hTsType
-    hTsList hSsList hProgEq
+    hTsList hSsList hNil hProgEq
   rcases build_mult_lists M hM c ts r ss hCTrans hRTrans hSsTrans
-      hCInt hRInt hSsInt hTsType hTsList hSsList with
+      hCInt hRInt hSsInt hTsType hTsList hSsList hNil with
     ⟨nc, nts, nr, nss, _hCEval, _hREval, hLList, hRList⟩
   have hCSmt : __smtx_typeof (__eo_to_smt c) = SmtType.Int :=
     smtx_typeof_of_eo_int c hCTrans hCInt
@@ -466,22 +516,23 @@ private theorem facts___eo_prog_arith_mod_over_mod_mult_impl
     MulListTypeOrNil ts ->
     __eo_is_list multOp ts = Term.Boolean true ->
     __eo_is_list multOp ss = Term.Boolean true ->
+    __eo_get_nil_rec multOp ts = __eo_get_nil_rec multOp ss ->
     __eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P) =
       multConclusion c ts r ss ->
     eo_interprets M
       (__eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P)) true := by
   intro hCTrans hTsTrans hRTrans hSsTrans hCInt hRInt hSsInt hTsType
-    hTsList hSsList hProgEq
+    hTsList hSsList hNil hProgEq
   have hProgBool :
       RuleProofs.eo_has_bool_type
         (__eo_prog_arith_mod_over_mod_mult c ts r ss (Proof.pf P)) :=
     typed___eo_prog_arith_mod_over_mod_mult_impl M hM c ts r ss P
       hCTrans hTsTrans hRTrans hSsTrans hCInt hRInt hSsInt hTsType
-      hTsList hSsList hProgEq
+      hTsList hSsList hNil hProgEq
   have hProgBool' : RuleProofs.eo_has_bool_type (multConclusion c ts r ss) := by
     simpa [hProgEq] using hProgBool
   rcases build_mult_lists M hM c ts r ss hCTrans hRTrans hSsTrans
-      hCInt hRInt hSsInt hTsType hTsList hSsList with
+      hCInt hRInt hSsInt hTsType hTsList hSsList hNil with
     ⟨nc, nts, nr, nss, hCEval, _hREval, hLList, hRList⟩
   have hLhsArgEval := MulListEval.eval hLList
   have hRhsArgInfo := MulListEval.singleton_elim_eval hRList
@@ -612,6 +663,9 @@ by
                               have hSsList :
                                   __eo_is_list multOp SS1 = Term.Boolean true :=
                                 hLists.2
+                              have hNilEq :=
+                                mult_nil_eq_of_result_bool C1 TS1 R1 SS1 P1
+                                  hProgEq hResultTy
                               refine ⟨?_, ?_⟩
                               · intro _hPremTrue
                                 change eo_interprets M
@@ -620,7 +674,7 @@ by
                                 exact facts___eo_prog_arith_mod_over_mod_mult_impl
                                   M hM C1 TS1 R1 SS1 P1
                                   hCTrans hTsTrans hRTrans hSsTrans hCInt
-                                  hRInt hSsInt hTsType hTsList hSsList hProgEq
+                                  hRInt hSsInt hTsType hTsList hSsList hNilEq hProgEq
                               · change RuleProofs.eo_has_smt_translation
                                   (__eo_prog_arith_mod_over_mod_mult C1 TS1 R1 SS1
                                     (Proof.pf P1))
@@ -630,4 +684,4 @@ by
                                   (typed___eo_prog_arith_mod_over_mod_mult_impl
                                     M hM C1 TS1 R1 SS1 P1
                                     hCTrans hTsTrans hRTrans hSsTrans hCInt
-                                    hRInt hSsInt hTsType hTsList hSsList hProgEq)
+                                    hRInt hSsInt hTsType hTsList hSsList hNilEq hProgEq)

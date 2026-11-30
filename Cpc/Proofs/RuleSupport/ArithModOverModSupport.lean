@@ -262,6 +262,28 @@ theorem MulListEval.is_list
       simp [multTerm, multOp, __eo_get_nil_rec, __eo_requires, hne,
         native_ite, native_teq, native_not, SmtEval.native_not]
 
+theorem AddListEval.get_nil_eq
+    {M : SmtModel} {xs : Term} {n : native_Int}
+    (h : AddListEval M xs n) :
+    __eo_get_nil_rec plusOp xs = Term.Numeral 0 := by
+  induction h with
+  | nil =>
+      decide +kernel
+  | cons _ _ _ ih =>
+      simp [plusTerm, plusOp, __eo_get_nil_rec, __eo_requires, ih,
+        native_ite, native_teq, native_not, SmtEval.native_not]
+
+theorem MulListEval.get_nil_eq
+    {M : SmtModel} {xs : Term} {n : native_Int}
+    (h : MulListEval M xs n) :
+    __eo_get_nil_rec multOp xs = Term.Numeral 1 := by
+  induction h with
+  | nil =>
+      decide +kernel
+  | cons _ _ _ ih =>
+      simp [multTerm, multOp, __eo_get_nil_rec, __eo_requires, ih,
+        native_ite, native_teq, native_not, SmtEval.native_not]
+
 theorem AddListEval.of_type_and_list
     (M : SmtModel) (hM : model_wf M) {xs : Term} :
     __eo_is_list plusOp xs = Term.Boolean true ->
@@ -418,7 +440,10 @@ theorem AddListEval.concat
     AddListEval M (__eo_list_concat plusOp a b) (na + nb) := by
   have haList := AddListEval.is_list ha
   have hbList := AddListEval.is_list hb
-  simpa [__eo_list_concat, plusOp, haList, hbList, __eo_requires,
+  have haNil := AddListEval.get_nil_eq ha
+  have hbNil := AddListEval.get_nil_eq hb
+  simp only [plusOp] at haNil hbNil
+  simpa [__eo_list_concat, plusOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     AddListEval.concat_rec ha hb
 
@@ -428,7 +453,10 @@ theorem MulListEval.concat
     MulListEval M (__eo_list_concat multOp a b) (na * nb) := by
   have haList := MulListEval.is_list ha
   have hbList := MulListEval.is_list hb
-  simpa [__eo_list_concat, multOp, haList, hbList, __eo_requires,
+  have haNil := MulListEval.get_nil_eq ha
+  have hbNil := MulListEval.get_nil_eq hb
+  simp only [multOp] at haNil hbNil
+  simpa [__eo_list_concat, multOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     MulListEval.concat_rec ha hb
 

@@ -172,22 +172,18 @@ private theorem nilval_bvor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hnil : __eo_is_list_nil (Term.UOp UserOp.bvor) y = Term.Boolean true)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
+    -- the nil test holds of binaries only (`eo::is_bin`)
     cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_is_eq, __eo_to_z,
-      native_and, native_not, native_teq, reduceCtorEq]
-    -- v4.33 leaves the `String` case as a `decide`-wrapped equality whose
-    -- `Decidable` instance no longer matches; decode it directly.
-    exact (of_decide_eq_true hnil.2).symm
+      __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
 private theorem nilval_bvxor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hnil : __eo_is_list_nil (Term.UOp UserOp.bvxor) y = Term.Boolean true)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
+    -- the nil test holds of binaries only (`eo::is_bin`)
     cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_is_eq, __eo_to_z,
-      native_and, native_not, native_teq, reduceCtorEq]
-    -- v4.33 leaves the `String` case as a `decide`-wrapped equality whose
-    -- `Decidable` instance no longer matches; decode it directly.
-    exact (of_decide_eq_true hnil.2).symm
+      __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
 

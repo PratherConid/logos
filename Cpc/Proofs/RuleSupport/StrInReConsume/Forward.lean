@@ -2323,52 +2323,22 @@ theorem StrInReConsumeInternal.re_flatten_action_reverse_ne_stuck_local :
           __eo_list_concat (Term.UOp UserOp.re_concat) flatX flatB ≠
             Term.Stuck := by
         simpa [__re_flatten, flatX, flatB] using hFlatNe
-      have hDef :
-          __eo_list_concat (Term.UOp UserOp.re_concat) flatX flatB =
-            __eo_requires
-              (__eo_is_list (Term.UOp UserOp.re_concat) flatX)
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.re_concat) flatB)
-                (Term.Boolean true)
-                (__eo_list_concat_rec flatX flatB)) := rfl
-      have hReq0 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.re_concat) flatX)
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.re_concat) flatB)
-                (Term.Boolean true)
-                (__eo_list_concat_rec flatX flatB)) ≠
-            Term.Stuck := by
-        rw [← hDef]
-        exact hConcatNe
+      have hLists := eo_list_concat_lists_of_ne_stuck
+        (Term.UOp UserOp.re_concat) flatX flatB hConcatNe
       have hXList :
           __eo_is_list (Term.UOp UserOp.re_concat) flatX =
-            Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck _ _ _ hReq0
-      have hOuterEq :=
-        eo_requires_eq_result_of_ne_stuck _ _ _ hReq0
-      have hReq1 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.re_concat) flatB)
-              (Term.Boolean true)
-              (__eo_list_concat_rec flatX flatB) ≠ Term.Stuck := by
-        rw [← hOuterEq]
-        exact hReq0
+            Term.Boolean true := hLists.1
       have hBList :
           __eo_is_list (Term.UOp UserOp.re_concat) flatB =
-            Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck _ _ _ hReq1
-      have hInnerEq :=
-        eo_requires_eq_result_of_ne_stuck _ _ _ hReq1
-      have hRecNe : __eo_list_concat_rec flatX flatB ≠ Term.Stuck := by
-        rw [← hInnerEq]
-        exact hReq1
+            Term.Boolean true := hLists.2
       have hWhole :
           __eo_list_concat (Term.UOp UserOp.re_concat) flatX flatB =
-            __eo_list_concat_rec flatX flatB := by
-        rw [hDef, hOuterEq, hInnerEq]
+            __eo_list_concat_rec flatX flatB :=
+        eo_list_concat_eq_rec_of_ne_stuck
+          (Term.UOp UserOp.re_concat) flatX flatB hConcatNe
+      have hRecNe : __eo_list_concat_rec flatX flatB ≠ Term.Stuck := by
+        rw [← hWhole]
+        exact hConcatNe
       have hFlatXNe : flatX ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hXList

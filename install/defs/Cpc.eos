@@ -304,14 +304,14 @@
   :is-list-nil x (eo::is_eq (eo::to_z (eo::not x)) 0))
 
 (define-symbol bvor (x y)
-  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+  :is-list-nil x (eo::and (eo::is_bin x) (eo::is_eq (eo::to_z x) 0)))
 
 (define-symbol bvnand (x y))
 
 (define-symbol bvnor (x y))
 
 (define-symbol bvxor (x y)
-  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+  :is-list-nil x (eo::and (eo::is_bin x) (eo::is_eq (eo::to_z x) 0)))
 
 (define-symbol bvxnor (x y))
 
@@ -320,7 +320,7 @@
 (define-symbol bvneg (x))
 
 (define-symbol bvadd (x y)
-  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+  :is-list-nil x (eo::and (eo::is_bin x) (eo::is_eq (eo::to_z x) 0)))
 
 (define-symbol bvmul (x y)
   :is-list-nil x (eo::is_eq x (eo::to_bin (eo::len x) 1)))

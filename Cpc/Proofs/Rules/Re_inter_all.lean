@@ -53,40 +53,20 @@ private theorem prog_mk_form (xs ys : Term)
         (__eo_list_concat (Term.UOp UserOp.re_inter) xs ys))
   exact __eo_prog_re_inter_all.eq_3 xs ys hxs hys
 
+private theorem reInter_nil_unique_local :
+    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
+      t = Term.UOp UserOp.re_all := by
+  intro t hNil
+  cases t <;> try cases hNil
+  case UOp op =>
+    cases op <;> try cases hNil
+    rfl
+
 private theorem list_concat_lists_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have ha : __eo_is_list f a = Term.Boolean true :=
-    RuleProofs.eo_requires_eq_of_ne_stuck
-      (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) hReq
-  have hReqEq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) =
-        __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) :=
-    RuleProofs.eo_requires_result_eq_of_ne_stuck
-      (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) hReq
-  have hReqTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck := by
-    rwa [hReqEq] at hReq
-  have hb : __eo_is_list f b = Term.Boolean true :=
-    RuleProofs.eo_requires_eq_of_ne_stuck
-      (__eo_is_list f b) (Term.Boolean true)
-      (__eo_list_concat_rec a b) hReqTail
-  exact ⟨ha, hb⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem reInter_list_smt_typeof_reglan_of_non_none (t : Term) :
     __eo_is_list (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
@@ -210,8 +190,8 @@ private theorem type_and_facts
         Term.Boolean true := by
     have hReduce :
         joined xs ys = __eo_list_concat_rec xs ys := by
-      simp [joined, __eo_list_concat, hXsList, hYsList, __eo_requires,
-        native_ite, native_teq, native_not, SmtEval.native_not]
+      exact eo_list_concat_eq_rec_of_unique_nil reInter_nil_unique_local
+        hXsList hYsList
     rw [hReduce]
     exact eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.re_inter) xs ys hXsList hYsList

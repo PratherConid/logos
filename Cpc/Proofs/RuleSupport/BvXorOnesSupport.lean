@@ -55,34 +55,53 @@ private theorem native_width_roundtrip
   simpa [SmtEval.native_nat_to_int, SmtEval.native_int_to_nat,
     native_nat_to_int, native_int_to_nat] using hInt
 
-private theorem list_concat_eq_rec_of_lists
-    (a z : Term) :
-    __eo_is_list (Term.UOp UserOp.bvxor) a = Term.Boolean true ->
-    __eo_is_list (Term.UOp UserOp.bvxor) z = Term.Boolean true ->
-    __eo_list_concat (Term.UOp UserOp.bvxor) a z =
-      __eo_list_concat_rec a z := by
-  intro hA hZ
-  simp [__eo_list_concat, hA, hZ, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
+private theorem list_concat_nil_eq_of_ne_stuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  change __eo_requires (__eo_is_list f a) (Term.Boolean true)
+      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
+        (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
+          (Term.Boolean true) (__eo_list_concat_rec a b))) ≠ Term.Stuck at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
+    (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
+  have hEq := support_eo_requires_cond_eq_of_non_stuck h2
+  unfold __eo_eq at hEq
+  split at hEq <;> simp_all [native_teq]
+
+private theorem list_concat_eq_rec_of_nil_eq (f a b : Term)
+    (hA : __eo_is_list f a = Term.Boolean true)
+    (hB : __eo_is_list f b = Term.Boolean true)
+    (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
+    __eo_list_concat f a b = __eo_list_concat_rec a b := by
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
+  simp [__eo_list_concat, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not]
+
+/-- When the left side of the rule is not stuck, both concatenations in it
+reduce: the inserted tail has the nil of `zs`, so `xs` and `zs` have the same
+nil. -/
+private theorem concat_eqs_of_lhs_ne_stuck (xs zs n w : Term)
+    (hLhs : lhs xs zs n w ≠ Term.Stuck) :
+    __eo_list_concat (Term.UOp UserOp.bvxor) xs (insertedTail zs n w) =
+        __eo_list_concat_rec xs (insertedTail zs n w) ∧
+      __eo_list_concat (Term.UOp UserOp.bvxor) xs zs =
+        __eo_list_concat_rec xs zs := by
+  have hLists := eo_list_concat_lists_of_ne_stuck _ xs _ hLhs
+  have hZs := eo_is_list_tail_true_of_cons_self
+    (Term.UOp UserOp.bvxor) (bvAllOnesConst n w) zs hLists.2
+  have hNil := list_concat_nil_eq_of_ne_stuck _ xs _ hLhs
+  rw [show insertedTail zs n w = Term.Apply (Term.Apply (Term.UOp UserOp.bvxor)
+      (bvAllOnesConst n w)) zs from rfl,
+    eo_get_nil_rec_cons_self_eq_of_tail_list _ _ _ (by decide) hZs] at hNil
+  exact ⟨eo_list_concat_eq_rec_of_ne_stuck _ xs _ hLhs,
+    list_concat_eq_rec_of_nil_eq _ xs zs hLists.1 hZs hNil⟩
 
 private theorem list_concat_lists_of_ne_stuck
     (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck := by
-    exact eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  have hB := support_eo_requires_cond_eq_of_non_stuck hTail
-  exact ⟨hA, hB⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem smtx_typeof_bvxor_term_eq
     (x y : SmtTerm) :
@@ -97,20 +116,34 @@ private theorem smtx_eval_bvxor_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
+private theorem lhs_ne_stuck
+    (xs zs n w : Term) :
+    __eo_typeof (term xs zs n w) = Term.Bool ->
+    lhs xs zs n w ≠ Term.Stuck := by
+  intro hResultTy
+  have hSides := RuleProofs.eo_typeof_eq_bool_operands_not_stuck
+    (__eo_typeof (lhs xs zs n w)) (__eo_typeof (rhs xs zs))
+    (by have hsimpa := hResultTy; (try simp [term] at hsimpa ⊢); exact hsimpa)
+  intro h
+  apply hSides.1
+  rw [h]
+  rfl
+
+private theorem context_concat_eqs
+    (xs zs n w : Term) (hResultTy : __eo_typeof (term xs zs n w) = Term.Bool) :
+    __eo_list_concat (Term.UOp UserOp.bvxor) xs (insertedTail zs n w) =
+        __eo_list_concat_rec xs (insertedTail zs n w) ∧
+      __eo_list_concat (Term.UOp UserOp.bvxor) xs zs =
+        __eo_list_concat_rec xs zs :=
+  concat_eqs_of_lhs_ne_stuck xs zs n w (lhs_ne_stuck xs zs n w hResultTy)
+
 private theorem context
     (xs zs n w : Term) :
     __eo_typeof (term xs zs n w) = Term.Bool ->
     __eo_is_list (Term.UOp UserOp.bvxor) xs = Term.Boolean true ∧
       __eo_is_list (Term.UOp UserOp.bvxor) zs = Term.Boolean true := by
   intro hResultTy
-  have hSides := RuleProofs.eo_typeof_eq_bool_operands_not_stuck
-    (__eo_typeof (lhs xs zs n w)) (__eo_typeof (rhs xs zs))
-    (by have hsimpa := hResultTy; (try simp [term] at hsimpa ⊢); exact hsimpa)
-  have hLhsNe : lhs xs zs n w ≠ Term.Stuck := by
-    intro h
-    apply hSides.1
-    rw [h]
-    rfl
+  have hLhsNe := lhs_ne_stuck xs zs n w hResultTy
   have hLists := list_concat_lists_of_ne_stuck
     (Term.UOp UserOp.bvxor) xs (insertedTail zs n w) hLhsNe
   have hZsList := eo_is_list_tail_true_of_cons_self
@@ -350,16 +383,11 @@ theorem inferred_argument_types
     simp [__eo_typeof_bvnot]
   have hLhsTy : __eo_typeof (lhs xs zs n w) =
       Term.Apply (Term.UOp UserOp.BitVec) width := hTypesEq.trans hRhsTy
-  have hInsertedList :
-      __eo_is_list (Term.UOp UserOp.bvxor) (insertedTail zs n w) =
-        Term.Boolean true :=
-    eo_is_list_cons_self_true_of_tail_list
-      (Term.UOp UserOp.bvxor) (bvAllOnesConst n w) zs (by decide) hLists.2
   have hLhsRecTy :
       __eo_typeof (__eo_list_concat_rec xs (insertedTail zs n w)) =
         Term.Apply (Term.UOp UserOp.BitVec) width := by
-    simpa [lhs, __eo_list_concat, hLists.1, hInsertedList,
-      __eo_requires, native_ite, native_teq, native_not] using hLhsTy
+    rw [← (context_concat_eqs xs zs n w hResultTy).1]
+    exact hLhsTy
   have hInsertedTy := list_concat_rec_right_type xs
     (insertedTail zs n w) width hLists.1 hLhsRecTy
   have hParts := typeof_bvxor_args_of_result_bitvec
@@ -397,6 +425,7 @@ private theorem common_types
     native_zleq 0 W = true ->
     __eo_is_list (Term.UOp UserOp.bvxor) xs = Term.Boolean true ->
     __eo_is_list (Term.UOp UserOp.bvxor) zs = Term.Boolean true ->
+    __eo_typeof (term xs zs n w) = Term.Bool ->
     let width := native_int_to_nat W
     __smtx_typeof (__eo_to_smt (bvAllOnesConst n w)) =
         SmtType.BitVec width ∧
@@ -409,7 +438,8 @@ private theorem common_types
         SmtType.BitVec width ∧
       __smtx_typeof (__eo_to_smt (base xs zs)) =
         SmtType.BitVec width := by
-  intro hXsTy hZsTy hNTy hW hW0 hXsList hZsList
+  intro hXsTy hZsTy hNTy hW hW0 hXsList hZsList hResultTy
+  have hBaseEq := (context_concat_eqs xs zs n w hResultTy).2
   subst w
   let width := native_int_to_nat W
   have hConstTy :
@@ -453,7 +483,6 @@ private theorem common_types
       (Term.UOp UserOp.bvxor) xs zs hXsList hZsList
   have hBaseTy := BvNaryXorSupport.listSingletonElimSmtType
     (__eo_list_concat_rec xs zs) width hBaseList hBaseRecTy
-  have hBaseEq := list_concat_eq_rec_of_lists xs zs hXsList hZsList
   exact ⟨hConstTy, hInsertedTy, hLhsRecTy, hBaseRecTy, by
     simpa [base, baseList, hBaseEq] using hBaseTy⟩
 
@@ -471,15 +500,14 @@ theorem typed_term
   intro hXsTy hZsTy hNTy hW hW0 hResultTy
   have hLists := context xs zs n w hResultTy
   have hTypes := common_types xs zs n w W hXsTy hZsTy
-    hNTy hW hW0 hLists.1 hLists.2
+    hNTy hW hW0 hLists.1 hLists.2 hResultTy
   have hInsertedList :
       __eo_is_list (Term.UOp UserOp.bvxor) (insertedTail zs n w) =
         Term.Boolean true :=
     eo_is_list_cons_self_true_of_tail_list
       (Term.UOp UserOp.bvxor) (bvAllOnesConst n w) zs
       (by decide) hLists.2
-  have hLhsEq := list_concat_eq_rec_of_lists xs (insertedTail zs n w)
-    hLists.1 hInsertedList
+  have hLhsEq := (context_concat_eqs xs zs n w hResultTy).1
   have hLhsTy :
       __smtx_typeof (__eo_to_smt (lhs xs zs n w)) =
         SmtType.BitVec (native_int_to_nat W) := by
@@ -537,8 +565,7 @@ theorem typed_term_of_type_or_nil
         (Term.UOp UserOp.bvxor)
         (bvAllOnesConst n (Term.Numeral W)) zs
         (by decide) hLists.2
-    have hLhsGuardEq := list_concat_eq_rec_of_lists xs
-      (insertedTail zs n (Term.Numeral W)) hLists.1 hInsertedList
+    have hLhsGuardEq := (context_concat_eqs xs zs n (Term.Numeral W) hResultTy).1
     have hLhsRecEq := hXsEmpty
       (insertedTail zs n (Term.Numeral W))
     have hLhsTy :
@@ -551,8 +578,7 @@ theorem typed_term_of_type_or_nil
         simpa [lhs] using hLhsGuardEq]
       rw [hLhsRecEq]
       exact hInsertedTy
-    have hBaseGuardEq := list_concat_eq_rec_of_lists xs zs
-      hLists.1 hLists.2
+    have hBaseGuardEq := (context_concat_eqs xs zs n (Term.Numeral W) hResultTy).2
     have hBaseRecEq := hXsEmpty zs
     have hBaseEq :
         base xs zs =
@@ -593,7 +619,7 @@ theorem facts_term
     hNTy hW hW0 hResultTy
   have hLists := context xs zs n w hResultTy
   have hTypes := common_types xs zs n w W hXsTy hZsTy
-    hNTy hW hW0 hLists.1 hLists.2
+    hNTy hW hW0 hLists.1 hLists.2 hResultTy
   let width := native_int_to_nat W
   have hWidthEq : native_nat_to_int width = W := by
     exact native_width_roundtrip W hW0
@@ -603,9 +629,8 @@ theorem facts_term
     eo_is_list_cons_self_true_of_tail_list
       (Term.UOp UserOp.bvxor) (bvAllOnesConst n w) zs
       (by decide) hLists.2
-  have hLhsEq := list_concat_eq_rec_of_lists xs (insertedTail zs n w)
-    hLists.1 hInsertedList
-  have hBaseEq := list_concat_eq_rec_of_lists xs zs hLists.1 hLists.2
+  have hLhsEq := (context_concat_eqs xs zs n w hResultTy).1
+  have hBaseEq := (context_concat_eqs xs zs n w hResultTy).2
   have hBaseRecList :
       __eo_is_list (Term.UOp UserOp.bvxor)
           (__eo_list_concat_rec xs zs) = Term.Boolean true :=
@@ -729,15 +754,13 @@ theorem facts_term_of_type_or_nil
         (Term.UOp UserOp.bvxor)
         (bvAllOnesConst n (Term.Numeral W)) zs
         (by decide) hLists.2
-    have hLhsGuardEq := list_concat_eq_rec_of_lists xs
-      (insertedTail zs n (Term.Numeral W)) hLists.1 hInsertedList
+    have hLhsGuardEq := (context_concat_eqs xs zs n (Term.Numeral W) hResultTy).1
     have hLhsEq :
         lhs xs zs n (Term.Numeral W) =
           insertedTail zs n (Term.Numeral W) := by
       unfold lhs
       rw [hLhsGuardEq, hXsEmpty]
-    have hBaseGuardEq := list_concat_eq_rec_of_lists xs zs
-      hLists.1 hLists.2
+    have hBaseGuardEq := (context_concat_eqs xs zs n (Term.Numeral W) hResultTy).2
     have hBaseEq :
         base xs zs =
           __eo_list_singleton_elim (Term.UOp UserOp.bvxor) zs := by

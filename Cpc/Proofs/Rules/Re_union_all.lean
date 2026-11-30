@@ -49,39 +49,8 @@ private theorem prog_mk_form (xs ys : Term)
 private theorem list_concat_lists_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have ha :
-      __eo_is_list f a = Term.Boolean true :=
-    RuleProofs.eo_requires_eq_of_ne_stuck
-      (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) hReq
-  have hReqEq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) =
-        __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) :=
-    RuleProofs.eo_requires_result_eq_of_ne_stuck
-      (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) hReq
-  have hReqTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck := by
-    rwa [hReqEq] at hReq
-  have hb :
       __eo_is_list f b = Term.Boolean true :=
-    RuleProofs.eo_requires_eq_of_ne_stuck
-      (__eo_is_list f b) (Term.Boolean true)
-      (__eo_list_concat_rec a b) hReqTail
-  exact ⟨ha, hb⟩
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem reUnion_list_smt_typeof_reglan_of_non_none (t : Term) :
     __eo_is_list (Term.UOp UserOp.re_union) t = Term.Boolean true ->

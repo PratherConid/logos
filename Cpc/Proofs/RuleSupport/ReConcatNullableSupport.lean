@@ -239,16 +239,23 @@ theorem list_concat_rec_rel_right (M : SmtModel) :
         unfold __eo_list_concat_rec; split <;> simp_all
       rw [hEqz, hEqz']; exact hXX
 
-/-- `__eo_list_concat` reduces to `__eo_list_concat_rec` for two proper lists. -/
+/-- The only nil of `re_concat` is `(str.to_re "")`. -/
+theorem reConcat_nil_unique :
+    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_concat) t = Term.Boolean true ->
+      t = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) := by
+  intro t h
+  unfold __eo_is_list_nil at h
+  split at h <;> first | rfl | simp_all
+
+/-- `__eo_list_concat` of `re_concat` reduces to `__eo_list_concat_rec` for
+two proper lists: they end in the same nil, the only one `re_concat` has. -/
 theorem list_concat_reduce (f a b : Term)
     (ha : __eo_is_list f a = Term.Boolean true)
-    (hb : __eo_is_list f b = Term.Boolean true) :
+    (hb : __eo_is_list f b = Term.Boolean true)
+    (hf : f = Term.UOp UserOp.re_concat := by rfl) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  change __eo_requires (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) = __eo_list_concat_rec a b
-  rw [ha, hb]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  subst hf
+  exact eo_list_concat_eq_rec_of_unique_nil reConcat_nil_unique ha hb
 
 /-- `__eo_list_concat_rec` of two proper `re_concat` lists is again a proper list. -/
 theorem list_concat_rec_is_list :
