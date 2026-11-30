@@ -377,10 +377,14 @@ def __eo_nameof : Term -> Term
   | _ => Term.Stuck
 
 
+def __eo_is_var_internal : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | (Term.Var s T) => (Term.Boolean true)
+  | x => (Term.Boolean false)
+
+
 def __eo_is_var : Term -> Term
-  | x =>
-    let _v0 := (Term.Var (__eo_nameof x) (__eo_typeof x))
-    (Term.Boolean (native_and (native_not (native_teq _v0 Term.Stuck)) (native_and (native_not (native_teq x Term.Stuck)) (native_teq x _v0))))
+  | x => (Term.Boolean (native_and (native_not (native_teq x Term.Stuck)) (native_teq (__eo_is_var_internal x) (Term.Boolean true))))
 
 
 def __eo_dtc_resolve : DatatypeCons -> DatatypeDecl -> DatatypeCons
