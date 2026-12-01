@@ -394,8 +394,6 @@ import Cpc.Proofs.Rules.Bv_merge_sign_extend_1
 import Cpc.Proofs.Rules.Bv_merge_sign_extend_2
 import Cpc.Proofs.Rules.Bv_sign_extend_eq_const_1
 import Cpc.Proofs.Rules.Bv_sign_extend_eq_const_2
-import Cpc.Proofs.Rules.Bv_zero_extend_eq_const_1
-import Cpc.Proofs.Rules.Bv_zero_extend_eq_const_2
 import Cpc.Proofs.Rules.Bv_zero_extend_ult_const_1
 import Cpc.Proofs.Rules.Bv_zero_extend_ult_const_2
 import Cpc.Proofs.Rules.Bv_sign_extend_ult_const_1
@@ -2577,16 +2575,6 @@ by
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
         intro N hN _hAgree
         exact cmd_step_bv_sign_extend_eq_const_2_properties N hN s args premises
-          (by simpa using hCmdTrans) hPremisesBool hResultTy
-  | bv_zero_extend_eq_const_1 =>
-      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-        intro N hN _hAgree
-        exact cmd_step_bv_zero_extend_eq_const_1_properties N hN s args premises
-          (by simpa using hCmdTrans) hPremisesBool hResultTy
-  | bv_zero_extend_eq_const_2 =>
-      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-        intro N hN _hAgree
-        exact cmd_step_bv_zero_extend_eq_const_2_properties N hN s args premises
           (by simpa using hCmdTrans) hPremisesBool hResultTy
   | bv_zero_extend_ult_const_1 =>
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by

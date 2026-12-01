@@ -1780,8 +1780,6 @@ private def parserRules : List (String × CRule) := [
   ("bv-merge-sign-extend-2", .bv_merge_sign_extend_2),
   ("bv-sign-extend-eq-const-1", .bv_sign_extend_eq_const_1),
   ("bv-sign-extend-eq-const-2", .bv_sign_extend_eq_const_2),
-  ("bv-zero-extend-eq-const-1", .bv_zero_extend_eq_const_1),
-  ("bv-zero-extend-eq-const-2", .bv_zero_extend_eq_const_2),
   ("bv-zero-extend-ult-const-1", .bv_zero_extend_ult_const_1),
   ("bv-zero-extend-ult-const-2", .bv_zero_extend_ult_const_2),
   ("bv-sign-extend-ult-const-1", .bv_sign_extend_ult_const_1),
