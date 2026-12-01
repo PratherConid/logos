@@ -4,6 +4,8 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.ArithPolyNormRelSupport
 import all Cpc.Proofs.RuleSupport.ArithPolyNormRelSupport
+public import Cpc.Proofs.RuleSupport.PolyNormListSupport
+import all Cpc.Proofs.RuleSupport.PolyNormListSupport
 
 open Eo
 open SmtEval
@@ -828,105 +830,129 @@ decreasing_by
         simp
     omega
 
-private theorem bv_poly_int_wf_of_poly_mul_mon
-    {m p : Term}
-    (hm : bv_mon_int_wf m)
-    (hp : bv_poly_int_wf p) :
-  bv_poly_int_wf (__poly_mul_mon m p) := by
-  have hMNe : m ≠ Term.Stuck := bv_mon_int_wf_ne_stuck hm
+private theorem bv_poly_pw_of_int_wf {p : Term} (hp : bv_poly_int_wf p) :
+    PolyNormList.PW bv_mon_int_wf p := by
   induction hp with
-  | zero =>
-      simpa [__poly_mul_mon, hMNe] using bv_poly_int_wf.zero
-  | cons m2 p2 hm2 hp2 ih =>
-      have hMul : bv_mon_int_wf (__mon_mul_mon m m2) :=
-        bv_mon_int_wf_of_mon_mul_mon hm hm2
-      have hMulNe : __mon_mul_mon m m2 ≠ Term.Stuck :=
-        bv_mon_int_wf_ne_stuck hMul
-      have hHead :
-          bv_poly_int_wf
-            (__eo_mk_apply
-              (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-              (Term.UOp UserOp._at__at_poly_zero)) := by
-        simpa [__eo_mk_apply, hMulNe] using
-          (bv_poly_int_wf.cons
-            (__mon_mul_mon m m2)
-            (Term.UOp UserOp._at__at_poly_zero)
-            hMul
-            bv_poly_int_wf.zero)
-      simpa [__poly_mul_mon, hMNe] using bv_poly_int_wf_of_poly_add hHead ih
+  | zero => exact PolyNormList.PW.zero
+  | cons m p hm _ ih => exact PolyNormList.PW.cons hm ih
 
-private theorem bv_poly_denote_of_poly_mul_mon
-    (M : SmtModel) {m p : Term}
-    (hm : bv_mon_int_wf m)
-    (hp : bv_poly_int_wf p) :
-  bv_poly_denote M (__poly_mul_mon m p) =
-    bv_mon_denote M m * bv_poly_denote M p := by
-  have hMNe : m ≠ Term.Stuck := bv_mon_int_wf_ne_stuck hm
+private theorem bv_poly_int_wf_of_pw {p : Term} (hp : PolyNormList.PW bv_mon_int_wf p) :
+    bv_poly_int_wf p := by
   induction hp with
-  | zero =>
-      simp [__poly_mul_mon, bv_poly_denote]
-  | cons m2 p2 hm2 hp2 ih =>
-      have hMul : bv_mon_int_wf (__mon_mul_mon m m2) :=
-        bv_mon_int_wf_of_mon_mul_mon hm hm2
-      have hMulNe : __mon_mul_mon m m2 ≠ Term.Stuck :=
-        bv_mon_int_wf_ne_stuck hMul
-      have hHead :
-          bv_poly_int_wf
-            (__eo_mk_apply
-              (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-              (Term.UOp UserOp._at__at_poly_zero)) := by
-        simpa [__eo_mk_apply, hMulNe] using
-          (bv_poly_int_wf.cons
-            (__mon_mul_mon m m2)
-            (Term.UOp UserOp._at__at_poly_zero)
-            hMul
-            bv_poly_int_wf.zero)
-      rw [show
-        __poly_mul_mon m
-            (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m2) p2) =
-          __poly_add
-            (__eo_mk_apply
-              (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-              (Term.UOp UserOp._at__at_poly_zero))
-            (__poly_mul_mon m p2) by
-        simp [__poly_mul_mon]]
-      rw [bv_poly_denote_of_poly_add M hHead
-        (bv_poly_int_wf_of_poly_mul_mon hm hp2)]
-      simp [bv_poly_denote, __eo_mk_apply, bv_mon_denote_of_mon_mul_mon M hm hm2, ih]
-      rw [Int.mul_add]
+  | zero => exact bv_poly_int_wf.zero
+  | cons hm _ ih => exact bv_poly_int_wf.cons _ _ hm ih
+
+/-- The bit-vector polynomials, as an interpretation of the list programs of the
+polynomial normalizer. -/
+private noncomputable def bvPolyAlg (M : SmtModel) : PolyNormList.PolyAlg Int where
+  MW := bv_mon_int_wf
+  D := bv_poly_denote M
+  Dm := bv_mon_denote M
+  zeroD := by simp [bv_poly_denote]
+  consD := by intro m p _ _; simp [bv_poly_denote]
+  monShape := by
+    intro m hm
+    cases hm with
+    | mk vars c hvars => exact ⟨vars, _, rfl, bv_mvar_wf_ne_stuck hvars⟩
+  addW := fun h1 h2 =>
+    bv_poly_pw_of_int_wf (bv_poly_int_wf_of_poly_add (bv_poly_int_wf_of_pw h1) (bv_poly_int_wf_of_pw h2))
+  addD := fun h1 h2 =>
+    bv_poly_denote_of_poly_add M (bv_poly_int_wf_of_pw h1) (bv_poly_int_wf_of_pw h2)
+  mulMonW := bv_mon_int_wf_of_mon_mul_mon
+  mulMonD := bv_mon_denote_of_mon_mul_mon M
 
 private theorem bv_poly_int_wf_of_poly_mul
-    {p1 p2 : Term}
+    (M : SmtModel) {p1 p2 : Term}
     (hp1 : bv_poly_int_wf p1)
     (hp2 : bv_poly_int_wf p2) :
-  bv_poly_int_wf (__poly_mul p1 p2) := by
-  have hP2Ne : p2 ≠ Term.Stuck := bv_poly_int_wf_ne_stuck hp2
-  induction hp1 with
-  | zero =>
-      simpa [__poly_mul, hP2Ne] using bv_poly_int_wf.zero
-  | cons m p1 hm hp1 ih =>
-      simpa [__poly_mul, hP2Ne] using
-        bv_poly_int_wf_of_poly_add
-          (bv_poly_int_wf_of_poly_mul_mon hm hp2)
-          ih
+  bv_poly_int_wf (__poly_mul p1 p2) :=
+  bv_poly_int_wf_of_pw
+    (PolyNormList.poly_mul_spec (bvPolyAlg M)
+      (bv_poly_pw_of_int_wf hp1) (bv_poly_pw_of_int_wf hp2)).1
 
 private theorem bv_poly_denote_of_poly_mul
     (M : SmtModel) {p1 p2 : Term}
     (hp1 : bv_poly_int_wf p1)
     (hp2 : bv_poly_int_wf p2) :
   bv_poly_denote M (__poly_mul p1 p2) =
-    bv_poly_denote M p1 * bv_poly_denote M p2 := by
-  have hP2Ne : p2 ≠ Term.Stuck := bv_poly_int_wf_ne_stuck hp2
-  induction hp1 with
-  | zero =>
-      simp [__poly_mul, bv_poly_denote]
-  | cons m p1 hm hp1 ih =>
-      simp [__poly_mul, bv_poly_denote_of_poly_add M
-          (bv_poly_int_wf_of_poly_mul_mon hm hp2)
-          (bv_poly_int_wf_of_poly_mul hp1 hp2),
-        bv_poly_denote_of_poly_mul_mon M hm hp2, ih,
-        bv_poly_denote]
-      rw [Int.add_mul]
+    bv_poly_denote M p1 * bv_poly_denote M p2 :=
+  (PolyNormList.poly_mul_spec (bvPolyAlg M)
+    (bv_poly_pw_of_int_wf hp1) (bv_poly_pw_of_int_wf hp2)).2
+
+/-- What the normalizer's list of the summands of a term says of the term's
+normal form: its elements are well formed, and their sum is that normal form. -/
+private def bv_summands_ok (M : SmtModel) (t : Term) : Prop :=
+  PolyNormList.PL (bvPolyAlg M) (__get_bv_poly_norm_summands t) ∧
+    PolyNormList.lsum (bvPolyAlg M) (__get_bv_poly_norm_summands t) =
+      bv_poly_denote M (__get_bv_poly_norm_rec t)
+
+private theorem bv_summands_of_not_bvadd
+    {t : Term} (hNe : t ≠ Term.Stuck)
+    (hP : ¬ ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) :
+  __get_bv_poly_norm_summands t =
+    __eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_bv_poly_norm_rec t))
+      Term.__eo_List_nil := by
+  rw [__get_bv_poly_norm_summands.eq_def]
+  split
+  · exact absurd rfl hNe
+  · exact absurd ⟨_, _, rfl⟩ hP
+  · rfl
+
+private theorem bv_summands_ok_of_not_bvadd
+    (M : SmtModel) {t : Term} (hNe : t ≠ Term.Stuck)
+    (hP : ¬ ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)
+    (hWf : bv_poly_int_wf (__get_bv_poly_norm_rec t)) :
+  bv_summands_ok M t := by
+  have hRecNe := bv_poly_int_wf_ne_stuck hWf
+  rw [bv_summands_ok, bv_summands_of_not_bvadd hNe hP]
+  simp only [__eo_mk_apply]
+  refine ⟨PolyNormList.PL.cons (bv_poly_pw_of_int_wf hWf) PolyNormList.PL.nil, ?_⟩
+  simp [PolyNormList.lsum, bvPolyAlg]
+
+/-- The normal form of a bit-vector sum, from those of its first summand and of
+the summands of the rest. -/
+private theorem bv_poly_norm_rec_bvadd
+    (M : SmtModel) {y x : Term}
+    (hWfY : bv_poly_int_wf (__get_bv_poly_norm_rec y))
+    (hX : bv_summands_ok M x) :
+  bv_poly_int_wf (__get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) ∧
+    bv_poly_denote M (__get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) =
+      bv_poly_denote M (__get_bv_poly_norm_rec y) + bv_poly_denote M (__get_bv_poly_norm_rec x) ∧
+    bv_summands_ok M (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) := by
+  obtain ⟨hLX, hSX⟩ := hX
+  have hYNe := bv_poly_int_wf_ne_stuck hWfY
+  have hLXNe := hLX.ne_stuck
+  have hL : PolyNormList.PL (bvPolyAlg M)
+      (Term.Apply (Term.Apply Term.__eo_List_cons (__get_bv_poly_norm_rec y))
+        (__get_bv_poly_norm_summands x)) :=
+    PolyNormList.PL.cons (bv_poly_pw_of_int_wf hWfY) hLX
+  obtain ⟨hW, hD⟩ := PolyNormList.poly_sum_spec (bvPolyAlg M) hL
+  have hRec : __get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) =
+      __poly_sum (Term.Apply (Term.Apply Term.__eo_List_cons (__get_bv_poly_norm_rec y))
+        (__get_bv_poly_norm_summands x)) := by
+    rw [__get_bv_poly_norm_rec]
+    simp [__eo_mk_apply]
+  have hSum : __get_bv_poly_norm_summands (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) =
+      Term.Apply (Term.Apply Term.__eo_List_cons (__get_bv_poly_norm_rec y))
+        (__get_bv_poly_norm_summands x) := by
+    rw [__get_bv_poly_norm_summands]
+    simp [__eo_mk_apply]
+  have hDen : bv_poly_denote M
+      (__get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) =
+      bv_poly_denote M (__get_bv_poly_norm_rec y) + bv_poly_denote M (__get_bv_poly_norm_rec x) := by
+    rw [hRec]
+    change (bvPolyAlg M).D _ = _
+    rw [hD]
+    simp only [PolyNormList.lsum]
+    rw [hSX]
+    rfl
+  refine ⟨?_, hDen, ?_⟩
+  · rw [hRec]; exact bv_poly_int_wf_of_pw hW
+  · refine ⟨by rw [hSum]; exact hL, ?_⟩
+    rw [hSum, hDen]
+    simp only [PolyNormList.lsum]
+    rw [hSX]
+    rfl
 
 private theorem bv_poly_int_wf_of_poly_mod_coeffs
     {p : Term} (m : native_Int)
@@ -1320,10 +1346,27 @@ private theorem bv_poly_norm_rec_sound
         bv_atom_denote M t % native_int_pow2 (native_nat_to_int w) := by
   let rec go (t : Term) (w : native_Nat)
       (hTy : __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w) :
-      bv_poly_int_wf (__get_bv_poly_norm_rec t) ∧
+      (bv_poly_int_wf (__get_bv_poly_norm_rec t) ∧
         bv_poly_denote M (__get_bv_poly_norm_rec t) %
             native_int_pow2 (native_nat_to_int w) =
-          bv_atom_denote M t % native_int_pow2 (native_nat_to_int w) := by
+          bv_atom_denote M t % native_int_pow2 (native_nat_to_int w)) ∧
+        bv_summands_ok M t := by
+    by_cases hP : ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x
+    · obtain ⟨y, x, rfl⟩ := hP
+      rcases bvadd_args_of_bitvec_type y x w hTy with ⟨hyTy, hxTy⟩
+      rcases (go y w hyTy).1 with ⟨hWfY, hRecY⟩
+      rcases go x w hxTy with ⟨⟨_hWfX, hRecX⟩, hSumX⟩
+      obtain ⟨hWf, hDen, hSum⟩ := bv_poly_norm_rec_bvadd M hWfY hSumX
+      refine ⟨⟨hWf, ?_⟩, hSum⟩
+      rw [hDen]
+      exact (emod_add_congr hRecY hRecX).trans
+        (bv_atom_denote_bvadd_mod M hM y x w hTy).symm
+    have hNotStuck : t ≠ Term.Stuck := bv_atom_ne_stuck_of_smt_bitvec_type hTy
+    suffices hA : bv_poly_int_wf (__get_bv_poly_norm_rec t) ∧
+        bv_poly_denote M (__get_bv_poly_norm_rec t) %
+            native_int_pow2 (native_nat_to_int w) =
+          bv_atom_denote M t % native_int_pow2 (native_nat_to_int w) from
+      ⟨hA, bv_summands_ok_of_not_bvadd M hNotStuck hP hA.1⟩
     have fallback
         (hNorm : __get_bv_poly_norm_rec t = bv_var_poly t) :
         bv_poly_int_wf (__get_bv_poly_norm_rec t) ∧
@@ -1464,7 +1507,7 @@ private theorem bv_poly_norm_rec_sound
           by_cases hNeg : op = UserOp.bvneg
           · subst op
             have hxTy := bvneg_arg_of_bitvec_type x w (by simpa [hEq] using hTy)
-            rcases go x w hxTy with ⟨hWfX, hRecX⟩
+            rcases (go x w hxTy).1 with ⟨hWfX, hRecX⟩
             have hWf :
                 bv_poly_int_wf (__get_bv_poly_norm_rec (Term.Apply (Term.UOp UserOp.bvneg) x)) :=
               by simpa [__get_bv_poly_norm_rec] using bv_poly_int_wf_of_poly_neg hWfX
@@ -1493,30 +1536,7 @@ private theorem bv_poly_norm_rec_sound
           case UOp op =>
             by_cases hAdd : op = UserOp.bvadd
             · subst op
-              have hTy' :
-                  __smtx_typeof (__eo_to_smt
-                    (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) =
-                    SmtType.BitVec w := by simpa [hEq] using hTy
-              rcases bvadd_args_of_bitvec_type y x w hTy' with ⟨hyTy, hxTy⟩
-              rcases go y w hyTy with ⟨hWfY, hRecY⟩
-              rcases go x w hxTy with ⟨hWfX, hRecX⟩
-              have hWf : bv_poly_int_wf
-                  (__get_bv_poly_norm_rec
-                    (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) := by
-                simpa [__get_bv_poly_norm_rec] using
-                  bv_poly_int_wf_of_poly_add hWfY hWfX
-              refine ⟨hWf, ?_⟩
-              have hDen :
-                  bv_poly_denote M
-                      (__get_bv_poly_norm_rec
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) =
-                    bv_poly_denote M (__get_bv_poly_norm_rec y) +
-                      bv_poly_denote M (__get_bv_poly_norm_rec x) := by
-                simpa [__get_bv_poly_norm_rec] using
-                  bv_poly_denote_of_poly_add M hWfY hWfX
-              rw [hDen]
-              exact (emod_add_congr hRecY hRecX).trans
-                (bv_atom_denote_bvadd_mod M hM y x w hTy').symm
+              exact absurd ⟨y, x, hEq⟩ hP
             · by_cases hSub : op = UserOp.bvsub
               · subst op
                 have hTy' :
@@ -1524,8 +1544,8 @@ private theorem bv_poly_norm_rec_sound
                       (Term.Apply (Term.Apply (Term.UOp UserOp.bvsub) y) x)) =
                       SmtType.BitVec w := by simpa [hEq] using hTy
                 rcases bvsub_args_of_bitvec_type y x w hTy' with ⟨hyTy, hxTy⟩
-                rcases go y w hyTy with ⟨hWfY, hRecY⟩
-                rcases go x w hxTy with ⟨hWfX, hRecX⟩
+                rcases (go y w hyTy).1 with ⟨hWfY, hRecY⟩
+                rcases (go x w hxTy).1 with ⟨hWfX, hRecX⟩
                 have hNegWf := bv_poly_int_wf_of_poly_neg hWfX
                 have hWf : bv_poly_int_wf
                     (__get_bv_poly_norm_rec
@@ -1558,13 +1578,13 @@ private theorem bv_poly_norm_rec_sound
                         (Term.Apply (Term.Apply (Term.UOp UserOp.bvmul) y) x)) =
                         SmtType.BitVec w := by simpa [hEq] using hTy
                   rcases bvmul_args_of_bitvec_type y x w hTy' with ⟨hyTy, hxTy⟩
-                  rcases go y w hyTy with ⟨hWfY, hRecY⟩
-                  rcases go x w hxTy with ⟨hWfX, hRecX⟩
+                  rcases (go y w hyTy).1 with ⟨hWfY, hRecY⟩
+                  rcases (go x w hxTy).1 with ⟨hWfX, hRecX⟩
                   have hWf : bv_poly_int_wf
                       (__get_bv_poly_norm_rec
                         (Term.Apply (Term.Apply (Term.UOp UserOp.bvmul) y) x)) := by
                     simpa [__get_bv_poly_norm_rec] using
-                      bv_poly_int_wf_of_poly_mul hWfY hWfX
+                      bv_poly_int_wf_of_poly_mul M hWfY hWfX
                   refine ⟨hWf, ?_⟩
                   have hDen :
                       bv_poly_denote M
@@ -1637,7 +1657,7 @@ private theorem bv_poly_norm_rec_sound
           simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
             __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
             SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-  exact go
+  exact fun t w hTy => (go t w hTy).1
 
 private theorem poly_mod_coeffs_ne_stuck_right
     {p w : Term} :

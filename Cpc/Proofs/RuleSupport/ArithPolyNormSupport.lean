@@ -9,6 +9,8 @@ public import Cpc.Proofs.TypePreservation.CoreArith
 import all Cpc.Proofs.TypePreservation.CoreArith
 public import Cpc.Proofs.TypePreservation.Helpers
 import all Cpc.Proofs.TypePreservation.Helpers
+public import Cpc.Proofs.RuleSupport.PolyNormListSupport
+import all Cpc.Proofs.RuleSupport.PolyNormListSupport
 
 public section
 
@@ -653,44 +655,6 @@ decreasing_by
         simp
     omega
 
-private theorem arith_poly_rational_of_poly_mul_mon_const
-    (M : SmtModel) (q : native_Rat) {p : Term}
-    (hp : arith_poly_rational M p) :
-  arith_poly_rational M (__poly_mul_mon (arith_const_mon q) p) := by
-  induction hp with
-  | zero =>
-      simpa [arith_const_mon, __poly_mul_mon] using arith_poly_rational.zero (M := M)
-  | @cons m p hm hp ih =>
-      cases hm with
-      | mk vars c hvars =>
-          have hVars : vars ≠ Term.Stuck := arith_mvar_rational_ne_stuck hvars
-          have hHead :
-              arith_poly_rational M
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp._at__at_poly)
-                    (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                      (Term.Rational (native_qmult q c))))
-                  (Term.UOp UserOp._at__at_poly_zero)) := by
-            exact arith_poly_rational.cons
-              (M := M)
-              (Term.Apply
-                (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                (Term.Rational (native_qmult q c)))
-              (Term.UOp UserOp._at__at_poly_zero)
-              (arith_mon_rational.mk (M := M) vars (native_qmult q c) hvars)
-              (arith_poly_rational.zero (M := M))
-          change arith_poly_rational M
-            (__poly_add
-              (__eo_mk_apply
-                (__eo_mk_apply (Term.UOp UserOp._at__at_poly)
-                  (__mon_mul_mon (arith_const_mon q)
-                    (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                      (Term.Rational c))))
-                (Term.UOp UserOp._at__at_poly_zero))
-              (__poly_mul_mon (arith_const_mon q) p))
-          rw [poly_of_mon_mul_mon_const_left q c vars hVars]
-          exact arith_poly_rational_of_poly_add M hHead ih
-
 private theorem arith_mvar_rational_of_mvar_mul_mvar
     (M : SmtModel) {vars1 vars2 : Term}
     (hvars1 : arith_mvar_rational M vars1)
@@ -777,49 +741,6 @@ private theorem arith_mon_rational_of_mon_mul_mon
                 simp [__mon_mul_mon, __eo_mul, __eo_mk_apply]]
           exact arith_mon_rational.mk (M := M) (__mvar_mul_mvar vars1 vars2)
             (native_qmult c1 c2) (arith_mvar_rational_of_mvar_mul_mvar M hvars1 hvars2)
-
-private theorem arith_poly_rational_of_poly_mul_mon
-    (M : SmtModel) {m p : Term}
-    (hm : arith_mon_rational M m)
-    (hp : arith_poly_rational M p) :
-  arith_poly_rational M (__poly_mul_mon m p) := by
-  have hMNe : m ≠ Term.Stuck := arith_mon_rational_ne_stuck hm
-  induction hp with
-  | zero =>
-      simpa [__poly_mul_mon, hMNe] using arith_poly_rational.zero (M := M)
-  | @cons m2 p2 hm2 hp2 ih =>
-      have hMul : arith_mon_rational M (__mon_mul_mon m m2) :=
-        arith_mon_rational_of_mon_mul_mon M hm hm2
-      have hMulNe : __mon_mul_mon m m2 ≠ Term.Stuck :=
-        arith_mon_rational_ne_stuck hMul
-      have hHead :
-          arith_poly_rational M
-            (__eo_mk_apply
-              (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-              (Term.UOp UserOp._at__at_poly_zero)) := by
-        simpa [__eo_mk_apply, hMulNe] using
-          (arith_poly_rational.cons
-            (M := M)
-            (__mon_mul_mon m m2)
-            (Term.UOp UserOp._at__at_poly_zero)
-            hMul
-            (arith_poly_rational.zero (M := M)))
-      simpa [__poly_mul_mon, hMNe] using arith_poly_rational_of_poly_add M hHead ih
-
-private theorem arith_poly_rational_of_poly_mul
-    (M : SmtModel) {p1 p2 : Term}
-    (hp1 : arith_poly_rational M p1)
-    (hp2 : arith_poly_rational M p2) :
-  arith_poly_rational M (__poly_mul p1 p2) := by
-  have hP2Ne : p2 ≠ Term.Stuck := arith_poly_rational_ne_stuck hp2
-  induction hp1 with
-  | zero =>
-      simpa [__poly_mul, hP2Ne] using arith_poly_rational.zero (M := M)
-  | @cons m p1 hm hp1 ih =>
-      simpa [__poly_mul, hP2Ne] using
-        arith_poly_rational_of_poly_add M
-          (arith_poly_rational_of_poly_mul_mon M hm hp2)
-          ih
 
 private theorem arith_mvar_denote_real_rational_or_notValue
     (M : SmtModel) (vars : Term) :
@@ -1953,71 +1874,97 @@ decreasing_by
         simp
     omega
 
-private theorem arith_poly_denote_real_of_poly_mul_mon_rational
-    (M : SmtModel) {m p : Term}
-    (hm : arith_mon_rational M m)
+/-- The real number a rational denotation stands for. -/
+private noncomputable def arith_value_real : SmtValue -> native_Real
+  | SmtValue.Real q => q
+  | _ => 0
+
+private theorem arith_poly_pw_of_rational {M : SmtModel} {p : Term}
     (hp : arith_poly_rational M p) :
-  arith_poly_denote_real M (__poly_mul_mon m p) =
-    __smtx_model_eval_mult (arith_mon_denote_real M m) (arith_poly_denote_real M p) := by
-  have hMNe : m ≠ Term.Stuck := arith_mon_rational_ne_stuck hm
-  rcases arith_mon_denote_real_rational_of_rational_support M hm with ⟨qm, hMonEq⟩
+    PolyNormList.PW (arith_mon_rational M) p := by
   induction hp with
-  | zero =>
-      rw [hMonEq]
-      simp [__poly_mul_mon, arith_poly_denote_real, __smtx_model_eval_mult, 
-        ]
-  | @cons m2 p2 hm2 hp2 ih =>
-      have hMul : arith_mon_rational M (__mon_mul_mon m m2) :=
-        arith_mon_rational_of_mon_mul_mon M hm hm2
-      have hMulNe : __mon_mul_mon m m2 ≠ Term.Stuck :=
-        arith_mon_rational_ne_stuck hMul
-      have hHead :
-          arith_poly_rational M
-            (__eo_mk_apply
-              (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-              (Term.UOp UserOp._at__at_poly_zero)) := by
-        simpa [__eo_mk_apply, hMulNe] using
-          (arith_poly_rational.cons
-            (M := M)
-            (__mon_mul_mon m m2)
-            (Term.UOp UserOp._at__at_poly_zero)
-            hMul
-            (arith_poly_rational.zero (M := M)))
-      have hMulTail : arith_poly_rational M (__poly_mul_mon m p2) :=
-        arith_poly_rational_of_poly_mul_mon M hm hp2
-      have hMon2Val : ∃ q, arith_mon_denote_real M m2 = SmtValue.Real q :=
-        arith_mon_denote_real_rational_of_rational_support M hm2
-      have hPoly2Val : ∃ q, arith_poly_denote_real M p2 = SmtValue.Real q :=
-        arith_poly_denote_real_rational_of_rational_support M hp2
-      have hHeadEq :
-          arith_poly_denote_real M
-              (__eo_mk_apply
-                (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-                (Term.UOp UserOp._at__at_poly_zero)) =
-            __smtx_model_eval_mult (arith_mon_denote_real M m) (arith_mon_denote_real M m2) := by
-        rcases hMon2Val with ⟨qm2, hMon2Eq⟩
-        simp [arith_poly_denote_real, __eo_mk_apply, __smtx_model_eval_plus,
-          ]
-        rw [arith_mon_denote_real_of_mon_mul_mon_rational M hm hm2, hMonEq, hMon2Eq]
-        simp [__smtx_model_eval_mult]
-      have hStep :
-          arith_poly_denote_real M
-              (__poly_mul_mon m
-                (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m2) p2)) =
-            __smtx_model_eval_plus
-              (arith_poly_denote_real M
-                (__eo_mk_apply
-                  (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m m2))
-                  (Term.UOp UserOp._at__at_poly_zero)))
-              (arith_poly_denote_real M (__poly_mul_mon m p2)) := by
-        simpa [__poly_mul_mon, hMNe] using arith_poly_denote_real_of_poly_add_rational M hHead hMulTail
-      rcases hMon2Val with ⟨qm2, hMon2Eq⟩
-      rcases hPoly2Val with ⟨qp2, hPoly2Eq⟩
-      rw [hStep, hHeadEq, ih, hMonEq]
-      simpa [arith_poly_denote_real, hMon2Eq, hPoly2Eq] using
-        (smtx_model_eval_mult_rational_left_distrib_plus_of_rational_or_notValue
-          qm (arith_mon_denote_real M m2) (arith_poly_denote_real M p2)
-          (Or.inl ⟨qm2, hMon2Eq⟩) (Or.inl ⟨qp2, hPoly2Eq⟩))
+  | zero => exact PolyNormList.PW.zero
+  | cons m p hm _ ih => exact PolyNormList.PW.cons hm ih
+
+private theorem arith_poly_rational_of_pw {M : SmtModel} {p : Term}
+    (hp : PolyNormList.PW (arith_mon_rational M) p) :
+    arith_poly_rational M p := by
+  induction hp with
+  | zero => exact arith_poly_rational.zero
+  | cons hm _ ih => exact arith_poly_rational.cons _ _ hm ih
+
+private theorem arith_poly_denote_real_eq_value_real {M : SmtModel} {p : Term}
+    (hp : arith_poly_rational M p) :
+    arith_poly_denote_real M p =
+      SmtValue.Real (arith_value_real (arith_poly_denote_real M p)) := by
+  rcases arith_poly_denote_real_rational_of_rational_support M hp with ⟨q, hq⟩
+  simp [hq, arith_value_real]
+
+private theorem arith_mon_denote_real_eq_value_real {M : SmtModel} {m : Term}
+    (hm : arith_mon_rational M m) :
+    arith_mon_denote_real M m =
+      SmtValue.Real (arith_value_real (arith_mon_denote_real M m)) := by
+  rcases arith_mon_denote_real_rational_of_rational_support M hm with ⟨q, hq⟩
+  simp [hq, arith_value_real]
+
+/-- The arithmetic polynomials, as an interpretation of the list programs of the
+polynomial normalizer. -/
+private noncomputable def arithPolyAlg (M : SmtModel) : PolyNormList.PolyAlg native_Real where
+  MW := arith_mon_rational M
+  D p := arith_value_real (arith_poly_denote_real M p)
+  Dm m := arith_value_real (arith_mon_denote_real M m)
+  zeroD := by simp [arith_poly_denote_real, arith_value_real, native_mk_real]
+  consD := by
+    intro m p hm hp
+    rw [arith_poly_denote_real, arith_mon_denote_real_eq_value_real hm,
+      arith_poly_denote_real_eq_value_real (arith_poly_rational_of_pw hp)]
+    simp [__smtx_model_eval_plus, arith_value_real, native_rplus]
+  monShape := by
+    intro m hm
+    cases hm with
+    | mk vars c hvars => exact ⟨vars, _, rfl, arith_mvar_rational_ne_stuck hvars⟩
+  addW := fun h1 h2 =>
+    arith_poly_pw_of_rational
+      (arith_poly_rational_of_poly_add M (arith_poly_rational_of_pw h1)
+        (arith_poly_rational_of_pw h2))
+  addD := by
+    intro p q hp hq
+    have hp' := arith_poly_rational_of_pw hp
+    have hq' := arith_poly_rational_of_pw hq
+    rw [arith_poly_denote_real_of_poly_add_rational M hp' hq',
+      arith_poly_denote_real_eq_value_real hp', arith_poly_denote_real_eq_value_real hq']
+    simp [__smtx_model_eval_plus, arith_value_real, native_rplus]
+  mulMonW := fun h1 h2 => arith_mon_rational_of_mon_mul_mon _ h1 h2
+  mulMonD := by
+    intro m1 m2 h1 h2
+    rw [arith_mon_denote_real_of_mon_mul_mon_rational M h1 h2,
+      arith_mon_denote_real_eq_value_real h1, arith_mon_denote_real_eq_value_real h2]
+    simp [__smtx_model_eval_mult, arith_value_real, native_rmult]
+
+/-- `$poly_mul_mon`, which the signature defines in terms of the list programs. -/
+private abbrev arith_poly_mul_mon (m p : Term) : Term :=
+  __poly_sum (__poly_mul_mon_runs m p)
+
+private theorem arith_mon_rational_const (M : SmtModel) (q : native_Rat) :
+    arith_mon_rational M (arith_const_mon q) :=
+  arith_mon_rational.mk Term.__eo_List_nil q arith_mvar_rational.nil
+
+private theorem arith_poly_rational_of_poly_mul_mon_const
+    (M : SmtModel) (q : native_Rat) {p : Term}
+    (hp : arith_poly_rational M p) :
+  arith_poly_rational M (arith_poly_mul_mon (arith_const_mon q) p) :=
+  arith_poly_rational_of_pw
+    (PolyNormList.poly_mul_mon_spec (arithPolyAlg M) (arith_mon_rational_const M q)
+      (arith_poly_pw_of_rational hp)).1
+
+private theorem arith_poly_rational_of_poly_mul
+    (M : SmtModel) {p1 p2 : Term}
+    (hp1 : arith_poly_rational M p1)
+    (hp2 : arith_poly_rational M p2) :
+  arith_poly_rational M (__poly_mul p1 p2) :=
+  arith_poly_rational_of_pw
+    (PolyNormList.poly_mul_spec (arithPolyAlg M) (arith_poly_pw_of_rational hp1)
+      (arith_poly_pw_of_rational hp2)).1
 
 private theorem arith_poly_denote_real_of_poly_mul_rational
     (M : SmtModel) {p1 p2 : Term}
@@ -2025,135 +1972,28 @@ private theorem arith_poly_denote_real_of_poly_mul_rational
     (hp2 : arith_poly_rational M p2) :
   arith_poly_denote_real M (__poly_mul p1 p2) =
     __smtx_model_eval_mult (arith_poly_denote_real M p1) (arith_poly_denote_real M p2) := by
-  have hP2Ne : p2 ≠ Term.Stuck := arith_poly_rational_ne_stuck hp2
-  rcases arith_poly_denote_real_rational_of_rational_support M hp2 with ⟨qp2, hPoly2Eq⟩
-  induction hp1 with
-  | zero =>
-      rw [hPoly2Eq]
-      simp [__poly_mul, arith_poly_denote_real, __smtx_model_eval_mult, 
-        ]
-  | @cons m p1 hm hp1 ih =>
-      have hMulHead : arith_poly_rational M (__poly_mul_mon m p2) :=
-        arith_poly_rational_of_poly_mul_mon M hm hp2
-      have hMulTail : arith_poly_rational M (__poly_mul p1 p2) :=
-        arith_poly_rational_of_poly_mul M hp1 hp2
-      have hStep :
-          arith_poly_denote_real M
-              (__poly_mul (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m) p1) p2) =
-            __smtx_model_eval_plus
-              (arith_poly_denote_real M (__poly_mul_mon m p2))
-              (arith_poly_denote_real M (__poly_mul p1 p2)) := by
-        simpa [__poly_mul, hP2Ne] using arith_poly_denote_real_of_poly_add_rational M hMulHead hMulTail
-      have hMonVal : ∃ q, arith_mon_denote_real M m = SmtValue.Real q :=
-        arith_mon_denote_real_rational_of_rational_support M hm
-      have hPoly1Val : ∃ q, arith_poly_denote_real M p1 = SmtValue.Real q :=
-        arith_poly_denote_real_rational_of_rational_support M hp1
-      rcases hMonVal with ⟨qm, hMonEq⟩
-      rcases hPoly1Val with ⟨qp1, hPoly1Eq⟩
-      rw [hStep, arith_poly_denote_real_of_poly_mul_mon_rational M hm hp2, ih, hPoly2Eq]
-      simpa [arith_poly_denote_real, hMonEq, hPoly1Eq] using
-        (smtx_model_eval_mult_rational_right_distrib_plus_of_rational_or_notValue
-          qp2 (arith_mon_denote_real M m) (arith_poly_denote_real M p1)
-          (Or.inl ⟨qm, hMonEq⟩) (Or.inl ⟨qp1, hPoly1Eq⟩))
+  obtain ⟨hW, hD⟩ := PolyNormList.poly_mul_spec (arithPolyAlg M)
+    (arith_poly_pw_of_rational hp1) (arith_poly_pw_of_rational hp2)
+  rw [arith_poly_denote_real_eq_value_real (arith_poly_rational_of_pw hW),
+    arith_poly_denote_real_eq_value_real hp1, arith_poly_denote_real_eq_value_real hp2]
+  change SmtValue.Real ((arithPolyAlg M).D _) = _
+  rw [hD]
+  simp [__smtx_model_eval_mult, arithPolyAlg, native_rmult]
 
 private theorem arith_poly_denote_real_of_poly_mul_mon_const_rational
     (M : SmtModel) (q : native_Rat) {p : Term}
     (hp : arith_poly_rational M p) :
-  arith_poly_denote_real M (__poly_mul_mon (arith_const_mon q) p) =
+  arith_poly_denote_real M (arith_poly_mul_mon (arith_const_mon q) p) =
     __smtx_model_eval_mult (SmtValue.Real q) (arith_poly_denote_real M p) := by
-  induction hp with
-  | zero =>
-      simp [arith_const_mon, __poly_mul_mon, arith_poly_denote_real, __smtx_model_eval_mult,
-        ]
-  | @cons m p hm hp ih =>
-      cases hm with
-      | mk vars c hvars =>
-          let mon : Term :=
-            Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars) (Term.Rational c)
-          have hVars : vars ≠ Term.Stuck := arith_mvar_rational_ne_stuck hvars
-          have hHead :
-              arith_poly_rational M
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp._at__at_poly)
-                    (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                      (Term.Rational (native_qmult q c))))
-                  (Term.UOp UserOp._at__at_poly_zero)) := by
-            exact arith_poly_rational.cons
-              (M := M)
-              (Term.Apply
-                (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                (Term.Rational (native_qmult q c)))
-              (Term.UOp UserOp._at__at_poly_zero)
-              (arith_mon_rational.mk (M := M) vars (native_qmult q c) hvars)
-              (arith_poly_rational.zero (M := M))
-          have hMulTail :
-              arith_poly_rational M (__poly_mul_mon (arith_const_mon q) p) :=
-            arith_poly_rational_of_poly_mul_mon_const M q hp
-          have hMonVal :
-              ∃ qm, arith_mon_denote_real M mon = SmtValue.Real qm := by
-            simpa [mon] using
-              arith_mon_denote_real_rational_of_rational_support M
-                (arith_mon_rational.mk (M := M) vars c hvars)
-          have hPolyVal :
-              ∃ qp, arith_poly_denote_real M p = SmtValue.Real qp :=
-            arith_poly_denote_real_rational_of_rational_support M hp
-          have hHeadEq :
-              arith_poly_denote_real M
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp._at__at_poly)
-                      (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                        (Term.Rational (native_qmult q c))))
-                    (Term.UOp UserOp._at__at_poly_zero)) =
-                __smtx_model_eval_mult (SmtValue.Real q) (arith_mon_denote_real M mon) := by
-            rw [arith_poly_denote_real, arith_mon_denote_real_of_coeff_mul]
-            rcases hMonVal with ⟨qm, hMonVal⟩
-            simp [arith_poly_denote_real, mon, hMonVal, __smtx_model_eval_mult,
-              __smtx_model_eval_plus, 
-              ]
-          have hStep :
-              arith_poly_denote_real M (__poly_mul_mon (arith_const_mon q) (Term.Apply
-                (Term.Apply (Term.UOp UserOp._at__at_poly) mon) p)) =
-                __smtx_model_eval_plus
-                  (arith_poly_denote_real M
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp._at__at_poly)
-                        (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                          (Term.Rational (native_qmult q c))))
-                      (Term.UOp UserOp._at__at_poly_zero)))
-                  (arith_poly_denote_real M (__poly_mul_mon (arith_const_mon q) p)) := by
-            change arith_poly_denote_real M
-              (__poly_add
-                (__eo_mk_apply
-                  (__eo_mk_apply (Term.UOp UserOp._at__at_poly)
-                    (__mon_mul_mon (arith_const_mon q) mon))
-                  (Term.UOp UserOp._at__at_poly_zero))
-                (__poly_mul_mon (arith_const_mon q) p)) =
-              __smtx_model_eval_plus
-                (arith_poly_denote_real M
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp._at__at_poly)
-                      (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                        (Term.Rational (native_qmult q c))))
-                    (Term.UOp UserOp._at__at_poly_zero)))
-                (arith_poly_denote_real M (__poly_mul_mon (arith_const_mon q) p))
-            rw [show __eo_mk_apply
-                (__eo_mk_apply (Term.UOp UserOp._at__at_poly)
-                  (__mon_mul_mon (arith_const_mon q) mon))
-                (Term.UOp UserOp._at__at_poly_zero) =
-                  Term.Apply
-                    (Term.Apply (Term.UOp UserOp._at__at_poly)
-                      (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) vars)
-                        (Term.Rational (native_qmult q c))))
-                    (Term.UOp UserOp._at__at_poly_zero) by
-                  simpa [mon] using poly_of_mon_mul_mon_const_left q c vars hVars]
-            exact arith_poly_denote_real_of_poly_add_rational M hHead hMulTail
-          rw [hStep, hHeadEq, ih]
-          rcases hMonVal with ⟨qm, hMonVal⟩
-          rcases hPolyVal with ⟨qp, hPolyVal⟩
-          simpa [arith_poly_denote_real, mon, hMonVal, hPolyVal] using
-            (smtx_model_eval_mult_rational_left_distrib_plus_of_rational_or_notValue
-              q (arith_mon_denote_real M mon) (arith_poly_denote_real M p)
-              (Or.inl ⟨qm, hMonVal⟩) (Or.inl ⟨qp, hPolyVal⟩))
+  obtain ⟨hW, hD⟩ := PolyNormList.poly_mul_mon_spec (arithPolyAlg M)
+    (arith_mon_rational_const M q) (arith_poly_pw_of_rational hp)
+  rw [arith_poly_denote_real_eq_value_real (arith_poly_rational_of_pw hW),
+    arith_poly_denote_real_eq_value_real hp]
+  change SmtValue.Real ((arithPolyAlg M).D _) = _
+  rw [hD]
+  simp [__smtx_model_eval_mult, arithPolyAlg, native_rmult, arith_const_mon,
+    arith_mon_denote_real, arith_mvar_denote_real, arith_value_real, native_mk_real,
+    native_rat_to_real]
 
 private theorem arith_poly_denote_real_of_rational
     (M : SmtModel) (q : native_Rat) :
@@ -2897,13 +2737,89 @@ private theorem arith_poly_rational_of_get_arith_poly_norm_uneg
   arith_poly_rational M (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.__eoo_neg_2) t)) := by
   simpa [__get_arith_poly_norm] using arith_poly_rational_of_poly_neg M hRec
 
-private theorem arith_poly_rational_of_get_arith_poly_norm_plus
-    (M : SmtModel) (t1 t2 : Term)
-    (hRec1 : arith_poly_rational M (__get_arith_poly_norm t1))
-    (hRec2 : arith_poly_rational M (__get_arith_poly_norm t2)) :
-  arith_poly_rational M
-    (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) t1) t2)) := by
-  simpa [__get_arith_poly_norm] using arith_poly_rational_of_poly_add M hRec1 hRec2
+/-- What the normalizer's list of the summands of a term says of the term's
+normal form: its elements are rational polynomials, and their sum is that
+normal form. -/
+private def arith_summands_ok (M : SmtModel) (t : Term) : Prop :=
+  PolyNormList.PL (arithPolyAlg M) (__get_arith_poly_norm_summands t) ∧
+    PolyNormList.lsum (arithPolyAlg M) (__get_arith_poly_norm_summands t) =
+      (arithPolyAlg M).D (__get_arith_poly_norm t)
+
+private theorem arith_summands_of_not_plus
+    {t : Term} (hNe : t ≠ Term.Stuck)
+    (hP : ¬ ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x) :
+  __get_arith_poly_norm_summands t =
+    __eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_arith_poly_norm t))
+      Term.__eo_List_nil := by
+  rw [__get_arith_poly_norm_summands.eq_def]
+  split
+  · exact absurd rfl hNe
+  · exact absurd ⟨_, _, rfl⟩ hP
+  · rfl
+
+private theorem arith_summands_ok_of_not_plus
+    (M : SmtModel) {t : Term} (hNe : t ≠ Term.Stuck)
+    (hP : ¬ ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)
+    (hRat : arith_poly_rational M (__get_arith_poly_norm t)) :
+  arith_summands_ok M t := by
+  have hRecNe := arith_poly_rational_ne_stuck hRat
+  rw [arith_summands_ok, arith_summands_of_not_plus hNe hP]
+  simp only [__eo_mk_apply]
+  refine ⟨PolyNormList.PL.cons (arith_poly_pw_of_rational hRat) PolyNormList.PL.nil, ?_⟩
+  simp [PolyNormList.lsum]
+
+/-- The normal form of a sum, from those of its first summand and of the
+summands of the rest. -/
+private theorem arith_poly_norm_plus_spec
+    (M : SmtModel) {y x : Term}
+    (hRatY : arith_poly_rational M (__get_arith_poly_norm y))
+    (hRatX : arith_poly_rational M (__get_arith_poly_norm x))
+    (hX : arith_summands_ok M x) :
+  arith_poly_rational M (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) ∧
+    arith_poly_denote_real M
+        (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) =
+      __smtx_model_eval_plus (arith_poly_denote_real M (__get_arith_poly_norm y))
+        (arith_poly_denote_real M (__get_arith_poly_norm x)) ∧
+    arith_summands_ok M (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x) := by
+  obtain ⟨hLX, hSX⟩ := hX
+  have hYNe := arith_poly_rational_ne_stuck hRatY
+  have hLXNe := hLX.ne_stuck
+  have hL : PolyNormList.PL (arithPolyAlg M)
+      (Term.Apply (Term.Apply Term.__eo_List_cons (__get_arith_poly_norm y))
+        (__get_arith_poly_norm_summands x)) :=
+    PolyNormList.PL.cons (arith_poly_pw_of_rational hRatY) hLX
+  obtain ⟨hW, hD⟩ := PolyNormList.poly_sum_spec (arithPolyAlg M) hL
+  have hNorm : __get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x) =
+      __poly_sum (Term.Apply (Term.Apply Term.__eo_List_cons (__get_arith_poly_norm y))
+        (__get_arith_poly_norm_summands x)) := by
+    rw [__get_arith_poly_norm]
+    simp [__eo_mk_apply]
+  have hSum : __get_arith_poly_norm_summands
+        (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x) =
+      Term.Apply (Term.Apply Term.__eo_List_cons (__get_arith_poly_norm y))
+        (__get_arith_poly_norm_summands x) := by
+    rw [__get_arith_poly_norm_summands]
+    simp [__eo_mk_apply]
+  have hD' : (arithPolyAlg M).D
+      (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) =
+      (arithPolyAlg M).D (__get_arith_poly_norm y) +
+        (arithPolyAlg M).D (__get_arith_poly_norm x) := by
+    rw [hNorm, hD]
+    simp only [PolyNormList.lsum]
+    rw [hSX]
+  have hRat : arith_poly_rational M
+      (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) := by
+    rw [hNorm]; exact arith_poly_rational_of_pw hW
+  refine ⟨hRat, ?_, ?_⟩
+  · rw [arith_poly_denote_real_eq_value_real hRat, arith_poly_denote_real_eq_value_real hRatY,
+      arith_poly_denote_real_eq_value_real hRatX]
+    change SmtValue.Real ((arithPolyAlg M).D _) = _
+    rw [hD']
+    simp [__smtx_model_eval_plus, arithPolyAlg, native_rplus]
+  · refine ⟨by rw [hSum]; exact hL, ?_⟩
+    rw [hSum, hD']
+    simp only [PolyNormList.lsum]
+    rw [hSX]
 
 private theorem arith_poly_rational_of_get_arith_poly_norm_neg
     (M : SmtModel) (t1 t2 : Term)
@@ -2940,13 +2856,13 @@ private theorem arith_poly_denote_real_of_get_arith_poly_norm_plus
         SmtType.Real)
     (hRat1 : arith_poly_rational M (__get_arith_poly_norm t1))
     (hRat2 : arith_poly_rational M (__get_arith_poly_norm t2))
+    (hSum2 : arith_summands_ok M t2)
     (hRec1 : arith_poly_denote_real M (__get_arith_poly_norm t1) = arith_poly_norm_atom_denote_real M t1)
     (hRec2 : arith_poly_denote_real M (__get_arith_poly_norm t2) = arith_poly_norm_atom_denote_real M t2) :
   arith_poly_denote_real M
       (__get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.plus) t1) t2)) =
     arith_poly_norm_atom_denote_real M (Term.Apply (Term.Apply (Term.UOp UserOp.plus) t1) t2) := by
-  rw [__get_arith_poly_norm, arith_poly_denote_real_of_poly_add_rational M hRat1 hRat2, hRec1,
-    hRec2]
+  rw [(arith_poly_norm_plus_spec M hRat1 hRat2 hSum2).2.1, hRec1, hRec2]
   exact (arith_poly_norm_atom_denote_real_of_plus M hM t1 t2 hTy).symm
 
 private theorem arith_poly_denote_real_of_get_arith_poly_norm_neg
@@ -2994,7 +2910,7 @@ private theorem get_arith_poly_norm_qdiv_of_rational
     (t1 : Term) (q : native_Rat)
     (hZero : q ≠ native_mk_rational 0 1) :
   __get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) t1) (Term.Rational q)) =
-    __poly_mul_mon
+    arith_poly_mul_mon
       (arith_const_mon (native_qdiv_total (native_mk_rational 1 1) q))
       (__get_arith_poly_norm t1) := by
   have hZero' : native_mk_rational 0 1 ≠ q := by
@@ -3007,7 +2923,7 @@ private theorem get_arith_poly_norm_qdiv_total_of_rational
     (t1 : Term) (q : native_Rat)
     (hZero : q ≠ native_mk_rational 0 1) :
   __get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t1) (Term.Rational q)) =
-    __poly_mul_mon
+    arith_poly_mul_mon
       (arith_const_mon (native_qdiv_total (native_mk_rational 1 1) q))
       (__get_arith_poly_norm t1) := by
   have hZero' : native_mk_rational 0 1 ≠ q := by
@@ -3041,7 +2957,7 @@ private theorem get_arith_poly_norm_qdiv_of_numeral
     (t1 : Term) (n : native_Int)
     (hZero : native_to_real n ≠ native_mk_rational 0 1) :
   __get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) t1) (Term.Numeral n)) =
-    __poly_mul_mon
+    arith_poly_mul_mon
       (arith_const_mon (native_qdiv_total (native_mk_rational 1 1) (native_to_real n)))
       (__get_arith_poly_norm t1) := by
   have hZero' : native_mk_rational 0 1 ≠ native_to_real n := by
@@ -3054,7 +2970,7 @@ private theorem get_arith_poly_norm_qdiv_total_of_numeral
     (t1 : Term) (n : native_Int)
     (hZero : native_to_real n ≠ native_mk_rational 0 1) :
   __get_arith_poly_norm (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t1) (Term.Numeral n)) =
-    __poly_mul_mon
+    arith_poly_mul_mon
       (arith_const_mon (native_qdiv_total (native_mk_rational 1 1) (native_to_real n)))
       (__get_arith_poly_norm t1) := by
   have hZero' : native_mk_rational 0 1 ≠ native_to_real n := by
@@ -3409,9 +3325,46 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
   let rec go (t : Term)
       (hTy : __smtx_typeof (__eo_to_smt t) = SmtType.Int ∨
         __smtx_typeof (__eo_to_smt t) = SmtType.Real) :
-      arith_poly_rational M (__get_arith_poly_norm t) ∧
+      (arith_poly_rational M (__get_arith_poly_norm t) ∧
         arith_poly_wf (__get_arith_poly_norm t) ∧
-        arith_poly_denote_real M (__get_arith_poly_norm t) = arith_poly_norm_atom_denote_real M t := by
+        arith_poly_denote_real M (__get_arith_poly_norm t) = arith_poly_norm_atom_denote_real M t) ∧
+        arith_summands_ok M t := by
+    by_cases hP : ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x
+    · obtain ⟨y, x, rfl⟩ := hP
+      have ht : term_has_non_none_type
+          (SmtTerm.plus (__eo_to_smt y) (__eo_to_smt x)) := by
+        unfold term_has_non_none_type
+        rw [← eo_to_smt_plus_eq y x]
+        exact non_none_of_smt_arith_type hTy
+      have hArgs : (__smtx_typeof (__eo_to_smt y) = SmtType.Int ∨
+            __smtx_typeof (__eo_to_smt y) = SmtType.Real) ∧
+          (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∨
+            __smtx_typeof (__eo_to_smt x) = SmtType.Real) := by
+        rcases arith_binop_args_of_non_none
+            (op := SmtTerm.plus)
+            (typeof_plus_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
+        · exact ⟨Or.inl hArgs.1, Or.inl hArgs.2⟩
+        · exact ⟨Or.inr hArgs.1, Or.inr hArgs.2⟩
+      rcases (go y hArgs.1).1 with ⟨hRatY, _hWfY, hRecY⟩
+      rcases go x hArgs.2 with ⟨⟨hRatX, _hWfX, hRecX⟩, hSumX⟩
+      obtain ⟨hRat, _, hSum⟩ := arith_poly_norm_plus_spec M hRatY hRatX hSumX
+      refine ⟨⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩, hSum⟩
+      exact arith_poly_denote_real_of_get_arith_poly_norm_plus
+        M hM y x hTy hRatY hRatX hSumX hRecY hRecX
+    have hNotStuck : t ≠ Term.Stuck := by
+      intro hSt
+      subst hSt
+      rcases hTy with hInt | hReal
+      · rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl,
+          TranslationProofs.smtx_typeof_none] at hInt
+        cases hInt
+      · rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl,
+          TranslationProofs.smtx_typeof_none] at hReal
+        cases hReal
+    suffices hA : arith_poly_rational M (__get_arith_poly_norm t) ∧
+        arith_poly_wf (__get_arith_poly_norm t) ∧
+        arith_poly_denote_real M (__get_arith_poly_norm t) = arith_poly_norm_atom_denote_real M t from
+      ⟨hA, arith_summands_ok_of_not_plus M hNotStuck hP hA.1⟩
     cases hEq : t with
     | Rational q =>
         have hRat : arith_poly_rational M (__get_arith_poly_norm (Term.Rational q)) :=
@@ -3458,7 +3411,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                     (op := SmtTerm.uneg)
                     (t := __eo_to_smt x)
                     (typeof_uneg_eq (__eo_to_smt x)) ht
-                rcases go x hXTy with ⟨hRatX, hWfX, hRecX⟩
+                rcases (go x hXTy).1 with ⟨hRatX, hWfX, hRecX⟩
                 have hRat :
                     arith_poly_rational M
                       (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) :=
@@ -3472,7 +3425,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                   exact non_none_of_smt_arith_type hTy
                 have hXInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
                   to_real_arg_of_non_none ht
-                rcases go x (Or.inl hXInt) with ⟨hRatX, _hWfX, hRecX⟩
+                rcases (go x (Or.inl hXInt)).1 with ⟨hRatX, _hWfX, hRecX⟩
                 have hRat :
                     arith_poly_rational M
                       (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.to_real) x)) :=
@@ -3494,34 +3447,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                 let tBinary := Term.Apply (Term.Apply (Term.UOp op) y) x
                 cases op with
                 | plus =>
-                    have ht : term_has_non_none_type
-                        (SmtTerm.plus (__eo_to_smt y) (__eo_to_smt x)) := by
-                      unfold term_has_non_none_type
-                      rw [← eo_to_smt_plus_eq y x]
-                      exact non_none_of_smt_arith_type hTy
-                    rcases arith_binop_args_of_non_none
-                        (op := SmtTerm.plus)
-                        (typeof_plus_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
-                    · rcases go y (Or.inl hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inl hArgs.2) with ⟨hRatX, _hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_plus M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_plus
-                        M hM y x hTy hRatY hRatX hRecY hRecX
-                    · rcases go y (Or.inr hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inr hArgs.2) with ⟨hRatX, _hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_plus M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_plus
-                        M hM y x hTy hRatY hRatX hRecY hRecX
+                    exact absurd ⟨y, x, hEq⟩ hP
                 | neg =>
                     have ht : term_has_non_none_type
                         (SmtTerm.neg (__eo_to_smt y) (__eo_to_smt x)) := by
@@ -3531,8 +3457,8 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                     rcases arith_binop_args_of_non_none
                         (op := SmtTerm.neg)
                         (typeof_neg_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
-                    · rcases go y (Or.inl hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inl hArgs.2) with ⟨hRatX, hWfX, hRecX⟩
+                    · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+                      rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
                       have hRat :
                           arith_poly_rational M
                             (__get_arith_poly_norm
@@ -3541,8 +3467,8 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                       refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
                       exact arith_poly_denote_real_of_get_arith_poly_norm_neg
                         M hM y x hTy hWfX hRatY hRatX hRecY hRecX
-                    · rcases go y (Or.inr hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inr hArgs.2) with ⟨hRatX, hWfX, hRecX⟩
+                    · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+                      rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
                       have hRat :
                           arith_poly_rational M
                             (__get_arith_poly_norm
@@ -3560,8 +3486,8 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                     rcases arith_binop_args_of_non_none
                         (op := SmtTerm.mult)
                         (typeof_mult_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
-                    · rcases go y (Or.inl hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inl hArgs.2) with ⟨hRatX, _hWfX, hRecX⟩
+                    · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+                      rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
                       have hRat :
                           arith_poly_rational M
                             (__get_arith_poly_norm
@@ -3570,8 +3496,8 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                       refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
                       exact arith_poly_denote_real_of_get_arith_poly_norm_mult
                         M hM y x hTy hRatY hRatX hRecY hRecX
-                    · rcases go y (Or.inr hArgs.1) with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases go x (Or.inr hArgs.2) with ⟨hRatX, _hWfX, hRecX⟩
+                    · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+                      rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
                       have hRat :
                           arith_poly_rational M
                             (__get_arith_poly_norm
@@ -3601,7 +3527,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                           exact finishAtomic
                             (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))
                             hTy hNorm
-                        · rcases go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy)) with
+                        · rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
                             ⟨hRatY, _hWfY, hRecY⟩
                           have hRat :
                               arith_poly_rational M
@@ -3625,7 +3551,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                           exact finishAtomic
                             (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))
                             hTy hNorm
-                        · rcases go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy)) with
+                        · rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
                             ⟨hRatY, _hWfY, hRecY⟩
                           have hRat :
                               arith_poly_rational M
@@ -3668,7 +3594,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                               __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
                                 (Term.Rational q))) = SmtType.Real :=
                             smt_typeof_qdiv_of_qdiv_total y (Term.Rational q) hQdivTotalTy
-                          rcases go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy)) with
+                          rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
                             ⟨hRatY, _hWfY, hRecY⟩
                           have hRat :
                               arith_poly_rational M
@@ -3700,7 +3626,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
                               __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
                                 (Term.Numeral n))) = SmtType.Real :=
                             smt_typeof_qdiv_of_qdiv_total y (Term.Numeral n) hQdivTotalTy
-                          rcases go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy)) with
+                          rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
                             ⟨hRatY, _hWfY, hRecY⟩
                           have hRat :
                               arith_poly_rational M
@@ -3751,7 +3677,7 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
             __eo_is_q_internal, __eo_ite, native_ite, native_teq,
             SmtEval.native_and, SmtEval.native_not]
         simpa [hEq] using finishAtomic t hTy' hNorm
-  exact (go t hTy).2.2
+  exact (go t hTy).1.2.2
 
 private theorem smt_value_rel_of_eq_arith_poly_norm_atom_denote_real_of_smt_arith_type
     (M : SmtModel) (hM : model_wf M)
