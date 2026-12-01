@@ -1300,12 +1300,18 @@
   (($poly_merge_pairs ps) ps)
   )
 )
-(program $poly_sum ((q @Polynomial) (ps eo::List :list))
+(program $poly_sum_rec ((x @Polynomial) (f eo::List :list) (q @Polynomial) (ps eo::List :list))
+  :signature (eo::List eo::List) @Polynomial
+  (
+  (($poly_sum_rec f eo::List::nil)              @poly.zero)
+  (($poly_sum_rec f (eo::List::cons q))         q)
+  (($poly_sum_rec (eo::List::cons x f) ps)      ($poly_sum_rec f ($poly_merge_pairs ps)))
+  )
+)
+(program $poly_sum ((ps eo::List :list))
   :signature (eo::List) @Polynomial
   (
-  (($poly_sum eo::List::nil)                    @poly.zero)
-  (($poly_sum (eo::List::cons q))              q)
-  (($poly_sum ps)                               ($poly_sum ($poly_merge_pairs ps)))
+  (($poly_sum ps) ($poly_sum_rec ps ps))
   )
 )
 (program $poly_runs_cons
@@ -1366,7 +1372,7 @@
   (
   (($get_arith_poly_norm (- a1))  ($poly_neg ($get_arith_poly_norm a1)))
   (($get_arith_poly_norm (+ a1 a2))
-    ($poly_sum ($get_arith_poly_norm_summands (+ a1 a2))))
+    ($poly_sum (_ eo::List::cons ($get_arith_poly_norm a1) ($get_arith_poly_norm_summands a2))))
   (($get_arith_poly_norm (- a1 a2))
     ($poly_add ($get_arith_poly_norm a1) ($poly_neg ($get_arith_poly_norm a2))))
   (($get_arith_poly_norm (* a1 a2))
@@ -1400,7 +1406,7 @@
   (
   (($get_bv_poly_norm_rec (bvneg b1)) ($poly_neg ($get_bv_poly_norm_rec b1)))
   (($get_bv_poly_norm_rec (bvadd b1 b2))
-    ($poly_sum ($get_bv_poly_norm_summands (bvadd b1 b2))))
+    ($poly_sum (_ eo::List::cons ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_summands b2))))
   (($get_bv_poly_norm_rec (bvsub b1 b2))
     ($poly_add ($get_bv_poly_norm_rec b1)
       ($poly_neg ($get_bv_poly_norm_rec b2))))
