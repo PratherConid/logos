@@ -7799,28 +7799,36 @@ private theorem seq_eval_smt_type_and_value_rel
         find
       let body := __eo_ite (__eo_is_neg n) (Term.Numeral (-1 : native_Int))
         inRange
+      let guardT := __is_seq_const t
       let guard := __is_seq_const s
-      let out := __eo_requires guard (Term.Boolean true) body
+      let inner := __eo_requires guard (Term.Boolean true) body
+      let out := __eo_requires guardT (Term.Boolean true) inner
       have hOutNe : out ≠ Term.Stuck := by
-        simpa [__seq_eval, a, len, substr, b, find, inRange, body, guard,
-          out] using hEvalNe
+        simpa [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
+          guard, inner, out] using hEvalNe
+      have hInnerNe : inner ≠ Term.Stuck :=
+        eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
+          inner (by simpa [out] using hOutNe)
       have hBodyNe : body ≠ Term.Stuck :=
         eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
-          body (by simpa [out] using hOutNe)
+          body (by simpa [inner] using hInnerNe)
       have hOutEq : out = body := by
-        have hsimpa :=
-          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
+        have hOuter :=
+          eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true) inner
             (by simpa [out] using hOutNe)
-        try simp [out] at hsimpa ⊢
-        exact hsimpa
+        have hInner :=
+          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
+            (by simpa [inner] using hInnerNe)
+        try simp [out, inner] at hOuter hInner ⊢
+        exact hOuter.trans hInner
       have hEvalEq :
           __seq_eval
               (Term.Apply
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n) =
             out := by
-        simp [__seq_eval, a, len, substr, b, find, inRange, body, guard,
-          out, hOutEq]
+        simp [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
+          guard, inner, out]
       have hIndexNN :
           term_has_non_none_type
             (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
@@ -7912,7 +7920,7 @@ private theorem seq_eval_smt_type_and_value_rel
       · rw [hEvalEq, hOutEq]
         have hGuard : guard = Term.Boolean true :=
           eo_requires_eq_of_ne_stuck guard (Term.Boolean true) body
-            (by simpa [out] using hOutNe)
+            (by simpa [inner] using hInnerNe)
         rcases seq_eval_of_seq_type M hM t T htTy with
           ⟨st, hTEval⟩
         rcases seq_eval_of_seq_type M hM s T hsTy with
