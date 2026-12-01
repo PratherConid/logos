@@ -1467,44 +1467,84 @@ def __mon_mul_mon : Term -> Term -> Term
   | _, _ => Term.Stuck
 
 
-def __poly_mul_mon : Term -> Term -> Term
+def __poly_merge_pairs : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | (Term.Apply (Term.Apply Term.__eo_List_cons q1) (Term.Apply (Term.Apply Term.__eo_List_cons q2) ps)) => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__poly_add q1 q2)) (__poly_merge_pairs ps))
+  | ps => ps
+
+
+def __poly_sum : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | Term.__eo_List_nil => (Term.UOp UserOp._at__at_poly_zero)
+  | (Term.Apply (Term.Apply Term.__eo_List_cons q) Term.__eo_List_nil) => q
+  | ps => (__poly_sum (__poly_merge_pairs ps))
+
+
+def __poly_runs_cons : Term -> Term -> Term
+  | _ , Term.Stuck  => Term.Stuck
+  | (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) a) c), (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) b) d)) q)) ps) =>
+    let _v0 := (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) b) d)) q)
+    let _v1 := (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) a) c))
+    (__eo_ite (__eo_cmp b a) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply _v1 _v0)) ps) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply _v1 (Term.UOp UserOp._at__at_poly_zero))) (Term.Apply (Term.Apply Term.__eo_List_cons _v0) ps)))
+  | (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) a) c), ps => (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) a) c)) (Term.UOp UserOp._at__at_poly_zero))) ps)
+  | _, _ => Term.Stuck
+
+
+def __poly_mul_mon_runs : Term -> Term -> Term
   | Term.Stuck , _  => Term.Stuck
-  | m1, (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m2) p2) => (__poly_add (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__mon_mul_mon m1 m2)) (Term.UOp UserOp._at__at_poly_zero)) (__poly_mul_mon m1 p2))
-  | m1, (Term.UOp UserOp._at__at_poly_zero) => (Term.UOp UserOp._at__at_poly_zero)
+  | m1, (Term.UOp UserOp._at__at_poly_zero) => Term.__eo_List_nil
+  | m1, (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m2) p2) => (__poly_runs_cons (__mon_mul_mon m1 m2) (__poly_mul_mon_runs m1 p2))
+  | _, _ => Term.Stuck
+
+
+def __poly_mul_list : Term -> Term -> Term
+  | _ , Term.Stuck  => Term.Stuck
+  | (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m) p1), p => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__poly_sum (__poly_mul_mon_runs m p))) (__poly_mul_list p1 p))
+  | (Term.UOp UserOp._at__at_poly_zero), p => Term.__eo_List_nil
   | _, _ => Term.Stuck
 
 
 def __poly_mul : Term -> Term -> Term
   | Term.Stuck , _  => Term.Stuck
   | _ , Term.Stuck  => Term.Stuck
-  | (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m) p1), p => (__poly_add (__poly_mul_mon m p) (__poly_mul p1 p))
-  | (Term.UOp UserOp._at__at_poly_zero), p => (Term.UOp UserOp._at__at_poly_zero)
-  | p, (Term.UOp UserOp._at__at_poly_zero) => (Term.UOp UserOp._at__at_poly_zero)
-  | _, _ => Term.Stuck
+  | p1, (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) m) (Term.UOp UserOp._at__at_poly_zero)) => (__poly_sum (__poly_mul_mon_runs m p1))
+  | p1, p => (__poly_sum (__poly_mul_list p1 p))
+
+
+def __get_arith_poly_norm_summands : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2) => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_arith_poly_norm a1)) (__get_arith_poly_norm_summands a2))
+  | a => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_arith_poly_norm a)) Term.__eo_List_nil)
 
 
 def __get_arith_poly_norm : Term -> Term
   | Term.Stuck  => Term.Stuck
   | (Term.Apply (Term.UOp UserOp.__eoo_neg_2) a1) => (__poly_neg (__get_arith_poly_norm a1))
-  | (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2) => (__poly_add (__get_arith_poly_norm a1) (__get_arith_poly_norm a2))
+  | (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2) => (__poly_sum (__get_arith_poly_norm_summands (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2)))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.neg) a1) a2) => (__poly_add (__get_arith_poly_norm a1) (__poly_neg (__get_arith_poly_norm a2)))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.mult) a1) a2) => (__poly_mul (__get_arith_poly_norm a1) (__get_arith_poly_norm a2))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) a1) a2) =>
     let _v0 := (__eo_to_q a2)
-    (__eo_ite (__eo_ite (__eo_is_q _v0) (__eo_not (__eo_eq _v0 (Term.Rational (native_mk_rational 0 1)))) (Term.Boolean false)) (__poly_mul_mon (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_mon) Term.__eo_List_nil) (__eo_qdiv (Term.Rational (native_mk_rational 1 1)) _v0)) (__get_arith_poly_norm a1)) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) a1) a2)) Term.__eo_List_nil)) (Term.Rational (native_mk_rational 1 1)))) (Term.UOp UserOp._at__at_poly_zero)))
+    (__eo_ite (__eo_ite (__eo_is_q _v0) (__eo_not (__eo_eq _v0 (Term.Rational (native_mk_rational 0 1)))) (Term.Boolean false)) (__poly_sum (__poly_mul_mon_runs (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_mon) Term.__eo_List_nil) (__eo_qdiv (Term.Rational (native_mk_rational 1 1)) _v0)) (__get_arith_poly_norm a1))) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) a1) a2)) Term.__eo_List_nil)) (Term.Rational (native_mk_rational 1 1)))) (Term.UOp UserOp._at__at_poly_zero)))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) a1) a2) =>
     let _v0 := (__eo_to_q a2)
-    (__eo_ite (__eo_ite (__eo_is_q _v0) (__eo_not (__eo_eq _v0 (Term.Rational (native_mk_rational 0 1)))) (Term.Boolean false)) (__poly_mul_mon (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_mon) Term.__eo_List_nil) (__eo_qdiv (Term.Rational (native_mk_rational 1 1)) _v0)) (__get_arith_poly_norm a1)) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) a1) a2)) Term.__eo_List_nil)) (Term.Rational (native_mk_rational 1 1)))) (Term.UOp UserOp._at__at_poly_zero)))
+    (__eo_ite (__eo_ite (__eo_is_q _v0) (__eo_not (__eo_eq _v0 (Term.Rational (native_mk_rational 0 1)))) (Term.Boolean false)) (__poly_sum (__poly_mul_mon_runs (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_mon) Term.__eo_List_nil) (__eo_qdiv (Term.Rational (native_mk_rational 1 1)) _v0)) (__get_arith_poly_norm a1))) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) a1) a2)) Term.__eo_List_nil)) (Term.Rational (native_mk_rational 1 1)))) (Term.UOp UserOp._at__at_poly_zero)))
   | (Term.Apply (Term.UOp UserOp.to_real) a1) => (__get_arith_poly_norm a1)
   | a =>
     let _v0 := (__eo_to_q a)
     (__eo_ite (__eo_is_q _v0) (__eo_ite (__eo_is_eq _v0 (Term.Rational (native_mk_rational 0 1))) (Term.UOp UserOp._at__at_poly_zero) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp._at__at_poly) (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_mon) Term.__eo_List_nil) _v0)) (Term.UOp UserOp._at__at_poly_zero))) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_poly) (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon) (Term.Apply (Term.Apply Term.__eo_List_cons a) Term.__eo_List_nil)) (Term.Rational (native_mk_rational 1 1)))) (Term.UOp UserOp._at__at_poly_zero)))
 
 
+def __get_bv_poly_norm_summands : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) b1) b2) => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_bv_poly_norm_rec b1)) (__get_bv_poly_norm_summands b2))
+  | b => (__eo_mk_apply (__eo_mk_apply Term.__eo_List_cons (__get_bv_poly_norm_rec b)) Term.__eo_List_nil)
+
+
 def __get_bv_poly_norm_rec : Term -> Term
   | Term.Stuck  => Term.Stuck
   | (Term.Apply (Term.UOp UserOp.bvneg) b1) => (__poly_neg (__get_bv_poly_norm_rec b1))
-  | (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) b1) b2) => (__poly_add (__get_bv_poly_norm_rec b1) (__get_bv_poly_norm_rec b2))
+  | (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) b1) b2) => (__poly_sum (__get_bv_poly_norm_summands (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) b1) b2)))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.bvsub) b1) b2) => (__poly_add (__get_bv_poly_norm_rec b1) (__poly_neg (__get_bv_poly_norm_rec b2)))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.bvmul) b1) b2) => (__poly_mul (__get_bv_poly_norm_rec b1) (__get_bv_poly_norm_rec b2))
   | b =>

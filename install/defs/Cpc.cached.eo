@@ -1292,20 +1292,57 @@
     (@mon ($mvar_mul_mvar a1 a2) (eo::mul c1 c2)))
   )
 )
-(program $poly_mul_mon ((m1 @Monomial) (m2 @Monomial) (p2 @Polynomial :list))
-  :signature (@Monomial @Polynomial) @Polynomial
+(program $poly_merge_pairs ((q1 @Polynomial) (q2 @Polynomial) (ps eo::List :list))
+  :signature (eo::List) eo::List
   (
-  (($poly_mul_mon m1 (@poly m2 p2))
-    ($poly_add (@poly ($mon_mul_mon m1 m2)) ($poly_mul_mon m1 p2)))
-  (($poly_mul_mon m1 @poly.zero)  @poly.zero)
+  (($poly_merge_pairs (eo::List::cons q1 q2 ps))
+    (_ eo::List::cons ($poly_add q1 q2) ($poly_merge_pairs ps)))
+  (($poly_merge_pairs ps) ps)
   )
 )
-(program $poly_mul ((m @Monomial) (p1 @Polynomial :list) (p @Polynomial))
+(program $poly_sum ((q @Polynomial) (ps eo::List :list))
+  :signature (eo::List) @Polynomial
+  (
+  (($poly_sum eo::List::nil)                    @poly.zero)
+  (($poly_sum (eo::List::cons q))              q)
+  (($poly_sum ps)                               ($poly_sum ($poly_merge_pairs ps)))
+  )
+)
+(program $poly_runs_cons
+  ((a eo::List) (c Real) (b eo::List) (d Real) (q @Polynomial :list) (ps eo::List :list))
+  :signature (@Monomial eo::List) eo::List
+  (
+  (($poly_runs_cons (@mon a c) (eo::List::cons (@poly (@mon b d) q) ps))
+    (eo::ite ($compare_var a b)
+      (_ eo::List::cons (_ @poly (@mon a c) (@poly (@mon b d) q)) ps)
+      (_ eo::List::cons (@poly (@mon a c)) (eo::List::cons (@poly (@mon b d) q) ps))))
+  (($poly_runs_cons (@mon a c) ps)
+    (_ eo::List::cons (@poly (@mon a c)) ps))
+  )
+)
+(program $poly_mul_mon_runs ((m1 @Monomial) (m2 @Monomial) (p2 @Polynomial :list))
+  :signature (@Monomial @Polynomial) eo::List
+  (
+  (($poly_mul_mon_runs m1 @poly.zero) eo::List::nil)
+  (($poly_mul_mon_runs m1 (@poly m2 p2))
+    ($poly_runs_cons ($mon_mul_mon m1 m2) ($poly_mul_mon_runs m1 p2)))
+  )
+)
+(define $poly_mul_mon ((m1 @Monomial) (p @Polynomial))
+  ($poly_sum ($poly_mul_mon_runs m1 p)))
+(program $poly_mul_list ((m @Monomial) (p1 @Polynomial :list) (p @Polynomial))
+  :signature (@Polynomial @Polynomial) eo::List
+  (
+  (($poly_mul_list (@poly m p1) p)
+    (_ eo::List::cons ($poly_mul_mon m p) ($poly_mul_list p1 p)))
+  (($poly_mul_list @poly.zero p) eo::List::nil)
+  )
+)
+(program $poly_mul ((m @Monomial) (p1 @Polynomial) (p @Polynomial))
   :signature (@Polynomial @Polynomial) @Polynomial
   (
-  (($poly_mul (@poly m p1) p) ($poly_add ($poly_mul_mon m p) ($poly_mul p1 p)))
-  (($poly_mul @poly.zero p)   @poly.zero)
-  (($poly_mul p @poly.zero)   @poly.zero)
+  (($poly_mul p1 (@poly m))  ($poly_mul_mon m p1))
+  (($poly_mul p1 p)          ($poly_sum ($poly_mul_list p1 p)))
   )
 )
 (define $get_arith_poly_norm_div ((a Real) (a1p @Polynomial) (a2 Real))
@@ -1313,13 +1350,23 @@
     (eo::ite (eo::ite (eo::is_q a2q) (eo::not (eo::eq a2q 0/1)) false)
       ($poly_mul_mon (@mon eo::List::nil (eo::qdiv 1/1 a2q)) a1p)
       (@poly (@mon (eo::List::cons a) 1/1)))))
+(program $get_arith_poly_norm ((T Type)) :signature (T) @Polynomial)
+(program $get_arith_poly_norm_summands ((T Type) (U Type) (a T) (a1 U) (a2 T :list))
+  :signature (T) eo::List
+  (
+  (($get_arith_poly_norm_summands (+ a1 a2))
+    (_ eo::List::cons ($get_arith_poly_norm a1) ($get_arith_poly_norm_summands a2)))
+  (($get_arith_poly_norm_summands a)
+    (eo::List::cons ($get_arith_poly_norm a)))
+  )
+)
 (program $get_arith_poly_norm
   ((T Type) (U Type) (V Type) (a T) (a1 U) (a2 V :list))
   :signature (T) @Polynomial
   (
   (($get_arith_poly_norm (- a1))  ($poly_neg ($get_arith_poly_norm a1)))
   (($get_arith_poly_norm (+ a1 a2))
-    ($poly_add ($get_arith_poly_norm a1) ($get_arith_poly_norm a2)))
+    ($poly_sum ($get_arith_poly_norm_summands (+ a1 a2))))
   (($get_arith_poly_norm (- a1 a2))
     ($poly_add ($get_arith_poly_norm a1) ($poly_neg ($get_arith_poly_norm a2))))
   (($get_arith_poly_norm (* a1 a2))
@@ -1336,13 +1383,24 @@
         (@poly (@mon (eo::List::cons a) 1/1)))))
   )
 )
+(program $get_bv_poly_norm_rec ((m Int)) :signature ((BitVec m)) @Polynomial)
+(program $get_bv_poly_norm_summands
+  ((m Int) (b (BitVec m)) (b1 (BitVec m)) (b2 (BitVec m) :list))
+  :signature ((BitVec m)) eo::List
+  (
+  (($get_bv_poly_norm_summands (bvadd b1 b2))
+    (_ eo::List::cons ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_summands b2)))
+  (($get_bv_poly_norm_summands b)
+    (eo::List::cons ($get_bv_poly_norm_rec b)))
+  )
+)
 (program $get_bv_poly_norm_rec
   ((m Int) (b (BitVec m)) (b1 (BitVec m)) (b2 (BitVec m) :list))
   :signature ((BitVec m)) @Polynomial
   (
   (($get_bv_poly_norm_rec (bvneg b1)) ($poly_neg ($get_bv_poly_norm_rec b1)))
   (($get_bv_poly_norm_rec (bvadd b1 b2))
-    ($poly_add ($get_bv_poly_norm_rec b1) ($get_bv_poly_norm_rec b2)))
+    ($poly_sum ($get_bv_poly_norm_summands (bvadd b1 b2))))
   (($get_bv_poly_norm_rec (bvsub b1 b2))
     ($poly_add ($get_bv_poly_norm_rec b1)
       ($poly_neg ($get_bv_poly_norm_rec b2))))
