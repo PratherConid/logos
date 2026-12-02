@@ -172,22 +172,18 @@ private theorem nilval_bvor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hnil : __eo_is_list_nil (Term.UOp UserOp.bvor) y = Term.Boolean true)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
+    -- the nil test holds of binaries only (`eo::is_bin`)
     cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_is_eq, __eo_to_z,
-      native_and, native_not, native_teq, reduceCtorEq]
-    -- v4.33 leaves the `String` case as a `decide`-wrapped equality whose
-    -- `Decidable` instance no longer matches; decode it directly.
-    exact (of_decide_eq_true hnil.2).symm
+      __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
 private theorem nilval_bvxor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hnil : __eo_is_list_nil (Term.UOp UserOp.bvxor) y = Term.Boolean true)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
+    -- the nil test holds of binaries only (`eo::is_bin`)
     cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_is_eq, __eo_to_z,
-      native_and, native_not, native_teq, reduceCtorEq]
-    -- v4.33 leaves the `String` case as a `decide`-wrapped equality whose
-    -- `Decidable` instance no longer matches; decode it directly.
-    exact (of_decide_eq_true hnil.2).symm
+      __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
 
@@ -725,7 +721,7 @@ private def bvOpAnd : BvOpSpec where
   heval := eval_bvand
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvand) X) Y)
-          = SmtTerm.bvand (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_41]
+          = SmtTerm.bvand (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_40]
   hvalN := bvand_valN
   hnilterm := nil_term_bvand
   hnilbound := nil_bound_bvand
@@ -747,7 +743,7 @@ private def bvOpOr : BvOpSpec where
   heval := eval_bvor
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvor) X) Y)
-          = SmtTerm.bvor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_42]
+          = SmtTerm.bvor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_41]
   hvalN := bvor_valN
   hnilterm := nil_term_bvor
   hnilbound := nil_bound_bvor
@@ -769,7 +765,7 @@ private def bvOpXor : BvOpSpec where
   heval := eval_bvxor
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvxor) X) Y)
-          = SmtTerm.bvxor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_45]
+          = SmtTerm.bvxor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_44]
   hvalN := bvxor_valN
   hnilterm := nil_term_bvxor
   hnilbound := nil_bound_bvxor

@@ -92,7 +92,7 @@ private theorem zero_is_list (w : Nat) :
   simp [op, zero, __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
     __eo_is_list_nil_bvxor, __eo_to_z, __eo_is_eq, __eo_is_ok,
     __eo_requires, native_ite, native_and, native_not, native_teq,
-    native_zeq]
+    native_zeq, __eo_and, __eo_is_bin, __eo_is_bin_internal]
 
 @[simp] private theorem zero_concat_rec (w : Nat) (tail : Term) :
     __eo_list_concat_rec (zero w) tail = tail := by
@@ -168,30 +168,11 @@ private def skeleton3 (xs ys zs x : Term) : Term :=
       (guardedLhs xs ys zs (bvnot x) x))
     (__eo_mk_apply (Term.UOp UserOp.bvnot) (guardedBase xs ys zs))
 
-private theorem list_concat_reduce (f a b : Term) :
-    __eo_is_list f a = Term.Boolean true ->
-    __eo_is_list f b = Term.Boolean true ->
-    __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  intro hA hB
-  simp [__eo_list_concat, hA, hB, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
-
 private theorem list_concat_parts_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨hA, support_eo_requires_cond_eq_of_non_stuck hTail⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem term_ne_stuck_of_is_list_true (f t : Term) :
     __eo_is_list f t = Term.Boolean true ->
@@ -254,12 +235,10 @@ private theorem guardedLhs_eq_lhs_of_ne_stuck
       (guardedInner ys zs second) hOuter.2
   have hInnerNe := term_ne_stuck_of_is_list_true op
     (guardedInner ys zs second) hInnerList
-  have hInnerParts := list_concat_parts_of_ne_stuck op ys
-    (xor second zs) (by simpa [guardedInner] using hInnerNe)
-  have hOuterReduce := list_concat_reduce op xs
-    (guardedInserted ys zs first second) hOuter.1 hOuter.2
-  have hInnerReduce := list_concat_reduce op ys (xor second zs)
-    hInnerParts.1 hInnerParts.2
+  have hOuterReduce := eo_list_concat_eq_rec_of_ne_stuck op xs
+    (guardedInserted ys zs first second) (by simpa [guardedLhs] using hLhs)
+  have hInnerReduce := eo_list_concat_eq_rec_of_ne_stuck op ys (xor second zs)
+    (by simpa [guardedInner] using hInnerNe)
   calc
     guardedLhs xs ys zs first second =
         __eo_list_concat_rec xs (guardedInserted ys zs first second) := by
@@ -271,23 +250,24 @@ private theorem guardedLhs_eq_lhs_of_ne_stuck
         simpa [guardedInner, inner] using hInnerReduce]
       rfl
 
-private theorem guardedBase_eq_base_of_lists
+private theorem guardedBase_eq_base_of_ne_stuck
     (xs ys zs : Term) :
-    __eo_is_list op xs = Term.Boolean true ->
-    __eo_is_list op ys = Term.Boolean true ->
-    __eo_is_list op zs = Term.Boolean true ->
+    guardedBase xs ys zs ≠ Term.Stuck ->
     guardedBase xs ys zs = base xs ys zs := by
-  intro hXs hYs hZs
-  have hYZReduce := list_concat_reduce op ys zs hYs hZs
-  have hYZRecList :
-      __eo_is_list op (__eo_list_concat_rec ys zs) = Term.Boolean true :=
-    eo_list_concat_rec_is_list_true_of_lists op ys zs hYs hZs
-  have hYZGuardList :
-      __eo_is_list op (__eo_list_concat op ys zs) = Term.Boolean true := by
-    rw [hYZReduce]
-    exact hYZRecList
-  have hOuterReduce := list_concat_reduce op xs
-    (__eo_list_concat op ys zs) hXs hYZGuardList
+  intro hBase
+  have hReq :
+      __eo_requires
+          (__eo_is_list op (__eo_list_concat op xs (__eo_list_concat op ys zs)))
+          (Term.Boolean true)
+          (__eo_list_singleton_elim_2
+            (__eo_list_concat op xs (__eo_list_concat op ys zs))) ≠
+        Term.Stuck := hBase
+  have hOuterNe := term_ne_stuck_of_is_list_true op _
+    (support_eo_requires_cond_eq_of_non_stuck hReq)
+  have hOuterReduce := eo_list_concat_eq_rec_of_ne_stuck op xs _ hOuterNe
+  have hYZNe := term_ne_stuck_of_is_list_true op _
+    (eo_list_concat_lists_of_ne_stuck op xs _ hOuterNe).2
+  have hYZReduce := eo_list_concat_eq_rec_of_ne_stuck op ys zs hYZNe
   unfold guardedBase base baseList
   rw [hOuterReduce, hYZReduce]
 
@@ -457,10 +437,9 @@ theorem program1_eq_term_of_ne_stuck
   have hEqFunNe := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hSkeletonNe
   have hLhsNe := program1_lhs_ne_of_ne_stuck xs ys zs x
     hXsNe hYsNe hZsNe hXNe hResultTy
-  have hLists := guardedLhs_lists_of_ne_stuck xs ys zs x x hLhsNe
   have hLhsEq := guardedLhs_eq_lhs_of_ne_stuck xs ys zs x x hLhsNe
-  have hBaseEq := guardedBase_eq_base_of_lists xs ys zs
-    hLists.1 hLists.2.1 hLists.2.2
+  have hBaseEq := guardedBase_eq_base_of_ne_stuck xs ys zs
+    (eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hSkeletonNe)
   calc
     __eo_prog_bv_xor_simplify_1 xs ys zs x = skeleton1 xs ys zs x := hProgEq
     _ = eqTerm (guardedLhs xs ys zs x x) (guardedBase xs ys zs) := by
@@ -501,12 +480,10 @@ theorem program2_eq_term_of_ne_stuck
   have hRhsNe := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hSkeletonNe
   have hLhsNe := program2_lhs_ne_of_ne_stuck xs ys zs x
     hXsNe hYsNe hZsNe hXNe hResultTy
-  have hLists := guardedLhs_lists_of_ne_stuck
-    xs ys zs x (bvnot x) hLhsNe
   have hLhsEq := guardedLhs_eq_lhs_of_ne_stuck
     xs ys zs x (bvnot x) hLhsNe
-  have hBaseEq := guardedBase_eq_base_of_lists xs ys zs
-    hLists.1 hLists.2.1 hLists.2.2
+  have hBaseEq := guardedBase_eq_base_of_ne_stuck xs ys zs
+    (eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRhsNe)
   calc
     __eo_prog_bv_xor_simplify_2 xs ys zs x = skeleton2 xs ys zs x := hProgEq
     _ = eqTerm (guardedLhs xs ys zs x (bvnot x))
@@ -550,12 +527,10 @@ theorem program3_eq_term_of_ne_stuck
   have hRhsNe := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hSkeletonNe
   have hLhsNe := program3_lhs_ne_of_ne_stuck xs ys zs x
     hXsNe hYsNe hZsNe hXNe hResultTy
-  have hLists := guardedLhs_lists_of_ne_stuck
-    xs ys zs (bvnot x) x hLhsNe
   have hLhsEq := guardedLhs_eq_lhs_of_ne_stuck
     xs ys zs (bvnot x) x hLhsNe
-  have hBaseEq := guardedBase_eq_base_of_lists xs ys zs
-    hLists.1 hLists.2.1 hLists.2.2
+  have hBaseEq := guardedBase_eq_base_of_ne_stuck xs ys zs
+    (eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRhsNe)
   calc
     __eo_prog_bv_xor_simplify_3 xs ys zs x = skeleton3 xs ys zs x := hProgEq
     _ = eqTerm (guardedLhs xs ys zs (bvnot x) x)
@@ -890,7 +865,7 @@ private theorem list_smt_type_or_nil_of_concat_type
               __smtx_typeof_bv_op_2
                 (__smtx_typeof (__eo_to_smt x))
                 (__smtx_typeof (__eo_to_smt xs)) by
-            rw [__smtx_typeof.eq_45]) hNonNone with
+            rw [__smtx_typeof.eq_44]) hNonNone with
         ⟨smtWidth, hXTy, hXsTy⟩
       have hXTrans : RuleProofs.eo_has_smt_translation x := by
         rw [RuleProofs.eo_has_smt_translation, hXTy]
@@ -912,7 +887,7 @@ private theorem list_smt_type_or_nil_of_concat_type
       apply Or.inl
       change __smtx_typeof
           (SmtTerm.bvxor (__eo_to_smt x) (__eo_to_smt xs)) = _
-      rw [__smtx_typeof.eq_45]
+      rw [__smtx_typeof.eq_44]
       simp [__smtx_typeof_bv_op_2, hXTy, hXsTy,
         native_nateq, native_ite]
   | case4 nil z hNil hZ hNot =>

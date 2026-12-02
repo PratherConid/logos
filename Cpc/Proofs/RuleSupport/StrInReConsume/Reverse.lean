@@ -3869,49 +3869,17 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
               (__re_flatten (Term.Boolean true) b) := by
           simp [__re_flatten]
         rw [hRed]
-        by_cases hXL : __eo_is_list (Term.UOp UserOp.re_concat)
-            (__re_flatten (Term.Boolean true)
-              (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1)
-                a2)) = Term.Boolean true
-        · by_cases hZL : __eo_is_list (Term.UOp UserOp.re_concat)
-              (__re_flatten (Term.Boolean true) b) = Term.Boolean true
-          · have hRed2 : __eo_list_concat (Term.UOp UserOp.re_concat)
+        by_cases hConcatNe :
+            __eo_list_concat (Term.UOp UserOp.re_concat)
                 (__re_flatten (Term.Boolean true)
                   (Term.Apply
                     (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
-                (__re_flatten (Term.Boolean true) b) =
-                __eo_list_concat_rec
-                  (__re_flatten (Term.Boolean true)
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
-                  (__re_flatten (Term.Boolean true) b) := by
-              show __eo_requires _ _ _ = _
-              rw [hXL, hZL]
-              simp [__eo_requires, native_teq, SmtEval.native_ite,
-                SmtEval.native_not]
-            rw [hRed2]
-            exact StrInReConsumeInternal.consume_wf_chain_list_concat_rec_local _ _ hXL
-              (ih1.1 rfl) (ih2.1 rfl)
-          · have hRed2 : __eo_list_concat (Term.UOp UserOp.re_concat)
-                (__re_flatten (Term.Boolean true)
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
-                (__re_flatten (Term.Boolean true) b) = Term.Stuck := by
-              show __eo_requires _ _ _ = _
-              rw [hXL]
-              simp [__eo_requires, native_teq, SmtEval.native_ite,
-                SmtEval.native_not, hZL]
-            rw [hRed2]
-            exact StrInReConsumeInternal.consume_wf_chain_stuck_local
-        · have hRed2 : __eo_list_concat (Term.UOp UserOp.re_concat)
-              (__re_flatten (Term.Boolean true)
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
-              (__re_flatten (Term.Boolean true) b) = Term.Stuck := by
-            show __eo_requires _ _ _ = _
-            simp [__eo_requires, native_teq, SmtEval.native_ite,
-              hXL]
-          rw [hRed2]
+                (__re_flatten (Term.Boolean true) b) ≠ Term.Stuck
+        · have hXL := (eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe).1
+          rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
+          exact StrInReConsumeInternal.consume_wf_chain_list_concat_rec_local _ _ hXL
+            (ih1.1 rfl) (ih2.1 rfl)
+        · rw [Classical.not_not.mp hConcatNe]
           exact StrInReConsumeInternal.consume_wf_chain_stuck_local
       · intro hMode
         simp at hMode

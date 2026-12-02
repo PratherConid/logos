@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.RegexSupport
 import all Cpc.Proofs.RuleSupport.RegexSupport
@@ -18,6 +19,75 @@ attribute [-instance] List.instMonad List.instAlternativeMonad_mathlib
 set_option linter.unusedVariables false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
+
+/-! ### Normal forms whose result is not stuck
+
+Under `eo::list_concat`'s equal-nil requirement, a normal form is not stuck
+only if each concatenation inside it is not: these give that per step. -/
+
+private theorem aci_ai_norm_rec_unfold (f id y x : Term) (hF : f ≠ Term.Stuck)
+    (hId : id ≠ Term.Stuck) :
+    __get_ai_norm_rec f id (Term.Apply (Term.Apply f y) x) =
+      __eo_list_setof f
+        (__eo_list_concat f (__get_ai_norm_rec f id y) (__get_ai_norm_rec f id x)) := by
+  cases f <;> cases id <;> simp_all [__get_ai_norm_rec, __eo_eq, __eo_ite, native_ite, native_teq]
+
+private theorem aci_a_norm_rec_unfold (f id y x : Term) (hF : f ≠ Term.Stuck)
+    (hId : id ≠ Term.Stuck) :
+    __get_a_norm_rec f id (Term.Apply (Term.Apply f y) x) =
+      __eo_list_concat f (__get_a_norm_rec f id y) (__get_a_norm_rec f id x) := by
+  cases f <;> cases id <;> simp_all [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite, native_teq]
+
+private theorem aci_list_setof_stuck (f : Term) : __eo_list_setof f Term.Stuck = Term.Stuck := by
+  cases f <;> rfl
+
+private theorem aci_ne_stuck_of_is_list {f t : Term}
+    (h : __eo_is_list f t = Term.Boolean true) : t ≠ Term.Stuck := by
+  intro ht; subst ht; cases f <;> simp [__eo_is_list] at h
+
+/-- If the normal form of `f y x` is not stuck, the concatenation of the
+normal forms of `y` and `x` is not stuck. -/
+private theorem aci_ai_concat_ne_stuck (f id y x : Term) (hF : f ≠ Term.Stuck)
+    (hId : id ≠ Term.Stuck)
+    (h : __get_ai_norm_rec f id (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck) :
+    __eo_list_concat f (__get_ai_norm_rec f id y) (__get_ai_norm_rec f id x) ≠
+      Term.Stuck := by
+  intro hc; apply h
+  rw [aci_ai_norm_rec_unfold f id y x hF hId, hc, aci_list_setof_stuck]
+
+private theorem aci_list_setof_of_is_list (f c : Term)
+    (h : __eo_is_list f c = Term.Boolean true) :
+    __eo_list_setof f c = __eo_list_setof_rec c := by
+  simp [__eo_list_setof, h, __eo_requires, native_ite, native_teq, native_not,
+    SmtEval.native_not]
+
+private theorem aci_list_singleton_elim_stuck (f : Term) :
+    __eo_list_singleton_elim f Term.Stuck = Term.Stuck := by
+  cases f <;> rfl
+
+private theorem aci_get_ai_norm_rec_ne_stuck (f y x : Term)
+    (h : __get_ai_norm (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck) :
+    __get_ai_norm_rec f (__eo_nil f (__eo_typeof (Term.Apply (Term.Apply f y) x)))
+      (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck := by
+  intro hs; apply h
+  simp only [__get_ai_norm]
+  rw [hs, aci_list_singleton_elim_stuck]
+
+private theorem aci_get_a_norm_rec_ne_stuck (f y x : Term)
+    (h : __get_a_norm (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck) :
+    __get_a_norm_rec f (__eo_nil f (__eo_typeof (Term.Apply (Term.Apply f y) x)))
+      (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck := by
+  intro hs; apply h
+  simp only [__get_a_norm]
+  rw [hs, aci_list_singleton_elim_stuck]
+
+private theorem aci_a_concat_ne_stuck (f id y x : Term) (hF : f ≠ Term.Stuck)
+    (hId : id ≠ Term.Stuck)
+    (h : __get_a_norm_rec f id (Term.Apply (Term.Apply f y) x) ≠ Term.Stuck) :
+    __eo_list_concat f (__get_a_norm_rec f id y) (__get_a_norm_rec f id x) ≠
+      Term.Stuck := by
+  rwa [aci_a_norm_rec_unfold f id y x hF hId] at h
+
 
 private theorem native_string_lit_empty :
     native_string_lit "" = ([] : native_String) := by
@@ -137,6 +207,30 @@ private theorem eq_true_of_requires_true_not_stuck {x B : Term} :
       SmtEval.native_not] at hReq ⊢
   all_goals assumption
 
+/-- An `__eo_list_meq` that is `true` has its two `__eo_list_minclude_rec`
+checks `true`; what it requires besides is that the lists end in the same nil. -/
+private theorem eo_list_meq_and_of_eq_true {f a b : Term}
+    (h : __eo_list_meq f a b = Term.Boolean true) :
+    __eo_and
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (Term.Boolean true))
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (Term.Boolean true)) =
+      Term.Boolean true := by
+  simp only [__eo_list_meq] at h
+  revert h
+  generalize __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = c
+  intro h
+  by_cases hc : native_teq c (Term.Boolean true) = true
+  · have hc' : c = Term.Boolean true := by simpa [native_teq] using hc
+    subst c
+    simpa [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] using h
+  · simp [__eo_requires, hc, native_ite] at h
+
 private theorem list_meq_left_is_list_true (f a b : Term) :
     __eo_list_meq f a b = Term.Boolean true ->
     __eo_is_list f a = Term.Boolean true := by
@@ -151,7 +245,7 @@ private theorem list_meq_left_is_list_true (f a b : Term) :
       __eo_and (__eo_list_minclude_rec xs ys (Term.Boolean true))
           (__eo_list_minclude_rec ys xs (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, xs, ys] using hMeq
+    simpa [xs, ys] using eo_list_meq_and_of_eq_true hMeq
   have hIncl := (eo_and_eq_true_cases_local
     (__eo_list_minclude_rec xs ys (Term.Boolean true))
     (__eo_list_minclude_rec ys xs (Term.Boolean true)) hAnd).1
@@ -175,7 +269,7 @@ private theorem list_meq_right_is_list_true (f a b : Term) :
       __eo_and (__eo_list_minclude_rec xs ys (Term.Boolean true))
           (__eo_list_minclude_rec ys xs (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, xs, ys] using hMeq
+    simpa [xs, ys] using eo_list_meq_and_of_eq_true hMeq
   have hIncl := (eo_and_eq_true_cases_local
     (__eo_list_minclude_rec xs ys (Term.Boolean true))
     (__eo_list_minclude_rec ys xs (Term.Boolean true)) hAnd).2
@@ -973,6 +1067,18 @@ private theorem aciOrClause_is_list_true {c : Term} :
   exact is_list_true_of_get_nil_rec_ne_stuck_local
     (aciOrClause_get_nil_rec_ne_stuck hClause)
 
+private theorem aciOrClause_get_nil_eq {c : Term} :
+    AciOrClause c ->
+    __eo_get_nil_rec (Term.UOp UserOp.or) c = Term.Boolean false := by
+  intro hClause
+  induction hClause with
+  | false =>
+      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+        native_teq, native_not, SmtEval.native_not]
+  | cons x xs hXs ih =>
+      simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
+        SmtEval.native_not] using ih
+
 private theorem aciOrClause_of_is_list_true {c : Term} :
     __eo_is_list (Term.UOp UserOp.or) c = Term.Boolean true ->
     AciOrClause c := by
@@ -1077,12 +1183,16 @@ private theorem aciOr_concat_preserves_clause {c1 c2 : Term} :
     AciOrClause c2 ->
     AciOrClause (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change AciOrClause
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.or) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.or) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2))))
+  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2,
+    aciOrClause_get_nil_eq hC1, aciOrClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciOr_concat_rec_preserves_clause hC1 hC2
 
 private theorem aciOr_concat_preserves_bool_type {c1 c2 : Term} :
@@ -1092,12 +1202,16 @@ private theorem aciOr_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.or) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.or) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2))))
+  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2,
+    aciOrClause_get_nil_eq hC1, aciOrClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciOr_concat_rec_preserves_bool_type hC1 hC1Bool hC2Bool
 
 private theorem aciOr_concat_rec_true_of_left_true
@@ -1184,12 +1298,16 @@ private theorem aciOr_concat_true_of_left_true
     eo_interprets M c1 true ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC1True
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2))) true
-  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.or) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.or) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2)))) true
+  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2,
+    aciOrClause_get_nil_eq hC1, aciOrClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciOr_concat_rec_true_of_left_true M hM hC1 hC1Bool hC2Bool hC1True
 
 private theorem aciOr_concat_true_of_right_true
@@ -1201,12 +1319,16 @@ private theorem aciOr_concat_true_of_right_true
     eo_interprets M c2 true ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC2True
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2))) true
-  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.or) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.or) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2)))) true
+  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2,
+    aciOrClause_get_nil_eq hC1, aciOrClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciOr_concat_rec_true_of_right_true M hM hC1 hC1Bool hC2Bool hC2True
 
 private theorem aciOr_concat_rec_false_of_both_false
@@ -1258,12 +1380,16 @@ private theorem aciOr_concat_false_of_both_false
     eo_interprets M c2 false ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) false := by
   intro hC1 hC2 hC1Bool hC2Bool hC1False hC2False
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2))) false
-  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.or) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.or) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2)))) false
+  rw [aciOrClause_is_list_true hC1, aciOrClause_is_list_true hC2,
+    aciOrClause_get_nil_eq hC1, aciOrClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciOr_concat_rec_false_of_both_false M hM hC1 hC1Bool hC2Bool
     hC1False hC2False
 
@@ -2180,7 +2306,7 @@ private theorem aciOr_true_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, aciOrClause_is_list_true hC,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, aciOrClause_is_list_true hC,
                 aciOrClause_is_list_true hDClause, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 aciOr_get_elements_or_eq hX hElemsXsNe]] at hIncl'
@@ -2229,7 +2355,7 @@ private theorem aciOr_true_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.or) c x) = z := by
           simpa [z] using aciOr_get_elements_erase_eq hC hCBool hX
-        simpa [__eo_list_minclude, aciOrClause_is_list_true hEraseClause,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (aciOrClause_is_list_true hEraseClause)), aciOrClause_is_list_true hEraseClause,
           aciOrClause_is_list_true hXs, __eo_requires, native_ite, native_teq,
           native_not, SmtEval.native_not, hGetErase] using hTailInclRec
       rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
@@ -2263,9 +2389,9 @@ private theorem aciOr_list_meq_true_iff
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, aciOrClause_is_list_true hC,
+    simpa [aciOrClause_is_list_true hC,
       aciOrClause_is_list_true hD, __eo_requires, native_ite, native_teq,
-      native_not, SmtEval.native_not] using hMeq
+      native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -2273,12 +2399,12 @@ private theorem aciOr_list_meq_true_iff
       (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.or) c d = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciOrClause_is_list_true hC,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciOrClause_is_list_true hC,
       aciOrClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.or) d c = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciOrClause_is_list_true hD,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, aciOrClause_is_list_true hD,
       aciOrClause_is_list_true hC, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.2
   constructor
@@ -2317,6 +2443,18 @@ private theorem aciAndClause_is_list_true {c : Term} :
   intro hClause
   exact is_list_true_of_get_nil_rec_ne_stuck_local
     (aciAndClause_get_nil_rec_ne_stuck hClause)
+
+private theorem aciAndClause_get_nil_eq {c : Term} :
+    AciAndClause c ->
+    __eo_get_nil_rec (Term.UOp UserOp.and) c = Term.Boolean true := by
+  intro hClause
+  induction hClause with
+  | true =>
+      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+        native_teq, native_not, SmtEval.native_not]
+  | cons x xs hXs ih =>
+      simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
+        SmtEval.native_not] using ih
 
 private theorem aciAndClause_of_is_list_true {c : Term} :
     __eo_is_list (Term.UOp UserOp.and) c = Term.Boolean true ->
@@ -2422,12 +2560,16 @@ private theorem aciAnd_concat_preserves_clause {c1 c2 : Term} :
     AciAndClause c2 ->
     AciAndClause (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change AciAndClause
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.and) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.and) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2))))
+  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2,
+    aciAndClause_get_nil_eq hC1, aciAndClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciAnd_concat_rec_preserves_clause hC1 hC2
 
 private theorem aciAnd_concat_preserves_bool_type {c1 c2 : Term} :
@@ -2437,12 +2579,16 @@ private theorem aciAnd_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+        (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.and) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.and) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2))))
+  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2,
+    aciAndClause_get_nil_eq hC1, aciAndClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciAnd_concat_rec_preserves_bool_type hC1 hC1Bool hC2Bool
 
 private theorem aciAnd_concat_rec_true_iff
@@ -2504,14 +2650,18 @@ private theorem aciAnd_concat_true_iff
     (eo_interprets M (__eo_list_concat (Term.UOp UserOp.and) c1 c2) true ↔
       eo_interprets M c1 true ∧ eo_interprets M c2 true) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change
     (eo_interprets M
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
         (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
-          (__eo_list_concat_rec c1 c2))) true ↔
+          (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.and) c1)
+            (__eo_get_nil_rec (Term.UOp UserOp.and) c2)) (Term.Boolean true)
+            (__eo_list_concat_rec c1 c2)))) true ↔
       eo_interprets M c1 true ∧ eo_interprets M c2 true)
-  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  rw [aciAndClause_is_list_true hC1, aciAndClause_is_list_true hC2,
+    aciAndClause_get_nil_eq hC1, aciAndClause_get_nil_eq hC2]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not]
   exact aciAnd_concat_rec_true_iff M hC1 hC1Bool hC2Bool
 
 private theorem aciAnd_erase_all_rec_preserves_clause {c e : Term} :
@@ -3291,7 +3441,7 @@ private theorem aciAnd_true_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, aciAndClause_is_list_true hC,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, aciAndClause_is_list_true hC,
                 aciAndClause_is_list_true hDClause, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 aciAnd_get_elements_and_eq hX hElemsXsNe]] at hIncl'
@@ -3340,7 +3490,7 @@ private theorem aciAnd_true_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.and) c x) = z := by
           simpa [z] using aciAnd_get_elements_erase_eq hC hCBool hX
-        simpa [__eo_list_minclude, aciAndClause_is_list_true hEraseClause,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (aciAndClause_is_list_true hEraseClause)), aciAndClause_is_list_true hEraseClause,
           aciAndClause_is_list_true hXs, __eo_requires, native_ite, native_teq,
           native_not, SmtEval.native_not, hGetErase] using hTailInclRec
       have hEraseTrue :
@@ -3368,9 +3518,9 @@ private theorem aciAnd_list_meq_true_iff
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, aciAndClause_is_list_true hC,
+    simpa [aciAndClause_is_list_true hC,
       aciAndClause_is_list_true hD, __eo_requires, native_ite, native_teq,
-      native_not, SmtEval.native_not] using hMeq
+      native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -3378,12 +3528,12 @@ private theorem aciAnd_list_meq_true_iff
       (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.and) c d = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciAndClause_is_list_true hC,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciAndClause_is_list_true hC,
       aciAndClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.and) d c = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciAndClause_is_list_true hD,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, aciAndClause_is_list_true hD,
       aciAndClause_is_list_true hC, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.2
   constructor
@@ -4909,7 +5059,7 @@ private theorem bvand_args_of_has_smt_translation (y x : Term) :
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y))
           (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_41]) hNN
+        rw [__smtx_typeof.eq_40]) hNN
 
 private theorem bvAnd_args_of_bitvec_type (y x : Term) (w : native_Nat) :
     __smtx_typeof (__eo_to_smt (mkBvAnd y x)) = SmtType.BitVec w ->
@@ -4933,7 +5083,7 @@ private theorem bvAnd_args_of_bitvec_type (y x : Term) (w : native_Nat) :
           __smtx_typeof_bv_op_2
             (__smtx_typeof (__eo_to_smt y))
             (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_41]) hNN with
+        rw [__smtx_typeof.eq_40]) hNN with
     ⟨w', hyTy, hxTy⟩
   have hWidth : w' = w := by
     have hResult :
@@ -4943,7 +5093,7 @@ private theorem bvAnd_args_of_bitvec_type (y x : Term) (w : native_Nat) :
             __smtx_typeof_bv_op_2
               (__smtx_typeof (__eo_to_smt y))
               (__smtx_typeof (__eo_to_smt x)) by
-          rw [__smtx_typeof.eq_41]] at hTy'
+          rw [__smtx_typeof.eq_40]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -4969,7 +5119,7 @@ private theorem bvor_args_of_has_smt_translation (y x : Term) :
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y))
           (__smtx_typeof (__eo_to_smt x)) by
-      rw [__smtx_typeof.eq_42]) hNN
+      rw [__smtx_typeof.eq_41]) hNN
 
 private theorem bvOr_args_of_bitvec_type (y x : Term) (w : native_Nat) :
     __smtx_typeof (__eo_to_smt (mkBvOr y x)) = SmtType.BitVec w ->
@@ -4993,7 +5143,7 @@ private theorem bvOr_args_of_bitvec_type (y x : Term) (w : native_Nat) :
           __smtx_typeof_bv_op_2
             (__smtx_typeof (__eo_to_smt y))
             (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_42]) hNN with
+        rw [__smtx_typeof.eq_41]) hNN with
     ⟨w', hyTy, hxTy⟩
   have hWidth : w' = w := by
     have hResult :
@@ -5003,7 +5153,7 @@ private theorem bvOr_args_of_bitvec_type (y x : Term) (w : native_Nat) :
             __smtx_typeof_bv_op_2
               (__smtx_typeof (__eo_to_smt y))
               (__smtx_typeof (__eo_to_smt x)) by
-          rw [__smtx_typeof.eq_42]] at hTy'
+          rw [__smtx_typeof.eq_41]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -5029,7 +5179,7 @@ private theorem bvxor_args_of_has_smt_translation (y x : Term) :
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y))
           (__smtx_typeof (__eo_to_smt x)) by
-      rw [__smtx_typeof.eq_45]) hNN
+      rw [__smtx_typeof.eq_44]) hNN
 
 private theorem bvXor_args_of_bitvec_type (y x : Term) (w : native_Nat) :
     __smtx_typeof (__eo_to_smt (mkBvXor y x)) = SmtType.BitVec w ->
@@ -5053,7 +5203,7 @@ private theorem bvXor_args_of_bitvec_type (y x : Term) (w : native_Nat) :
           __smtx_typeof_bv_op_2
             (__smtx_typeof (__eo_to_smt y))
             (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_45]) hNN with
+        rw [__smtx_typeof.eq_44]) hNN with
     ⟨w', hyTy, hxTy⟩
   have hWidth : w' = w := by
     have hResult :
@@ -5063,7 +5213,7 @@ private theorem bvXor_args_of_bitvec_type (y x : Term) (w : native_Nat) :
             __smtx_typeof_bv_op_2
               (__smtx_typeof (__eo_to_smt y))
               (__smtx_typeof (__eo_to_smt x)) by
-          rw [__smtx_typeof.eq_45]] at hTy'
+          rw [__smtx_typeof.eq_44]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -5082,7 +5232,7 @@ private theorem bvand_result_type_of_has_smt_translation (y x : Term) :
   change __smtx_typeof
       (SmtTerm.bvand (__eo_to_smt y) (__eo_to_smt x)) =
     SmtType.BitVec w
-  rw [__smtx_typeof.eq_41]
+  rw [__smtx_typeof.eq_40]
   simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
     SmtEval.native_nateq]
 
@@ -5097,7 +5247,7 @@ private theorem bvor_result_type_of_has_smt_translation (y x : Term) :
   change __smtx_typeof
       (SmtTerm.bvor (__eo_to_smt y) (__eo_to_smt x)) =
     SmtType.BitVec w
-  rw [__smtx_typeof.eq_42]
+  rw [__smtx_typeof.eq_41]
   simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
     SmtEval.native_nateq]
 
@@ -5158,7 +5308,7 @@ private theorem bvxor_result_type_of_has_smt_translation (y x : Term) :
   change __smtx_typeof
       (SmtTerm.bvxor (__eo_to_smt y) (__eo_to_smt x)) =
     SmtType.BitVec w
-  rw [__smtx_typeof.eq_45]
+  rw [__smtx_typeof.eq_44]
   simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
     SmtEval.native_nateq]
 
@@ -7476,7 +7626,7 @@ private theorem bvAnd_absorbs_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 bvAnd_get_elements_and_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -7529,7 +7679,7 @@ private theorem bvAnd_absorbs_of_minclude_true
                 (__eo_list_erase (Term.UOp UserOp.bvand) c x) = z := by
           simpa [z] using bvAnd_get_elements_erase_eq M w
             hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       let erased := __eo_list_erase (Term.UOp UserOp.bvand) c x
@@ -7715,8 +7865,8 @@ private theorem bvAnd_list_meq_rel_eval
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not] using hMeq
+    simpa [hCList, hDList, __eo_requires, native_ite,
+      native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -7725,12 +7875,12 @@ private theorem bvAnd_list_meq_rel_eval
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvand) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.bvand) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   have hAbsCD :=
     bvAnd_absorbs_of_minclude_true M w hCList hCCan hDList hDCan hInclCD
@@ -7847,6 +7997,7 @@ private theorem bvAnd_get_ai_norm_rec_rel_eval
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_ai_norm_rec (Term.UOp UserOp.bvand) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.bvand)
         (__get_ai_norm_rec (Term.UOp UserOp.bvand) id t) =
         Term.Boolean true ∧
@@ -7856,7 +8007,7 @@ private theorem bvAnd_get_ai_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_ai_norm_rec (Term.UOp UserOp.bvand) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       cases t
       case Apply f x =>
         cases f
@@ -7877,12 +8028,17 @@ private theorem bvAnd_get_ai_norm_rec_rel_eval
             cases op
             case bvand =>
               have hTypes := bvAnd_args_of_bitvec_type y x w hTy
+              have hConcatNe := aci_ai_concat_ne_stuck (Term.UOp UserOp.bvand)
+                id y x (by decide) hIdNe hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 bvAnd_get_ai_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe y hTypes.1
+                  (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 bvAnd_get_ai_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe x hTypes.2
+                  (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_ai_norm_rec (Term.UOp UserOp.bvand) id y
               let rx := __get_ai_norm_rec (Term.UOp UserOp.bvand) id x
               have hListConcat :
@@ -7902,11 +8058,10 @@ private theorem bvAnd_get_ai_norm_rec_rel_eval
                   __get_ai_norm_rec (Term.UOp UserOp.bvand) id
                       (mkBvAnd y x) =
                     __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
-                dsimp [ry, rx, mkBvAnd]
-                simp [__get_ai_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_list_setof, __eo_requires,
-                  hYRec.1, hXRec.1, hListConcatRaw]
+                dsimp only [ry, rx, mkBvAnd]
+                rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe,
+                  aci_list_setof_of_is_list _ _ hListConcatRaw]
               have hListRel :=
                 bvAnd_list_concat_rec_rel_eval M w ry rx hYRec.1 hXRec.1
                   hYRec.2.1 hXRec.2.1
@@ -8233,9 +8388,10 @@ private theorem bvAnd_get_ai_norm_rec_flat_list
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_ai_norm_rec (Term.UOp UserOp.bvand) id t ≠ Term.Stuck ->
       BvAndFlatList
         (__get_ai_norm_rec (Term.UOp UserOp.bvand) id t)
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       by_cases hApp : ∃ f x, t = Term.Apply f x
       · rcases hApp with ⟨f, x, rfl⟩
         by_cases hF : ∃ g y, f = Term.Apply g y
@@ -8243,18 +8399,23 @@ private theorem bvAnd_get_ai_norm_rec_flat_list
           by_cases hG : g = Term.UOp UserOp.bvand
           · subst g
             have hTypes := bvAnd_args_of_bitvec_type y x w hTy
+            have hConcatNe := aci_ai_concat_ne_stuck (Term.UOp UserOp.bvand)
+              id y x (by decide) hIdNe hNormNe
+            have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
+            have hYNe := aci_ne_stuck_of_is_list hParts.1
+            have hXNe := aci_ne_stuck_of_is_list hParts.2
             have hYRec :=
               bvAnd_get_ai_norm_rec_rel_eval M hM id w
-                hIdList hIdEval hIdCan hIdNe y hTypes.1
+                hIdList hIdEval hIdCan hIdNe y hTypes.1 hYNe
             have hXRec :=
               bvAnd_get_ai_norm_rec_rel_eval M hM id w
-                hIdList hIdEval hIdCan hIdNe x hTypes.2
+                hIdList hIdEval hIdCan hIdNe x hTypes.2 hXNe
             have hYFlat :=
               bvAnd_get_ai_norm_rec_flat_list M hM id w hIdList
-                hIdEval hIdCan hIdFlat hIdNe y hTypes.1
+                hIdEval hIdCan hIdFlat hIdNe y hTypes.1 hYNe
             have hXFlat :=
               bvAnd_get_ai_norm_rec_flat_list M hM id w hIdList
-                hIdEval hIdCan hIdFlat hIdNe x hTypes.2
+                hIdEval hIdCan hIdFlat hIdNe x hTypes.2 hXNe
             let ry := __get_ai_norm_rec (Term.UOp UserOp.bvand) id y
             let rx := __get_ai_norm_rec (Term.UOp UserOp.bvand) id x
             have hListConcat :
@@ -8282,10 +8443,10 @@ private theorem bvAnd_get_ai_norm_rec_flat_list
                   (__eo_list_setof_rec (__eo_list_concat_rec ry rx)) :=
               bvAnd_setof_rec_flat_list M w (__eo_list_concat_rec ry rx)
                 hListConcat hListRel.1 hConcatFlat
-            simpa [ry, rx, __get_ai_norm_rec, __eo_eq, __eo_ite,
-              native_ite, native_teq, native_not, SmtEval.native_not,
-              __eo_list_concat, __eo_list_setof, __eo_requires,
-              hYRec.1, hXRec.1, hListConcatRaw] using hSetFlat
+            rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
+              eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe,
+              aci_list_setof_of_is_list _ _ hListConcatRaw]
+            exact hSetFlat
           · have hGNe : g ≠ Term.Stuck := by
               intro hStuck
               subst g
@@ -8653,14 +8814,16 @@ private theorem bvOr_zero_is_list_nil (w : Nat) :
     __eo_is_list_nil (Term.UOp UserOp.bvor)
         (Term.Binary (native_nat_to_int w) 0) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z, __eo_is_eq,
+  simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z, __eo_is_eq,
     native_and, native_not, SmtEval.native_not, native_teq]
 
 private theorem bvXor_zero_is_list_nil (w : Nat) :
     __eo_is_list_nil (Term.UOp UserOp.bvxor)
         (Term.Binary (native_nat_to_int w) 0) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z, __eo_is_eq,
+  simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z, __eo_is_eq,
     native_and, native_not, SmtEval.native_not, native_teq]
 
 private theorem bvOr_nil_eq_zero_of_type
@@ -9379,7 +9542,7 @@ private theorem bvXor_tail_minclude_of_cons_right
           (Term.Apply (Term.Apply Term.__eo_List_cons x)
             (__eo_get_elements_rec xs))
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -9432,7 +9595,7 @@ private theorem bvXor_tail_minclude_of_cons_right
         __eo_get_elements_rec
             (__eo_list_erase (Term.UOp UserOp.bvxor) c x) = z := by
       simpa [z] using bvXor_get_elements_erase_eq M w hCList hCCan hXCan
-    simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+    simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
       native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
       using hTailInclRec
   exact ⟨hEraseChanged, hEraseList, hEraseCan, hTailIncl⟩
@@ -9472,7 +9635,7 @@ private theorem bvXor_raw_erase_changed_of_minclude_cons_right
           (Term.Apply (Term.Apply Term.__eo_List_cons x)
             (__eo_get_elements_rec xs))
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -9766,7 +9929,7 @@ private theorem bvXor_tail_minclude_reverse_of_cons_right
             (__eo_get_elements_rec xs))
           (__eo_get_elements_rec c)
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hDList, hCList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hDList, hCList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     exact hIncl'
@@ -9788,7 +9951,7 @@ private theorem bvXor_tail_minclude_reverse_of_cons_right
           (__eo_list_erase (Term.UOp UserOp.bvxor) c x) =
         __eo_list_erase_rec (__eo_get_elements_rec c) x :=
     bvXor_get_elements_erase_eq M w hCList hCCan hXCan
-  simpa [__eo_list_minclude, hXsList, hEraseList, __eo_requires,
+  simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq_rev hIncl hEraseList), hXsList, hEraseList, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
     using hRawTail
 
@@ -9803,21 +9966,10 @@ private theorem bvXor_nil_zero_of_is_list_nil_true
     nnil = 0 := by
   intro hNilTrue hNilEval _hNilMod
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z,
+    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
-  case Numeral n =>
-    rw [show __eo_to_smt (Term.Numeral n) = SmtTerm.Numeral n by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case Rational q =>
-    rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
   case Binary wb nb =>
     have hEvalEq :
         SmtValue.Binary wb nb =
@@ -9837,7 +9989,8 @@ private theorem bvXor_get_elements_rec_eq_nil_of_is_list_nil_true
     __eo_get_elements_rec nil = Term.__eo_List_nil := by
   intro hNilTrue
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z,
+    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq, __eo_get_elements_rec] at hNilTrue ⊢
 
@@ -9889,7 +10042,7 @@ private theorem bvXor_rel_eval_of_minclude_nil_left
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hNilList, hCList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hNilList, hCList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 hGetNil, bvXor_get_elements_xor_eq hXNe hElemsXsNe]]
           at hIncl'
@@ -10273,6 +10426,7 @@ private theorem bvXor_get_a_norm_rec_rel_eval
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_a_norm_rec (Term.UOp UserOp.bvxor) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.bvxor)
         (__get_a_norm_rec (Term.UOp UserOp.bvxor) id t) =
         Term.Boolean true ∧
@@ -10282,7 +10436,7 @@ private theorem bvXor_get_a_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_a_norm_rec (Term.UOp UserOp.bvxor) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       cases t
       case Apply f x =>
         cases f
@@ -10303,22 +10457,26 @@ private theorem bvXor_get_a_norm_rec_rel_eval
             cases op
             case bvxor =>
               have hTypes := bvXor_args_of_bitvec_type y x w hTy
+              have hConcatNe := aci_a_concat_ne_stuck (Term.UOp UserOp.bvxor)
+                id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 bvXor_get_a_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe y hTypes.1
+                (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 bvXor_get_a_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe x hTypes.2
+                (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_a_norm_rec (Term.UOp UserOp.bvxor) id y
               let rx := __get_a_norm_rec (Term.UOp UserOp.bvxor) id x
               have hRecEq :
                   __get_a_norm_rec (Term.UOp UserOp.bvxor) id
                       (mkBvXor y x) =
                     __eo_list_concat_rec ry rx := by
-                dsimp [ry, rx, mkBvXor]
-                simp [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_requires, hYRec.1, hXRec.1]
+                dsimp only [ry, rx, mkBvXor]
+                rw [aci_a_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
               have hListConcat :
                   __eo_is_list (Term.UOp UserOp.bvxor)
                       (__eo_list_concat_rec ry rx) =
@@ -10383,9 +10541,10 @@ private theorem bvXor_get_a_norm_rec_flat_list
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_a_norm_rec (Term.UOp UserOp.bvxor) id t ≠ Term.Stuck ->
       BvXorFlatList
         (__get_a_norm_rec (Term.UOp UserOp.bvxor) id t)
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       by_cases hApp : ∃ f x, t = Term.Apply f x
       · rcases hApp with ⟨f, x, rfl⟩
         by_cases hF : ∃ g y, f = Term.Apply g y
@@ -10393,21 +10552,28 @@ private theorem bvXor_get_a_norm_rec_flat_list
           by_cases hG : g = Term.UOp UserOp.bvxor
           · subst g
             have hTypes := bvXor_args_of_bitvec_type y x w hTy
+            have hConcatNe := aci_a_concat_ne_stuck (Term.UOp UserOp.bvxor)
+              id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+            have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
             have hYRec :=
               bvXor_get_a_norm_rec_rel_eval M hM id w
                 hIdList hIdEval hIdCan hIdNe y hTypes.1
+              (aci_ne_stuck_of_is_list hParts.1)
             have hXRec :=
               bvXor_get_a_norm_rec_rel_eval M hM id w
                 hIdList hIdEval hIdCan hIdNe x hTypes.2
+              (aci_ne_stuck_of_is_list hParts.2)
             have hYFlat :=
               bvXor_get_a_norm_rec_flat_list M hM id w hIdList
                 hIdEval hIdCan hIdFlat hIdNe y hTypes.1
+              (aci_ne_stuck_of_is_list hParts.1)
             have hXFlat :=
               bvXor_get_a_norm_rec_flat_list M hM id w hIdList
                 hIdEval hIdCan hIdFlat hIdNe x hTypes.2
-            simpa [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite,
-              native_teq, native_not, SmtEval.native_not,
-              __eo_list_concat, __eo_requires, hYRec.1, hXRec.1] using
+              (aci_ne_stuck_of_is_list hParts.2)
+            rw [aci_a_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+              eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
+            exact
               bvXor_flat_list_concat_rec
                 (__get_a_norm_rec (Term.UOp UserOp.bvxor) id y)
                 (__get_a_norm_rec (Term.UOp UserOp.bvxor) id x)
@@ -10464,7 +10630,8 @@ private theorem bvXor_is_list_nil_boolean_of_ne_stuck (t : Term) :
     ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvxor) t = Term.Boolean b := by
   intro hNe
   cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z,
+    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
 
 private theorem bvXor_singleton_elim_rel_eval
@@ -10643,7 +10810,7 @@ private theorem bvXor_get_a_norm_eval_canonical
     dsimp [t, mkBvXor]
     change __smtx_typeof (SmtTerm.bvxor (__eo_to_smt y) (__eo_to_smt x)) =
       SmtType.BitVec w
-    rw [__smtx_typeof.eq_45]
+    rw [__smtx_typeof.eq_44]
     simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
       SmtEval.native_nateq]
   have hTypeMatch :=
@@ -10684,7 +10851,7 @@ private theorem bvXor_get_a_norm_eval_canonical
       simp [native_zeq, native_mod_total]⟩
   have hRec :=
     bvXor_get_a_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ hANe)
   refine ⟨w, ?_⟩
   change BvEvalCanonicalWidth M w
     (__eo_list_singleton_elim (Term.UOp UserOp.bvxor)
@@ -10711,7 +10878,7 @@ private theorem smt_value_rel_get_a_norm_bvxor
     dsimp [t, mkBvXor]
     change __smtx_typeof (SmtTerm.bvxor (__eo_to_smt y) (__eo_to_smt x)) =
       SmtType.BitVec w
-    rw [__smtx_typeof.eq_45]
+    rw [__smtx_typeof.eq_44]
     simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
       SmtEval.native_nateq]
   have hTypeMatch :=
@@ -10752,7 +10919,7 @@ private theorem smt_value_rel_get_a_norm_bvxor
       simp [native_zeq, native_mod_total]⟩
   have hRec :=
     bvXor_get_a_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ hANe)
   have hElim :=
     bvXor_singleton_elim_rel_eval M
       (__get_a_norm_rec (Term.UOp UserOp.bvxor) id t) w hRec.1 hRec.2.1
@@ -10840,12 +11007,12 @@ private theorem bvXor_get_a_norm_list_canonical_of_type
     simp [BvXorFlatList]
   have hRec :=
     bvXor_get_a_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ (aci_ne_stuck_of_is_list hAList))
   have hRecFlat :
       BvXorFlatList
         (__get_a_norm_rec (Term.UOp UserOp.bvxor) id t) :=
     bvXor_get_a_norm_rec_flat_list M hM id w hIdList hIdEval hIdCan
-      hIdFlat hIdNe t htTy
+      hIdFlat hIdNe t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ (aci_ne_stuck_of_is_list hAList))
   change BvXorListCanonical M w
     (__eo_list_singleton_elim (Term.UOp UserOp.bvxor)
       (__get_a_norm_rec (Term.UOp UserOp.bvxor)
@@ -11297,21 +11464,10 @@ private theorem bvOr_nil_zero_of_is_list_nil_true
     nnil = 0 := by
   intro hNilTrue hNilEval _hNilMod
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z,
+    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
-  case Numeral n =>
-    rw [show __eo_to_smt (Term.Numeral n) = SmtTerm.Numeral n by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case Rational q =>
-    rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
   case Binary wb nb =>
     have hEvalEq :
         SmtValue.Binary wb nb =
@@ -12064,7 +12220,7 @@ private theorem bvOr_absorbs_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 bvOr_get_elements_or_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -12117,7 +12273,7 @@ private theorem bvOr_absorbs_of_minclude_true
                 (__eo_list_erase (Term.UOp UserOp.bvor) c x) = z := by
           simpa [z] using bvOr_get_elements_erase_eq M w
             hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       let erased := __eo_list_erase (Term.UOp UserOp.bvor) c x
@@ -12221,8 +12377,8 @@ private theorem bvOr_list_meq_rel_eval
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not] using hMeq
+    simpa [hCList, hDList, __eo_requires, native_ite,
+      native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -12231,12 +12387,12 @@ private theorem bvOr_list_meq_rel_eval
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvor) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.bvor) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   have hAbsCD :=
     bvOr_absorbs_of_minclude_true M w hCList hCCan hDList hDCan hInclCD
@@ -12352,6 +12508,7 @@ private theorem bvOr_get_ai_norm_rec_rel_eval
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_ai_norm_rec (Term.UOp UserOp.bvor) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.bvor)
         (__get_ai_norm_rec (Term.UOp UserOp.bvor) id t) =
         Term.Boolean true ∧
@@ -12361,7 +12518,7 @@ private theorem bvOr_get_ai_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_ai_norm_rec (Term.UOp UserOp.bvor) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       cases t
       case Apply f x =>
         cases f
@@ -12382,12 +12539,17 @@ private theorem bvOr_get_ai_norm_rec_rel_eval
             cases op
             case bvor =>
               have hTypes := bvOr_args_of_bitvec_type y x w hTy
+              have hConcatNe := aci_ai_concat_ne_stuck (Term.UOp UserOp.bvor)
+                id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 bvOr_get_ai_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe y hTypes.1
+                (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 bvOr_get_ai_norm_rec_rel_eval M hM id w
                   hIdList hIdEval hIdCan hIdNe x hTypes.2
+                (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_ai_norm_rec (Term.UOp UserOp.bvor) id y
               let rx := __get_ai_norm_rec (Term.UOp UserOp.bvor) id x
               have hListConcat :
@@ -12407,11 +12569,10 @@ private theorem bvOr_get_ai_norm_rec_rel_eval
                   __get_ai_norm_rec (Term.UOp UserOp.bvor) id
                       (mkBvOr y x) =
                     __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
-                dsimp [ry, rx, mkBvOr]
-                simp [__get_ai_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_list_setof, __eo_requires,
-                  hYRec.1, hXRec.1, hListConcatRaw]
+                dsimp only [ry, rx, mkBvOr]
+                rw [aci_ai_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe,
+                  aci_list_setof_of_is_list _ _ hListConcatRaw]
               have hListRel :=
                 bvOr_list_concat_rec_rel_eval M w ry rx hYRec.1 hXRec.1
                   hYRec.2.1 hXRec.2.1
@@ -12737,9 +12898,10 @@ private theorem bvOr_get_ai_norm_rec_flat_list
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_ai_norm_rec (Term.UOp UserOp.bvor) id t ≠ Term.Stuck ->
       BvOrFlatList
         (__get_ai_norm_rec (Term.UOp UserOp.bvor) id t)
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       by_cases hApp : ∃ f x, t = Term.Apply f x
       · rcases hApp with ⟨f, x, rfl⟩
         by_cases hF : ∃ g y, f = Term.Apply g y
@@ -12747,18 +12909,25 @@ private theorem bvOr_get_ai_norm_rec_flat_list
           by_cases hG : g = Term.UOp UserOp.bvor
           · subst g
             have hTypes := bvOr_args_of_bitvec_type y x w hTy
+            have hConcatNe := aci_ai_concat_ne_stuck (Term.UOp UserOp.bvor)
+              id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+            have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
             have hYRec :=
               bvOr_get_ai_norm_rec_rel_eval M hM id w
                 hIdList hIdEval hIdCan hIdNe y hTypes.1
+              (aci_ne_stuck_of_is_list hParts.1)
             have hXRec :=
               bvOr_get_ai_norm_rec_rel_eval M hM id w
                 hIdList hIdEval hIdCan hIdNe x hTypes.2
+              (aci_ne_stuck_of_is_list hParts.2)
             have hYFlat :=
               bvOr_get_ai_norm_rec_flat_list M hM id w hIdList
                 hIdEval hIdCan hIdFlat hIdNe y hTypes.1
+              (aci_ne_stuck_of_is_list hParts.1)
             have hXFlat :=
               bvOr_get_ai_norm_rec_flat_list M hM id w hIdList
                 hIdEval hIdCan hIdFlat hIdNe x hTypes.2
+              (aci_ne_stuck_of_is_list hParts.2)
             let ry := __get_ai_norm_rec (Term.UOp UserOp.bvor) id y
             let rx := __get_ai_norm_rec (Term.UOp UserOp.bvor) id x
             have hListConcat :
@@ -12786,10 +12955,10 @@ private theorem bvOr_get_ai_norm_rec_flat_list
                   (__eo_list_setof_rec (__eo_list_concat_rec ry rx)) :=
               bvOr_setof_rec_flat_list M w (__eo_list_concat_rec ry rx)
                 hListConcat hListRel.1 hConcatFlat
-            simpa [ry, rx, __get_ai_norm_rec, __eo_eq, __eo_ite,
-              native_ite, native_teq, native_not, SmtEval.native_not,
-              __eo_list_concat, __eo_list_setof, __eo_requires,
-              hYRec.1, hXRec.1, hListConcatRaw] using hSetFlat
+            rw [aci_ai_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+              eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe,
+              aci_list_setof_of_is_list _ _ hListConcatRaw]
+            exact hSetFlat
           · have hGNe : g ≠ Term.Stuck := by
               intro hStuck
               subst g
@@ -12842,7 +13011,8 @@ private theorem bvOr_is_list_nil_boolean_of_ne_stuck (t : Term) :
     ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvor) t = Term.Boolean b := by
   intro hNe
   cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z,
+    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
 
 private theorem bvOr_singleton_elim_rel_eval
@@ -12964,7 +13134,7 @@ private theorem smt_value_rel_get_ai_norm_bvor
     dsimp [t, mkBvOr]
     change __smtx_typeof (SmtTerm.bvor (__eo_to_smt y) (__eo_to_smt x)) =
       SmtType.BitVec w
-    rw [__smtx_typeof.eq_42]
+    rw [__smtx_typeof.eq_41]
     simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
       SmtEval.native_nateq]
   have hTypeMatch :=
@@ -13009,7 +13179,7 @@ private theorem smt_value_rel_get_ai_norm_bvor
       simp [native_zeq, native_mod_total]⟩
   have hRec :=
     bvOr_get_ai_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   have hElim :=
     bvOr_singleton_elim_rel_eval M
       (__get_ai_norm_rec (Term.UOp UserOp.bvor) id t) w hRec.1 hRec.2.1
@@ -13093,12 +13263,12 @@ private theorem bvOr_get_ai_norm_list_canonical_of_type
     simp [BvOrFlatList]
   have hRec :=
     bvOr_get_ai_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   have hRecFlat :
       BvOrFlatList
         (__get_ai_norm_rec (Term.UOp UserOp.bvor) id t) :=
     bvOr_get_ai_norm_rec_flat_list M hM id w hIdList hIdEval hIdCan
-      hIdFlat hIdNe t htTy
+      hIdFlat hIdNe t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   change BvOrListCanonical M w
     (__eo_list_singleton_elim (Term.UOp UserOp.bvor)
       (__get_ai_norm_rec (Term.UOp UserOp.bvor)
@@ -13148,7 +13318,7 @@ private theorem smt_value_rel_get_ai_norm_bvand
     dsimp [t, mkBvAnd]
     change __smtx_typeof (SmtTerm.bvand (__eo_to_smt y) (__eo_to_smt x)) =
       SmtType.BitVec w
-    rw [__smtx_typeof.eq_41]
+    rw [__smtx_typeof.eq_40]
     simp [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
       SmtEval.native_nateq]
   have hTypeMatch :=
@@ -13200,7 +13370,7 @@ private theorem smt_value_rel_get_ai_norm_bvand
       simp [native_zeq, native_pow2_minus_one_mod_self_nat]⟩
   have hRec :=
     bvAnd_get_ai_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   have hElim :=
     bvAnd_singleton_elim_rel_eval M
       (__get_ai_norm_rec (Term.UOp UserOp.bvand) id t) w hRec.1 hRec.2.1
@@ -13291,12 +13461,12 @@ private theorem bvAnd_get_ai_norm_list_canonical_of_type
     simp [BvAndFlatList]
   have hRec :=
     bvAnd_get_ai_norm_rec_rel_eval M hM id w hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   have hRecFlat :
       BvAndFlatList
         (__get_ai_norm_rec (Term.UOp UserOp.bvand) id t) :=
     bvAnd_get_ai_norm_rec_flat_list M hM id w hIdList hIdEval hIdCan
-      hIdFlat hIdNe t htTy
+      hIdFlat hIdNe t htTy (aci_get_ai_norm_rec_ne_stuck _ _ _ hAINe)
   change BvAndListCanonical M w
     (__eo_list_singleton_elim (Term.UOp UserOp.bvand)
       (__get_ai_norm_rec (Term.UOp UserOp.bvand)
@@ -14290,6 +14460,7 @@ private theorem bvConcat_get_a_norm_rec_rel_eval
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) -> (w : native_Nat) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
+    __get_a_norm_rec (Term.UOp UserOp.concat) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.concat)
         (__get_a_norm_rec (Term.UOp UserOp.concat) id t) =
         Term.Boolean true ∧
@@ -14299,7 +14470,7 @@ private theorem bvConcat_get_a_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_a_norm_rec (Term.UOp UserOp.concat) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, w, hTy => by
+  | t, w, hTy, hNormNe => by
       cases t
       case Apply f x =>
         cases f
@@ -14321,22 +14492,26 @@ private theorem bvConcat_get_a_norm_rec_rel_eval
             case concat =>
               rcases bvConcat_args_of_bitvec_type y x w hTy with
                 ⟨wy, wx, hyTy, hxTy⟩
+              have hConcatNe := aci_a_concat_ne_stuck (Term.UOp UserOp.concat)
+                id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 bvConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval
                   hIdCan hIdNe y wy hyTy
+                (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 bvConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval
                   hIdCan hIdNe x wx hxTy
+                (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_a_norm_rec (Term.UOp UserOp.concat) id y
               let rx := __get_a_norm_rec (Term.UOp UserOp.concat) id x
               have hRecEq :
                   __get_a_norm_rec (Term.UOp UserOp.concat) id
                       (mkBvConcat y x) =
                     __eo_list_concat_rec ry rx := by
-                dsimp [ry, rx, mkBvConcat]
-                simp [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_requires, hYRec.1, hXRec.1]
+                dsimp only [ry, rx, mkBvConcat]
+                rw [aci_a_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
               have hListConcat :
                   __eo_is_list (Term.UOp UserOp.concat)
                       (__eo_list_concat_rec ry rx) =
@@ -14447,10 +14622,11 @@ private theorem bvConcat_singleton_elim_rel_eval
 private theorem smt_value_rel_get_a_norm_concat
     (M : SmtModel) (hM : model_wf M) (y x : Term) :
     RuleProofs.eo_has_smt_translation (mkBvConcat y x) ->
+    __get_a_norm (mkBvConcat y x) ≠ Term.Stuck ->
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt (mkBvConcat y x)))
       (__smtx_model_eval M (__eo_to_smt (__get_a_norm (mkBvConcat y x)))) := by
-  intro hTrans
+  intro hTrans hANe
   let t := mkBvConcat y x
   rcases bvConcat_args_of_has_smt_translation y x hTrans with
     ⟨wy, wx, hyTy, hxTy⟩
@@ -14497,7 +14673,7 @@ private theorem smt_value_rel_get_a_norm_concat
     cases h
   have hRec :=
     bvConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval hIdCan hIdNe
-      t w htTy
+      t w htTy (aci_get_a_norm_rec_ne_stuck _ _ _ hANe)
   have hElim :=
     bvConcat_singleton_elim_rel_eval M
       (__get_a_norm_rec (Term.UOp UserOp.concat) id t) hRec.1 hRec.2.1
@@ -15591,6 +15767,7 @@ private theorem reConcat_get_a_norm_rec_rel_eval
     (hIdNe : id ≠ Term.Stuck) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.RegLan ->
+    __get_a_norm_rec (Term.UOp UserOp.re_concat) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.re_concat)
         (__get_a_norm_rec (Term.UOp UserOp.re_concat) id t) =
         Term.Boolean true ∧
@@ -15600,7 +15777,7 @@ private theorem reConcat_get_a_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_a_norm_rec (Term.UOp UserOp.re_concat) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       cases t
       case Apply f x =>
         cases f
@@ -15621,22 +15798,26 @@ private theorem reConcat_get_a_norm_rec_rel_eval
             cases op
             case re_concat =>
               have hTypes := reConcat_args_of_reglan_type y x hTy
+              have hConcatNe := aci_a_concat_ne_stuck (Term.UOp UserOp.re_concat)
+                id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 reConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval
                   hIdCan hIdNe y hTypes.1
+                (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 reConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval
                   hIdCan hIdNe x hTypes.2
+                (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_a_norm_rec (Term.UOp UserOp.re_concat) id y
               let rx := __get_a_norm_rec (Term.UOp UserOp.re_concat) id x
               have hRecEq :
                   __get_a_norm_rec (Term.UOp UserOp.re_concat) id
                       (mkReConcat y x) =
                     __eo_list_concat_rec ry rx := by
-                dsimp [ry, rx, mkReConcat]
-                simp [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_requires, hYRec.1, hXRec.1]
+                dsimp only [ry, rx, mkReConcat]
+                rw [aci_a_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
               have hListConcat :
                   __eo_is_list (Term.UOp UserOp.re_concat)
                       (__eo_list_concat_rec ry rx) =
@@ -15775,10 +15956,11 @@ private theorem reConcat_singleton_elim_rel_eval
 private theorem smt_value_rel_get_a_norm_re_concat
     (M : SmtModel) (hM : model_wf M) (y x : Term) :
     RuleProofs.eo_has_smt_translation (mkReConcat y x) ->
+    __get_a_norm (mkReConcat y x) ≠ Term.Stuck ->
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt (mkReConcat y x)))
       (__smtx_model_eval M (__eo_to_smt (__get_a_norm (mkReConcat y x)))) := by
-  intro hTrans
+  intro hTrans hANe
   let t := mkReConcat y x
   have hTypes := reConcat_args_of_has_smt_translation y x hTrans
   have htTy : __smtx_typeof (__eo_to_smt t) = SmtType.RegLan := by
@@ -15829,7 +16011,7 @@ private theorem smt_value_rel_get_a_norm_re_concat
     cases h
   have hRec :=
     reConcat_get_a_norm_rec_rel_eval M hM id hIdList hIdEval hIdCan hIdNe
-      t htTy
+      t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ hANe)
   have hElim :=
     reConcat_singleton_elim_rel_eval M
       (__get_a_norm_rec (Term.UOp UserOp.re_concat) id t) hRec.1 hRec.2.1
@@ -16117,7 +16299,7 @@ private theorem reUnion_nil_eval_none_of_is_list_nil_true
   cases nil <;> simp [__eo_is_list_nil] at hNilTrue ⊢
   case UOp op =>
     cases op <;> simp  at hNilTrue ⊢
-    rw [__smtx_model_eval.eq_107]
+    rw [__smtx_model_eval.eq_106]
 
 private theorem reUnion_list_concat_rec_rel_eval
     (M : SmtModel) :
@@ -16461,6 +16643,16 @@ private theorem reUnion_list_setof_rec_rel_eval
                 (RuleProofs.smt_value_rel_refl
                   (__smtx_model_eval M (__eo_to_smt nil)))))
 
+/-- The only nil of `re_union` is `re_none`. -/
+private theorem aci_reUnion_nil_unique :
+    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_union) t = Term.Boolean true ->
+      t = Term.UOp UserOp.re_none := by
+  intro t hNil
+  cases t <;> try cases hNil
+  case UOp op =>
+    cases op <;> try cases hNil
+    rfl
+
 private theorem reUnion_get_ai_norm_rec_rel_eval
     (M : SmtModel) (hM : model_wf M) (id : Term)
     (hIdList :
@@ -16527,11 +16719,10 @@ private theorem reUnion_get_ai_norm_rec_rel_eval
                   __get_ai_norm_rec (Term.UOp UserOp.re_union) id
                       (mkReUnion y x) =
                     __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
-                dsimp [ry, rx, mkReUnion]
-                simp [__get_ai_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_list_setof, __eo_requires,
-                  hYRec.1, hXRec.1, hListConcatRaw]
+                dsimp only [ry, rx, mkReUnion]
+                rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
+                  eo_list_concat_eq_rec_of_unique_nil aci_reUnion_nil_unique hYRec.1 hXRec.1,
+                  aci_list_setof_of_is_list _ _ hListConcatRaw]
               have hListRel :=
                 reUnion_list_concat_rec_rel_eval M ry rx hYRec.1 hXRec.1
                   hYRec.2.1 hXRec.2.1
@@ -17250,7 +17441,7 @@ private theorem reUnion_contains_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 reUnion_get_elements_union_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -17302,7 +17493,7 @@ private theorem reUnion_contains_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.re_union) c x) = z := by
           simpa [z] using reUnion_get_elements_erase_eq M hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       rcases reUnion_contains_cases M x xs str hXCan hXsEval hDIn with
@@ -17351,8 +17542,8 @@ private theorem reUnion_list_meq_contains_iff
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not] using hMeq
+    simpa [hCList, hDList, __eo_requires, native_ite,
+      native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -17361,12 +17552,12 @@ private theorem reUnion_list_meq_contains_iff
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_union) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.re_union) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   constructor
   · intro hCIn
@@ -17840,7 +18031,7 @@ private theorem reInter_nil_eval_all_of_is_list_nil_true
   cases nil <;> simp [__eo_is_list_nil] at hNilTrue ⊢
   case UOp op =>
     cases op <;> simp  at hNilTrue ⊢
-    rw [__smtx_model_eval.eq_108]
+    rw [__smtx_model_eval.eq_107]
 
 private theorem reInter_list_concat_rec_rel_eval
     (M : SmtModel) :
@@ -18184,6 +18375,16 @@ private theorem reInter_list_setof_rec_rel_eval
                 (RuleProofs.smt_value_rel_refl
                   (__smtx_model_eval M (__eo_to_smt nil)))))
 
+/-- The only nil of `re_inter` is `re_all`. -/
+private theorem aci_reInter_nil_unique :
+    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
+      t = Term.UOp UserOp.re_all := by
+  intro t hNil
+  cases t <;> try cases hNil
+  case UOp op =>
+    cases op <;> try cases hNil
+    rfl
+
 private theorem reInter_get_ai_norm_rec_rel_eval
     (M : SmtModel) (hM : model_wf M) (id : Term)
     (hIdList :
@@ -18250,11 +18451,10 @@ private theorem reInter_get_ai_norm_rec_rel_eval
                   __get_ai_norm_rec (Term.UOp UserOp.re_inter) id
                       (mkReInter y x) =
                     __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
-                dsimp [ry, rx, mkReInter]
-                simp [__get_ai_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_list_setof, __eo_requires,
-                  hYRec.1, hXRec.1, hListConcatRaw]
+                dsimp only [ry, rx, mkReInter]
+                rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
+                  eo_list_concat_eq_rec_of_unique_nil aci_reInter_nil_unique hYRec.1 hXRec.1,
+                  aci_list_setof_of_is_list _ _ hListConcatRaw]
               have hListRel :=
                 reInter_list_concat_rec_rel_eval M ry rx hYRec.1 hXRec.1
                   hYRec.2.1 hXRec.2.1
@@ -18971,7 +19171,7 @@ private theorem reInter_contains_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 reInter_get_elements_inter_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -19023,7 +19223,7 @@ private theorem reInter_contains_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.re_inter) c x) = z := by
           simpa [z] using reInter_get_elements_erase_eq M hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       have hXIn : RegLanContains M x str :=
@@ -19071,8 +19271,8 @@ private theorem reInter_list_meq_contains_iff
           (__eo_list_minclude_rec (__eo_get_elements_rec d)
             (__eo_get_elements_rec c) (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not] using hMeq
+    simpa [hCList, hDList, __eo_requires, native_ite,
+      native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
   have hSplit := eo_and_eq_true_cases_local
     (__eo_list_minclude_rec (__eo_get_elements_rec c)
       (__eo_get_elements_rec d) (Term.Boolean true))
@@ -19081,12 +19281,12 @@ private theorem reInter_list_meq_contains_iff
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_inter) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.re_inter) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   constructor
   · intro hCIn
@@ -19354,6 +19554,7 @@ private theorem strConcat_get_a_norm_rec_rel_eval
     (hIdTy : __smtx_typeof (__eo_to_smt id) = SmtType.Seq T) :
     (t : Term) ->
     __smtx_typeof (__eo_to_smt t) = SmtType.Seq T ->
+    __get_a_norm_rec (Term.UOp UserOp.str_concat) id t ≠ Term.Stuck ->
     __eo_is_list (Term.UOp UserOp.str_concat)
         (__get_a_norm_rec (Term.UOp UserOp.str_concat) id t) =
         Term.Boolean true ∧
@@ -19368,7 +19569,7 @@ private theorem strConcat_get_a_norm_rec_rel_eval
         (__smtx_model_eval M
           (__eo_to_smt (__get_a_norm_rec (Term.UOp UserOp.str_concat) id t)))
         (__smtx_model_eval M (__eo_to_smt t))
-  | t, hTy => by
+  | t, hTy, hNormNe => by
       have hIdNe : id ≠ Term.Stuck :=
         term_ne_stuck_of_strConcat_is_list_true hIdList
       have hTNe : t ≠ Term.Stuck :=
@@ -19393,22 +19594,26 @@ private theorem strConcat_get_a_norm_rec_rel_eval
             cases op
             case str_concat =>
               have hTypes := strConcat_args_of_seq_type y x T hTy
+              have hConcatNe := aci_a_concat_ne_stuck (Term.UOp UserOp.str_concat)
+                id y x (by decide) (aci_ne_stuck_of_is_list hIdList) hNormNe
+              have hParts := eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe
               have hYRec :=
                 strConcat_get_a_norm_rec_rel_eval M hM id T
                   hIdNil hIdList hIdTy y hTypes.1
+                (aci_ne_stuck_of_is_list hParts.1)
               have hXRec :=
                 strConcat_get_a_norm_rec_rel_eval M hM id T
                   hIdNil hIdList hIdTy x hTypes.2
+                (aci_ne_stuck_of_is_list hParts.2)
               let ry := __get_a_norm_rec (Term.UOp UserOp.str_concat) id y
               let rx := __get_a_norm_rec (Term.UOp UserOp.str_concat) id x
               have hRecEq :
                   __get_a_norm_rec (Term.UOp UserOp.str_concat) id
                       (mkStrConcat y x) =
                     __eo_list_concat_rec ry rx := by
-                dsimp [ry, rx, mkStrConcat]
-                simp [__get_a_norm_rec, __eo_eq, __eo_ite, native_ite,
-                  native_teq, native_not, SmtEval.native_not,
-                  __eo_list_concat, __eo_requires, hYRec.1, hXRec.1]
+                dsimp only [ry, rx, mkStrConcat]
+                rw [aci_a_norm_rec_unfold _ id y x (by decide) (aci_ne_stuck_of_is_list hIdList),
+                  eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
               have hListConcat :
                   __eo_is_list (Term.UOp UserOp.str_concat)
                       (__eo_list_concat_rec ry rx) =
@@ -19520,12 +19725,9 @@ private theorem strConcat_singleton_elim_rel_eval
             have hTailNe : tail ≠ Term.Stuck :=
               term_ne_stuck_of_strConcat_is_list_true
                 (strConcat_is_list_tail_true_of_cons_self head tail hList)
-            cases tail <;>
-              simp [__eo_is_list_nil, __eo_is_list_nil_str_concat,
-                __eo_eq, native_teq] at hNil hTailNe
-            case UOp1 op A =>
-              cases op <;>
-                simp  at hNil
+            obtain ⟨b, hb⟩ := eo_is_list_nil_str_concat_boolean_of_ne_stuck tail hTailNe
+            rw [hb] at hNil
+            cases hNil
       | _ =>
           simpa [__eo_list_singleton_elim_2] using
             RuleProofs.smt_value_rel_refl _
@@ -19536,10 +19738,11 @@ private theorem strConcat_singleton_elim_rel_eval
 private theorem smt_value_rel_get_a_norm_str_concat
     (M : SmtModel) (hM : model_wf M) (y x : Term) :
     RuleProofs.eo_has_smt_translation (mkStrConcat y x) ->
+    __get_a_norm (mkStrConcat y x) ≠ Term.Stuck ->
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt (mkStrConcat y x)))
       (__smtx_model_eval M (__eo_to_smt (__get_a_norm (mkStrConcat y x)))) := by
-  intro hTrans
+  intro hTrans hANe
   let t := mkStrConcat y x
   rcases strConcat_args_of_has_smt_translation y x hTrans with
     ⟨T, hyTy, hxTy⟩
@@ -19573,7 +19776,7 @@ private theorem smt_value_rel_get_a_norm_str_concat
         t T htTy hComp.1 hComp.2
     exact smt_typeof_seq_empty_typeof t T htTy hEmptyNN
   have hRec :=
-    strConcat_get_a_norm_rec_rel_eval M hM id T hIdNil hIdList hIdTy t htTy
+    strConcat_get_a_norm_rec_rel_eval M hM id T hIdNil hIdList hIdTy t htTy (aci_get_a_norm_rec_ne_stuck _ _ _ hANe)
   have hElim :=
     strConcat_singleton_elim_rel_eval M
       (__get_a_norm_rec (Term.UOp UserOp.str_concat) id t)
@@ -19618,7 +19821,11 @@ private theorem get_a_norm_concat_not_aci_sorted_marker_of_has_smt_translation
           (Term.Apply (Term.UOp UserOp._at__at_aci_sorted) markerArg)
           markerPayload := by
   intro hTrans
-  have hRel := smt_value_rel_get_a_norm_concat M hM y x hTrans
+  by_cases hAStuck : __get_a_norm (mkBvConcat y x) = Term.Stuck
+  · intro markerArg markerPayload h
+    rw [hAStuck] at h
+    cases h
+  have hRel := smt_value_rel_get_a_norm_concat M hM y x hTrans hAStuck
   have hOrigNe :
       __smtx_model_eval M (__eo_to_smt (mkBvConcat y x)) ≠
         SmtValue.NotValue :=
@@ -19641,7 +19848,11 @@ private theorem get_a_norm_str_concat_not_aci_sorted_marker_of_has_smt_translati
           (Term.Apply (Term.UOp UserOp._at__at_aci_sorted) markerArg)
           markerPayload := by
   intro hTrans
-  have hRel := smt_value_rel_get_a_norm_str_concat M hM y x hTrans
+  by_cases hAStuck : __get_a_norm (mkStrConcat y x) = Term.Stuck
+  · intro markerArg markerPayload h
+    rw [hAStuck] at h
+    cases h
+  have hRel := smt_value_rel_get_a_norm_str_concat M hM y x hTrans hAStuck
   have hOrigNe :
       __smtx_model_eval M (__eo_to_smt (mkStrConcat y x)) ≠
         SmtValue.NotValue :=
@@ -19664,7 +19875,11 @@ private theorem get_a_norm_re_concat_not_aci_sorted_marker_of_has_smt_translatio
           (Term.Apply (Term.UOp UserOp._at__at_aci_sorted) markerArg)
           markerPayload := by
   intro hTrans
-  have hRel := smt_value_rel_get_a_norm_re_concat M hM y x hTrans
+  by_cases hAStuck : __get_a_norm (mkReConcat y x) = Term.Stuck
+  · intro markerArg markerPayload h
+    rw [hAStuck] at h
+    cases h
+  have hRel := smt_value_rel_get_a_norm_re_concat M hM y x hTrans hAStuck
   have hOrigNe :
       __smtx_model_eval M (__eo_to_smt (mkReConcat y x)) ≠
         SmtValue.NotValue :=
@@ -19855,17 +20070,27 @@ private theorem smt_value_rel_of_aci_norm_eq_true_right_translation
       rw [hFalse] at hL1
       contradiction
 
-private theorem bvXor_list_meq_rel_eval
+/-- `bvXor_list_meq_rel_eval` from the two `__eo_list_minclude_rec` checks of
+`__eo_list_meq` alone, which is what the induction carries to the tails, so
+that it needs nothing about the nils they end in. -/
+private theorem bvXor_list_minclude_rel_eval
     (M : SmtModel) (w : Nat) {c d : Term} :
     __eo_is_list (Term.UOp UserOp.bvxor) c = Term.Boolean true ->
     BvXorListCanonical M w c ->
     __eo_is_list (Term.UOp UserOp.bvxor) d = Term.Boolean true ->
     BvXorListCanonical M w d ->
-    __eo_list_meq (Term.UOp UserOp.bvxor) c d = Term.Boolean true ->
+    __eo_and
+        (__eo_list_minclude_rec (__eo_get_elements_rec c)
+          (__eo_get_elements_rec d) (Term.Boolean true))
+        (__eo_list_minclude_rec (__eo_get_elements_rec d)
+          (__eo_get_elements_rec c) (Term.Boolean true)) =
+      Term.Boolean true ->
+    __eo_eq (__eo_get_nil_rec (Term.UOp UserOp.bvxor) c)
+        (__eo_get_nil_rec (Term.UOp UserOp.bvxor) d) = Term.Boolean true ->
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt c))
       (__smtx_model_eval M (__eo_to_smt d)) := by
-  intro hCList hCCan hDList hDCan hMeq
+  intro hCList hCCan hDList hDCan hCD hNil
   induction d using __eo_get_elements_rec.induct generalizing c with
   | case1 =>
       simp [__eo_is_list] at hDList
@@ -19889,8 +20114,7 @@ private theorem bvXor_list_meq_rel_eval
                 (__eo_get_elements_rec (mkBvXor x xs))
                 (__eo_get_elements_rec c) (Term.Boolean true)) =
             Term.Boolean true := by
-        simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-          native_teq, native_not, SmtEval.native_not] using hMeq
+        exact hCD
       have hSplit := eo_and_eq_true_cases_local
         (__eo_list_minclude_rec (__eo_get_elements_rec c)
           (__eo_get_elements_rec (mkBvXor x xs)) (Term.Boolean true))
@@ -19901,15 +20125,15 @@ private theorem bvXor_list_meq_rel_eval
           __eo_list_minclude (Term.UOp UserOp.bvxor) c
               (mkBvXor x xs) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hCList, hDList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq hNil, hCList, hDList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.1
       have hInclDC :
           __eo_list_minclude (Term.UOp UserOp.bvxor)
               (mkBvXor x xs) c =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hDList, hCList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_eq_symm_of_eq_true hNil), hDList, hCList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.2
       let erased := __eo_list_erase (Term.UOp UserOp.bvxor) c x
       have hTailForward :
@@ -19939,15 +20163,15 @@ private theorem bvXor_list_meq_rel_eval
           __eo_list_minclude_rec (__eo_get_elements_rec erased)
               (__eo_get_elements_rec xs) (Term.Boolean true) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_eq_true hTailInclCD, hEraseList, hXsList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hTailInclCD
       have hTailInclDCRaw :
           __eo_list_minclude_rec (__eo_get_elements_rec xs)
               (__eo_get_elements_rec erased) (Term.Boolean true) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hXsList, hEraseList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_eq_true hTailInclDC, hXsList, hEraseList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hTailInclDC
       have hTailAnd :
           __eo_and
@@ -19957,17 +20181,12 @@ private theorem bvXor_list_meq_rel_eval
                 (__eo_get_elements_rec erased) (Term.Boolean true)) =
             Term.Boolean true := by
         simp [hTailInclCDRaw, hTailInclDCRaw, __eo_and, native_and]
-      have hTailMeq :
-          __eo_list_meq (Term.UOp UserOp.bvxor) erased xs =
-            Term.Boolean true := by
-        simpa [__eo_list_meq, hEraseList, hXsList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
-          using hTailAnd
       have hIH :
           RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt erased))
             (__smtx_model_eval M (__eo_to_smt xs)) :=
-        ih hEraseList hEraseCan hXsList hXsCan hTailMeq
+        ih hEraseList hEraseCan hXsList hXsCan hTailAnd
+          (eo_list_minclude_tail_nil_eq hInclCD hEraseList)
       have hEraseRel :
           RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt (mkBvXor x erased)))
@@ -20002,8 +20221,7 @@ private theorem bvXor_list_meq_rel_eval
               (__eo_list_minclude_rec (__eo_get_elements_rec nil)
                 (__eo_get_elements_rec c) (Term.Boolean true)) =
             Term.Boolean true := by
-        simpa [__eo_list_meq, hCList, hDList, __eo_requires, native_ite,
-          native_teq, native_not, SmtEval.native_not] using hMeq
+        exact hCD
       have hSplit := eo_and_eq_true_cases_local
         (__eo_list_minclude_rec (__eo_get_elements_rec c)
           (__eo_get_elements_rec nil) (Term.Boolean true))
@@ -20012,8 +20230,8 @@ private theorem bvXor_list_meq_rel_eval
       have hInclDC :
           __eo_list_minclude (Term.UOp UserOp.bvxor) nil c =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hDList, hCList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_eq_symm_of_eq_true hNil), hDList, hCList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.2
       have hNilTrue :
           __eo_is_list_nil (Term.UOp UserOp.bvxor) nil =
@@ -20031,6 +20249,22 @@ private theorem bvXor_list_meq_rel_eval
           (Term.Boolean true) nil hReq
       exact bvXor_rel_eval_of_minclude_nil_left M w hDList hNilTrue
         hDCan hCList hCCan hInclDC
+
+private theorem bvXor_list_meq_rel_eval
+    (M : SmtModel) (w : Nat) {c d : Term} :
+    __eo_is_list (Term.UOp UserOp.bvxor) c = Term.Boolean true ->
+    BvXorListCanonical M w c ->
+    __eo_is_list (Term.UOp UserOp.bvxor) d = Term.Boolean true ->
+    BvXorListCanonical M w d ->
+    __eo_list_meq (Term.UOp UserOp.bvxor) c d = Term.Boolean true ->
+    RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt c))
+      (__smtx_model_eval M (__eo_to_smt d)) := by
+  intro hCList hCCan hDList hDCan hMeq
+  exact bvXor_list_minclude_rel_eval M w hCList hCCan hDList hDCan (by
+    simpa [hCList, hDList, __eo_requires, native_ite, native_teq, native_not,
+      SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq)
+    (eo_list_meq_nil_eq_of_ne_stuck (by rw [hMeq]; simp))
 
 private theorem smt_value_rel_of_bvxor_get_a_norm_meq
     (M : SmtModel) (hM : model_wf M)
@@ -22886,7 +23120,11 @@ private theorem smt_value_rel_get_aci_normal_form_payload
           exact smt_value_rel_get_ai_norm_and M hM y x hTrans
         case concat =>
           have hNormRel :=
-            smt_value_rel_get_a_norm_concat M hM y x hTrans
+            smt_value_rel_get_a_norm_concat M hM y x hTrans (by
+              intro hAStuck
+              apply hNFNe
+              change __get_a_norm (mkBvConcat y x) = Term.Stuck
+              exact hAStuck)
           change RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt (mkBvConcat y x)))
             (__smtx_model_eval M
@@ -22963,7 +23201,11 @@ private theorem smt_value_rel_get_aci_normal_form_payload
           exact hNormRel
         case str_concat =>
           have hNormRel :=
-            smt_value_rel_get_a_norm_str_concat M hM y x hTrans
+            smt_value_rel_get_a_norm_str_concat M hM y x hTrans (by
+              intro hAStuck
+              apply hNFNe
+              change __get_a_norm (mkStrConcat y x) = Term.Stuck
+              exact hAStuck)
           change RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt (mkStrConcat y x)))
             (__smtx_model_eval M
@@ -22974,7 +23216,11 @@ private theorem smt_value_rel_get_aci_normal_form_payload
             hNormRel
         case re_concat =>
           have hNormRel :=
-            smt_value_rel_get_a_norm_re_concat M hM y x hTrans
+            smt_value_rel_get_a_norm_re_concat M hM y x hTrans (by
+              intro hAStuck
+              apply hNFNe
+              change __get_a_norm (mkReConcat y x) = Term.Stuck
+              exact hAStuck)
           change RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt (mkReConcat y x)))
             (__smtx_model_eval M

@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.BvConcatMergeConstSupport
 import all Cpc.Proofs.RuleSupport.BvConcatMergeConstSupport
+import all Cpc.Proofs.RuleSupport.BvExtractConcatSupport
 
 public section
 
@@ -293,7 +294,8 @@ private theorem bv_concat_extract_merge_list_right_type_ne
     __eo_typeof z ≠ Term.Stuck := by
   intro hAList hZList hTy
   have hRecTy : __eo_typeof (__eo_list_concat_rec a z) ≠ Term.Stuck := by
-    simpa [__eo_list_concat, hAList, hZList, __eo_requires,
+    simpa [eo_list_concat_eq_guarded, hAList, hZList, bv_concat_get_nil_eq hAList,
+      bv_concat_get_nil_eq hZList, __eo_eq, __eo_requires,
       native_ite, native_teq, native_not, SmtEval.native_not] using hTy
   exact bv_concat_extract_merge_list_rec_right_type_ne a z hAList hRecTy
 
@@ -983,8 +985,9 @@ theorem typed_bv_concat_extract_merge_program
       (Term.UOp UserOp.concat) xs
       (bvConcatExtractMergeRightSeed s (Term.Numeral iv)
         (Term.Numeral kv) ys) hXsList hRightSeedList
-    simpa [bvConcatExtractMergeRhsList, __eo_list_concat,
-      hXsList, hRightSeedList, __eo_requires, native_ite, native_teq,
+    simpa [bvConcatExtractMergeRhsList, eo_list_concat_eq_guarded,
+      hXsList, hRightSeedList, bv_concat_get_nil_eq hXsList,
+      bv_concat_get_nil_eq hRightSeedList, __eo_eq, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hRecList
   have hRhsSmtTy :
       __smtx_typeof
@@ -1220,8 +1223,9 @@ theorem facts_bv_concat_extract_merge_program
       (Term.UOp UserOp.concat) xs
       (bvConcatExtractMergeRightSeed s (Term.Numeral iv)
         (Term.Numeral kv) ys) hXsList hRightSeedList
-    simpa [bvConcatExtractMergeRhsList, __eo_list_concat,
-      hXsList, hRightSeedList, __eo_requires, native_ite, native_teq,
+    simpa [bvConcatExtractMergeRhsList, eo_list_concat_eq_guarded,
+      hXsList, hRightSeedList, bv_concat_get_nil_eq hXsList,
+      bv_concat_get_nil_eq hRightSeedList, __eo_eq, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hRecList
   have hCore := eval_bv_concat_extract_merge_core M hM s
     w kv j2v j1v iv hSSmtTy hw0 hj20 hkw hDHigh0 hi0 hDLow0
@@ -1292,8 +1296,9 @@ theorem facts_bv_concat_extract_merge_program
           (bvConcatExtractMergeLeftSeed s (Term.Numeral iv)
             (Term.Numeral j1v) (Term.Numeral j2v)
             (Term.Numeral kv) ys) := by
-    simp [bvConcatExtractMergeLhs, __eo_list_concat, hXsList,
-      hLeftSeedList, __eo_requires, native_ite, native_teq, native_not,
+    simp [bvConcatExtractMergeLhs, eo_list_concat_eq_guarded, hXsList,
+      hLeftSeedList, bv_concat_get_nil_eq hXsList,
+      bv_concat_get_nil_eq hLeftSeedList, __eo_eq, __eo_requires, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hRhsListTermEq :
       bvConcatExtractMergeRhsList xs s ys (Term.Numeral iv)
@@ -1301,8 +1306,9 @@ theorem facts_bv_concat_extract_merge_program
         __eo_list_concat_rec xs
           (bvConcatExtractMergeRightSeed s (Term.Numeral iv)
             (Term.Numeral kv) ys) := by
-    simp [bvConcatExtractMergeRhsList, __eo_list_concat, hXsList,
-      hRightSeedList, __eo_requires, native_ite, native_teq, native_not,
+    simp [bvConcatExtractMergeRhsList, eo_list_concat_eq_guarded, hXsList,
+      hRightSeedList, bv_concat_get_nil_eq hXsList,
+      bv_concat_get_nil_eq hRightSeedList, __eo_eq, __eo_requires, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hSingletonEval := bvConcat_singleton_elim_eval_eq M hM
     (bvConcatExtractMergeRhsList xs s ys (Term.Numeral iv)

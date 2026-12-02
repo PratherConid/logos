@@ -1153,7 +1153,7 @@ private theorem str_flatten_concat_string_stuck
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 private theorem str_flatten_concat_string_len_lt
     (s : native_String) (tail : Term)
@@ -1175,36 +1175,79 @@ private theorem term_ne_stuck_of_eo_is_list_true_local (f x : Term)
   subst x
   cases f <;> simp [__eo_is_list] at hList
 
-private theorem eo_list_concat_substrWord_eq_rec_of_tail_list
-    (str : native_String) (tail : Term)
-    (hTailList :
-      __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true) :
-    __eo_list_concat (Term.UOp UserOp.str_concat)
-        (RuleProofs.substrWord str 0 str.length) tail =
-      __eo_list_concat_rec (RuleProofs.substrWord str 0 str.length) tail := by
-  have hWordList :
-      __eo_is_list (Term.UOp UserOp.str_concat)
-          (RuleProofs.substrWord str 0 str.length) =
-        Term.Boolean true :=
-    substrWord_is_list_local str str.length 0
-  simp [__eo_list_concat, hWordList, hTailList, __eo_requires,
-    native_ite, native_teq, native_not]
+private theorem eo_eq_self_true_local (N : Term) (hN : N ≠ Term.Stuck) :
+    __eo_eq N N = Term.Boolean true := by
+  cases N <;> simp [__eo_eq, native_teq] at hN ⊢
 
-private theorem eo_list_concat_substrWord_eq_stuck_of_tail_not_list
-    (str : native_String) (tail : Term)
-    (hTailList :
-      ¬ __eo_is_list (Term.UOp UserOp.str_concat) tail =
-        Term.Boolean true) :
-    __eo_list_concat (Term.UOp UserOp.str_concat)
-        (RuleProofs.substrWord str 0 str.length) tail =
-      Term.Stuck := by
-  have hWordList :
-      __eo_is_list (Term.UOp UserOp.str_concat)
-          (RuleProofs.substrWord str 0 str.length) =
-        Term.Boolean true :=
-    substrWord_is_list_local str str.length 0
-  simp [__eo_list_concat, hWordList, hTailList, __eo_requires,
-    native_ite, native_teq, native_not]
+/-- A concatenation that is not stuck is of two lists ending in the same
+nil. -/
+private theorem eo_list_concat_nil_eq_of_ne_stuck_local (a z : Term)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
+    __eo_get_nil_rec (Term.UOp UserOp.str_concat) z =
+      __eo_get_nil_rec (Term.UOp UserOp.str_concat) a := by
+  simp only [eo_list_concat_eq_guarded] at hNe
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hNe
+  have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
+  exact support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ h3)
+
+/-- Two lists ending in the same nil concatenate. -/
+private theorem eo_list_concat_eq_rec_of_nil_eq_local (a z : Term)
+    (hListA :
+      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
+    (hListZ :
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNil :
+      __eo_get_nil_rec (Term.UOp UserOp.str_concat) a =
+        __eo_get_nil_rec (Term.UOp UserOp.str_concat) z) :
+    __eo_list_concat (Term.UOp UserOp.str_concat) a z =
+      __eo_list_concat_rec a z := by
+  have hEq :=
+    eo_eq_self_true_local
+      (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z)
+      (eo_get_nil_rec_ne_stuck_of_is_list_true
+        (Term.UOp UserOp.str_concat) z hListZ)
+  simp only [eo_list_concat_eq_guarded]
+  rw [hListA, hListZ, hNil, hEq]
+  simp [__eo_requires, native_ite, native_teq, native_not,
+    SmtEval.native_not]
+
+private theorem substrWord_get_nil_local
+    (s : native_String) :
+    __eo_get_nil_rec (Term.UOp UserOp.str_concat)
+        (RuleProofs.substrWord s 0 s.length) =
+      Term.String [] := by
+  induction s with
+  | nil =>
+      exact eo_get_nil_rec_str_concat_eq_of_nil_true (Term.String [])
+        (by
+          simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
+          change decide (Term.String [] = Term.String []) = true
+          simp)
+  | cons c cs ih =>
+      have hTailList :
+          __eo_is_list (Term.UOp UserOp.str_concat)
+              (RuleProofs.substrWord cs 0 cs.length) =
+            Term.Boolean true :=
+        substrWord_is_list_local cs cs.length 0
+      have hCons :
+          RuleProofs.substrWord (c :: cs) 0 (c :: cs).length =
+            mkConcat (Term.String [c])
+              (RuleProofs.substrWord cs 0 cs.length) := by
+        change RuleProofs.substrWord (c :: cs) 0 (cs.length + 1) =
+          mkConcat (Term.String [c])
+            (RuleProofs.substrWord cs 0 cs.length)
+        simp only [RuleProofs.substrWord, RuleProofs.extractString_zero_cons]
+        change mkConcat (Term.String [c])
+            (RuleProofs.substrWord (c :: cs) 1 cs.length) =
+          mkConcat (Term.String [c])
+            (RuleProofs.substrWord cs 0 cs.length)
+        rw [RuleProofs.substrWord_cons_tail]
+      rw [hCons]
+      rw [eo_get_nil_rec_cons_self_eq_of_tail_list
+        (Term.UOp UserOp.str_concat) (Term.String [c])
+        (RuleProofs.substrWord cs 0 cs.length) (by decide) hTailList]
+      exact ih
 
 private theorem eo_list_rev_rec_list_concat_rec_substrWord_eq :
     ∀ (str : native_String) (tail acc : Term),
@@ -1445,40 +1488,22 @@ private theorem str_is_compatible_substrWord_rev_rec_substrWord_acc_ne_false :
             RuleProofs.substrWord (wc :: wcs) 0 (wc :: wcs).length <;>
           simp [__str_is_compatible]
 
-private theorem eo_list_concat_substrWord_nil_eq_of_tail_list
+private theorem eo_list_concat_substrWord_nil_eq_of_ne_stuck
     (tail : Term)
-    (hTailList :
-      __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true) :
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) (Term.String []) tail ≠
+        Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) (Term.String []) tail =
       tail := by
-  have hNilList :
-      __eo_is_list (Term.UOp UserOp.str_concat) (Term.String []) =
-        Term.Boolean true :=
-    substrWord_is_list_local [] 0 0
   have hNilNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
         Term.Boolean true := by
     simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
     change decide (Term.String [] = Term.String []) = true
     simp
-  simp [__eo_list_concat, hNilList, hTailList, __eo_requires, native_ite,
-    native_teq, native_not,
-    eo_list_concat_rec_str_concat_nil_eq_of_nil_true
-      (Term.String []) tail hNilNil]
-
-private theorem eo_list_concat_substrWord_nil_eq_stuck_of_tail_not_list
-    (tail : Term)
-    (hTailList :
-      ¬ __eo_is_list (Term.UOp UserOp.str_concat) tail =
-        Term.Boolean true) :
-    __eo_list_concat (Term.UOp UserOp.str_concat) (Term.String []) tail =
-      Term.Stuck := by
-  have hNilList :
-      __eo_is_list (Term.UOp UserOp.str_concat) (Term.String []) =
-        Term.Boolean true :=
-    substrWord_is_list_local [] 0 0
-  simp [__eo_list_concat, hNilList, hTailList, __eo_requires, native_ite,
-    native_teq, native_not]
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
+  exact eo_list_concat_rec_str_concat_nil_eq_of_nil_true
+    (Term.String []) tail hNilNil
 
 private theorem eo_list_concat_substrWord_cons_eq
     (c : native_Char) (cs : native_String) (tail : Term) :
@@ -1488,78 +1513,97 @@ private theorem eo_list_concat_substrWord_cons_eq
         (Term.Apply (Term.UOp UserOp.str_concat) (Term.String [c]))
         (__eo_list_concat (Term.UOp UserOp.str_concat)
           (RuleProofs.substrWord cs 0 cs.length) tail) := by
-  by_cases hTailList :
-      __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true
-  · let tailWord := RuleProofs.substrWord cs 0 cs.length
-    have hTailWordList :
-        __eo_is_list (Term.UOp UserOp.str_concat) tailWord =
-          Term.Boolean true := by
-      simpa [tailWord] using substrWord_is_list_local cs cs.length 0
-    have hCons :
-        RuleProofs.substrWord (c :: cs) 0 (c :: cs).length =
-          mkConcat (Term.String [c]) tailWord := by
-      change RuleProofs.substrWord (c :: cs) 0 (cs.length + 1) =
-        mkConcat (Term.String [c]) tailWord
-      simp only [tailWord, RuleProofs.substrWord,
-        RuleProofs.extractString_zero_cons]
-      change mkConcat (Term.String [c])
-          (RuleProofs.substrWord (c :: cs) 1 cs.length) =
-        mkConcat (Term.String [c]) tailWord
-      rw [RuleProofs.substrWord_cons_tail]
-    have hConsList :
-        __eo_is_list (Term.UOp UserOp.str_concat)
-            (mkConcat (Term.String [c]) tailWord) =
-          Term.Boolean true :=
-      eo_is_list_cons_self_true_of_tail_list
-        (Term.UOp UserOp.str_concat) (Term.String [c]) tailWord
-        (by decide) hTailWordList
+  have hTailWordList :
+      __eo_is_list (Term.UOp UserOp.str_concat)
+          (RuleProofs.substrWord cs 0 cs.length) =
+        Term.Boolean true :=
+    substrWord_is_list_local cs cs.length 0
+  have hCons :
+      RuleProofs.substrWord (c :: cs) 0 (c :: cs).length =
+        mkConcat (Term.String [c]) (RuleProofs.substrWord cs 0 cs.length) := by
+    change RuleProofs.substrWord (c :: cs) 0 (cs.length + 1) =
+      mkConcat (Term.String [c]) (RuleProofs.substrWord cs 0 cs.length)
+    simp only [RuleProofs.substrWord, RuleProofs.extractString_zero_cons]
+    change mkConcat (Term.String [c])
+        (RuleProofs.substrWord (c :: cs) 1 cs.length) =
+      mkConcat (Term.String [c]) (RuleProofs.substrWord cs 0 cs.length)
+    rw [RuleProofs.substrWord_cons_tail]
+  have hConsList :
+      __eo_is_list (Term.UOp UserOp.str_concat)
+          (mkConcat (Term.String [c])
+            (RuleProofs.substrWord cs 0 cs.length)) =
+        Term.Boolean true :=
+    eo_is_list_cons_self_true_of_tail_list
+      (Term.UOp UserOp.str_concat) (Term.String [c])
+      (RuleProofs.substrWord cs 0 cs.length) (by decide) hTailWordList
+  have hTailWordNil :
+      __eo_get_nil_rec (Term.UOp UserOp.str_concat)
+          (RuleProofs.substrWord cs 0 cs.length) =
+        Term.String [] :=
+    substrWord_get_nil_local cs
+  have hConsNil :
+      __eo_get_nil_rec (Term.UOp UserOp.str_concat)
+          (mkConcat (Term.String [c])
+            (RuleProofs.substrWord cs 0 cs.length)) =
+        Term.String [] := by
+    rw [eo_get_nil_rec_cons_self_eq_of_tail_list
+      (Term.UOp UserOp.str_concat) (Term.String [c])
+      (RuleProofs.substrWord cs 0 cs.length) (by decide) hTailWordList]
+    exact hTailWordNil
+  rw [hCons]
+  by_cases hInner :
+      __eo_list_concat (Term.UOp UserOp.str_concat)
+          (RuleProofs.substrWord cs 0 cs.length) tail =
+        Term.Stuck
+  · have hLeft :
+        __eo_list_concat (Term.UOp UserOp.str_concat)
+            (mkConcat (Term.String [c])
+              (RuleProofs.substrWord cs 0 cs.length)) tail =
+          Term.Stuck := by
+      apply Classical.byContradiction
+      intro hNe
+      have hTailList :=
+        (eo_list_concat_lists_of_ne_stuck _ _ _ hNe).2
+      have hNil := eo_list_concat_nil_eq_of_ne_stuck_local _ _ hNe
+      have hTailNe : tail ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true_local
+          (Term.UOp UserOp.str_concat) tail hTailList
+      have hEq :=
+        eo_list_concat_eq_rec_of_nil_eq_local
+          (RuleProofs.substrWord cs 0 cs.length) tail hTailWordList
+          hTailList (by rw [hTailWordNil, hNil, hConsNil])
+      rw [hEq] at hInner
+      exact eo_list_concat_rec_ne_stuck_of_list
+        (Term.UOp UserOp.str_concat)
+        (RuleProofs.substrWord cs 0 cs.length) tail hTailWordList hTailNe
+        hInner
+    rw [hLeft, hInner]
+    simp [__eo_mk_apply]
+  · have hTailList :=
+      (eo_list_concat_lists_of_ne_stuck _ _ _ hInner).2
+    have hNil := eo_list_concat_nil_eq_of_ne_stuck_local _ _ hInner
     have hTailNe : tail ≠ Term.Stuck :=
       term_ne_stuck_of_eo_is_list_true_local
         (Term.UOp UserOp.str_concat) tail hTailList
     have hInnerRecNe :
-        __eo_list_concat_rec tailWord tail ≠ Term.Stuck :=
+        __eo_list_concat_rec (RuleProofs.substrWord cs 0 cs.length) tail ≠
+          Term.Stuck :=
       eo_list_concat_rec_ne_stuck_of_list
-        (Term.UOp UserOp.str_concat) tailWord tail hTailWordList hTailNe
-    have hLeftEq :
-      __eo_list_concat (Term.UOp UserOp.str_concat)
-          (mkConcat (Term.String [c]) tailWord) tail =
-        __eo_list_concat_rec (mkConcat (Term.String [c]) tailWord) tail := by
-      simp [__eo_list_concat, hConsList, hTailList, __eo_requires,
-        native_ite, native_teq, native_not]
-    have hRightEq :
-        __eo_list_concat (Term.UOp UserOp.str_concat) tailWord tail =
-          __eo_list_concat_rec tailWord tail := by
-      simp [__eo_list_concat, hTailWordList, hTailList, __eo_requires,
-        native_ite, native_teq, native_not]
-    rw [hCons, hLeftEq, hRightEq]
+        (Term.UOp UserOp.str_concat)
+        (RuleProofs.substrWord cs 0 cs.length) tail hTailWordList hTailNe
+    have hLeftEq :=
+      eo_list_concat_eq_rec_of_nil_eq_local
+        (mkConcat (Term.String [c])
+          (RuleProofs.substrWord cs 0 cs.length)) tail hConsList
+        hTailList (by rw [hConsNil, hNil, hTailWordNil])
+    have hRightEq := eo_list_concat_eq_rec_of_ne_stuck _ _ _ hInner
+    rw [hLeftEq, hRightEq]
     rw [eo_list_concat_rec_str_concat_cons_eq_of_tail_ne_stuck
-      (Term.String [c]) tailWord tail hInnerRecNe]
-    cases hRec : __eo_list_concat_rec tailWord tail <;>
+      (Term.String [c]) (RuleProofs.substrWord cs 0 cs.length) tail
+      hInnerRecNe]
+    cases hRec :
+        __eo_list_concat_rec (RuleProofs.substrWord cs 0 cs.length) tail <;>
       simp [__eo_mk_apply, mkConcat, hRec] at hInnerRecNe ⊢
-  · have hConsList :
-        __eo_is_list (Term.UOp UserOp.str_concat)
-            (RuleProofs.substrWord (c :: cs) 0 (c :: cs).length) =
-          Term.Boolean true :=
-      substrWord_is_list_local (c :: cs) (c :: cs).length 0
-    have hTailWordList :
-        __eo_is_list (Term.UOp UserOp.str_concat)
-            (RuleProofs.substrWord cs 0 cs.length) =
-          Term.Boolean true :=
-      substrWord_is_list_local cs cs.length 0
-    have hLeft :
-        __eo_list_concat (Term.UOp UserOp.str_concat)
-            (RuleProofs.substrWord (c :: cs) 0 (c :: cs).length) tail =
-          Term.Stuck := by
-      simp [__eo_list_concat, hTailList, __eo_requires,
-        native_ite, native_teq, native_not]
-    have hRight :
-        __eo_list_concat (Term.UOp UserOp.str_concat)
-            (RuleProofs.substrWord cs 0 cs.length) tail =
-          Term.Stuck := by
-      simp [__eo_list_concat, hTailWordList, hTailList, __eo_requires,
-        native_ite, native_teq, native_not]
-    rw [hLeft, hRight]
-    simp [__eo_mk_apply]
 
 private theorem str_is_compatible_substrWord_list_concat_ne_false :
     ∀ (word str : native_String) (tail : Term)
@@ -1590,13 +1634,13 @@ private theorem str_is_compatible_substrWord_list_concat_ne_false :
             (__eo_list_concat (Term.UOp UserOp.str_concat)
               (Term.String []) tail) ≠
           Term.Boolean false
-      by_cases hTailList :
-          __eo_is_list (Term.UOp UserOp.str_concat) tail =
-            Term.Boolean true
-      · rw [eo_list_concat_substrWord_nil_eq_of_tail_list tail hTailList]
+      by_cases hConcatNe :
+          __eo_list_concat (Term.UOp UserOp.str_concat)
+              (Term.String []) tail ≠
+            Term.Stuck
+      · rw [eo_list_concat_substrWord_nil_eq_of_ne_stuck tail hConcatNe]
         exact hTailCompat (wc :: wcs) suffixTail hAlignTail
-      · rw [eo_list_concat_substrWord_nil_eq_stuck_of_tail_not_list
-          tail hTailList]
+      · rw [Classical.not_not.mp hConcatNe]
         cases hSub :
             RuleProofs.substrWord (wc :: wcs) 0 (wc :: wcs).length <;>
           simp [__str_is_compatible]
@@ -1648,42 +1692,87 @@ private theorem str_is_compatible_substrWord_list_concat_ne_false :
           str_is_compatible_substrWord_list_concat_ne_false wcs cs tail
             xTail suffixTail hTailAlign hTailCompat
 
-private theorem substrWord_get_nil_local
-    (s : native_String) :
-    __eo_get_nil_rec (Term.UOp UserOp.str_concat)
-        (RuleProofs.substrWord s 0 s.length) =
-      Term.String [] := by
-  induction s with
-  | nil =>
-      exact eo_get_nil_rec_str_concat_eq_of_nil_true (Term.String [])
-        (by
-          simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
-          change decide (Term.String [] = Term.String []) = true
-          simp)
-  | cons c cs ih =>
-      have hTailList :
-          __eo_is_list (Term.UOp UserOp.str_concat)
-              (RuleProofs.substrWord cs 0 cs.length) =
-            Term.Boolean true :=
-        substrWord_is_list_local cs cs.length 0
-      have hCons :
-          RuleProofs.substrWord (c :: cs) 0 (c :: cs).length =
-            mkConcat (Term.String [c])
-              (RuleProofs.substrWord cs 0 cs.length) := by
-        change RuleProofs.substrWord (c :: cs) 0 (cs.length + 1) =
-          mkConcat (Term.String [c])
-            (RuleProofs.substrWord cs 0 cs.length)
+/-- The same for the recursive concatenation, which needs no agreement of
+nils. -/
+private theorem str_is_compatible_substrWord_list_concat_rec_ne_false :
+    ∀ (word str : native_String) (tail : Term)
+      (xTail suffixTail : List SmtValue),
+      tail ≠ Term.Stuck →
+      str.map SmtValue.Char ++ xTail =
+        word.map SmtValue.Char ++ suffixTail →
+      (∀ (word' : native_String) (suffixTail' : List SmtValue),
+        xTail = word'.map SmtValue.Char ++ suffixTail' →
+          __str_is_compatible
+              (RuleProofs.substrWord word' 0 word'.length) tail ≠
+            Term.Boolean false) →
+      __str_is_compatible
+          (RuleProofs.substrWord word 0 word.length)
+          (__eo_list_concat_rec
+            (RuleProofs.substrWord str 0 str.length) tail) ≠
+        Term.Boolean false
+  | [], str, tail, xTail, suffixTail, hTailNe, hAlign, hTailCompat => by
+      exact str_is_compatible_empty_left_ne_false
+        (__eo_list_concat_rec
+          (RuleProofs.substrWord str 0 str.length) tail)
+  | wc :: wcs, [], tail, xTail, suffixTail, hTailNe, hAlign,
+      hTailCompat => by
+      have hAlignTail :
+          xTail = (wc :: wcs).map SmtValue.Char ++ suffixTail := by
+        simpa using hAlign
+      have hNilNil :
+          __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
+            Term.Boolean true := by
+        simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
+        change decide (Term.String [] = Term.String []) = true
+        simp
+      change
+        __str_is_compatible
+            (RuleProofs.substrWord (wc :: wcs) 0 (wc :: wcs).length)
+            (__eo_list_concat_rec (Term.String []) tail) ≠
+          Term.Boolean false
+      rw [eo_list_concat_rec_str_concat_nil_eq_of_nil_true
+        (Term.String []) tail hNilNil]
+      exact hTailCompat (wc :: wcs) suffixTail hAlignTail
+  | wc :: wcs, c :: cs, tail, xTail, suffixTail, hTailNe, hAlign,
+      hTailCompat => by
+      injection hAlign with hChar hTail
+      injection hChar with hHead
+      subst c
+      have hTailAlign :
+          cs.map SmtValue.Char ++ xTail =
+            wcs.map SmtValue.Char ++ suffixTail := by
+        simpa using hTail
+      have hConsOf :
+          ∀ (d : native_Char) (ds : native_String),
+            RuleProofs.substrWord (d :: ds) 0 (d :: ds).length =
+              mkConcat (Term.String [d])
+                (RuleProofs.substrWord ds 0 ds.length) := by
+        intro d ds
+        change RuleProofs.substrWord (d :: ds) 0 (ds.length + 1) =
+          mkConcat (Term.String [d])
+            (RuleProofs.substrWord ds 0 ds.length)
         simp only [RuleProofs.substrWord, RuleProofs.extractString_zero_cons]
-        change mkConcat (Term.String [c])
-            (RuleProofs.substrWord (c :: cs) 1 cs.length) =
-          mkConcat (Term.String [c])
-            (RuleProofs.substrWord cs 0 cs.length)
+        change mkConcat (Term.String [d])
+            (RuleProofs.substrWord (d :: ds) 1 ds.length) =
+          mkConcat (Term.String [d])
+            (RuleProofs.substrWord ds 0 ds.length)
         rw [RuleProofs.substrWord_cons_tail]
-      rw [hCons]
-      rw [eo_get_nil_rec_cons_self_eq_of_tail_list
-        (Term.UOp UserOp.str_concat) (Term.String [c])
-        (RuleProofs.substrWord cs 0 cs.length) (by decide) hTailList]
-      exact ih
+      have hInnerNe :
+          __eo_list_concat_rec
+              (RuleProofs.substrWord cs 0 cs.length) tail ≠
+            Term.Stuck :=
+        eo_list_concat_rec_ne_stuck_of_list
+          (Term.UOp UserOp.str_concat)
+          (RuleProofs.substrWord cs 0 cs.length) tail
+          (substrWord_is_list_local cs cs.length 0) hTailNe
+      rw [hConsOf wc cs, hConsOf wc wcs]
+      rw [eo_list_concat_rec_str_concat_cons_eq_of_tail_ne_stuck
+        (Term.String [wc]) (RuleProofs.substrWord cs 0 cs.length) tail
+        hInnerNe]
+      simp [__str_is_compatible, __eo_eq, native_teq, native_ite]
+      exact
+        str_is_compatible_substrWord_list_concat_rec_ne_false wcs cs tail
+          xTail suffixTail hTailNe hTailAlign hTailCompat
 
 private theorem substrWord_append_singleton_local
     (s : native_String) (c : native_Char) :
@@ -2002,28 +2091,24 @@ private theorem eo_is_str_false_of_not_string_ne_stuck (x : Term)
   case String s =>
     exact False.elim (hxNotString ⟨s, rfl⟩)
 
+private theorem eo_list_concat_ne_stuck_of_result_list_local
+    (a z : Term)
+    (hList :
+      __eo_is_list (Term.UOp UserOp.str_concat)
+          (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
+        Term.Boolean true) :
+    __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck := by
+  intro h
+  rw [h] at hList
+  simp [__eo_is_list] at hList
+
 private theorem eo_list_concat_eq_rec_of_lists_local
     (a z : Term)
-    (hListA :
-      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
-    (hListZ :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_list_concat_rec a z := by
-  have hzNe : z ≠ Term.Stuck := by
-    intro hz
-    subst z
-    simp [__eo_is_list] at hListZ
-  have hRecNe : __eo_list_concat_rec a z ≠ Term.Stuck :=
-    eo_list_concat_rec_ne_stuck_of_list (Term.UOp UserOp.str_concat)
-      a z hListA hzNe
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) =
-    __eo_list_concat_rec a z
-  rw [hListA, hListZ]
-  simp [eo_requires_self_eq_of_ne_stuck]
+      __eo_list_concat_rec a z :=
+  eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.str_concat) a z hNe
 
 private theorem eo_list_concat_args_list_of_result_list_local
     (a z : Term)
@@ -2032,28 +2117,9 @@ private theorem eo_list_concat_args_list_of_result_list_local
           (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
         Term.Boolean true) :
     __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ∧
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true := by
-  have hConcatNe :
-      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck := by
-    intro h
-    rw [h] at hList
-    simp [__eo_is_list] at hList
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠ Term.Stuck at hConcatNe
-  have hA := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) hConcatNe
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) hConcatNe
-  have hZ := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInnerNe
-  exact ⟨hA, hZ⟩
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck (Term.UOp UserOp.str_concat) a z
+    (eo_list_concat_ne_stuck_of_result_list_local a z hList)
 
 private theorem eo_list_concat_rec_assoc_local :
     ∀ (a b c : Term),
@@ -2470,20 +2536,21 @@ private theorem str_is_compatible_full_word_flatten_rec_ne_false_of_append_eval
                           hTailFlatList hAccList
                       have hConcatEq := eo_list_concat_eq_rec_of_lists_local
                         (RuleProofs.substrWord str 0 str.length)
-                        (__str_flatten a) hWordList hTailFlatList
+                        (__str_flatten a)
+                        (eo_list_concat_ne_stuck_of_result_list_local _ _
+                          hFlatList)
                       rw [hConcatEq]
                       rw [eo_list_concat_rec_assoc_local
                         (RuleProofs.substrWord str 0 str.length)
                         (__str_flatten a) acc hWordList hTailFlatList hAccNe]
-                      rw [← eo_list_concat_eq_rec_of_lists_local
-                        (RuleProofs.substrWord str 0 str.length)
-                        (__eo_list_concat_rec (__str_flatten a) acc)
-                        hWordList hTailAccList]
                       exact
-                        str_is_compatible_substrWord_list_concat_ne_false
+                        str_is_compatible_substrWord_list_concat_rec_ne_false
                           (wc :: wcs) str
                           (__eo_list_concat_rec (__str_flatten a) acc)
                           (native_unpack_seq sTail ++ accVals) suffixTail
+                          (eo_list_concat_rec_ne_stuck_of_list
+                            (Term.UOp UserOp.str_concat) (__str_flatten a)
+                            acc hTailFlatList hAccNe)
                           hAlignTail
                           (by
                             intro word' suffixTail' hTailAlign
@@ -2519,7 +2586,8 @@ private theorem str_is_compatible_full_word_flatten_rec_ne_false_of_append_eval
                               hTailFlatList hAccList
                           have hConcatEq := eo_list_concat_eq_rec_of_lists_local
                             (__str_flatten (mkConcat h t)) (__str_flatten a)
-                            hHeadFlatList hTailFlatList
+                            (eo_list_concat_ne_stuck_of_result_list_local _ _
+                              hFlatList)
                           rw [hConcatEq]
                           rw [eo_list_concat_rec_assoc_local
                             (__str_flatten (mkConcat h t)) (__str_flatten a) acc
@@ -2710,9 +2778,21 @@ private theorem str_is_compatible_full_word_flatten_ne_false_of_append_eval
                                 __eo_is_list (Term.UOp UserOp.str_concat)
                                     (__str_flatten a) = Term.Boolean true
                             · rw [__str_flatten.eq_2 h t a]
+                              by_cases hConcatNe :
+                                  __eo_list_concat (Term.UOp UserOp.str_concat)
+                                      (__str_flatten (mkConcat h t))
+                                      (__str_flatten a) ≠ Term.Stuck
+                              swap
+                              · rw [Classical.not_not.mp hConcatNe]
+                                change
+                                  __str_is_compatible
+                                      (mkConcat (Term.String [wc])
+                                        (RuleProofs.substrWord wcs 0 wcs.length))
+                                      Term.Stuck ≠ Term.Boolean false
+                                simp [__str_is_compatible]
                               rw [eo_list_concat_eq_rec_of_lists_local
                                 (__str_flatten (mkConcat h t))
-                                (__str_flatten a) hHeadFlatList hTailFlatList]
+                                (__str_flatten a) hConcatNe]
                               exact
                                 str_is_compatible_full_word_flatten_rec_ne_false_of_append_eval
                                   M hM (mkConcat h t) T sHead (wc :: wcs)
@@ -2730,7 +2810,7 @@ private theorem str_is_compatible_full_word_flatten_ne_false_of_append_eval
                                   __eo_list_concat (Term.UOp UserOp.str_concat)
                                       (__str_flatten (mkConcat h t))
                                       (__str_flatten a) = Term.Stuck := by
-                                simp [__eo_list_concat, hTailFlatList,
+                                simp [eo_list_concat_eq_guarded, hTailFlatList,
                                   __eo_requires, native_teq, native_ite,
                                   SmtEval.native_not]
                               rw [__str_flatten.eq_2 h t a, hConcatStuck]
@@ -2744,7 +2824,7 @@ private theorem str_is_compatible_full_word_flatten_ne_false_of_append_eval
                                 __eo_list_concat (Term.UOp UserOp.str_concat)
                                     (__str_flatten (mkConcat h t))
                                     (__str_flatten a) = Term.Stuck := by
-                              simp [__eo_list_concat, hHeadFlatList,
+                              simp [eo_list_concat_eq_guarded, hHeadFlatList,
                                 __eo_requires, native_teq, native_ite]
                             rw [__str_flatten.eq_2 h t a, hConcatStuck]
                             change
@@ -3211,12 +3291,16 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                             str_is_compatible_right_stuck_local]
                           simp
                         rw [str_flatten_concat_string_eq str a hStrLen]
-                        by_cases hTailList :
-                            __eo_is_list (Term.UOp UserOp.str_concat)
-                                (__str_flatten a) =
-                              Term.Boolean true
-                        · rw [eo_list_concat_substrWord_eq_rec_of_tail_list
-                            str (__str_flatten a) hTailList]
+                        by_cases hConcatNe :
+                            __eo_list_concat (Term.UOp UserOp.str_concat)
+                                (RuleProofs.substrWord str 0 str.length)
+                                (__str_flatten a) ≠
+                              Term.Stuck
+                        · have hTailList :=
+                            (eo_list_concat_lists_of_ne_stuck _ _ _
+                              hConcatNe).2
+                          rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _
+                            hConcatNe]
                           rw [eo_list_rev_rec_list_concat_rec_substrWord_eq
                             str (__str_flatten a) acc hTailList hAccNe]
                           exact
@@ -3232,8 +3316,7 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                   str_is_compatible_substrWord_rev_rec_substrWord_acc_ne_false
                                     word' str acc accVals suffixTail'
                                     hAccAlign hAccCompat)
-                        · rw [eo_list_concat_substrWord_eq_stuck_of_tail_not_list
-                            str (__str_flatten a) hTailList]
+                        · rw [Classical.not_not.mp hConcatNe]
                           change
                             __str_is_compatible
                                 (RuleProofs.substrWord (wc :: wcs) 0
@@ -3274,10 +3357,25 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                   __eo_is_list (Term.UOp UserOp.str_concat)
                                       (__str_flatten a) = Term.Boolean true
                               · rw [__str_flatten.eq_2 h t a]
+                                by_cases hConcatNe :
+                                    __eo_list_concat
+                                        (Term.UOp UserOp.str_concat)
+                                        (__str_flatten (mkConcat h t))
+                                        (__str_flatten a) ≠ Term.Stuck
+                                swap
+                                · rw [Classical.not_not.mp hConcatNe]
+                                  change
+                                    __str_is_compatible
+                                        (RuleProofs.substrWord (wc :: wcs) 0
+                                          (wc :: wcs).length)
+                                        Term.Stuck ≠ Term.Boolean false
+                                  cases hLeft :
+                                      RuleProofs.substrWord (wc :: wcs) 0
+                                        (wc :: wcs).length <;>
+                                    simp [__str_is_compatible]
                                 rw [eo_list_concat_eq_rec_of_lists_local
                                   (__str_flatten (mkConcat h t))
-                                  (__str_flatten a) hHeadFlatList
-                                  hTailFlatList]
+                                  (__str_flatten a) hConcatNe]
                                 rw [eo_list_rev_rec_concat_rec_local
                                   (__str_flatten (mkConcat h t))
                                   (__str_flatten a) acc hHeadFlatList
@@ -3302,7 +3400,7 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                         (Term.UOp UserOp.str_concat)
                                         (__str_flatten (mkConcat h t))
                                         (__str_flatten a) = Term.Stuck := by
-                                  simp [__eo_list_concat, hTailFlatList,
+                                  simp [eo_list_concat_eq_guarded, hTailFlatList,
                                     __eo_requires, native_teq, native_ite]
                                 rw [__str_flatten.eq_2 h t a, hConcatStuck]
                                 change
@@ -3318,7 +3416,7 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                   __eo_list_concat (Term.UOp UserOp.str_concat)
                                       (__str_flatten (mkConcat h t))
                                       (__str_flatten a) = Term.Stuck := by
-                                simp [__eo_list_concat, hHeadFlatList,
+                                simp [eo_list_concat_eq_guarded, hHeadFlatList,
                                   __eo_requires, native_teq, native_ite]
                               rw [__str_flatten.eq_2 h t a, hConcatStuck]
                               change
@@ -3522,20 +3620,16 @@ private theorem str_flatten_get_nil_empty_of_seq_if_list :
                           rw [hStuck] at hList
                           simp [__eo_is_list] at hList)
                       rw [str_flatten_concat_string_eq str a hStrLen] at hList ⊢
-                      by_cases hTailList :
-                          __eo_is_list (Term.UOp UserOp.str_concat)
-                              (__str_flatten a) =
-                            Term.Boolean true
-                      · rw [eo_list_concat_substrWord_eq_rec_of_tail_list
-                          str (__str_flatten a) hTailList] at hList ⊢
-                        rw [eo_get_nil_rec_list_concat_rec_substrWord_eq
-                          str (__str_flatten a) hTailList]
-                        exact
-                          str_flatten_get_nil_empty_of_seq_if_list a T
-                            hTailTy hTailList
-                      · rw [eo_list_concat_substrWord_eq_stuck_of_tail_not_list
-                          str (__str_flatten a) hTailList] at hList
-                        simp [__eo_is_list] at hList
+                      have hConcatNe :=
+                        eo_list_concat_ne_stuck_of_result_list_local _ _ hList
+                      have hTailList :=
+                        (eo_list_concat_lists_of_ne_stuck _ _ _ hConcatNe).2
+                      rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hConcatNe]
+                      rw [eo_get_nil_rec_list_concat_rec_substrWord_eq
+                        str (__str_flatten a) hTailList]
+                      exact
+                        str_flatten_get_nil_empty_of_seq_if_list a T
+                          hTailTy hTailList
                     · by_cases hHeadStuck : head = Term.Stuck
                       · subst head
                         exact False.elim
@@ -3556,7 +3650,8 @@ private theorem str_flatten_get_nil_empty_of_seq_if_list :
                               (__str_flatten a) hList
                           rw [eo_list_concat_eq_rec_of_lists_local
                             (__str_flatten (mkConcat h t)) (__str_flatten a)
-                            hHeadFlatList hTailFlatList]
+                            (eo_list_concat_ne_stuck_of_result_list_local _ _
+                              hList)]
                           rw [eo_get_nil_rec_concat_rec_local
                             (__str_flatten (mkConcat h t)) (__str_flatten a)
                             hHeadFlatList hTailFlatList]
@@ -3724,9 +3819,21 @@ private theorem str_is_compatible_full_word_flatten_intro_ne_false_of_append_eva
                                   (__seq_empty (__eo_typeof raw)))) ≠
                             Term.Boolean false
                         rw [hFlatEmpty]
+                        by_cases hConcatNe :
+                            __eo_list_concat (Term.UOp UserOp.str_concat)
+                                (__str_flatten raw)
+                                (__seq_empty (__eo_typeof raw)) ≠ Term.Stuck
+                        swap
+                        · rw [Classical.not_not.mp hConcatNe]
+                          change
+                            __str_is_compatible
+                                (mkConcat (Term.String [wc])
+                                  (RuleProofs.substrWord wcs 0 wcs.length))
+                                Term.Stuck ≠ Term.Boolean false
+                          simp [__str_is_compatible]
                         rw [eo_list_concat_eq_rec_of_lists_local
                           (__str_flatten raw) (__seq_empty (__eo_typeof raw))
-                          hRawFlatList hEmptyList]
+                          hConcatNe]
                         exact
                           str_is_compatible_full_word_flatten_rec_ne_false_of_append_eval
                             M hM raw T sx (wc :: wcs)
@@ -3746,7 +3853,7 @@ private theorem str_is_compatible_full_word_flatten_intro_ne_false_of_append_eva
                                 (__str_flatten
                                   (__seq_empty (__eo_typeof raw))) =
                               Term.Stuck := by
-                          simp [__eo_list_concat, hRawFlatList,
+                          simp [eo_list_concat_eq_guarded, hRawFlatList,
                             __eo_requires, native_teq, native_ite]
                         rw [hIntroEq]
                         change
@@ -3954,9 +4061,24 @@ private theorem str_is_compatible_rev_word_flatten_intro_ne_false_of_append_eval
                           __eo_is_list (Term.UOp UserOp.str_concat)
                               (__str_flatten (mkConcat head a)) =
                             Term.Boolean true
-                      · rw [eo_list_concat_eq_rec_of_lists_local
-                          (__str_flatten (mkConcat head a)) empty hFlatList
-                          hEmptyList]
+                      · by_cases hConcatNe :
+                            __eo_list_concat (Term.UOp UserOp.str_concat)
+                                (__str_flatten (mkConcat head a)) empty ≠
+                              Term.Stuck
+                        swap
+                        · rw [Classical.not_not.mp hConcatNe]
+                          have hRevStuck :
+                              __eo_list_rev (Term.UOp UserOp.str_concat)
+                                  Term.Stuck = Term.Stuck := by
+                            simp [__eo_list_rev, __eo_is_list, __eo_requires,
+                              native_teq, native_ite]
+                          rw [hRevStuck]
+                          cases hLeft :
+                              RuleProofs.substrWord (wc :: wcs).reverse 0
+                                (wc :: wcs).reverse.length <;>
+                            simp [__str_is_compatible]
+                        rw [eo_list_concat_eq_rec_of_lists_local
+                          (__str_flatten (mkConcat head a)) empty hConcatNe]
                         have hConcatList :
                             __eo_is_list (Term.UOp UserOp.str_concat)
                                 (__eo_list_concat_rec
@@ -4012,7 +4134,7 @@ private theorem str_is_compatible_rev_word_flatten_intro_ne_false_of_append_eval
                             __eo_list_concat (Term.UOp UserOp.str_concat)
                                 (__str_flatten (mkConcat head a)) empty =
                               Term.Stuck := by
-                          simp [__eo_list_concat, hFlatList, __eo_requires,
+                          simp [eo_list_concat_eq_guarded, hFlatList, __eo_requires,
                             native_teq, native_ite]
                         rw [hConcatStuck]
                         have hRevStuck :

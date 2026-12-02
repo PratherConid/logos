@@ -130,10 +130,16 @@ private theorem type_and_facts
     (hPatEoTy : __eo_typeof pat = Term.Apply Term.Seq U)
     (hReplEoTy : __eo_typeof repl = Term.Apply Term.Seq U)
     (hSuffixEoTy : __eo_typeof suffix = Term.Apply Term.Seq U)
-    (hNilNe : StringRewriteSupport.prefixPatternNil pfx ≠ Term.Stuck) :
+    (hNilNe : StringRewriteSupport.prefixPatternNil pfx ≠ Term.Stuck)
+    (hCoreSourceNe :
+      StringRewriteSupport.prefixPatternSource pfx pat ≠ Term.Stuck) :
     RuleProofs.eo_has_bool_type (concl pat repl pfx suffix) ∧
       eo_interprets M (concl pat repl pfx suffix) true := by
   let T := __eo_to_smt_type U
+  have hLeftNe : leftSource pfx pat suffix ≠ Term.Stuck := by
+    intro h
+    rw [h, show __eo_typeof Term.Stuck = Term.Stuck by rfl] at hSourceEoTy
+    cases hSourceEoTy
   have hPatTy : __smtx_typeof (__eo_to_smt pat) = SmtType.Seq T := by
     simpa [T] using StrEqReplSupport.smtx_typeof_of_eo_seq
       pat U hPatTrans hPatEoTy
@@ -153,7 +159,7 @@ private theorem type_and_facts
   have hReduce : leftSource pfx pat suffix =
       __eo_list_concat_rec pfx (leftTail pat suffix) :=
     StringRewriteSupport.list_concat_reduce pfx (leftTail pat suffix)
-      hPrefixList hTailList
+      hPrefixList hTailList hLeftNe
   have hRecEoTy :
       __eo_typeof (__eo_list_concat_rec pfx (leftTail pat suffix)) =
         Term.Apply Term.Seq U := by
@@ -186,7 +192,7 @@ private theorem type_and_facts
     (native_unpack_seq spat ++ native_unpack_seq ssuffix)
   rcases StringRewriteSupport.list_concat_eval_prefix_of_translation
       M hM pfx (leftTail pat suffix) tailOut hPrefixList hTailList
-      hPrefixTrans hTailEval with
+      hPrefixTrans hTailEval hLeftNe with
     ⟨sleft, hLeftEval, hLeftUnpack⟩
   have hLeftUnpack' : native_unpack_seq sleft =
       (StringRewriteSupport.listEvalPrefix M pfx ++
@@ -195,7 +201,8 @@ private theorem type_and_facts
     simp [tailOut, Smtm.native_unpack_pack_seq, List.append_assoc]
   rcases StringRewriteSupport.prefix_pattern_source_type_eval M hM
       pfx pat (leftTail pat suffix) U spat hPrefixList hPrefixTrans
-      (by simpa [T] using hPatTy) hPatEval hRecEoTy (by simp) hNilNe with
+      (by simpa [T] using hPatTy) hPatEval hRecEoTy (by simp) hNilNe
+      hCoreSourceNe with
     ⟨score, hCoreTy, hCoreEval, hCoreUnpack⟩
   have hLhsTy := replace_type (leftSource pfx pat suffix) pat repl T
     hLeftSourceTy hPatTy hReplTy
@@ -527,7 +534,7 @@ by
                       Term.Apply Term.Seq U := by
                   rw [← StringRewriteSupport.list_concat_reduce a3
                     (StrReplaceFindPreProof.leftTail a1 a4)
-                    hLeftLists.1 hLeftLists.2]
+                    hLeftLists.1 hLeftLists.2 hLeftSourceNe]
                   exact hSourceEoTy
                 exact
                   StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq
@@ -540,6 +547,9 @@ by
                 a1 a2 a3 a4 U hLeftLists.1 hA4List
                 hA1Trans hA2Trans hA3Trans hA4Trans
                 hSourceEoTy hA1EoTy hA2EoTy hTailArgs.2 hNilNe
+                (by
+                  rw [← hCoreSourceEq]
+                  exact hCoreSourceGeneratedNe)
               refine ⟨?_, ?_⟩
               · intro _hTrue
                 rw [hProgApply]

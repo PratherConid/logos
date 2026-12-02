@@ -169,13 +169,38 @@ theorem smt_typeof_str_indexof_of_seq
   simp [hxTy, hyTy, hnTy, __smtx_typeof_str_indexof,
     native_ite, native_Teq]
 
+/-- A concatenation that is not stuck is the recursive concatenation. Two
+lists are not enough: they must also end in the same nil. -/
 theorem list_concat_reduce (a z : Term)
     (ha : __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
-    (hz : __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+    (hz : __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_list_concat_rec a z := by
-  simp [__eo_list_concat, ha, hz, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
+      __eo_list_concat_rec a z :=
+  eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.str_concat) a z hNe
+
+theorem term_ne_stuck_of_eo_typeof_seq (x U : Term)
+    (h : __eo_typeof x = Term.Apply Term.Seq U) :
+    x ≠ Term.Stuck := by
+  intro hx
+  subst hx
+  rw [show __eo_typeof Term.Stuck = Term.Stuck by rfl] at h
+  cases h
+
+/-- The list that `__eo_list_singleton_elim` is applied to, when the result
+is not stuck. -/
+theorem singleton_elim_arg_ne_stuck (c : Term)
+    (h :
+      __eo_list_singleton_elim (Term.UOp UserOp.str_concat) c ≠
+        Term.Stuck) :
+    c ≠ Term.Stuck := by
+  have hList :
+      __eo_is_list (Term.UOp UserOp.str_concat) c = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck _ _ _ h
+  intro hc
+  rw [hc] at hList
+  simp [__eo_is_list] at hList
 
 theorem list_concat_has_seq_type
     (a z : Term) (T : SmtType)
@@ -184,11 +209,13 @@ theorem list_concat_has_seq_type
     (hzList :
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
-    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
+    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __smtx_typeof
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)) =
       SmtType.Seq T := by
-  rw [list_concat_reduce a z haList hzList]
+  rw [list_concat_reduce a z haList hzList hNe]
   exact strConcat_typeof_list_concat_rec_of_seq a z T haList haTy hzTy
 
 theorem list_concat_is_list
@@ -196,11 +223,13 @@ theorem list_concat_is_list
     (haList :
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hzList :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_is_list (Term.UOp UserOp.str_concat)
         (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
       Term.Boolean true := by
-  rw [list_concat_reduce a z haList hzList]
+  rw [list_concat_reduce a z haList hzList hNe]
   exact strConcat_is_list_concat_rec_of_lists a z haList hzList
 
 theorem list_concat_rec_cons_right_is_not_nil
@@ -275,7 +304,9 @@ theorem list_concat_eval
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
     (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T)
     (haEval : __smtx_model_eval M (__eo_to_smt a) = SmtValue.Seq sa)
-    (hzEval : __smtx_model_eval M (__eo_to_smt z) = SmtValue.Seq sz) :
+    (hzEval : __smtx_model_eval M (__eo_to_smt z) = SmtValue.Seq sz)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __smtx_model_eval M
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)) =
       SmtValue.Seq
@@ -283,7 +314,7 @@ theorem list_concat_eval
           (native_unpack_seq sa ++ native_unpack_seq sz)) := by
   have hRel := strConcat_smt_value_rel_list_concat_rec_eval
     M hM a z T haList haTy hzTy
-  rw [← list_concat_reduce a z haList hzList] at hRel
+  rw [← list_concat_reduce a z haList hzList hNe] at hRel
   rw [smtx_model_eval_str_concat_term_eq, haEval, hzEval] at hRel
   change RuleProofs.smt_value_rel
       (__smtx_model_eval M
@@ -292,7 +323,7 @@ theorem list_concat_eval
         (native_pack_seq (__smtx_elem_typeof_seq_value sa)
           (native_unpack_seq sa ++ native_unpack_seq sz))) at hRel
   have hConcatTy := list_concat_has_seq_type
-    a z T haList hzList haTy hzTy
+    a z T haList hzList haTy hzTy hNe
   have hValTy :
       __smtx_typeof_value
           (__smtx_model_eval M
@@ -421,7 +452,9 @@ theorem list_concat_eval_prefix
         native_unpack_seq out =
           listEvalPrefix M a ++ native_unpack_seq sz
   | a, z, T, sz, haList, hzList, hRecTy, hzEval => by
-      rw [list_concat_reduce a z haList hzList] at hRecTy ⊢
+      have hNe := term_ne_stuck_of_smt_type_seq _ T hRecTy
+      rw [list_concat_reduce a z haList hzList hNe] at hRecTy ⊢
+      clear hNe
       induction a, z using __eo_list_concat_rec.induct with
       | case1 z =>
           simp [__eo_is_list] at haList
@@ -500,6 +533,7 @@ theorem list_concat_eval_prefix_of_translation
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true ->
       RuleProofs.eo_has_smt_translation a ->
       __smtx_model_eval M (__eo_to_smt z) = SmtValue.Seq sz ->
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck ->
       ∃ out,
         __smtx_model_eval M
             (__eo_to_smt
@@ -507,8 +541,9 @@ theorem list_concat_eval_prefix_of_translation
           SmtValue.Seq out ∧
         native_unpack_seq out =
           listEvalPrefix M a ++ native_unpack_seq sz
-  | a, z, sz, haList, hzList, haTrans, hzEval => by
-      rw [list_concat_reduce a z haList hzList]
+  | a, z, sz, haList, hzList, haTrans, hzEval, hNe => by
+      rw [list_concat_reduce a z haList hzList hNe]
+      clear hNe
       induction a, z using __eo_list_concat_rec.induct with
       | case1 z => simp [__eo_is_list] at haList
       | case2 a hA => simp [__eo_is_list] at hzList
@@ -671,10 +706,10 @@ theorem singleton_elim_has_seq_type
           all_goals
             have hTailNe : tail ≠ Term.Stuck :=
               term_ne_stuck_of_smt_seq_type hTypes.2
-            cases tail <;>
-              simp [__eo_is_list_nil, __eo_is_list_nil_str_concat,
-                __eo_eq, native_teq] at hNil hTailNe
-            case UOp1 op A => cases op <;> simp at hNil
+            rcases eo_is_list_nil_str_concat_boolean_of_ne_stuck tail
+                hTailNe with ⟨b, hb⟩
+            rw [hb] at hNil
+            cases hNil
       | _ => simpa [__eo_list_singleton_elim_2] using hcTy
   | _ => simpa [__eo_list_singleton_elim_2] using hcTy
 
@@ -721,10 +756,10 @@ theorem singleton_elim_rel
           all_goals
             have hTailNe : tail ≠ Term.Stuck :=
               term_ne_stuck_of_smt_seq_type hTypes.2
-            cases tail <;>
-              simp [__eo_is_list_nil, __eo_is_list_nil_str_concat,
-                __eo_eq, native_teq] at hNil hTailNe
-            case UOp1 op A => cases op <;> simp at hNil
+            rcases eo_is_list_nil_str_concat_boolean_of_ne_stuck tail
+                hTailNe with ⟨b, hb⟩
+            rw [hb] at hNil
+            cases hNil
       | _ => simpa [__eo_list_singleton_elim_2] using
           RuleProofs.smt_value_rel_refl _
   | _ => simpa [__eo_list_singleton_elim_2] using
@@ -800,7 +835,12 @@ theorem prefix_list_source_eq_joined_of_left_cons
       __eo_is_list (Term.UOp UserOp.str_concat) rest = Term.Boolean true)
     (hSuffixList :
       __eo_is_list (Term.UOp UserOp.str_concat) suffix =
-        Term.Boolean true) :
+        Term.Boolean true)
+    (hJoinedNe :
+      prefixListJoined
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
+          pat suffix ≠ Term.Stuck) :
     prefixListSource
         (Term.Apply
           (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
@@ -840,6 +880,7 @@ theorem prefix_list_source_eq_joined_of_left_cons
       __eo_is_list (Term.UOp UserOp.str_concat)
           (prefixListJoined a pat suffix) = Term.Boolean true :=
     list_concat_is_list a (prefixListTail pat suffix) haList hTailList
+      hJoinedNe
   have hRecList :
       __eo_is_list (Term.UOp UserOp.str_concat)
           (Term.Apply
@@ -847,10 +888,12 @@ theorem prefix_list_source_eq_joined_of_left_cons
             (__eo_list_concat_rec rest (prefixListTail pat suffix))) =
         Term.Boolean true := by
     simpa [prefixListJoined,
-      list_concat_reduce a (prefixListTail pat suffix) haList hTailList,
+      list_concat_reduce a (prefixListTail pat suffix) haList hTailList
+        hJoinedNe,
       hRecEq] using hJoinedList
   unfold prefixListSource prefixListJoined
-  rw [list_concat_reduce a (prefixListTail pat suffix) haList hTailList,
+  rw [list_concat_reduce a (prefixListTail pat suffix) haList hTailList
+      hJoinedNe,
     hRecEq]
   simp [__eo_list_singleton_elim, hJoinedList, hRecList,
     __eo_list_singleton_elim_2, hRestNotNil, __eo_ite, native_ite,
@@ -870,7 +913,8 @@ theorem prefix_list_source_eq_pattern_of_both_not_cons
     (hSuffixNotCons :
       ¬ ∃ head tail,
         suffix = Term.Apply
-          (Term.Apply (Term.UOp UserOp.str_concat) head) tail) :
+          (Term.Apply (Term.UOp UserOp.str_concat) head) tail)
+    (hJoinedNe : prefixListJoined a pat suffix ≠ Term.Stuck) :
     prefixListSource a pat suffix = pat := by
   have haNil := list_nil_of_list_not_cons a haList haNotCons
   have hSuffixNil :=
@@ -886,7 +930,8 @@ theorem prefix_list_source_eq_pattern_of_both_not_cons
     eo_list_concat_rec_str_concat_nil_eq_of_nil_true
       a (prefixListTail pat suffix) haNil
   unfold prefixListSource prefixListJoined
-  rw [list_concat_reduce a (prefixListTail pat suffix) haList hTailList,
+  rw [list_concat_reduce a (prefixListTail pat suffix) haList hTailList
+      hJoinedNe,
     hRecEq]
   simp [__eo_list_singleton_elim, hTailList,
     __eo_list_singleton_elim_2, hSuffixNil, __eo_ite, native_ite,
@@ -900,7 +945,8 @@ theorem prefix_pattern_source_eq_pattern_of_not_cons
       ¬ ∃ head tail,
         a = Term.Apply
           (Term.Apply (Term.UOp UserOp.str_concat) head) tail)
-    (hNilNe : prefixPatternNil a ≠ Term.Stuck) :
+    (hNilNe : prefixPatternNil a ≠ Term.Stuck)
+    (hJoinedNe : prefixPatternJoined a pat ≠ Term.Stuck) :
     prefixPatternSource a pat = pat := by
   have haNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) a =
@@ -936,7 +982,8 @@ theorem prefix_pattern_source_eq_pattern_of_not_cons
     eo_list_concat_rec_str_concat_nil_eq_of_nil_true a
       (prefixPatternTail a pat) haNil
   unfold prefixPatternSource prefixPatternJoined
-  rw [list_concat_reduce a (prefixPatternTail a pat) haList hTailList,
+  rw [list_concat_reduce a (prefixPatternTail a pat) haList hTailList
+      hJoinedNe,
     hRecA]
   simp [__eo_list_singleton_elim, hTailList,
     __eo_list_singleton_elim_2, hNilNil, __eo_ite, native_ite,
@@ -955,7 +1002,8 @@ theorem prefix_pattern_source_type_eval
     (hRecEoTy : __eo_typeof (__eo_list_concat_rec a z) =
       Term.Apply Term.Seq U)
     (hzNe : z ≠ Term.Stuck)
-    (hNilNe : prefixPatternNil a ≠ Term.Stuck) :
+    (hNilNe : prefixPatternNil a ≠ Term.Stuck)
+    (hSourceNe : prefixPatternSource a pat ≠ Term.Stuck) :
     ∃ out,
       __smtx_typeof (__eo_to_smt (prefixPatternSource a pat)) =
         SmtType.Seq (__eo_to_smt_type U) ∧
@@ -963,6 +1011,8 @@ theorem prefix_pattern_source_type_eval
         SmtValue.Seq out ∧
       native_unpack_seq out = listEvalPrefix M a ++ native_unpack_seq spat := by
   let T := __eo_to_smt_type U
+  have hJoinedNe : prefixPatternJoined a pat ≠ Term.Stuck :=
+    singleton_elim_arg_ne_stuck _ hSourceNe
   by_cases hCons :
       ∃ head tail,
         a = Term.Apply
@@ -1096,7 +1146,7 @@ theorem prefix_pattern_source_type_eval
         (prefixPatternTail
           (Term.Apply
             (Term.Apply (Term.UOp UserOp.str_concat) head) rest) pat)
-        tailOut haList hTailList haTrans hTailEval with
+        tailOut haList hTailList haTrans hTailEval hJoinedNe with
       ⟨joinedOut, hJoinedEval, hJoinedUnpack⟩
     have hJoinedTy :
         __smtx_typeof
@@ -1106,13 +1156,14 @@ theorem prefix_pattern_source_type_eval
                   (Term.Apply (Term.UOp UserOp.str_concat) head) rest) pat)) =
           SmtType.Seq T :=
       list_concat_has_seq_type _ _ T haList hTailList haTy hTailTy
+        hJoinedNe
     have hJoinedList :
         __eo_is_list (Term.UOp UserOp.str_concat)
             (prefixPatternJoined
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.str_concat) head) rest) pat) =
           Term.Boolean true :=
-      list_concat_is_list _ _ haList hTailList
+      list_concat_is_list _ _ haList hTailList hJoinedNe
     have hSourceTy := singleton_elim_has_seq_type
       (prefixPatternJoined
         (Term.Apply
@@ -1127,7 +1178,7 @@ theorem prefix_pattern_source_type_eval
       hSourceEval, ?_⟩
     simpa [tailOut, Smtm.native_unpack_pack_seq] using hJoinedUnpack
   · have hSourceEq := prefix_pattern_source_eq_pattern_of_not_cons
-      a pat haList hCons hNilNe
+      a pat haList hCons hNilNe hJoinedNe
     refine ⟨spat, ?_, ?_, ?_⟩
     · rwa [hSourceEq]
     · rwa [hSourceEq]
@@ -1164,6 +1215,12 @@ theorem prefix_list_source_type_eval
         (listEvalPrefix M a ++ native_unpack_seq spat) ++
           listEvalPrefix M suffix := by
   let T := __eo_to_smt_type U
+  have hSourceNe : prefixListSource a pat suffix ≠ Term.Stuck := by
+    intro h
+    rw [h, show __eo_typeof Term.Stuck = Term.Stuck by rfl] at hSourceEoTy
+    cases hSourceEoTy
+  have hJoinedNe : prefixListJoined a pat suffix ≠ Term.Stuck :=
+    singleton_elim_arg_ne_stuck _ hSourceNe
   have haTrans : RuleProofs.eo_has_smt_translation a := by
     unfold RuleProofs.eo_has_smt_translation
     rw [haTy]
@@ -1258,7 +1315,7 @@ theorem prefix_list_source_type_eval
         (prefixListTail pat
           (Term.Apply
             (Term.Apply (Term.UOp UserOp.str_concat) head) rest))
-        tailOut haList hTailList haTrans hTailEval with
+        tailOut haList hTailList haTrans hTailEval hJoinedNe with
       ⟨joinedOut, hJoinedEval, hJoinedUnpack⟩
     have hJoinedTy :
         __smtx_typeof
@@ -1268,13 +1325,14 @@ theorem prefix_list_source_type_eval
                   (Term.Apply (Term.UOp UserOp.str_concat) head) rest))) =
           SmtType.Seq T :=
       list_concat_has_seq_type a _ T haList hTailList haTy hTailTy
+        hJoinedNe
     have hJoinedList :
         __eo_is_list (Term.UOp UserOp.str_concat)
             (prefixListJoined a pat
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.str_concat) head) rest)) =
           Term.Boolean true :=
-      list_concat_is_list a _ haList hTailList
+      list_concat_is_list a _ haList hTailList hJoinedNe
     have hSourceTy := singleton_elim_has_seq_type _ T
       hJoinedList hJoinedTy
     have hSourceEval := singleton_elim_eval M hM _ T joinedOut
@@ -1295,7 +1353,7 @@ theorem prefix_list_source_type_eval
         eo_is_list_tail_true_of_cons_self
           (Term.UOp UserOp.str_concat) head rest haList
       have hSourceEq := prefix_list_source_eq_joined_of_left_cons
-        head rest pat suffix hRestList hSuffixList
+        head rest pat suffix hRestList hSuffixList hJoinedNe
       have hJoinedEoTy :
           __eo_typeof
               (prefixListJoined
@@ -1315,7 +1373,7 @@ theorem prefix_list_source_type_eval
                   (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
                 (prefixListTail pat suffix)) =
             Term.Apply Term.Seq U := by
-        rw [← list_concat_reduce _ _ haList hTailList]
+        rw [← list_concat_reduce _ _ haList hTailList hJoinedNe]
         exact hJoinedEoTy
       have hTailEoTy :=
         StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq
@@ -1348,7 +1406,8 @@ theorem prefix_list_source_type_eval
           (Term.Apply
             (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
           (prefixListTail pat suffix) tailOut haList hTailList
-          haTrans hTailEval with ⟨joinedOut, hJoinedEval, hJoinedUnpack⟩
+          haTrans hTailEval hJoinedNe with
+        ⟨joinedOut, hJoinedEval, hJoinedUnpack⟩
       have hJoinedTy :
           __smtx_typeof
               (__eo_to_smt
@@ -1357,13 +1416,14 @@ theorem prefix_list_source_type_eval
                     (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
                   pat suffix)) = SmtType.Seq T :=
         list_concat_has_seq_type _ _ T haList hTailList haTy hTailTy
+          hJoinedNe
       have hJoinedList :
           __eo_is_list (Term.UOp UserOp.str_concat)
               (prefixListJoined
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp.str_concat) head) rest)
                 pat suffix) = Term.Boolean true :=
-        list_concat_is_list _ _ haList hTailList
+        list_concat_is_list _ _ haList hTailList hJoinedNe
       have hSourceTy := singleton_elim_has_seq_type _ T
         hJoinedList hJoinedTy
       have hSourceEval := singleton_elim_eval M hM _ T joinedOut
@@ -1374,7 +1434,7 @@ theorem prefix_list_source_type_eval
       simp [tailOut, Smtm.native_unpack_pack_seq,
         hSuffixUnpack, List.append_assoc]
     · have hSourceEq := prefix_list_source_eq_pattern_of_both_not_cons
-        a pat suffix haList hSuffixList haCons hSuffixCons
+        a pat suffix haList hSuffixList haCons hSuffixCons hJoinedNe
       refine ⟨spat, ?_, ?_, ?_⟩
       · rwa [hSourceEq]
       · rwa [hSourceEq]

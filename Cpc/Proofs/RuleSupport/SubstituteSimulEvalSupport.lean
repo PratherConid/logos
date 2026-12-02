@@ -2180,72 +2180,8 @@ theorem substFalse_eval_lambda_nonbinder
             xs ss bvs)) =
       __smtx_model_eval N
         (__eo_to_smt
-          (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) x1) a)) := by
-  have hTyF : term_has_non_none_type
-      (SmtTerm.bind SmtBindings.nil
-        (__eo_to_smt_lambda_curry x1 (__eo_to_smt a))) := hFTrans
-  have hBody := bind_body_non_none_of_non_none hTyF
-  have hx1 : x1 = Term.__eo_List_nil := TranslationProofs.curry_typed_nil hBody
-  subst hx1
-  have hATrans : eoHasSmtTranslation a := hBody
-  let aSub := __substitute_simul_rec (Term.Boolean isRename) a xs ss bvs
-  have hNilSub :
-      __substitute_simul_rec (Term.Boolean isRename) Term.__eo_List_nil xs ss bvs =
-        Term.__eo_List_nil := by
-    rw [SubstituteSupport.substitute_simul_rec_atom _ _ _ _ _ hisr hxs hss hbvs
-      (by intro f a h; cases h) (by intro s S h; cases h) (by intro h; cases h)]
-    rfl
-  have hSubstHead :
-      __substitute_simul_rec (Term.Boolean isRename)
-          (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) xs ss bvs =
-        Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil := by
-    rw [SubstituteSupport.substitute_simul_rec_apply (Term.Boolean isRename)
-        (Term.UOp UserOp.lambda) Term.__eo_List_nil xs ss bvs hisr hxs hss hbvs
-        (by intro q v vs hEq; cases hEq), hHeadSub, hNilSub]
-    rfl
-  have hSubstEq :
-      __substitute_simul_rec (Term.Boolean isRename)
-          (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) a)
-          xs ss bvs =
-        __eo_mk_apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) aSub := by
-    rw [SubstituteSupport.substitute_simul_rec_apply (Term.Boolean isRename)
-        (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) a xs ss bvs
-        hisr hxs hss hbvs hNotBinderOuter, hSubstHead]
-  have hOuterNeStuck :
-      __eo_mk_apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) aSub ≠
-        Term.Stuck := by
-    rw [← hSubstEq]
-    exact RuleProofs.term_ne_stuck_of_has_smt_translation _ hSubstTrans
-  have hResultEq :
-      __substitute_simul_rec (Term.Boolean isRename)
-          (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) a)
-          xs ss bvs =
-        Term.Apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) aSub := by
-    rw [hSubstEq, instantiate_eo_mk_apply_eq_apply_of_ne_stuck _ _ hOuterNeStuck]
-  have hSubTy : term_has_non_none_type
-      (SmtTerm.bind SmtBindings.nil
-        (__eo_to_smt_lambda_curry Term.__eo_List_nil (__eo_to_smt aSub))) := by
-    have h := hSubstTrans
-    rw [hResultEq] at h
-    exact h
-  have hASubTrans : eoHasSmtTranslation aSub := bind_body_non_none_of_non_none hSubTy
-  have hOuterNonbinder :
-      ¬ IsBinderHead (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) := by
-    rintro ⟨q, v, vs, hEq⟩
-    exact hNotBinderOuter q v vs hEq
-  have hASubterm : IsNonbinderSubterm a
-      (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) Term.__eo_List_nil) a) := by
-    simp [IsNonbinderSubterm, hOuterNonbinder]
-  have hAEval : __smtx_model_eval M (__eo_to_smt aSub) =
-      __smtx_model_eval N (__eo_to_smt a) :=
-    hRecArg hASubterm (by simp <;> omega) hATrans hASubTrans
-  rw [hResultEq]
-  change __smtx_model_eval M
-      (SmtTerm.bind SmtBindings.nil (__eo_to_smt aSub)) =
-    __smtx_model_eval N (SmtTerm.bind SmtBindings.nil (__eo_to_smt a))
-  rw [smtx_model_eval_bind_eq, smtx_model_eval_bind_eq, model_push_bindings_nil,
-    model_push_bindings_nil]
-  exact hAEval
+          (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) x1) a)) :=
+  absurd (TranslationProofs.LamSpine.lam x1 a).smtx_typeof_none hFTrans
 
 theorem substFalse_eval_unary_uop1
     (op : UserOp1) (idx a xs ss bvs : Term) {M N : SmtModel}
@@ -4212,7 +4148,7 @@ theorem eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
     (hLambda : op ≠ UserOp.lambda) :
     __eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) x) y) =
       SmtTerm.Apply (__eo_to_smt (Term.Apply (Term.UOp op) x)) (__eo_to_smt y) := by
-  cases op <;> try closed_generic_rfl
+  cases op <;> try rfl
   all_goals
     exfalso
     first
@@ -4527,13 +4463,12 @@ theorem eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
     (hStrReplaceReAll : op ≠ UserOp.str_replace_re_all)
     (hStrIndexofRe : op ≠ UserOp.str_indexof_re)
     (hStringsOccurIndex : op ≠ UserOp._at_strings_occur_index)
-    (hStringsOccurIndexRe : op ≠ UserOp._at_strings_occur_index_re)
-    (hLambda : op ≠ UserOp.lambda) :
+    (hStringsOccurIndexRe : op ≠ UserOp._at_strings_occur_index_re) :
     __eo_to_smt (Term.Apply (Term.Apply (Term.Apply (Term.UOp op) x) y) z) =
       SmtTerm.Apply
         (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) x) y))
         (__eo_to_smt z) := by
-  cases op <;> try (first | rfl | (refine TranslationProofs.eo_to_smt_apply_eq_of_not_spine rfl (TranslationProofs.not_isLamSpine_of_head ?_); simp [TranslationProofs.eoSpineHead]; done))
+  cases op <;> try rfl
   case ite => exact False.elim (hIte rfl)
   case store => exact False.elim (hStore rfl)
   case bvite => exact False.elim (hBvite rfl)
@@ -4549,7 +4484,6 @@ theorem eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
     exact False.elim (hStringsOccurIndex rfl)
   case _at_strings_occur_index_re =>
     exact False.elim (hStringsOccurIndexRe rfl)
-  case lambda => exact False.elim (hLambda rfl)
 
 theorem substFalse_eval_ternary_uop_generic_apply
     (op : UserOp) (x1 x2 a xs ss bvs : Term) {M N : SmtModel}
@@ -5279,7 +5213,7 @@ theorem eo_to_smt_apply_apply_uop1_generic_of_not_update_tuple_update
     __eo_to_smt (Term.Apply (Term.Apply (Term.UOp1 op idx) x) y) =
       SmtTerm.Apply (__eo_to_smt (Term.Apply (Term.UOp1 op idx) x))
         (__eo_to_smt y) := by
-  cases op <;> try closed_generic_rfl
+  cases op <;> try rfl
   · exact False.elim (hUpdate rfl)
   · exact False.elim (hTupleUpdate rfl)
 
@@ -5492,7 +5426,7 @@ theorem eo_to_smt_apply_apply_atom_head_generic
     (hNotApply : ∀ f a, g ≠ Term.Apply f a) :
     __eo_to_smt (Term.Apply (Term.Apply g x) y) =
       SmtTerm.Apply (__eo_to_smt (Term.Apply g x)) (__eo_to_smt y) := by
-  cases g <;> try closed_generic_rfl
+  cases g <;> try rfl
   · exact False.elim (hNotUOp _ rfl)
   · exact False.elim (hNotUOp1 _ _ rfl)
   · exact False.elim (hNotApply _ _ rfl)
@@ -5503,14 +5437,8 @@ to one either. -/
 theorem not_pending_apply_of_not_pending (h x : Term)
     (hnp : ¬ TranslationProofs.SmtPendingLam (__eo_to_smt h))
     (hnl : ∀ us, h ≠ Term.Apply (Term.UOp UserOp.lambda) us) :
-    ¬ TranslationProofs.SmtPendingLam (__eo_to_smt (Term.Apply h x)) := by
-  intro hp
-  obtain ⟨us, body, r, hs⟩ := TranslationProofs.eo_to_smt_pending_spine _ hp
-  cases hs with
-  | lam => exact hnl _ rfl
-  | app a hg =>
-      rw [hg.eo_to_smt_app, TranslationProofs.eo_to_smt_apply_of_not_pending _ hnp] at hp
-      exact TranslationProofs.not_smtPendingLam_apply _ _ hp
+    ¬ TranslationProofs.SmtPendingLam (__eo_to_smt (Term.Apply h x)) :=
+  TranslationProofs.eo_to_smt_not_pending _
 
 theorem not_pending_of_has_smt_translation {t : Term} (h : eoHasSmtTranslation t) :
     ¬ TranslationProofs.SmtPendingLam (__eo_to_smt t) :=
@@ -5667,25 +5595,25 @@ theorem eo_to_smt_apply_apply_generic_of_head_has_smt_translation
     __eo_to_smt (Term.Apply (Term.Apply g x) y) =
       SmtTerm.Apply (__eo_to_smt (Term.Apply g x)) (__eo_to_smt y) := by
   unfold eoHasSmtTranslation at hG
-  cases g <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+  cases g <;> try rfl
   case UOp op =>
-    cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+    cases op <;> try rfl
     all_goals
       exfalso
       apply hG
       change __smtx_typeof SmtTerm.None = SmtType.None
       exact TranslationProofs.smtx_typeof_none
   case UOp1 op idx =>
-    cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+    cases op <;> try rfl
     all_goals
       exfalso
       apply hG
       change __smtx_typeof SmtTerm.None = SmtType.None
       exact TranslationProofs.smtx_typeof_none
   case Apply f a =>
-    cases f <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+    cases f <;> try rfl
     case UOp op =>
-      cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+      cases op <;> try rfl
       all_goals
         exfalso
         apply hG
@@ -5693,9 +5621,9 @@ theorem eo_to_smt_apply_apply_generic_of_head_has_smt_translation
           SmtType.None
         simp [__smtx_typeof, __smtx_typeof_apply]
     case Apply h b =>
-      cases h <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+      cases h <;> try rfl
       case UOp op =>
-        cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)))
+        cases op <;> try rfl
         all_goals
           exfalso
           apply hG
@@ -5711,18 +5639,18 @@ theorem eo_to_smt_apply_apply_apply_generic_of_head_has_smt_translation
         (__eo_to_smt (Term.Apply (Term.Apply g x) y))
         (__eo_to_smt z) := by
   unfold eoHasSmtTranslation at hG
-  cases g <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)) (fun us he => by injection he with he; exact ne_lambda_of_has_smt_translation hG he)))
+  cases g <;> try rfl
   case UOp op =>
-    cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)) (fun us he => by injection he with he; exact ne_lambda_of_has_smt_translation hG he)))
+    cases op <;> try rfl
     all_goals
       exfalso
       apply hG
       change __smtx_typeof SmtTerm.None = SmtType.None
       exact TranslationProofs.smtx_typeof_none
   case Apply f a =>
-    cases f <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)) (fun us he => by injection he with he; exact ne_lambda_of_has_smt_translation hG he)))
+    cases f <;> try rfl
     case UOp op =>
-      cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl (not_pending_apply_of_not_pending _ _ (not_pending_apply_of_not_pending _ _ (not_pending_of_has_smt_translation hG) (ne_lambda_apply_of_has_smt_translation hG)) (fun us he => by injection he with he; exact ne_lambda_of_has_smt_translation hG he)))
+      cases op <;> try rfl
       all_goals
         exfalso
         apply hG
@@ -5737,10 +5665,10 @@ theorem eo_to_smt_apply_apply_apply_non_uop_head_generic
       SmtTerm.Apply
         (__eo_to_smt (Term.Apply (Term.Apply g x) y))
         (__eo_to_smt z) := by
-  cases g <;> try (first | rfl | (refine TranslationProofs.eo_to_smt_apply_eq_of_not_spine rfl (TranslationProofs.not_isLamSpine_of_head ?_); first | (simp [TranslationProofs.eoSpineHead]; done) | simpa [TranslationProofs.eoSpineHead] using hNoLam))
+  cases g <;> try rfl
   case UOp op => exact False.elim (hNotUOp op rfl)
   case Apply f a =>
-    cases f <;> try (first | rfl | (refine TranslationProofs.eo_to_smt_apply_eq_of_not_spine rfl (TranslationProofs.not_isLamSpine_of_head ?_); first | (simp [TranslationProofs.eoSpineHead]; done) | simpa [TranslationProofs.eoSpineHead] using hNoLam))
+    cases f <;> try rfl
     case UOp op => exact False.elim (hNotApplyUOp op a rfl)
 
 theorem eo_to_smt_apply_apply_apply_apply_head_generic
@@ -5755,9 +5683,9 @@ theorem eo_to_smt_apply_apply_apply_apply_head_generic
       SmtTerm.Apply
         (__eo_to_smt (Term.Apply (Term.Apply (Term.Apply g x) y) z))
         (__eo_to_smt w) := by
-  cases g <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl hNoPend)
+  cases g <;> try rfl
   case UOp op =>
-    cases op <;> try (first | rfl | exact TranslationProofs.eo_to_smt_apply_eq_of_not_pending rfl hNoPend)
+    cases op <;> try rfl
     all_goals
       exfalso
       first
@@ -10822,15 +10750,13 @@ theorem substitute_simul_eval_nonbinder
                                                                                                                               h_str_update h_str_replace h_str_replace_all
                                                                                                                               h_str_replace_re h_str_replace_re_all h_str_indexof_re
                                                                                                                               h_strings_occur_index
-                                                                                                                              h_strings_occur_index_re
-                (fun h => hNoSpine (by subst h; exact ⟨_, _, _, TranslationProofs.LamSpine.app _ (TranslationProofs.LamSpine.lam _ _)⟩)))
+                                                                                                                              h_strings_occur_index_re)
                                                                                                                             (eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
                                                                                                                               h_ite h_store h_bvite h_str_substr h_str_indexof
                                                                                                                               h_str_update h_str_replace h_str_replace_all
                                                                                                                               h_str_replace_re h_str_replace_re_all h_str_indexof_re
                                                                                                                               h_strings_occur_index
-                                                                                                                              h_strings_occur_index_re
-                (fun h => hNoSpine (by subst h; exact ⟨_, _, _, TranslationProofs.LamSpine.app _ (TranslationProofs.LamSpine.lam _ _)⟩)))
+                                                                                                                              h_strings_occur_index_re)
                                                                                                                             hFTrans hSubstTrans
                                                                                                                             (substitute_simul_rec_uop_eq_self op xs ss bvs
                                                                                                                               hXsEnv hBvsEnv hSsTrans)
@@ -11342,18 +11268,8 @@ theorem substFalse_eval_spine_full
     hVals, LamSpineSupport.push_bindings_lamBindings_eoVarList N vs r hlen]
   exact hBody hWfM hWfN (hRelPushed _ (by simp [hlen]))
 
-theorem generic_apply_eval_mkSpine {us body : Term} (a : Term) (r : List Term) :
-    generic_apply_eval
-      (__eo_to_smt (LamSpineSupport.mkSpine (LamSpineSupport.lamT us body) r))
-      (__eo_to_smt a) := by
-  rcases (LamSpineSupport.lamSpine_mkSpine us body r).eo_to_smt_bind_or_apply with
-    ⟨bs, b, hg⟩ | ⟨g, x, hg⟩ <;> rw [hg] <;>
-    exact generic_apply_eval_of_non_datatype_head
-      (by intro s d i j h; cases h) (by intro s d i h; cases h)
-
 /-- A spine against its substitution, applied to at least as many arguments as
-the lambda binds: beyond the `let`, each application is the SMT application of
-the shorter spine. -/
+the lambda binds (vacuously: no spine has a type). -/
 theorem substFalse_eval_spine_apps
     {M N : SmtModel} (hGlobals : model_agrees_on_globals M N)
     (us us' body body' : Term) (m : Nat) (hv : TranslationProofs.lamVars us m = true)
@@ -11381,42 +11297,7 @@ theorem substFalse_eval_spine_apps
           (__eo_to_smt (LamSpineSupport.mkSpine (LamSpineSupport.lamT us' body') (r.map σ))) =
         __smtx_model_eval N
           (__eo_to_smt (LamSpineSupport.mkSpine (LamSpineSupport.lamT us body) r))
-  | r, hm, hArgs, hTy, hTy' => by
-      by_cases hmr : m = r.length
-      · subst hmr
-        have hv'' : TranslationProofs.lamVars us' (r.map σ).length = true := by simpa using hv'
-        rw [(LamSpineSupport.lamSpine_mkSpine us body r).eo_to_smt_full hv] at hTy ⊢
-        rw [(LamSpineSupport.lamSpine_mkSpine us' body' (r.map σ)).eo_to_smt_full hv''] at hTy' ⊢
-        exact hFull r rfl hArgs hTy hTy'
-      · cases r with
-        | nil => simp at hm hmr; omega
-        | cons a r =>
-            simp only [List.length_cons] at hm hmr
-            have hlt : m < r.length + 1 := by omega
-            have hlt' : m < (r.map σ).length + 1 := by simpa using hlt
-            change __smtx_model_eval M (__eo_to_smt
-                (LamSpineSupport.mkSpine (LamSpineSupport.lamT us' body') (σ a :: r.map σ))) = _
-            change __smtx_typeof (__eo_to_smt
-                (LamSpineSupport.mkSpine (LamSpineSupport.lamT us' body') (σ a :: r.map σ))) ≠ _
-              at hTy'
-            rw [LamSpineSupport.eo_to_smt_mkSpine_apply_of_lamVars_lt hv a r hlt] at hTy ⊢
-            rw [LamSpineSupport.eo_to_smt_mkSpine_apply_of_lamVars_lt hv' (σ a) (r.map σ) hlt'] at hTy' ⊢
-            rw [LamSpineSupport.smtx_typeof_mkSpine_apply] at hTy hTy'
-            obtain ⟨A, B, hF, hX, hA, _⟩ := typeof_apply_non_none_cases hTy
-            obtain ⟨A', B', hF', hX', hA', _⟩ := typeof_apply_non_none_cases hTy'
-            have hFNN : __smtx_typeof (__eo_to_smt
-                (LamSpineSupport.mkSpine (LamSpineSupport.lamT us body) r)) ≠ SmtType.None := by
-              rcases hF with hF | hF <;> rw [hF] <;> simp
-            have hF'NN : __smtx_typeof (__eo_to_smt
-                (LamSpineSupport.mkSpine (LamSpineSupport.lamT us' body') (r.map σ))) ≠
-                  SmtType.None := by
-              rcases hF' with hF' | hF' <;> rw [hF'] <;> simp
-            have ih := substFalse_eval_spine_apps hGlobals us us' body body' m hv hv' σ hFull r
-              (by omega) (fun x hx => hArgs x (List.mem_cons_of_mem _ hx)) hFNN hF'NN
-            exact smtx_model_eval_apply_cross_eq_of_eval_eq hGlobals
-              (generic_apply_eval_mkSpine (σ a) (r.map σ)) (generic_apply_eval_mkSpine a r)
-              ih (hArgs a List.mem_cons_self)
-termination_by r => r.length
+  | r, _, _, hTy, _ => absurd (LamSpineSupport.lamSpine_mkSpine us body r).smtx_typeof_none hTy
 
 /-- The lambda-spine case of the substitution evaluation induction. -/
 theorem substFalse_eval_spine

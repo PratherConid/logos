@@ -58,7 +58,7 @@ private theorem bvxor_args_of_bitvec_type (y x : Term) (w : native_Nat) :
           __smtx_typeof_bv_op_2
             (__smtx_typeof (__eo_to_smt y))
             (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_45]) hNN with
+        rw [__smtx_typeof.eq_44]) hNN with
     ⟨w', hyTy, hxTy⟩
   have hWidth : w' = w := by
     have hResult : SmtType.BitVec w' = SmtType.BitVec w := by
@@ -67,7 +67,7 @@ private theorem bvxor_args_of_bitvec_type (y x : Term) (w : native_Nat) :
             __smtx_typeof_bv_op_2
               (__smtx_typeof (__eo_to_smt y))
               (__smtx_typeof (__eo_to_smt x)) by
-          rw [__smtx_typeof.eq_45]] at hTy'
+          rw [__smtx_typeof.eq_44]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hyTy, hxTy, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -306,6 +306,7 @@ private theorem is_list_nil_boolean_of_ne_stuck (t : Term) :
   intro hNe
   cases t <;>
     simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z,
+      __eo_and, __eo_is_bin, __eo_is_bin_internal,
       __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
 
 private theorem nil_payload_eq_zero
@@ -317,20 +318,9 @@ private theorem nil_payload_eq_zero
   intro hNilTrue hNilEval
   cases nil <;>
     simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_to_z,
+      __eo_and, __eo_is_bin, __eo_is_bin_internal,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
-  case Numeral z =>
-    rw [show __eo_to_smt (Term.Numeral z) = SmtTerm.Numeral z by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case Rational q =>
-    rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
   case Binary wb nb =>
     have hEvalEq :
         SmtValue.Binary wb nb =
@@ -458,7 +448,7 @@ theorem listConcatRecSmtType
           (SmtTerm.bvxor (__eo_to_smt x)
             (__eo_to_smt (__eo_list_concat_rec xs z))) =
         SmtType.BitVec w
-      rw [__smtx_typeof.eq_45]
+      rw [__smtx_typeof.eq_44]
       simp [__smtx_typeof_bv_op_2, hArgs.1, hTailTy,
         native_nateq, native_ite]
   | case4 nil z hNil hZNe hNot =>
@@ -703,7 +693,7 @@ theorem binarySmtType
   intro hX hY
   change __smtx_typeof
       (SmtTerm.bvxor (__eo_to_smt x) (__eo_to_smt y)) = _
-  rw [__smtx_typeof.eq_45]
+  rw [__smtx_typeof.eq_44]
   simp [__smtx_typeof_bv_op_2, hX, hY, native_nateq, native_ite]
 
 theorem evalAssoc

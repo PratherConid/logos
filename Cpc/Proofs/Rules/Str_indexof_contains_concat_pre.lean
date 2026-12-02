@@ -109,7 +109,8 @@ private theorem right_source_eq_pattern_of_not_cons
     (hNotCons :
       ¬ ∃ head tail,
         t1 = Term.Apply (Term.Apply op head) tail)
-    (hNilNe : nilFor t1 ≠ Term.Stuck) :
+    (hNilNe : nilFor t1 ≠ Term.Stuck)
+    (hJoinedNe : rightJoined t1 t2 ≠ Term.Stuck) :
     rightSource t1 t2 = t2 := by
   have hT1Nil : __eo_is_list_nil op t1 = Term.Boolean true :=
     StringRewriteSupport.list_nil_of_list_not_cons t1 hT1List hNotCons
@@ -135,14 +136,14 @@ private theorem right_source_eq_pattern_of_not_cons
   have hJoinedList : __eo_is_list op (rightJoined t1 t2) =
       Term.Boolean true :=
     StringRewriteSupport.list_concat_is_list t1 (rightTail t1 t2)
-      hT1List hRightTailList
+      hT1List hRightTailList hJoinedNe
   have hRecT1 : __eo_list_concat_rec t1 (rightTail t1 t2) =
       rightTail t1 t2 :=
     eo_list_concat_rec_str_concat_nil_eq_of_nil_true t1
       (rightTail t1 t2) hT1Nil
   unfold rightSource rightJoined
   rw [StringRewriteSupport.list_concat_reduce t1 (rightTail t1 t2)
-    hT1List hRightTailList, hRecT1]
+    hT1List hRightTailList hJoinedNe, hRecT1]
   simp [__eo_list_singleton_elim, hRightTailList,
     __eo_list_singleton_elim_2, hNilNil, __eo_ite, native_ite,
     native_teq, __eo_requires, native_not, SmtEval.native_not]
@@ -161,10 +162,15 @@ private theorem type_and_facts
     (hT2EoTy : __eo_typeof t2 = Term.Apply Term.Seq U)
     (hS1EoTy : __eo_typeof s1 = Term.Apply Term.Seq U)
     (hT3EoTy : __eo_typeof t3 = Term.Apply Term.Seq U)
-    (hNilNe : nilFor t1 ≠ Term.Stuck) :
+    (hNilNe : nilFor t1 ≠ Term.Stuck)
+    (hRightJoinedNe : rightJoined t1 t2 ≠ Term.Stuck) :
     RuleProofs.eo_has_bool_type (concl t1 t2 t3 s1) ∧
       eo_interprets M (concl t1 t2 t3 s1) true := by
   let T := __eo_to_smt_type U
+  have hLeftNe : leftSource t1 t2 t3 s1 ≠ Term.Stuck := by
+    intro h
+    rw [h, show __eo_typeof Term.Stuck = Term.Stuck by rfl] at hSourceEoTy
+    cases hSourceEoTy
   have hT2Ty : __smtx_typeof (__eo_to_smt t2) = SmtType.Seq T := by
     simpa [T] using
       StrEqReplSupport.smtx_typeof_of_eo_seq t2 U hT2Trans hT2EoTy
@@ -190,7 +196,7 @@ private theorem type_and_facts
   have hReduce : leftSource t1 t2 t3 s1 =
       __eo_list_concat_rec t1 (leftTail t2 s1 t3) :=
     StringRewriteSupport.list_concat_reduce t1 (leftTail t2 s1 t3)
-      hT1List hTailList
+      hT1List hTailList hLeftNe
   have hRecEoTy :
       __eo_typeof (__eo_list_concat_rec t1 (leftTail t2 s1 t3)) =
         Term.Apply Term.Seq U := by
@@ -233,7 +239,7 @@ private theorem type_and_facts
     (native_unpack_seq st2 ++ native_unpack_seq innerOut)
   rcases StringRewriteSupport.list_concat_eval_prefix_of_translation
       M hM t1 (leftTail t2 s1 t3) tailOut hT1List hTailList
-      hT1Trans hTailEval with
+      hT1Trans hTailEval hLeftNe with
     ⟨sleft, hLeftEval, hLeftUnpack⟩
   have hTailUnpack : native_unpack_seq tailOut =
       native_unpack_seq st2 ++
@@ -333,19 +339,19 @@ private theorem type_and_facts
         (native_unpack_seq st2)
       rcases StringRewriteSupport.list_concat_eval_prefix_of_translation
           M hM (concat head rest) (rightTail (concat head rest) t2)
-          rtOut hT1List hRTList hT1Trans hRTEval with
+          rtOut hT1List hRTList hT1Trans hRTEval hRightJoinedNe with
         ⟨sjoined, hJoinedEval, hJoinedUnpack⟩
       have hJoinedTy : __smtx_typeof
           (__eo_to_smt (rightJoined (concat head rest) t2)) =
           SmtType.Seq T :=
         StringRewriteSupport.list_concat_has_seq_type
           (concat head rest) (rightTail (concat head rest) t2) T
-          hT1List hRTList hT1Ty hRTTy
+          hT1List hRTList hT1Ty hRTTy hRightJoinedNe
       have hJoinedList : __eo_is_list op
           (rightJoined (concat head rest) t2) = Term.Boolean true :=
         StringRewriteSupport.list_concat_is_list
           (concat head rest) (rightTail (concat head rest) t2)
-          hT1List hRTList
+          hT1List hRTList hRightJoinedNe
       have hRightTy := StringRewriteSupport.singleton_elim_has_seq_type
         (rightJoined (concat head rest) t2) T hJoinedList hJoinedTy
       have hRightEval := StringRewriteSupport.singleton_elim_eval
@@ -354,7 +360,7 @@ private theorem type_and_facts
       refine ⟨sjoined, hRightTy, hRightEval, ?_⟩
       simpa [rtOut, Smtm.native_unpack_pack_seq] using hJoinedUnpack
     · have hRightEq := right_source_eq_pattern_of_not_cons
-        t1 t2 hT1List hCons hNilNe
+        t1 t2 hT1List hCons hNilNe hRightJoinedNe
       refine ⟨st2, ?_, ?_, ?_⟩
       · rwa [hRightEq]
       · rwa [hRightEq]
@@ -613,7 +619,7 @@ by
                       Term.Apply Term.Seq U := by
                   rw [← StringRewriteSupport.list_concat_reduce a1
                     (StrIndexofContainsConcatPreProof.leftTail a2 a4 a3)
-                    hLeftLists.1 hLeftLists.2]
+                    hLeftLists.1 hLeftLists.2 hLeftSourceNe]
                   exact hSourceEoTy
                 exact
                   StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq
@@ -632,6 +638,13 @@ by
                   a1 a2 a3 a4 U hLeftLists.1 hA3List
                   hA1Trans hA2Trans hA3Trans hA4Trans
                   hSourceEoTy hA2EoTy hInnerArgs.1 hInnerArgs.2 hNilNe
+                  (by
+                    have h := hRightJoinedGeneratedNe
+                    simp only [
+                      StrIndexofContainsConcatPreProof.rightJoinedGenerated]
+                      at h
+                    rw [hRightTailEq] at h
+                    exact h)
               refine ⟨?_, ?_⟩
               · intro _hTrue
                 rw [hProgApply]

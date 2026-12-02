@@ -377,10 +377,11 @@ theorem eo_is_list_nil_str_concat_of_list_true_not_concat
         __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
         native_ite, SmtEval.native_not, native_teq, __eo_eq] using hList
   | UOp1 op A =>
-      cases op <;>
-        simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-          __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-          native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList ⊢
+      -- a list that is not a cons is its own nil
+      have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true _ _ hList
+      rw [eo_get_nil_rec_eq_requires_of_not_cons _ _ (by simp) (by simp)
+        (by intro _ _ _ h; cases h)] at hNe
+      exact eo_requires_eq_of_ne_stuck _ _ _ hNe
   | _ =>
       simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
         __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,

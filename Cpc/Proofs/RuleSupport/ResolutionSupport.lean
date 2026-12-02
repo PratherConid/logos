@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.CnfSupport
 import all Cpc.Proofs.RuleSupport.CnfSupport
@@ -102,6 +103,39 @@ private theorem orClause_is_list_true {c : Term} :
     OrClause c -> __eo_is_list Term.or c = Term.Boolean true := by
   intro hClause
   exact is_list_true_of_get_nil_rec_ne_stuck (orClause_get_nil_rec_ne_stuck hClause)
+
+private theorem orClause_get_nil_eq {c : Term} :
+    OrClause c -> __eo_get_nil_rec Term.or c = Term.Boolean false := by
+  intro hClause
+  induction hClause with
+  | false =>
+      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+        native_teq, native_not, SmtEval.native_not]
+  | cons x xs hXs ih =>
+      simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
+        SmtEval.native_not] using ih
+
+/-- Two `or`-clauses end in the same nil. -/
+private theorem orClause_nil_eq {c d : Term} (hC : OrClause c) (hD : OrClause d) :
+    __eo_eq (__eo_get_nil_rec Term.or c) (__eo_get_nil_rec Term.or d) = Term.Boolean true := by
+  rw [orClause_get_nil_eq hC, orClause_get_nil_eq hD]
+  simp [__eo_eq, native_teq]
+
+/-- Two clauses both end in `false`, so their concatenation is the recursive
+one. -/
+private theorem concat_eq_rec_of_orClause {c1 c2 : Term}
+    (hC1 : OrClause c1) (hC2 : OrClause c2) :
+    __eo_list_concat Term.or c1 c2 = __eo_list_concat_rec c1 c2 := by
+  try simp only [eo_list_concat_eq_guarded]
+  change __eo_requires (__eo_is_list Term.or c1) (Term.Boolean true)
+      (__eo_requires (__eo_is_list Term.or c2) (Term.Boolean true)
+        (__eo_requires
+          (__eo_eq (__eo_get_nil_rec Term.or c1) (__eo_get_nil_rec Term.or c2))
+          (Term.Boolean true) (__eo_list_concat_rec c1 c2))) = _
+  rw [orClause_is_list_true hC1, orClause_is_list_true hC2,
+    orClause_get_nil_eq hC1, orClause_get_nil_eq hC2]
+  simp [__eo_eq, __eo_requires, native_ite, native_teq, native_not,
+    SmtEval.native_not]
 
 private theorem orClause_ne_stuck {c : Term} :
     OrClause c -> c ≠ Term.Stuck := by
@@ -533,12 +567,7 @@ private theorem concat_preserves_orClause {c1 c2 : Term} :
     OrClause c2 ->
     OrClause (__eo_list_concat Term.or c1 c2) := by
   intro hC1 hC2
-  change OrClause
-    (__eo_requires (__eo_is_list Term.or c1) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [orClause_is_list_true hC1, orClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  rw [concat_eq_rec_of_orClause hC1 hC2]
   exact concat_rec_preserves_orClause hC1 hC2
 
 private theorem concat_rec_preserves_bool_type {c1 c2 : Term} :
@@ -586,12 +615,7 @@ private theorem concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat Term.or c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
-  change RuleProofs.eo_has_bool_type
-    (__eo_requires (__eo_is_list Term.or c1) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2)))
-  rw [orClause_is_list_true hC1, orClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  rw [concat_eq_rec_of_orClause hC1 hC2]
   exact concat_rec_preserves_bool_type hC1 hC1Bool hC2Bool
 
 private theorem concat_rec_true_of_left_true
@@ -699,12 +723,7 @@ private theorem concat_true_of_left_true
     eo_interprets M c1 true ->
     eo_interprets M (__eo_list_concat Term.or c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC1True
-  change eo_interprets M
-    (__eo_requires (__eo_is_list Term.or c1) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2))) true
-  rw [orClause_is_list_true hC1, orClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  rw [concat_eq_rec_of_orClause hC1 hC2]
   exact concat_rec_true_of_left_true M hM hC1 hC1Bool hC2Bool hC1True
 
 private theorem concat_true_of_right_true
@@ -716,12 +735,7 @@ private theorem concat_true_of_right_true
     eo_interprets M c2 true ->
     eo_interprets M (__eo_list_concat Term.or c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC2True
-  change eo_interprets M
-    (__eo_requires (__eo_is_list Term.or c1) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or c2) (Term.Boolean true)
-        (__eo_list_concat_rec c1 c2))) true
-  rw [orClause_is_list_true hC1, orClause_is_list_true hC2]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+  rw [concat_eq_rec_of_orClause hC1 hC2]
   exact concat_rec_true_of_right_true M hM hC1 hC1Bool hC2Bool hC2True
 
 private inductive SafeOrClause : Term -> Prop where
@@ -991,10 +1005,7 @@ private theorem diff_preserves_bool_type {c d : Term} :
     SafeOrClause d ->
     RuleProofs.eo_has_bool_type (__eo_list_diff Term.or c d) := by
   intro hC hCBool hD
-  change RuleProofs.eo_has_bool_type
-    (__eo_requires (__eo_is_list Term.or c) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or d) (Term.Boolean true)
-        (__eo_list_diff_rec c d)))
+  rw [eo_list_diff_eq_of_nil_eq (orClause_nil_eq hC (orClause_of_safe hD))]
   rw [orClause_is_list_true hC, orClause_is_list_true (orClause_of_safe hD)]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   exact diff_rec_preserves_bool_type hC hCBool hD
@@ -1007,10 +1018,8 @@ private theorem diff_true_of_good
     GoodOrClause M d ->
     eo_interprets M (__eo_list_diff Term.or c d) true := by
   intro hC hCBool hCTrue hD
-  change eo_interprets M
-    (__eo_requires (__eo_is_list Term.or c) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.or d) (Term.Boolean true)
-        (__eo_list_diff_rec c d))) true
+  rw [eo_list_diff_eq_of_nil_eq
+    (orClause_nil_eq hC (orClause_of_safe (safe_orClause_of_good hD)))]
   rw [orClause_is_list_true hC, orClause_is_list_true (orClause_of_safe (safe_orClause_of_good hD))]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   exact diff_rec_true_of_good M hM hC hCBool hCTrue hD
@@ -1019,15 +1028,9 @@ private theorem list_diff_nonstuck_input_orClause {a b : Term} :
     __eo_list_diff Term.or a b ≠ Term.Stuck ->
     OrClause a := by
   intro hDiff
-  have hList : __eo_is_list Term.or a = Term.Boolean true := by
-    cases hIs : __eo_is_list Term.or a with
-    | Boolean t =>
-        simp [__eo_list_diff, __eo_requires, hIs, native_ite, native_teq, native_not,
-          SmtEval.native_not] at hDiff ⊢
-        exact hDiff.1
-    | _ =>
-        simp [__eo_list_diff, __eo_requires, hIs, native_ite, native_teq
-          ] at hDiff
+  have hList : __eo_is_list Term.or a = Term.Boolean true :=
+    eo_is_list_true_of_get_nil_ne_stuck
+      (eo_eq_true_iff (eo_list_diff_nil_eq_of_ne_stuck hDiff)).2
   exact orClause_of_is_list_true hList
 
 private theorem concat_false_implies_right_false
@@ -1078,11 +1081,11 @@ private theorem list_concat_nonstuck_left_orClause {a b : Term} :
   have hList : __eo_is_list Term.or a = Term.Boolean true := by
     cases hIs : __eo_is_list Term.or a with
     | Boolean t =>
-        simp [__eo_list_concat, __eo_requires, hIs, native_ite, native_teq, native_not,
+        simp [eo_list_concat_eq_guarded, __eo_requires, hIs, native_ite, native_teq, native_not,
           SmtEval.native_not] at hConcat ⊢
         exact hConcat.1
     | _ =>
-        simp [__eo_list_concat, __eo_requires, hIs, native_ite, native_teq
+        simp [eo_list_concat_eq_guarded, __eo_requires, hIs, native_ite, native_teq
           ] at hConcat
   exact orClause_of_is_list_true hList
 
@@ -1094,19 +1097,19 @@ private theorem list_concat_nonstuck_right_orClause {a b : Term} :
     cases hIsA : __eo_is_list Term.or a with
     | Boolean ta =>
         have hTa : ta = true := by
-          simp [__eo_list_concat, __eo_requires, hIsA, native_ite, native_teq, native_not,
+          simp [eo_list_concat_eq_guarded, __eo_requires, hIsA, native_ite, native_teq, native_not,
             SmtEval.native_not] at hConcat
           exact hConcat.1
         cases hIsB : __eo_is_list Term.or b with
         | Boolean tb =>
-            simp [__eo_list_concat, __eo_requires, hIsA, hIsB, native_ite, native_teq,
+            simp [eo_list_concat_eq_guarded, __eo_requires, hIsA, hIsB, native_ite, native_teq,
               native_not, SmtEval.native_not] at hConcat ⊢
             exact hConcat.2.1
         | _ =>
-            simp [__eo_list_concat, __eo_requires, hIsA, hIsB, native_ite, native_teq,
+            simp [eo_list_concat_eq_guarded, __eo_requires, hIsA, hIsB, native_ite, native_teq,
               native_not, SmtEval.native_not] at hConcat
     | _ =>
-        simp [__eo_list_concat, __eo_requires, hIsA, native_ite, native_teq
+        simp [eo_list_concat_eq_guarded, __eo_requires, hIsA, native_ite, native_teq
           ] at hConcat
   exact orClause_of_is_list_true hList
 
@@ -2705,7 +2708,7 @@ private theorem orClause_right_of_minclude_true {c d : Term} :
     intro hReqD
     cases hReqC :
         __eo_requires (__eo_is_list Term.or c) (Term.Boolean true) (__eo_get_elements_rec c) <;>
-      simp [__eo_list_minclude, __eo_list_minclude_rec, hReqD, hReqC] at hIncl
+      simp [eo_list_minclude_eq_of_eq_true hIncl, __eo_list_minclude_rec, hReqD, hReqC] at hIncl
   have hListD : __eo_is_list Term.or d = Term.Boolean true :=
     eq_true_of_requires_true_not_stuck hReqD
   exact orClause_of_is_list_true hListD
@@ -2720,7 +2723,7 @@ private theorem orClause_left_of_minclude_true {c d : Term} :
     intro hReqC
     cases hReqD :
         __eo_requires (__eo_is_list Term.or d) (Term.Boolean true) (__eo_get_elements_rec d) <;>
-      simp [__eo_list_minclude, __eo_list_minclude_rec, hReqC, hReqD] at hIncl
+      simp [eo_list_minclude_eq_of_eq_true hIncl, __eo_list_minclude_rec, hReqC, hReqD] at hIncl
   have hListC : __eo_is_list Term.or c = Term.Boolean true :=
     eq_true_of_requires_true_not_stuck hReqC
   exact orClause_of_is_list_true hListC
@@ -3229,7 +3232,7 @@ private theorem orClause_true_of_minclude_true
               (__eo_get_elements_rec c)
               (Term.Apply (Term.Apply Term.__eo_List_cons x) (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, orClause_is_list_true hC, orClause_is_list_true hDClause,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, orClause_is_list_true hC, orClause_is_list_true hDClause,
                 __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not,
                 get_elements_or_eq hX hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z]
@@ -3269,7 +3272,9 @@ private theorem orClause_true_of_minclude_true
         have hGetErase :
             __eo_get_elements_rec (__eo_list_erase Term.or c x) = z := by
           simpa [z] using get_elements_erase_eq hC hCBool hX
-        simpa [__eo_list_minclude, orClause_is_list_true hEraseClause, orClause_is_list_true hXs,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl
+            (orClause_is_list_true hEraseClause)), orClause_is_list_true hEraseClause,
+          orClause_is_list_true hXs,
           __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       rcases eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
@@ -3623,7 +3628,7 @@ private theorem prog_resolution_true_eq (L C1 C2 : Term) :
     have hComp1 : resolutionComponent Term.Stuck (__to_clause C1) = Term.Stuck := by
       unfold resolutionComponent
       simp [__eo_eq, __eo_ite, native_ite, native_teq]
-    simp [__eo_prog_resolution, hComp1, __eo_list_concat, __eo_requires, __eo_is_list,
+    simp [__eo_prog_resolution, hComp1, eo_list_concat_eq_guarded, __eo_requires, __eo_is_list,
       __from_clause, native_ite, native_teq
       ]
   · unfold __eo_prog_resolution
@@ -3639,7 +3644,7 @@ private theorem prog_resolution_false_eq (L C1 C2 : Term) :
     have hComp2 : resolutionComponent Term.Stuck (__to_clause C2) = Term.Stuck := by
       unfold resolutionComponent
       simp [__eo_eq, __eo_ite, native_ite, native_teq]
-    simp [__eo_prog_resolution, hComp2, __eo_list_concat, __eo_requires, __eo_is_list,
+    simp [__eo_prog_resolution, hComp2, eo_list_concat_eq_guarded, __eo_requires, __eo_is_list,
       __eo_is_ok, __from_clause, native_ite, native_teq, native_not,
       SmtEval.native_not]
   · unfold __eo_prog_resolution
@@ -3666,7 +3671,7 @@ private theorem prog_resolution_pol_not_bool_stuck
       have hLit2 : __eo_ite pol (Term.Apply Term.not L) L = Term.Stuck :=
         ite_eq_stuck_of_ne_true_false pol (Term.Apply Term.not L) L hTrue hFalse
       rw [hLit1, hLit2]
-      simp [__eo_list_concat, __eo_is_list, __eo_requires,
+      simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
         __from_clause, __eo_eq, __eo_ite, native_ite, native_teq
         ]
 

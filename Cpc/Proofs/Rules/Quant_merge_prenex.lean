@@ -330,6 +330,16 @@ private theorem eoListOfTerms_is_list_true (xs : List Term) :
         native_ite, native_teq, native_not, SmtEval.native_not]
       simpa [__eo_is_list, eoListOfTerms_ne_stuck xs] using ih
 
+private theorem eoListOfTerms_get_nil (xs : List Term) :
+    __eo_get_nil_rec Term.__eo_List_cons (eoListOfTerms xs) = Term.__eo_List_nil := by
+  induction xs with
+  | nil =>
+      simp [eoListOfTerms, __eo_get_nil_rec, __eo_is_list_nil, __eo_requires,
+        native_ite, native_teq, native_not, SmtEval.native_not]
+  | cons x xs ih =>
+      simp [eoListOfTerms, __eo_get_nil_rec, __eo_requires, native_ite, native_teq,
+        native_not, SmtEval.native_not, ih]
+
 private theorem eo_list_concat_rec_eoListOfTerms (xs ys : List Term) :
     __eo_list_concat_rec (eoListOfTerms xs) (eoListOfTerms ys) =
       eoListOfTerms (xs ++ ys) := by
@@ -343,8 +353,8 @@ private theorem eo_list_concat_rec_eoListOfTerms (xs ys : List Term) :
 private theorem eo_list_concat_eoListOfTerms (xs ys : List Term) :
     __eo_list_concat Term.__eo_List_cons (eoListOfTerms xs) (eoListOfTerms ys) =
       eoListOfTerms (xs ++ ys) := by
-  simp [__eo_list_concat, eoListOfTerms_is_list_true, __eo_requires,
-    native_ite, native_teq, native_not, SmtEval.native_not,
+  simp [eo_list_concat_eq_guarded, eoListOfTerms_is_list_true, eoListOfTerms_get_nil, __eo_eq,
+    __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not,
     eo_list_concat_rec_eoListOfTerms]
 
 private def IsQuantVarTerm : Term -> Prop

@@ -816,7 +816,7 @@ theorem eval_seq_empty_of_type (M : SmtModel) (A : Term) (T : SmtType) :
       rw [hA]
       change __smtx_model_eval M (SmtTerm.seq_empty T) =
         SmtValue.Seq (SmtSeq.empty T)
-      rw [__smtx_model_eval.eq_81]
+      rw [__smtx_model_eval.eq_80]
 
 theorem eval_seq_empty_typeof (M : SmtModel) (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
@@ -1107,7 +1107,7 @@ theorem smtx_model_eval_str_concat_term_eq (M : SmtModel) (x y : Term) :
   rw [show __eo_to_smt (mkConcat x y) =
       SmtTerm.str_concat (__eo_to_smt x) (__eo_to_smt y) by
     rfl]
-  rw [__smtx_model_eval.eq_83]
+  rw [__smtx_model_eval.eq_82]
 
 theorem str_concat_args_of_non_none (x y : Term) :
     __smtx_typeof (__eo_to_smt (mkConcat x y)) ≠ SmtType.None ->
@@ -1376,84 +1376,102 @@ theorem eo_get_nil_rec_cons_self_eq_of_tail_list (f x y : Term)
     simp [__eo_requires, native_teq, native_ite, SmtEval.native_ite,
       SmtEval.native_not]
 
+/-- `__eo_get_nil_rec` on a term that is not a binary application is the
+term itself, provided it passes the nil test. -/
+theorem eo_get_nil_rec_eq_requires_of_not_cons (f t : Term)
+    (hF : f ≠ Term.Stuck) (hT : t ≠ Term.Stuck)
+    (hCons : ∀ g a y, t ≠ Term.Apply (Term.Apply g a) y) :
+    __eo_get_nil_rec f t =
+      __eo_requires (__eo_is_list_nil f t) (Term.Boolean true) t := by
+  rw [__eo_get_nil_rec.eq_def]
+  split
+  · exact absurd rfl hF
+  · exact absurd rfl hT
+  · exact absurd rfl (hCons _ _ _)
+  · rfl
+
+/-- The nil test of `str.++` holds of an empty sequence of any type. -/
+@[simp] theorem eo_is_list_nil_str_concat_seq_empty (A : Term) :
+    __eo_is_list_nil_str_concat (Term.UOp1 UserOp1.seq_empty A) =
+      Term.Boolean true := by
+  simp [__eo_is_list_nil_str_concat]
+
+/-- The nil test of `str.++` on the term of an operator with one index:
+only an empty sequence is a nil. -/
+@[simp] theorem eo_is_list_nil_str_concat_uop1 (op : UserOp1) (A : Term) :
+    __eo_is_list_nil_str_concat (Term.UOp1 op A) =
+      Term.Boolean (decide (op = UserOp1.seq_empty)) := by
+  cases op
+  case seq_empty => simp
+  all_goals simp [__eo_is_list_nil_str_concat, __eo_eq, native_teq]
+
+/-- A nil of `str.++` is the empty string or an empty sequence: at
+`(Seq Char)` there are two, `""` and `(seq.empty (Seq Char))`. -/
+theorem eo_is_list_nil_str_concat_cases {nil : Term}
+    (hNil :
+      __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
+    nil = Term.String [] ∨ ∃ A, nil = Term.UOp1 UserOp1.seq_empty A := by
+  cases nil
+  case UOp1 op A =>
+    simp only [__eo_is_list_nil, eo_is_list_nil_str_concat_uop1, Term.Boolean.injEq,
+      decide_eq_true_eq] at hNil
+    subst hNil
+    exact Or.inr ⟨A, rfl⟩
+  case String s =>
+    simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq, native_teq] at hNil
+    left
+    first | (subst hNil; rfl) | (rw [hNil])
+  all_goals simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq, native_teq] at hNil
+
 theorem eo_get_nil_rec_str_concat_eq_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
     __eo_get_nil_rec (Term.UOp UserOp.str_concat) nil = nil := by
-  cases nil <;>
-    simp [__eo_get_nil_rec, __eo_is_list_nil, __eo_is_list_nil_str_concat,
-      __eo_eq, native_teq, __eo_requires, native_ite, SmtEval.native_ite,
-      SmtEval.native_not] at hNil ⊢
-  case UOp1 op A =>
-    cases op <;>
-      simp at hNil ⊢
-  case String s =>
-    subst s
-    simp
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · simp [__eo_get_nil_rec, __eo_is_list_nil, __eo_is_list_nil_str_concat,
+      __eo_eq, native_teq, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not]
+  · simp [__eo_get_nil_rec, __eo_is_list_nil, native_teq, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not]
 
 theorem eo_list_rev_str_concat_nil_eq_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
     __eo_list_rev (Term.UOp UserOp.str_concat) nil = nil := by
-  cases nil <;>
-    simp [__eo_list_rev, __eo_is_list, __eo_get_nil_rec,
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · simp [__eo_list_rev, __eo_is_list, __eo_get_nil_rec,
       __eo_is_list_nil, __eo_is_list_nil_str_concat,
-      __eo_is_ok, __eo_eq, native_teq, __eo_requires, native_ite,
-      SmtEval.native_ite, SmtEval.native_not] at hNil ⊢
-  case UOp1 op A =>
-    cases op <;>
-      simp [
-        __eo_list_rev_rec
-        
-        ] at hNil ⊢
-  case String s =>
-    subst s
-    simp [__eo_list_rev_rec
-      
-      
-      ]
+      __eo_is_ok, __eo_eq, native_teq, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not, __eo_list_rev_rec]
+  · simp [__eo_list_rev, __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, native_teq,
+      __eo_is_ok, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not, __eo_list_rev_rec]
 
 theorem eo_list_rev_rec_str_concat_nil_eq_of_nil_true
     (nil acc : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
     __eo_list_rev_rec nil acc = acc := by
-  cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_str_concat,
-      __eo_eq, native_teq] at hNil
-  case UOp1 op A =>
-    cases op <;>
-      simp at hNil
-    case seq_empty =>
-      cases acc <;> rfl
-  case String s =>
-    subst s
-    cases acc <;> rfl
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · cases acc <;> rfl
+  · cases acc <;> rfl
 
 theorem eo_is_list_str_concat_nil_true_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
     __eo_is_list (Term.UOp UserOp.str_concat) nil = Term.Boolean true := by
-  cases nil <;>
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-      __eo_is_list_nil_str_concat, __eo_is_ok, __eo_eq, native_teq,
-      __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not] at hNil ⊢
-  case UOp1 op A =>
-    cases op <;>
-      simp at hNil ⊢
-  case String s =>
-    subst s
-    simp
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+      __eo_is_list_nil_str_concat, __eo_is_ok, __eo_eq, native_teq, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not]
+  · simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, native_teq, __eo_is_ok, __eo_requires, native_ite, SmtEval.native_ite, SmtEval.native_not]
 
 theorem eo_is_list_nil_str_concat_boolean_of_ne_stuck (x : Term)
     (hx : x ≠ Term.Stuck) :
     ∃ b, __eo_is_list_nil (Term.UOp UserOp.str_concat) x =
       Term.Boolean b := by
-  cases x <;>
+  cases x
+  case UOp1 op A =>
+    exact ⟨decide (op = UserOp1.seq_empty),
+      by simp only [__eo_is_list_nil, eo_is_list_nil_str_concat_uop1]⟩
+  all_goals
     simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
       native_teq] at hx ⊢
-  case UOp1 op A =>
-    cases op <;> simp
 
 theorem eo_is_list_cons_self_true_of_tail_list (f x y : Term)
     (hF : f ≠ Term.Stuck)
@@ -1736,6 +1754,52 @@ theorem eo_is_list_nil_get_nil_rec_of_is_list_true (f a : Term) :
       rw [hGetEq]
       exact hNilTrue
 
+/-- For an operator whose nil test accepts only `N`, every list ends in
+`N`. -/
+theorem eo_get_nil_rec_eq_of_unique_nil {f N : Term}
+    (hU : ∀ t, __eo_is_list_nil f t = Term.Boolean true -> t = N)
+    {x : Term} (h : __eo_is_list f x = Term.Boolean true) :
+    __eo_get_nil_rec f x = N :=
+  hU _ (eo_is_list_nil_get_nil_rec_of_is_list_true f x h)
+
+/-- For an operator whose nil test accepts only one term, two lists end in
+the same nil, so `__eo_list_concat` is the recursive concatenation. -/
+theorem eo_list_concat_eq_rec_of_unique_nil {f N a b : Term}
+    (hU : ∀ t, __eo_is_list_nil f t = Term.Boolean true -> t = N)
+    (ha : __eo_is_list f a = Term.Boolean true)
+    (hb : __eo_is_list f b = Term.Boolean true) :
+    __eo_list_concat f a b = __eo_list_concat_rec a b := by
+  have hNa := eo_get_nil_rec_eq_of_unique_nil hU ha
+  have hNb := eo_get_nil_rec_eq_of_unique_nil hU hb
+  have hN : N ≠ Term.Stuck := by
+    rw [← hNa]
+    exact eo_get_nil_rec_ne_stuck_of_is_list_true f a ha
+  have hEq : __eo_eq N N = Term.Boolean true := by
+    cases N <;> simp [__eo_eq, native_teq] at hN ⊢
+  simp only [eo_list_concat_eq_guarded]
+  rw [ha, hb, hNa, hNb, hEq]
+  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
+
+/-- A concatenation that is not stuck is the recursive concatenation. -/
+theorem eo_list_concat_eq_rec_of_ne_stuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_list_concat f a b = __eo_list_concat_rec a b := by
+  simp only [eo_list_concat_eq_guarded] at h ⊢
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
+  have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
+  rw [eo_requires_eq_result_of_ne_stuck _ _ _ h,
+    eo_requires_eq_result_of_ne_stuck _ _ _ h2,
+    eo_requires_eq_result_of_ne_stuck _ _ _ h3]
+
+/-- A concatenation that is not stuck is of two lists. -/
+theorem eo_list_concat_lists_of_ne_stuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_is_list f a = Term.Boolean true ∧
+      __eo_is_list f b = Term.Boolean true := by
+  simp only [eo_list_concat_eq_guarded] at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
+  exact ⟨eo_requires_eq_of_ne_stuck _ _ _ h, eo_requires_eq_of_ne_stuck _ _ _ h2⟩
+
 theorem eo_list_rev_result_is_list_true_of_ne_stuck (f a : Term)
     (hRev : __eo_list_rev f a ≠ Term.Stuck) :
     __eo_is_list f (__eo_list_rev f a) = Term.Boolean true := by
@@ -1796,17 +1860,9 @@ theorem eo_list_concat_rec_str_concat_nil_eq_of_nil_true
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) nil = Term.Boolean true) :
     __eo_list_concat_rec nil z = z := by
-  cases nil <;>
-    simp [__eo_is_list_nil,
-      __eo_is_list_nil_str_concat, __eo_eq, native_teq] at hNil ⊢
-  case UOp1 op A =>
-    cases op <;>
-      simp at hNil
-    case seq_empty =>
-      cases z <;> rfl
-  case String s =>
-    subst s
-    cases z <;> rfl
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · cases z <;> rfl
+  · cases z <;> rfl
 
 theorem eo_list_concat_rec_cons_eq_of_tail_ne_stuck
     (f head tail z : Term)
@@ -3452,49 +3508,42 @@ theorem smt_value_rel_str_concat_nil_empty
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt nil))
       (SmtValue.Seq (SmtSeq.empty T)) := by
-  cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
-      native_teq] at hNil
-  case UOp1 op A =>
-      cases op <;> simp at hNil
-      case seq_empty =>
-        change __smtx_typeof (__eo_to_smt_seq_empty (__eo_to_smt_type A)) =
-          SmtType.Seq T at hNilTy
-        change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt_seq_empty (__eo_to_smt_type A)))
-          (SmtValue.Seq (SmtSeq.empty T))
-        cases hA : __eo_to_smt_type A with
-        | Seq U =>
-            rw [hA] at hNilTy
-            simp [__eo_to_smt_seq_empty] at hNilTy ⊢
-            have hNN : __smtx_typeof (SmtTerm.seq_empty U) ≠ SmtType.None := by
-              rw [hNilTy]
-              intro h
-              cases h
-            have hTyU := TranslationProofs.smtx_typeof_seq_empty_of_non_none U hNN
-            have hUT : U = T := by
-              rw [hTyU] at hNilTy
-              injection hNilTy
-            subst T
-            rw [__smtx_model_eval.eq_81]
-            unfold RuleProofs.smt_value_rel
-            simp [__smtx_model_eval_eq, native_veq]
-        | _ =>
-            rw [hA] at hNilTy
-            simp [__eo_to_smt_seq_empty, TranslationProofs.smtx_typeof_none] at hNilTy
-  case String s =>
-      subst s
-      change __smtx_typeof (SmtTerm.String (native_string_lit "")) = SmtType.Seq T at hNilTy
-      rw [__smtx_typeof.eq_4] at hNilTy
-      simp [native_string_lit, native_string_valid, native_ite] at hNilTy
-      cases hNilTy
-      unfold RuleProofs.smt_value_rel
-      change __smtx_model_eval_eq
-        (__smtx_model_eval M (SmtTerm.String (native_string_lit "")))
-        (SmtValue.Seq (SmtSeq.empty SmtType.Char)) = SmtValue.Boolean true
-      rw [__smtx_model_eval.eq_4]
-      simp [native_pack_string, native_string_lit,
-        native_pack_seq, __smtx_model_eval_eq, native_veq]
+  rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩
+  · change __smtx_typeof (SmtTerm.String (native_string_lit "")) = SmtType.Seq T at hNilTy
+    rw [__smtx_typeof.eq_4] at hNilTy
+    simp [native_string_lit, native_string_valid, native_ite] at hNilTy
+    cases hNilTy
+    unfold RuleProofs.smt_value_rel
+    change __smtx_model_eval_eq
+      (__smtx_model_eval M (SmtTerm.String (native_string_lit "")))
+      (SmtValue.Seq (SmtSeq.empty SmtType.Char)) = SmtValue.Boolean true
+    rw [__smtx_model_eval.eq_4]
+    simp [native_pack_string, native_string_lit,
+      native_pack_seq, __smtx_model_eval_eq, native_veq]
+  · change __smtx_typeof (__eo_to_smt_seq_empty (__eo_to_smt_type A)) =
+      SmtType.Seq T at hNilTy
+    change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt_seq_empty (__eo_to_smt_type A)))
+      (SmtValue.Seq (SmtSeq.empty T))
+    cases hA : __eo_to_smt_type A with
+    | Seq U =>
+        rw [hA] at hNilTy
+        simp [__eo_to_smt_seq_empty] at hNilTy ⊢
+        have hNN : __smtx_typeof (SmtTerm.seq_empty U) ≠ SmtType.None := by
+          rw [hNilTy]
+          intro h
+          cases h
+        have hTyU := TranslationProofs.smtx_typeof_seq_empty_of_non_none U hNN
+        have hUT : U = T := by
+          rw [hTyU] at hNilTy
+          injection hNilTy
+        subst T
+        rw [__smtx_model_eval.eq_80]
+        unfold RuleProofs.smt_value_rel
+        simp [__smtx_model_eval_eq, native_veq]
+    | _ =>
+        rw [hA] at hNilTy
+        simp [__eo_to_smt_seq_empty, TranslationProofs.smtx_typeof_none] at hNilTy
 
 theorem smt_value_rel_str_concat_right_empty
     (M : SmtModel) (hM : model_wf M) (x : Term) (T : SmtType)
@@ -5757,10 +5806,14 @@ theorem eo_is_list_nil_str_concat_of_list_true_not_concat_local
         __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
         native_ite, SmtEval.native_not, native_teq, __eo_eq] using hList
   | UOp1 op A =>
-      cases op <;>
-        simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-          __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-          native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList ⊢
+      simp only [__eo_is_list_nil, eo_is_list_nil_str_concat_uop1]
+      by_cases h : op = UserOp1.seq_empty
+      · simp only [decide_eq_true h]
+      · exfalso
+        simp only [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+          eo_is_list_nil_str_concat_uop1, decide_eq_false h] at hList
+        simp [__eo_requires, __eo_is_ok, native_ite, SmtEval.native_not,
+          native_teq] at hList
   | _ =>
       simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
         __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,

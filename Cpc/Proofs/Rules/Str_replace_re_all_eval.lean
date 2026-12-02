@@ -979,11 +979,9 @@ private theorem strConcat_singleton_elim_rel
           all_goals
             have hTailNe : tail ≠ Term.Stuck :=
               term_ne_stuck_of_smt_seq_type_local hTypes.2
-            cases tail <;>
-              simp [__eo_is_list_nil, __eo_is_list_nil_str_concat,
-                __eo_eq, native_teq] at hNil hTailNe
-            case UOp1 op A =>
-              cases op <;> simp at hNil
+            obtain ⟨b, hb⟩ := eo_is_list_nil_str_concat_boolean_of_ne_stuck tail hTailNe
+            rw [hb] at hNil
+            cases hNil
       | _ =>
           simpa [__eo_list_singleton_elim_2] using
             RuleProofs.smt_value_rel_refl _
@@ -1084,7 +1082,7 @@ private theorem str_replace_re_all_eval_valid_properties
         (native_pack_string
           (native_str_replace_re_all (native_unpack_string src) rv
             (native_unpack_string repl)))
-    rw [__smtx_model_eval.eq_104, hSEval, hREval, hTEval]
+    rw [__smtx_model_eval.eq_103, hSEval, hREval, hTEval]
     simp only [__smtx_model_eval_str_replace_re_all]
     have hSrcElem : __smtx_elem_typeof_seq_value src = SmtType.Char :=
       elem_typeof_seq_value_of_typeof_seq_value hSrcTy

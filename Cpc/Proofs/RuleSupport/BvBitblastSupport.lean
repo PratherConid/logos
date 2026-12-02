@@ -5506,9 +5506,38 @@ private theorem testBitsAdd
     have hnil :
         __eo_is_list_nil (Term.UOp UserOp.bvadd) rest =
           Term.Boolean true := by
+      have hRestBv :
+          ∀ t : Term, __smtx_typeof (__eo_to_smt t) = SmtType.BitVec W ->
+            (∀ n, t ≠ Term.Numeral n) ∧ (∀ q, t ≠ Term.Rational q) ∧
+              (∀ w, t ≠ Term.String w) := by
+        intro t ht
+        refine ⟨?_, ?_, ?_⟩
+        · intro n h
+          subst h
+          rw [show __eo_to_smt (Term.Numeral n) = SmtTerm.Numeral n by rfl,
+            __smtx_typeof] at ht
+          cases ht
+        · intro q h
+          subst h
+          rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl,
+            __smtx_typeof] at ht
+          cases ht
+        · intro w h
+          subst h
+          rw [show __eo_to_smt (Term.String w) = SmtTerm.String w by rfl,
+            __smtx_typeof] at ht
+          cases hv : native_string_valid w <;>
+            simp [hv, native_ite] at ht
+      have hRestShape := hRestBv rest hrestTy
       cases rest <;>
         simp_all [__eo_to_z, __eo_is_list_nil, __eo_is_list_nil_bvadd,
+          __eo_and, __eo_is_bin, __eo_is_bin_internal,
           __eo_is_eq, native_and, native_not, native_teq, native_zeq]
+      all_goals
+        first
+          | exact (hRestBv _ hrestTy).1 _ rfl
+          | exact (hRestBv _ hrestTy).2.1 _ rfl
+          | exact (hRestBv _ hrestTy).2.2 _ rfl
     let xc :=
       Term.Binary (xs.length : Int) (BvBitblast.bitsValue xs : Int)
     have hxcTy :
@@ -5640,9 +5669,38 @@ theorem eval_step_bvadd_fold
     have hnil :
         __eo_is_list_nil (Term.UOp UserOp.bvadd) rest =
           Term.Boolean true := by
+      have hRestBv :
+          ∀ t : Term, __smtx_typeof (__eo_to_smt t) = SmtType.BitVec W ->
+            (∀ n, t ≠ Term.Numeral n) ∧ (∀ q, t ≠ Term.Rational q) ∧
+              (∀ w, t ≠ Term.String w) := by
+        intro t ht
+        refine ⟨?_, ?_, ?_⟩
+        · intro n h
+          subst h
+          rw [show __eo_to_smt (Term.Numeral n) = SmtTerm.Numeral n by rfl,
+            __smtx_typeof] at ht
+          cases ht
+        · intro q h
+          subst h
+          rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl,
+            __smtx_typeof] at ht
+          cases ht
+        · intro w h
+          subst h
+          rw [show __eo_to_smt (Term.String w) = SmtTerm.String w by rfl,
+            __smtx_typeof] at ht
+          cases hv : native_string_valid w <;>
+            simp [hv, native_ite] at ht
+      have hRestShape := hRestBv rest hrestTy
       cases rest <;>
         simp_all [__eo_to_z, __eo_is_list_nil, __eo_is_list_nil_bvadd,
+          __eo_and, __eo_is_bin, __eo_is_bin_internal,
           __eo_is_eq, native_and, native_not, native_teq, native_zeq]
+      all_goals
+        first
+          | exact (hRestBv _ hrestTy).1 _ rfl
+          | exact (hRestBv _ hrestTy).2.1 _ rfl
+          | exact (hRestBv _ hrestTy).2.2 _ rfl
     simpa only [BvNaryAddSupport.add_eq] using
       (BvNaryAddSupport.evalRightZero M hM acc rest W
         haccTy hrestTy hnil).symm

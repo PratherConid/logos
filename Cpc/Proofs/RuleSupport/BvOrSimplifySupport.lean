@@ -75,7 +75,7 @@ private theorem zero_is_list (w : Nat) :
   simp [op, zero, __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
     __eo_is_list_nil_bvor, __eo_to_z, __eo_is_eq, __eo_is_ok,
     __eo_requires, native_ite, native_and, native_not, native_teq,
-    native_zeq]
+    native_zeq, __eo_and, __eo_is_bin, __eo_is_bin_internal]
 
 @[simp] private theorem zero_concat_rec (w : Nat) (tail : Term) :
     __eo_list_concat_rec (zero w) tail = tail := by
@@ -91,30 +91,11 @@ private theorem lhs_congr_lists
   unfold lhs inserted inner
   rw [hYs, hXs]
 
-private theorem list_concat_reduce (f a b : Term) :
-    __eo_is_list f a = Term.Boolean true ->
-    __eo_is_list f b = Term.Boolean true ->
-    __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  intro hA hB
-  simp [__eo_list_concat, hA, hB, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
-
 private theorem list_concat_parts_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨hA, support_eo_requires_cond_eq_of_non_stuck hTail⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem term_ne_stuck_of_is_list_true (f t : Term) :
     __eo_is_list f t = Term.Boolean true ->
@@ -177,12 +158,10 @@ private theorem guardedLhs_eq_lhs_of_ne_stuck
       (guardedInner ys zs second) hOuter.2
   have hInnerNe := term_ne_stuck_of_is_list_true op
     (guardedInner ys zs second) hInnerList
-  have hInnerParts := list_concat_parts_of_ne_stuck op ys
-    (bor second zs) (by simpa [guardedInner] using hInnerNe)
-  have hOuterReduce := list_concat_reduce op xs
-    (guardedInserted ys zs first second) hOuter.1 hOuter.2
-  have hInnerReduce := list_concat_reduce op ys (bor second zs)
-    hInnerParts.1 hInnerParts.2
+  have hOuterReduce := eo_list_concat_eq_rec_of_ne_stuck op xs
+    (guardedInserted ys zs first second) (by simpa [guardedLhs] using hLhs)
+  have hInnerReduce := eo_list_concat_eq_rec_of_ne_stuck op ys (bor second zs)
+    (by simpa [guardedInner] using hInnerNe)
   calc
     guardedLhs xs ys zs first second =
         __eo_list_concat_rec xs (guardedInserted ys zs first second) := by

@@ -434,16 +434,8 @@ private theorem pullup_list_concat_parts_of_ne_stuck
     (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨hA, support_eo_requires_cond_eq_of_non_stuck hTail⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 private theorem pullup_term_ne_stuck_of_is_list_true (f t : Term) :
     __eo_is_list f t = Term.Boolean true -> t ≠ Term.Stuck := by
@@ -873,10 +865,60 @@ private theorem pullup_list_concat_eq_rec
     (f a z : Term) :
     __eo_is_list f a = Term.Boolean true ->
     __eo_is_list f z = Term.Boolean true ->
+    __eo_get_nil_rec f a = __eo_get_nil_rec f z ->
     __eo_list_concat f a z = __eo_list_concat_rec a z := by
-  intro hA hZ
-  simp [__eo_list_concat, hA, hZ, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
+  intro hA hZ hNil
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f z hZ
+  simp [eo_list_concat_eq_guarded, hA, hZ, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not]
+
+/-- A list headed by `op` has the nil of its tail. -/
+private theorem pullup_nil_tail (op : BvConcatPullupOp) (full ws : Term)
+    (hWs : __eo_is_list op.term ws = Term.Boolean true) :
+    __eo_get_nil_rec op.term (op.apply full ws) =
+      __eo_get_nil_rec op.term ws :=
+  eo_get_nil_rec_cons_self_eq_of_tail_list _ _ _ (by cases op <;> decide) hWs
+
+/-- If the left side `xs ++ (op full ws)` of a pullup rule is not stuck,
+`xs` and `ws` have the same nil. -/
+private theorem pullup_lhs_nil_eq (op : BvConcatPullupOp) (xs ws full : Term)
+    (h : __eo_list_concat op.term xs (op.apply full ws) ≠ Term.Stuck) :
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws := by
+  have hLists := eo_list_concat_lists_of_ne_stuck _ _ _ h
+  have hWs := eo_is_list_tail_true_of_cons_self op.term full ws hLists.2
+  try simp only [eo_list_concat_eq_guarded] at h
+  change __eo_requires (__eo_is_list op.term xs) (Term.Boolean true)
+      (__eo_requires (__eo_is_list op.term (op.apply full ws)) (Term.Boolean true)
+        (__eo_requires
+          (__eo_eq (__eo_get_nil_rec op.term xs)
+            (__eo_get_nil_rec op.term (op.apply full ws)))
+          (Term.Boolean true)
+          (__eo_list_concat_rec xs (op.apply full ws)))) ≠ Term.Stuck at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
+    (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
+  have hEq := support_eo_requires_cond_eq_of_non_stuck h2
+  rw [pullup_nil_tail op full ws hWs] at hEq
+  unfold __eo_eq at hEq
+  split at hEq <;> simp_all [native_teq]
+
+private theorem pullup_eq_lhs_ne_stuck (l r : Term)
+    (h : __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.eq) l) r) =
+      Term.Bool) :
+    l ≠ Term.Stuck := by
+  have hSides := RuleProofs.eo_typeof_eq_bool_operands_not_stuck
+    (__eo_typeof l) (__eo_typeof r)
+    (by have hsimpa := h; (try simp at hsimpa ⊢); exact hsimpa)
+  intro hl
+  rw [hl] at hSides
+  exact hSides.1 rfl
+
+theorem bvConcatPullup1NilEq
+    (op : BvConcatPullupOp) (xs ws y z ys nxm ny nym : Term)
+    (h : __eo_typeof (bvConcatPullup1Term op xs ws y z ys nxm ny nym) =
+      Term.Bool) :
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws :=
+  pullup_lhs_nil_eq op xs ws (bvConcatPullup1ConcatZYs z y ys)
+    (pullup_eq_lhs_ne_stuck _ _ h)
 
 private theorem pullup_list_concat_rec_cons_of_right_ne_stuck
     (f x xs z : Term) :
@@ -952,7 +994,7 @@ private theorem pullup_list_type_or_nil_of_concat_type
                   (__eo_to_smt xs)) =
                 __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                   (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_45]) hOrigNN with
+                rw [__smtx_typeof.eq_44]) hOrigNN with
             ⟨actual, hXActual, hXsActual⟩
           have hw : actual = w := by rw [hXTy] at hXActual; cases hXActual; rfl
           subst actual
@@ -970,6 +1012,7 @@ theorem bvConcatPullupListEval
     PullupListTypeOrNil xs w ->
     __smtx_typeof (__eo_to_smt ws) = SmtType.BitVec w ->
     __smtx_typeof (__eo_to_smt full) = SmtType.BitVec w ->
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws ->
     __smtx_model_eval M
         (__eo_to_smt (__eo_list_concat op.term xs (op.apply full ws))) =
       op.eval
@@ -978,7 +1021,7 @@ theorem bvConcatPullupListEval
             (__eo_list_singleton_elim op.term
               (__eo_list_concat op.term xs ws))))
         (__smtx_model_eval M (__eo_to_smt full)) := by
-  intro hXsList hWsList hXsType hWsTy hFullTy
+  intro hXsList hWsList hXsType hWsTy hFullTy hNilEq
   let tail := op.apply full ws
   let c := __eo_list_concat op.term xs ws
   have hTailList : __eo_is_list op.term tail = Term.Boolean true := by
@@ -990,12 +1033,12 @@ theorem bvConcatPullupListEval
     have hRecList := eo_list_concat_rec_is_list_true_of_lists op.term xs ws
       hXsList hWsList
     dsimp [c]
-    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList hNilEq]
     exact hRecList
   rcases hXsType with hXsTy | hXsNil
   · have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
       dsimp only [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList hNilEq]
       exact op.listConcatRecSmtType xs ws w hXsList hWsList hXsTy hWsTy
     have hElim := op.listSingletonElimEvalEq M hM c w hCList hCTy
     have hLhsRec := op.listConcatRecEvalEq M hM xs tail w
@@ -1008,7 +1051,7 @@ theorem bvConcatPullupListEval
     have hCEval : __smtx_model_eval M (__eo_to_smt c) =
         __smtx_model_eval M (__eo_to_smt (op.apply xs ws)) := by
       dsimp only [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList hNilEq]
       exact hCRec
     have hAggEval :
         __smtx_model_eval M
@@ -1019,7 +1062,8 @@ theorem bvConcatPullupListEval
       dsimp only [c] at hElim
       exact hElim.trans hCEval
     dsimp only [tail] at hLhsRec
-    rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList,
+    rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList
+        (hNilEq.trans (pullup_nil_tail op full ws hWsList).symm),
       hLhsRec]
     rw [op.evalApply, op.evalApply]
     rw [hComm]
@@ -1027,7 +1071,7 @@ theorem bvConcatPullupListEval
     rw [← op.evalApply M xs ws, ← hAggEval]
   · have hCeq : c = ws := by
       dsimp only [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList,
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList hNilEq,
         hXsNil ws]
     have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
       rw [hCeq]
@@ -1042,7 +1086,8 @@ theorem bvConcatPullupListEval
       dsimp only [c] at hElim hCeq
       rw [hElim, hCeq]
     have hLhsEq : __eo_list_concat op.term xs tail = tail := by
-      rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList,
+      rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList
+        (hNilEq.trans (pullup_nil_tail op full ws hWsList).symm),
         hXsNil tail]
     dsimp only [tail] at hLhsEq
     rw [hLhsEq]
@@ -1058,17 +1103,19 @@ theorem bvConcatPullupListSmtType
     PullupListTypeOrNil xs w ->
     __smtx_typeof (__eo_to_smt ws) = SmtType.BitVec w ->
     __smtx_typeof (__eo_to_smt full) = SmtType.BitVec w ->
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws ->
     __smtx_typeof
         (__eo_to_smt (__eo_list_concat op.term xs (op.apply full ws))) =
       SmtType.BitVec w := by
-  intro hXsList hWsList hXsType hWsTy hFullTy
+  intro hXsList hWsList hXsType hWsTy hFullTy hNilEq
   let tail := op.apply full ws
   have hTailList : __eo_is_list op.term tail = Term.Boolean true :=
     eo_is_list_cons_self_true_of_tail_list op.term full ws
       (by cases op <;> decide) hWsList
   have hTailTy : __smtx_typeof (__eo_to_smt tail) = SmtType.BitVec w :=
     op.binarySmtType full ws w hFullTy hWsTy
-  rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+  rw [pullup_list_concat_eq_rec op.term xs tail hXsList hTailList
+        (hNilEq.trans (pullup_nil_tail op full ws hWsList).symm)]
   rcases hXsType with hXsTy | hXsNil
   · exact op.listConcatRecSmtType xs tail w hXsList hTailList hXsTy hTailTy
   · rw [hXsNil tail]
@@ -1137,7 +1184,7 @@ private theorem pullup_list_concat_rec_right_smt_non_none
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_45]) hResult with
+                rw [__smtx_typeof.eq_44]) hResult with
               ⟨actual, _hX, hTail⟩
             rw [hTail]
             simp
@@ -1204,7 +1251,7 @@ private theorem pullup_list_concat_rec_result_smt_type
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_45]) hResult
+                rw [__smtx_typeof.eq_44]) hResult
       rcases hArgs with ⟨actual, hXTy, hTailActual⟩
       have hTailNN :
           __smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z)) ≠
@@ -1491,7 +1538,7 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
                     (__eo_to_smt xs)) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_45]) hNN with
+                rw [__smtx_typeof.eq_44]) hNN with
             ⟨actual, hXActual, hXsActual⟩
           have hXMatch := TranslationProofs.eo_to_smt_typeof_matches_translation
             x (by rw [hXActual]; simp)
@@ -1536,7 +1583,7 @@ theorem bvConcatPullup1ListsOfBodyType
     eo_is_list_tail_true_of_cons_self op.term full ws hTailList
   have hRecTypeNe : __eo_typeof (__eo_list_concat_rec xs tail) ≠
       Term.Stuck := by
-    rw [← pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+    rw [← eo_list_concat_eq_rec_of_ne_stuck op.term xs tail hLhsNe]
     simpa [bvConcatPullup1Lhs, full, tail] using hSides.1
   have hTailTypeNe := pullup_list_concat_rec_right_type_non_stuck op xs tail
     hXsList hRecTypeNe
@@ -1592,7 +1639,7 @@ theorem bvConcatPullup1BaseContextFromFull
     eo_is_list_tail_true_of_cons_self op.term full ws hTailList
   have hRecTypeNe : __eo_typeof (__eo_list_concat_rec xs tail) ≠
       Term.Stuck := by
-    rw [← pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+    rw [← eo_list_concat_eq_rec_of_ne_stuck op.term xs tail hLhsNe]
     simpa [bvConcatPullup1Lhs, full, tail] using hSides.1
   have hTailTypeNe := pullup_list_concat_rec_right_type_non_stuck op xs tail
     hXsList hRecTypeNe
@@ -1648,17 +1695,20 @@ theorem bvConcatPullup1BaseContextFromFull
   let c := __eo_list_concat op.term xs ws
   have hCList : __eo_is_list op.term c = Term.Boolean true := by
     dsimp [c]
-    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
     exact eo_list_concat_rec_is_list_true_of_lists op.term xs ws
       hXsList hWsList
   have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
     rcases hXsType with hXsTy | hXsNil
     · dsimp [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
       exact op.listConcatRecSmtType xs ws w hXsList hWsList hXsTy hWsTy
     · have hCeq : c = ws := by
         dsimp [c]
-        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList,
+        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe),
           hXsNil ws]
       rw [hCeq]
       exact hWsTy
@@ -1769,7 +1819,8 @@ theorem bvConcatPullup1ConcatTypes
         (bvConcatPullupConcat z (Term.Binary 0 0))) =
         Term.Boolean true := by
     rw [pullup_list_concat_eq_rec (Term.UOp UserOp.concat) ys
-      (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList]
+      (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList
+      ((bv_concat_get_nil_eq hYsList).trans (bv_concat_get_nil_eq hZEmptyList).symm)]
     exact eo_list_concat_rec_is_list_true_of_lists (Term.UOp UserOp.concat) ys
       (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList
   have hHighTy := bvConcat_singleton_elim_smt_type
@@ -1866,7 +1917,8 @@ theorem bvConcatPullup1FullEval
         (bvConcatPullupConcat z (Term.Binary 0 0))) =
         Term.Boolean true := by
     rw [pullup_list_concat_eq_rec (Term.UOp UserOp.concat) ys
-      (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList]
+      (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList
+      ((bv_concat_get_nil_eq hYsList).trans (bv_concat_get_nil_eq hZEmptyList).symm)]
     exact eo_list_concat_rec_is_list_true_of_lists (Term.UOp UserOp.concat) ys
       (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList
   have hHighRawTy := bvConcat_list_concat_smt_type ys
@@ -1880,8 +1932,10 @@ theorem bvConcatPullup1FullEval
   have hFullEq := pullup_list_concat_eq_rec (Term.UOp UserOp.concat) ys
     (bvConcatPullupConcat z
       (bvConcatPullupConcat y (Term.Binary 0 0))) hYsList hZYEmptyList
+      ((bv_concat_get_nil_eq hYsList).trans (bv_concat_get_nil_eq hZYEmptyList).symm)
   have hHighEq := pullup_list_concat_eq_rec (Term.UOp UserOp.concat) ys
     (bvConcatPullupConcat z (Term.Binary 0 0)) hYsList hZEmptyList
+    ((bv_concat_get_nil_eq hYsList).trans (bv_concat_get_nil_eq hZEmptyList).symm)
   rw [hHighEq] at hElim
   unfold bvConcatPullup1ConcatZYs bvConcatPullup1ConcatZs
   rw [hFullEq, hHighEq]
@@ -2431,7 +2485,7 @@ theorem typed_bvConcatPullup1Term
     exact bvConcatPullupListSmtType op xs ws
       (bvConcatPullup1ConcatZYs z y ys) (wys + wz + wy)
       hBase.1 hBase.2.1 hBase.2.2.2.1 hBase.2.2.2.2.1
-      hConcatTypes.1
+      hConcatTypes.1 (bvConcatPullup1NilEq op xs ws y z ys nxm ny nym hBodyTy)
   have hHighPartTy : __smtx_typeof (__eo_to_smt highPart) =
       SmtType.BitVec (wys + wz) := by
     exact op.binarySmtType highExt highTail (wys + wz)
@@ -2708,6 +2762,7 @@ theorem eval_bvConcatPullup1
   have hLhsEval := bvConcatPullupListEval M hM op xs ws
     (bvConcatPullup1ConcatZYs z y ys) (wys + wz + wy)
     hXsList hWsList hXsType hWsTy hFullTy
+    (bvConcatPullup1NilEq op xs ws y z ys nxm ny nym hBodyTy)
   have hRhsTypes := bvConcatPullup1RhsSmtTypes op
     xs ws y z ys nxm ny nym (wys + wz) wy hNxm hNy hNym
     (by simpa [Nat.add_assoc] using hAggEoTy)
@@ -2962,7 +3017,7 @@ theorem facts_bvConcatPullup1Term
     exact bvConcatPullupListSmtType op xs ws
       (bvConcatPullup1ConcatZYs z y ys) (wys + wz + wy)
       hBase.1 hBase.2.1 hBase.2.2.2.1 hBase.2.2.2.2.1
-      hConcatTypes.1
+      hConcatTypes.1 (bvConcatPullup1NilEq op xs ws y z ys nxm ny nym hBodyTy)
   have hHighPartTy : __smtx_typeof (__eo_to_smt highPart) =
       SmtType.BitVec (wys + wz) := by
     exact op.binarySmtType highExt highTail (wys + wz)
@@ -3638,6 +3693,15 @@ theorem bvConcatPullup2Program_eq_raw
         native_not, SmtEval.native_not, SmtEval.native_and,
         hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym]
 
+theorem bvConcatPullupTwoNilEq
+    (op : BvConcatPullupOp)
+    (xs ws full highComp lowComp nxm ny nym : Term)
+    (h : __eo_typeof
+        (bvConcatPullupTwoTerm op xs ws full highComp lowComp nxm ny nym) =
+      Term.Bool) :
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws :=
+  pullup_lhs_nil_eq op xs ws full (pullup_eq_lhs_ne_stuck _ _ h)
+
 theorem bvConcatPullupTwoListsOfBodyType
     (op : BvConcatPullupOp)
     (xs ws full highComp lowComp nxm ny nym : Term) :
@@ -3697,7 +3761,7 @@ theorem bvConcatPullupTwoBaseContextFromFull
     eo_is_list_tail_true_of_cons_self op.term full ws hTailList
   have hRecTypeNe : __eo_typeof (__eo_list_concat_rec xs tail) ≠
       Term.Stuck := by
-    rw [← pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+    rw [← eo_list_concat_eq_rec_of_ne_stuck op.term xs tail hLhsNe]
     simpa [bvConcatPullupTwoLhs, tail] using hSides.1
   have hTailTypeNe := pullup_list_concat_rec_right_type_non_stuck op xs tail
     hXsList hRecTypeNe
@@ -3745,17 +3809,20 @@ theorem bvConcatPullupTwoBaseContextFromFull
   let c := __eo_list_concat op.term xs ws
   have hCList : __eo_is_list op.term c = Term.Boolean true := by
     dsimp [c]
-    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
     exact eo_list_concat_rec_is_list_true_of_lists op.term xs ws
       hXsList hWsList
   have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
     rcases hXsType with hXsTy | hXsNil
     · dsimp [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
       exact op.listConcatRecSmtType xs ws w hXsList hWsList hXsTy hWsTy
     · have hCeq : c = ws := by
         dsimp [c]
-        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList,
+        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe),
           hXsNil ws]
       rw [hCeq]
       exact hWsTy
@@ -4000,6 +4067,7 @@ theorem typed_bvConcatPullupTwoTerm
       SmtType.BitVec (A + B) := by
     exact bvConcatPullupListSmtType op xs ws full (A + B)
       hBase.1 hBase.2.1 hBase.2.2.1 hBase.2.2.2.1 hFullTy
+      (bvConcatPullupTwoNilEq op xs ws full highComp lowComp nxm ny nym hBodyTy)
   have hHighPartTy : __smtx_typeof (__eo_to_smt highPart) =
       SmtType.BitVec A := by
     exact op.binarySmtType highExt highTail A
@@ -4144,6 +4212,7 @@ theorem eval_bvConcatPullupTwo
     hLowCompTy hFullRelation hNxm hNy hNym hAPos hBPos hBodyTy
   have hLhsEval := bvConcatPullupListEval M hM op xs ws full (A + B)
     hXsList hWsList hXsType hWsTy hFullTy
+    (bvConcatPullupTwoNilEq op xs ws full highComp lowComp nxm ny nym hBodyTy)
   have hAggTrans : RuleProofs.eo_has_smt_translation
       (bvConcatPullupAggregate op xs ws) := by
     unfold RuleProofs.eo_has_smt_translation
@@ -5456,6 +5525,15 @@ theorem bvConcatPullup3Program_eq_raw
       native_not, SmtEval.native_not, SmtEval.native_and,
       hXs, hWs, hY, hZ, hU, hNxm, hNyu, hNyum, hNu, hNum]
 
+theorem bvConcatPullup3NilEq
+    (op : BvConcatPullupOp) (xs ws y z u nxm nyu nyum nu num : Term)
+    (h : __eo_typeof
+        (bvConcatPullup3Term op xs ws y z u nxm nyu nyum nu num) =
+      Term.Bool) :
+    __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws :=
+  pullup_lhs_nil_eq op xs ws (bvConcatPullup3Full z y u)
+    (pullup_eq_lhs_ne_stuck _ _ h)
+
 theorem bvConcatPullup3BaseContextFromFull
     (op : BvConcatPullupOp)
     (xs ws y z u nxm nyu nyum nu num : Term) (w : Nat) :
@@ -5492,7 +5570,7 @@ theorem bvConcatPullup3BaseContextFromFull
     eo_is_list_tail_true_of_cons_self op.term full ws hTailList
   have hRecTypeNe : __eo_typeof (__eo_list_concat_rec xs tail) ≠
       Term.Stuck := by
-    rw [← pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+    rw [← eo_list_concat_eq_rec_of_ne_stuck op.term xs tail hLhsNe]
     simpa [bvConcatPullup3Lhs, full, tail] using hSides.1
   have hTailTypeNe := pullup_list_concat_rec_right_type_non_stuck op xs tail
     hXsList hRecTypeNe
@@ -5541,17 +5619,20 @@ theorem bvConcatPullup3BaseContextFromFull
   let c := __eo_list_concat op.term xs ws
   have hCList : __eo_is_list op.term c = Term.Boolean true := by
     dsimp [c]
-    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
     exact eo_list_concat_rec_is_list_true_of_lists op.term xs ws
       hXsList hWsList
   have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
     rcases hXsType with hXsTy | hXsNil
     · dsimp [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
       exact op.listConcatRecSmtType xs ws w hXsList hWsList hXsTy hWsTy
     · have hCeq : c = ws := by
         dsimp [c]
-        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList,
+        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe),
           hXsNil ws]
       rw [hCeq]
       exact hWsTy
@@ -5865,6 +5946,7 @@ theorem typed_bvConcatPullup3Term
     bvConcatPullupListSmtType op xs ws (bvConcatPullup3Full z y u)
       (wz + (wy + (wu + 0))) hBase.1 hBase.2.1 hBase.2.2.1
       hBase.2.2.2.1 hFullTy
+      (bvConcatPullup3NilEq op xs ws y z u nxm nyu nyum nu num hBodyTy)
   have hHighPartTy : __smtx_typeof (__eo_to_smt highPart) =
       SmtType.BitVec wz := op.binarySmtType highExt highTail wz
         (by simpa [highExt] using hComp.1)
@@ -6254,6 +6336,7 @@ theorem eval_bvConcatPullup3
   have hLhsEval := bvConcatPullupListEval M hM op xs ws
     (bvConcatPullup3Full z y u) (wz + wy + wu)
     hXsList hWsList hXsType hWsTy hFullTy
+    (bvConcatPullup3NilEq op xs ws y z u nxm nyu nyum nu num hBodyTy)
   have hAggTrans : RuleProofs.eo_has_smt_translation
       (bvConcatPullupAggregate op xs ws) := by
     unfold RuleProofs.eo_has_smt_translation
@@ -6899,7 +6982,7 @@ theorem bvConcatPullup1BaseContext
   have hRecNN :
       __smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs tail)) ≠
         SmtType.None := by
-    rw [← pullup_list_concat_eq_rec op.term xs tail hXsList hTailList]
+    rw [← eo_list_concat_eq_rec_of_ne_stuck op.term xs tail hLhsNe]
     simpa [bvConcatPullup1Lhs, full, tail] using hLhsSmtNN
   have hTailNN := pullup_list_concat_rec_right_smt_non_none op xs tail
     hXsList hRecNN
@@ -6927,7 +7010,7 @@ theorem bvConcatPullup1BaseContext
                 (__eo_to_smt ws)) =
               __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt full))
                 (__smtx_typeof (__eo_to_smt ws)) by
-            rw [__smtx_typeof.eq_45]) hTailNN
+            rw [__smtx_typeof.eq_44]) hTailNN
   rcases hTailArgs with ⟨w, hFullTy, hWsTy⟩
   have hRecTy := pullup_list_concat_rec_result_smt_type op xs tail w
     hXsList (op.binarySmtType full ws w hFullTy hWsTy) hRecNN
@@ -6941,17 +7024,20 @@ theorem bvConcatPullup1BaseContext
   let c := __eo_list_concat op.term xs ws
   have hCList : __eo_is_list op.term c = Term.Boolean true := by
     dsimp [c]
-    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+    rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
     exact eo_list_concat_rec_is_list_true_of_lists op.term xs ws
       hXsList hWsList
   have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.BitVec w := by
     rcases hXsType with hXsTy | hXsNil
     · dsimp [c]
-      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList]
+      rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe)]
       exact op.listConcatRecSmtType xs ws w hXsList hWsList hXsTy hWsTy
     · have hCeq : c = ws := by
         dsimp [c]
-        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList,
+        rw [pullup_list_concat_eq_rec op.term xs ws hXsList hWsList
+        (pullup_lhs_nil_eq op xs ws full hLhsNe),
           hXsNil ws]
       rw [hCeq]
       exact hWsTy

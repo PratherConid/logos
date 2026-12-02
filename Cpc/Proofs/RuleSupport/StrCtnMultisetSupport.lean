@@ -413,32 +413,26 @@ theorem mk_typedList_cons_isTL (x xs : Term)
 
 theorem eoListSeqValueCount_concat
     (M : SmtModel) (v : SmtValue) (L R : Term)
-    (hL : SetsEvalOpSupport.IsTL L) (hR : SetsEvalOpSupport.IsTL R) :
+    (hL : SetsEvalOpSupport.IsTL L) (hR : SetsEvalOpSupport.IsTL R)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R ≠
+        Term.Stuck) :
     eoListSeqValueCount M v
         (__eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R) =
       eoListSeqValueCount M v L + eoListSeqValueCount M v R := by
-  rw [show __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R =
-      __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) L)
-        (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) R)
-          (Term.Boolean true) (__eo_list_concat_rec L R)) from rfl,
-    SetsEvalOpSupport.isTL_is_list L hL, SetsEvalOpSupport.req_tt,
-    SetsEvalOpSupport.isTL_is_list R hR, SetsEvalOpSupport.req_tt]
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
   exact eoListSeqValueCount_concat_rec M v L R
     (SetsEvalOpSupport.isTL_isElemList L hL)
     (SetsEvalOpSupport.isTL_ne_stuck hR)
 
 theorem eo_list_concat_isTL (L R : Term)
-    (hL : SetsEvalOpSupport.IsTL L) (hR : SetsEvalOpSupport.IsTL R) :
+    (hL : SetsEvalOpSupport.IsTL L) (hR : SetsEvalOpSupport.IsTL R)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R ≠
+        Term.Stuck) :
     SetsEvalOpSupport.IsTL
       (__eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R) := by
-  rw [show __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R =
-      __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) L)
-        (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) R)
-          (Term.Boolean true) (__eo_list_concat_rec L R)) from rfl,
-    SetsEvalOpSupport.isTL_is_list L hL, SetsEvalOpSupport.req_tt,
-    SetsEvalOpSupport.isTL_is_list R hR, SetsEvalOpSupport.req_tt]
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
   exact SetsEvalOpSupport.isTL_concat_rec L hL R hR
 
 theorem eval_seq_of_type (M : SmtModel) (hM : model_wf M)
@@ -488,12 +482,12 @@ private theorem ctn_list_concat_args_ne_stuck (f a b : Term)
   · intro ha
     subst ha
     apply h
-    cases f <;> simp [__eo_list_concat, __eo_is_list, __eo_requires,
+    cases f <;> simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
       native_ite, native_teq]
   · intro hb
     subst hb
     apply h
-    cases f <;> simp [__eo_list_concat, __eo_is_list, __eo_requires,
+    cases f <;> simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
       native_ite, native_teq]
 
 theorem str_multiset_overapprox_sound
@@ -528,12 +522,12 @@ theorem str_multiset_overapprox_sound
         injection hSxy
       constructor
       · exact eo_list_concat_isTL (__str_multiset_overapprox s)
-          (__str_multiset_overapprox ss) hTLs hTLss
+          (__str_multiset_overapprox ss) hTLs hTLss hNe
       · change valueCount v (native_unpack_seq S) <=
           eoListSeqValueCount M v
             (__eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons)
               (__str_multiset_overapprox s) (__str_multiset_overapprox ss))
-        rw [eoListSeqValueCount_concat M v _ _ hTLs hTLss]
+        rw [eoListSeqValueCount_concat M v _ _ hTLs hTLss hNe]
         rw [hSeq, hUnpack, valueCount_append]
         omega
   | case3 s n m ihS =>
@@ -604,7 +598,7 @@ theorem str_multiset_overapprox_sound
       obtain ⟨hTLrepl, hBoundrepl⟩ := ihRepl Srepl U hreplTy hSrepl hNeRepl
       constructor
       · exact eo_list_concat_isTL (__str_multiset_overapprox s)
-          (__str_multiset_overapprox repl) hTLs hTLrepl
+          (__str_multiset_overapprox repl) hTLs hTLrepl hNe
       · rw [show __eo_to_smt
             (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace) s) pat) repl) =
               SmtTerm.str_replace (__eo_to_smt s) (__eo_to_smt pat) (__eo_to_smt repl) by rfl]
@@ -616,7 +610,7 @@ theorem str_multiset_overapprox_sound
           eoListSeqValueCount M v
             (__eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons)
               (__str_multiset_overapprox s) (__str_multiset_overapprox repl))
-        rw [eoListSeqValueCount_concat M v _ _ hTLs hTLrepl]
+        rw [eoListSeqValueCount_concat M v _ _ hTLs hTLrepl hNe]
         have hReplace :
             valueCount v (native_unpack_seq S) <=
               valueCount v (native_unpack_seq Ss) +
@@ -1048,16 +1042,13 @@ theorem noAtomOverlapList_concat
     (L R : Term)
     (hL : SetsEvalOpSupport.IsTL L) (hR : SetsEvalOpSupport.IsTL R)
     (hNoL : NoAtomOverlapList M hM T L)
-    (hNoR : NoAtomOverlapList M hM T R) :
+    (hNoR : NoAtomOverlapList M hM T R)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R ≠
+        Term.Stuck) :
     NoAtomOverlapList M hM T
       (__eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R) := by
-  rw [show __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons) L R =
-      __eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) L)
-        (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) R)
-          (Term.Boolean true) (__eo_list_concat_rec L R)) from rfl,
-    SetsEvalOpSupport.isTL_is_list L hL, SetsEvalOpSupport.req_tt,
-    SetsEvalOpSupport.isTL_is_list R hR, SetsEvalOpSupport.req_tt]
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
   exact noAtomOverlapList_concat_rec M hM T L R hL hR hNoL hNoR
 
 theorem str_multiset_overapprox_word_charChain_noAtom
@@ -1145,10 +1136,10 @@ theorem str_multiset_overapprox_noAtom
       obtain ⟨hTLss, hNoSs⟩ := ihSs T hssTy hNeSs
       constructor
       · exact eo_list_concat_isTL (__str_multiset_overapprox s)
-          (__str_multiset_overapprox ss) hTLs hTLss
+          (__str_multiset_overapprox ss) hTLs hTLss hNe
       · exact noAtomOverlapList_concat M hM T
           (__str_multiset_overapprox s) (__str_multiset_overapprox ss)
-          hTLs hTLss hNoS hNoSs
+          hTLs hTLss hNoS hNoSs hNe
   | case3 s n m ihS =>
       intro T hTy hNe
       change __str_multiset_overapprox s ≠ Term.Stuck at hNe
@@ -1208,10 +1199,10 @@ theorem str_multiset_overapprox_noAtom
       obtain ⟨hTLrepl, hNoRepl⟩ := ihRepl T hreplTy hNeRepl
       constructor
       · exact eo_list_concat_isTL (__str_multiset_overapprox s)
-          (__str_multiset_overapprox repl) hTLs hTLrepl
+          (__str_multiset_overapprox repl) hTLs hTLrepl hNe
       · exact noAtomOverlapList_concat M hM T
           (__str_multiset_overapprox s) (__str_multiset_overapprox repl)
-          hTLs hTLrepl hNoS hNoRepl
+          hTLs hTLrepl hNoS hNoRepl hNe
   | case5 s _hNotStuck hNotConcat _hNotSubstr _hNotReplace =>
       intro T hTy hNe
       have hsNe : s ≠ Term.Stuck := by
@@ -2527,41 +2518,19 @@ theorem scratch_smt_typeof_list_concat_str_concat_of_seq
     (hListA : __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hListZ : __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
-    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
+    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T)
+    (hNe : __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __smtx_typeof
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)) =
       SmtType.Seq T := by
-  change __smtx_typeof (__eo_to_smt
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)))) =
-    SmtType.Seq T
-  rw [hListA, hListZ]
-  simp [eo_requires_self_eq_of_ne_stuck]
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
   exact smt_typeof_list_concat_rec_str_concat_of_seq a z T hListA haTy hzTy
 
 theorem scratch_list_concat_lists_of_ne_stuck (a z : Term)
     (h : __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ∧
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true := by
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) ≠
-    Term.Stuck at h
-  have hA := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec a z)) h
-  have hZ := eo_requires_eq_of_ne_stuck
-    (__eo_is_list (Term.UOp UserOp.str_concat) z) (Term.Boolean true)
-    (__eo_list_concat_rec a z) hInnerNe
-  exact ⟨hA, hZ⟩
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck (Term.UOp UserOp.str_concat) a z h
 
 private def scratch_intRangeTerm : native_Int -> Nat -> Term
   | _start, 0 =>
@@ -2790,7 +2759,7 @@ theorem scratch_str_flatten_concat_string_stuck
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 theorem scratch_str_flatten_concat_string_len_lt
     (s : native_String) (tail : Term)
@@ -2869,7 +2838,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
         simp [__eo_is_list] at hLists
       exact scratch_smt_typeof_list_concat_str_concat_of_seq
         (__str_flatten (mkConcat a a2)) (__str_flatten b) T hLists.1 hLists.2
-        (ih1 T hHeadTy hHeadNe) (ih2 T hTailTy hTailNe)
+        (ih1 T hHeadTy hHeadNe) (ih2 T hTailTy hTailNe) hFlatNe
   | case3 s ss hNotConcat ih =>
       intro T hTy hFlatNe
       obtain ⟨hsTy, hssTy⟩ := strConcat_args_of_seq_type s ss T hTy
@@ -2905,7 +2874,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
         rw [hFlatEq]
         exact scratch_smt_typeof_list_concat_str_concat_of_seq
           (substrWord w 0 w.length) (__str_flatten ss) T hLeftList
-          hLists.2 hLeftTy hTailTy
+          hLists.2 hLeftTy hTailTy hConcatNe
       · obtain ⟨bStr, hStrBool⟩ := eo_is_str_boolean_of_ne_stuck s hsNe
         have hStrFalse : __eo_is_str s = Term.Boolean false := by
           cases bStr <;> simp_all
@@ -2925,43 +2894,25 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
       rw [eo_requires_eq_result_of_ne_stuck t (__seq_empty (__eo_typeof t)) t hFlatNe]
       exact hTy
 
-theorem scratch_eo_list_concat_charChain_nil_eq_tail (tail : Term)
-    (hTailList :
-      __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true) :
-    __eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm []) tail =
-      tail := by
-  change __eo_list_concat (Term.UOp UserOp.str_concat) (Term.String []) tail =
-    tail
-  have hNilList :
-      __eo_is_list (Term.UOp UserOp.str_concat) (Term.String []) =
-        Term.Boolean true :=
-    scratch_charChainTerm_is_list []
+theorem scratch_eo_list_concat_rec_charChain_nil_eq_tail (tail : Term) :
+    __eo_list_concat_rec (charChainTerm []) tail = tail := by
+  change __eo_list_concat_rec (Term.String []) tail = tail
   have hNilNil :
       __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
         Term.Boolean true := by
     simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
     change decide (Term.String [] = Term.String []) = true
     simp
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) (Term.String []))
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) tail)
-        (Term.Boolean true) (__eo_list_concat_rec (Term.String []) tail)) =
-    tail
-  rw [hNilList, hTailList]
-  simp [eo_requires_self_eq_of_ne_stuck,
-    eo_list_concat_rec_str_concat_nil_eq_of_nil_true (Term.String []) tail hNilNil]
+  exact eo_list_concat_rec_str_concat_nil_eq_of_nil_true (Term.String [])
+    tail hNilNil
 
-theorem scratch_eo_list_concat_charChain_cons_eq (c : native_Char)
+theorem scratch_eo_list_concat_rec_charChain_cons_eq (c : native_Char)
     (cs : native_String) (tail : Term)
     (hTailList :
       __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true) :
-    __eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm (c :: cs)) tail =
+    __eo_list_concat_rec (charChainTerm (c :: cs)) tail =
       mkConcat (Term.String [c])
-        (__eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm cs) tail) := by
-  have hConsList :
-      __eo_is_list (Term.UOp UserOp.str_concat) (charChainTerm (c :: cs)) =
-        Term.Boolean true :=
-    scratch_charChainTerm_is_list (c :: cs)
+        (__eo_list_concat_rec (charChainTerm cs) tail) := by
   have hRestList :
       __eo_is_list (Term.UOp UserOp.str_concat) (charChainTerm cs) =
         Term.Boolean true :=
@@ -2974,91 +2925,56 @@ theorem scratch_eo_list_concat_charChain_cons_eq (c : native_Char)
       __eo_list_concat_rec (charChainTerm cs) tail ≠ Term.Stuck :=
     eo_list_concat_rec_ne_stuck_of_list
       (Term.UOp UserOp.str_concat) (charChainTerm cs) tail hRestList hTailNe
-  have hLeft :
-      __eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm (c :: cs)) tail =
-        __eo_list_concat_rec (charChainTerm (c :: cs)) tail := by
-    change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat)
-        (charChainTerm (c :: cs))) (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) tail)
-          (Term.Boolean true) (__eo_list_concat_rec (charChainTerm (c :: cs)) tail)) =
-      __eo_list_concat_rec (charChainTerm (c :: cs)) tail
-    rw [hConsList, hTailList]
-    simp [eo_requires_self_eq_of_ne_stuck]
-  have hRight :
-      __eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm cs) tail =
-        __eo_list_concat_rec (charChainTerm cs) tail := by
-    change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat)
-        (charChainTerm cs)) (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) tail)
-          (Term.Boolean true) (__eo_list_concat_rec (charChainTerm cs) tail)) =
-      __eo_list_concat_rec (charChainTerm cs) tail
-    rw [hRestList, hTailList]
-    simp [eo_requires_self_eq_of_ne_stuck]
-  rw [hLeft, hRight]
   change __eo_list_concat_rec (mkConcat (Term.String [c]) (charChainTerm cs)) tail =
     mkConcat (Term.String [c]) (__eo_list_concat_rec (charChainTerm cs) tail)
   exact eo_list_concat_rec_str_concat_cons_eq_of_tail_ne_stuck
     (Term.String [c]) (charChainTerm cs) tail hInnerRecNe
 
-theorem scratch_flatSeqValueCount_list_concat_charChain (M : SmtModel)
+theorem scratch_flatSeqValueCount_list_concat_rec_charChain (M : SmtModel)
     (v : SmtValue) :
     ∀ w : native_String, ∀ tail : Term,
       __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true ->
       flatSeqValueCount M v
-          (__eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm w) tail) =
+          (__eo_list_concat_rec (charChainTerm w) tail) =
         valueCount v (w.map SmtValue.Char) + flatSeqValueCount M v tail
   | [], tail, hTailList => by
-      rw [scratch_eo_list_concat_charChain_nil_eq_tail tail hTailList]
+      rw [scratch_eo_list_concat_rec_charChain_nil_eq_tail tail]
       simp [valueCount]
   | c :: cs, tail, hTailList => by
-      rw [scratch_eo_list_concat_charChain_cons_eq c cs tail hTailList]
-      have hTailList' :
-          __eo_is_list (Term.UOp UserOp.str_concat)
-              (__eo_list_concat (Term.UOp UserOp.str_concat)
-                (charChainTerm cs) tail) =
-            Term.Boolean true := by
-        have hRestList := scratch_charChainTerm_is_list cs
-        change __eo_is_list (Term.UOp UserOp.str_concat)
-          (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) (charChainTerm cs))
-            (Term.Boolean true)
-            (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) tail)
-              (Term.Boolean true)
-              (__eo_list_concat_rec (charChainTerm cs) tail))) =
-          Term.Boolean true
-        rw [hRestList, hTailList]
-        simp [eo_requires_self_eq_of_ne_stuck]
-        exact eo_list_concat_rec_is_list_true_of_lists
-          (Term.UOp UserOp.str_concat) (charChainTerm cs) tail hRestList
-          hTailList
+      rw [scratch_eo_list_concat_rec_charChain_cons_eq c cs tail hTailList]
       have hHeadCount :
           seqTermValueCount M v (Term.String [c]) =
             if native_veq (SmtValue.Char c) v = true then 1 else 0 := by
         exact seqTermValueCount_of_atom_shape M v (SmtValue.Char c)
           (Term.String [c]) (Or.inl ⟨c, rfl⟩) rfl
-      have ih := scratch_flatSeqValueCount_list_concat_charChain M v cs tail hTailList
+      have ih := scratch_flatSeqValueCount_list_concat_rec_charChain M v cs tail hTailList
       simp [flatSeqValueCount, hHeadCount, ih, valueCount_cons]
       omega
+
+theorem scratch_flatSeqValueCount_list_concat_charChain (M : SmtModel)
+    (v : SmtValue) (w : native_String) (tail : Term)
+    (hTailList :
+      __eo_is_list (Term.UOp UserOp.str_concat) tail = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm w) tail ≠
+        Term.Stuck) :
+    flatSeqValueCount M v
+        (__eo_list_concat (Term.UOp UserOp.str_concat) (charChainTerm w) tail) =
+      valueCount v (w.map SmtValue.Char) + flatSeqValueCount M v tail := by
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
+  exact scratch_flatSeqValueCount_list_concat_rec_charChain M v w tail hTailList
 
 theorem scratch_flatSeqValueCount_list_concat (M : SmtModel) (v : SmtValue) :
     ∀ (a z : Term),
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ->
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true ->
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck ->
       flatSeqValueCount M v
           (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
         flatSeqValueCount M v a + flatSeqValueCount M v z := by
-  intro a z hAList hZList
-  have hConcat :
-      __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-        __eo_list_concat_rec a z := by
-    change
-      __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-          (Term.Boolean true)
-          (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-            (Term.Boolean true) (__eo_list_concat_rec a z)) =
-        __eo_list_concat_rec a z
-    rw [hAList, hZList]
-    simp [eo_requires_self_eq_of_ne_stuck]
-  rw [hConcat]
+  intro a z hAList hZList hNe
+  rw [eo_list_concat_eq_rec_of_ne_stuck _ _ _ hNe]
+  clear hNe
   induction a, z using __eo_list_concat_rec.induct with
   | case1 z =>
       simp [__eo_is_list] at hAList
@@ -3076,18 +2992,7 @@ theorem scratch_flatSeqValueCount_list_concat (M : SmtModel) (v : SmtValue) :
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck :=
         eo_list_concat_rec_ne_stuck_of_list
           (Term.UOp UserOp.str_concat) xs z hXsList hZ
-      have hTailConcat :
-          __eo_list_concat (Term.UOp UserOp.str_concat) xs z =
-            __eo_list_concat_rec xs z := by
-        change
-          __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) xs)
-              (Term.Boolean true)
-              (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-                (Term.Boolean true) (__eo_list_concat_rec xs z)) =
-            __eo_list_concat_rec xs z
-        rw [hXsList, hZList]
-        simp [eo_requires_self_eq_of_ne_stuck]
-      have hIH := ih hXsList hZList hTailConcat
+      have hIH := ih hXsList hZList
       rw [eo_list_concat_rec_str_concat_cons_eq_of_tail_ne_stuck
         x xs z hTailNe]
       simp [flatSeqValueCount, hIH, Nat.add_assoc]
@@ -3182,7 +3087,8 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
       have hHeadBound := ih1 Shead T hHeadTy hHeadEval hHeadNe
       have hTailBound := ih2 Stail T hTailTy hTailEval hTailNe
       rw [scratch_flatSeqValueCount_list_concat M v
-        (__str_flatten (mkConcat a a2)) (__str_flatten b) hLists.1 hLists.2]
+        (__str_flatten (mkConcat a a2)) (__str_flatten b) hLists.1 hLists.2
+        hFlatNe]
       rw [hSeq, hUnpack, valueCount_append]
       simp only [mkConcat] at hHeadBound ⊢
       omega
@@ -3216,7 +3122,8 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
         have hTailBound := ih Sss T hssTy hSssEval hTailFlatNe
         rw [hFlatEq, substrWord_eq_charChainTerm]
         rw [scratch_flatSeqValueCount_list_concat_charChain M v w
-          (__str_flatten ss) hLists.2]
+          (__str_flatten ss) hLists.2
+          (by rw [← substrWord_eq_charChainTerm]; exact hConcatNe)]
         rw [hSeq, hUnpack, valueCount_append,
           valueCount_string_eval M v w Ss hSsEval]
         omega

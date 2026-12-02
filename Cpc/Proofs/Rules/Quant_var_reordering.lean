@@ -536,6 +536,30 @@ private theorem eo_to_smt_exists_eoListOfTerms_binders
           simp [eoListOfTerms, smtExistsOfBinders, quantTermBinder,
             ih htail]
 
+/-- An `__eo_list_meq` that is `true` has its two `__eo_list_minclude_rec`
+checks `true`; what it requires besides is that the lists end in the same nil. -/
+private theorem eo_list_meq_and_of_eq_true {f a b : Term}
+    (h : __eo_list_meq f a b = Term.Boolean true) :
+    __eo_and
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (Term.Boolean true))
+        (__eo_list_minclude_rec
+          (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_get_elements_rec b))
+          (__eo_requires (__eo_is_list f a) (Term.Boolean true) (__eo_get_elements_rec a))
+          (Term.Boolean true)) =
+      Term.Boolean true := by
+  simp only [__eo_list_meq] at h
+  revert h
+  generalize __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = c
+  intro h
+  by_cases hc : native_teq c (Term.Boolean true) = true
+  · have hc' : c = Term.Boolean true := by simpa [native_teq] using hc
+    subst c
+    simpa [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] using h
+  · simp [__eo_requires, hc, native_ite] at h
+
 private theorem term_lists_perm_of_list_meq
     {xs ys : List Term}
     (hxs : ∀ t ∈ xs, t ≠ Term.Stuck)
@@ -551,9 +575,10 @@ private theorem term_lists_perm_of_list_meq
           (__eo_list_minclude_rec (eoListOfTerms ys) (eoListOfTerms xs)
             (Term.Boolean true)) =
         Term.Boolean true := by
-    simpa [__eo_list_meq, eoListOfTerms_is_list_true,
+    simpa [eoListOfTerms_is_list_true,
       eo_get_elements_rec_eoListOfTerms, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not] using hMeq
+      native_teq, native_not, SmtEval.native_not]
+      using eo_list_meq_and_of_eq_true hMeq
   have hBoth :=
     eo_and_eq_true_cases_local
       (__eo_list_minclude_rec (eoListOfTerms xs) (eoListOfTerms ys)

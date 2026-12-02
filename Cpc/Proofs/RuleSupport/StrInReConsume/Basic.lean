@@ -2571,7 +2571,7 @@ theorem str_re_consume_model_rel_of_re_none_result
     (Term.UOp UserOp.re_none) side hEqTrans hSideFalse
   intro ss rv _hSEval hREval
   change __smtx_model_eval M SmtTerm.re_none = SmtValue.RegLan rv at hREval
-  rw [__smtx_model_eval.eq_107] at hREval
+  rw [__smtx_model_eval.eq_106] at hREval
   cases hREval
   exact native_str_in_re_re_none (native_unpack_string ss)
 
@@ -2615,7 +2615,7 @@ theorem str_re_consume_model_rel_of_re_all_result
       native_string_valid (native_unpack_string ss) = true :=
     native_unpack_string_valid_of_typeof_seq_char hSeqTy
   change __smtx_model_eval M SmtTerm.re_all = SmtValue.RegLan rv at hREval
-  rw [__smtx_model_eval.eq_108] at hREval
+  rw [__smtx_model_eval.eq_107] at hREval
   cases hREval
   have hInputTrue :
       native_str_in_re (native_unpack_string ss) native_re_all = true :=
@@ -5854,27 +5854,11 @@ theorem str_re_consume_range_singleton_no_prefix_of_evals_local
 
 theorem eo_list_concat_eq_rec_of_lists_local
     (a z : Term)
-    (hListA :
-      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
-    (hListZ :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_list_concat_rec a z := by
-  have hzNe : z ≠ Term.Stuck := by
-    intro hz
-    subst z
-    simp [__eo_is_list] at hListZ
-  have hRecNe :
-      __eo_list_concat_rec a z ≠ Term.Stuck :=
-    eo_list_concat_rec_ne_stuck_of_list (Term.UOp UserOp.str_concat)
-      a z hListA hzNe
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) =
-    __eo_list_concat_rec a z
-  rw [hListA, hListZ]
-  simp [eo_requires_self_eq_of_ne_stuck]
+      __eo_list_concat_rec a z :=
+  eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.str_concat) a z hNe
 
 theorem smt_typeof_eo_list_concat_str_concat_of_seq_local
     (a z : Term) (T : SmtType)
@@ -5883,11 +5867,13 @@ theorem smt_typeof_eo_list_concat_str_concat_of_seq_local
     (hListZ :
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
-    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
+    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __smtx_typeof
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)) =
       SmtType.Seq T := by
-  rw [eo_list_concat_eq_rec_of_lists_local a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists_local a z hNe]
   exact smt_typeof_list_concat_rec_str_concat_of_seq a z T hListA haTy
     hzTy
 
@@ -5896,11 +5882,13 @@ theorem eo_is_list_eo_list_concat_str_concat_local
     (hListA :
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hListZ :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_is_list (Term.UOp UserOp.str_concat)
         (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
       Term.Boolean true := by
-  rw [eo_list_concat_eq_rec_of_lists_local a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists_local a z hNe]
   exact eo_list_concat_rec_is_list_true_of_lists
     (Term.UOp UserOp.str_concat) a z hListA hListZ
 
@@ -5912,12 +5900,14 @@ theorem smt_value_rel_eo_list_concat_str_concat_local
     (hListZ :
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
-    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
+    (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     RuleProofs.smt_value_rel
       (__smtx_model_eval M
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)))
       (__smtx_model_eval M (__eo_to_smt (mkConcat a z))) := by
-  rw [eo_list_concat_eq_rec_of_lists_local a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists_local a z hNe]
   exact smt_value_rel_list_concat_rec_str_concat M hM a z T
     hListA haTy hzTy
 
@@ -6053,7 +6043,11 @@ theorem str_list_concat_singleton_intro_eval_rel_local
     (hSTy :
       __smtx_typeof (__eo_to_smt s) =
         SmtType.Seq SmtType.Char)
-    (hIntro : __str_nary_intro s ≠ Term.Stuck) :
+    (hIntro : __str_nary_intro s ≠ Term.Stuck)
+    (hConcatNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) acc
+          (__str_nary_intro s) ≠
+        Term.Stuck) :
     ∃ outSs,
       __smtx_model_eval M
           (__eo_to_smt
@@ -6087,7 +6081,7 @@ theorem str_list_concat_singleton_intro_eval_rel_local
         SmtType.Seq SmtType.Char :=
     smt_typeof_eo_list_concat_str_concat_of_seq_local acc
       (__str_nary_intro s) SmtType.Char hAccList hIntroList hAccTy
-      hIntroTy
+      hIntroTy hConcatNe
   have hConcatEvalTy :
       __smtx_typeof_value
           (__smtx_model_eval M
@@ -6115,7 +6109,7 @@ theorem str_list_concat_singleton_intro_eval_rel_local
           (__str_nary_intro s)))) :=
     smt_value_rel_eo_list_concat_str_concat_local M hM acc
       (__str_nary_intro s) SmtType.Char hAccList hIntroList hAccTy
-      hIntroTy
+      hIntroTy hConcatNe
   have hIntroRel :
       RuleProofs.smt_value_rel
         (__smtx_model_eval M (__eo_to_smt (__str_nary_intro s)))
@@ -6136,7 +6130,7 @@ theorem str_list_concat_singleton_intro_eval_rel_local
     simpa [hOutEval] using hTrans
   exact ⟨outSs, hOutEval, hConcatTy,
     eo_is_list_eo_list_concat_str_concat_local acc (__str_nary_intro s)
-      hAccList hIntroList,
+      hAccList hIntroList hConcatNe,
     hRel⟩
 
 theorem str_list_concat_singleton_intro_str_to_re_rel_local
@@ -6157,7 +6151,11 @@ theorem str_list_concat_singleton_intro_str_to_re_rel_local
     (hSEval :
       __smtx_model_eval M (__eo_to_smt s) =
         SmtValue.Seq ss)
-    (hIntro : __str_nary_intro s ≠ Term.Stuck) :
+    (hIntro : __str_nary_intro s ≠ Term.Stuck)
+    (hConcatNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) acc
+          (__str_nary_intro s) ≠
+        Term.Stuck) :
     ∃ outSs,
       __smtx_model_eval M
           (__eo_to_smt
@@ -6181,7 +6179,7 @@ theorem str_list_concat_singleton_intro_str_to_re_rel_local
             (native_str_to_re (native_unpack_string accSs))
             (native_str_to_re (native_unpack_string ss)))) := by
   rcases str_list_concat_singleton_intro_eval_rel_local M hM acc s
-      hAccList hAccTy hSTy hIntro with
+      hAccList hAccTy hSTy hIntro hConcatNe with
     ⟨outSs, hOutEval, hOutTy, hOutList, hOutRel⟩
   let packed :=
     native_pack_seq (__smtx_elem_typeof_seq_value accSs)
@@ -8791,10 +8789,6 @@ theorem StrInReConsumeInternal.re_unflatten_re_concat_rels_local
           simp)
       have hIntroNe : __str_nary_intro s ≠ Term.Stuck :=
         str_nary_intro_ne_stuck_of_seq_type_local s SmtType.Char hSTy
-      rcases str_list_concat_singleton_intro_str_to_re_rel_local M hM
-          acc s accSs ss hAccList hAccTy hAccEval hSTy hSEval
-          hIntroNe with
-        ⟨newSs, hNewEval, hNewTy, hNewList, hNewStrRel⟩
       have hTailNe :
           __re_unflatten_str
               (__eo_list_concat (Term.UOp UserOp.str_concat) acc
@@ -8802,6 +8796,17 @@ theorem StrInReConsumeInternal.re_unflatten_re_concat_rels_local
             Term.Stuck :=
         re_unflatten_str_false_str_to_re_tail_ne_stuck_local acc s b
           hAccNe (by simpa [r] using hNe)
+      have hConcatNe :
+          __eo_list_concat (Term.UOp UserOp.str_concat) acc
+              (__str_nary_intro s) ≠
+            Term.Stuck := by
+        intro hStuck
+        rw [hStuck] at hTailNe
+        exact hTailNe (__re_unflatten_str.eq_1 b)
+      rcases str_list_concat_singleton_intro_str_to_re_rel_local M hM
+          acc s accSs ss hAccList hAccTy hAccEval hSTy hSEval
+          hIntroNe hConcatNe with
+        ⟨newSs, hNewEval, hNewTy, hNewList, hNewStrRel⟩
       rcases hBStr
           (__eo_list_concat (Term.UOp UserOp.str_concat) acc
             (__str_nary_intro s)) newSs rb hNewList hNewTy hNewEval
@@ -11138,7 +11143,7 @@ theorem str_re_consume_model_rel_of_str_concat_re_allchar_prefix
         SmtValue.RegLan native_re_allchar := by
     change __smtx_model_eval M SmtTerm.re_allchar =
       SmtValue.RegLan native_re_allchar
-    rw [__smtx_model_eval.eq_106]
+    rw [__smtx_model_eval.eq_105]
   have hRConcatEval :
       __smtx_model_eval M
           (__eo_to_smt
@@ -12834,7 +12839,7 @@ theorem str_re_consume_model_rel_of_re_inter_all_right
         SmtValue.RegLan native_re_all := by
     change __smtx_model_eval M SmtTerm.re_all =
       SmtValue.RegLan native_re_all
-    rw [__smtx_model_eval.eq_108]
+    rw [__smtx_model_eval.eq_107]
   have hInterEval :
       __smtx_model_eval M (__eo_to_smt inter) =
         SmtValue.RegLan (native_re_inter rv native_re_all) := by
@@ -12944,7 +12949,7 @@ theorem str_re_consume_model_rel_of_re_inter_all_left
         SmtValue.RegLan native_re_all := by
     change __smtx_model_eval M SmtTerm.re_all =
       SmtValue.RegLan native_re_all
-    rw [__smtx_model_eval.eq_108]
+    rw [__smtx_model_eval.eq_107]
   have hInterEval :
       __smtx_model_eval M (__eo_to_smt inter) =
         SmtValue.RegLan (native_re_inter native_re_all rv) := by
@@ -13052,7 +13057,7 @@ theorem str_re_consume_model_rel_of_re_union_none_right
         SmtValue.RegLan native_re_none := by
     change __smtx_model_eval M SmtTerm.re_none =
       SmtValue.RegLan native_re_none
-    rw [__smtx_model_eval.eq_107]
+    rw [__smtx_model_eval.eq_106]
   have hUnionEval :
       __smtx_model_eval M (__eo_to_smt union) =
         SmtValue.RegLan (native_re_union rv native_re_none) := by
@@ -13158,7 +13163,7 @@ theorem str_re_consume_model_rel_of_re_union_none_left
         SmtValue.RegLan native_re_none := by
     change __smtx_model_eval M SmtTerm.re_none =
       SmtValue.RegLan native_re_none
-    rw [__smtx_model_eval.eq_107]
+    rw [__smtx_model_eval.eq_106]
   have hUnionEval :
       __smtx_model_eval M (__eo_to_smt union) =
         SmtValue.RegLan (native_re_union native_re_none rv) := by

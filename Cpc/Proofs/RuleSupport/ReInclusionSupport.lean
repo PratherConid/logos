@@ -1358,7 +1358,7 @@ private theorem re_unbound_allchar_prefix_closed
         SmtValue.RegLan native_re_allchar := by
     change __smtx_model_eval M SmtTerm.re_allchar =
       SmtValue.RegLan native_re_allchar
-    rw [__smtx_model_eval.eq_106]
+    rw [__smtx_model_eval.eq_105]
   have hFullEval :
       __smtx_model_eval M
           (__eo_to_smt
@@ -2652,7 +2652,7 @@ theorem str_flatten_concat_string_stuck_local
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 theorem str_flatten_concat_string_len_lt_local
     (s : native_String) (tail : Term)
@@ -2736,19 +2736,10 @@ private theorem eo_mk_apply_stuck_right_local (f : Term) :
 private theorem eo_list_concat_str_stuck_right_local (a : Term) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a Term.Stuck =
       Term.Stuck := by
-  show __eo_requires
-      (__eo_is_list (Term.UOp UserOp.str_concat) a) (Term.Boolean true)
-      (__eo_requires
-        (__eo_is_list (Term.UOp UserOp.str_concat) Term.Stuck)
-        (Term.Boolean true)
-        (__eo_list_concat_rec a Term.Stuck)) = Term.Stuck
-  have hInner :
-      __eo_requires
-          (__eo_is_list (Term.UOp UserOp.str_concat) Term.Stuck)
-          (Term.Boolean true)
-          (__eo_list_concat_rec a Term.Stuck) = Term.Stuck := rfl
-  rw [hInner]
-  exact eo_requires_stuck_result_local _ _
+  apply Classical.byContradiction
+  intro hNe
+  have hList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe).2
+  simp [__eo_is_list] at hList
 
 private theorem eo_ite_stuck_both_local (c : Term) :
     __eo_ite c Term.Stuck Term.Stuck = Term.Stuck := by
@@ -2766,11 +2757,9 @@ private theorem seq_empty_is_list_or_stuck_local (X : Term) :
     __seq_empty X = Term.Stuck ∨
       __eo_is_list (Term.UOp UserOp.str_concat) (__seq_empty X) =
         Term.Boolean true := by
-  rw [__seq_empty.eq_def]
-  split
-  · exact Or.inl rfl
-  · exact Or.inr rfl
-  · exact Or.inr rfl
+  by_cases h : __seq_empty X = Term.Stuck
+  · exact Or.inl h
+  · exact Or.inr (eo_is_list_str_concat_seq_empty_of_ne_stuck X h)
 
 private theorem str_flatten_ne_stuck_is_list_local :
     ∀ t : Term, __str_flatten t ≠ Term.Stuck ->
@@ -2783,35 +2772,7 @@ private theorem str_flatten_ne_stuck_is_list_local :
   | case2 a a2 b _ih1 ih2 =>
       intro h
       rw [__str_flatten.eq_2] at h
-      have hNe0 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) a)
-                    a2)))
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.str_concat)
-                  (__str_flatten b))
-                (Term.Boolean true)
-                (__eo_list_concat_rec
-                  (__str_flatten
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.str_concat) a) a2))
-                  (__str_flatten b))) ≠ Term.Stuck := h
-      have hNe1 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten b))
-              (Term.Boolean true)
-              (__eo_list_concat_rec
-                (__str_flatten
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp.str_concat) a) a2))
-                (__str_flatten b)) ≠ Term.Stuck := by
-        rw [← eo_requires_eq_result_of_ne_stuck _ _ _ hNe0]
-        exact hNe0
-      have hFBList := eo_requires_eq_of_ne_stuck _ _ _ hNe1
+      have hFBList := (eo_list_concat_lists_of_ne_stuck _ _ _ h).2
       have hFBNe : __str_flatten b ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hFBList
@@ -2840,27 +2801,11 @@ private theorem str_flatten_ne_stuck_is_list_local :
 
 private theorem eo_list_concat_eq_rec_of_lists
     (a z : Term)
-    (hListA :
-      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
-    (hListZ :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
-      __eo_list_concat_rec a z := by
-  have hzNe : z ≠ Term.Stuck := by
-    intro hz
-    subst z
-    simp [__eo_is_list] at hListZ
-  have hRecNe :
-      __eo_list_concat_rec a z ≠ Term.Stuck :=
-    eo_list_concat_rec_ne_stuck_of_list (Term.UOp UserOp.str_concat)
-      a z hListA hzNe
-  change __eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) a)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.str_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec a z)) =
-    __eo_list_concat_rec a z
-  rw [hListA, hListZ]
-  simp [eo_requires_self_eq_of_ne_stuck]
+      __eo_list_concat_rec a z :=
+  eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.str_concat) a z hNe
 
 private theorem smt_typeof_eo_list_concat_str_concat_of_seq
     (a z : Term) (T : SmtType)
@@ -2868,12 +2813,14 @@ private theorem smt_typeof_eo_list_concat_str_concat_of_seq
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hListZ :
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
     (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
     __smtx_typeof
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)) =
       SmtType.Seq T := by
-  rw [eo_list_concat_eq_rec_of_lists a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists a z hNe]
   exact smt_typeof_list_concat_rec_str_concat_of_seq a z T hListA haTy hzTy
 
 private theorem eo_is_list_eo_list_concat_str_concat
@@ -2881,11 +2828,13 @@ private theorem eo_is_list_eo_list_concat_str_concat
     (hListA :
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hListZ :
-      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true) :
+      __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_is_list (Term.UOp UserOp.str_concat)
         (__eo_list_concat (Term.UOp UserOp.str_concat) a z) =
       Term.Boolean true := by
-  rw [eo_list_concat_eq_rec_of_lists a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists a z hNe]
   have hzNe : z ≠ Term.Stuck := by
     intro hz
     subst z
@@ -2900,13 +2849,15 @@ private theorem smt_value_rel_eo_list_concat_str_concat
       __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true)
     (hListZ :
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true)
+    (hNe :
+      __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck)
     (haTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T)
     (hzTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T) :
     RuleProofs.smt_value_rel
       (__smtx_model_eval M
         (__eo_to_smt (__eo_list_concat (Term.UOp UserOp.str_concat) a z)))
       (__smtx_model_eval M (__eo_to_smt (mkConcat a z))) := by
-  rw [eo_list_concat_eq_rec_of_lists a z hListA hListZ]
+  rw [eo_list_concat_eq_rec_of_lists a z hNe]
   exact smt_value_rel_list_concat_rec_str_concat M hM a z T
     hListA haTy hzTy
 
@@ -2946,28 +2897,10 @@ private theorem str_flatten_list_eval_rel
               (__str_flatten b) :=
         __str_flatten.eq_2 a a2 b
       rw [hFlatEq] at hFlatNe ⊢
-      have hNe0 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten (mkConcat a a2)))
-              (Term.Boolean true)
-              (__eo_requires
-                (__eo_is_list (Term.UOp UserOp.str_concat)
-                  (__str_flatten b))
-                (Term.Boolean true)
-                (__eo_list_concat_rec (__str_flatten (mkConcat a a2))
-                  (__str_flatten b))) ≠ Term.Stuck := hFlatNe
-      have hFAList := eo_requires_eq_of_ne_stuck _ _ _ hNe0
-      have hNe1 :
-          __eo_requires
-              (__eo_is_list (Term.UOp UserOp.str_concat)
-                (__str_flatten b))
-              (Term.Boolean true)
-              (__eo_list_concat_rec (__str_flatten (mkConcat a a2))
-                (__str_flatten b)) ≠ Term.Stuck := by
-        rw [← eo_requires_eq_result_of_ne_stuck _ _ _ hNe0]
-        exact hNe0
-      have hFBList := eo_requires_eq_of_ne_stuck _ _ _ hNe1
+      have hFAList :=
+        (eo_list_concat_lists_of_ne_stuck _ _ _ hFlatNe).1
+      have hFBList :=
+        (eo_list_concat_lists_of_ne_stuck _ _ _ hFlatNe).2
       have hFANe : __str_flatten (mkConcat a a2) ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hFAList
@@ -3024,11 +2957,11 @@ private theorem str_flatten_list_eval_rel
       have hFlatTy :=
         smt_typeof_eo_list_concat_str_concat_of_seq
           (__str_flatten (mkConcat a a2)) (__str_flatten b) T
-          hFAList hFBList hFATy hFBTy
+          hFAList hFBList hFlatNe hFATy hFBTy
       have hFlatList :=
         eo_is_list_eo_list_concat_str_concat
           (__str_flatten (mkConcat a a2)) (__str_flatten b)
-          hFAList hFBList
+          hFAList hFBList hFlatNe
       have hFlatEvalTy :
           __smtx_typeof_value
               (__smtx_model_eval M
@@ -3050,7 +2983,7 @@ private theorem str_flatten_list_eval_rel
       have hRel0 :=
         smt_value_rel_eo_list_concat_str_concat M hM
           (__str_flatten (mkConcat a a2)) (__str_flatten b) T
-          hFAList hFBList hFATy hFBTy
+          hFAList hFBList hFlatNe hFATy hFBTy
       have hRelHead :
           RuleProofs.smt_value_rel
             (__smtx_model_eval M
@@ -3135,8 +3068,7 @@ private theorem str_flatten_list_eval_rel
           intro hTailStuck
           apply hFlatNe
           rw [hFlatEq, hTailStuck]
-          simp [__eo_list_concat, __eo_is_list, __eo_requires, native_ite,
-            native_teq, native_not]
+          exact eo_list_concat_str_stuck_right_local _
         · have hStrFalse :
               __eo_is_str head = Term.Boolean false :=
             eo_is_str_false_of_not_string head hHeadNe hString
@@ -3166,6 +3098,13 @@ private theorem str_flatten_list_eval_rel
             __str_flatten (mkConcat (Term.String w) tail) = flatTerm := by
           simpa [flatTerm] using str_flatten_concat_string_eq_local w tail
             (str_flatten_concat_string_len_lt_local w tail hFlatNe)
+        have hConcatNe :
+            __eo_list_concat (Term.UOp UserOp.str_concat)
+                (substrWord w 0 w.length) (__str_flatten tail) ≠
+              Term.Stuck := by
+          rw [← str_flatten_concat_string_eq_local w tail
+            (str_flatten_concat_string_len_lt_local w tail hFlatNe)]
+          exact hFlatNe
         have hSubTy :
             __smtx_typeof (__eo_to_smt (substrWord w 0 w.length)) =
               SmtType.Seq T :=
@@ -3179,13 +3118,13 @@ private theorem str_flatten_list_eval_rel
             __smtx_typeof (__eo_to_smt flatTerm) = SmtType.Seq T := by
           exact smt_typeof_eo_list_concat_str_concat_of_seq
             (substrWord w 0 w.length) (__str_flatten tail) T
-            hSubList hFlatTailList hSubTy hFlatTailTy
+            hSubList hFlatTailList hConcatNe hSubTy hFlatTailTy
         have hFlatList :
             __eo_is_list (Term.UOp UserOp.str_concat) flatTerm =
               Term.Boolean true := by
           exact eo_is_list_eo_list_concat_str_concat
             (substrWord w 0 w.length) (__str_flatten tail)
-            hSubList hFlatTailList
+            hSubList hFlatTailList hConcatNe
         have hFlatEvalTy :
             __smtx_typeof_value (__smtx_model_eval M (__eo_to_smt flatTerm)) =
               SmtType.Seq T := by
@@ -3206,7 +3145,7 @@ private theorem str_flatten_list_eval_rel
                     (__str_flatten tail)))) := by
           exact smt_value_rel_eo_list_concat_str_concat M hM
             (substrWord w 0 w.length) (__str_flatten tail) T
-            hSubList hFlatTailList hSubTy hFlatTailTy
+            hSubList hFlatTailList hConcatNe hSubTy hFlatTailTy
         have hHeadRel :
             RuleProofs.smt_value_rel
               (__smtx_model_eval M
@@ -3832,27 +3771,9 @@ private theorem eval_list_concat_re_concat_rel_local
         SmtType.RegLan ∧
       RuleProofs.smt_value_rel (SmtValue.RegLan v)
         (SmtValue.RegLan (native_re_concat xv zv)) := by
-  have hDef : __eo_list_concat (Term.UOp UserOp.re_concat) x z =
-      __eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) x)
-        (Term.Boolean true)
-        (__eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) z)
-          (Term.Boolean true) (__eo_list_concat_rec x z)) := rfl
-  have hNe0 : __eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) x)
-      (Term.Boolean true)
-      (__eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) z)
-        (Term.Boolean true) (__eo_list_concat_rec x z)) ≠ Term.Stuck := by
-    rw [← hDef]
-    exact hNe
-  have hXList := eo_requires_eq_of_ne_stuck _ _ _ hNe0
-  have hOuterEq := eo_requires_eq_result_of_ne_stuck _ _ _ hNe0
-  have hNe1 : __eo_requires (__eo_is_list (Term.UOp UserOp.re_concat) z)
-      (Term.Boolean true) (__eo_list_concat_rec x z) ≠ Term.Stuck := by
-    rw [← hOuterEq]
-    exact hNe0
-  have hInnerEq := eo_requires_eq_result_of_ne_stuck _ _ _ hNe1
-  have hWhole : __eo_list_concat (Term.UOp UserOp.re_concat) x z =
-      __eo_list_concat_rec x z := by
-    rw [hDef, hOuterEq, hInnerEq]
+  have hXList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe).1
+  have hWhole :=
+    eo_list_concat_eq_rec_of_ne_stuck (Term.UOp UserOp.re_concat) x z hNe
   rw [hWhole]
   exact eval_list_concat_rec_re_concat_rel_local M hM x z hXList
     hXTy hZTy xv zv hXEval hZEval
@@ -3992,35 +3913,8 @@ theorem re_flatten_false_eval_rel
             (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
           (__re_flatten (Term.Boolean true) b) ≠ Term.Stuck := by
         simpa [__re_flatten] using hFlatNe
-      have hNe0' : __eo_requires
-          (__eo_is_list (Term.UOp UserOp.re_concat)
-            (__re_flatten (Term.Boolean true)
-              (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1)
-                a2)))
-          (Term.Boolean true)
-          (__eo_requires
-            (__eo_is_list (Term.UOp UserOp.re_concat)
-              (__re_flatten (Term.Boolean true) b))
-            (Term.Boolean true)
-            (__eo_list_concat_rec
-              (__re_flatten (Term.Boolean true)
-                (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1)
-                  a2))
-              (__re_flatten (Term.Boolean true) b))) ≠ Term.Stuck :=
-        hNe0
-      have hXList := eo_requires_eq_of_ne_stuck _ _ _ hNe0'
-      have hNe1 : __eo_requires
-          (__eo_is_list (Term.UOp UserOp.re_concat)
-            (__re_flatten (Term.Boolean true) b))
-          (Term.Boolean true)
-          (__eo_list_concat_rec
-            (__re_flatten (Term.Boolean true)
-              (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1)
-                a2))
-            (__re_flatten (Term.Boolean true) b)) ≠ Term.Stuck := by
-        rw [← eo_requires_eq_result_of_ne_stuck _ _ _ hNe0']
-        exact hNe0'
-      have hBList := eo_requires_eq_of_ne_stuck _ _ _ hNe1
+      have hXList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe0).1
+      have hBList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe0).2
       have hFlatXNe : __re_flatten (Term.Boolean true)
           (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1) a2) ≠
             Term.Stuck := by

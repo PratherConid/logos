@@ -431,6 +431,7 @@ private theorem is_list_nil_boolean_of_ne_stuck (t : Term) :
   intro hNe
   cases t <;>
     simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z,
+      __eo_and, __eo_is_bin, __eo_is_bin_internal,
       __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
 
 private theorem nil_payload_eq_zero
@@ -442,20 +443,9 @@ private theorem nil_payload_eq_zero
   intro hNilTrue hNilEval
   cases nil <;>
     simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z,
+      __eo_and, __eo_is_bin, __eo_is_bin_internal,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
-  case Numeral z =>
-    rw [show __eo_to_smt (Term.Numeral z) = SmtTerm.Numeral z by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case Rational q =>
-    rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
   case Binary wb nb =>
     have hEvalEq :
         SmtValue.Binary wb nb =

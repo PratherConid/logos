@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
@@ -328,7 +329,7 @@ theorem smtx_model_eval_str_in_re_string
   change __smtx_model_eval M
       (SmtTerm.str_in_re (SmtTerm.String str) (__eo_to_smt r)) =
     SmtValue.Boolean (native_str_in_re str rv)
-  rw [__smtx_model_eval.eq_121, __smtx_model_eval.eq_4, hREval]
+  rw [__smtx_model_eval.eq_120, __smtx_model_eval.eq_4, hREval]
   simp [__smtx_model_eval_str_in_re]
 
 private theorem re_nullable_term_eq (M : SmtModel) :
@@ -339,7 +340,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
   | Term.UOp UserOp.re_all, rv, hEval, _hNe => by
       have hTrans : __eo_to_smt (Term.UOp UserOp.re_all) = SmtTerm.re_all := by
         rfl
-      rw [hTrans, __smtx_model_eval.eq_108] at hEval
+      rw [hTrans, __smtx_model_eval.eq_107] at hEval
       cases hEval
       change Term.Boolean true =
         Term.Boolean (native_re_nullable native_re_all)
@@ -347,7 +348,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
   | Term.UOp UserOp.re_none, rv, hEval, _hNe => by
       have hTrans : __eo_to_smt (Term.UOp UserOp.re_none) = SmtTerm.re_none := by
         rfl
-      rw [hTrans, __smtx_model_eval.eq_107] at hEval
+      rw [hTrans, __smtx_model_eval.eq_106] at hEval
       cases hEval
       change Term.Boolean false =
         Term.Boolean (native_re_nullable native_re_none)
@@ -355,7 +356,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
   | Term.UOp UserOp.re_allchar, rv, hEval, _hNe => by
       have hTrans : __eo_to_smt (Term.UOp UserOp.re_allchar) = SmtTerm.re_allchar := by
         rfl
-      rw [hTrans, __smtx_model_eval.eq_106] at hEval
+      rw [hTrans, __smtx_model_eval.eq_105] at hEval
       cases hEval
       change Term.Boolean false =
         Term.Boolean (native_re_nullable native_re_allchar)
@@ -510,7 +511,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
         case re_allchar =>
           change __smtx_model_eval M SmtTerm.re_allchar =
             SmtValue.RegLan rv at hEval
-          rw [__smtx_model_eval.eq_106] at hEval
+          rw [__smtx_model_eval.eq_105] at hEval
           cases hEval
           change Term.Boolean false =
             Term.Boolean (native_re_nullable native_re_allchar)
@@ -518,7 +519,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
         case re_none =>
           change __smtx_model_eval M SmtTerm.re_none =
             SmtValue.RegLan rv at hEval
-          rw [__smtx_model_eval.eq_107] at hEval
+          rw [__smtx_model_eval.eq_106] at hEval
           cases hEval
           change Term.Boolean false =
             Term.Boolean (native_re_nullable native_re_none)
@@ -526,7 +527,7 @@ private theorem re_nullable_term_eq (M : SmtModel) :
         case re_all =>
           change __smtx_model_eval M SmtTerm.re_all =
             SmtValue.RegLan rv at hEval
-          rw [__smtx_model_eval.eq_108] at hEval
+          rw [__smtx_model_eval.eq_107] at hEval
           cases hEval
           change Term.Boolean true =
             Term.Boolean (native_re_nullable native_re_all)
@@ -953,6 +954,33 @@ private theorem str_concat_substrWord_is_list
         simp [hSub] at hTail ⊢ <;>
         exact hTail
 
+private theorem str_concat_empty_get_nil :
+    __eo_get_nil_rec (Term.UOp UserOp.str_concat) (Term.String []) =
+      Term.String [] := by
+  change
+    __eo_requires
+        (__eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []))
+        (Term.Boolean true) (Term.String []) =
+      Term.String []
+  have hNil :
+      __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
+        Term.Boolean true := by
+    simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
+      native_teq]
+  rw [hNil, eo_requires_true_true]
+
+/-- A word built by `substrWord` ends in the empty string. -/
+private theorem str_concat_substrWord_get_nil
+    (s : native_String) :
+    ∀ (n : Nat) (start : native_Int),
+      __eo_get_nil_rec (Term.UOp UserOp.str_concat) (substrWord s start n) =
+        Term.String []
+  | 0, _start => str_concat_empty_get_nil
+  | n + 1, start => by
+      simp only [substrWord, __eo_get_nil_rec]
+      rw [str_concat_substrWord_get_nil s n (start + 1)]
+      exact eo_requires_refl_of_ne_stuck _ _ (by simp)
+
 private theorem eo_list_concat_rec_substrWord_empty
     (s : native_String) :
     ∀ (n : Nat) (start : native_Int),
@@ -996,10 +1024,12 @@ private theorem eo_list_concat_str_concat_substrWord_empty
           (Term.String []) =
         substrWord s start n
   | n, start => by
-      simp only [__eo_list_concat]
+      simp only [eo_list_concat_eq_guarded]
       rw [str_concat_substrWord_is_list s n start, eo_requires_true_true,
         str_concat_empty_is_list, eo_requires_true_true,
-        eo_list_concat_rec_substrWord_empty s n start]
+        str_concat_substrWord_get_nil s n start, str_concat_empty_get_nil]
+      simp only [__eo_eq, native_teq, decide_true]
+      rw [eo_requires_true_true, eo_list_concat_rec_substrWord_empty s n start]
 
 /-- Flattening a word longer than the maximum list length is stuck. -/
 theorem str_flatten_nary_intro_cons_stuck
@@ -1027,7 +1057,7 @@ theorem str_flatten_nary_intro_cons_stuck
       __eo_list_concat (Term.UOp UserOp.str_concat) Term.Stuck x =
         Term.Stuck := by
     intro x
-    simp [__eo_list_concat, __eo_is_list, __eo_requires, native_ite,
+    simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires, native_ite,
       native_teq]
   simp only [__str_flatten, __eo_len, native_str_len, __eo_is_neg]
   rw [hIsStr]
@@ -2466,6 +2496,13 @@ private theorem reConcat_nil_eq_empty_of_is_list_nil_true {nil : Term} :
           | cons c cs =>
             cases hNil
 
+/-- A `re_concat` list ends in the nil of `re_concat`. -/
+private theorem reConcat_get_nil_eq {t : Term}
+    (h : __eo_is_list (Term.UOp UserOp.re_concat) t = Term.Boolean true) :
+    __eo_get_nil_rec (Term.UOp UserOp.re_concat) t = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) :=
+  reConcat_nil_eq_empty_of_is_list_nil_true
+    (eo_is_list_nil_get_nil_rec_of_is_list_true _ t h)
+
 private theorem reConcat_nil_eval_empty_of_is_list_nil_true
     (M : SmtModel) (nil : Term) :
     __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true ->
@@ -2729,7 +2766,8 @@ theorem reConcat_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_concat) a b =
         __eo_list_concat_rec a b := by
-    simp [__eo_list_concat, hAList, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hBList, __eo_requires,
+      reConcat_get_nil_eq hAList, reConcat_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reConcatListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
   have hMkEval :
@@ -2767,6 +2805,13 @@ private theorem reUnion_nil_eq_none_of_is_list_nil_true {nil : Term} :
     cases op <;> try cases hNil
     rfl
 
+/-- A `re_union` list ends in the nil of `re_union`. -/
+private theorem reUnion_get_nil_eq {t : Term}
+    (h : __eo_is_list (Term.UOp UserOp.re_union) t = Term.Boolean true) :
+    __eo_get_nil_rec (Term.UOp UserOp.re_union) t = Term.UOp UserOp.re_none :=
+  reUnion_nil_eq_none_of_is_list_nil_true
+    (eo_is_list_nil_get_nil_rec_of_is_list_true _ t h)
+
 private theorem reUnion_nil_eval_none_of_is_list_nil_true
     (M : SmtModel) (nil : Term) :
     __eo_is_list_nil (Term.UOp UserOp.re_union) nil = Term.Boolean true ->
@@ -2777,7 +2822,7 @@ private theorem reUnion_nil_eval_none_of_is_list_nil_true
   subst nil
   change __smtx_model_eval M SmtTerm.re_none =
     SmtValue.RegLan native_re_none
-  rw [__smtx_model_eval.eq_107]
+  rw [__smtx_model_eval.eq_106]
 
 private theorem reUnion_nil_not_contains
     (M : SmtModel) (nil : Term) (str : native_String) :
@@ -2948,7 +2993,8 @@ theorem reUnion_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_union) a z =
         __eo_list_concat_rec a z := by
-    simp [__eo_list_concat, hAList, hZList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hZList, __eo_requires,
+      reUnion_get_nil_eq hAList, reUnion_get_nil_eq hZList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   have hRel :
       RuleProofs.smt_value_rel (SmtValue.RegLan r)
@@ -3315,7 +3361,7 @@ theorem reInter_singleton_elim_rel_eval
                       subst tail
                       change __smtx_model_eval M SmtTerm.re_all =
                         SmtValue.RegLan native_re_all
-                      rw [__smtx_model_eval.eq_108]))
+                      rw [__smtx_model_eval.eq_107]))
             | NotValue =>
                 cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
                   simp [__smtx_model_eval_re_inter, hHeadEval, hTailEval] at hInterEval'
@@ -3893,6 +3939,13 @@ private theorem reInter_nil_eq_all_of_is_list_nil_true {nil : Term} :
     cases op <;> try cases hNil
     rfl
 
+/-- A `re_inter` list ends in the nil of `re_inter`. -/
+private theorem reInter_get_nil_eq {t : Term}
+    (h : __eo_is_list (Term.UOp UserOp.re_inter) t = Term.Boolean true) :
+    __eo_get_nil_rec (Term.UOp UserOp.re_inter) t = Term.UOp UserOp.re_all :=
+  reInter_nil_eq_all_of_is_list_nil_true
+    (eo_is_list_nil_get_nil_rec_of_is_list_true _ t h)
+
 private theorem reInter_nil_eval_all_of_is_list_nil_true
     (M : SmtModel) (nil : Term) :
     __eo_is_list_nil (Term.UOp UserOp.re_inter) nil = Term.Boolean true ->
@@ -4053,7 +4106,8 @@ theorem reInter_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_inter) a z =
         __eo_list_concat_rec a z := by
-    simp [__eo_list_concat, hAList, hZList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hZList, __eo_requires,
+      reInter_get_nil_eq hAList, reInter_get_nil_eq hZList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reInterListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
   have hRel :
@@ -4692,8 +4746,8 @@ private theorem reUnion_concat_diff_union_eval_rel
   have hDiffEq :
       __eo_list_diff (Term.UOp UserOp.re_union) a b =
         __eo_list_diff_rec a b := by
-    simp [__eo_list_diff, hAList, hBList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not]
+    simp [__eo_list_diff, reUnion_get_nil_eq hAList, reUnion_get_nil_eq hBList, __eo_eq,
+      __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   have hConcat :=
     reUnion_list_concat_rec_wf_contains M (__eo_list_diff_rec a b) b
       hDiff.1 hBList hDiff.2.1 hBWF
@@ -4701,7 +4755,8 @@ private theorem reUnion_concat_diff_union_eval_rel
       __eo_list_concat (Term.UOp UserOp.re_union)
           (__eo_list_diff (Term.UOp UserOp.re_union) a b) b =
         __eo_list_concat_rec (__eo_list_diff_rec a b) b := by
-    simp [__eo_list_concat, hDiffEq, hDiff.1, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hDiffEq, hDiff.1, hBList, __eo_requires,
+      reUnion_get_nil_eq hDiff.1, reUnion_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reUnionListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
   have hRel :
@@ -4773,9 +4828,11 @@ private theorem reUnion_lists_of_concat_diff_union_ne_stuck
       __eo_requires (__eo_is_list (Term.UOp UserOp.re_union) diff)
           (Term.Boolean true)
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
-            (Term.Boolean true) (__eo_list_concat_rec diff b)) ≠
+            (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_union) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b))) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_concat] using hConcatNe
+    simpa [diff, eo_list_concat_eq_guarded] using hConcatNe
   have hDiffList :
       __eo_is_list (Term.UOp UserOp.re_union) diff =
         Term.Boolean true :=
@@ -4783,24 +4840,32 @@ private theorem reUnion_lists_of_concat_diff_union_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_union) diff)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
-        (Term.Boolean true) (__eo_list_concat_rec diff b))
+        (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_union) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)))
       hOuterReq
   have hInnerReq :
       __eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
-          (Term.Boolean true) (__eo_list_concat_rec diff b) ≠
+          (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_union) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)) ≠
         Term.Stuck :=
     eo_requires_result_ne_stuck_of_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_union) diff)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
-        (Term.Boolean true) (__eo_list_concat_rec diff b))
+        (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_union) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)))
       hOuterReq
   have hBList :
       __eo_is_list (Term.UOp UserOp.re_union) b =
         Term.Boolean true :=
     eo_requires_eq_of_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_union) b)
-      (Term.Boolean true) (__eo_list_concat_rec diff b) hInnerReq
+      (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_union) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)) hInnerReq
   have hDiffNe : diff ≠ Term.Stuck :=
     reUnion_is_list_true_ne_stuck hDiffList
   have hDiffReq :
@@ -4809,7 +4874,8 @@ private theorem reUnion_lists_of_concat_diff_union_ne_stuck
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
             (Term.Boolean true) (__eo_list_diff_rec a b)) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_diff] using hDiffNe
+    simpa [diff, eo_list_diff_eq_of_nil_eq (eo_list_diff_nil_eq_of_ne_stuck hDiffNe)]
+      using hDiffNe
   have hAList :
       __eo_is_list (Term.UOp UserOp.re_union) a =
         Term.Boolean true :=
@@ -5003,8 +5069,8 @@ private theorem reInter_concat_diff_inter_eval_rel
   have hDiffEq :
       __eo_list_diff (Term.UOp UserOp.re_inter) a b =
         __eo_list_diff_rec a b := by
-    simp [__eo_list_diff, hAList, hBList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not]
+    simp [__eo_list_diff, reInter_get_nil_eq hAList, reInter_get_nil_eq hBList, __eo_eq,
+      __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   have hConcat :=
     reInter_list_concat_rec_wf_contains M (__eo_list_diff_rec a b) b
       hDiff.1 hBList hDiff.2.1 hBWF
@@ -5012,7 +5078,8 @@ private theorem reInter_concat_diff_inter_eval_rel
       __eo_list_concat (Term.UOp UserOp.re_inter)
           (__eo_list_diff (Term.UOp UserOp.re_inter) a b) b =
         __eo_list_concat_rec (__eo_list_diff_rec a b) b := by
-    simp [__eo_list_concat, hDiffEq, hDiff.1, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hDiffEq, hDiff.1, hBList, __eo_requires,
+      reInter_get_nil_eq hDiff.1, reInter_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reInterListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
   have hRel :
@@ -5072,9 +5139,11 @@ private theorem reInter_lists_of_concat_diff_inter_ne_stuck
       __eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) diff)
           (Term.Boolean true)
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
-            (Term.Boolean true) (__eo_list_concat_rec diff b)) ≠
+            (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_inter) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b))) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_concat] using hConcatNe
+    simpa [diff, eo_list_concat_eq_guarded] using hConcatNe
   have hDiffList :
       __eo_is_list (Term.UOp UserOp.re_inter) diff =
         Term.Boolean true :=
@@ -5082,24 +5151,32 @@ private theorem reInter_lists_of_concat_diff_inter_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_inter) diff)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
-        (Term.Boolean true) (__eo_list_concat_rec diff b))
+        (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_inter) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)))
       hOuterReq
   have hInnerReq :
       __eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
-          (Term.Boolean true) (__eo_list_concat_rec diff b) ≠
+          (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_inter) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)) ≠
         Term.Stuck :=
     eo_requires_result_ne_stuck_of_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_inter) diff)
       (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
-        (Term.Boolean true) (__eo_list_concat_rec diff b))
+        (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_inter) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)))
       hOuterReq
   have hBList :
       __eo_is_list (Term.UOp UserOp.re_inter) b =
         Term.Boolean true :=
     eo_requires_eq_of_ne_stuck
       (__eo_is_list (Term.UOp UserOp.re_inter) b)
-      (Term.Boolean true) (__eo_list_concat_rec diff b) hInnerReq
+      (Term.Boolean true) (__eo_requires (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp.re_inter) diff)
+          (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
+          (Term.Boolean true) (__eo_list_concat_rec diff b)) hInnerReq
   have hDiffNe : diff ≠ Term.Stuck :=
     reInter_is_list_true_ne_stuck hDiffList
   have hDiffReq :
@@ -5108,7 +5185,8 @@ private theorem reInter_lists_of_concat_diff_inter_ne_stuck
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
             (Term.Boolean true) (__eo_list_diff_rec a b)) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_diff] using hDiffNe
+    simpa [diff, eo_list_diff_eq_of_nil_eq (eo_list_diff_nil_eq_of_ne_stuck hDiffNe)]
+      using hDiffNe
   have hAList :
       __eo_is_list (Term.UOp UserOp.re_inter) a =
         Term.Boolean true :=
@@ -6252,7 +6330,7 @@ private theorem re_ac_merge_inter_none_left_eval_rel
   · rw [hMergeEq]
     change __smtx_model_eval M SmtTerm.re_none =
       SmtValue.RegLan native_re_none
-    rw [__smtx_model_eval.eq_107]
+    rw [__smtx_model_eval.eq_106]
   · rw [hMergeEq]
     change __smtx_typeof SmtTerm.re_none = SmtType.RegLan
     decide +kernel
@@ -6383,9 +6461,14 @@ private theorem re_concat_merge_eval_rel
             (__eo_requires
               (__eo_is_list (Term.UOp UserOp.re_concat) (mkReConcat br brr))
               (Term.Boolean true)
-              (__eo_list_concat_rec (mkReConcat ar arr)
-                (mkReConcat br brr))) ≠ Term.Stuck := by
-      simpa [__eo_list_concat] using hConcatNe
+              (__eo_requires
+                (__eo_eq
+                  (__eo_get_nil_rec (Term.UOp UserOp.re_concat) (mkReConcat ar arr))
+                  (__eo_get_nil_rec (Term.UOp UserOp.re_concat) (mkReConcat br brr)))
+                (Term.Boolean true)
+                (__eo_list_concat_rec (mkReConcat ar arr)
+                  (mkReConcat br brr)))) ≠ Term.Stuck := by
+      simpa [eo_list_concat_eq_guarded] using hConcatNe
     have hAList :
         __eo_is_list (Term.UOp UserOp.re_concat) (mkReConcat ar arr) =
           Term.Boolean true :=
@@ -6394,8 +6477,13 @@ private theorem re_concat_merge_eval_rel
         __eo_requires
               (__eo_is_list (Term.UOp UserOp.re_concat) (mkReConcat br brr))
               (Term.Boolean true)
-              (__eo_list_concat_rec (mkReConcat ar arr)
-                (mkReConcat br brr)) ≠ Term.Stuck :=
+              (__eo_requires
+                (__eo_eq
+                  (__eo_get_nil_rec (Term.UOp UserOp.re_concat) (mkReConcat ar arr))
+                  (__eo_get_nil_rec (Term.UOp UserOp.re_concat) (mkReConcat br brr)))
+                (Term.Boolean true)
+                (__eo_list_concat_rec (mkReConcat ar arr)
+                  (mkReConcat br brr))) ≠ Term.Stuck :=
       eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hOuterReq
     have hBList :
         __eo_is_list (Term.UOp UserOp.re_concat) (mkReConcat br brr) =
@@ -6407,7 +6495,7 @@ private theorem re_concat_merge_eval_rel
     · subst a
       change __smtx_model_eval M SmtTerm.re_none =
         SmtValue.RegLan ra at hAEval
-      rw [__smtx_model_eval.eq_107] at hAEval
+      rw [__smtx_model_eval.eq_106] at hAEval
       cases hAEval
       have hMergeEq :
           __re_concat_merge (Term.UOp UserOp.re_none) b =
@@ -6417,7 +6505,7 @@ private theorem re_concat_merge_eval_rel
       · rw [hMergeEq]
         change __smtx_model_eval M SmtTerm.re_none =
           SmtValue.RegLan native_re_none
-        rw [__smtx_model_eval.eq_107]
+        rw [__smtx_model_eval.eq_106]
       · rw [hMergeEq]
         change __smtx_typeof SmtTerm.re_none = SmtType.RegLan
         decide +kernel
@@ -6631,12 +6719,12 @@ private theorem re_concat_merge_re_mult_eval_rel
   · subst a
     change __smtx_model_eval M SmtTerm.re_none =
       SmtValue.RegLan ra at hAEval
-    rw [__smtx_model_eval.eq_107] at hAEval
+    rw [__smtx_model_eval.eq_106] at hAEval
     cases hAEval
     refine ⟨native_re_none, ?_, ?_, ?_⟩
     · change __smtx_model_eval M SmtTerm.re_none =
         SmtValue.RegLan native_re_none
-      rw [__smtx_model_eval.eq_107]
+      rw [__smtx_model_eval.eq_106]
     · change __smtx_typeof SmtTerm.re_none = SmtType.RegLan
       decide +kernel
     · exact smt_value_rel_reglan_of_eq (by
@@ -7312,7 +7400,7 @@ theorem smtx_model_eval_derivative_single_rel
       case re_allchar =>
         change __smtx_model_eval M SmtTerm.re_allchar =
           SmtValue.RegLan rv at hREval
-        rw [__smtx_model_eval.eq_106] at hREval
+        rw [__smtx_model_eval.eq_105] at hREval
         cases hREval
         refine ⟨native_str_to_re [], ?_, ?_, ?_⟩
         · change __smtx_model_eval M
@@ -7326,7 +7414,7 @@ theorem smtx_model_eval_derivative_single_rel
       case re_none =>
         change __smtx_model_eval M SmtTerm.re_none =
           SmtValue.RegLan rv at hREval
-        rw [__smtx_model_eval.eq_107] at hREval
+        rw [__smtx_model_eval.eq_106] at hREval
         cases hREval
         refine ⟨native_re_none, ?_, ?_, ?_⟩
         · simp [__smtx_model_eval]
@@ -7336,7 +7424,7 @@ theorem smtx_model_eval_derivative_single_rel
       case re_all =>
         change __smtx_model_eval M SmtTerm.re_all =
           SmtValue.RegLan rv at hREval
-        rw [__smtx_model_eval.eq_108] at hREval
+        rw [__smtx_model_eval.eq_107] at hREval
         cases hREval
         refine ⟨native_re_all, ?_, ?_, ?_⟩
         · simp [__smtx_model_eval]
@@ -8173,7 +8261,7 @@ private theorem smtx_model_eval_str_in_re_eval_substrWord
         change __smtx_model_eval M (__eo_to_smt (Term.Boolean false)) =
           SmtValue.Boolean (native_str_in_re (c :: cs) rv)
         change __smtx_model_eval M SmtTerm.re_none = SmtValue.RegLan rv at hREval
-        rw [__smtx_model_eval.eq_107] at hREval
+        rw [__smtx_model_eval.eq_106] at hREval
         cases hREval
         simp [__smtx_model_eval, native_str_in_re, native_re_none,
           native_re_deriv, native_re_nullable_fold_empty]
@@ -8230,7 +8318,7 @@ theorem str_eval_str_in_re_rec_substrWord_eq
         change Term.Boolean false =
           Term.Boolean (native_str_in_re (c :: cs) rv)
         change __smtx_model_eval M SmtTerm.re_none = SmtValue.RegLan rv at hREval
-        rw [__smtx_model_eval.eq_107] at hREval
+        rw [__smtx_model_eval.eq_106] at hREval
         cases hREval
         simp [native_str_in_re, native_re_none, native_re_deriv,
           native_re_nullable_fold_empty]

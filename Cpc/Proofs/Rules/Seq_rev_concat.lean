@@ -17,17 +17,6 @@ set_option maxHeartbeats 10000000
 
 /-! ## Generic helpers -/
 
-/-- `__eo_list_concat f a b` reduces to the recursive concat when both are lists. -/
-private theorem list_concat_reduce_local (f a b : Term)
-    (ha : __eo_is_list f a = Term.Boolean true)
-    (hb : __eo_is_list f b = Term.Boolean true) :
-    __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  change __eo_requires (__eo_is_list f a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) = __eo_list_concat_rec a b
-  rw [ha, hb]
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
-
 /-- Stable rewrite for evaluating SMT `str_rev` terms. -/
 private theorem smtx_eval_str_rev_term_eq
     (M : SmtModel) (x : SmtTerm) :
@@ -199,7 +188,9 @@ private theorem prog_seq_rev_concat_eq
     (hX1Ty : __eo_typeof x1 = Term.Apply Term.Seq T)
     (hRevZTy : __eo_typeof (Term.Apply Term.str_rev z1) = Term.Apply Term.Seq Tz)
     (hY1List : __eo_is_list Term.str_concat y1 = Term.Boolean true)
-    (hElim : __str_nary_elim (mkConcat x1 y1) ≠ Term.Stuck) :
+    (hElim : __str_nary_elim (mkConcat x1 y1) ≠ Term.Stuck)
+    (hLCNe : __eo_list_concat Term.str_concat y1
+        (mkConcat z1 (__seq_empty (__eo_typeof x1))) ≠ Term.Stuck) :
     __eo_prog_seq_rev_concat x1 y1 z1 =
       mkEq
         (Term.Apply Term.str_rev
@@ -225,8 +216,8 @@ private theorem prog_seq_rev_concat_eq
         Term.Boolean true :=
     strConcat_is_list_cons_true_of_tail_list z1 (__seq_empty (__eo_typeof x1))
       (is_list_seq_empty_seq (__eo_typeof x1) T hX1Ty)
-  rw [list_concat_reduce_local Term.str_concat y1
-      (mkConcat z1 (__seq_empty (__eo_typeof x1))) hY1List hTailList]
+  rw [eo_list_concat_eq_rec_of_ne_stuck Term.str_concat y1
+      (mkConcat z1 (__seq_empty (__eo_typeof x1))) hLCNe]
   -- collapse the str_rev wrapper around the nary-elim
   have hSEMk :
       __eo_mk_apply Term.str_rev
@@ -270,13 +261,11 @@ private theorem mk_apply_left_stuck (a : Term) :
 /-- `__eo_list_concat str_concat a Stuck` is stuck. -/
 private theorem list_concat_right_stuck (a : Term) :
     __eo_list_concat Term.str_concat a Term.Stuck = Term.Stuck := by
-  change __eo_requires (__eo_is_list Term.str_concat a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.str_concat Term.Stuck) (Term.Boolean true)
-        (__eo_list_concat_rec a Term.Stuck)) = Term.Stuck
+  rw [eo_list_concat_eq_guarded]
   have hInner : __eo_is_list Term.str_concat Term.Stuck = Term.Stuck := rfl
   rw [hInner]
-  have hReq : __eo_requires Term.Stuck (Term.Boolean true)
-      (__eo_list_concat_rec a Term.Stuck) = Term.Stuck := by
+  have hReq : ∀ x, __eo_requires Term.Stuck (Term.Boolean true) x = Term.Stuck := by
+    intro x
     simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   rw [hReq, eo_requires_stuck_right]
 
@@ -294,10 +283,7 @@ private theorem nilx_ne_stuck_of_prog_ne_stuck (x1 y1 z1 : Term)
 private theorem is_list_left_of_list_concat_ne_stuck (a b : Term)
     (h : __eo_list_concat Term.str_concat a b ≠ Term.Stuck) :
     __eo_is_list Term.str_concat a = Term.Boolean true := by
-  change __eo_requires (__eo_is_list Term.str_concat a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.str_concat b) (Term.Boolean true)
-        (__eo_list_concat_rec a b)) ≠ Term.Stuck at h
-  exact eo_requires_eq_of_ne_stuck _ _ _ h
+  exact (eo_list_concat_lists_of_ne_stuck _ _ _ h).1
 
 /-- A non-stuck `nil` for `str_concat` forces a sequence type. -/
 private theorem typeof_seq_of_nil_ne_stuck (A : Term)
@@ -318,6 +304,21 @@ private theorem prog_stuck_of_lc_stuck (x1 y1 z1 : Term)
     __eo_prog_seq_rev_concat x1 y1 z1 = Term.Stuck := by
   rw [prog_seq_rev_concat_raw x1 y1 z1 hX1 hY1 hZ1, hLC]
   simp only [mk_apply_right_stuck, mk_apply_left_stuck]
+
+/-- If the program is not stuck, neither is its list concatenation, once
+the nil of `x1`'s type is computed. -/
+private theorem lc_ne_stuck_of_prog (x1 y1 z1 T : Term)
+    (hX1 : x1 ≠ Term.Stuck) (hY1 : y1 ≠ Term.Stuck) (hZ1 : z1 ≠ Term.Stuck)
+    (hX1Ty : __eo_typeof x1 = Term.Apply Term.Seq T)
+    (hProg : __eo_prog_seq_rev_concat x1 y1 z1 ≠ Term.Stuck) :
+    __eo_list_concat Term.str_concat y1
+      (mkConcat z1 (__seq_empty (__eo_typeof x1))) ≠ Term.Stuck := by
+  intro h
+  apply hProg
+  apply prog_stuck_of_lc_stuck x1 y1 z1 hX1 hY1 hZ1
+  rw [eo_nil_str_concat_of_typeof_seq x1 T hX1Ty,
+    mk_apply_collapse (by simp) (seq_empty_seq_ne_stuck (__eo_typeof x1) T hX1Ty)]
+  exact h
 
 /-- Stuck propagation through the nary-elim slot. -/
 private theorem prog_stuck_of_elim_stuck (x1 y1 z1 : Term)
@@ -413,7 +414,8 @@ private theorem typeof_args_of_prog_bool (x1 y1 z1 : Term)
     extract_facts x1 y1 z1 hX1 hY1 hZ1 hProgNe
   have hZ1Ty : __eo_typeof z1 = Term.Apply Term.Seq Tz :=
     eo_typeof_str_rev_arg_eq (__eo_typeof z1) Tz hRevZTy
-  rw [prog_seq_rev_concat_eq x1 y1 z1 T1 Tz hX1 hY1 hZ1 hX1Ty hRevZTy hY1List hElim]
+  rw [prog_seq_rev_concat_eq x1 y1 z1 T1 Tz hX1 hY1 hZ1 hX1Ty hRevZTy hY1List hElim
+    (lc_ne_stuck_of_prog x1 y1 z1 T1 hX1 hY1 hZ1 hX1Ty hProgNe)]
     at hTy
   change __eo_typeof_eq
       (__eo_typeof (Term.Apply Term.str_rev
@@ -623,7 +625,8 @@ private theorem typed_impl
     (hY1List : __eo_is_list Term.str_concat y1 = Term.Boolean true)
     (hElim : __str_nary_elim (mkConcat x1 y1) ≠ Term.Stuck)
     (hY1Case : __eo_is_list_nil Term.str_concat y1 = Term.Boolean true ∨
-        __eo_typeof y1 = Term.Apply Term.Seq T) :
+        __eo_typeof y1 = Term.Apply Term.Seq T)
+    (hProg : __eo_prog_seq_rev_concat x1 y1 z1 ≠ Term.Stuck) :
     RuleProofs.eo_has_bool_type (__eo_prog_seq_rev_concat x1 y1 z1) := by
   have hX1NS : x1 ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_smt_translation x1 hX1Trans
   have hY1NS : y1 ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_smt_translation y1 hY1Trans
@@ -679,7 +682,8 @@ private theorem typed_impl
         strConcat_typeof_concat_of_seq x1 y1 (__eo_to_smt_type T) hX1SmtTy
           (smtx_typeof_of_eo_seq y1 T hY1Trans hy1ty)
       exact smt_typeof_str_nary_elim_of_seq_ne_stuck (mkConcat x1 y1) (__eo_to_smt_type T) hmkTy hElim
-  rw [prog_seq_rev_concat_eq x1 y1 z1 T T hX1NS hY1NS hZ1NS hX1Ty hRevZTy hY1List hElim]
+  rw [prog_seq_rev_concat_eq x1 y1 z1 T T hX1NS hY1NS hZ1NS hX1Ty hRevZTy hY1List hElim
+    (lc_ne_stuck_of_prog x1 y1 z1 T hX1NS hY1NS hZ1NS hX1Ty hProg)]
   -- types of LHS and RHS
   have hLHSTy : __smtx_typeof (__eo_to_smt (Term.Apply Term.str_rev
       (mkConcat x1 (__eo_list_concat_rec y1
@@ -720,7 +724,8 @@ private theorem facts_impl
     (hY1List : __eo_is_list Term.str_concat y1 = Term.Boolean true)
     (hElim : __str_nary_elim (mkConcat x1 y1) ≠ Term.Stuck)
     (hY1Case : __eo_is_list_nil Term.str_concat y1 = Term.Boolean true ∨
-        __eo_typeof y1 = Term.Apply Term.Seq T) :
+        __eo_typeof y1 = Term.Apply Term.Seq T)
+    (hProg : __eo_prog_seq_rev_concat x1 y1 z1 ≠ Term.Stuck) :
     eo_interprets M (__eo_prog_seq_rev_concat x1 y1 z1) true := by
   have hX1NS : x1 ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_smt_translation x1 hX1Trans
   have hY1NS : y1 ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_smt_translation y1 hY1Trans
@@ -773,8 +778,9 @@ private theorem facts_impl
     smt_value_rel_str_concat_right_of_rel_empty M hM z1 (__seq_empty (__eo_typeof x1))
       (__eo_to_smt_type T) hZ1SmtTy hNILxTy hNILxRel
   have hBool := typed_impl x1 y1 z1 T hX1Trans hY1Trans hZ1Trans hX1Ty hZ1Ty hY1List
-    hElim hY1Case
-  rw [prog_seq_rev_concat_eq x1 y1 z1 T T hX1NS hY1NS hZ1NS hX1Ty hRevZTy hY1List hElim]
+    hElim hY1Case hProg
+  rw [prog_seq_rev_concat_eq x1 y1 z1 T T hX1NS hY1NS hZ1NS hX1Ty hRevZTy hY1List hElim
+    (lc_ne_stuck_of_prog x1 y1 z1 T hX1NS hY1NS hZ1NS hX1Ty hProg)]
     at hBool ⊢
   refine RuleProofs.eo_interprets_eq_of_rel M _ _ hBool ?_
   rcases hY1Case with hnil | hy1ty
@@ -1007,10 +1013,12 @@ by
                         refine ⟨?_,
                           RuleProofs.eo_has_smt_translation_of_has_bool_type _
                             (typed_impl a1 a2 a3 T hA1Trans hA2Trans hA3Trans hA1Ty
-                              hA3Ty hY1List hElim hY1Case)⟩
+                              hA3Ty hY1List hElim hY1Case
+                              (term_ne_stuck_of_typeof_bool hResultTy))⟩
                         intro _hTrue
                         exact facts_impl M hM a1 a2 a3 T hA1Trans hA2Trans hA3Trans
                           hA1Ty hA3Ty hY1List hElim hY1Case
+                          (term_ne_stuck_of_typeof_bool hResultTy)
                       change StepRuleProperties M []
                         (__eo_prog_seq_rev_concat a1 a2 a3)
                       simpa [premiseTermList] using hProps

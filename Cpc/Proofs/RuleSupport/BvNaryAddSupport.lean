@@ -182,21 +182,10 @@ private theorem nilPayloadEqZero
     n = 0 := by
   intro hNilTrue hNilEval
   cases nil <;>
-    simp [op, __eo_is_list_nil, __eo_is_list_nil_bvadd, __eo_to_z,
+    simp [op, __eo_is_list_nil, __eo_is_list_nil_bvadd, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
-  case Numeral z =>
-    rw [show __eo_to_smt (Term.Numeral z) = SmtTerm.Numeral z by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case Rational q =>
-    rw [show __eo_to_smt (Term.Rational q) = SmtTerm.Rational q by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
-  case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
-    cases hNilEval
   case Binary wb nb =>
     have hEvalEq : SmtValue.Binary wb nb =
         SmtValue.Binary (native_nat_to_int w) n := by
@@ -283,7 +272,8 @@ private theorem isListNilBooleanOfNeStuck (t : Term) :
     ∃ b, __eo_is_list_nil op t = Term.Boolean b := by
   intro hNe
   cases t <;>
-    simp [op, __eo_is_list_nil, __eo_is_list_nil_bvadd, __eo_to_z,
+    simp [op, __eo_is_list_nil, __eo_is_list_nil_bvadd, __eo_and, __eo_is_bin,
+      __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
 
 theorem listConcatRecSmtType
@@ -326,11 +316,13 @@ theorem listConcatSmtType
     __eo_is_list op z = Term.Boolean true ->
     __smtx_typeof (__eo_to_smt a) = SmtType.BitVec w ->
     __smtx_typeof (__eo_to_smt z) = SmtType.BitVec w ->
+    __eo_get_nil_rec op a = __eo_get_nil_rec op z ->
     __smtx_typeof (__eo_to_smt (__eo_list_concat op a z)) =
       SmtType.BitVec w := by
-  intro hAList hZList hATy hZTy
-  simpa [__eo_list_concat, hAList, hZList, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not] using
+  intro hAList hZList hATy hZTy hNil
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true op z hZList
+  simpa [eo_list_concat_eq_guarded, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not] using
     listConcatRecSmtType a z w hAList hZList hATy hZTy
 
 theorem listSingletonElimSmtType
@@ -422,11 +414,13 @@ theorem listConcatEvalEq
     __eo_is_list op z = Term.Boolean true ->
     __smtx_typeof (__eo_to_smt a) = SmtType.BitVec w ->
     __smtx_typeof (__eo_to_smt z) = SmtType.BitVec w ->
+    __eo_get_nil_rec op a = __eo_get_nil_rec op z ->
     __smtx_model_eval M (__eo_to_smt (__eo_list_concat op a z)) =
       __smtx_model_eval M (__eo_to_smt (add a z)) := by
-  intro hAList hZList hATy hZTy
-  simpa [__eo_list_concat, hAList, hZList, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not] using
+  intro hAList hZList hATy hZTy hNil
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true op z hZList
+  simpa [eo_list_concat_eq_guarded, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not] using
     listConcatRecEvalEq M hM a z w hAList hZList hATy hZTy
 
 theorem listSingletonElimEvalEq

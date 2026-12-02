@@ -2470,30 +2470,6 @@
   ($substitute_simul_rec true x xs ys @list.nil))
 (define $is_unique_list ((xs @List))
   (eo::eq (eo::list_setof @list xs) xs))
-(program $beta_reduce_type ((T Type) (U Type) (x T) (xs @List :list))
-  :signature (Type @List) Type
-  (
-  (($beta_reduce_type (-> T U) (@list x xs))  ($beta_reduce_type U xs))
-  (($beta_reduce_type T @list.nil)            T)
-  )
-)
-(program $beta_reduce
-  ((U Type) (T Type) (S Type) (u U) (f (-> T U)) (a T) (t S) (x T)
-    (xs @List :list) (ss @List :list))
-  :signature
-    ((eo::quote u) (eo::quote ss))
-    ($beta_reduce_type (eo::typeof u) ss)
-  (
-  (($beta_reduce (_ (lambda (@list x xs) t) a) @list.nil)
-    (eo::requires ($is_unique_list (@list x xs)) true
-      (eo::ite (eo::eq xs @list.nil)
-        ($substitute x a t)
-        ($substitute x a (lambda xs t)))))
-  (($beta_reduce (lambda xs t) ss)
-    (eo::requires ($is_unique_list xs) true ($substitute_simul t xs ss)))
-  (($beta_reduce (f a) ss)          ($beta_reduce f (@list a ss)))
-  )
-)
 
 ; ==== programs/Strings.eo ====
 ; (theories/Arith.eo is included above)
@@ -4425,12 +4401,15 @@
     (eo::define ((sn ($str_nary_intro s)))
     (eo::define ((tl ($str_value_len t)))
       (eo::requires
+        ($is_seq_const t)
+        true
+      (eo::requires
         ($is_seq_const s)
         true
         (eo::ite (eo::is_neg n)
           -1
           (eo::ite (eo::gt n tl) -1 ($seq_find ($seq_subsequence n tl tn) sn n))
-        ))))))
+        )))))))
   (($seq_eval (seq.prefixof t s))
     ($seq_is_prefix ($str_nary_intro t) ($str_nary_intro s)))
   (($seq_eval (seq.suffixof t s))
@@ -4647,11 +4626,6 @@
       (($contains_atomic_term_list_free t vs) false)
       (($contains_atomic_term_list_free t ts) false))
   :conclusion (= t ($rename_simul t vs ts))
-)
-(declare-rule beta-reduce ((T Type) (a T) (b T))
-  :args ((= a b))
-  :requires ((($beta_reduce a @list.nil) b))
-  :conclusion (= a b)
 )
 (declare-rule quant_var_reordering ((x @List) (y @List) (F Bool))
   :args ((= (forall x F) (forall y F)))
@@ -6541,28 +6515,6 @@
       (eo::define ((_let_3 (extract nmm1 nm2 _let_1)))
         (and (or (= _let_3 _let_2) (= _let_3 (bvnot _let_2)))
           (= x1 (extract nm2 0 _let_1)))))))
-)
-(declare-rule bv-zero-extend-eq-const-1
-  ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int) (nmm1 Int))
-  :premises ((= nm2 (- (@bvsize x1) 1)) (= nmm1 (- nm1 1)))
-  :args (x1 m1 c1 nm1 nm2 nmm1)
-  :conclusion
-    (=
-      (= (zero_extend m1 x1) (@bv c1 nm1))
-      (eo::define ((_let_1 (@bv c1 nm1)))
-        (and (= (extract nmm1 nm2 _let_1) (@bv 0 m1))
-          (= x1 (extract nm2 0 _let_1)))))
-)
-(declare-rule bv-zero-extend-eq-const-2
-  ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int) (nmm1 Int))
-  :premises ((= nm2 (- (@bvsize x1) 1)) (= nmm1 (- nm1 1)))
-  :args (x1 m1 c1 nm1 nm2 nmm1)
-  :conclusion
-    (=
-      (= (@bv c1 nm1) (zero_extend m1 x1))
-      (eo::define ((_let_1 (@bv c1 nm1)))
-        (and (= (extract nmm1 nm2 _let_1) (@bv 0 m1))
-          (= x1 (extract nm2 0 _let_1)))))
 )
 (declare-rule bv-zero-extend-ult-const-1
   ((@n0 Int) (x1 (BitVec @n0)) (m1 Int) (c1 Int) (nm1 Int) (nm2 Int))

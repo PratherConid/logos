@@ -504,12 +504,18 @@ private theorem concat_var_list_nil
     {env : Term} {vars : List EoVarKey} (hEnv : EoVarEnv env vars) :
     __eo_list_concat Term.__eo_List_cons env Term.__eo_List_nil = env := by
   have hList := hEnv.is_list
+  try simp only [eo_list_concat_eq_guarded]
   show __eo_requires (__eo_is_list Term.__eo_List_cons env) (Term.Boolean true)
       (__eo_requires (__eo_is_list Term.__eo_List_cons Term.__eo_List_nil)
         (Term.Boolean true)
-        (__eo_list_concat_rec env Term.__eo_List_nil)) = env
-  rw [hList, is_list_nil, concat_rec_nil hEnv]
-  simp [__eo_requires, native_ite, native_teq, native_not]
+        (__eo_requires
+          (__eo_eq (__eo_get_nil_rec Term.__eo_List_cons env)
+            (__eo_get_nil_rec Term.__eo_List_cons Term.__eo_List_nil))
+          (Term.Boolean true)
+          (__eo_list_concat_rec env Term.__eo_List_nil))) = env
+  rw [hList, is_list_nil, concat_rec_nil hEnv, hEnv.get_nil_eq,
+    (EoVarEnv.nil).get_nil_eq]
+  simp [__eo_requires, __eo_eq, native_ite, native_teq, native_not]
 
 /-- The closedness guard yields SMT closedness of the quantifier body in the
 binder-key environment. -/

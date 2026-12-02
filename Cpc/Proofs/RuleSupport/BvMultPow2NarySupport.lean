@@ -105,27 +105,31 @@ def program
 private theorem list_concat_parts_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have hA := support_eo_requires_cond_eq_of_non_stuck hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨hA, support_eo_requires_cond_eq_of_non_stuck hTail⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
-private theorem list_concat_reduce (f a b : Term) :
-    __eo_is_list f a = Term.Boolean true ->
-    __eo_is_list f b = Term.Boolean true ->
+private theorem nary_concat_nil_eq_of_ne_stuck (f a b : Term)
+    (h : __eo_list_concat f a b ≠ Term.Stuck) :
+    __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  try simp only [eo_list_concat_eq_guarded] at h
+  change __eo_requires (__eo_is_list f a) (Term.Boolean true)
+      (__eo_requires (__eo_is_list f b) (Term.Boolean true)
+        (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
+          (Term.Boolean true) (__eo_list_concat_rec a b))) ≠ Term.Stuck at h
+  have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
+    (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
+  have hEq := support_eo_requires_cond_eq_of_non_stuck h2
+  unfold __eo_eq at hEq
+  split at hEq <;> simp_all [native_teq]
+
+private theorem nary_concat_eq_rec_of_nil_eq (f a b : Term)
+    (hA : __eo_is_list f a = Term.Boolean true)
+    (hB : __eo_is_list f b = Term.Boolean true)
+    (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  intro hA hB
-  simp [__eo_list_concat, hA, hB, __eo_requires, native_ite,
-    native_teq, native_not, SmtEval.native_not]
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
+  simp [eo_list_concat_eq_guarded, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+    native_ite, native_teq, native_not, SmtEval.native_not]
 
 private theorem guarded_lhs_lists
     (xs ys z size n : Term) :
@@ -150,21 +154,34 @@ private theorem guarded_lhs_eq_lhs
   have hParts := list_concat_parts_of_ne_stuck op xs
     (mul z (mul (bvMultPow2Const size n) ys))
     (by simpa [guardedLhs] using hLhs)
-  exact list_concat_reduce op xs
-    (mul z (mul (bvMultPow2Const size n) ys)) hParts.1 hParts.2
+  exact eo_list_concat_eq_rec_of_ne_stuck op xs
+    (mul z (mul (bvMultPow2Const size n) ys)) (by simpa [guardedLhs] using hLhs)
 
 private theorem guarded_base_eq_base
-    (xs ys z : Term) :
-    __eo_is_list op xs = Term.Boolean true ->
-    __eo_is_list op ys = Term.Boolean true ->
+    (xs ys z size n : Term) :
+    guardedLhs xs ys z size n ≠ Term.Stuck ->
     guardedBase xs ys z = base xs ys z := by
-  intro hXs hYs
+  intro hLhs
+  have hNe : __eo_list_concat op xs (mul z (mul (bvMultPow2Const size n) ys)) ≠
+      Term.Stuck := by
+    simpa [guardedLhs] using hLhs
+  have hParts := list_concat_parts_of_ne_stuck op xs _ hNe
+  have hInner := eo_is_list_tail_true_of_cons_self op z
+    (mul (bvMultPow2Const size n) ys) hParts.2
+  have hYs := eo_is_list_tail_true_of_cons_self op
+    (bvMultPow2Const size n) ys hInner
   have hZYs : __eo_is_list op (mul z ys) = Term.Boolean true :=
     eo_is_list_cons_self_true_of_tail_list op z ys (by decide) hYs
+  -- `xs` has the nil of the left side's tail, which is the nil of `ys`
+  have hNil : __eo_get_nil_rec op xs = __eo_get_nil_rec op (mul z ys) :=
+    (nary_concat_nil_eq_of_ne_stuck _ _ _ hNe).trans
+      ((eo_get_nil_rec_cons_self_eq_of_tail_list op z _ (by decide) hInner).trans
+        ((eo_get_nil_rec_cons_self_eq_of_tail_list op _ ys (by decide) hYs).trans
+          (eo_get_nil_rec_cons_self_eq_of_tail_list op z ys (by decide) hYs).symm))
   unfold guardedBase base
   rw [show __eo_list_concat op xs (mul z ys) =
       __eo_list_concat_rec xs (mul z ys) from
-    list_concat_reduce op xs (mul z ys) hXs hZYs]
+    nary_concat_eq_rec_of_nil_eq op xs (mul z ys) hParts.1 hZYs hNil]
   rfl
 
 private theorem premise_shape
@@ -312,7 +329,7 @@ theorem program_eq_term_of_type_bool
   have hRhsNe := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hSkeletonNe
   have hLists := guarded_lhs_lists xs ys z size n hLhsNe
   have hLhsEq := guarded_lhs_eq_lhs xs ys z size n hLhsNe
-  have hBaseEq := guarded_base_eq_base xs ys z hLists.1 hLists.2
+  have hBaseEq := guarded_base_eq_base xs ys z size n hLhsNe
   have hOuterConcatFunNe :=
     eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hRhsNe
   have hExtractNe :=
@@ -2086,7 +2103,7 @@ theorem pos_program_eq_term_of_type_bool
   have hRhsNe := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hSkeletonNe
   have hLists := guarded_lhs_lists xs ys z size n hLhsNe
   have hLhsEq := guarded_lhs_eq_lhs xs ys z size n hLhsNe
-  have hBaseEq := guarded_base_eq_base xs ys z hLists.1 hLists.2
+  have hBaseEq := guarded_base_eq_base xs ys z size n hLhsNe
   have hOuterConcatFunNe :=
     eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hRhsNe
   have hExtractNe :=

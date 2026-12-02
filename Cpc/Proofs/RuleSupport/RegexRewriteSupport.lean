@@ -534,29 +534,8 @@ namespace RegexRewriteSupport
 theorem list_concat_lists_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
     __eo_is_list f a = Term.Boolean true ∧
-      __eo_is_list f b = Term.Boolean true := by
-  intro h
-  have hReq :
-      __eo_requires (__eo_is_list f a) (Term.Boolean true)
-          (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-            (__eo_list_concat_rec a b)) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
-  have ha := RuleProofs.eo_requires_eq_of_ne_stuck
-    (__eo_is_list f a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-      (__eo_list_concat_rec a b)) hReq
-  have hReqEq := RuleProofs.eo_requires_result_eq_of_ne_stuck
-    (__eo_is_list f a) (Term.Boolean true)
-    (__eo_requires (__eo_is_list f b) (Term.Boolean true)
-      (__eo_list_concat_rec a b)) hReq
-  have hTail :
-      __eo_requires (__eo_is_list f b) (Term.Boolean true)
-          (__eo_list_concat_rec a b) ≠ Term.Stuck := by
-    rwa [hReqEq] at hReq
-  have hb := RuleProofs.eo_requires_eq_of_ne_stuck
-    (__eo_is_list f b) (Term.Boolean true)
-    (__eo_list_concat_rec a b) hTail
-  exact ⟨ha, hb⟩
+      __eo_is_list f b = Term.Boolean true :=
+  eo_list_concat_lists_of_ne_stuck f a b
 
 theorem reConcat_list_smt_typeof_reglan_of_non_none (t : Term) :
     __eo_is_list (Term.UOp UserOp.re_concat) t = Term.Boolean true ->
