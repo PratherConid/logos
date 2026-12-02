@@ -869,7 +869,7 @@ private theorem pullup_list_concat_eq_rec
     __eo_list_concat f a z = __eo_list_concat_rec a z := by
   intro hA hZ hNil
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f z hZ
-  simp [__eo_list_concat, hA, hZ, hNil, __eo_eq, hNe, __eo_requires,
+  simp [eo_list_concat_eq_guarded, hA, hZ, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 /-- A list headed by `op` has the nil of its tail. -/
@@ -886,6 +886,7 @@ private theorem pullup_lhs_nil_eq (op : BvConcatPullupOp) (xs ws full : Term)
     __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws := by
   have hLists := eo_list_concat_lists_of_ne_stuck _ _ _ h
   have hWs := eo_is_list_tail_true_of_cons_self op.term full ws hLists.2
+  try simp only [eo_list_concat_eq_guarded] at h
   change __eo_requires (__eo_is_list op.term xs) (Term.Boolean true)
       (__eo_requires (__eo_is_list op.term (op.apply full ws)) (Term.Boolean true)
         (__eo_requires
@@ -993,7 +994,7 @@ private theorem pullup_list_type_or_nil_of_concat_type
                   (__eo_to_smt xs)) =
                 __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                   (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_45]) hOrigNN with
+                rw [__smtx_typeof.eq_44]) hOrigNN with
             ⟨actual, hXActual, hXsActual⟩
           have hw : actual = w := by rw [hXTy] at hXActual; cases hXActual; rfl
           subst actual
@@ -1183,7 +1184,7 @@ private theorem pullup_list_concat_rec_right_smt_non_none
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_45]) hResult with
+                rw [__smtx_typeof.eq_44]) hResult with
               ⟨actual, _hX, hTail⟩
             rw [hTail]
             simp
@@ -1250,7 +1251,7 @@ private theorem pullup_list_concat_rec_result_smt_type
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_45]) hResult
+                rw [__smtx_typeof.eq_44]) hResult
       rcases hArgs with ⟨actual, hXTy, hTailActual⟩
       have hTailNN :
           __smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z)) ≠
@@ -1537,7 +1538,7 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
                     (__eo_to_smt xs)) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_45]) hNN with
+                rw [__smtx_typeof.eq_44]) hNN with
             ⟨actual, hXActual, hXsActual⟩
           have hXMatch := TranslationProofs.eo_to_smt_typeof_matches_translation
             x (by rw [hXActual]; simp)
@@ -7009,7 +7010,7 @@ theorem bvConcatPullup1BaseContext
                 (__eo_to_smt ws)) =
               __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt full))
                 (__smtx_typeof (__eo_to_smt ws)) by
-            rw [__smtx_typeof.eq_45]) hTailNN
+            rw [__smtx_typeof.eq_44]) hTailNN
   rcases hTailArgs with ⟨w, hFullTy, hWsTy⟩
   have hRecTy := pullup_list_concat_rec_result_smt_type op xs tail w
     hXsList (op.binarySmtType full ws w hFullTy hWsTy) hRecNN

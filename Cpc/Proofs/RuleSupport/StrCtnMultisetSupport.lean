@@ -482,12 +482,12 @@ private theorem ctn_list_concat_args_ne_stuck (f a b : Term)
   · intro ha
     subst ha
     apply h
-    cases f <;> simp [__eo_list_concat, __eo_is_list, __eo_requires,
+    cases f <;> simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
       native_ite, native_teq]
   · intro hb
     subst hb
     apply h
-    cases f <;> simp [__eo_list_concat, __eo_is_list, __eo_requires,
+    cases f <;> simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
       native_ite, native_teq]
 
 theorem str_multiset_overapprox_sound
@@ -2759,7 +2759,7 @@ theorem scratch_str_flatten_concat_string_stuck
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 theorem scratch_str_flatten_concat_string_len_lt
     (s : native_String) (tail : Term)

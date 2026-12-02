@@ -816,7 +816,7 @@ theorem eval_seq_empty_of_type (M : SmtModel) (A : Term) (T : SmtType) :
       rw [hA]
       change __smtx_model_eval M (SmtTerm.seq_empty T) =
         SmtValue.Seq (SmtSeq.empty T)
-      rw [__smtx_model_eval.eq_81]
+      rw [__smtx_model_eval.eq_80]
 
 theorem eval_seq_empty_typeof (M : SmtModel) (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
@@ -1107,7 +1107,7 @@ theorem smtx_model_eval_str_concat_term_eq (M : SmtModel) (x y : Term) :
   rw [show __eo_to_smt (mkConcat x y) =
       SmtTerm.str_concat (__eo_to_smt x) (__eo_to_smt y) by
     rfl]
-  rw [__smtx_model_eval.eq_83]
+  rw [__smtx_model_eval.eq_82]
 
 theorem str_concat_args_of_non_none (x y : Term) :
     __smtx_typeof (__eo_to_smt (mkConcat x y)) ≠ SmtType.None ->
@@ -1776,7 +1776,7 @@ theorem eo_list_concat_eq_rec_of_unique_nil {f N a b : Term}
     exact eo_get_nil_rec_ne_stuck_of_is_list_true f a ha
   have hEq : __eo_eq N N = Term.Boolean true := by
     cases N <;> simp [__eo_eq, native_teq] at hN ⊢
-  simp only [__eo_list_concat]
+  simp only [eo_list_concat_eq_guarded]
   rw [ha, hb, hNa, hNb, hEq]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
 
@@ -1784,7 +1784,7 @@ theorem eo_list_concat_eq_rec_of_unique_nil {f N a b : Term}
 theorem eo_list_concat_eq_rec_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  simp only [__eo_list_concat] at h ⊢
+  simp only [eo_list_concat_eq_guarded] at h ⊢
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
   have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
   rw [eo_requires_eq_result_of_ne_stuck _ _ _ h,
@@ -1796,7 +1796,7 @@ theorem eo_list_concat_lists_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_is_list f a = Term.Boolean true ∧
       __eo_is_list f b = Term.Boolean true := by
-  simp only [__eo_list_concat] at h
+  simp only [eo_list_concat_eq_guarded] at h
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
   exact ⟨eo_requires_eq_of_ne_stuck _ _ _ h, eo_requires_eq_of_ne_stuck _ _ _ h2⟩
 
@@ -3538,7 +3538,7 @@ theorem smt_value_rel_str_concat_nil_empty
           rw [hTyU] at hNilTy
           injection hNilTy
         subst T
-        rw [__smtx_model_eval.eq_81]
+        rw [__smtx_model_eval.eq_80]
         unfold RuleProofs.smt_value_rel
         simp [__smtx_model_eval_eq, native_veq]
     | _ =>

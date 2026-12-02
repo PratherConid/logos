@@ -1046,7 +1046,8 @@ theorem concat_parts {a b : Term}
           (__eo_requires
             (__eo_eq (__eo_get_nil_rec (Term.UOp UserOp._at__at_TypedList_cons) a)
               (__eo_get_nil_rec (Term.UOp UserOp._at__at_TypedList_cons) b))
-            (Term.Boolean true) (__eo_list_concat_rec a b))) := rfl
+            (Term.Boolean true) (__eo_list_concat_rec a b))) :=
+    eo_list_concat_eq_guarded _ _ _
   rw [hOuter] at h ⊢
   have hListA := req_arg_eq h
   have hInner := req_result h
@@ -1648,6 +1649,7 @@ theorem union_model_eval_rel
   have hEvalEq : __eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_union) s) t)
       = __eo_list_concat (Term.UOp UserOp._at__at_TypedList_cons)
         (__set_union_to_list s) (__set_union_to_list t) := rfl
+  have hGuardMeq := hGuard
   rw [show __eo_list_meq (Term.UOp UserOp._at__at_TypedList_cons)
         (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
           (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_union) s) t)))
@@ -1738,7 +1740,7 @@ theorem union_model_eval_rel
     have hLs := set_nf_lookup M hM s ms v hsutls hTransS hmseval
     have hLt := set_nf_lookup M hM t mt v hsutlt hTransT hmteval
     have hLb := set_nf_lookup M hM b mb v hsutlb hTransB hmbeval
-    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuard
+    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuardMeq
     rw [hSetofEq] at hMeqV
     rw [listLookup_setof M v _ hELeval] at hMeqV
     rw [hEvalEq, hConcatEq, listLookup_concat M v _ _ hELs hsutlt] at hMeqV
@@ -1790,6 +1792,7 @@ theorem inter_model_eval_rel
   have hEvalEq : __eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_inter) s) t)
       = __eval_sets_inter (__set_union_to_list s) (__set_union_to_list t) := rfl
   have hEvalNeOp := guard_eval_ne_stuck _ b hGuard
+  have hGuardMeq := hGuard
   rw [show __eo_list_meq (Term.UOp UserOp._at__at_TypedList_cons)
         (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
           (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_inter) s) t)))
@@ -1871,7 +1874,7 @@ theorem inter_model_eval_rel
     have hLs := set_nf_lookup M hM s ms v hsutls hTransS hmseval
     have hLt := set_nf_lookup M hM t mt v hsutlt hTransT hmteval
     have hLb := set_nf_lookup M hM b mb v hsutlb hTransB hmbeval
-    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuard
+    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuardMeq
     rw [hSetofEq, listLookup_setof M v _ hELeval, hEvalEq,
       listLookup_eval_inter M hM _ hTLTs _ hTLTt hEvalNe v] at hMeqV
     rw [hLU, hLs, hLt, hMeqV, ← hLb]
@@ -1921,6 +1924,7 @@ theorem minus_model_eval_rel
   have hEvalEq : __eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_minus) s) t)
       = __eval_sets_minus (__set_union_to_list s) (__set_union_to_list t) := rfl
   have hEvalNeOp := guard_eval_ne_stuck _ b hGuard
+  have hGuardMeq := hGuard
   rw [show __eo_list_meq (Term.UOp UserOp._at__at_TypedList_cons)
         (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons)
           (__eval_sets_op (Term.Apply (Term.Apply (Term.UOp UserOp.set_minus) s) t)))
@@ -2002,7 +2006,7 @@ theorem minus_model_eval_rel
     have hLs := set_nf_lookup M hM s ms v hsutls hTransS hmseval
     have hLt := set_nf_lookup M hM t mt v hsutlt hTransT hmteval
     have hLb := set_nf_lookup M hM b mb v hsutlb hTransB hmbeval
-    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuard
+    have hMeqV := listLookup_meq M _ _ v hELsetof hELb hGuardMeq
     rw [hSetofEq, listLookup_setof M v _ hELeval, hEvalEq,
       listLookup_eval_minus M hM _ hTLTs _ hTLTt hEvalNe v] at hMeqV
     rw [hLU, hLs, hLt, hMeqV, ← hLb]

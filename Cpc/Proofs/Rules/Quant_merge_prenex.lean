@@ -353,7 +353,7 @@ private theorem eo_list_concat_rec_eoListOfTerms (xs ys : List Term) :
 private theorem eo_list_concat_eoListOfTerms (xs ys : List Term) :
     __eo_list_concat Term.__eo_List_cons (eoListOfTerms xs) (eoListOfTerms ys) =
       eoListOfTerms (xs ++ ys) := by
-  simp [__eo_list_concat, eoListOfTerms_is_list_true, eoListOfTerms_get_nil, __eo_eq,
+  simp [eo_list_concat_eq_guarded, eoListOfTerms_is_list_true, eoListOfTerms_get_nil, __eo_eq,
     __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not,
     eo_list_concat_rec_eoListOfTerms]
 

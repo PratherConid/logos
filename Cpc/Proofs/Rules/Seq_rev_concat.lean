@@ -261,13 +261,11 @@ private theorem mk_apply_left_stuck (a : Term) :
 /-- `__eo_list_concat str_concat a Stuck` is stuck. -/
 private theorem list_concat_right_stuck (a : Term) :
     __eo_list_concat Term.str_concat a Term.Stuck = Term.Stuck := by
-  change __eo_requires (__eo_is_list Term.str_concat a) (Term.Boolean true)
-      (__eo_requires (__eo_is_list Term.str_concat Term.Stuck) (Term.Boolean true)
-        (__eo_list_concat_rec a Term.Stuck)) = Term.Stuck
+  rw [eo_list_concat_eq_guarded]
   have hInner : __eo_is_list Term.str_concat Term.Stuck = Term.Stuck := rfl
   rw [hInner]
-  have hReq : __eo_requires Term.Stuck (Term.Boolean true)
-      (__eo_list_concat_rec a Term.Stuck) = Term.Stuck := by
+  have hReq : ∀ x, __eo_requires Term.Stuck (Term.Boolean true) x = Term.Stuck := by
+    intro x
     simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   rw [hReq, eo_requires_stuck_right]
 

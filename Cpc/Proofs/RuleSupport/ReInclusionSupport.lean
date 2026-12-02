@@ -1358,7 +1358,7 @@ private theorem re_unbound_allchar_prefix_closed
         SmtValue.RegLan native_re_allchar := by
     change __smtx_model_eval M SmtTerm.re_allchar =
       SmtValue.RegLan native_re_allchar
-    rw [__smtx_model_eval.eq_106]
+    rw [__smtx_model_eval.eq_105]
   have hFullEval :
       __smtx_model_eval M
           (__eo_to_smt
@@ -2652,7 +2652,7 @@ theorem str_flatten_concat_string_stuck_local
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 theorem str_flatten_concat_string_len_lt_local
     (s : native_String) (tail : Term)

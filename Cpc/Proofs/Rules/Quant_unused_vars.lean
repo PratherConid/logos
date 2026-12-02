@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.Closed.ContainsAtomicTermListFree
 import all Cpc.Proofs.Closed.ContainsAtomicTermListFree
@@ -1073,7 +1074,7 @@ by
   have hInclRec :
       __eo_list_minclude_rec a b (Term.Boolean true) =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, __eo_requires, hAList, hBList, hAGet, hBGet,
+    simpa [eo_list_minclude_eq_of_eq_true hIncl, __eo_requires, hAList, hBList, hAGet, hBGet,
       native_ite, native_teq, native_not] using hIncl
   exact eo_var_env_minclude_rec_mem_subset hA hB hInclRec
 
@@ -1229,8 +1230,8 @@ by
   have hKnownDiff :
       EoVarEnv (__eo_list_diff Term.__eo_List_cons a b)
         knownDiffVars := by
-    simpa [__eo_list_diff, __eo_requires, hAList, hBList, native_ite,
-      native_teq, native_not] using hKnownDiffRec
+    simpa [__eo_list_diff, __eo_requires, hAList, hBList, hA.get_nil_eq, hB.get_nil_eq,
+      __eo_eq, native_ite, native_teq, native_not] using hKnownDiffRec
   have hVarsEq : diffVars = knownDiffVars :=
     EoVarEnv.vars_eq_of_same_env hDiff hKnownDiff
   subst diffVars

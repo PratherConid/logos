@@ -2443,26 +2443,6 @@ def __substitute_simul_rec : Term -> Term -> Term -> Term -> Term -> Term
   | isr, x, xs, ss, bvs => (__eo_requires (__is_closed_rec x Term.__eo_List_nil) (Term.Boolean true) x)
 
 
-def __beta_reduce_type : Term -> Term -> Term
-  | Term.Stuck , _  => Term.Stuck
-  | (Term.Apply (Term.Apply Term.FunType T) U), (Term.Apply (Term.Apply Term.__eo_List_cons x) xs) => (__beta_reduce_type U xs)
-  | T, Term.__eo_List_nil => T
-  | _, _ => Term.Stuck
-
-
-def __beta_reduce : Term -> Term -> Term
-  | _ , Term.Stuck  => Term.Stuck
-  | (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) (Term.Apply (Term.Apply Term.__eo_List_cons x) xs)) t) a), Term.__eo_List_nil =>
-    let _v0 := (Term.Apply (Term.Apply Term.__eo_List_cons a) Term.__eo_List_nil)
-    let _v1 := (Term.Apply Term.__eo_List_cons x)
-    let _v2 := (Term.Apply _v1 Term.__eo_List_nil)
-    let _v3 := (Term.Apply _v1 xs)
-    (__eo_requires (__eo_eq (__eo_list_setof Term.__eo_List_cons _v3) _v3) (Term.Boolean true) (__eo_ite (__eo_eq xs Term.__eo_List_nil) (__substitute_simul_rec (Term.Boolean false) t _v2 _v0 Term.__eo_List_nil) (__substitute_simul_rec (Term.Boolean false) (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) xs) t) _v2 _v0 Term.__eo_List_nil)))
-  | (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) xs) t), ss => (__eo_requires (__eo_eq (__eo_list_setof Term.__eo_List_cons xs) xs) (Term.Boolean true) (__substitute_simul_rec (Term.Boolean false) t xs ss Term.__eo_List_nil))
-  | (Term.Apply f a), ss => (__beta_reduce f (Term.Apply (Term.Apply Term.__eo_List_cons a) ss))
-  | _, _ => Term.Stuck
-
-
 def __str_is_empty : Term -> Term
   | Term.Stuck  => Term.Stuck
   | (Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) => (Term.Boolean true)
@@ -3986,11 +3966,6 @@ def __eo_prog_alpha_equiv : Term -> Term -> Term -> Term
   | _ , Term.Stuck , _  => Term.Stuck
   | _ , _ , Term.Stuck  => Term.Stuck
   | t, vs, ts => (__eo_requires (__eo_and (__eo_and (__eo_and (__is_var_list vs) (__eo_eq (__eo_list_setof Term.__eo_List_cons vs) vs)) (__eo_and (__is_var_list ts) (__eo_eq (__eo_list_setof Term.__eo_List_cons ts) ts))) (__is_renaming_rec vs ts)) (Term.Boolean true) (__eo_requires (__contains_atomic_term_list_free_rec t vs Term.__eo_List_nil) (Term.Boolean false) (__eo_requires (__contains_atomic_term_list_free_rec t ts Term.__eo_List_nil) (Term.Boolean false) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) t) (__substitute_simul_rec (Term.Boolean true) t vs ts Term.__eo_List_nil)))))
-
-
-def __eo_prog_beta_reduce : Term -> Term
-  | (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) => (__eo_requires (__beta_reduce a Term.__eo_List_nil) b (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b))
-  | _ => Term.Stuck
 
 
 def __eo_prog_quant_var_reordering : Term -> Term
@@ -6944,6 +6919,39 @@ def __eo_prog_str_contains_emp : Term -> Term -> Proof -> Term
   | _, _, _ => Term.Stuck
 
 
+def __eo_prog_str_contains_cnst_split_leq_one : Term -> Term -> Term -> Term -> Proof -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _ , _  => Term.Stuck
+  | c1, d1, ds1, t1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_c1_2)) (Term.Numeral 1))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.leq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_t1_2)) (Term.Numeral 1))) (Term.Boolean true))) =>
+    let _v0 := (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) d1) ds1)
+    (__eo_requires (__eo_and (__eo_eq c1 __eo_lv_c1_2) (__eo_eq t1 __eo_lv_t1_2)) (Term.Boolean true) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) c1) _v0)) t1)) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.or) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) c1) t1)) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.or) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_contains) (__eo_list_singleton_elim (Term.UOp UserOp.str_concat) _v0)) t1)) (Term.Boolean false)))))
+  | _, _, _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_contains_strip_from_int_pre : Term -> Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _  => Term.Stuck
+  | n1, x1, xs1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_is_digit) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) __eo_lv_s1_2) (Term.Numeral 0)) (Term.Numeral 1)))) (Term.Boolean false))) =>
+    let _v0 := (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) x1) xs1)
+    (__eo_requires (__eo_eq s1 __eo_lv_s1_2) (Term.Boolean true) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.str_from_int) n1)) _v0)) s1)) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_contains) (__eo_list_singleton_elim (Term.UOp UserOp.str_concat) _v0)) s1)))
+  | _, _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_contains_strip_from_int_post : Term -> Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _  => Term.Stuck
+  | xs1, x1, n1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_is_digit) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) __eo_lv_s1_2) (Term.Apply (Term.Apply (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s1_3)) (Term.Numeral 1))) (Term.Numeral 1)))) (Term.Boolean false))) =>
+    let _v0 := (Term.Apply (Term.UOp UserOp.str_concat) x1)
+    (__eo_requires (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq s1 __eo_lv_s1_3)) (Term.Boolean true) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_contains) (__eo_list_concat (Term.UOp UserOp.str_concat) xs1 (Term.Apply _v0 (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.str_from_int) n1)) (Term.String []))))) s1)) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_contains) (__eo_list_singleton_elim (Term.UOp UserOp.str_concat) (__eo_list_concat (Term.UOp UserOp.str_concat) xs1 (Term.Apply _v0 (Term.String []))))) s1)))
+  | _, _, _, _, _ => Term.Stuck
+
+
 def __eo_prog_str_contains_char : Term -> Term -> Term -> Proof -> Term
   | Term.Stuck , _ , _ , _  => Term.Stuck
   | _ , Term.Stuck , _ , _  => Term.Stuck
@@ -7167,6 +7175,44 @@ def __eo_prog_str_indexof_oob2 : Term -> Term -> Term -> Proof -> Term
   | _, _, _, _ => Term.Stuck
 
 
+def __eo_prog_str_indexof_len : Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _  => Term.Stuck
+  | t1, s1, n1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.gt) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s1_2)) (Term.Apply (Term.Apply (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_t1_2)) __eo_lv_n1_2))) (Term.Boolean true))) => (__eo_requires (__eo_and (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq t1 __eo_lv_t1_2)) (__eo_eq n1 __eo_lv_n1_2)) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_indexof) t1) s1) n1)) (Term.Numeral (-1 : native_Int))))
+  | _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_indexof_strip_char_pre : Term -> Term -> Term -> Term -> Proof -> Proof -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | c1, t1, ts1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_c1_2)) (Term.Numeral 1))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) __eo_lv_s1_2) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) __eo_lv_c1_3) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) __eo_lv_t1_2) __eo_lv_ts1_2)))) (Term.Boolean false))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) __eo_lv_c1_4) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) __eo_lv_t1_3) __eo_lv_ts1_3))) __eo_lv_s1_3)) (Term.Boolean true))) =>
+    let _v0 := (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t1) ts1)
+    (__eo_requires (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_eq c1 __eo_lv_c1_2) (__eo_eq s1 __eo_lv_s1_2)) (__eo_eq c1 __eo_lv_c1_3)) (__eo_eq t1 __eo_lv_t1_2)) (__eo_eq ts1 __eo_lv_ts1_2)) (__eo_eq c1 __eo_lv_c1_4)) (__eo_eq t1 __eo_lv_t1_3)) (__eo_eq ts1 __eo_lv_ts1_3)) (__eo_eq s1 __eo_lv_s1_3)) (Term.Boolean true) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_indexof) (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) c1) _v0)) s1) (Term.Numeral 0))) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.plus) (Term.Numeral 1)) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.plus) (__eo_mk_apply (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_indexof) (__eo_list_singleton_elim (Term.UOp UserOp.str_concat) _v0)) s1) (Term.Numeral 0))) (Term.Numeral 0)))))
+  | _, _, _, _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_indexof_strip_prefix_len : Term -> Term -> Term -> Term -> Proof -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _ , _  => Term.Stuck
+  | s1, s2, t1, n1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s1_2)) __eo_lv_n1_2)), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) __eo_lv_s2_2) __eo_lv_t1_2)) (Term.Boolean true))) => (__eo_requires (__eo_and (__eo_and (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq n1 __eo_lv_n1_2)) (__eo_eq s2 __eo_lv_s2_2)) (__eo_eq t1 __eo_lv_t1_2)) (Term.Boolean true) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__eo_mk_apply (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_indexof) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s2) (__eo_nil (Term.UOp UserOp.str_concat) (__eo_typeof s1))))) t1) n1)) (Term.Apply (Term.Apply (Term.UOp UserOp.plus) (Term.Apply (Term.UOp UserOp.str_len) s1)) (Term.Apply (Term.Apply (Term.UOp UserOp.plus) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_indexof) s2) t1) (Term.Numeral 0))) (Term.Numeral 0)))))
+  | _, _, _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_indexof_strip_sym_len : Term -> Term -> Term -> Term -> Term -> Proof -> Proof -> Proof -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | s1, s2, t1, n1, m1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) __eo_lv_m1_2) (Term.Apply (Term.Apply (Term.UOp UserOp.neg) __eo_lv_n1_2) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s1_2)))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) __eo_lv_m1_3) (Term.Numeral 0))) (Term.Boolean true))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s2_2)) __eo_lv_m1_4)) (Term.Boolean true))), (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) __eo_lv_s2_3) __eo_lv_m1_5) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_s2_4))) __eo_lv_t1_2)) (Term.Boolean true))) => (__eo_requires (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_and (__eo_eq m1 __eo_lv_m1_2) (__eo_eq n1 __eo_lv_n1_2)) (__eo_eq s1 __eo_lv_s1_2)) (__eo_eq m1 __eo_lv_m1_3)) (__eo_eq s2 __eo_lv_s2_2)) (__eo_eq m1 __eo_lv_m1_4)) (__eo_eq s2 __eo_lv_s2_3)) (__eo_eq m1 __eo_lv_m1_5)) (__eo_eq s2 __eo_lv_s2_4)) (__eo_eq t1 __eo_lv_t1_2)) (Term.Boolean true) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__eo_mk_apply (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_indexof) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s2) (__eo_nil (Term.UOp UserOp.str_concat) (__eo_typeof s1))))) t1) n1)) (Term.Apply (Term.Apply (Term.UOp UserOp.plus) (Term.Apply (Term.UOp UserOp.str_len) s1)) (Term.Apply (Term.Apply (Term.UOp UserOp.plus) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_indexof) s2) t1) m1)) (Term.Numeral 0)))))
+  | _, _, _, _, _, _, _, _, _ => Term.Stuck
+
+
 def __eo_prog_str_indexof_contains_pre : Term -> Term -> Term -> Term -> Proof -> Proof -> Term
   | Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
   | _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
@@ -7337,6 +7383,11 @@ def __eo_prog_str_leq_empty_eq : Term -> Term
   | s1 => (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_leq) s1) (Term.String []))) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) s1) (Term.String [])))
 
 
+def __eo_prog_str_leq_id : Term -> Term
+  | Term.Stuck  => Term.Stuck
+  | s1 => (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_leq) s1) s1)) (Term.Boolean true))
+
+
 def __eo_prog_str_leq_concat_false : Term -> Term -> Term -> Term -> Term -> Proof -> Proof -> Term
   | Term.Stuck , _ , _ , _ , _ , _ , _  => Term.Stuck
   | _ , Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
@@ -7463,6 +7514,14 @@ def __eo_prog_str_contains_repl_self_tgt_char : Term -> Term -> Term -> Proof ->
   | _ , Term.Stuck , _ , _  => Term.Stuck
   | _ , _ , Term.Stuck , _  => Term.Stuck
   | x1, y1, w1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_w1_2)) (Term.Numeral 1))) => (__eo_requires (__eo_eq w1 __eo_lv_w1_2) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace) x1) y1) x1)) w1)) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) x1) w1)))
+  | _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_str_contains_repl_self_tgt_leq_one : Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _  => Term.Stuck
+  | x1, y1, w1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.leq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_w1_2)) (Term.Numeral 1))) (Term.Boolean true))) => (__eo_requires (__eo_eq w1 __eo_lv_w1_2) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace) x1) y1) x1)) w1)) (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) x1) w1)))
   | _, _, _, _ => Term.Stuck
 
 
@@ -7673,11 +7732,24 @@ def __eo_prog_re_union_all : Term -> Term -> Term
     (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__eo_list_concat (Term.UOp UserOp.re_union) xs1 (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) _v0) ys1))) _v0)
 
 
-def __eo_prog_re_union_const_elim : Term -> Term -> Proof -> Term
-  | Term.Stuck , _ , _  => Term.Stuck
-  | _ , Term.Stuck , _  => Term.Stuck
-  | r1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) __eo_lv_s1_2) __eo_lv_r1_2)) (Term.Boolean true))) => (__eo_requires (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq r1 __eo_lv_r1_2)) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) (Term.Apply (Term.UOp UserOp.str_to_re) s1)) (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) r1) (Term.UOp UserOp.re_none)))) r1))
-  | _, _, _ => Term.Stuck
+def __eo_prog_re_union_const_elim : Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _  => Term.Stuck
+  | r1, ys1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) __eo_lv_s1_2) __eo_lv_r1_2)) (Term.Boolean true))) =>
+    let _v0 := (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) r1) ys1)
+    (__eo_requires (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq r1 __eo_lv_r1_2)) (Term.Boolean true) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) (Term.Apply (Term.UOp UserOp.str_to_re) s1)) _v0)) (__eo_list_singleton_elim (Term.UOp UserOp.re_union) _v0)))
+  | _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_re_inter_const_elim : Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _  => Term.Stuck
+  | r1, ys1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) __eo_lv_s1_2) __eo_lv_r1_2)) (Term.Boolean true))) =>
+    let _v0 := (Term.Apply (Term.UOp UserOp.re_inter) (Term.Apply (Term.UOp UserOp.str_to_re) s1))
+    (__eo_requires (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq r1 __eo_lv_r1_2)) (Term.Boolean true) (__eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply _v0 (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) r1) ys1))) (__eo_list_singleton_elim (Term.UOp UserOp.re_inter) (Term.Apply _v0 ys1))))
+  | _, _, _, _ => Term.Stuck
 
 
 def __eo_prog_re_inter_all : Term -> Term -> Term
@@ -7766,6 +7838,16 @@ def __eo_prog_re_inter_cstring_neg : Term -> Term -> Term -> Proof -> Term
   | _ , _ , Term.Stuck , _  => Term.Stuck
   | x1, ys1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) __eo_lv_s1_2) (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) (Term.Apply (Term.UOp UserOp.str_to_re) __eo_lv_s1_3)) (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) __eo_lv_x1_2) __eo_lv_ys1_2)))) (Term.Boolean false))) => (__eo_requires (__eo_and (__eo_and (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq s1 __eo_lv_s1_3)) (__eo_eq x1 __eo_lv_x1_2)) (__eo_eq ys1 __eo_lv_ys1_2)) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) (Term.Apply (Term.UOp UserOp.str_to_re) s1)) (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) x1) ys1))) (Term.UOp UserOp.re_none)))
   | _, _, _, _ => Term.Stuck
+
+
+def __eo_prog_re_inter_const_const_conflict : Term -> Term -> Term -> Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _ , _ , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _ , _ , _ , _  => Term.Stuck
+  | _ , _ , Term.Stuck , _ , _ , _  => Term.Stuck
+  | _ , _ , _ , Term.Stuck , _ , _  => Term.Stuck
+  | _ , _ , _ , _ , Term.Stuck , _  => Term.Stuck
+  | xs1, s1, ys1, t1, zs1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) __eo_lv_s1_2) __eo_lv_t1_2)) (Term.Boolean false))) => (__eo_requires (__eo_and (__eo_eq s1 __eo_lv_s1_2) (__eo_eq t1 __eo_lv_t1_2)) (Term.Boolean true) (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__eo_list_concat (Term.UOp UserOp.re_inter) xs1 (__eo_mk_apply (Term.Apply (Term.UOp UserOp.re_inter) (Term.Apply (Term.UOp UserOp.str_to_re) s1)) (__eo_list_concat (Term.UOp UserOp.re_inter) ys1 (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) (Term.Apply (Term.UOp UserOp.str_to_re) t1)) zs1))))) (Term.UOp UserOp.re_none)))
+  | _, _, _, _, _, _ => Term.Stuck
 
 
 def __eo_prog_str_substr_len_include : Term -> Term -> Term -> Term -> Proof -> Term
@@ -7990,6 +8072,13 @@ def __eo_prog_str_in_re_from_int_nemp_dig_range : Term -> Proof -> Term
 def __eo_prog_str_in_re_from_int_dig_range : Term -> Term
   | Term.Stuck  => Term.Stuck
   | n1 => (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) (Term.Apply (Term.UOp UserOp.str_from_int) n1)) (Term.Apply (Term.UOp UserOp.re_mult) (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) (Term.String (native_string_lit "0"))) (Term.String (native_string_lit "9")))))) (Term.Boolean true))
+
+
+def __eo_prog_re_char_in_str_star : Term -> Term -> Proof -> Term
+  | Term.Stuck , _ , _  => Term.Stuck
+  | _ , Term.Stuck , _  => Term.Stuck
+  | c1, s1, (Proof.pf (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.str_len) __eo_lv_c1_2)) (Term.Numeral 1))) => (__eo_requires (__eo_eq c1 __eo_lv_c1_2) (Term.Boolean true) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) c1) (Term.Apply (Term.UOp UserOp.re_mult) (Term.Apply (Term.UOp UserOp.str_to_re) s1)))) (Term.Apply (Term.Apply (Term.UOp UserOp.eq) s1) c1)))
+  | _, _, _ => Term.Stuck
 
 
 def __eo_prog_eq_refl : Term -> Term
@@ -9660,7 +9749,6 @@ inductive CRule : Type where
   | skolemize : CRule
   | skolem_intro : CRule
   | alpha_equiv : CRule
-  | beta_reduce : CRule
   | quant_var_reordering : CRule
   | exists_elim : CRule
   | quant_unused_vars : CRule
@@ -9982,6 +10070,9 @@ inductive CRule : Type where
   | str_contains_split_char : CRule
   | str_contains_leq_len_eq : CRule
   | str_contains_emp : CRule
+  | str_contains_cnst_split_leq_one : CRule
+  | str_contains_strip_from_int_pre : CRule
+  | str_contains_strip_from_int_post : CRule
   | str_contains_char : CRule
   | str_at_elim : CRule
   | str_replace_self : CRule
@@ -10009,6 +10100,10 @@ inductive CRule : Type where
   | str_indexof_no_contains : CRule
   | str_indexof_oob : CRule
   | str_indexof_oob2 : CRule
+  | str_indexof_len : CRule
+  | str_indexof_strip_char_pre : CRule
+  | str_indexof_strip_prefix_len : CRule
+  | str_indexof_strip_sym_len : CRule
   | str_indexof_contains_pre : CRule
   | str_indexof_contains_concat_pre : CRule
   | str_indexof_prefix_concat : CRule
@@ -10032,6 +10127,7 @@ inductive CRule : Type where
   | str_is_digit_elim : CRule
   | str_leq_empty : CRule
   | str_leq_empty_eq : CRule
+  | str_leq_id : CRule
   | str_leq_concat_false : CRule
   | str_leq_concat_true : CRule
   | str_leq_concat_base_1 : CRule
@@ -10047,6 +10143,7 @@ inductive CRule : Type where
   | str_substr_char_start_eq_len : CRule
   | str_contains_repl_char : CRule
   | str_contains_repl_self_tgt_char : CRule
+  | str_contains_repl_self_tgt_leq_one : CRule
   | str_contains_repl_self : CRule
   | str_contains_repl_tgt : CRule
   | str_repl_repl_len_id : CRule
@@ -10073,6 +10170,7 @@ inductive CRule : Type where
   | re_concat_merge : CRule
   | re_union_all : CRule
   | re_union_const_elim : CRule
+  | re_inter_const_elim : CRule
   | re_inter_all : CRule
   | re_star_none : CRule
   | re_star_emp : CRule
@@ -10087,6 +10185,7 @@ inductive CRule : Type where
   | re_loop_star : CRule
   | re_inter_cstring : CRule
   | re_inter_cstring_neg : CRule
+  | re_inter_const_const_conflict : CRule
   | str_substr_len_include : CRule
   | str_substr_len_include_pre : CRule
   | str_substr_len_norm : CRule
@@ -10116,6 +10215,7 @@ inductive CRule : Type where
   | str_in_re_contains : CRule
   | str_in_re_from_int_nemp_dig_range : CRule
   | str_in_re_from_int_dig_range : CRule
+  | re_char_in_str_star : CRule
   | eq_refl : CRule
   | eq_symm : CRule
   | eq_cond_deq : CRule
@@ -10343,7 +10443,6 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.skolemize, CArgList.nil, (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_skolemize (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.skolem_intro, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_skolem_intro a1)
   | CRule.alpha_equiv, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), CIndexList.nil => (__eo_prog_alpha_equiv a1 a2 a3)
-  | CRule.beta_reduce, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_beta_reduce a1)
   | CRule.quant_var_reordering, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_quant_var_reordering a1)
   | CRule.exists_elim, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_exists_elim a1)
   | CRule.quant_unused_vars, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_quant_unused_vars a1)
@@ -10665,6 +10764,9 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.str_contains_split_char, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_split_char a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_contains_leq_len_eq, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_leq_len_eq a1 a2 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_contains_emp, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_emp a1 a2 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.str_contains_cnst_split_leq_one, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_contains_cnst_split_leq_one a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
+  | CRule.str_contains_strip_from_int_pre, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_strip_from_int_pre a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.str_contains_strip_from_int_post, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_strip_from_int_post a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_contains_char, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_char a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_at_elim, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_str_at_elim a1 a2)
   | CRule.str_replace_self, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_str_replace_self a1 a2)
@@ -10692,6 +10794,10 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.str_indexof_no_contains, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_indexof_no_contains a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_indexof_oob, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_indexof_oob a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_indexof_oob2, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_indexof_oob2 a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.str_indexof_len, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_indexof_len a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.str_indexof_strip_char_pre, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 (CIndexList.cons n2 (CIndexList.cons n3 CIndexList.nil))) => (__eo_prog_str_indexof_strip_char_pre a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)) (Proof.pf (__eo_state_proven_nth S n3)))
+  | CRule.str_indexof_strip_prefix_len, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_indexof_strip_prefix_len a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
+  | CRule.str_indexof_strip_sym_len, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 (CArgList.cons a5 CArgList.nil))))), (CIndexList.cons n1 (CIndexList.cons n2 (CIndexList.cons n3 (CIndexList.cons n4 CIndexList.nil)))) => (__eo_prog_str_indexof_strip_sym_len a1 a2 a3 a4 a5 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)) (Proof.pf (__eo_state_proven_nth S n3)) (Proof.pf (__eo_state_proven_nth S n4)))
   | CRule.str_indexof_contains_pre, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_indexof_contains_pre a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
   | CRule.str_indexof_contains_concat_pre, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), CIndexList.nil => (__eo_prog_str_indexof_contains_concat_pre a1 a2 a3 a4)
   | CRule.str_indexof_prefix_concat, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), CIndexList.nil => (__eo_prog_str_indexof_prefix_concat a1 a2 a3)
@@ -10715,6 +10821,7 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.str_is_digit_elim, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_str_is_digit_elim a1)
   | CRule.str_leq_empty, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_str_leq_empty a1)
   | CRule.str_leq_empty_eq, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_str_leq_empty_eq a1)
+  | CRule.str_leq_id, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_str_leq_id a1)
   | CRule.str_leq_concat_false, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 (CArgList.cons a5 CArgList.nil))))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_leq_concat_false a1 a2 a3 a4 a5 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
   | CRule.str_leq_concat_true, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 (CArgList.cons a5 CArgList.nil))))), (CIndexList.cons n1 (CIndexList.cons n2 (CIndexList.cons n3 CIndexList.nil))) => (__eo_prog_str_leq_concat_true a1 a2 a3 a4 a5 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)) (Proof.pf (__eo_state_proven_nth S n3)))
   | CRule.str_leq_concat_base_1, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_leq_concat_base_1 a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
@@ -10730,6 +10837,7 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.str_substr_char_start_eq_len, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_substr_char_start_eq_len a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_contains_repl_char, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_str_contains_repl_char a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
   | CRule.str_contains_repl_self_tgt_char, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_repl_self_tgt_char a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.str_contains_repl_self_tgt_leq_one, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_contains_repl_self_tgt_leq_one a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_contains_repl_self, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_str_contains_repl_self a1 a2)
   | CRule.str_contains_repl_tgt, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), CIndexList.nil => (__eo_prog_str_contains_repl_tgt a1 a2 a3)
   | CRule.str_repl_repl_len_id, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_repl_repl_len_id a1 a2 (Proof.pf (__eo_state_proven_nth S n1)))
@@ -10755,7 +10863,8 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.re_concat_star_nullable2, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_concat_star_nullable2 a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.re_concat_merge, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), CIndexList.nil => (__eo_prog_re_concat_merge a1 a2 a3 a4)
   | CRule.re_union_all, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_re_union_all a1 a2)
-  | CRule.re_union_const_elim, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_union_const_elim a1 a2 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.re_union_const_elim, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_union_const_elim a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.re_inter_const_elim, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_inter_const_elim a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.re_inter_all, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_re_inter_all a1 a2)
   | CRule.re_star_none, CArgList.nil, CIndexList.nil => (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.re_mult) (Term.UOp UserOp.re_none))) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])))
   | CRule.re_star_emp, CArgList.nil, CIndexList.nil =>
@@ -10772,6 +10881,7 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.re_loop_star, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 (CIndexList.cons n2 CIndexList.nil)) => (__eo_prog_re_loop_star a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)) (Proof.pf (__eo_state_proven_nth S n2)))
   | CRule.re_inter_cstring, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_inter_cstring a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.re_inter_cstring_neg, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_inter_cstring_neg a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
+  | CRule.re_inter_const_const_conflict, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 (CArgList.cons a5 CArgList.nil))))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_inter_const_const_conflict a1 a2 a3 a4 a5 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_substr_len_include, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_substr_len_include a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_substr_len_include_pre, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_substr_len_include_pre a1 a2 a3 a4 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_substr_len_norm, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_substr_len_norm a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))
@@ -10801,6 +10911,7 @@ def __eo_cmd_step_proven (S : CState) : CRule -> CArgList -> CIndexList -> Term
   | CRule.str_in_re_contains, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_str_in_re_contains a1 a2)
   | CRule.str_in_re_from_int_nemp_dig_range, (CArgList.cons a1 CArgList.nil), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_str_in_re_from_int_nemp_dig_range a1 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.str_in_re_from_int_dig_range, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_str_in_re_from_int_dig_range a1)
+  | CRule.re_char_in_str_star, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_re_char_in_str_star a1 a2 (Proof.pf (__eo_state_proven_nth S n1)))
   | CRule.eq_refl, (CArgList.cons a1 CArgList.nil), CIndexList.nil => (__eo_prog_eq_refl a1)
   | CRule.eq_symm, (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)), CIndexList.nil => (__eo_prog_eq_symm a1 a2)
   | CRule.eq_cond_deq, (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))), (CIndexList.cons n1 CIndexList.nil) => (__eo_prog_eq_cond_deq a1 a2 a3 (Proof.pf (__eo_state_proven_nth S n1)))

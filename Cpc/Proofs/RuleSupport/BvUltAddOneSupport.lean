@@ -108,7 +108,7 @@ nil. -/
 private theorem listConcatNilEqOfNeStuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_get_nil_rec f b = __eo_get_nil_rec f a := by
-  simp only [__eo_list_concat] at h
+  simp only [eo_list_concat_eq_guarded] at h
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
   have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
   exact support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ h3)
@@ -126,7 +126,7 @@ private theorem listConcatReduce (f a b : Term) :
   intro hA hB hNil
   have hEq := eoEqSelfTrue (__eo_get_nil_rec f b)
     (eo_get_nil_rec_ne_stuck_of_is_list_true f b hB)
-  simp only [__eo_list_concat]
+  simp only [eo_list_concat_eq_guarded]
   rw [hA, hB, hNil, hEq]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
@@ -517,7 +517,7 @@ private theorem hasBoolTypeBvult
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)) =
     SmtType.Bool
-  rw [__smtx_typeof.eq_57]
+  rw [__smtx_typeof.eq_56]
   simp [__smtx_typeof_bv_op_2_ret, hA, hB, native_nateq, native_ite]
 
 theorem typedTerm (x ys zs c w : Term) :

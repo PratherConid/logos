@@ -954,7 +954,7 @@ private theorem eval_lt_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.lt) a b) =
         SmtTerm.lt (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_19, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_18, hEvalA, hEvalB]
     simp [__smtx_model_eval_lt, hqa, hqb, native_to_real_lt_eq]
   · rcases smt_eval_real_of_type M hM a hTy.1 with ⟨ra, hEvalA⟩
     rcases smt_eval_real_of_type M hM b hTy.2 with ⟨rb, hEvalB⟩
@@ -974,7 +974,7 @@ private theorem eval_lt_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.lt) a b) =
         SmtTerm.lt (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_19, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_18, hEvalA, hEvalB]
     simp [__smtx_model_eval_lt, hqa, hqb]
 
 private theorem eval_leq_of_denotes
@@ -1008,7 +1008,7 @@ private theorem eval_leq_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.leq) a b) =
         SmtTerm.leq (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_20, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_19, hEvalA, hEvalB]
     simp [__smtx_model_eval_leq, hqa, hqb, native_to_real_leq_eq]
   · rcases smt_eval_real_of_type M hM a hTy.1 with ⟨ra, hEvalA⟩
     rcases smt_eval_real_of_type M hM b hTy.2 with ⟨rb, hEvalB⟩
@@ -1028,7 +1028,7 @@ private theorem eval_leq_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.leq) a b) =
         SmtTerm.leq (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_20, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_19, hEvalA, hEvalB]
     simp [__smtx_model_eval_leq, hqa, hqb]
 
 private theorem eval_eq_of_denotes
@@ -1117,7 +1117,7 @@ private theorem eval_gt_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.gt) a b) =
         SmtTerm.gt (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_21, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_20, hEvalA, hEvalB]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt, hqa, hqb,
       native_to_real_lt_eq]
   · rcases smt_eval_real_of_type M hM a hTy.1 with ⟨ra, hEvalA⟩
@@ -1138,7 +1138,7 @@ private theorem eval_gt_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.gt) a b) =
         SmtTerm.gt (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_21, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_20, hEvalA, hEvalB]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt, hqa, hqb]
 
 private theorem eval_geq_of_denotes
@@ -1172,7 +1172,7 @@ private theorem eval_geq_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.geq) a b) =
         SmtTerm.geq (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_22, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_21, hEvalA, hEvalB]
     simp [__smtx_model_eval_geq, __smtx_model_eval_leq, hqa, hqb,
       native_to_real_leq_eq]
   · rcases smt_eval_real_of_type M hM a hTy.1 with ⟨ra, hEvalA⟩
@@ -1193,7 +1193,7 @@ private theorem eval_geq_of_denotes
       injection h
     rw [show __eo_to_smt (relTerm (Term.UOp UserOp.geq) a b) =
         SmtTerm.geq (__eo_to_smt a) (__eo_to_smt b) by rfl]
-    rw [__smtx_model_eval.eq_22, hEvalA, hEvalB]
+    rw [__smtx_model_eval.eq_21, hEvalA, hEvalB]
     simp [__smtx_model_eval_geq, __smtx_model_eval_leq, hqa, hqb]
 
 private theorem rel_bool_of_pair_type
@@ -2103,7 +2103,7 @@ private theorem MultListEval.eval
       rw [eo_to_smt_numeral_eq, __smtx_model_eval.eq_2]
   | cons _ hxEval _ ih =>
       change __smtx_model_eval M (SmtTerm.mult _ _) = _
-      rw [__smtx_model_eval.eq_18, hxEval, ih]
+      rw [__smtx_model_eval.eq_17, hxEval, ih]
       simp [__smtx_model_eval_mult, native_zmult]
 
 private theorem get_nil_ne_of_is_list_true (f xs : Term) :
@@ -2159,7 +2159,7 @@ private theorem MultListEval.concat
     MultListEval M (__eo_list_concat multOp a b) (na * nb) := by
   have haList := MultListEval.is_list ha
   have hbList := MultListEval.is_list hb
-  simpa [__eo_list_concat, haList, hbList, __eo_requires, native_ite,
+  simpa [eo_list_concat_eq_guarded, haList, hbList, __eo_requires, native_ite,
     native_teq, native_not, SmtEval.native_not, multOp] using
     MultListEval.concat_rec ha hb
 
@@ -2209,7 +2209,7 @@ private theorem model_eval_abs_int
     __smtx_model_eval M (__eo_to_smt (absTerm x)) =
       SmtValue.Numeral (intAbs n) := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_26, hx]
+  rw [__smtx_model_eval.eq_25, hx]
   unfold __smtx_model_eval_abs
   by_cases hneg : n < 0
   · have hNat := intAbs_neg_case n hneg
@@ -2322,7 +2322,7 @@ private theorem abs_gt_factor
     rw [show __eo_to_smt
         (relTerm (Term.UOp UserOp.gt) (absTerm t) (absTerm u)) =
         SmtTerm.gt (__eo_to_smt (absTerm t)) (__eo_to_smt (absTerm u)) by rfl]
-    rw [__smtx_model_eval.eq_21, htAbs, huAbs]
+    rw [__smtx_model_eval.eq_20, htAbs, huAbs]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
   have hLtBool := bool_of_true_eval hTrue hRelEval
   exact ⟨nt, nu, MultListEval.singleton M t nt hTy.1 htEval,
@@ -2498,7 +2498,7 @@ private theorem MultListProduct.eval
   | nilReal => rw [eo_to_smt_rational_eq, __smtx_model_eval.eq_3]
   | cons _ hxEval _ ih =>
       change __smtx_model_eval M (SmtTerm.mult _ _) = _
-      rw [__smtx_model_eval.eq_18, hxEval, ih]
+      rw [__smtx_model_eval.eq_17, hxEval, ih]
       exact ArithProduct.modelEval_mul _ _
 
 private theorem MultListProduct.is_list
@@ -2544,7 +2544,7 @@ private theorem MultListProduct.concat
     MultListProduct M (__eo_list_concat multOp a b) (ArithProduct.mul va vb) := by
   have haList := MultListProduct.is_list ha
   have hbList := MultListProduct.is_list hb
-  simpa [__eo_list_concat, haList, hbList, __eo_requires, native_ite,
+  simpa [eo_list_concat_eq_guarded, haList, hbList, __eo_requires, native_ite,
     native_teq, native_not, SmtEval.native_not, multOp] using
     MultListProduct.concat_rec ha hb
 
@@ -2582,7 +2582,7 @@ private theorem model_eval_abs_arith
     (hx : __smtx_model_eval M (__eo_to_smt x) = v.smtValue) :
     __smtx_model_eval M (__eo_to_smt (absTerm x)) = v.abs.smtValue := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_26, hx]
+  rw [__smtx_model_eval.eq_25, hx]
   cases v <;> simp [__smtx_model_eval_abs, ArithValue.abs,
     ArithValue.smtValue]
 
@@ -2650,7 +2650,7 @@ private theorem eval_gt_abs_values (M : SmtModel) (t u : Term)
   rw [show __eo_to_smt
       (relTerm (Term.UOp UserOp.gt) (absTerm t) (absTerm u)) =
       SmtTerm.gt (__eo_to_smt (absTerm t)) (__eo_to_smt (absTerm u)) by rfl]
-  rw [__smtx_model_eval.eq_21, ht, hu]
+  rw [__smtx_model_eval.eq_20, ht, hu]
   cases vt <;> cases vu <;>
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt, ArithValue.abs,
       ArithValue.smtValue, ArithValue.ltBool, ArithValue.kind] at hKind ⊢
@@ -2867,7 +2867,7 @@ private theorem MultListFactors.concat
     intro x y z h
     rw [← hReq x y z h]
     exact h
-  simp only [__eo_list_concat] at hNe ⊢
+  simp only [eo_list_concat_eq_guarded] at hNe ⊢
   have h2 := hReqNe _ _ _ hNe
   have h3 := hReqNe _ _ _ h2
   rw [hReq _ _ _ hNe, hReq _ _ _ h2, hReq _ _ _ h3]
@@ -3000,7 +3000,7 @@ private theorem MultListFactors.eval_of_all_kind
   | @cons x xs k vx vxs _ hxEval _ ih =>
       rcases hAll with ⟨hv, hvs⟩
       change __smtx_model_eval M (SmtTerm.mult _ _) = _
-      rw [__smtx_model_eval.eq_18, hxEval, ih hvs]
+      rw [__smtx_model_eval.eq_17, hxEval, ih hvs]
       simpa [factorProduct] using
         ArithValue.modelEval_mul_of_same_kind
           (hv.trans (factorProduct_kind hvs).symm)
@@ -3072,7 +3072,7 @@ private theorem model_eval_abs_arith
     (hx : __smtx_model_eval M (__eo_to_smt x) = v.smtValue) :
     __smtx_model_eval M (__eo_to_smt (absTerm x)) = v.abs.smtValue := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_26, hx]
+  rw [__smtx_model_eval.eq_25, hx]
   cases v <;> simp [__smtx_model_eval_abs, ArithValue.abs,
     ArithValue.smtValue]
 
@@ -3144,7 +3144,7 @@ private theorem eval_gt_abs_values (M : SmtModel) (t u : Term)
   rw [show __eo_to_smt
       (relTerm (Term.UOp UserOp.gt) (absTerm t) (absTerm u)) =
       SmtTerm.gt (__eo_to_smt (absTerm t)) (__eo_to_smt (absTerm u)) by rfl]
-  rw [__smtx_model_eval.eq_21, ht, hu]
+  rw [__smtx_model_eval.eq_20, ht, hu]
   cases vt <;> cases vu <;>
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt, ArithValue.abs,
       ArithValue.smtValue, ArithValue.ltBool, ArithValue.kind] at hKind ⊢
@@ -3361,7 +3361,7 @@ private theorem AbsCmpAcc.final_true
         rw [show __eo_to_smt
             (relTerm (Term.UOp UserOp.gt) (absTerm a) (absTerm b)) =
             SmtTerm.gt (__eo_to_smt (absTerm a)) (__eo_to_smt (absTerm b)) by rfl]
-        rw [__smtx_model_eval.eq_21, hAbsA, hAbsB]
+        rw [__smtx_model_eval.eq_20, hAbsA, hAbsB]
         simp [__smtx_model_eval_gt, __smtx_model_eval_lt,
           (native_zlt_intAbs_true_iff nb na).mpr hLt])
   | eq a b na nb ha hb hEq =>

@@ -413,3 +413,36 @@ attribute [match_pattern]
   Term._at_const
 
 end Term
+
+
+/-- `__eo_list_concat` with the guards it had before cvc5/ethos#298 (that both
+arguments are lists), which its nils' equality implies. The proofs were
+written against that form. -/
+theorem eo_list_concat_eq_guarded (f a b : Term) :
+    __eo_list_concat f a b =
+      __eo_requires (__eo_is_list f a) (Term.Boolean true)
+        (__eo_requires (__eo_is_list f b) (Term.Boolean true)
+          (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
+            (Term.Boolean true) (__eo_list_concat_rec a b))) := by
+  have hl : ∀ x, __eo_is_list f x = Term.Boolean true ∨
+      (__eo_is_list f x ≠ Term.Boolean true ∧ __eo_get_nil_rec f x = Term.Stuck) := by
+    intro x
+    by_cases hn : __eo_get_nil_rec f x = Term.Stuck
+    · right
+      refine ⟨?_, hn⟩
+      unfold __eo_is_list
+      split <;> simp_all [__eo_is_ok, native_teq, SmtEval.native_not]
+    · left
+      unfold __eo_is_list
+      split
+      · simp [__eo_get_nil_rec] at hn
+      · simp [__eo_get_nil_rec] at hn
+      · simp_all [__eo_is_ok, native_teq, SmtEval.native_not]
+  have heq : ∀ x, __eo_eq x Term.Stuck = Term.Stuck := by
+    intro x; cases x <;> rfl
+  have heq' : ∀ x, __eo_eq Term.Stuck x = Term.Stuck := by
+    intro x; rfl
+  unfold __eo_list_concat
+  rcases hl a with ha | ⟨ha, hna⟩ <;> rcases hl b with hb | ⟨hb, hnb⟩ <;> clear hl
+  · simp [ha, hb, __eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
+  all_goals simp_all [__eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]

@@ -1465,11 +1465,11 @@ private theorem is_list_true_of_list_concat_ne_stuck_left {f a b : Term} :
     __eo_is_list f a = Term.Boolean true := by
   intro hConcat
   cases hA : __eo_is_list f a <;>
-    simp [__eo_list_concat, __eo_requires, hA, native_ite, native_teq,
+    simp [eo_list_concat_eq_guarded, __eo_requires, hA, native_ite, native_teq,
       native_not, SmtEval.native_not] at hConcat ⊢
   case Boolean b =>
     cases b <;>
-      simp [__eo_list_concat, __eo_requires, hA, native_ite, native_teq,
+      simp [eo_list_concat_eq_guarded, __eo_requires, hA, native_ite, native_teq,
         native_not, SmtEval.native_not] at hConcat ⊢
 
 private theorem is_list_true_of_list_concat_ne_stuck_right {f a b : Term} :
@@ -1478,11 +1478,11 @@ private theorem is_list_true_of_list_concat_ne_stuck_right {f a b : Term} :
   intro hConcat
   have hA := is_list_true_of_list_concat_ne_stuck_left hConcat
   cases hB : __eo_is_list f b <;>
-    simp [__eo_list_concat, __eo_requires, hA, hB, native_ite, native_teq,
+    simp [eo_list_concat_eq_guarded, __eo_requires, hA, hB, native_ite, native_teq,
       native_not, SmtEval.native_not] at hConcat ⊢
   case Boolean b =>
     cases b <;>
-      simp [__eo_list_concat, __eo_requires, hA, hB, native_ite, native_teq,
+      simp [eo_list_concat_eq_guarded, __eo_requires, hA, hB, native_ite, native_teq,
         native_not, SmtEval.native_not] at hConcat ⊢
 
 /-- A non-stuck `and`-list concatenation has a structural left list. -/
@@ -1627,6 +1627,7 @@ theorem andList_concat_preserves_list {c1 c2 : Term} :
     AndList c2 ->
     AndList (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change AndList
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -1644,6 +1645,7 @@ theorem orList_concat_preserves_list {c1 c2 : Term} :
     OrList c2 ->
     OrList (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change OrList
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1715,6 +1717,7 @@ theorem andList_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -1734,6 +1737,7 @@ theorem orList_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1820,6 +1824,7 @@ theorem andList_concat_typeof_bool_right {c1 c2 : Term} :
     __eo_typeof (__eo_list_concat (Term.UOp UserOp.and) c1 c2) = Term.Bool ->
     __eo_typeof c2 = Term.Bool := by
   intro hC1 hC2 hTy
+  try simp only [eo_list_concat_eq_guarded] at hTy
   change __eo_typeof
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -1838,6 +1843,7 @@ theorem orList_concat_typeof_bool_right {c1 c2 : Term} :
     __eo_typeof (__eo_list_concat (Term.UOp UserOp.or) c1 c2) = Term.Bool ->
     __eo_typeof c2 = Term.Bool := by
   intro hC1 hC2 hTy
+  try simp only [eo_list_concat_eq_guarded] at hTy
   change __eo_typeof
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1935,6 +1941,7 @@ theorem andList_concat_false_of_right_false
     eo_interprets M c2 false ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.and) c1 c2) false := by
   intro hC1 hC2 hC1Bool hC2Bool hC2False
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -2069,6 +2076,7 @@ theorem orList_concat_true_of_right_true
     eo_interprets M c2 true ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC2True
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)

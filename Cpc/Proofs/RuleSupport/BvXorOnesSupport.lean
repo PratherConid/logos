@@ -58,6 +58,7 @@ private theorem native_width_roundtrip
 private theorem list_concat_nil_eq_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  try simp only [eo_list_concat_eq_guarded] at h
   change __eo_requires (__eo_is_list f a) (Term.Boolean true)
       (__eo_requires (__eo_is_list f b) (Term.Boolean true)
         (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
@@ -74,7 +75,7 @@ private theorem list_concat_eq_rec_of_nil_eq (f a b : Term)
     (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
-  simp [__eo_list_concat, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+  simp [eo_list_concat_eq_guarded, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 /-- When the left side of the rule is not stuck, both concatenations in it
@@ -310,7 +311,7 @@ private theorem list_smt_type_or_nil_of_concat_type
               __smtx_typeof_bv_op_2
                 (__smtx_typeof (__eo_to_smt x))
                 (__smtx_typeof (__eo_to_smt xs)) by
-            rw [__smtx_typeof.eq_45]) hNonNone with
+            rw [__smtx_typeof.eq_44]) hNonNone with
         ⟨smtWidth, hXTy, hXsTy⟩
       have hXTrans : RuleProofs.eo_has_smt_translation x := by
         rw [RuleProofs.eo_has_smt_translation, hXTy]
@@ -332,7 +333,7 @@ private theorem list_smt_type_or_nil_of_concat_type
       apply Or.inl
       change __smtx_typeof
           (SmtTerm.bvxor (__eo_to_smt x) (__eo_to_smt xs)) = _
-      rw [__smtx_typeof.eq_45]
+      rw [__smtx_typeof.eq_44]
       simp [__smtx_typeof_bv_op_2, hXTy, hXsTy,
         native_nateq, native_ite]
   | case4 nil z hNil hZ hNot =>
