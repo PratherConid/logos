@@ -2470,30 +2470,6 @@
   ($substitute_simul_rec true x xs ys @list.nil))
 (define $is_unique_list ((xs @List))
   (eo::eq (eo::list_setof @list xs) xs))
-(program $beta_reduce_type ((T Type) (U Type) (x T) (xs @List :list))
-  :signature (Type @List) Type
-  (
-  (($beta_reduce_type (-> T U) (@list x xs))  ($beta_reduce_type U xs))
-  (($beta_reduce_type T @list.nil)            T)
-  )
-)
-(program $beta_reduce
-  ((U Type) (T Type) (S Type) (u U) (f (-> T U)) (a T) (t S) (x T)
-    (xs @List :list) (ss @List :list))
-  :signature
-    ((eo::quote u) (eo::quote ss))
-    ($beta_reduce_type (eo::typeof u) ss)
-  (
-  (($beta_reduce (_ (lambda (@list x xs) t) a) @list.nil)
-    (eo::requires ($is_unique_list (@list x xs)) true
-      (eo::ite (eo::eq xs @list.nil)
-        ($substitute x a t)
-        ($substitute x a (lambda xs t)))))
-  (($beta_reduce (lambda xs t) ss)
-    (eo::requires ($is_unique_list xs) true ($substitute_simul t xs ss)))
-  (($beta_reduce (f a) ss)          ($beta_reduce f (@list a ss)))
-  )
-)
 
 ; ==== programs/Strings.eo ====
 ; (theories/Arith.eo is included above)
@@ -4650,11 +4626,6 @@
       (($contains_atomic_term_list_free t vs) false)
       (($contains_atomic_term_list_free t ts) false))
   :conclusion (= t ($rename_simul t vs ts))
-)
-(declare-rule beta-reduce ((T Type) (a T) (b T))
-  :args ((= a b))
-  :requires ((($beta_reduce a @list.nil) b))
-  :conclusion (= a b)
 )
 (declare-rule quant_var_reordering ((x @List) (y @List) (F Bool))
   :args ((= (forall x F) (forall y F)))
