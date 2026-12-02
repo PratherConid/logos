@@ -443,7 +443,7 @@ theorem AddListEval.concat
   have haNil := AddListEval.get_nil_eq ha
   have hbNil := AddListEval.get_nil_eq hb
   simp only [plusOp] at haNil hbNil
-  simpa [__eo_list_concat, plusOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
+  simpa [eo_list_concat_eq_guarded, plusOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     AddListEval.concat_rec ha hb
 
@@ -456,7 +456,7 @@ theorem MulListEval.concat
   have haNil := MulListEval.get_nil_eq ha
   have hbNil := MulListEval.get_nil_eq hb
   simp only [multOp] at haNil hbNil
-  simpa [__eo_list_concat, multOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
+  simpa [eo_list_concat_eq_guarded, multOp, haList, hbList, __eo_requires, haNil, hbNil, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     MulListEval.concat_rec ha hb
 

@@ -566,8 +566,8 @@ by
   exact
     ⟨diffVars,
       by
-        simpa [__eo_list_diff, __eo_requires, hAList, hBList,
-          native_ite, native_teq, native_not] using hDiff⟩
+        simpa [__eo_list_diff, __eo_requires, hAList, hBList, hA.get_nil_eq,
+          hB.get_nil_eq, __eo_eq, native_ite, native_teq, native_not] using hDiff⟩
 
 theorem concat_rec :
     ∀ {vs env : Term} {binderVars vars : List EoVarKey},
@@ -611,7 +611,7 @@ theorem concat :
       by
         have hVsList := hVs.is_list
         have hEnvList := hEnv.is_list
-        simpa [__eo_list_concat, __eo_requires, hVsList, hEnvList,
+        simpa [eo_list_concat_eq_guarded, __eo_requires, hVsList, hEnvList,
           hVs.get_nil_eq, hEnv.get_nil_eq, __eo_eq,
           native_ite, native_teq, native_not]
           using concat_rec hVs hEnv

@@ -4357,7 +4357,7 @@ private theorem eo_ite_stuck_stuck (c : Term) :
 private theorem eo_list_concat_str_concat_stuck_right (u : Term) :
     __eo_list_concat (Term.UOp UserOp.str_concat) u Term.Stuck =
       Term.Stuck := by
-  simp [__eo_list_concat, __eo_is_list, __eo_requires,
+  simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
     SmtEval.native_ite, SmtEval.native_not, native_teq]
 
 private theorem eo_cons_str_concat_stuck_tail (head : Term) :

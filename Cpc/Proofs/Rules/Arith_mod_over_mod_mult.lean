@@ -234,11 +234,11 @@ private theorem list_concat_left_is_list_of_ne_stuck {f a b : Term}
     (hConcat : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_is_list f a = Term.Boolean true := by
   cases hA : __eo_is_list f a <;>
-    simp [__eo_list_concat, __eo_requires, hA, native_ite, native_teq,
+    simp [eo_list_concat_eq_guarded, __eo_requires, hA, native_ite, native_teq,
       native_not, SmtEval.native_not] at hConcat ⊢
   case Boolean b =>
     cases b <;>
-      simp [__eo_list_concat, __eo_requires, hA, native_ite, native_teq,
+      simp [eo_list_concat_eq_guarded, __eo_requires, hA, native_ite, native_teq,
         native_not, SmtEval.native_not] at hConcat ⊢
 
 private theorem list_concat_right_is_list_of_ne_stuck {f a b : Term}
@@ -246,16 +246,17 @@ private theorem list_concat_right_is_list_of_ne_stuck {f a b : Term}
     __eo_is_list f b = Term.Boolean true := by
   have hA := list_concat_left_is_list_of_ne_stuck hConcat
   cases hB : __eo_is_list f b <;>
-    simp [__eo_list_concat, __eo_requires, hA, hB, native_ite, native_teq,
+    simp [eo_list_concat_eq_guarded, __eo_requires, hA, hB, native_ite, native_teq,
       native_not, SmtEval.native_not] at hConcat ⊢
   case Boolean b =>
     cases b <;>
-      simp [__eo_list_concat, __eo_requires, hA, hB, native_ite, native_teq,
+      simp [eo_list_concat_eq_guarded, __eo_requires, hA, hB, native_ite, native_teq,
         native_not, SmtEval.native_not] at hConcat ⊢
 
 private theorem list_concat_nil_eq_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  try simp only [eo_list_concat_eq_guarded] at h
   change __eo_requires (__eo_is_list f a) (Term.Boolean true)
       (__eo_requires (__eo_is_list f b) (Term.Boolean true)
         (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
@@ -272,7 +273,7 @@ private theorem list_concat_eq_rec_of_nil_eq (f a b : Term)
     (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
-  simp [__eo_list_concat, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+  simp [eo_list_concat_eq_guarded, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 private theorem mult_lists_of_result_bool

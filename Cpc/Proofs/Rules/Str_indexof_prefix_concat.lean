@@ -139,8 +139,10 @@ private theorem program_info (t ts rs : Term)
   have h4 := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h3
   have h5 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h4
   have h6 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h5
-  have htsList := support_eo_requires_cond_eq_of_non_stuck h6
-  have hinner := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h6
+  have h6' : __eo_list_concat Term.str_concat ts rs ≠ Term.Stuck := h6
+  rw [eo_list_concat_eq_guarded] at h6'
+  have htsList := support_eo_requires_cond_eq_of_non_stuck h6'
+  have hinner := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h6'
   have hrsList := support_eo_requires_cond_eq_of_non_stuck hinner
   refine ⟨htsList, hrsList, h6, ?_⟩
   rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h,

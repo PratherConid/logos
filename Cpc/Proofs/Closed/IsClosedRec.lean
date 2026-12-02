@@ -6536,7 +6536,7 @@ by
   have hEnvNil := hEnv.get_nil_eq
   have hNilNil := (EoSmtVarEnv.nil).get_nil_eq
   cases hEnv <;>
-    simp [__eo_list_concat, __eo_list_concat_rec, __eo_requires,
+    simp [eo_list_concat_eq_guarded, __eo_list_concat_rec, __eo_requires,
       hNilList, hEnvList, hEnvNil, hNilNil, __eo_eq,
       native_ite, native_teq, native_not]
 

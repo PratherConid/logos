@@ -111,6 +111,7 @@ private theorem list_concat_parts_of_ne_stuck (f a b : Term) :
 private theorem nary_concat_nil_eq_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_get_nil_rec f a = __eo_get_nil_rec f b := by
+  try simp only [eo_list_concat_eq_guarded] at h
   change __eo_requires (__eo_is_list f a) (Term.Boolean true)
       (__eo_requires (__eo_is_list f b) (Term.Boolean true)
         (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
@@ -127,7 +128,7 @@ private theorem nary_concat_eq_rec_of_nil_eq (f a b : Term)
     (hNil : __eo_get_nil_rec f a = __eo_get_nil_rec f b) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f b hB
-  simp [__eo_list_concat, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
+  simp [eo_list_concat_eq_guarded, hA, hB, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 private theorem guarded_lhs_lists

@@ -1153,7 +1153,7 @@ private theorem str_flatten_concat_string_stuck
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 private theorem str_flatten_concat_string_len_lt
     (s : native_String) (tail : Term)
@@ -1186,7 +1186,7 @@ private theorem eo_list_concat_nil_eq_of_ne_stuck_local (a z : Term)
       __eo_list_concat (Term.UOp UserOp.str_concat) a z ≠ Term.Stuck) :
     __eo_get_nil_rec (Term.UOp UserOp.str_concat) z =
       __eo_get_nil_rec (Term.UOp UserOp.str_concat) a := by
-  simp only [__eo_list_concat] at hNe
+  simp only [eo_list_concat_eq_guarded] at hNe
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hNe
   have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
   exact support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ h3)
@@ -1207,7 +1207,7 @@ private theorem eo_list_concat_eq_rec_of_nil_eq_local (a z : Term)
       (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z)
       (eo_get_nil_rec_ne_stuck_of_is_list_true
         (Term.UOp UserOp.str_concat) z hListZ)
-  simp only [__eo_list_concat]
+  simp only [eo_list_concat_eq_guarded]
   rw [hListA, hListZ, hNil, hEq]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
@@ -2810,7 +2810,7 @@ private theorem str_is_compatible_full_word_flatten_ne_false_of_append_eval
                                   __eo_list_concat (Term.UOp UserOp.str_concat)
                                       (__str_flatten (mkConcat h t))
                                       (__str_flatten a) = Term.Stuck := by
-                                simp [__eo_list_concat, hTailFlatList,
+                                simp [eo_list_concat_eq_guarded, hTailFlatList,
                                   __eo_requires, native_teq, native_ite,
                                   SmtEval.native_not]
                               rw [__str_flatten.eq_2 h t a, hConcatStuck]
@@ -2824,7 +2824,7 @@ private theorem str_is_compatible_full_word_flatten_ne_false_of_append_eval
                                 __eo_list_concat (Term.UOp UserOp.str_concat)
                                     (__str_flatten (mkConcat h t))
                                     (__str_flatten a) = Term.Stuck := by
-                              simp [__eo_list_concat, hHeadFlatList,
+                              simp [eo_list_concat_eq_guarded, hHeadFlatList,
                                 __eo_requires, native_teq, native_ite]
                             rw [__str_flatten.eq_2 h t a, hConcatStuck]
                             change
@@ -3400,7 +3400,7 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                         (Term.UOp UserOp.str_concat)
                                         (__str_flatten (mkConcat h t))
                                         (__str_flatten a) = Term.Stuck := by
-                                  simp [__eo_list_concat, hTailFlatList,
+                                  simp [eo_list_concat_eq_guarded, hTailFlatList,
                                     __eo_requires, native_teq, native_ite]
                                 rw [__str_flatten.eq_2 h t a, hConcatStuck]
                                 change
@@ -3416,7 +3416,7 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
                                   __eo_list_concat (Term.UOp UserOp.str_concat)
                                       (__str_flatten (mkConcat h t))
                                       (__str_flatten a) = Term.Stuck := by
-                                simp [__eo_list_concat, hHeadFlatList,
+                                simp [eo_list_concat_eq_guarded, hHeadFlatList,
                                   __eo_requires, native_teq, native_ite]
                               rw [__str_flatten.eq_2 h t a, hConcatStuck]
                               change
@@ -3853,7 +3853,7 @@ private theorem str_is_compatible_full_word_flatten_intro_ne_false_of_append_eva
                                 (__str_flatten
                                   (__seq_empty (__eo_typeof raw))) =
                               Term.Stuck := by
-                          simp [__eo_list_concat, hRawFlatList,
+                          simp [eo_list_concat_eq_guarded, hRawFlatList,
                             __eo_requires, native_teq, native_ite]
                         rw [hIntroEq]
                         change
@@ -4134,7 +4134,7 @@ private theorem str_is_compatible_rev_word_flatten_intro_ne_false_of_append_eval
                             __eo_list_concat (Term.UOp UserOp.str_concat)
                                 (__str_flatten (mkConcat head a)) empty =
                               Term.Stuck := by
-                          simp [__eo_list_concat, hFlatList, __eo_requires,
+                          simp [eo_list_concat_eq_guarded, hFlatList, __eo_requires,
                             native_teq, native_ite]
                         rw [hConcatStuck]
                         have hRevStuck :

@@ -831,7 +831,7 @@ theorem EoSmtVarEnv.concat :
       by
         have hVsList := hVs.is_list
         have hEnvList := hEnv.is_list
-        simpa [__eo_list_concat, __eo_requires, hVsList, hEnvList,
+        simpa [eo_list_concat_eq_guarded, __eo_requires, hVsList, hEnvList,
           hVs.get_nil_eq, hEnv.get_nil_eq, __eo_eq,
           native_ite, native_teq, native_not]
           using EoSmtVarEnv.concat_rec hVs hEnv

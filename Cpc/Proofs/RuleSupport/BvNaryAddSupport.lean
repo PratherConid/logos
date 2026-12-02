@@ -321,7 +321,7 @@ theorem listConcatSmtType
       SmtType.BitVec w := by
   intro hAList hZList hATy hZTy hNil
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true op z hZList
-  simpa [__eo_list_concat, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
+  simpa [eo_list_concat_eq_guarded, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     listConcatRecSmtType a z w hAList hZList hATy hZTy
 
@@ -419,7 +419,7 @@ theorem listConcatEvalEq
       __smtx_model_eval M (__eo_to_smt (add a z)) := by
   intro hAList hZList hATy hZTy hNil
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true op z hZList
-  simpa [__eo_list_concat, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
+  simpa [eo_list_concat_eq_guarded, hAList, hZList, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not] using
     listConcatRecEvalEq M hM a z w hAList hZList hATy hZTy
 

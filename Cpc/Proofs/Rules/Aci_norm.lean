@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.RegexSupport
 import all Cpc.Proofs.RuleSupport.RegexSupport
@@ -1182,6 +1183,7 @@ private theorem aciOr_concat_preserves_clause {c1 c2 : Term} :
     AciOrClause c2 ->
     AciOrClause (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change AciOrClause
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1200,6 +1202,7 @@ private theorem aciOr_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.or) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1295,6 +1298,7 @@ private theorem aciOr_concat_true_of_left_true
     eo_interprets M c1 true ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC1True
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1315,6 +1319,7 @@ private theorem aciOr_concat_true_of_right_true
     eo_interprets M c2 true ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) true := by
   intro hC1 hC2 hC1Bool hC2Bool hC2True
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -1375,6 +1380,7 @@ private theorem aciOr_concat_false_of_both_false
     eo_interprets M c2 false ->
     eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2) false := by
   intro hC1 hC2 hC1Bool hC2Bool hC1False hC2False
+  try simp only [eo_list_concat_eq_guarded]
   change eo_interprets M
     (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.or) c2) (Term.Boolean true)
@@ -2300,7 +2306,7 @@ private theorem aciOr_true_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, aciOrClause_is_list_true hC,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, aciOrClause_is_list_true hC,
                 aciOrClause_is_list_true hDClause, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 aciOr_get_elements_or_eq hX hElemsXsNe]] at hIncl'
@@ -2349,7 +2355,7 @@ private theorem aciOr_true_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.or) c x) = z := by
           simpa [z] using aciOr_get_elements_erase_eq hC hCBool hX
-        simpa [__eo_list_minclude, aciOrClause_is_list_true hEraseClause,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (aciOrClause_is_list_true hEraseClause)), aciOrClause_is_list_true hEraseClause,
           aciOrClause_is_list_true hXs, __eo_requires, native_ite, native_teq,
           native_not, SmtEval.native_not, hGetErase] using hTailInclRec
       rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
@@ -2393,12 +2399,12 @@ private theorem aciOr_list_meq_true_iff
       (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.or) c d = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciOrClause_is_list_true hC,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciOrClause_is_list_true hC,
       aciOrClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.or) d c = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciOrClause_is_list_true hD,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, aciOrClause_is_list_true hD,
       aciOrClause_is_list_true hC, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.2
   constructor
@@ -2554,6 +2560,7 @@ private theorem aciAnd_concat_preserves_clause {c1 c2 : Term} :
     AciAndClause c2 ->
     AciAndClause (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2
+  try simp only [eo_list_concat_eq_guarded]
   change AciAndClause
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -2572,6 +2579,7 @@ private theorem aciAnd_concat_preserves_bool_type {c1 c2 : Term} :
     RuleProofs.eo_has_bool_type c2 ->
     RuleProofs.eo_has_bool_type (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change RuleProofs.eo_has_bool_type
     (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c2) (Term.Boolean true)
@@ -2642,6 +2650,7 @@ private theorem aciAnd_concat_true_iff
     (eo_interprets M (__eo_list_concat (Term.UOp UserOp.and) c1 c2) true ↔
       eo_interprets M c1 true ∧ eo_interprets M c2 true) := by
   intro hC1 hC2 hC1Bool hC2Bool
+  try simp only [eo_list_concat_eq_guarded]
   change
     (eo_interprets M
       (__eo_requires (__eo_is_list (Term.UOp UserOp.and) c1) (Term.Boolean true)
@@ -3432,7 +3441,7 @@ private theorem aciAnd_true_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, aciAndClause_is_list_true hC,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, aciAndClause_is_list_true hC,
                 aciAndClause_is_list_true hDClause, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 aciAnd_get_elements_and_eq hX hElemsXsNe]] at hIncl'
@@ -3481,7 +3490,7 @@ private theorem aciAnd_true_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.and) c x) = z := by
           simpa [z] using aciAnd_get_elements_erase_eq hC hCBool hX
-        simpa [__eo_list_minclude, aciAndClause_is_list_true hEraseClause,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (aciAndClause_is_list_true hEraseClause)), aciAndClause_is_list_true hEraseClause,
           aciAndClause_is_list_true hXs, __eo_requires, native_ite, native_teq,
           native_not, SmtEval.native_not, hGetErase] using hTailInclRec
       have hEraseTrue :
@@ -3519,12 +3528,12 @@ private theorem aciAnd_list_meq_true_iff
       (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.and) c d = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciAndClause_is_list_true hC,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciAndClause_is_list_true hC,
       aciAndClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.and) d c = Term.Boolean true := by
-    simpa [__eo_list_minclude, aciAndClause_is_list_true hD,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, aciAndClause_is_list_true hD,
       aciAndClause_is_list_true hC, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using hSplit.2
   constructor
@@ -7617,7 +7626,7 @@ private theorem bvAnd_absorbs_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 bvAnd_get_elements_and_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -7670,7 +7679,7 @@ private theorem bvAnd_absorbs_of_minclude_true
                 (__eo_list_erase (Term.UOp UserOp.bvand) c x) = z := by
           simpa [z] using bvAnd_get_elements_erase_eq M w
             hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       let erased := __eo_list_erase (Term.UOp UserOp.bvand) c x
@@ -7866,12 +7875,12 @@ private theorem bvAnd_list_meq_rel_eval
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvand) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.bvand) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   have hAbsCD :=
     bvAnd_absorbs_of_minclude_true M w hCList hCCan hDList hDCan hInclCD
@@ -9533,7 +9542,7 @@ private theorem bvXor_tail_minclude_of_cons_right
           (Term.Apply (Term.Apply Term.__eo_List_cons x)
             (__eo_get_elements_rec xs))
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -9586,7 +9595,7 @@ private theorem bvXor_tail_minclude_of_cons_right
         __eo_get_elements_rec
             (__eo_list_erase (Term.UOp UserOp.bvxor) c x) = z := by
       simpa [z] using bvXor_get_elements_erase_eq M w hCList hCCan hXCan
-    simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+    simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
       native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
       using hTailInclRec
   exact ⟨hEraseChanged, hEraseList, hEraseCan, hTailIncl⟩
@@ -9626,7 +9635,7 @@ private theorem bvXor_raw_erase_changed_of_minclude_cons_right
           (Term.Apply (Term.Apply Term.__eo_List_cons x)
             (__eo_get_elements_rec xs))
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -9920,7 +9929,7 @@ private theorem bvXor_tail_minclude_reverse_of_cons_right
             (__eo_get_elements_rec xs))
           (__eo_get_elements_rec c)
           (Term.Boolean true) by
-          simp [__eo_list_minclude, hDList, hCList, __eo_requires,
+          simp [eo_list_minclude_eq_of_eq_true hIncl, hDList, hCList, __eo_requires,
             native_ite, native_teq, native_not, SmtEval.native_not,
             bvXor_get_elements_xor_eq hXNe hElemsXsNe]] at hIncl'
     exact hIncl'
@@ -9942,7 +9951,7 @@ private theorem bvXor_tail_minclude_reverse_of_cons_right
           (__eo_list_erase (Term.UOp UserOp.bvxor) c x) =
         __eo_list_erase_rec (__eo_get_elements_rec c) x :=
     bvXor_get_elements_erase_eq M w hCList hCCan hXCan
-  simpa [__eo_list_minclude, hXsList, hEraseList, __eo_requires,
+  simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq_rev hIncl hEraseList), hXsList, hEraseList, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
     using hRawTail
 
@@ -10033,7 +10042,7 @@ private theorem bvXor_rel_eval_of_minclude_nil_left
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hNilList, hCList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hNilList, hCList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 hGetNil, bvXor_get_elements_xor_eq hXNe hElemsXsNe]]
           at hIncl'
@@ -12211,7 +12220,7 @@ private theorem bvOr_absorbs_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 bvOr_get_elements_or_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -12264,7 +12273,7 @@ private theorem bvOr_absorbs_of_minclude_true
                 (__eo_list_erase (Term.UOp UserOp.bvor) c x) = z := by
           simpa [z] using bvOr_get_elements_erase_eq M w
             hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       let erased := __eo_list_erase (Term.UOp UserOp.bvor) c x
@@ -12378,12 +12387,12 @@ private theorem bvOr_list_meq_rel_eval
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvor) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.bvor) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   have hAbsCD :=
     bvOr_absorbs_of_minclude_true M w hCList hCCan hDList hDCan hInclCD
@@ -17432,7 +17441,7 @@ private theorem reUnion_contains_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 reUnion_get_elements_union_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -17484,7 +17493,7 @@ private theorem reUnion_contains_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.re_union) c x) = z := by
           simpa [z] using reUnion_get_elements_erase_eq M hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       rcases reUnion_contains_cases M x xs str hXCan hXsEval hDIn with
@@ -17543,12 +17552,12 @@ private theorem reUnion_list_meq_contains_iff
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_union) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.re_union) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   constructor
   · intro hCIn
@@ -19162,7 +19171,7 @@ private theorem reInter_contains_of_minclude_true
               (Term.Apply (Term.Apply Term.__eo_List_cons x)
                 (__eo_get_elements_rec xs))
               (Term.Boolean true) by
-              simp [__eo_list_minclude, hCList, hDList, __eo_requires,
+              simp [eo_list_minclude_eq_of_eq_true hIncl, hCList, hDList, __eo_requires,
                 native_ite, native_teq, native_not, SmtEval.native_not,
                 reInter_get_elements_inter_eq hXNe hElemsXsNe]] at hIncl'
         simpa [__eo_list_minclude_rec, z] using hIncl'
@@ -19214,7 +19223,7 @@ private theorem reInter_contains_of_minclude_true
             __eo_get_elements_rec
                 (__eo_list_erase (Term.UOp UserOp.re_inter) c x) = z := by
           simpa [z] using reInter_get_elements_erase_eq M hCList hCCan hXCan
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (hEraseList)), hEraseList, hXsList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not, hGetErase]
           using hTailInclRec
       have hXIn : RegLanContains M x str :=
@@ -19272,12 +19281,12 @@ private theorem reInter_list_meq_contains_iff
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_inter) c d =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hCList, hDList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.1
   have hInclDC :
       __eo_list_minclude (Term.UOp UserOp.re_inter) d c =
         Term.Boolean true := by
-    simpa [__eo_list_minclude, hDList, hCList, __eo_requires, native_ite,
+    simpa [(eo_list_minclude_eq_of_meq_true hMeq).2, hDList, hCList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using hSplit.2
   constructor
   · intro hCIn
@@ -20076,10 +20085,12 @@ private theorem bvXor_list_minclude_rel_eval
         (__eo_list_minclude_rec (__eo_get_elements_rec d)
           (__eo_get_elements_rec c) (Term.Boolean true)) =
       Term.Boolean true ->
+    __eo_eq (__eo_get_nil_rec (Term.UOp UserOp.bvxor) c)
+        (__eo_get_nil_rec (Term.UOp UserOp.bvxor) d) = Term.Boolean true ->
     RuleProofs.smt_value_rel
       (__smtx_model_eval M (__eo_to_smt c))
       (__smtx_model_eval M (__eo_to_smt d)) := by
-  intro hCList hCCan hDList hDCan hCD
+  intro hCList hCCan hDList hDCan hCD hNil
   induction d using __eo_get_elements_rec.induct generalizing c with
   | case1 =>
       simp [__eo_is_list] at hDList
@@ -20114,15 +20125,15 @@ private theorem bvXor_list_minclude_rel_eval
           __eo_list_minclude (Term.UOp UserOp.bvxor) c
               (mkBvXor x xs) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hCList, hDList, __eo_requires,
+        simpa [eo_list_minclude_eq_of_nil_eq hNil, hCList, hDList, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.1
       have hInclDC :
           __eo_list_minclude (Term.UOp UserOp.bvxor)
               (mkBvXor x xs) c =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hDList, hCList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_eq_symm_of_eq_true hNil), hDList, hCList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.2
       let erased := __eo_list_erase (Term.UOp UserOp.bvxor) c x
       have hTailForward :
@@ -20152,15 +20163,15 @@ private theorem bvXor_list_minclude_rel_eval
           __eo_list_minclude_rec (__eo_get_elements_rec erased)
               (__eo_get_elements_rec xs) (Term.Boolean true) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hEraseList, hXsList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_eq_true hTailInclCD, hEraseList, hXsList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hTailInclCD
       have hTailInclDCRaw :
           __eo_list_minclude_rec (__eo_get_elements_rec xs)
               (__eo_get_elements_rec erased) (Term.Boolean true) =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hXsList, hEraseList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_eq_true hTailInclDC, hXsList, hEraseList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hTailInclDC
       have hTailAnd :
           __eo_and
@@ -20175,6 +20186,7 @@ private theorem bvXor_list_minclude_rel_eval
             (__smtx_model_eval M (__eo_to_smt erased))
             (__smtx_model_eval M (__eo_to_smt xs)) :=
         ih hEraseList hEraseCan hXsList hXsCan hTailAnd
+          (eo_list_minclude_tail_nil_eq hInclCD hEraseList)
       have hEraseRel :
           RuleProofs.smt_value_rel
             (__smtx_model_eval M (__eo_to_smt (mkBvXor x erased)))
@@ -20218,8 +20230,8 @@ private theorem bvXor_list_minclude_rel_eval
       have hInclDC :
           __eo_list_minclude (Term.UOp UserOp.bvxor) nil c =
             Term.Boolean true := by
-        simpa [__eo_list_minclude, hDList, hCList, __eo_requires,
-          native_ite, native_teq, native_not, SmtEval.native_not]
+        simpa [eo_list_minclude_eq_of_nil_eq (eo_eq_symm_of_eq_true hNil), hDList, hCList,
+          __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
           using hSplit.2
       have hNilTrue :
           __eo_is_list_nil (Term.UOp UserOp.bvxor) nil =
@@ -20252,6 +20264,7 @@ private theorem bvXor_list_meq_rel_eval
   exact bvXor_list_minclude_rel_eval M w hCList hCCan hDList hDCan (by
     simpa [hCList, hDList, __eo_requires, native_ite, native_teq, native_not,
       SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq)
+    (eo_list_meq_nil_eq_of_ne_stuck (by rw [hMeq]; simp))
 
 private theorem smt_value_rel_of_bvxor_get_a_norm_meq
     (M : SmtModel) (hM : model_wf M)

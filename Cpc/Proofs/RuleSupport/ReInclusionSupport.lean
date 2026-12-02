@@ -2652,7 +2652,7 @@ theorem str_flatten_concat_string_stuck_local
         split <;> simp_all
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
-        hWordRec, __eo_list_concat, __eo_is_list]
+        hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
 
 theorem str_flatten_concat_string_len_lt_local
     (s : native_String) (tail : Term)

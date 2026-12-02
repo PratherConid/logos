@@ -2159,7 +2159,7 @@ private theorem MultListEval.concat
     MultListEval M (__eo_list_concat multOp a b) (na * nb) := by
   have haList := MultListEval.is_list ha
   have hbList := MultListEval.is_list hb
-  simpa [__eo_list_concat, haList, hbList, __eo_requires, native_ite,
+  simpa [eo_list_concat_eq_guarded, haList, hbList, __eo_requires, native_ite,
     native_teq, native_not, SmtEval.native_not, multOp] using
     MultListEval.concat_rec ha hb
 
@@ -2544,7 +2544,7 @@ private theorem MultListProduct.concat
     MultListProduct M (__eo_list_concat multOp a b) (ArithProduct.mul va vb) := by
   have haList := MultListProduct.is_list ha
   have hbList := MultListProduct.is_list hb
-  simpa [__eo_list_concat, haList, hbList, __eo_requires, native_ite,
+  simpa [eo_list_concat_eq_guarded, haList, hbList, __eo_requires, native_ite,
     native_teq, native_not, SmtEval.native_not, multOp] using
     MultListProduct.concat_rec ha hb
 
@@ -2867,7 +2867,7 @@ private theorem MultListFactors.concat
     intro x y z h
     rw [← hReq x y z h]
     exact h
-  simp only [__eo_list_concat] at hNe ⊢
+  simp only [eo_list_concat_eq_guarded] at hNe ⊢
   have h2 := hReqNe _ _ _ hNe
   have h3 := hReqNe _ _ _ h2
   rw [hReq _ _ _ hNe, hReq _ _ _ h2, hReq _ _ _ h3]

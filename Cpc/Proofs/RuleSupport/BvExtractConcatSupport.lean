@@ -521,7 +521,7 @@ private theorem smt_typeof_list_concat_bv
   intro hListA hListZ hATy hZTy
   have hRecTy :=
     smt_typeof_list_concat_rec_bv a z wa wz hListA hATy hZTy
-  simpa [__eo_list_concat, hListA, hListZ, __eo_requires,
+  simpa [eo_list_concat_eq_guarded, hListA, hListZ, __eo_requires,
     bv_concat_get_nil_eq hListA, bv_concat_get_nil_eq hListZ, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using hRecTy
 
@@ -710,7 +710,7 @@ private theorem bv_list_concat_lists_of_ne_stuck (f a b : Term) :
           (__eo_requires (__eo_is_list f b) (Term.Boolean true)
             (__eo_requires (__eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b))
           (Term.Boolean true) (__eo_list_concat_rec a b))) ≠ Term.Stuck := by
-    simpa [__eo_list_concat] using h
+    simpa [eo_list_concat_eq_guarded] using h
   have ha : __eo_is_list f a = Term.Boolean true :=
     eo_requires_eq_of_ne_stuck
       (__eo_is_list f a) (Term.Boolean true)
@@ -757,7 +757,7 @@ private theorem bv_extract_concat4_tail_is_list_true
     eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.concat) xs (bvConcatTerm y (Term.Binary 0 0))
       hXsList hSeedList
-  simpa [bvExtractConcat4Tail, __eo_list_concat, hXsList, hSeedList,
+  simpa [bvExtractConcat4Tail, eo_list_concat_eq_guarded, hXsList, hSeedList,
     bv_concat_get_nil_eq hXsList, bv_concat_get_nil_eq hSeedList, __eo_eq,
     __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
     using hRecList
@@ -1090,7 +1090,7 @@ private theorem eval_bv_extract_list_concat_low
   have hRec :=
     eval_bv_extract_list_concat_rec_low M hM a z wa wz h l
       hListA hATy hZTy hl0 hBound hd0
-  simpa [__eo_list_concat, hListA, hListZ, __eo_requires,
+  simpa [eo_list_concat_eq_guarded, hListA, hListZ, __eo_requires,
     bv_concat_get_nil_eq hListA, bv_concat_get_nil_eq hListZ, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not] using hRec
 
@@ -1896,7 +1896,7 @@ private theorem eo_typeof_list_concat_right_bitvec_of_result
   have hRecTy :
       __eo_typeof (__eo_list_concat_rec a z) =
         Term.Apply (Term.UOp UserOp.BitVec) w := by
-    simpa [__eo_list_concat, hListA, hListZ, __eo_requires,
+    simpa [eo_list_concat_eq_guarded, hListA, hListZ, __eo_requires,
       bv_concat_get_nil_eq hListA, bv_concat_get_nil_eq hListZ, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not] using hTy
   exact eo_typeof_list_concat_rec_right_bitvec_of_result
@@ -3825,7 +3825,7 @@ private theorem eval_bv_extract_concat_whole_append
     (bvExtractConcat1Seed x y) (bvConcatTerm y (Term.Binary 0 0)) x
     wxs wy wx hXsList hXsTy hSeed1Ty hSeed2Ty hXTy hBase
   simpa [bvExtractConcat1Whole, bvExtractConcat4Tail,
-    __eo_list_concat, hXsList, hSeed1List, hSeed2List,
+    eo_list_concat_eq_guarded, hXsList, hSeed1List, hSeed2List,
     bv_concat_get_nil_eq hXsList, bv_concat_get_nil_eq hSeed1List,
     bv_concat_get_nil_eq hSeed2List, __eo_eq,
     __eo_requires, native_ite, native_teq, native_not,

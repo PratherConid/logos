@@ -504,6 +504,7 @@ private theorem concat_var_list_nil
     {env : Term} {vars : List EoVarKey} (hEnv : EoVarEnv env vars) :
     __eo_list_concat Term.__eo_List_cons env Term.__eo_List_nil = env := by
   have hList := hEnv.is_list
+  try simp only [eo_list_concat_eq_guarded]
   show __eo_requires (__eo_is_list Term.__eo_List_cons env) (Term.Boolean true)
       (__eo_requires (__eo_is_list Term.__eo_List_cons Term.__eo_List_nil)
         (Term.Boolean true)

@@ -869,7 +869,7 @@ private theorem pullup_list_concat_eq_rec
     __eo_list_concat f a z = __eo_list_concat_rec a z := by
   intro hA hZ hNil
   have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true f z hZ
-  simp [__eo_list_concat, hA, hZ, hNil, __eo_eq, hNe, __eo_requires,
+  simp [eo_list_concat_eq_guarded, hA, hZ, hNil, __eo_eq, hNe, __eo_requires,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 /-- A list headed by `op` has the nil of its tail. -/
@@ -886,6 +886,7 @@ private theorem pullup_lhs_nil_eq (op : BvConcatPullupOp) (xs ws full : Term)
     __eo_get_nil_rec op.term xs = __eo_get_nil_rec op.term ws := by
   have hLists := eo_list_concat_lists_of_ne_stuck _ _ _ h
   have hWs := eo_is_list_tail_true_of_cons_self op.term full ws hLists.2
+  try simp only [eo_list_concat_eq_guarded] at h
   change __eo_requires (__eo_is_list op.term xs) (Term.Boolean true)
       (__eo_requires (__eo_is_list op.term (op.apply full ws)) (Term.Boolean true)
         (__eo_requires

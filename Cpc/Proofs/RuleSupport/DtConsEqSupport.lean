@@ -125,7 +125,7 @@ private theorem concat_preserves_andList {c1 c2 : Term} :
     CnfSupport.AndList c2 ->
     CnfSupport.AndList (__eo_list_concat (Term.UOp UserOp.and) c1 c2) := by
   intro hC1 hC2
-  simp [__eo_list_concat, CnfSupport.andList_is_list_true hC1,
+  simp [eo_list_concat_eq_guarded, CnfSupport.andList_is_list_true hC1,
     CnfSupport.andList_is_list_true hC2, CnfSupport.andList_get_nil_eq hC1,
     CnfSupport.andList_get_nil_eq hC2, __eo_eq, __eo_requires, native_ite, native_teq,
     native_not, SmtEval.native_not]
@@ -137,7 +137,7 @@ private theorem list_concat_nonstuck_left {a b : Term} :
   intro hConcat
   intro hA
   subst a
-  simp [__eo_list_concat, __eo_is_list, __eo_requires,
+  simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
     native_ite, native_teq] at hConcat
 
 private theorem model_eval_eq_is_boolean (v1 v2 : SmtValue) :
@@ -4442,7 +4442,7 @@ private theorem concat_eval_eq_and
       __smtx_model_eval_and (__smtx_model_eval M (__eo_to_smt c1))
         (__smtx_model_eval M (__eo_to_smt c2)) := by
   intro hC1 hC2 hEval1 hEval2
-  simp [__eo_list_concat, CnfSupport.andList_is_list_true hC1,
+  simp [eo_list_concat_eq_guarded, CnfSupport.andList_is_list_true hC1,
     CnfSupport.andList_is_list_true hC2, CnfSupport.andList_get_nil_eq hC1,
     CnfSupport.andList_get_nil_eq hC2, __eo_eq, __eo_requires, native_ite, native_teq,
     native_not, SmtEval.native_not]

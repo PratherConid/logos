@@ -1776,7 +1776,7 @@ theorem eo_list_concat_eq_rec_of_unique_nil {f N a b : Term}
     exact eo_get_nil_rec_ne_stuck_of_is_list_true f a ha
   have hEq : __eo_eq N N = Term.Boolean true := by
     cases N <;> simp [__eo_eq, native_teq] at hN ⊢
-  simp only [__eo_list_concat]
+  simp only [eo_list_concat_eq_guarded]
   rw [ha, hb, hNa, hNb, hEq]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
 
@@ -1784,7 +1784,7 @@ theorem eo_list_concat_eq_rec_of_unique_nil {f N a b : Term}
 theorem eo_list_concat_eq_rec_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
-  simp only [__eo_list_concat] at h ⊢
+  simp only [eo_list_concat_eq_guarded] at h ⊢
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
   have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
   rw [eo_requires_eq_result_of_ne_stuck _ _ _ h,
@@ -1796,7 +1796,7 @@ theorem eo_list_concat_lists_of_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
     __eo_is_list f a = Term.Boolean true ∧
       __eo_is_list f b = Term.Boolean true := by
-  simp only [__eo_list_concat] at h
+  simp only [eo_list_concat_eq_guarded] at h
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
   exact ⟨eo_requires_eq_of_ne_stuck _ _ _ h, eo_requires_eq_of_ne_stuck _ _ _ h2⟩
 

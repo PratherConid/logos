@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.RuleSupport.Support
+public import Cpc.Proofs.RuleSupport.ListGuards
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
@@ -1023,7 +1024,7 @@ private theorem eo_list_concat_str_concat_substrWord_empty
           (Term.String []) =
         substrWord s start n
   | n, start => by
-      simp only [__eo_list_concat]
+      simp only [eo_list_concat_eq_guarded]
       rw [str_concat_substrWord_is_list s n start, eo_requires_true_true,
         str_concat_empty_is_list, eo_requires_true_true,
         str_concat_substrWord_get_nil s n start, str_concat_empty_get_nil]
@@ -1056,7 +1057,7 @@ theorem str_flatten_nary_intro_cons_stuck
       __eo_list_concat (Term.UOp UserOp.str_concat) Term.Stuck x =
         Term.Stuck := by
     intro x
-    simp [__eo_list_concat, __eo_is_list, __eo_requires, native_ite,
+    simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires, native_ite,
       native_teq]
   simp only [__str_flatten, __eo_len, native_str_len, __eo_is_neg]
   rw [hIsStr]
@@ -2765,7 +2766,7 @@ theorem reConcat_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_concat) a b =
         __eo_list_concat_rec a b := by
-    simp [__eo_list_concat, hAList, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hBList, __eo_requires,
       reConcat_get_nil_eq hAList, reConcat_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reConcatListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
@@ -2992,7 +2993,7 @@ theorem reUnion_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_union) a z =
         __eo_list_concat_rec a z := by
-    simp [__eo_list_concat, hAList, hZList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hZList, __eo_requires,
       reUnion_get_nil_eq hAList, reUnion_get_nil_eq hZList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   have hRel :
@@ -4105,7 +4106,7 @@ theorem reInter_list_concat_eval_rel
   have hConcatEq :
       __eo_list_concat (Term.UOp UserOp.re_inter) a z =
         __eo_list_concat_rec a z := by
-    simp [__eo_list_concat, hAList, hZList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hAList, hZList, __eo_requires,
       reInter_get_nil_eq hAList, reInter_get_nil_eq hZList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reInterListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
@@ -4745,8 +4746,8 @@ private theorem reUnion_concat_diff_union_eval_rel
   have hDiffEq :
       __eo_list_diff (Term.UOp UserOp.re_union) a b =
         __eo_list_diff_rec a b := by
-    simp [__eo_list_diff, hAList, hBList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not]
+    simp [__eo_list_diff, reUnion_get_nil_eq hAList, reUnion_get_nil_eq hBList, __eo_eq,
+      __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   have hConcat :=
     reUnion_list_concat_rec_wf_contains M (__eo_list_diff_rec a b) b
       hDiff.1 hBList hDiff.2.1 hBWF
@@ -4754,7 +4755,7 @@ private theorem reUnion_concat_diff_union_eval_rel
       __eo_list_concat (Term.UOp UserOp.re_union)
           (__eo_list_diff (Term.UOp UserOp.re_union) a b) b =
         __eo_list_concat_rec (__eo_list_diff_rec a b) b := by
-    simp [__eo_list_concat, hDiffEq, hDiff.1, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hDiffEq, hDiff.1, hBList, __eo_requires,
       reUnion_get_nil_eq hDiff.1, reUnion_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reUnionListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
@@ -4831,7 +4832,7 @@ private theorem reUnion_lists_of_concat_diff_union_ne_stuck
           (__eo_get_nil_rec (Term.UOp UserOp.re_union) b))
           (Term.Boolean true) (__eo_list_concat_rec diff b))) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_concat] using hConcatNe
+    simpa [diff, eo_list_concat_eq_guarded] using hConcatNe
   have hDiffList :
       __eo_is_list (Term.UOp UserOp.re_union) diff =
         Term.Boolean true :=
@@ -4873,7 +4874,8 @@ private theorem reUnion_lists_of_concat_diff_union_ne_stuck
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_union) b)
             (Term.Boolean true) (__eo_list_diff_rec a b)) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_diff] using hDiffNe
+    simpa [diff, eo_list_diff_eq_of_nil_eq (eo_list_diff_nil_eq_of_ne_stuck hDiffNe)]
+      using hDiffNe
   have hAList :
       __eo_is_list (Term.UOp UserOp.re_union) a =
         Term.Boolean true :=
@@ -5067,8 +5069,8 @@ private theorem reInter_concat_diff_inter_eval_rel
   have hDiffEq :
       __eo_list_diff (Term.UOp UserOp.re_inter) a b =
         __eo_list_diff_rec a b := by
-    simp [__eo_list_diff, hAList, hBList, __eo_requires, native_ite,
-      native_teq, native_not, SmtEval.native_not]
+    simp [__eo_list_diff, reInter_get_nil_eq hAList, reInter_get_nil_eq hBList, __eo_eq,
+      __eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   have hConcat :=
     reInter_list_concat_rec_wf_contains M (__eo_list_diff_rec a b) b
       hDiff.1 hBList hDiff.2.1 hBWF
@@ -5076,7 +5078,7 @@ private theorem reInter_concat_diff_inter_eval_rel
       __eo_list_concat (Term.UOp UserOp.re_inter)
           (__eo_list_diff (Term.UOp UserOp.re_inter) a b) b =
         __eo_list_concat_rec (__eo_list_diff_rec a b) b := by
-    simp [__eo_list_concat, hDiffEq, hDiff.1, hBList, __eo_requires,
+    simp [eo_list_concat_eq_guarded, hDiffEq, hDiff.1, hBList, __eo_requires,
       reInter_get_nil_eq hDiff.1, reInter_get_nil_eq hBList, __eo_eq,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rcases reInterListWF_eval hConcat.2.1 with ⟨r, hRecEval⟩
@@ -5141,7 +5143,7 @@ private theorem reInter_lists_of_concat_diff_inter_ne_stuck
           (__eo_get_nil_rec (Term.UOp UserOp.re_inter) b))
           (Term.Boolean true) (__eo_list_concat_rec diff b))) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_concat] using hConcatNe
+    simpa [diff, eo_list_concat_eq_guarded] using hConcatNe
   have hDiffList :
       __eo_is_list (Term.UOp UserOp.re_inter) diff =
         Term.Boolean true :=
@@ -5183,7 +5185,8 @@ private theorem reInter_lists_of_concat_diff_inter_ne_stuck
           (__eo_requires (__eo_is_list (Term.UOp UserOp.re_inter) b)
             (Term.Boolean true) (__eo_list_diff_rec a b)) ≠
         Term.Stuck := by
-    simpa [diff, __eo_list_diff] using hDiffNe
+    simpa [diff, eo_list_diff_eq_of_nil_eq (eo_list_diff_nil_eq_of_ne_stuck hDiffNe)]
+      using hDiffNe
   have hAList :
       __eo_is_list (Term.UOp UserOp.re_inter) a =
         Term.Boolean true :=
@@ -6465,7 +6468,7 @@ private theorem re_concat_merge_eval_rel
                 (Term.Boolean true)
                 (__eo_list_concat_rec (mkReConcat ar arr)
                   (mkReConcat br brr)))) ≠ Term.Stuck := by
-      simpa [__eo_list_concat] using hConcatNe
+      simpa [eo_list_concat_eq_guarded] using hConcatNe
     have hAList :
         __eo_is_list (Term.UOp UserOp.re_concat) (mkReConcat ar arr) =
           Term.Boolean true :=
