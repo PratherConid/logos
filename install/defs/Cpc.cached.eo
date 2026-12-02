@@ -4840,7 +4840,7 @@
   (($mk_dt_inst_prem (is c x) x)  ($mk_dt_inst (eo::typeof x) c x))
   )
 )
-(declare-rule dt-inst ((D Type) (x D) (t D) (prem Bool))
+(declare-rule dt_inst ((D Type) (x D) (t D) (prem Bool))
   :args ((= prem (= x t)))
   :requires ((($mk_dt_inst_prem prem x) t))
   :conclusion (= prem (= x t))

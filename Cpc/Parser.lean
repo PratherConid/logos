@@ -1547,7 +1547,7 @@ private def parserRules : List (String × CRule) := [
   ("quant-var-elim-eq", .quant_var_elim_eq),
   ("quant-dt-split", .quant_dt_split),
   ("dt_split", .dt_split),
-  ("dt-inst", .dt_inst),
+  ("dt_inst", .dt_inst),
   ("dt-collapse-selector", .dt_collapse_selector),
   ("dt-collapse-tester", .dt_collapse_tester),
   ("dt-collapse-tester-singleton", .dt_collapse_tester_singleton),
