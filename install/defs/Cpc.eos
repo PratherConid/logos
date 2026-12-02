@@ -1124,3 +1124,32 @@ decreasing_by
 decreasing_by
   all_goals simp_wf
   all_goals omega")
+
+; Polynomial normalization collects the summands of a sum into a list, and
+; normalizes each summand through the main function. The list helper takes a
+; term to the normal form of each summand, and the main function takes a sum
+; to its first summand and the list of the rest, so the helper is ordered after
+; the main function on the same term.
+(define-method $get_arith_poly_norm_summands
+  :lean "termination_by x1 => 2 * sizeOf x1 + 2
+decreasing_by
+  all_goals simp_wf
+  all_goals omega")
+
+(define-method $get_arith_poly_norm
+  :lean "termination_by x1 => 2 * sizeOf x1 + 1
+decreasing_by
+  all_goals simp_wf
+  all_goals omega")
+
+(define-method $get_bv_poly_norm_summands
+  :lean "termination_by x1 => 2 * sizeOf x1 + 2
+decreasing_by
+  all_goals simp_wf
+  all_goals omega")
+
+(define-method $get_bv_poly_norm_rec
+  :lean "termination_by x1 => 2 * sizeOf x1 + 1
+decreasing_by
+  all_goals simp_wf
+  all_goals omega")
