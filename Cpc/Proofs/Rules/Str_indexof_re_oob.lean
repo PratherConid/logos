@@ -116,7 +116,9 @@ private theorem native_str_indexof_re_oob
     native_str_indexof_re xs r i = -1 := by
   have hLenLtInt : (xs.length : Int) < i := by
     simpa [native_seq_len] using hLenLt
-  have hNotNeg : ¬ i < 0 := by omega
+  have hPos : (0 : Int) < i := by omega
+  have hNotNeg : ¬ i < 0 := Int.not_lt.mpr (Int.le_of_lt hPos)
+  have hToNat : ((Int.toNat i : Nat) : Int) = i := Int.toNat_of_nonneg (Int.le_of_lt hPos)
   have hBound : ¬ Int.toNat i ≤ xs.length := by omega
   simp [native_str_indexof_re, hNotNeg, hBound]
 

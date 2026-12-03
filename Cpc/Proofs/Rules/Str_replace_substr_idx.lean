@@ -154,16 +154,12 @@ private theorem program_info
     have hN := ane hE3
     have hN1 := ane hN
     have hSE := ane hN1
-    rw [mk hN1] at hN
-    rw [mk hN] at hE3
-    rw [mk hE3] at hE2
-    rw [mk hE2] at hE1
-    rw [mk hE1] at hE
-    rw [mk hE] at hTR2
-    rw [mk hTR2] at hTR1
-    rw [mk hTR1] at hTR
-    rw [mk hTR] at hTailRList hRj
-    rw [mk hTJ] at hTailJList hLj
+    rw [mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3, mk hN, mk hN1]
+      at hTailRList
+    rw [mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3, mk hN, mk hN1]
+      at hRj
+    rw [mk hTJ] at hTailJList
+    rw [mk hTJ] at hLj
     rw [mk hBig, mk hA, mk hL, mk hL1, mk hL2, mk hR, mk hR1, mk hR2]
     rw [mk hTJ, mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3,
       mk hN, mk hN1]
@@ -339,12 +335,19 @@ private theorem pat_eval (M : SmtModel) (hM : model_wf M)
       native_seq_concat, Smtm.native_unpack_pack_seq, native_unpack_seq]
   have hJ := StringRewriteSupport.list_concat_eval M hM ts (tail t y i n) T tsv _
     htsList hTailList hts hTail htse hTailEval hJoined
-  refine ⟨_, ?_, ?_⟩
-  · change __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt t)
+  have hP : __smtx_model_eval M (__eo_to_smt (pat t ts y i n)) =
+      __smtx_model_eval_str_concat (SmtValue.Seq tv)
+        (SmtValue.Seq (native_pack_seq (__smtx_elem_typeof_seq_value tsv)
+          (native_unpack_seq tsv ++ native_unpack_seq (native_pack_seq
+            (__smtx_elem_typeof_seq_value
+              (native_pack_seq (__smtx_elem_typeof_seq_value yv)
+                (native_seq_extract (native_unpack_seq yv) iv nv)))
+            (native_seq_extract (native_unpack_seq yv) iv nv))))) := by
+    change __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt t)
       (__eo_to_smt (joined t ts y i n))) = _
     rw [eval_concat, hte, hJ]
-    rfl
-  · simp [native_seq_concat, Smtm.native_unpack_pack_seq]
+  rw [hP]
+  exact ⟨_, rfl, by simp [native_seq_concat, Smtm.native_unpack_pack_seq]⟩
 
 private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     (x t ts y i j z : Term) (T : SmtType)
@@ -388,8 +391,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       (SmtTerm.plus (SmtTerm.Numeral 1)
         (SmtTerm.plus (SmtTerm.uneg (SmtTerm.str_len (__eo_to_smt (prefixElim t ts))))
           (SmtTerm.Numeral 0)))) = _
-    rw [eval_plus, eval_plus, eval_plus, eval_len, eval_uneg, eval_len, eval_numeral,
-      eval_numeral, hxe, hseEval]
+    simp only [eval_plus, eval_len, eval_uneg, eval_numeral, hxe, hseEval]
     simp [__smtx_model_eval_plus, __smtx_model_eval_uneg, __smtx_model_eval_str_len,
       native_zplus, native_zneg, native_seq_len, Smtm.native_unpack_pack_seq, lx, lt, lts]
   have hGt : lx + (1 + (lt + 0)) < lt + (lt + lts) + (jv + 0) := by
@@ -409,10 +411,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
                       (SmtTerm.Numeral 0)))))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, eval_gt, eval_plus, eval_plus, eval_plus,
-          eval_plus, eval_plus, eval_len, eval_len, eval_len, eval_concat,
-          eval_concat, eval_numeral, eval_numeral, eval_numeral, hxe, hte, htse,
-          hje, eval_boolean] at hEval
+        simp only [smtx_eval_eq_term_eq, eval_gt, eval_plus, eval_len,
+          eval_concat, eval_numeral, hxe, hte, htse, hje, eval_boolean] at hEval
         simpa [__smtx_model_eval_gt, __smtx_model_eval_lt, __smtx_model_eval_plus,
           __smtx_model_eval_str_len, __smtx_model_eval_str_concat,
           __smtx_model_eval_eq, native_veq, native_zlt, native_zplus,
@@ -523,7 +523,7 @@ by
     have hiS := smtx_typeof_of_eo_int i hiT hiI
     have hjS := smtx_typeof_of_eo_int j hjT hjI
     have hPBool : RuleProofs.eo_has_bool_type (premise x t ts j) := by
-      have h := hPremisesBool P (by simp [premiseTermList])
+      have h := hPremisesBool P (by simp [P, premiseTermList])
       simpa [hPremShape] using h
     rcases premise_types x t ts j hPBool with ⟨T', htT', htsT'⟩
     have hT' : T' = __eo_to_smt_type U := by
@@ -536,7 +536,7 @@ by
         hTailJList hTailRList hJoinedJ hJoinedR)⟩
     intro hTrue
     have hPremRaw : eo_interprets M P true :=
-      hTrue P (by simp [premiseTermList])
+      hTrue P (by simp [P, premiseTermList])
     have hPrem : eo_interprets M (premise x t ts j) true := by
       simpa [hPremShape] using hPremRaw
     exact conclusion_facts M hM x t ts y i j z _ hxS htS htsT' hyS hiS hjS hzS

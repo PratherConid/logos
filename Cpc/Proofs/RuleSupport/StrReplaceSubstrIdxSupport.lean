@@ -31,30 +31,38 @@ namespace StrReplaceSubstrIdxSupport
 theorem native_seq_extract_length (ys : List SmtValue) (i n : Int)
     (hi : 0 ≤ i) (hn : 0 < n) (hlt : i < (ys.length : Int)) :
     ((native_seq_extract ys i n).length : Int) = min n ((ys.length : Int) - i) := by
-  have h1 : ¬ i < 0 := by omega
-  have h2 : ¬ n ≤ 0 := by omega
-  have h3 : ¬ i ≥ (ys.length : Int) := by omega
-  simp only [native_seq_extract, h1, h2, h3, decide_false, Bool.or_false,
-    Bool.false_eq_true, ite_false, List.length_take, List.length_drop]
+  unfold native_seq_extract
+  simp only [Int.ofNat_eq_natCast]
+  have hc : (decide (i < 0) || decide (n ≤ 0) || decide (i ≥ (ys.length : Int))) = false := by
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
+    omega
+  rw [hc]
+  simp only [Bool.false_eq_true, ite_false, List.length_take, List.length_drop]
+  have hi' : ((Int.toNat i : Nat) : Int) = i := Int.toNat_of_nonneg hi
+  have hm : (0 : Int) ≤ min n ((ys.length : Int) - i) := by omega
+  have hm' : ((Int.toNat (min n ((ys.length : Int) - i)) : Nat) : Int) =
+      min n ((ys.length : Int) - i) := Int.toNat_of_nonneg hm
   omega
 
 theorem native_seq_extract_nil_of_neg (ys : List SmtValue) (i n : Int)
     (h : i < 0 ∨ n ≤ 0 ∨ (ys.length : Int) ≤ i) :
     native_seq_extract ys i n = [] := by
   unfold native_seq_extract
+  simp only [Int.ofNat_eq_natCast]
   have hc : (decide (i < 0) || decide (n ≤ 0) || decide (i ≥ (ys.length : Int))) = true := by
     rcases h with h | h | h <;> simp [h]
-  simp only [hc, ite_true]
+  rw [hc]
+  rfl
 
 theorem native_seq_extract_eq_of_min_eq (ys : List SmtValue) (i n m : Int)
     (hn : 0 < n) (hm : 0 < m)
     (hEq : min n ((ys.length : Int) - i) = min m ((ys.length : Int) - i)) :
     native_seq_extract ys i n = native_seq_extract ys i m := by
   unfold native_seq_extract
-  simp only [hEq]
-  have hn' : ¬ n ≤ 0 := by omega
-  have hm' : ¬ m ≤ 0 := by omega
-  simp [hn', hm']
+  simp only [Int.ofNat_eq_natCast, hEq]
+  have hn' : decide (n ≤ 0) = false := by simp; omega
+  have hm' : decide (m ≤ 0) = false := by simp; omega
+  rw [hn', hm']
 
 /-- Shortening the length argument of an extract either does not change it,
 or leaves at least `j'` elements. -/
