@@ -2,10 +2,18 @@ name: CI
 
 on:
   pull_request:
+    # The default types, and a draft marked ready for review: the cpc-proofs
+    # jobs skip drafts (below), so that is when they first run.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      cpc_proofs_budget:
+        description: "Minutes of building in each cpc-proofs job (at most three jobs)"
+        type: number
+        default: 150
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -85,15 +93,16 @@ jobs:
   checks:
     name: ${{ matrix.group }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.group == 'cpc-proofs' && 45 || 30 }}
+    timeout-minutes: 30
     permissions:
       contents: read
+      # To remove the cache entries that main's saves supersede.
+      actions: write
     strategy:
       fail-fast: false
       matrix:
         group:
           - regressions
-          - cpc-proofs
           - cpcmini
           - checker-boundary
     steps:
@@ -110,10 +119,12 @@ jobs:
           # Each matrix group manages its own build cache below.
           use-github-cache: false
 
-      # Dependencies are shared by the two verification groups. Save them before
-      # proof checks, so a failed or timed-out proof job can still warm this cache.
+      # Dependencies are shared with the cpc-proofs jobs. Only main saves them,
+      # and before the proof checks, so that a failed or timed-out proof job can
+      # still warm this cache; a pull request restores main's, and on a miss (it
+      # changes the dependencies) fetches them again in each job.
       - name: Restore verification dependencies
-        if: matrix.group == 'cpc-proofs' || matrix.group == 'cpcmini'
+        if: matrix.group == 'cpcmini'
         id: verification-deps
         uses: actions/cache/restore@v5
         with:
@@ -121,21 +132,33 @@ jobs:
           key: verification-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json', 'scripts/cache-mathlib.sh') }}
 
       - name: Fetch Mathlib build cache
-        if: (matrix.group == 'cpc-proofs' || matrix.group == 'cpcmini') && steps.verification-deps.outputs.cache-hit != 'true'
+        if: matrix.group == 'cpcmini' && steps.verification-deps.outputs.cache-hit != 'true'
         run: bash scripts/cache-mathlib.sh
 
       - name: Save verification dependencies
-        if: (matrix.group == 'cpc-proofs' || matrix.group == 'cpcmini') && steps.verification-deps.outputs.cache-hit != 'true'
+        id: save-verification-deps
+        if: matrix.group == 'cpcmini' && steps.verification-deps.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
         with:
           path: verification/.lake/packages
           key: ${{ steps.verification-deps.outputs.cache-primary-key }}
 
-      # Save each successful commit's build so the cache follows source changes.
-      # Restore the latest cache for this group and build configuration, then
-      # let Lake rebuild changed targets.
+      - name: Remove superseded verification dependencies
+        if: steps.save-verification-deps.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-cache-prune.sh "verification-deps-${{ runner.os }}-${{ runner.arch }}-" "${{ steps.verification-deps.outputs.cache-primary-key }}"
+
+      # Restore the most recent build for this group and build configuration,
+      # and let Lake rebuild what changed. A pull request restores main's.
+      #
+      # Only main saves, after a successful run, and then removes the entry the
+      # save supersedes. Builds saved by every commit of every pull request,
+      # under a key of their own each, were once what filled the repository's
+      # 10 GB of cache and evicted main's entries.
       - name: Restore Lake build cache
-        uses: actions/cache@v5
+        id: lake-build
+        uses: actions/cache/restore@v5
         with:
           path: |
             .lake/build
@@ -149,12 +172,82 @@ jobs:
         env:
           CI_GROUP: ${{ matrix.group }}
 
+      - name: Save Lake build cache
+        id: save-lake-build
+        if: github.ref == 'refs/heads/main' && steps.lake-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .lake/build
+            verification/.lake/build
+          key: ${{ steps.lake-build.outputs.cache-primary-key }}
+
+      - name: Remove superseded Lake build caches
+        if: steps.save-lake-build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-cache-prune.sh "lake-build-${{ runner.os }}-${{ matrix.group }}-" "${{ steps.lake-build.outputs.cache-primary-key }}"
+
+  # The whole proof of CPC: every rule, Cpc.Proofs.Checker, Cpc.ApiCorrect and
+  # the rest of the verification library, in up to three jobs of at most 150
+  # minutes of building each, the next continuing where the previous stopped
+  # (cpc-proofs.yml says why and how). With a warm cache the first job does it
+  # all, and the others are skipped.
+  #
+  # The budget is cpc_proofs_budget when dispatched by hand (to try the
+  # hand-over between jobs without waiting hours), and 150 otherwise; fromJSON
+  # makes it a number, as cpc-proofs.yml's input is, where a dispatch's input
+  # may be a string.
+  cpc_proofs_1:
+    name: cpc-proofs
+    # Not on a draft pull request: a pull request that adds a rule or changes a
+    # definition many proofs share rebuilds most of the proof, hours, which is
+    # paid once the pull request is ready for review, not on every push while
+    # it is written. The quick checks above run on drafts too. (The later jobs
+    # are skipped with this one.)
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/cpc-proofs.yml
+    permissions:
+      contents: read
+      actions: write
+    with:
+      stage: 1
+      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
+
+  cpc_proofs_2:
+    name: cpc-proofs
+    needs: cpc_proofs_1
+    if: needs.cpc_proofs_1.outputs.done != 'true'
+    uses: ./.github/workflows/cpc-proofs.yml
+    permissions:
+      contents: read
+      actions: write
+    with:
+      stage: 2
+      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
+
+  cpc_proofs_3:
+    name: cpc-proofs
+    needs: cpc_proofs_2
+    if: needs.cpc_proofs_2.outputs.done != 'true'
+    uses: ./.github/workflows/cpc-proofs.yml
+    permissions:
+      contents: read
+      actions: write
+    with:
+      stage: 3
+      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
+      last: true
+
   verify:
     if: ${{ always() }}
     # Every job above belongs here. A job left out of `needs` is a check whose
     # failure this gate cannot see, which is worse than not having written it.
     needs:
       - checks
+      - cpc_proofs_1
+      - cpc_proofs_2
+      - cpc_proofs_3
       - proof_hygiene
       - proof_modularity
       - regeneration
@@ -164,6 +257,9 @@ jobs:
       - name: Require every CI group to pass
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
+          CPC_PROOFS_RESULTS: ${{ needs.cpc_proofs_1.result }} ${{ needs.cpc_proofs_2.result }} ${{ needs.cpc_proofs_3.result }}
+          CPC_PROOFS_DONE: ${{ needs.cpc_proofs_1.outputs.done }} ${{ needs.cpc_proofs_2.outputs.done }} ${{ needs.cpc_proofs_3.outputs.done }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
           PROOF_HYGIENE_RESULT: ${{ needs.proof_hygiene.result }}
           PROOF_MODULARITY_RESULT: ${{ needs.proof_modularity.result }}
           REGENERATION_RESULT: ${{ needs.regeneration.result }}
@@ -172,6 +268,29 @@ jobs:
             echo "One or more CI groups did not pass: ${CHECKS_RESULT}" >&2
             exit 1
           fi
+          # A later cpc-proofs job is skipped when an earlier one built
+          # everything, and then one of them must say so.
+          for result in ${CPC_PROOFS_RESULTS}; do
+            case "${result}" in
+              success|skipped) ;;
+              *)
+                echo "The build of the CPC proofs did not pass: ${CPC_PROOFS_RESULTS}" >&2
+                exit 1
+                ;;
+            esac
+          done
+          # A draft does not build the proof (and cannot be merged); it is
+          # built once the pull request is ready for review.
+          case "${DRAFT} ${CPC_PROOFS_DONE} " in
+            "true "*)
+              echo "A draft: the full proof is built once it is ready for review."
+              ;;
+            *" true "*) ;;
+            *)
+              echo "The CPC proofs were not built: ${CPC_PROOFS_RESULTS}" >&2
+              exit 1
+              ;;
+          esac
           if [ "${PROOF_HYGIENE_RESULT}" != "success" ]; then
             echo "Proof hygiene did not pass: ${PROOF_HYGIENE_RESULT}" >&2
             exit 1

@@ -2,12 +2,13 @@
 #
 # Typecheck the soundness proof without building the rules.
 #
-# Cpc.Proofs.Checker and Cpc.ApiCorrect are not built by CI: they import
-# Proofs/RuleLemmas.lean, which imports all 591 rule files, and that build takes
-# over two hours.  So the two files carrying the soundness theorem and its
-# restatement about file text are, on their own, unverified by CI.
+# Cpc.Proofs.Checker and Cpc.ApiCorrect import Proofs/RuleLemmas.lean, which
+# imports every rule file, and building them takes hours from scratch.  CI does
+# build them in full (the cpc-proofs jobs); this is the quick check, for working
+# on the two files carrying the soundness theorem and its restatement about file
+# text without building every rule first.
 #
-# This closes that gap.  Proofs/RuleLemmas.lean contributes exactly two theorems
+# Proofs/RuleLemmas.lean contributes exactly two theorems
 # to Checker.lean -- the bridge from what a rule proves to what the checker
 # needs.  Stub those two with `sorry` and everything else in both files
 # elaborates against the already-built Proofs/CheckerCore, in about a second.
