@@ -156,8 +156,8 @@ public theorem cmd_step_seq_nth_concat_unit_properties
         cases premises with
         | cons _ _ => exact False.elim (hProg rfl)
         | nil =>
-          have hx : RuleProofs.eo_has_smt_translation x := hCmd.1
-          have hy : RuleProofs.eo_has_smt_translation ys := hCmd.2.1
+          have hx : RuleProofs.eo_has_smt_translation x := hCmd.args.1
+          have hy : RuleProofs.eo_has_smt_translation ys := hCmd.args.2.1
           have hxn := RuleProofs.term_ne_stuck_of_has_smt_translation x hx
           have hyn := RuleProofs.term_ne_stuck_of_has_smt_translation ys hy
           have hp : __eo_cmd_step_proven s CRule.seq_nth_concat_unit

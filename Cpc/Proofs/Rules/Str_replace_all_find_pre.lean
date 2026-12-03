@@ -444,10 +444,10 @@ public theorem cmd_step_str_replace_all_find_pre_properties
                       rw [h]
                       change __eo_typeof_str_substr (__eo_typeof t) (__eo_typeof_str_len (__eo_typeof pat)) (__eo_typeof_str_len (__eo_typeof t)) = _
                       simp [ht, hpat, __eo_typeof_str_substr, __eo_typeof_str_len]
-                    have htS := smtx_typeof_of_eo_seq t T hCmd.1 ht
-                    have hpS := smtx_typeof_of_eo_seq pat T hCmd.2.1 hpat
-                    have hrS := smtx_typeof_of_eo_seq repl T hCmd.2.2.1 hrepl
-                    have hpostS := smtx_typeof_of_eo_seq post T hCmd.2.2.2.1 hpost
+                    have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht
+                    have hpS := smtx_typeof_of_eo_seq pat T hCmd.args.2.1 hpat
+                    have hrS := smtx_typeof_of_eo_seq repl T hCmd.args.2.2.1 hrepl
+                    have hpostS := smtx_typeof_of_eo_seq post T hCmd.args.2.2.2.1 hpost
                     refine ⟨?_, RuleProofs.eo_has_smt_translation_of_has_bool_type _ (conclusion_typed t pat repl post T htS hpS hrS hpostS hrepl)⟩
                     intro hTrue
                     apply conclusion_facts M hM t pat repl post T htS hpS hrS hpostS hrepl

@@ -463,7 +463,7 @@ by
       cArgListTranslationOk
         (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3
           (CArgList.cons a4 (CArgList.cons a5 CArgList.nil))))) :=
-    hCmdTrans
+    hCmdTrans.args
   exact ReInterConstConstConflictProof.main M hM a1 a2 a3 a4 a5
     (__eo_state_proven_nth s n)
     hTrans.1 hTrans.2.1 hTrans.2.2.1 hTrans.2.2.2.1 hTrans.2.2.2.2.1

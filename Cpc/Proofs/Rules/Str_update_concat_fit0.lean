@@ -281,10 +281,10 @@ public theorem cmd_step_str_update_concat_fit0_properties
                     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
                   rcases eo_typeof_str_update_args_of_ne_stuck _ _ _ hl with ⟨T, hsource, hn, hx⟩
                   rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq r qs T hsource with ⟨hr, hqs⟩
-                  have hrS := smtx_typeof_of_eo_seq r T hCmd.1 hr
-                  have hqsS := smtx_typeof_of_eo_seq qs T hCmd.2.1 hqs
-                  have hnS := smtx_typeof_of_eo_int n hCmd.2.2.1 hn
-                  have hxS := smtx_typeof_of_eo_seq x T hCmd.2.2.2.1 hx
+                  have hrS := smtx_typeof_of_eo_seq r T hCmd.args.1 hr
+                  have hqsS := smtx_typeof_of_eo_seq qs T hCmd.args.2.1 hqs
+                  have hnS := smtx_typeof_of_eo_int n hCmd.args.2.2.1 hn
+                  have hxS := smtx_typeof_of_eo_seq x T hCmd.args.2.2.2.1 hx
                   refine ⟨?_, RuleProofs.eo_has_smt_translation_of_has_bool_type _
                     (conclusion_typed r qs n x _ hrS hqsS hnS hxS hList)⟩
                   intro hTrue

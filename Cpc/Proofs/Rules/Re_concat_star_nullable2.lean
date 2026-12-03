@@ -123,7 +123,7 @@ by
               have hTrans :
                   cArgListTranslationOk
                     (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))) :=
-                hCmdTrans
+                hCmdTrans.args
               have hA1Trans : eoHasSmtTranslation a1 := hTrans.1
               have hA2Trans : eoHasSmtTranslation a2 := hTrans.2.1
               have hA3Trans : eoHasSmtTranslation a3 := hTrans.2.2.1

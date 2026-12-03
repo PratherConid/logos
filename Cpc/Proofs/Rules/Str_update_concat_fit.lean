@@ -349,12 +349,12 @@ public theorem cmd_step_str_update_concat_fit_properties
                     | nil =>
                       let P := __eo_state_proven_nth state i
                       let Q := __eo_state_proven_nth state j
-                      have hpTrans : RuleProofs.eo_has_smt_translation p := hCmd.1
-                      have hpsTrans : RuleProofs.eo_has_smt_translation ps := hCmd.2.1
-                      have hrTrans : RuleProofs.eo_has_smt_translation r := hCmd.2.2.1
-                      have hqsTrans : RuleProofs.eo_has_smt_translation qs := hCmd.2.2.2.1
-                      have hnTrans : RuleProofs.eo_has_smt_translation n := hCmd.2.2.2.2.1
-                      have hxTrans : RuleProofs.eo_has_smt_translation x := hCmd.2.2.2.2.2.1
+                      have hpTrans : RuleProofs.eo_has_smt_translation p := hCmd.args.1
+                      have hpsTrans : RuleProofs.eo_has_smt_translation ps := hCmd.args.2.1
+                      have hrTrans : RuleProofs.eo_has_smt_translation r := hCmd.args.2.2.1
+                      have hqsTrans : RuleProofs.eo_has_smt_translation qs := hCmd.args.2.2.2.1
+                      have hnTrans : RuleProofs.eo_has_smt_translation n := hCmd.args.2.2.2.2.1
+                      have hxTrans : RuleProofs.eo_has_smt_translation x := hCmd.args.2.2.2.2.2.1
                       change __eo_typeof (__eo_prog_str_update_concat_fit p ps r qs n x
                         (Proof.pf P) (Proof.pf Q)) = Term.Bool at hTy
                       rcases program_info p ps r qs n x P Q

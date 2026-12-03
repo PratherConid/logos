@@ -284,8 +284,8 @@ public theorem cmd_step_str_replace_prefix_concat_properties
             | cons _ _ => exact False.elim (hProg rfl)
             | nil =>
               change __eo_typeof (__eo_prog_str_replace_prefix_concat t ts rs r) = Term.Bool at hTy
-              rcases program_info t ts rs r (translated_ne t hCmd.1) (translated_ne ts hCmd.2.1)
-                (translated_ne rs hCmd.2.2.1) (translated_ne r hCmd.2.2.2.1) (term_ne_stuck_of_typeof_bool hTy) with ⟨htsList, hrsList, hrList, hJoinedNe, he⟩
+              rcases program_info t ts rs r (translated_ne t hCmd.args.1) (translated_ne ts hCmd.args.2.1)
+                (translated_ne rs hCmd.args.2.2.1) (translated_ne r hCmd.args.2.2.2.1) (term_ne_stuck_of_typeof_bool hTy) with ⟨htsList, hrsList, hrList, hJoinedNe, he⟩
               change StepRuleProperties M _ (__eo_prog_str_replace_prefix_concat t ts rs r)
               rw [he] at hTy ⊢
               have hl : __eo_typeof (lhs t ts rs r) ≠ Term.Stuck :=
@@ -296,10 +296,10 @@ public theorem cmd_step_str_replace_prefix_concat_properties
               unfold joined at hjoin
               rw [StringRewriteSupport.list_concat_reduce ts rs htsList hrsList hJoinedNe] at hjoin
               have hrs := StrConcatUnifySupport.eo_typeof_list_concat_rec_right_type_eq_seq ts rs T htsList hjoin
-              have htS := smtx_typeof_of_eo_seq t T hCmd.1 ht
-              have htsS := smtx_typeof_of_eo_seq ts T hCmd.2.1 hts
-              have hrsS := smtx_typeof_of_eo_seq rs T hCmd.2.2.1 hrs
-              have hrS := smtx_typeof_of_eo_seq r T hCmd.2.2.2.1 hr
+              have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht
+              have htsS := smtx_typeof_of_eo_seq ts T hCmd.args.2.1 hts
+              have hrsS := smtx_typeof_of_eo_seq rs T hCmd.args.2.2.1 hrs
+              have hrS := smtx_typeof_of_eo_seq r T hCmd.args.2.2.2.1 hr
               exact ⟨fun _ => conclusion_facts M hM t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList hJoinedNe,
                 RuleProofs.eo_has_smt_translation_of_has_bool_type _
                   (conclusion_typed t ts rs r _ htS htsS hrsS hrS hrList htsList hrsList hJoinedNe)⟩

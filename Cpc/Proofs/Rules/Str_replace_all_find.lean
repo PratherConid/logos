@@ -539,7 +539,7 @@ public theorem cmd_step_str_replace_all_find_properties
                         have hl : __eo_typeof (replace t pat repl) ≠ Term.Stuck :=
                           (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
                         rcases eo_typeof_str_replace_args_of_ne_stuck _ _ _ hl with ⟨T, ht, hpat, hrepl⟩
-                        have htS := smtx_typeof_of_eo_seq t T hCmd.1 ht
+                        have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht
                         have hTNe : T ≠ Term.Stuck := by
                           have hw := (smt_seq_component_wf_of_non_none_type (__eo_to_smt t) _ htS).2
                           intro hT
@@ -569,10 +569,10 @@ public theorem cmd_step_str_replace_all_find_properties
                             (__eo_typeof_str_len (__eo_typeof t)) = _
                           rw [ht, hpat, hIdxTy]
                           rfl
-                        have hpS := smtx_typeof_of_eo_seq pat T hCmd.2.1 hpat
-                        have hrS := smtx_typeof_of_eo_seq repl T hCmd.2.2.1 hrepl
-                        have hpreS := smtx_typeof_of_eo_seq pre T hCmd.2.2.2.1 hpre
-                        have hpostS := smtx_typeof_of_eo_seq post T hCmd.2.2.2.2.1 hpost
+                        have hpS := smtx_typeof_of_eo_seq pat T hCmd.args.2.1 hpat
+                        have hrS := smtx_typeof_of_eo_seq repl T hCmd.args.2.2.1 hrepl
+                        have hpreS := smtx_typeof_of_eo_seq pre T hCmd.args.2.2.2.1 hpre
+                        have hpostS := smtx_typeof_of_eo_seq post T hCmd.args.2.2.2.2.1 hpost
                         refine ⟨?_, RuleProofs.eo_has_smt_translation_of_has_bool_type _ (conclusion_typed t pat repl pre post T htS hpS hrS hpreS hpostS hpre)⟩
                         intro hTrue
                         apply conclusion_facts M hM t pat repl pre post T htS hpS hrS hpreS hpostS hpre
