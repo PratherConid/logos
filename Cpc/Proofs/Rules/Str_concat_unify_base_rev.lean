@@ -185,13 +185,13 @@ by
                           subst a4
                           have hA1Trans :
                               RuleProofs.eo_has_smt_translation a1 := by
-                            exact hCmdTrans.args.1
+                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.1
                           have hA2Trans :
                               RuleProofs.eo_has_smt_translation a2 := by
-                            exact hCmdTrans.args.2.1
+                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.2.1
                           have hA3Trans :
                               RuleProofs.eo_has_smt_translation a3 := by
-                            exact hCmdTrans.args.2.2.1
+                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.2.2.1
                           have hA1Ne :=
                             RuleProofs.term_ne_stuck_of_has_smt_translation
                               a1 hA1Trans

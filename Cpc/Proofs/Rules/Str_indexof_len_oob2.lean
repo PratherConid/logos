@@ -267,11 +267,11 @@ public theorem cmd_step_str_indexof_len_oob2_properties
                     rcases eo_typeof_str_indexof_args_of_ne_stuck _ _ _ hl with ⟨T, ht, hneedle, hn⟩
                     rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq w (mkConcat s ss) T hneedle with ⟨hw, hinner⟩
                     rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq s ss T hinner with ⟨hs, hss⟩
-                    have htS := smtx_typeof_of_eo_seq t T hCmd.1 ht
-                    have hsS := smtx_typeof_of_eo_seq s T hCmd.2.1 hs
-                    have hwS := smtx_typeof_of_eo_seq w T hCmd.2.2.1 hw
-                    have hssS := smtx_typeof_of_eo_seq ss T hCmd.2.2.2.1 hss
-                    have hnS := smtx_typeof_of_eo_int n hCmd.2.2.2.2.1 hn
+                    have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht
+                    have hsS := smtx_typeof_of_eo_seq s T hCmd.args.2.1 hs
+                    have hwS := smtx_typeof_of_eo_seq w T hCmd.args.2.2.1 hw
+                    have hssS := smtx_typeof_of_eo_seq ss T hCmd.args.2.2.2.1 hss
+                    have hnS := smtx_typeof_of_eo_int n hCmd.args.2.2.2.2.1 hn
                     refine ⟨?_, RuleProofs.eo_has_smt_translation_of_has_bool_type _
                       (conclusion_typed t s w ss n _ htS hsS hwS hssS hnS)⟩
                     intro hTrue

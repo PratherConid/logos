@@ -77,12 +77,12 @@ by
                         (Term.Apply (Term.Apply (Term.UOp UserOp.or)
                           (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) sw) d))
                           (Term.Boolean false)))) := by
-                  have hc := hCmdTrans
-                  simp only [cmdTranslationOk, cArgListTranslationOk] at hc
+                  have hc := hCmdTrans.args
+                  simp only [cArgListTranslationOk] at hc
                   unfold RuleProofs.eo_has_bool_type
                   exact Smtm.eq_term_typeof_of_non_none hc.1
-                have hc := hCmdTrans
-                simp only [cmdTranslationOk, cArgListTranslationOk] at hc
+                have hc := hCmdTrans.args
+                simp only [cArgListTranslationOk] at hc
                 obtain ⟨hLHStrans, hRHStrans⟩ :=
                   RuleProofs.eq_operands_have_smt_translation_of_eq_has_smt_translation _ _ hc.1
                 obtain ⟨T, hBCty, hdty⟩ := seq_binop_args_of_non_none_ret

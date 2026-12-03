@@ -296,7 +296,7 @@ by
                 have hTrans : cArgListTranslationOk
                     (CArgList.cons a1 (CArgList.cons a2
                       (CArgList.cons a3 (CArgList.cons a4 CArgList.nil)))) :=
-                  hCmdTrans
+                  hCmdTrans.args
                 have hA1Trans : RuleProofs.eo_has_smt_translation a1 :=
                   hTrans.1
                 have hA2Trans : RuleProofs.eo_has_smt_translation a2 :=

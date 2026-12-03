@@ -123,12 +123,12 @@ by
                   Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) c1) rhsTail
                 have hEqBool : RuleProofs.eo_has_bool_type
                     (Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs) := by
-                  have hc := hCmdTrans
-                  simp only [cmdTranslationOk, cArgListTranslationOk] at hc
+                  have hc := hCmdTrans.args
+                  simp only [cArgListTranslationOk] at hc
                   unfold RuleProofs.eo_has_bool_type
                   exact Smtm.eq_term_typeof_of_non_none hc.1
-                have hc := hCmdTrans
-                simp only [cmdTranslationOk, cArgListTranslationOk] at hc
+                have hc := hCmdTrans.args
+                simp only [cArgListTranslationOk] at hc
                 obtain ⟨hLHStrans, _hRHStrans⟩ :=
                   RuleProofs.eq_operands_have_smt_translation_of_eq_has_smt_translation
                     lhs rhs hc.1

@@ -292,11 +292,11 @@ public theorem cmd_step_seq_nth_concat_unit_gen_properties
                 | cons _ _ => exact False.elim (hProg rfl)
                 | nil =>
                   let P := __eo_state_proven_nth s idx
-                  have ht : RuleProofs.eo_has_smt_translation t := hCmd.1
-                  have hts : RuleProofs.eo_has_smt_translation ts := hCmd.2.1
-                  have hx : RuleProofs.eo_has_smt_translation x := hCmd.2.2.1
-                  have hy : RuleProofs.eo_has_smt_translation ys := hCmd.2.2.2.1
-                  have hn : RuleProofs.eo_has_smt_translation n := hCmd.2.2.2.2.1
+                  have ht : RuleProofs.eo_has_smt_translation t := hCmd.args.1
+                  have hts : RuleProofs.eo_has_smt_translation ts := hCmd.args.2.1
+                  have hx : RuleProofs.eo_has_smt_translation x := hCmd.args.2.2.1
+                  have hy : RuleProofs.eo_has_smt_translation ys := hCmd.args.2.2.2.1
+                  have hn : RuleProofs.eo_has_smt_translation n := hCmd.args.2.2.2.2.1
                   change __eo_typeof (__eo_prog_seq_nth_concat_unit_gen t ts x ys n (Proof.pf P)) = Term.Bool at hTy
                   rcases nthConcatProgram t ts x ys n P
                       (RuleProofs.term_ne_stuck_of_has_smt_translation t ht)

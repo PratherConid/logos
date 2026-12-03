@@ -375,10 +375,10 @@ by
                           let P := __eo_state_proven_nth s p
                           have hA1Trans :
                               RuleProofs.eo_has_smt_translation a1 := by
-                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.args.1
+                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.1
                           have hA2Trans :
                               RuleProofs.eo_has_smt_translation a2 := by
-                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.args.2.1
+                            simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.2.1
                           change __eo_typeof
                               (__eo_prog_str_substr_char_start_eq_len a1 a2 A
                                 (Proof.pf P)) =

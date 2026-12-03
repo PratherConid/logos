@@ -236,6 +236,6 @@ by
     try (change Term.Stuck ≠ Term.Stuck at hProg; exact False.elim (hProg rfl))
   have hTrans :
       cArgListTranslationOk (CArgList.cons a1 (CArgList.cons a2 CArgList.nil)) :=
-    hCmdTrans
+    hCmdTrans.args
   exact ReCharInStrStarProof.main M hM a1 a2 (__eo_state_proven_nth s n)
     hTrans.1 hTrans.2.1 hProg hResultTy

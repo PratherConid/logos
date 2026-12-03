@@ -414,7 +414,7 @@ by
                 have hCArgs :
                     cArgListTranslationOk
                       (CArgList.cons a1 (CArgList.cons a2 (CArgList.cons a3 CArgList.nil))) :=
-                  hCmdTrans
+                  hCmdTrans.args
                 have hA3Trans : eoHasSmtTranslation a3 := hCArgs.2.2.1
                 -- The conclusion is `Bool`-typed.
                 have hConclTy : __eo_typeof (mkConcl a1 a2 a3) = Term.Bool := by

@@ -3314,9 +3314,13 @@ theorem cmd_step_chain_m_resolution_properties_aux
           | cons lits args =>
               cases args with
               | nil =>
-                  have hCrTrans : RuleProofs.eo_has_smt_translation Cr := hCmdTrans.args.1
-                  have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.args.2.1
-                  have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.args.2.2.1
+                  have hArgs :
+                      eoHasSmtTranslation Cr ∧ EoListAllHaveSmtTranslation pols ∧
+                        EoListAllHaveSmtTranslation lits := by
+                    simpa [cmdTranslationOk, native_and_eq_true] using hCmdTrans
+                  have hCrTrans : RuleProofs.eo_has_smt_translation Cr := hArgs.1
+                  have hPols : EoListAllHaveSmtTranslation pols := hArgs.2.1
+                  have hLits : EoListAllHaveSmtTranslation lits := hArgs.2.2
                   have hPolsNe : pols ≠ Term.Stuck := by
                     intro hStuck
                     subst hStuck
@@ -3476,8 +3480,11 @@ theorem cmd_step_chain_resolution_properties_aux
       | cons lits args =>
           cases args with
           | nil =>
-              have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.args.1
-              have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.args.2.1
+              have hArgs :
+                  EoListAllHaveSmtTranslation pols ∧ EoListAllHaveSmtTranslation lits := by
+                simpa [cmdTranslationOk, native_and_eq_true] using hCmdTrans
+              have hPols : EoListAllHaveSmtTranslation pols := hArgs.1
+              have hLits : EoListAllHaveSmtTranslation lits := hArgs.2
               have hPolsNe : pols ≠ Term.Stuck := by
                 intro hStuck
                 subst hStuck
