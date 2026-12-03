@@ -12,14 +12,14 @@ allowImportAll = true
 [[lean_lib]]
 name = "Cpc"
 roots = []
-globs = ["Cpc", "Cpc.Logos", "Cpc.LogosTerm", "Cpc.LogosTermOrder", "Cpc.Parser", "Cpc.SmtEval", "Cpc.SmtSyntax", "Cpc.SmtTyping", "Cpc.SmtTranslate", "Cpc.TranslationChecks", "Cpc.Api", "Cpc.Native", "Cpc.Diagnostics"]
+globs = ["Cpc", "Cpc.Logos", "Cpc.LogosTerm", "Cpc.LogosTermOrder", "Cpc.Parser", "Cpc.SmtEval", "Cpc.SmtSyntax", "Cpc.SmtTyping", "Cpc.SmtTranslate", "Cpc.CmdTranslation", "Cpc.TranslationChecks", "Cpc.Api", "Cpc.Native", "Cpc.Diagnostics"]
 allowImportAll = true
 moreLeanArgs = ["-DmaxHeartbeats=10000000", "-DwarningAsError=true"]
 
 [[lean_lib]]
 name = "CpcMini"
 roots = []
-globs = ["CpcMini", "CpcMini.Logos", "CpcMini.LogosTerm", "CpcMini.LogosTermOrder", "CpcMini.SmtEval", "CpcMini.SmtSyntax", "CpcMini.SmtTyping", "CpcMini.SmtTranslate", "CpcMini.TranslationChecks"]
+globs = ["CpcMini", "CpcMini.Logos", "CpcMini.LogosTerm", "CpcMini.LogosTermOrder", "CpcMini.SmtEval", "CpcMini.SmtSyntax", "CpcMini.SmtTyping", "CpcMini.SmtTranslate", "CpcMini.CmdTranslation", "CpcMini.TranslationChecks"]
 allowImportAll = true
 moreLeanArgs = ["-DwarningAsError=true"]
 

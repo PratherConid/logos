@@ -3314,9 +3314,9 @@ theorem cmd_step_chain_m_resolution_properties_aux
           | cons lits args =>
               cases args with
               | nil =>
-                  have hCrTrans : RuleProofs.eo_has_smt_translation Cr := hCmdTrans.1
-                  have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.2.1
-                  have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.2.2.1
+                  have hCrTrans : RuleProofs.eo_has_smt_translation Cr := hCmdTrans.args.1
+                  have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.args.2.1
+                  have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.args.2.2.1
                   have hPolsNe : pols ≠ Term.Stuck := by
                     intro hStuck
                     subst hStuck
@@ -3476,8 +3476,8 @@ theorem cmd_step_chain_resolution_properties_aux
       | cons lits args =>
           cases args with
           | nil =>
-              have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.1
-              have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.2.1
+              have hPols : EoListAllHaveSmtTranslation pols := hCmdTrans.args.1
+              have hLits : EoListAllHaveSmtTranslation lits := hCmdTrans.args.2.1
               have hPolsNe : pols ≠ Term.Stuck := by
                 intro hStuck
                 subst hStuck
@@ -4007,7 +4007,7 @@ theorem cmd_step_reordering_properties_aux
               cases premises with
               | nil =>
                   let C1 := __eo_state_proven_nth s n
-                  have hC2Trans : RuleProofs.eo_has_smt_translation C2 := hCmdTrans.1
+                  have hC2Trans : RuleProofs.eo_has_smt_translation C2 := hCmdTrans.args.1
                   have hC1Bool : RuleProofs.eo_has_bool_type C1 :=
                     hPremisesBool C1 (by simp [C1, premiseTermList])
                   have hCmdProgEq :

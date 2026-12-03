@@ -272,7 +272,7 @@ by
           cases premises with
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               change __eo_typeof (__eo_prog_str_to_upper_from_int a1) = Term.Bool
                 at hResultTy
               have hA1Ty : __eo_typeof a1 = Term.UOp UserOp.Int :=

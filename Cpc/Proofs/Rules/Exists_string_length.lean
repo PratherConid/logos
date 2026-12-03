@@ -432,13 +432,13 @@ by
                           __smtx_type_wf
                             (__eo_to_smt_type
                               (Term.Apply (Term.UOp UserOp.Seq) U)) = true := by
-                        change
-                          argTranslationOkMasked ArgTranslationKind.type
-                              (Term.Apply (Term.UOp UserOp.Seq) U) ∧
-                            argTranslationOkMasked ArgTranslationKind.term n ∧
-                              argTranslationOkMasked ArgTranslationKind.term id ∧
-                                True at hCmdTrans
-                        exact hCmdTrans.1
+                        have hMask :
+                            __smtx_type_wf
+                                (__eo_to_smt_type (Term.Apply (Term.UOp UserOp.Seq) U)) = true ∧
+                              RuleProofs.eo_has_smt_translation n ∧
+                                RuleProofs.eo_has_smt_translation id := by
+                          simpa [cmdTranslationOk, native_and_eq_true] using hCmdTrans
+                        exact hMask.1
                       have hnNe : n ≠ Term.Stuck := by
                         intro hn
                         subst n

@@ -378,16 +378,16 @@ by
                               have hS₁Trans :
                                   RuleProofs.eo_has_smt_translation s₁ := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.1
+                                  cArgListTranslationOk] using hCmdTrans.args.1
                               have hS₂Trans :
                                   RuleProofs.eo_has_smt_translation s₂ := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.2.1
+                                  cArgListTranslationOk] using hCmdTrans.args.2.1
                               have hS₃Trans :
                                   RuleProofs.eo_has_smt_translation s₃ := by
                                 simpa [cmdTranslationOk,
                                   cArgListTranslationOk] using
-                                    hCmdTrans.2.2.1
+                                    hCmdTrans.args.2.2.1
                               change __eo_typeof
                                   (__eo_prog_str_to_int_concat_neg_one
                                     s₁ s₂ s₃ (Proof.pf P₁)

@@ -90,7 +90,7 @@ Run one checker command, checking it exactly as `logos` checks a parsed one.
 
 `decide (cmdTranslationOk c)` is the per-command half of
 `logos_check_cmdListTranslationOk`, decided by the same instance of
-`Cpc/TranslationChecks.lean`, so the per-rule masks the rule proofs assume are
+`Cpc/TranslationChecks.lean`, so the per-rule side conditions the rule proofs assume are
 checked here too.
 -/
 def logos_invoke_cmd (s : LogosState) (c : CCmd) : LogosState :=

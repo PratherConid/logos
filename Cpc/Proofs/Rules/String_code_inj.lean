@@ -407,10 +407,10 @@ by
                     simpa [hProgEq] using hResultTy
                   have hTTrans : RuleProofs.eo_has_smt_translation T := by
                     simpa [T, RuleProofs.eo_has_smt_translation, eoHasSmtTranslation,
-                      cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                      cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
                   have hUTrans : RuleProofs.eo_has_smt_translation U := by
                     simpa [U, RuleProofs.eo_has_smt_translation, eoHasSmtTranslation,
-                      cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+                      cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
                   have hTEoTy :
                       __eo_typeof T =
                         Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) :=

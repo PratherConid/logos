@@ -349,10 +349,10 @@ by
                       let P := __eo_state_proven_nth s n
                       have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                         simpa [cmdTranslationOk, cArgListTranslationOk] using
-                          hCmdTrans.1
+                          hCmdTrans.args.1
                       have hA2Trans : RuleProofs.eo_has_smt_translation a2 := by
                         simpa [cmdTranslationOk, cArgListTranslationOk] using
-                          hCmdTrans.2.1
+                          hCmdTrans.args.2.1
                       change __eo_typeof
                           (__eo_prog_str_contains_leq_len_eq a1 a2 (Proof.pf P)) =
                         Term.Bool at hResultTy

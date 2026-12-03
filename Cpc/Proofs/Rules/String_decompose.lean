@@ -1022,7 +1022,7 @@ by
                       let P₁ := __eo_state_proven_nth s i₁
                       let P₂ := __eo_state_proven_nth s i₂
                       have hBTrans : RuleProofs.eo_has_smt_translation b := by
-                        simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                        simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
                       let bArg := b
                       have hBTransArg : RuleProofs.eo_has_smt_translation bArg := by
                         simpa [bArg] using hBTrans

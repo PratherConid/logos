@@ -177,7 +177,7 @@ by
               exact False.elim (hProg rfl)
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               change StepRuleProperties M []
                 (__eo_prog_re_inter_inclusion a1)
               have hLocal : __eo_prog_re_inter_inclusion a1 ≠ Term.Stuck := by

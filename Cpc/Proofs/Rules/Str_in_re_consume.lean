@@ -5778,7 +5778,7 @@ by
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
-                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.1
+                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
               cases a1 with
               | Apply eqApp b =>
                   cases eqApp with

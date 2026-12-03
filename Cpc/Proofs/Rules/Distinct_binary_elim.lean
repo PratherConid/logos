@@ -308,8 +308,7 @@ by
                       (RuleProofs.eo_has_smt_translation a1 ∧
                         __smtx_type_wf (__smtx_typeof (__eo_to_smt a1)) = true) ∧
                         RuleProofs.eo_has_smt_translation a2 ∧ True := by
-                    simpa [cmdTranslationOk, cArgListTranslationOkMask,
-                      argTranslationOkMasked, RuleProofs.eo_has_smt_translation,
+                    simpa [cmdTranslationOk, native_and_eq_true, RuleProofs.eo_has_smt_translation,
                       eoHasSmtTranslation] using hCmdTrans
                   change __eo_typeof (__eo_prog_distinct_binary_elim a1 a2) =
                     Term.Bool at hResultTy

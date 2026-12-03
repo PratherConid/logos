@@ -65,8 +65,7 @@ by
                     RuleProofs.eo_has_smt_translation_of_has_bool_type _ hPremBool
                   -- The instantiate argument is a list of translatable actuals.
                   have hActualsTrans : EoListAllHaveSmtTranslation a1 := by
-                    simpa [cmdTranslationOk, cArgListTranslationOkMask,
-                      argTranslationOkMasked] using hCmdTrans
+                    simpa [cmdTranslationOk] using hCmdTrans
                   -- The binder list reflects an EO variable environment with
                   -- well-formed SMT types, and the `__is_instantiation` guard
                   -- certifies the actuals are correctly typed against it.

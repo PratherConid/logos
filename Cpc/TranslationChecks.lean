@@ -4,8 +4,11 @@ public import Cpc.SmtTranslate
 import all Cpc.SmtTranslate
 public import Cpc.Logos
 import all Cpc.Logos
+public import Cpc.CmdTranslation
+import all Cpc.CmdTranslation
 
 @[expose] public section
+
 
 open Eo
 open SmtEval
@@ -40,135 +43,34 @@ def EoListAllHaveSmtTranslation : Term -> Prop
       eoHasSmtTranslation t ∧ EoListAllHaveSmtTranslation ts
   | _ => False
 
-/-- Classifies checker rule arguments by the translation side condition they require. -/
-inductive ArgTranslationKind where
-  | term
-  | list
-  | type
-  /-- A value argument whose translated result type must itself be a full
-      well-formed SMT type. This is weaker than `wfElem` for top-level function
-      and regex types, but strong enough for EO typed-list annotations. -/
-  | wfTerm
-  /-- A value argument that the rule's conclusion places into a container element
-      position (e.g. `set.singleton`/`seq.unit`). Requires the argument's value type
-      to be well-formed *as a container element* (`__smtx_type_wf_component`), which is
-      strictly stronger than `term`: it additionally rules out element types such as
-      `RegLan` that have a translation but cannot inhabit a `Set`/`Seq`. -/
-  | wfElem
+/-! ## The side conditions, as the generated checks
 
-/-- Interprets a command-argument mask entry. -/
-def argTranslationOkMasked : ArgTranslationKind -> Term -> Prop
-  | ArgTranslationKind.term, t => eoHasSmtTranslation t
-  | ArgTranslationKind.list, t => EoListAllHaveSmtTranslation t
-  | ArgTranslationKind.type, t => __smtx_type_wf (__eo_to_smt_type t) = true
-  | ArgTranslationKind.wfTerm, t =>
-      eoHasSmtTranslation t ∧ __smtx_type_wf (__smtx_typeof (__eo_to_smt t)) = true
-  | ArgTranslationKind.wfElem, t =>
-      __smtx_type_wf_component (__smtx_typeof (__eo_to_smt t)) = true
+What each rule asks of its arguments is no longer written here. `ethos-eoc`
+infers it from the types the rule declares its arguments at (`list` for an
+`@List`, `type` for a `Type`, `term` otherwise), the semantics of the calculus,
+`install/defs/Cpc.eos`, says what no type says with
+`define-rule <rule> :args (<kind> ...)`, and both are compiled into
+`__eo_translatable_rule_args` of the generated `Cpc/CmdTranslation.lean`, beside
+the other translation checks (`__eo_translatable_term`, `__eo_translatable_list`,
+`__eo_translatable_args`, `__eo_translatable_cmd`, ...).  The predicates below
+are those generated checks read as propositions, under the names the soundness
+statement and the rule proofs use for them.
+-/
 
-/-- Predicate asserting that every argument in a checker argument list is translation-safe. -/
+/--
+Predicate asserting that every argument in a checker argument list has an SMT
+translation: what `__eo_translatable_args` checks, and what a rule asks of its
+arguments when it asks nothing more of any of them
+(`cArgListTranslationOk_iff`).  It is written out as a conjunction, rather than
+as that check being `true`, so that a proof can take it apart by projection.
+-/
 def cArgListTranslationOk : CArgList -> Prop
   | CArgList.nil => True
   | CArgList.cons a args => eoHasSmtTranslation a ∧ cArgListTranslationOk args
 
-/-- Predicate asserting that a checker argument list matches a translation mask. -/
-def cArgListTranslationOkMask : List ArgTranslationKind -> CArgList -> Prop
-  | [], CArgList.nil => True
-  | kind :: mask, CArgList.cons a args =>
-      argTranslationOkMasked kind a ∧ cArgListTranslationOkMask mask args
-  | _, _ => False
-
 /-- Predicate asserting that a checker command meets the translation side conditions used by the rule proofs. -/
-def cmdTranslationOk : CCmd -> Prop
-  | CCmd.assume_push A => eoHasSmtTranslation A
-  | CCmd.step CRule.chain_resolution args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.list, ArgTranslationKind.list] args
-  | CCmd.step CRule.chain_m_resolution args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.list,
-        ArgTranslationKind.list] args
-  | CCmd.step CRule.instantiate args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.list] args
-  | CCmd.step CRule.alpha_equiv args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.list,
-        ArgTranslationKind.list] args
-  | CCmd.step CRule.distinct_binary_elim args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.wfTerm, ArgTranslationKind.term] args
-  | CCmd.step CRule.exists_string_length args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.type, ArgTranslationKind.term,
-        ArgTranslationKind.term] args
-  | CCmd.step CRule.sets_eq_singleton_emp args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_member_emp args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_inter_emp1 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_inter_emp2 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_minus_emp1 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_minus_emp2 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_union_emp1 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_union_emp2 args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_minus_self args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_is_empty_elim args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_substr_empty_range args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_substr_empty_start args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_substr_empty_start_neg args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_substr_substr_start_geq_len args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.str_concat_unify_base args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_concat_unify_base_rev args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_contains_char args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.str_len_eq_zero_concat_rec args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_len_eq_zero_base args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.type] args
-  | CCmd.step CRule.str_indexof_self args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.str_substr_char_start_eq_len args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.term,
-        ArgTranslationKind.type] args
-  | CCmd.step CRule.sets_member_singleton args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.term, ArgTranslationKind.wfElem] args
-  | CCmd.step CRule.sets_choose_singleton args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.wfElem] args
-  | CCmd.step CRule.seq_len_unit args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.wfElem] args
-  | CCmd.step CRule.seq_rev_unit args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.wfElem] args
-  | CCmd.step CRule.seq_nth_unit args _ =>
-      cArgListTranslationOkMask [ArgTranslationKind.wfElem] args
-  | CCmd.step _ args _ => cArgListTranslationOk args
-  | _ => True
+def cmdTranslationOk (c : CCmd) : Prop :=
+  __eo_translatable_cmd c = true
 
 /--
 Every entry of an input assumption list has an SMT translation: the first side
@@ -188,6 +90,94 @@ inductive CmdListTranslationOk : CCmdList -> Prop
       CmdListTranslationOk cs ->
       CmdListTranslationOk (CCmdList.cons c cs)
 
+/-! ## Reading the generated checks as propositions
+
+`simp` lemmas that take each generated check, applied to what it is applied
+to, to the proposition the rule proofs state it as.  With them,
+`simp [cmdTranslationOk]` reads a step's side condition off the generated
+`__eo_translatable_rule_args`: for a rule that asks only that its arguments
+translate, `cArgListTranslationOk args`, and, with `native_and_eq_true`, for
+any other one conjunct to an argument, each the proposition its kind stands
+for.  `native_and_eq_true` is not a `simp` lemma, so that proofs that unfold
+`native_and` themselves are left alone.
+-/
+
+theorem native_and_eq_true (a b : native_Bool) :
+    native_and a b = true ↔ a = true ∧ b = true := by
+  simp [native_and]
+
+theorem native_ite_false_eq_true (c t : native_Bool) :
+    native_ite c t false = true ↔ c = true ∧ t = true := by
+  cases c <;> simp [native_ite]
+
+@[simp] theorem eo_translatable_term_eq_true (t : Term) :
+    __eo_translatable_term t = true ↔ eoHasSmtTranslation t := by
+  show __eo_translatable_smt_type (__smtx_typeof (__eo_to_smt t)) = true ↔
+    __smtx_typeof (__eo_to_smt t) ≠ SmtType.None
+  generalize __smtx_typeof (__eo_to_smt t) = T
+  cases T <;> simp [__eo_translatable_smt_type]
+
+theorem eo_translatable_list_from_eq_true (b : native_Bool) (t : Term) :
+    __eo_translatable_list_from b t = true ↔
+      b = true ∧ EoListAllHaveSmtTranslation t := by
+  fun_induction __eo_translatable_list_from b t <;>
+    simp_all [EoListAllHaveSmtTranslation, native_ite_false_eq_true, and_assoc]
+
+@[simp] theorem eo_translatable_list_eq_true (t : Term) :
+    __eo_translatable_list t = true ↔ EoListAllHaveSmtTranslation t := by
+  simp [__eo_translatable_list, eo_translatable_list_from_eq_true]
+
+@[simp] theorem eo_translatable_type_eq_true (t : Term) :
+    __eo_translatable_type t = true ↔ __smtx_type_wf (__eo_to_smt_type t) = true :=
+  Iff.rfl
+
+@[simp] theorem eo_translatable_wf_term_eq_true (t : Term) :
+    __eo_translatable_wf_term t = true ↔
+      eoHasSmtTranslation t ∧ __smtx_type_wf (__smtx_typeof (__eo_to_smt t)) = true := by
+  simp [__eo_translatable_wf_term, native_and_eq_true]
+
+@[simp] theorem eo_translatable_wf_elem_eq_true (t : Term) :
+    __eo_translatable_wf_elem t = true ↔
+      __smtx_type_wf_component (__smtx_typeof (__eo_to_smt t)) = true :=
+  Iff.rfl
+
+theorem eo_translatable_args_from_eq_true (b : native_Bool) (args : CArgList) :
+    __eo_translatable_args_from b args = true ↔ b = true ∧ cArgListTranslationOk args := by
+  induction args generalizing b with
+  | nil => simp [__eo_translatable_args_from, cArgListTranslationOk]
+  | cons a args ih =>
+    simp [__eo_translatable_args_from, cArgListTranslationOk, native_ite_false_eq_true,
+      ih, and_assoc]
+
+/-- `__eo_translatable_args` is `cArgListTranslationOk`. -/
+@[simp] theorem cArgListTranslationOk_iff (args : CArgList) :
+    __eo_translatable_args args = true ↔ cArgListTranslationOk args := by
+  simp [__eo_translatable_args, eo_translatable_args_from_eq_true]
+
+@[simp] theorem eo_translatable_cmd_step (r : CRule) (args : CArgList) (premises : CIndexList) :
+    __eo_translatable_cmd (CCmd.step r args premises) = __eo_translatable_rule_args r args :=
+  rfl
+
+@[simp] theorem eo_translatable_cmd_assume_push (A : Term) :
+    __eo_translatable_cmd (CCmd.assume_push A) = __eo_translatable_term A :=
+  rfl
+
+attribute [simp] __eo_translatable_rule_args
+
+/--
+The side condition of a step whose rule asks of each of its arguments only that
+it have a translation, i.e. any rule that neither declares an argument at an
+`@List` or a `Type` nor says `:args` in `install/defs/Cpc.eos`.  For such a rule
+`hr` holds by `rfl`, which is its default.
+-/
+theorem cmdTranslationOk.args {r : CRule} {args : CArgList} {premises : CIndexList}
+    (h : cmdTranslationOk (CCmd.step r args premises))
+    (hr : __eo_translatable_rule_args r args = __eo_translatable_args args := by rfl) :
+    cArgListTranslationOk args := by
+  unfold cmdTranslationOk at h
+  rw [eo_translatable_cmd_step, hr, cArgListTranslationOk_iff] at h
+  exact h
+
 /-! ## Deciding the side conditions
 
 The executable has to decide the predicates above at run time: `Cpc/Api.lean`
@@ -195,73 +185,23 @@ runs `decide (cmdTranslationOk c)` and `decide (eoHasSmtTranslation A)` on the
 parser's output, and `Cpc/ApiChecks.lean` turns those into the hypotheses of
 `correct___eo_is_refutation`.
 
-The instances are *derived from* the definitions above rather than restating
-them, so there is no second copy of the side conditions to keep in sync -- in
-particular no second copy of the per-rule masks of `cmdTranslationOk`.  A rule
-whose mask is added or changed here is checked that way by the executable as
-soon as it is written down.  Deriving them is why this section is `@[expose]`:
-a `Decidable` instance is data, and data may not depend on a definition whose
-body the module does not export.
+`cmdTranslationOk` is a generated `Bool` being `true`, so it is decided by
+evaluating it; there is no second copy of the per-rule side conditions here to
+keep in sync with the generated one.
 -/
 
 /-- Decides `eoHasSmtTranslation`. -/
 instance instDecidableEoHasSmtTranslation (t : Term) : Decidable (eoHasSmtTranslation t) := by
   unfold eoHasSmtTranslation; infer_instance
 
-/--
-Decides `EoListAllHaveSmtTranslation`.
+/-- Decides `cArgListTranslationOk`, by running `__eo_translatable_args`. -/
+instance instDecidableCArgListTranslationOk (args : CArgList) :
+    Decidable (cArgListTranslationOk args) :=
+  decidable_of_iff _ (cArgListTranslationOk_iff args)
 
-`EoListAllHaveSmtTranslation` recurses through a `Term` rather than a `List`, and
-its last case is a catch-all, so the decision procedure is written out as a
-`Bool` function whose branches match it and is tied to the predicate by
-`eoListAllHaveSmtTranslationB_iff`, rather than derived branch by branch.
--/
-def eoListAllHaveSmtTranslationB : Term -> Bool
-  | Term.__eo_List_nil => true
-  | Term.Apply (Term.Apply Term.__eo_List_cons t) ts =>
-      decide (eoHasSmtTranslation t) && eoListAllHaveSmtTranslationB ts
-  | _ => false
-
-theorem eoListAllHaveSmtTranslationB_iff :
-    ∀ t : Term, eoListAllHaveSmtTranslationB t = true ↔ EoListAllHaveSmtTranslation t := by
-  intro t
-  fun_induction eoListAllHaveSmtTranslationB t <;> simp_all [EoListAllHaveSmtTranslation]
-
-instance instDecidableEoListAllHaveSmtTranslation (t : Term) :
-    Decidable (EoListAllHaveSmtTranslation t) :=
-  decidable_of_iff _ (eoListAllHaveSmtTranslationB_iff t)
-
-/-- Decides `argTranslationOkMasked`, one case per kind. -/
-instance instDecidableArgTranslationOkMasked (k : ArgTranslationKind) (t : Term) :
-    Decidable (argTranslationOkMasked k t) := by
-  unfold argTranslationOkMasked; split <;> infer_instance
-
-/-- Decides `cArgListTranslationOk`. -/
-instance instDecidableCArgListTranslationOk :
-    (args : CArgList) -> Decidable (cArgListTranslationOk args)
-  | CArgList.nil => isTrue trivial
-  | CArgList.cons a args =>
-      have := instDecidableCArgListTranslationOk args
-      inferInstanceAs (Decidable (eoHasSmtTranslation a ∧ cArgListTranslationOk args))
-
-/-- Decides `cArgListTranslationOkMask`; a mask and an argument list of different lengths fail. -/
-instance instDecidableCArgListTranslationOkMask :
-    (mask : List ArgTranslationKind) -> (args : CArgList) ->
-      Decidable (cArgListTranslationOkMask mask args)
-  | [], CArgList.nil => isTrue trivial
-  | k :: mask, CArgList.cons a args =>
-      have := instDecidableCArgListTranslationOkMask mask args
-      inferInstanceAs
-        (Decidable (argTranslationOkMasked k a ∧ cArgListTranslationOkMask mask args))
-  | [], CArgList.cons _ _ => isFalse not_false
-  | _ :: _, CArgList.nil => isFalse not_false
-
-/--
-Decides `cmdTranslationOk`, one case per case of the definition -- including the
-per-rule masks, which are read off `cmdTranslationOk` itself.
--/
+/-- Decides `cmdTranslationOk`, by running `__eo_translatable_cmd`. -/
 instance instDecidableCmdTranslationOk (c : CCmd) : Decidable (cmdTranslationOk c) := by
-  unfold cmdTranslationOk; split <;> infer_instance
+  unfold cmdTranslationOk; infer_instance
 
 /-- Decides `CmdListTranslationOk`. -/
 instance instDecidableCmdListTranslationOk :

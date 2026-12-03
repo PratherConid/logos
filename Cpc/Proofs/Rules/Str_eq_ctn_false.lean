@@ -153,21 +153,21 @@ by
                               have hPfxTrans :
                                   RuleProofs.eo_has_smt_translation pfx := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.1
+                                  cArgListTranslationOk] using hCmdTrans.args.1
                               have hMiddleTrans :
                                   RuleProofs.eo_has_smt_translation middle := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.2.1
+                                  cArgListTranslationOk] using hCmdTrans.args.2.1
                               have hSuffixTrans :
                                   RuleProofs.eo_has_smt_translation suffix := by
                                 simpa [cmdTranslationOk,
                                   cArgListTranslationOk] using
-                                    hCmdTrans.2.2.1
+                                    hCmdTrans.args.2.2.1
                               have hOuterTrans :
                                   RuleProofs.eo_has_smt_translation outer := by
                                 simpa [cmdTranslationOk,
                                   cArgListTranslationOk] using
-                                    hCmdTrans.2.2.2.1
+                                    hCmdTrans.args.2.2.2.1
                               change __eo_typeof
                                   (__eo_prog_str_eq_ctn_false pfx middle suffix
                                     outer (Proof.pf P)) =

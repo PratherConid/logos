@@ -14,8 +14,20 @@ ENTRIES = ("Main", "MainNative", "Cpc", "CpcMini")
 SEMANTIC = {"SmtReal", "SmtModel", "SmtModelDefs", "SmtValueOrder", "Spec", "ApiChecks", "ApiCorrect", "Proofs"}
 
 
+def library_modules():
+    """The modules the checker's libraries name in lakefile.toml. The build
+    compiles each of them whether or not an entry point imports it."""
+    lakefile = (ROOT / "lakefile.toml").read_text()
+    modules = []
+    for match in re.finditer(r"^globs\s*=\s*\[(.*?)\]", lakefile, re.M | re.S):
+        for name in re.findall(r'"([\w.]+)"', match.group(1)):
+            if name.split(".")[0] in {"Cpc", "CpcMini"}:
+                modules.append(name)
+    return modules
+
+
 def checker_sources():
-    pending = list(ENTRIES)
+    pending = list(ENTRIES) + library_modules()
     found = set()
     while pending:
         name = pending.pop()

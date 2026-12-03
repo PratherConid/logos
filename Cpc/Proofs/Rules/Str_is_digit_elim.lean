@@ -243,7 +243,7 @@ by
           cases premises with
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               have hA1NotStuck : a1 ≠ Term.Stuck :=
                 RuleProofs.term_ne_stuck_of_has_smt_translation a1 hA1Trans
               let lhs := Term.Apply Term.str_is_digit a1

@@ -626,32 +626,32 @@ by
                                                       RuleProofs.eo_has_smt_translation a1 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.1
+                                                        hCmdTrans.args.1
                                                   have hA2Trans :
                                                       RuleProofs.eo_has_smt_translation a2 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.2.1
+                                                        hCmdTrans.args.2.1
                                                   have hA3Trans :
                                                       RuleProofs.eo_has_smt_translation a3 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.2.2.1
+                                                        hCmdTrans.args.2.2.1
                                                   have hA4Trans :
                                                       RuleProofs.eo_has_smt_translation a4 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.2.2.2.1
+                                                        hCmdTrans.args.2.2.2.1
                                                   have hA5Trans :
                                                       RuleProofs.eo_has_smt_translation a5 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.2.2.2.2.1
+                                                        hCmdTrans.args.2.2.2.2.1
                                                   have hA6Trans :
                                                       RuleProofs.eo_has_smt_translation a6 := by
                                                     simpa [cmdTranslationOk,
                                                       cArgListTranslationOk] using
-                                                        hCmdTrans.2.2.2.2.2.1
+                                                        hCmdTrans.args.2.2.2.2.2.1
                                                   change __eo_typeof
                                                       (__eo_prog_str_update_in_first_concat
                                                         a1 a2 a3 a4 a5 a6

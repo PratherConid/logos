@@ -245,8 +245,7 @@ by
                             (__eo_to_smt_type
                               (Term.Apply (Term.UOp UserOp.Set) t)) = true ∧
                           True := by
-                    simpa [cmdTranslationOk, cArgListTranslationOkMask,
-                      argTranslationOkMasked] using hCmdTrans
+                    simpa [cmdTranslationOk, native_and_eq_true] using hCmdTrans
                   have hA1Trans : RuleProofs.eo_has_smt_translation a1 :=
                     hMask.1
                   have hA1NotStuck : a1 ≠ Term.Stuck :=

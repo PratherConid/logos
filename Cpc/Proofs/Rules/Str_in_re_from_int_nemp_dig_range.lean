@@ -540,7 +540,7 @@ by
               | nil =>
                   have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                     simpa [cmdTranslationOk, cArgListTranslationOk]
-                      using hCmdTrans.1
+                      using hCmdTrans.args.1
                   show StepRuleProperties M [__eo_state_proven_nth s n1]
                     (__eo_prog_str_in_re_from_int_nemp_dig_range a1
                       (Proof.pf (__eo_state_proven_nth s n1)))

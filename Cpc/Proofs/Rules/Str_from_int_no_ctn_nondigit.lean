@@ -492,10 +492,10 @@ by
                       | nil =>
                           have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                             simpa [cmdTranslationOk, cArgListTranslationOk]
-                              using hCmdTrans.1
+                              using hCmdTrans.args.1
                           have hA2Trans : RuleProofs.eo_has_smt_translation a2 := by
                             simpa [cmdTranslationOk, cArgListTranslationOk]
-                              using hCmdTrans.2.1
+                              using hCmdTrans.args.2.1
                           show StepRuleProperties M
                             [__eo_state_proven_nth s n1,
                               __eo_state_proven_nth s n2]

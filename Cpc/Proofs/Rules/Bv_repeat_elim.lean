@@ -474,7 +474,7 @@ by
           | nil =>
               have hATrans : RuleProofs.eo_has_smt_translation A := by
                 simpa [RuleProofs.eo_has_smt_translation, eoHasSmtTranslation,
-                  cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                  cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               change StepRuleProperties M [] (__eo_prog_bv_repeat_elim A)
               change __eo_typeof (__eo_prog_bv_repeat_elim A) = Term.Bool
                 at hResultTy

@@ -78,6 +78,7 @@ Cpc/LogosTermOrder.lean
 Cpc/Parser.lean      Cpc/SmtModel.lean       Cpc/Proofs/Rules/<Rule>.lean
 Cpc/SmtEval.lean
 Cpc/SmtSyntax.lean   Cpc/SmtTyping.lean     Cpc/SmtTranslate.lean
+Cpc/CmdTranslation.lean
 ```
 
 Each of those signature-wide modules is installed with a banner saying it is
@@ -145,7 +146,14 @@ what CPC means changes what satisfiability means in Logos.
 The compiler's target layout separates a static interface from model semantics.
 `SmtSyntax` contains types, datatype declarations, and terms; `SmtTyping` holds
 static typing, well-formedness, and the structural inhabitation check;
-`SmtTranslate` contains EO-to-SMT translation. `Spec` connects translation to
+`SmtTranslate` contains EO-to-SMT translation. `CmdTranslation` contains the
+translation side conditions of a proof (`__eo_translatable_proof` and the
+programs it calls), including what each rule asks of its arguments. The
+compiler infers that from the types the rule declares (`list` for an `@List`,
+`type` for a `Type`, `term` otherwise), and `Cpc.eos` says what no type says
+with `define-rule <rule> :args (<kind> ...)`. A run trimmed to some
+rules, such as `CpcMini`, leaves them out, so `CpcMini/CmdTranslation.lean` is
+empty. `Spec` connects translation to
 model satisfiability. `Proofs/StaticTyping.lean` connects the inhabitation check
 to the semantic default generator for both packages.
 

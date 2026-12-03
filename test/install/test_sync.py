@@ -34,6 +34,7 @@ files = {
     "SmtSyntax.lean": "-- syntax\n",
     "SmtTyping.lean": "-- static typing\n",
     "SmtTranslate.lean": "-- (UserOp.and) => SmtTerm.and\n",
+    "CmdTranslation.lean": "-- command translation\n",
     "SmtModelDefs.lean": "-- model definitions\n",
     "SmtValueOrder.lean": "-- value order\n",
     "SmtModel.lean": "-- model\n",

@@ -52,9 +52,11 @@ component it stands for, and `Cpc/ApiCorrect.lean` assembles those into
 `correct___logos_check_proof`.
 
 The two translation side conditions are not re-implemented here.  They are the
-predicates of `Cpc/TranslationChecks.lean`, decided by the `Decidable`
-instances that file derives from them, so that the executable checks the same
-per-rule masks the rule proofs assume, with no second copy to keep in sync.
+predicates of `Cpc/TranslationChecks.lean`, which read the checks generated into
+`Cpc/CmdTranslation.lean` (inferred from the rules' argument types, and from
+the `define-rule ... :args` of `install/defs/Cpc.eos`) as propositions, so that the executable checks the same
+per-rule side conditions the rule proofs assume, with no second copy to keep in
+sync.
 
 `Cpc/Native.lean` is the same pipeline for the Lean-native front end
 (`MainNative.lean`, and the `#eval` scripts cvc5 emits for it), whose input

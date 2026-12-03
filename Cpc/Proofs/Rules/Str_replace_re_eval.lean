@@ -40,6 +40,6 @@ by
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
-                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.1
+                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
               change StepRuleProperties M [] (__eo_prog_str_replace_re_eval a1)
               exact RuleProofs.str_replace_re_eval_arg_properties M hM a1 hA1Trans hProg

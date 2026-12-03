@@ -50,13 +50,12 @@ by
                       exact False.elim (hProg rfl)
                   | nil =>
                       change __eo_prog_alpha_equiv t vs ts ≠ Term.Stuck at hProg
-                      change
-                        eoHasSmtTranslation t ∧
-                          EoListAllHaveSmtTranslation vs ∧
-                          EoListAllHaveSmtTranslation ts ∧ True
+                      simp only [cmdTranslationOk, eo_translatable_cmd_step,
+                        __eo_translatable_rule_args, native_and_eq_true,
+                        eo_translatable_term_eq_true, eo_translatable_list_eq_true]
                         at hCmdTrans
                       rcases hCmdTrans with
-                        ⟨hTTransEo, hVsTrans, hTsTrans, _⟩
+                        ⟨hTTransEo, hVsTrans, hTsTrans⟩
                       have hTTrans : RuleProofs.eo_has_smt_translation t := by
                         simpa [RuleProofs.eo_has_smt_translation,
                           eoHasSmtTranslation] using hTTransEo

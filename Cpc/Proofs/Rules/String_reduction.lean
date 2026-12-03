@@ -7319,7 +7319,7 @@ by
               have hATrans : RuleProofs.eo_has_smt_translation a := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
                   RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using
-                  hCmdTrans.1
+                  hCmdTrans.args.1
               have hTrue : eo_interprets M (__eo_prog_string_reduction a) true := by
                 exact string_reduction_true M hM a hATrans hResultTy
               refine ⟨?_, ?_⟩

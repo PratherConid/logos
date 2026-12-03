@@ -519,13 +519,13 @@ by
   let P₁ := __eo_state_proven_nth s i₁
   let P₂ := __eo_state_proven_nth s i₂
   have hCTrans : RuleProofs.eo_has_smt_translation c := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
   have hDTrans : RuleProofs.eo_has_smt_translation d := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
   have hDsTrans : RuleProofs.eo_has_smt_translation ds := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.1
   have hTTrans : RuleProofs.eo_has_smt_translation t := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.2.1
   change __eo_typeof
       (__eo_prog_str_contains_cnst_split_leq_one c d ds t
         (Proof.pf P₁) (Proof.pf P₂)) = Term.Bool at hResultTy

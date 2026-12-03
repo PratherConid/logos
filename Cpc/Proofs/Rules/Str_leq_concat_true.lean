@@ -196,29 +196,29 @@ by
                                                 pfx := by
                                             simpa [cmdTranslationOk,
                                               cArgListTranslationOk] using
-                                                hCmdTrans.1
+                                                hCmdTrans.args.1
                                           have hTTrans :
                                               RuleProofs.eo_has_smt_translation t := by
                                             simpa [cmdTranslationOk,
                                               cArgListTranslationOk] using
-                                                hCmdTrans.2.1
+                                                hCmdTrans.args.2.1
                                           have hSTrans :
                                               RuleProofs.eo_has_smt_translation s0 := by
                                             simpa [cmdTranslationOk,
                                               cArgListTranslationOk] using
-                                                hCmdTrans.2.2.1
+                                                hCmdTrans.args.2.2.1
                                           have hTTailTrans :
                                               RuleProofs.eo_has_smt_translation
                                                 tTail := by
                                             simpa [cmdTranslationOk,
                                               cArgListTranslationOk] using
-                                                hCmdTrans.2.2.2.1
+                                                hCmdTrans.args.2.2.2.1
                                           have hSTailTrans :
                                               RuleProofs.eo_has_smt_translation
                                                 sTail := by
                                             simpa [cmdTranslationOk,
                                               cArgListTranslationOk] using
-                                                hCmdTrans.2.2.2.2.1
+                                                hCmdTrans.args.2.2.2.2.1
                                           change __eo_typeof
                                               (__eo_prog_str_leq_concat_true
                                                 pfx t s0 tTail sTail

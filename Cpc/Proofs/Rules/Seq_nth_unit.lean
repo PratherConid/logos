@@ -169,9 +169,9 @@ by
                   __smtx_type_wf_component
                       (__smtx_typeof (__eo_to_smt a1)) = true := by
                 have hMask :
-                    argTranslationOkMasked ArgTranslationKind.wfElem a1 ∧ True := by
-                  simpa [cmdTranslationOk, cArgListTranslationOkMask] using hCmdTrans
-                simpa [argTranslationOkMasked] using hMask.1
+                    __smtx_type_wf_component (__smtx_typeof (__eo_to_smt a1)) = true ∧ True := by
+                  simpa [cmdTranslationOk] using hCmdTrans
+                exact hMask.1
               have hProps :
                   StepRuleProperties M (premiseTermList s CIndexList.nil)
                     (__eo_prog_seq_nth_unit a1) := by

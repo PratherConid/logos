@@ -173,7 +173,7 @@ by
           | nil =>
               have hATrans : RuleProofs.eo_has_smt_translation A := by
                 simpa [RuleProofs.eo_has_smt_translation, eoHasSmtTranslation,
-                  cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                  cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               change StepRuleProperties M [] (__eo_prog_ubv_to_int_range A)
               have hProgNe' : __eo_prog_ubv_to_int_range A ≠ Term.Stuck := by
                 exact hProgNe

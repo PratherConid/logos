@@ -301,11 +301,11 @@ public theorem cmd_step_str_repl_repl_lookahead_id_simp_properties
                 let P1 := __eo_state_proven_nth s n1
                 let P2 := __eo_state_proven_nth s n2
                 have hA1Trans : RuleProofs.eo_has_smt_translation a1 :=
-                  hCmdTrans.1
+                  hCmdTrans.args.1
                 have hA2Trans : RuleProofs.eo_has_smt_translation a2 :=
-                  hCmdTrans.2.1
+                  hCmdTrans.args.2.1
                 have hA3Trans : RuleProofs.eo_has_smt_translation a3 :=
-                  hCmdTrans.2.2.1
+                  hCmdTrans.args.2.2.1
                 change __eo_typeof
                     (__eo_prog_str_repl_repl_lookahead_id_simp
                       a1 a2 a3 (Proof.pf P1) (Proof.pf P2)) =

@@ -395,8 +395,9 @@ by
           cases premises with
           | nil =>
               have hXTrans : RuleProofs.eo_has_smt_translation x := by
+                replace hCmdTrans := hCmdTrans.args
                 change eoHasSmtTranslation x ∧ True at hCmdTrans
-                exact hCmdTrans.1
+                exact hCmdTrans.args.1
               have hResultTy' :
                   __eo_typeof (__eo_prog_string_length_pos x) = Term.Bool := by
                 change __eo_typeof (__eo_prog_string_length_pos x) = Term.Bool at hResultTy

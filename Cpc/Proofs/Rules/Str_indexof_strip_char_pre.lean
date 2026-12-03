@@ -556,13 +556,13 @@ by
   let P₂ := __eo_state_proven_nth s i₂
   let P₃ := __eo_state_proven_nth s i₃
   have hCTrans : RuleProofs.eo_has_smt_translation c := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
   have hTTrans : RuleProofs.eo_has_smt_translation t := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
   have hTsTrans : RuleProofs.eo_has_smt_translation ts := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.1
   have hXTrans : RuleProofs.eo_has_smt_translation x := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.2.1
   change __eo_typeof
       (__eo_prog_str_indexof_strip_char_pre c t ts x
         (Proof.pf P₁) (Proof.pf P₂) (Proof.pf P₃)) = Term.Bool at hResultTy

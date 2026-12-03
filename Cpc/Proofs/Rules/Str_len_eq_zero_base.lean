@@ -262,8 +262,7 @@ by
                   change __eo_prog_str_len_eq_zero_base a1 a2 ≠
                     Term.Stuck at hProg
                   have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                    simpa [cmdTranslationOk, cArgListTranslationOk, argTranslationOkMasked] using
-                      hCmdTrans.1
+                    simp only [cmdTranslationOk, eo_translatable_cmd_step, __eo_translatable_rule_args, native_and_eq_true, eo_translatable_term_eq_true, eo_translatable_type_eq_true] at hCmdTrans; exact hCmdTrans.args.1
                   have hA1NotStuck : a1 ≠ Term.Stuck := by
                     exact RuleProofs.term_ne_stuck_of_has_smt_translation
                       a1 hA1Trans

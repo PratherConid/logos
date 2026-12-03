@@ -129,7 +129,7 @@ by
               change __eo_typeof (__eo_prog_arith_string_pred_entail a1) = Term.Bool
                 at hResultTy
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               obtain ⟨n, hA1Eq, hSimple, hProgEq⟩ :=
                 arith_string_pred_entail_shape_of_ne_stuck a1 hProg
               have hA1Bool : RuleProofs.eo_has_bool_type a1 :=

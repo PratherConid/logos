@@ -504,11 +504,11 @@ by
                                   let P₂ := __eo_state_proven_nth s i₂
                                   let P₃ := __eo_state_proven_nth s i₃
                                   have hTTrans : RuleProofs.eo_has_smt_translation t := by
-                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
                                   have hRTrans : RuleProofs.eo_has_smt_translation r := by
-                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
                                   have hNTrans : RuleProofs.eo_has_smt_translation n := by
-                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.1
+                                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.1
                                   let tArg := t
                                   let rArg := r
                                   let nArg := n

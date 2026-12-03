@@ -73,8 +73,7 @@ by
                                       (Term.Apply (Term.UOp UserOp.Set) T)) =
                                     true ∧
                                     True := by
-                            simpa [cmdTranslationOk, cArgListTranslationOkMask,
-                              argTranslationOkMasked] using hCmdTrans
+                            simpa [cmdTranslationOk, native_and_eq_true] using hCmdTrans
                           have hxTrans : RuleProofs.eo_has_smt_translation x :=
                             hMask.1
                           have hyTrans : RuleProofs.eo_has_smt_translation y :=

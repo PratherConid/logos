@@ -294,7 +294,7 @@ by
                           exact False.elim (hProg rfl)
                       | nil =>
                           have hA3Trans : RuleProofs.eo_has_smt_translation a3 := by
-                            simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.1
+                            simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.1
                           show StepRuleProperties M [__eo_state_proven_nth s n1]
                             (__eo_prog_re_loop_neg a1 a2 a3
                               (Proof.pf (__eo_state_proven_nth s n1)))

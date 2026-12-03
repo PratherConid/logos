@@ -533,9 +533,9 @@ by
               cases premises with
               | nil =>
                   have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
                   have hA2Trans : RuleProofs.eo_has_smt_translation a2 := by
-                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+                    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
                   have hA1NotStuck : a1 ≠ Term.Stuck :=
                     RuleProofs.term_ne_stuck_of_has_smt_translation a1 hA1Trans
                   have hA2NotStuck : a2 ≠ Term.Stuck :=

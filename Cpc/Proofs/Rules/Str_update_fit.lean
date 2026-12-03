@@ -311,13 +311,13 @@ by
                               let Q := __eo_state_proven_nth r n2
                               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                                 simpa [cmdTranslationOk, cArgListTranslationOk] using
-                                  hCmdTrans.1
+                                  hCmdTrans.args.1
                               have hA2Trans : RuleProofs.eo_has_smt_translation a2 := by
                                 simpa [cmdTranslationOk, cArgListTranslationOk] using
-                                  hCmdTrans.2.1
+                                  hCmdTrans.args.2.1
                               have hA3Trans : RuleProofs.eo_has_smt_translation a3 := by
                                 simpa [cmdTranslationOk, cArgListTranslationOk] using
-                                  hCmdTrans.2.2.1
+                                  hCmdTrans.args.2.2.1
                               change __eo_typeof
                                   (__eo_prog_str_update_fit a1 a2 a3 (Proof.pf P) (Proof.pf Q)) =
                                 Term.Bool at hResultTy

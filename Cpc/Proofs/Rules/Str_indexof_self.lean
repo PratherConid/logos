@@ -335,11 +335,11 @@ by
                       change __eo_prog_str_indexof_self a1 a2 a3 ≠
                         Term.Stuck at hProg
                       have hMask :
-                          argTranslationOkMasked ArgTranslationKind.term a1 ∧
-                            argTranslationOkMasked ArgTranslationKind.term a2 ∧
-                              argTranslationOkMasked ArgTranslationKind.type a3 ∧
+                          RuleProofs.eo_has_smt_translation a1 ∧
+                            RuleProofs.eo_has_smt_translation a2 ∧
+                              __smtx_type_wf (__eo_to_smt_type a3) = true ∧
                                 True := by
-                        simpa [cmdTranslationOk, cArgListTranslationOkMask]
+                        simpa [cmdTranslationOk, native_and_eq_true]
                           using hCmdTrans
                       have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                         exact hMask.1
@@ -347,7 +347,7 @@ by
                         exact hMask.2.1
                       have hA3Wf :
                           __smtx_type_wf (__eo_to_smt_type a3) = true := by
-                        simpa [argTranslationOkMasked] using hMask.2.2.1
+                        exact hMask.2.2.1
                       have hA1NotStuck : a1 ≠ Term.Stuck := by
                         intro hStuck
                         subst a1

@@ -103,7 +103,7 @@ by
               have hATrans : RuleProofs.eo_has_smt_translation A := by
                 simpa [RuleProofs.eo_has_smt_translation,
                   eoHasSmtTranslation, cmdTranslationOk,
-                  cArgListTranslationOk] using hCmdTrans.1
+                  cArgListTranslationOk] using hCmdTrans.args.1
               change
                 StepRuleProperties M [] (__eo_prog_bv_bitblast_step A)
               change

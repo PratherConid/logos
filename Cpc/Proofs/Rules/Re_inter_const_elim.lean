@@ -213,11 +213,11 @@ by
   | cons _ _ => exact False.elim (hProg rfl)
   | nil =>
   have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
   have hA2Trans : RuleProofs.eo_has_smt_translation a2 := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.1
   have hA3Trans : RuleProofs.eo_has_smt_translation a3 := by
-    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.2.2.1
+    simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.2.2.1
   show StepRuleProperties M [__eo_state_proven_nth s n]
     (__eo_prog_re_inter_const_elim a1 a2 a3
       (Proof.pf (__eo_state_proven_nth s n)))

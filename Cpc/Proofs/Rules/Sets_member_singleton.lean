@@ -296,17 +296,17 @@ by
               cases premises with
               | nil =>
                   have hMask :
-                      argTranslationOkMasked ArgTranslationKind.term a1 ∧
-                        argTranslationOkMasked ArgTranslationKind.wfElem a2 ∧
+                      RuleProofs.eo_has_smt_translation a1 ∧
+                        __smtx_type_wf_component (__smtx_typeof (__eo_to_smt a2)) = true ∧
                           True := by
-                    simpa [cmdTranslationOk, cArgListTranslationOkMask]
+                    simpa [cmdTranslationOk, native_and_eq_true]
                       using hCmdTrans
                   have ha1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                    simpa [argTranslationOkMasked] using hMask.1
+                    exact hMask.1
                   have hWf :
                       __smtx_type_wf_component
                           (__smtx_typeof (__eo_to_smt a2)) = true := by
-                    simpa [argTranslationOkMasked] using hMask.2.1
+                    exact hMask.2.1
                   change __eo_typeof
                       (__eo_prog_sets_member_singleton a1 a2) = Term.Bool
                     at hResultTy

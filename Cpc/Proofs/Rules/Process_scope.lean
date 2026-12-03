@@ -570,7 +570,7 @@ by
                   let F := __eo_state_proven_nth s n1
                   have hCTrans : RuleProofs.eo_has_smt_translation C := by
                     simpa [cmdTranslationOk, cArgListTranslationOk, eoHasSmtTranslation,
-                      RuleProofs.eo_has_smt_translation] using hCmdTrans.1
+                      RuleProofs.eo_has_smt_translation] using hCmdTrans.args.1
                   have hCNe : C ≠ Term.Stuck :=
                     RuleProofs.term_ne_stuck_of_has_smt_translation C hCTrans
                   have hProgEq :

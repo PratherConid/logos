@@ -491,6 +491,7 @@ LEAN_OUTPUTS=(
   "SmtSyntax.lean"
   "SmtTyping.lean"
   "SmtTranslate.lean"
+  "CmdTranslation.lean"
   "SmtModelDefs.lean"
   "SmtValueOrder.lean"
   "SmtModel.lean"

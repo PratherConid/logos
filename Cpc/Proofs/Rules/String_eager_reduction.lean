@@ -40,7 +40,7 @@ by
           | nil =>
               have hATrans : RuleProofs.eo_has_smt_translation a := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
-                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.1
+                  RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
               have hPBool :
                   RuleProofs.eo_has_bool_type (__eo_prog_string_eager_reduction a) := by
                 exact string_eager_reduction_has_bool_type a hATrans hResultTy

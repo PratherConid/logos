@@ -450,21 +450,21 @@ by
                               have hXTrans :
                                   RuleProofs.eo_has_smt_translation x := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.1
+                                  cArgListTranslationOk] using hCmdTrans.args.1
                               have hYTrans :
                                   RuleProofs.eo_has_smt_translation y := by
                                 simpa [cmdTranslationOk,
-                                  cArgListTranslationOk] using hCmdTrans.2.1
+                                  cArgListTranslationOk] using hCmdTrans.args.2.1
                               have hZTrans :
                                   RuleProofs.eo_has_smt_translation z := by
                                 simpa [cmdTranslationOk,
                                   cArgListTranslationOk] using
-                                    hCmdTrans.2.2.1
+                                    hCmdTrans.args.2.2.1
                               have hWTrans :
                                   RuleProofs.eo_has_smt_translation w := by
                                 simpa [cmdTranslationOk,
                                   cArgListTranslationOk] using
-                                    hCmdTrans.2.2.2.1
+                                    hCmdTrans.args.2.2.2.1
                               change __eo_typeof
                                   (__eo_prog_str_contains_split_char
                                     x y z w (Proof.pf P)) = Term.Bool

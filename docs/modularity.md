@@ -23,7 +23,9 @@ Lake supplies the module artifact paths across both projects; a plain
 The executable imports `SmtSyntax`, `SmtTyping`, `SmtTranslate`, and
 `TranslationChecks`. These contain no `SmtValue` or model evaluation.
 `Proofs/Assumptions` re-exports `TranslationChecks` for existing proofs, so
-translatability predicates and per-rule masks still have one definition.
+translatability predicates still have one definition. The per-rule side
+conditions are generated into `CmdTranslation`, inferred from the rules' argument types or
+declared with `define-rule ... :args` in `install/defs/Cpc.eos`.
 
 `__smtx_inhabited_type` is a Boolean predicate over types: base types are
 inhabited, a map type when its range is, and a datatype when one of its
@@ -229,14 +231,14 @@ and share the SMT-LIB half properly, since `SmtModel.lean` is a formalization of
 
 The rest, roughly in order of value:
 
-- **Make `cmdTranslationOk` per-rule and generated.** `Cpc/Proofs/Assumptions.lean`
-  is a hand-maintained table naming individual CPC rules — the only hand-written
-  non-rule file that mentions a rule, and it appears in the hypothesis of
-  `correct___eo_is_refutation`. Emitting a per-rule stub the proof author
-  strengthens, and generating the dispatch, would leave no hand-written file in
-  the checker layer naming a rule. The masks cannot be inferred from the
-  signature: the kind is discovered while proving the rule, so it has to be
-  declared in the rule file.
+- **`cmdTranslationOk` is generated.** What each rule asks of its arguments is
+  inferred by `ethos-eoc` from the rule's argument types (`list`, `type`,
+  `term`), or declared with `define-rule <rule> :args (<kind> ...)` in
+  `install/defs/Cpc.eos` where no type says it, and `ethos-eoc` compiles it into
+  `__eo_translatable_rule_args` of `Cpc/CmdTranslation.lean`;
+  `Cpc/TranslationChecks.lean` only reads those checks as propositions. The
+  kinds cannot be inferred from the signature: the kind is discovered while
+  proving the rule, so a rule proof that needs a stronger one adds it there.
 - **Seed the checker layer rather than maintaining it per package.**
   `Checker.lean`, `CheckerState.lean`, `RuleSupport/Contract.lean` and a generic
   `Assumptions.lean` want the install-once, preserve-if-present treatment that

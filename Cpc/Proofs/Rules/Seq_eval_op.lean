@@ -9279,7 +9279,7 @@ by
                                   RuleProofs.eo_has_smt_translation
                                     (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) := by
                                 simpa [RuleProofs.eo_has_smt_translation,
-                                  eoHasSmtTranslation] using hCmdTrans.1
+                                  eoHasSmtTranslation] using hCmdTrans.args.1
                               have hBodyTy :
                                   __eo_typeof
                                     (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) =

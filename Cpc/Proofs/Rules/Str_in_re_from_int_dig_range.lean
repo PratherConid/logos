@@ -37,7 +37,7 @@ by
           cases premises with
           | nil =>
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
-                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.1
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans.args.1
               change __eo_typeof
                   (__eo_prog_str_in_re_from_int_dig_range a1) = Term.Bool
                 at hResultTy

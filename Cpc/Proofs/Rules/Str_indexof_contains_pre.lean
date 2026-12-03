@@ -528,21 +528,21 @@ by
                                   have hT₁Trans :
                                       RuleProofs.eo_has_smt_translation t₁ := by
                                     simpa [cmdTranslationOk,
-                                      cArgListTranslationOk] using hCmdTrans.1
+                                      cArgListTranslationOk] using hCmdTrans.args.1
                                   have hT₂Trans :
                                       RuleProofs.eo_has_smt_translation t₂ := by
                                     simpa [cmdTranslationOk,
-                                      cArgListTranslationOk] using hCmdTrans.2.1
+                                      cArgListTranslationOk] using hCmdTrans.args.2.1
                                   have hNeedleTrans :
                                       RuleProofs.eo_has_smt_translation needle := by
                                     simpa [cmdTranslationOk,
                                       cArgListTranslationOk] using
-                                        hCmdTrans.2.2.1
+                                        hCmdTrans.args.2.2.1
                                   have hNTrans :
                                       RuleProofs.eo_has_smt_translation n := by
                                     simpa [cmdTranslationOk,
                                       cArgListTranslationOk] using
-                                        hCmdTrans.2.2.2.1
+                                        hCmdTrans.args.2.2.2.1
                                   change __eo_typeof
                                       (__eo_prog_str_indexof_contains_pre
                                         t₁ t₂ needle n (Proof.pf P₁)
