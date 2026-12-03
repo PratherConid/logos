@@ -217,32 +217,61 @@ scripts/build-all-cpc-rules.sh
 scripts/build.sh Cpc.ApiCorrect
 ```
 
-**Be warned that this takes over two hours.** The script builds one rule
+or, in one go, with the rest of the verification library:
+
+```bash
+scripts/build-all-cpc-rules.sh --with-checker
+```
+
+**Be warned that this takes hours.** The script builds one rule
 target at a time by default to keep peak memory bounded. On machines with more
-RAM, `--batch-size 2` (or a larger value) trades memory for speed;
-`--all-at-once` builds every rule in one Lake invocation and may exhaust
-memory. The script is resumable: Lake caches completed targets, so an
-interrupted run picks up where it left off. To work on a single rule, build
+RAM, `--batch-size 2` (or a larger value) trades memory for speed, and
+`--jobs N` lets Lake run N Lean processes at once (the modules that need the
+most memory are then built first, one at a time); CI uses `--batch-size 50
+--jobs 3` on 16 GB. `--all-at-once` builds every rule in one Lake invocation
+and may exhaust memory. The script is resumable: Lake caches completed
+targets, so an interrupted run picks up where it left off, and `--budget
+MINUTES` stops it on purpose. A failed rule does not stop the build; its errors
+are printed and the script exits 1 at the end. `--check` says whether
+everything is built, without building anything. To work on a single rule, build
 just that one with `scripts/build.sh Cpc.Proofs.Rules.<Rule>`. The build script
 routes proof targets to the verification project; the direct equivalent is
 `lake -d verification build Cpc.Proofs.Rules.<Rule>`.
 
-The full proof is *not* checked in CI. Instead:
+To typecheck `Cpc.Proofs.Checker` and `Cpc.ApiCorrect` without building the
+rules, with the per-rule proofs stubbed out, run
+`scripts/check-checker-soundness.sh` (about a second, once `Cpc.Proofs.CheckerCore`
+is built).
 
-- CI compiles a small representative set of proof targets (the `cpc-proofs`
-  group of `scripts/run-ci.sh`), and typechecks `Cpc.Proofs.Checker` and
-  `Cpc.ApiCorrect` with the per-rule proofs stubbed out
-  (`scripts/check-checker-soundness.sh`).
+CI checks the full proof on every pull request that is not a draft, and on
+main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
+`scripts/run-ci.sh cpc-proofs`):
+
+- Every rule, `Cpc.Proofs.Checker`, `Cpc.ApiCorrect` and the rest of the
+  `CpcVerification` library are built. From scratch this is about five hours on
+  a CI runner, close to GitHub's limit of six hours a job, so the build is split
+  into up to three jobs of at most 150 minutes of building each: a job that runs
+  out of time saves what it built to the cache, and the next one continues.
+- A pull request's first run starts from main's cached build, and Lake rebuilds
+  only what changed. One that changes proofs only takes minutes. One that adds
+  a rule or changes a definition many proofs share rebuilds most of the proof,
+  and takes hours: every proof imports the generated `Cpc/Logos.lean`, which
+  lists the rules. Its later pushes start from its own last build, and rebuild
+  only what changed since.
+- Drafts get the quick checks only; the full proof is built when the pull
+  request is marked ready for review, and on every push after that.
+- The repository's cache is limited to 10 GB. Only main saves the dependencies;
+  main and each open pull request keep one build each, and a pull request's is
+  removed when it is closed (`.github/workflows/cpc-proofs-cleanup.yml`).
+- A failed proof's Lean errors are printed in the job's log (after the
+  collapsed output of the Lake invocation that failed) and shown as annotations
+  on the run's summary page.
 - The `checker-boundary` group builds both executables in a temporary tree
   containing only their source imports, with all semantic and verification
   sources absent. This also excludes caches from earlier proof builds.
 - `scripts/check-proof-hygiene.sh` (the `proof-hygiene` CI group) rejects
   `sorry`, `admit` and `axiom` textually without building anything, so an
   unproven rule cannot land silently.
-
-A full build is still the only way to catch a rule whose proof broke, e.g.
-because its statement changed after regenerating the calculus, so it should be
-run (for instance overnight) before a release or after a regeneration.
 
 ## Development
 
@@ -258,15 +287,20 @@ bash scripts/cache-mathlib.sh
 
 The script fetches the Mathlib modules imported by the model and real-number
 bridge. Keep its module list in sync when adding Mathlib imports. CI runs it on
-a dependency-cache miss for `cpc-proofs` and `cpcmini`, then saves the shared
-dependencies before running proof checks. The `cpc-proofs` job allows 45 minutes;
-the other check groups allow 30 minutes.
+a dependency-cache miss for `cpc-proofs` and `cpcmini`; on main, it then saves
+the shared dependencies before running proof checks. The check groups allow 30
+minutes each.
 
 To run the same checks as CI locally, use:
 
 ```bash
 bash scripts/run-ci.sh
 ```
+
+This includes the full proof build (the `cpc-proofs` group), which takes hours
+from scratch and three Lean processes at a time, so 16 GB of memory; set
+`CPC_PROOFS_JOBS=1` for one at a time, or run the groups you need, e.g.
+`bash scripts/run-ci.sh regressions`.
 
 One of them, the `regeneration` group, recompiles the calculus and is skipped
 until `install/get-eo-compiler.sh` has been run once. See

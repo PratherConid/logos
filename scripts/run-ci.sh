@@ -139,29 +139,32 @@ run_regressions() {
   run_examples logos test/regress/sexp '*.cpc' correct
 }
 
+# The whole proof of CPC: every rule, then Cpc.Proofs.Checker, Cpc.ApiCorrect and
+# the rest of the verification library. Cold, this is about five hours on a CI
+# runner (four cores, 16 GB), and needs that memory: the rules are built three
+# Lean processes at a time (CPC_PROOFS_JOBS, default 3), except for the
+# heaviest modules, which are built alone. Lake keeps what it built, so a second
+# run rebuilds only what changed.
+#
+# CI splits the build into jobs of CPC_PROOFS_BUDGET minutes each: then this
+# exits 3 when time is up before the build is complete, and the next job
+# continues (.github/workflows/cpc-proofs.yml).
+#
+# scripts/check-checker-soundness.sh, which typechecks Checker.lean and
+# ApiCorrect.lean with the rules stubbed, is not needed here: both are built in
+# full.
 run_cpc_proofs() {
-  local targets=(
-    Cpc.Spec
-    Cpc.ApiChecks
-    Cpc.Proofs.Rules.Refl
-    Cpc.Proofs.Rules.Contra
-    Cpc.Proofs.Rules.Trans
-    Cpc.Proofs.TypePreservation.Nonvacuity
+  local args=(
+    --with-checker
+    --batch-size "${CPC_PROOFS_BATCH:-50}"
+    --jobs "${CPC_PROOFS_JOBS:-3}"
   )
+  if [ -n "${CPC_PROOFS_BUDGET:-}" ]; then
+    args+=(--budget "${CPC_PROOFS_BUDGET}")
+  fi
 
-  echo "Compiling representative Cpc proof targets..."
-  lake -d verification build "${targets[@]}"
-
-  # Cpc.Proofs.Checker and Cpc.ApiCorrect are excluded below because they need
-  # all 591 rule files. This typechecks both with the rule bridge stubbed, so
-  # the soundness theorem is not left entirely unchecked by CI.
-  echo
-  bash scripts/check-checker-soundness.sh Cpc
-
-  # Expensive and not currently used in CI checks:
-  # Cpc.Proofs.Rules.Chain_resolution
-  # Cpc.Proofs.Checker
-  # Cpc.ApiCorrect  (correctness of the executable; imports Cpc.Proofs.Checker)
+  echo "Building the whole CPC proof: every rule, then the checker's soundness theorem..."
+  bash scripts/build-all-cpc-rules.sh "${args[@]}"
 }
 
 run_cpcmini() {

@@ -1,0 +1,219 @@
+# One job of CI's build of the whole proof of CPC (`scripts/run-ci.sh
+# cpc-proofs`: every rule, then Cpc.Proofs.Checker, Cpc.ApiCorrect and the
+# rest of the verification library). ci.yml calls it up to three times in a
+# row. Each job restores what the previous one saved, builds for at most
+# `budget` minutes, saves what it built, and says whether everything is built
+# (`done`); the next job runs only if not.
+#
+# Why several jobs: cold, the build is about five hours on a standard runner
+# (4 h 59 min on 2026-12-02, at f27ef6c1), close to GitHub's 6 hours a job,
+# and a pull request that adds a rule or changes a definition the proofs
+# share rebuilds nearly all of it: every proof imports the generated
+# Cpc/Logos.lean, which lists the rules. Lake keeps what it finished when a
+# job runs out of time, and the next job continues from there. A pull request
+# that changes proofs only rebuilds those and the checker, in minutes.
+#
+# The cache, 10 GB for the repository, least recently used entries evicted
+# beyond that. The build is about 2 GB compressed; it is kept once a ref,
+# for main and each open pull request:
+#
+# - Only main saves the dependencies (Mathlib). Every ref saves what its job
+#   built (finished or not: out of time, failed or cancelled), and each save
+#   removes the entries of its ref that it supersedes, so a ref keeps one.
+# - A pull request's first run restores main's build, and Lake rebuilds what
+#   the pull request changed: it decides by the hashes of the sources and of
+#   what they import, not by file times. Its later runs (the next job, a
+#   rerun, the next push) restore its own, and rebuild only what changed
+#   since: a pull request that adds a rule pays the hours once, not on every
+#   push.
+# - cpc-proofs-cleanup.yml removes a pull request's entries when it is closed
+#   (merged or not), leaving the repository's 10 GB to main's and the open
+#   pull requests'.
+
+name: cpc-proofs
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        description: "Which job of the chain this is: 1, 2 or 3"
+        required: true
+        type: number
+      budget:
+        description: "Minutes of building, at most"
+        required: true
+        type: number
+      last:
+        description: "The last job: fail if the proof is not built by its end"
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      done:
+        description: "'true' when the whole proof is built"
+        value: ${{ jobs.build.outputs.done }}
+
+# With pipefail: GitHub's default shell for a step that names none is
+# `bash -e` alone.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: job ${{ inputs.stage }}
+    runs-on: ubuntu-latest
+    # The build stops itself after its budget (150 minutes from ci.yml); this
+    # is a safety net, within GitHub's 6 hours.
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      # To remove the cache entries a save supersedes.
+      actions: write
+    outputs:
+      done: ${{ steps.done.outputs.done }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # The dependencies and the build need about 10 GB, and a standard
+      # runner may have little more than that free.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Lean
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+
+      # The dependencies' key is the one ci.yml's `checks` use, so that the
+      # entry is shared.
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "deps=verification-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json', 'scripts/cache-mathlib.sh') }}" >> "${GITHUB_OUTPUT}"
+          echo "build=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-" >> "${GITHUB_OUTPUT}"
+          echo "save=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.stage }}" >> "${GITHUB_OUTPUT}"
+
+      - name: Restore verification dependencies
+        id: deps
+        uses: actions/cache/restore@v5
+        with:
+          path: verification/.lake/packages
+          key: ${{ steps.keys.outputs.deps }}
+
+      # On a miss, a pull request that changes the dependencies fetches them
+      # again in each job: minutes, against keeping a second copy in the cache.
+      - name: Fetch Mathlib build cache
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: bash scripts/cache-mathlib.sh
+
+      - name: Save verification dependencies
+        id: save-deps
+        if: steps.deps.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
+        with:
+          path: verification/.lake/packages
+          key: ${{ steps.keys.outputs.deps }}
+
+      - name: Remove superseded verification dependencies
+        if: steps.save-deps.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-cache-prune.sh "verification-deps-${{ runner.os }}-${{ runner.arch }}-" "${{ steps.keys.outputs.deps }}"
+
+      # The most recent build: this ref's (an earlier job of this run, or a run
+      # that did not finish), else main's; for this build configuration, else
+      # any, of which Lake rebuilds what differs.
+      - name: Restore the proof build
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .lake/build
+            verification/.lake/build
+          key: ${{ steps.keys.outputs.save }}
+          restore-keys: |
+            ${{ steps.keys.outputs.build }}
+            cpc-proofs-${{ runner.os }}-
+
+      - name: Is the proof built already?
+        id: warm
+        run: |
+          if bash scripts/build-all-cpc-rules.sh --with-checker --check; then
+            echo "built=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "built=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # The heavy modules one Lean process at a time, then the rules in
+      # batches of 50, three Lean processes at a time, then the rest of the
+      # library (see scripts/build-all-cpc-rules.sh). Out of time (exit 3) is
+      # not a failure, except in the last job: the next job continues.
+      - name: Build the proof
+        id: build
+        if: steps.warm.outputs.built != 'true'
+        env:
+          CPC_PROOFS_BUDGET: ${{ inputs.budget }}
+        run: |
+          rc=0
+          bash scripts/run-ci.sh cpc-proofs || rc=$?
+          echo "rc=${rc}" >> "${GITHUB_OUTPUT}"
+          if [ "${rc}" -eq 3 ]; then
+            echo "::notice::Out of time after ${{ inputs.budget }} minutes; the next job continues."
+          elif [ "${rc}" -ne 0 ]; then
+            exit "${rc}"
+          fi
+
+      - name: The build's progress
+        if: always() && steps.warm.outputs.built == 'false'
+        run: cat .lake/build-all-cpc-rules.log || true
+
+      - name: Disk usage
+        if: always()
+        run: df -h /
+
+      # Whatever was built, finished or not (out of time, failed or
+      # cancelled), on any ref: the next job, a rerun or the next push of a
+      # pull request resumes from it. Not on the outcome or `rc` of the build
+      # step: a cancelled step sets no `rc`, and GitHub's expressions compare
+      # that null with '0' as numbers, equal.
+      - name: Save the proof build
+        id: save
+        if: always() && steps.warm.outputs.built == 'false'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .lake/build
+            verification/.lake/build
+          key: ${{ steps.keys.outputs.save }}
+
+      - name: Remove superseded proof builds
+        if: always() && steps.save.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-cache-prune.sh "cpc-proofs-${{ runner.os }}-" "${{ steps.keys.outputs.save }}"
+
+      - name: Done?
+        id: done
+        if: always()
+        env:
+          BUILT: ${{ steps.warm.outputs.built }}
+          RC: ${{ steps.build.outputs.rc }}
+          LAST: ${{ inputs.last }}
+        run: |
+          if [ "${BUILT}" = true ] || [ "${RC}" = 0 ]; then
+            echo "done=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "done=false" >> "${GITHUB_OUTPUT}"
+          if [ "${LAST}" = true ] && [ "${RC}" = 3 ]; then
+            echo "::error::The proof is not built after the last job. Re-run the failed jobs: the build resumes from what this job saved."
+            exit 1
+          fi
