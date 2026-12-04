@@ -146,9 +146,10 @@ run_regressions() {
 # heaviest modules, which are built alone. Lake keeps what it built, so a second
 # run rebuilds only what changed.
 #
-# CI splits the build into jobs of CPC_PROOFS_BUDGET minutes each: then this
-# exits 3 when time is up before the build is complete, and the next job
-# continues (.github/workflows/cpc-proofs.yml).
+# With CPC_PROOFS_BUDGET (minutes), this exits 3 when time is up before the
+# build is complete, and a rerun continues. CI builds it this way when little
+# is left to build; from scratch, it builds the rules in several jobs side by
+# side instead (.github/workflows/cpc-proofs.yml).
 #
 # scripts/check-checker-soundness.sh, which typechecks Checker.lean and
 # ApiCorrect.lean with the rules stubbed, is not needed here: both are built in

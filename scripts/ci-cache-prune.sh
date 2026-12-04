@@ -12,11 +12,12 @@
 # which is how the cache once filled up with the builds of every commit of every
 # pull request. Pruning after each save keeps one entry per ref and prefix.
 #
-# Only the entries of this ref (GITHUB_REF) are touched: a pull request's run
+# Only the entries of this ref (CACHE_REF if set, else GITHUB_REF) are
+# touched: a pull request's run
 # never removes main's entries, nor another pull request's. Needs gh, and
 # GH_TOKEN with `actions: write`, GITHUB_REPOSITORY and GITHUB_REF, as a
-# workflow has them (cpc-proofs-cleanup.yml sets GITHUB_REF to the closed pull
-# request's ref).
+# workflow has them. ci.yml's cpc_proofs_cleanup sets CACHE_REF to a merged
+# pull request's ref, from main's run of the merge commit.
 #
 # A failure to list or remove an entry is reported and is not an error. The
 # cache is only fuller for it, and GitHub evicts what is left. That is the
@@ -34,20 +35,21 @@ case "${keep}" in
   ''|"${prefix}"*) ;;
   *) echo "error: ${keep} does not start with ${prefix}" >&2; exit 2 ;;
 esac
-: "${GITHUB_REPOSITORY:?}" "${GITHUB_REF:?}"
+: "${GITHUB_REPOSITORY:?}"
+ref="${CACHE_REF:-${GITHUB_REF:?}}"
 
 # The API matches `key` as a prefix.
 if ! entries="$(gh api --paginate -X GET "repos/${GITHUB_REPOSITORY}/actions/caches" \
-    -f key="${prefix}" -f ref="${GITHUB_REF}" -F per_page=100 \
+    -f key="${prefix}" -f ref="${ref}" -F per_page=100 \
     --jq '.actions_caches[] | "\(.id) \(.size_in_bytes) \(.key)"')"; then
-  echo "::warning::Could not list the cache entries ${prefix}* of ${GITHUB_REF}."
+  echo "::warning::Could not list the cache entries ${prefix}* of ${ref}."
   exit 0
 fi
 
 # An entry to keep that is not listed may not have been saved at all, in which
 # case the entries it would supersede are still the most recent there are.
 if [ -n "${keep}" ] && ! awk -v k="${keep}" '$3 == k { found = 1 } END { exit !found }' <<< "${entries}"; then
-  echo "${keep} is not listed for ${GITHUB_REF}; nothing removed."
+  echo "${keep} is not listed for ${ref}; nothing removed."
   exit 0
 fi
 
@@ -63,4 +65,4 @@ while read -r id size key; do
     echo "::warning::Could not remove the cache entry ${key}."
   fi
 done <<< "${entries}"
-echo "Removed ${removed} cache entries ${prefix}* of ${GITHUB_REF}${keep:+, keeping ${keep}}."
+echo "Removed ${removed} cache entries ${prefix}* of ${ref}${keep:+, keeping ${keep}}."
