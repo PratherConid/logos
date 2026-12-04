@@ -46,9 +46,8 @@ verdicts, and are verified against Logos's definitions:
 - [Kairos](https://github.com/ajreynol/kairos), a fast CPC checker in Lean,
   generated from CPC and proven in Lean to accept only proofs that Logos
   accepts, so Logos's soundness theorem carries over to it.
-- [Pathos](https://github.com/daniel-larraz/pathos), a reimplementation of
-  Ethos in Rust, whose `pathos` executable checks CPC with a checker compiled
-  from it and is being verified against Logos's definitions.
+- [Pathos](https://github.com/daniel-larraz/pathos), a fast CPC checker in
+  Rust, compiled from CPC and verified against Logos's definitions.
 
 ## Installing Logos
 
@@ -115,9 +114,6 @@ For example, a CPC proof may contain:
 
 The structure of the parser, the commands and term syntax it supports, and how it lexes
 literals are described in [docs/parser.md](docs/parser.md).
-
-Logos is a reference checker rather than a fast one; for performance, see
-[Logos is a reference checker](#logos-is-a-reference-checker).
 
 ## Correctness
 
