@@ -485,6 +485,8 @@ import Cpc.Proofs.Rules.Str_replace_no_contains
 import Cpc.Proofs.Rules.Str_replace_find_base
 import Cpc.Proofs.Rules.Str_replace_find_first_concat
 import Cpc.Proofs.Rules.Str_replace_empty
+import Cpc.Proofs.Rules.Str_replace_substr_idx
+import Cpc.Proofs.Rules.Str_replace_substr_idx_single
 import Cpc.Proofs.Rules.Str_replace_one_pre
 import Cpc.Proofs.Rules.Str_replace_find_pre
 import Cpc.Proofs.Rules.Str_replace_all_no_contains
@@ -513,6 +515,8 @@ import Cpc.Proofs.Rules.Str_indexof_len_oob
 import Cpc.Proofs.Rules.Str_indexof_len_oob2
 import Cpc.Proofs.Rules.Str_indexof_find_emp
 import Cpc.Proofs.Rules.Str_indexof_eq_irr
+import Cpc.Proofs.Rules.Str_indexof_re_oob
+import Cpc.Proofs.Rules.Str_indexof_re_oob2
 import Cpc.Proofs.Rules.Str_indexof_re_none
 import Cpc.Proofs.Rules.Str_indexof_re_emp_re
 import Cpc.Proofs.Rules.Str_to_lower_concat
@@ -3042,6 +3046,16 @@ by
         intro N hN _hAgree
         exact cmd_step_str_replace_empty_properties N hN s args premises
           (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_replace_substr_idx =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_replace_substr_idx_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_replace_substr_idx_single =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_replace_substr_idx_single_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
   | str_replace_one_pre =>
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
         intro N hN _hAgree
@@ -3181,6 +3195,16 @@ by
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
         intro N hN _hAgree
         exact cmd_step_str_indexof_eq_irr_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_indexof_re_oob =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_indexof_re_oob_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_indexof_re_oob2 =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_indexof_re_oob2_properties N hN s args premises
           (by simpa using hCmdTrans) hPremisesBool hResultTy
   | str_indexof_re_none =>
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
