@@ -16,9 +16,8 @@
 # touched: a pull request's run
 # never removes main's entries, nor another pull request's. Needs gh, and
 # GH_TOKEN with `actions: write`, GITHUB_REPOSITORY and GITHUB_REF, as a
-# workflow has them. cpc-proofs-cleanup.yml sets CACHE_REF to the closed pull
-# request's ref (GitHub does not start a workflow that sets a variable named
-# GITHUB_*).
+# workflow has them. ci.yml's cpc_proofs_cleanup sets CACHE_REF to a merged
+# pull request's ref, from main's run of the merge commit.
 #
 # A failure to list or remove an entry is reported and is not an error. The
 # cache is only fuller for it, and GitHub evicts what is left. That is the

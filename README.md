@@ -266,7 +266,23 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
   request is marked ready for review, and on every push after that.
 - The repository's cache is limited to 10 GB. Only main saves the dependencies;
   main and each open pull request keep one build each, and a pull request's is
-  removed when it is closed (`.github/workflows/cpc-proofs-cleanup.yml`).
+  removed when it is merged (the `cpc_proofs_cleanup` job of main's run of the
+  merge commit); a pull request closed without merging keeps it until GitHub
+  evicts it, after 7 days unused.
+- On main, once the whole proof is built, the `publish` job makes the build
+  (`.lake/build` and `verification/.lake/build`, with CpcMini's proof
+  added) the pre-release
+  `build-<commit>` of this repository, for the projects that import the proof
+  (pathos, kairos), so that they download it instead of building it again
+  (`scripts/cpc-proofs-publish.sh`, whose header says how to use one). It is a
+  tar compressed with zstd, about 2 GB, in parts below GitHub's 2 GiB a file,
+  with `SHA256SUMS`; its notes name the commit, Lean and Mathlib. A pull
+  request never publishes, and `publish` is the only job that may write to
+  the repository. The ten most recent build releases are kept, and those of
+  the last 30 days; older ones are deleted with their tags, unless a line of
+  their notes starts with `pinned` (edit the release's notes on GitHub to pin
+  or unpin one). A run dispatched by hand with `publish_test` publishes too,
+  from any branch: that is for testing, in a fork.
 - A failed proof's Lean errors are printed in the job's log (after the
   collapsed output of the Lake invocation that failed) and shown as annotations
   on the run's summary page.

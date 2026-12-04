@@ -43,14 +43,28 @@
 #   what they import, not by file times. Its later runs (a rerun, the next
 #   push) restore its own, and rebuild only what changed since: a pull request
 #   that adds a rule pays the hours once, not on every push.
-# - cpc-proofs-cleanup.yml removes a pull request's entries when it is closed
-#   (merged or not), leaving the repository's 10 GB to main's and the open
-#   pull requests'.
+# - ci.yml's `cpc_proofs_cleanup` removes a pull request's entries once it is
+#   merged, on the run of the merge commit on main, leaving the repository's
+#   10 GB to main's and the open pull requests'. (A pull request closed
+#   without merging keeps them until GitHub evicts them, after 7 days unused.)
 #
 # When something fails: a batch whose proofs fail prints their errors (and
 # makes them annotations), the other batches go on, and `final` saves what
 # they all built, without building more, and fails. Re-running the failed jobs
 # resumes: a batch unpacks what it built before, and `final` runs again.
+#
+# On main, once the whole proof is built, `publish` makes it a pre-release of
+# this repository, build-<commit> (scripts/cpc-proofs-publish.sh), for the
+# projects that import the proof (pathos, kairos): they download it instead
+# of building it again. It is a job of its own, after the one that ended the
+# build (`final`, or `base`), because it is the only one that may write to
+# the repository: GitHub's permissions of a job are fixed, not decided as the
+# run goes, and a pull request's jobs get no more than read. It restores the
+# build that job saved (or found complete), checks it again, adds CpcMini's
+# proof (CpcMini.Proofs.Checker, minutes), packs it and publishes it, and
+# deletes the build releases no longer kept. About 2 GB a
+# commit; the most recent ten and those of the last 30 days are kept, and
+# any marked pinned.
 
 name: cpc-proofs
 
@@ -72,6 +86,11 @@ on:
         required: false
         type: number
         default: 100
+      publish:
+        description: "Publish the build as the pre-release build-<commit> once it is complete (main only, or a test)"
+        required: false
+        type: boolean
+        default: false
     outputs:
       done:
         description: "'true' when the whole proof is built"
@@ -99,6 +118,7 @@ jobs:
       actions: write
     outputs:
       done: ${{ steps.done.outputs.done }}
+      build_key: ${{ steps.done.outputs.build_key }}
       fan_out: ${{ steps.left.outputs.fan_out }}
       batches: ${{ steps.left.outputs.batches }}
     steps:
@@ -115,6 +135,7 @@ jobs:
       # not finish), else main's; for this build configuration, else any, of
       # which Lake rebuilds what differs.
       - name: Restore the proof build
+        id: restore
         uses: actions/cache/restore@v5
         with:
           path: |
@@ -229,15 +250,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci-cache-prune.sh "cpc-proofs-${{ runner.os }}-" "${{ steps.setup.outputs.save-key }}"
 
+      # With the key of the cache entry that holds the whole proof, for
+      # `publish`: the one restored, or the one saved.
       - name: Done?
         id: done
         if: always()
         env:
           BUILT: ${{ steps.warm.outputs.built }}
           REST: ${{ steps.rest.outcome }}
+          RESTORED: ${{ steps.restore.outputs.cache-matched-key }}
+          SAVED: ${{ steps.save.outcome }}
+          SAVE_KEY: ${{ steps.setup.outputs.save-key }}
         run: |
-          if [ "${BUILT}" = true ] || [ "${REST}" = success ]; then
+          if [ "${BUILT}" = true ]; then
             echo "done=true" >> "${GITHUB_OUTPUT}"
+            echo "build_key=${RESTORED}" >> "${GITHUB_OUTPUT}"
+          elif [ "${REST}" = success ]; then
+            echo "done=true" >> "${GITHUB_OUTPUT}"
+            [ "${SAVED}" != success ] || echo "build_key=${SAVE_KEY}" >> "${GITHUB_OUTPUT}"
           else
             echo "done=false" >> "${GITHUB_OUTPUT}"
           fi
@@ -340,6 +370,7 @@ jobs:
       actions: write
     outputs:
       done: ${{ steps.done.outputs.done }}
+      build_key: ${{ steps.done.outputs.build_key }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -418,9 +449,12 @@ jobs:
         env:
           BATCHES: ${{ needs.batch.result }}
           CHECK: ${{ steps.check.outcome }}
+          SAVED: ${{ steps.save.outcome }}
+          SAVE_KEY: ${{ steps.setup.outputs.save-key }}
         run: |
           if [ "${CHECK}" = success ]; then
             echo "done=true" >> "${GITHUB_OUTPUT}"
+            [ "${SAVED}" != success ] || echo "build_key=${SAVE_KEY}" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           echo "done=false" >> "${GITHUB_OUTPUT}"
@@ -428,3 +462,62 @@ jobs:
             echo "::error::A batch did not pass (${BATCHES}): its errors are in its log and the annotations. What was built is saved, and re-running the failed jobs resumes from it."
             exit 1
           fi
+
+  # The whole proof, built, as the pre-release build-<commit> of this
+  # repository: on main (ci.yml sets `publish` for a push to main, or for a
+  # test run dispatched by hand), once `base` or `final` has built it all and
+  # saved it, or found it complete. The only job of a run that may write to
+  # the repository.
+  publish:
+    name: publish
+    needs: [base, final]
+    if: >-
+      !cancelled() && inputs.publish
+      && (needs.base.outputs.done == 'true' || needs.final.outputs.done == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # To create the release and its tag, and to delete old ones.
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up
+        uses: ./.github/actions/cpc-proofs-setup
+        with:
+          stage: publish
+
+      # Exactly the entry of this run's build: what `final` or `base` saved,
+      # or what `base` restored and found complete.
+      - name: Restore the proof build
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .lake/build
+            verification/.lake/build
+          key: ${{ needs.final.outputs.build_key || needs.base.outputs.build_key }}
+          fail-on-cache-miss: true
+
+      - name: Is the whole proof built?
+        run: bash scripts/build-all-cpc-rules.sh --with-checker --check
+
+      # CpcMini's proof too, which the projects that import the proof use as
+      # well, and which the build above leaves out (the `cpcmini` group of
+      # ci.yml builds it, in a cache of its own): a few minutes, on top of
+      # Mathlib and what the CPC proof built.
+      - name: Build CpcMini's proof
+        run: lake -d verification build CpcMini.Proofs.Checker
+
+      - name: Pack it
+        run: bash scripts/cpc-proofs-publish.sh pack "${RUNNER_TEMP}/release"
+
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/cpc-proofs-publish.sh release "${RUNNER_TEMP}/release"
+
+      - name: Delete the build releases no longer kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/cpc-proofs-publish.sh prune
