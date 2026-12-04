@@ -23,6 +23,12 @@ CRULE_START_RE = re.compile(
     rf"(?m)^(?:{DECL_MODIFIER}\s+)*inductive\s+CRule\s*:\s*Type\s+where\b"
 )
 CRULE_CONSTRUCTOR_RE = re.compile(r"^\s*\|\s+([A-Za-z0-9_]+)\s*:\s*CRule\b")
+# When the signature groups its rules (`:group` in install/defs/Cpc.eos), CRule
+# has one constructor of each group, and each rule r is the abbreviation
+# CRule.r the compiler writes for it.
+CRULE_ALIAS_RE = re.compile(
+    r"(?m)^@\[match_pattern\]\s+abbrev\s+CRule\.([A-Za-z0-9_]+)\s*:\s*CRule\s*:="
+)
 IDENT_SEGMENT = r"(?:«[^»]+»|[A-Za-z_][A-Za-z0-9_'!?]*)"
 QUALIFIED_IDENT = rf"{IDENT_SEGMENT}(?:\.{IDENT_SEGMENT})*"
 DECL_START_RE = re.compile(
@@ -716,6 +722,9 @@ def load_crule_names(root: Path, module: str) -> set[str]:
         return set()
 
     text = strip_comments_and_strings(logos_path.read_text(encoding="utf-8"))
+    aliases = set(CRULE_ALIAS_RE.findall(text))
+    if aliases:
+        return aliases
     start_match = CRULE_START_RE.search(text)
     if start_match is None:
         return set()

@@ -9607,635 +9607,1350 @@ deriving Repr, Inhabited
 
 /-
 -/
-inductive CRule : Type where
-  | scope : CRule
-  | process_scope : CRule
-  | ite_eq : CRule
-  | split : CRule
-  | resolution : CRule
-  | chain_resolution : CRule
-  | chain_m_resolution : CRule
-  | factoring : CRule
-  | reordering : CRule
-  | eq_resolve : CRule
-  | modus_ponens : CRule
-  | not_not_elim : CRule
-  | contra : CRule
-  | and_elim : CRule
-  | and_intro : CRule
-  | not_or_elim : CRule
-  | implies_elim : CRule
-  | not_implies_elim1 : CRule
-  | not_implies_elim2 : CRule
-  | equiv_elim1 : CRule
-  | equiv_elim2 : CRule
-  | not_equiv_elim1 : CRule
-  | not_equiv_elim2 : CRule
-  | xor_elim1 : CRule
-  | xor_elim2 : CRule
-  | not_xor_elim1 : CRule
-  | not_xor_elim2 : CRule
-  | ite_elim1 : CRule
-  | ite_elim2 : CRule
-  | not_ite_elim1 : CRule
-  | not_ite_elim2 : CRule
-  | not_and : CRule
-  | cnf_and_pos : CRule
-  | cnf_and_neg : CRule
-  | cnf_or_pos : CRule
-  | cnf_or_neg : CRule
-  | cnf_implies_pos : CRule
-  | cnf_implies_neg1 : CRule
-  | cnf_implies_neg2 : CRule
-  | cnf_equiv_pos1 : CRule
-  | cnf_equiv_pos2 : CRule
-  | cnf_equiv_neg1 : CRule
-  | cnf_equiv_neg2 : CRule
-  | cnf_xor_pos1 : CRule
-  | cnf_xor_pos2 : CRule
-  | cnf_xor_neg1 : CRule
-  | cnf_xor_neg2 : CRule
-  | cnf_ite_pos1 : CRule
-  | cnf_ite_pos2 : CRule
-  | cnf_ite_pos3 : CRule
-  | cnf_ite_neg1 : CRule
-  | cnf_ite_neg2 : CRule
-  | cnf_ite_neg3 : CRule
-  | arrays_read_over_write : CRule
-  | arrays_read_over_write_contra : CRule
-  | arrays_read_over_write_1 : CRule
-  | arrays_ext : CRule
-  | refl : CRule
-  | symm : CRule
-  | trans : CRule
-  | cong : CRule
-  | nary_cong : CRule
-  | pairwise_cong : CRule
-  | true_intro : CRule
-  | true_elim : CRule
-  | false_intro : CRule
-  | false_elim : CRule
-  | ho_cong : CRule
-  | distinct_elim : CRule
-  | distinct_true : CRule
-  | distinct_false : CRule
-  | arith_sum_ub : CRule
-  | arith_mult_pos : CRule
-  | arith_mult_neg : CRule
-  | arith_trichotomy : CRule
-  | int_tight_ub : CRule
-  | int_tight_lb : CRule
-  | arith_mult_tangent : CRule
-  | arith_mult_sign : CRule
-  | arith_mult_abs_comparison : CRule
-  | arith_reduction : CRule
-  | arith_poly_norm : CRule
-  | arith_poly_norm_rel : CRule
-  | bv_repeat_elim : CRule
-  | bv_smulo_elim : CRule
-  | bv_umulo_elim : CRule
-  | bv_bitwise_slicing : CRule
-  | bv_bitblast_step : CRule
-  | bv_poly_norm : CRule
-  | bv_poly_norm_eq : CRule
-  | string_length_pos : CRule
-  | string_length_non_empty : CRule
-  | concat_eq : CRule
-  | concat_unify : CRule
-  | concat_csplit : CRule
-  | concat_split : CRule
-  | concat_lprop : CRule
-  | concat_cprop : CRule
-  | string_decompose : CRule
-  | exists_string_length : CRule
-  | string_code_inj : CRule
-  | string_seq_unit_inj : CRule
-  | re_inter : CRule
-  | re_concat : CRule
-  | re_unfold_pos : CRule
-  | re_unfold_neg_concat_fixed : CRule
-  | re_unfold_neg : CRule
-  | string_ext : CRule
-  | string_reduction : CRule
-  | string_eager_reduction : CRule
-  | arith_string_pred_entail : CRule
-  | arith_string_pred_safe_approx : CRule
-  | str_in_re_eval : CRule
-  | str_in_re_consume : CRule
-  | re_loop_elim : CRule
-  | re_eq_elim : CRule
-  | re_inter_inclusion : CRule
-  | re_union_inclusion : CRule
-  | str_in_re_concat_star_char : CRule
-  | str_in_re_sigma : CRule
-  | str_in_re_sigma_star : CRule
-  | str_ctn_multiset_subset : CRule
-  | str_overlap_split_ctn : CRule
-  | str_overlap_endpoints_ctn : CRule
-  | str_overlap_endpoints_indexof : CRule
-  | str_overlap_endpoints_replace : CRule
-  | str_indexof_re_eval : CRule
-  | str_replace_re_eval : CRule
-  | str_replace_re_all_eval : CRule
-  | seq_eval_op : CRule
-  | sets_singleton_inj : CRule
-  | sets_ext : CRule
-  | sets_choose_member : CRule
-  | sets_eval_op : CRule
-  | ubv_to_int_range : CRule
-  | ubv_to_int_elim : CRule
-  | int_to_bv_elim : CRule
-  | instantiate : CRule
-  | skolemize : CRule
-  | skolem_intro : CRule
-  | alpha_equiv : CRule
-  | quant_var_reordering : CRule
-  | exists_elim : CRule
-  | quant_unused_vars : CRule
-  | quant_merge_prenex : CRule
-  | quant_miniscope_and : CRule
-  | quant_miniscope_or : CRule
-  | quant_miniscope_ite : CRule
-  | quant_var_elim_eq : CRule
-  | quant_dt_split : CRule
-  | dt_split : CRule
-  | dt_inst : CRule
-  | dt_collapse_selector : CRule
-  | dt_collapse_tester : CRule
-  | dt_collapse_tester_singleton : CRule
-  | dt_cons_eq : CRule
-  | dt_cons_eq_clash : CRule
-  | dt_cycle : CRule
-  | dt_collapse_updater : CRule
-  | dt_updater_elim : CRule
-  | arith_div_total_zero_real : CRule
-  | arith_div_total_zero_int : CRule
-  | arith_int_div_total : CRule
-  | arith_int_div_total_one : CRule
-  | arith_int_div_total_zero : CRule
-  | arith_int_div_total_neg : CRule
-  | arith_int_mod_total : CRule
-  | arith_int_mod_total_one : CRule
-  | arith_int_mod_total_zero : CRule
-  | arith_int_mod_total_neg : CRule
-  | arith_int_div_total_over_mod : CRule
-  | arith_elim_gt : CRule
-  | arith_elim_lt : CRule
-  | arith_elim_int_gt : CRule
-  | arith_elim_int_lt : CRule
-  | arith_elim_leq : CRule
-  | arith_leq_norm : CRule
-  | arith_geq_tighten : CRule
-  | arith_geq_norm1_int : CRule
-  | arith_geq_norm1_real : CRule
-  | arith_eq_elim_real : CRule
-  | arith_eq_elim_int : CRule
-  | arith_to_int_elim_to_real : CRule
-  | arith_is_int_elim_to_real : CRule
-  | arith_div_int_to_real : CRule
-  | arith_div_total_int_to_real : CRule
-  | arith_mod_over_mod_1 : CRule
-  | arith_mod_over_mod : CRule
-  | arith_mod_over_mod_mult : CRule
-  | arith_int_eq_conflict : CRule
-  | arith_int_geq_tighten : CRule
-  | arith_divisible_elim : CRule
-  | arith_abs_eq : CRule
-  | arith_abs_int_gt : CRule
-  | arith_abs_real_gt : CRule
-  | arith_geq_ite_lift : CRule
-  | arith_leq_ite_lift : CRule
-  | arith_min_lt1 : CRule
-  | arith_min_lt2 : CRule
-  | arith_max_geq1 : CRule
-  | arith_max_geq2 : CRule
-  | array_read_over_write : CRule
-  | array_read_over_write2 : CRule
-  | array_store_overwrite : CRule
-  | array_store_self : CRule
-  | array_read_over_write_split : CRule
-  | array_store_swap : CRule
-  | bool_double_not_elim : CRule
-  | bool_not_true : CRule
-  | bool_not_false : CRule
-  | bool_eq_true : CRule
-  | bool_eq_false : CRule
-  | bool_eq_nrefl : CRule
-  | bool_impl_false1 : CRule
-  | bool_impl_false2 : CRule
-  | bool_impl_true1 : CRule
-  | bool_impl_true2 : CRule
-  | bool_impl_elim : CRule
-  | bool_dual_impl_eq : CRule
-  | bool_and_conf : CRule
-  | bool_and_conf2 : CRule
-  | bool_or_taut : CRule
-  | bool_or_taut2 : CRule
-  | bool_or_de_morgan : CRule
-  | bool_implies_de_morgan : CRule
-  | bool_and_de_morgan : CRule
-  | bool_or_and_distrib : CRule
-  | bool_implies_or_distrib : CRule
-  | bool_xor_refl : CRule
-  | bool_xor_nrefl : CRule
-  | bool_xor_false : CRule
-  | bool_xor_true : CRule
-  | bool_xor_comm : CRule
-  | bool_xor_elim : CRule
-  | bool_not_xor_elim : CRule
-  | bool_not_eq_elim1 : CRule
-  | bool_not_eq_elim2 : CRule
-  | ite_neg_branch : CRule
-  | ite_then_true : CRule
-  | ite_else_false : CRule
-  | ite_then_false : CRule
-  | ite_else_true : CRule
-  | ite_then_lookahead_self : CRule
-  | ite_else_lookahead_self : CRule
-  | ite_then_lookahead_not_self : CRule
-  | ite_else_lookahead_not_self : CRule
-  | ite_expand : CRule
-  | bool_not_ite_elim : CRule
-  | ite_true_cond : CRule
-  | ite_false_cond : CRule
-  | ite_not_cond : CRule
-  | ite_eq_branch : CRule
-  | ite_then_lookahead : CRule
-  | ite_else_lookahead : CRule
-  | ite_then_neg_lookahead : CRule
-  | ite_else_neg_lookahead : CRule
-  | bv_concat_extract_merge : CRule
-  | bv_extract_extract : CRule
-  | bv_extract_whole : CRule
-  | bv_extract_concat_1 : CRule
-  | bv_extract_concat_2 : CRule
-  | bv_extract_concat_3 : CRule
-  | bv_extract_concat_4 : CRule
-  | bv_eq_extract_elim1 : CRule
-  | bv_eq_extract_elim2 : CRule
-  | bv_eq_extract_elim3 : CRule
-  | bv_extract_not : CRule
-  | bv_extract_sign_extend_1 : CRule
-  | bv_extract_sign_extend_2 : CRule
-  | bv_extract_sign_extend_3 : CRule
-  | bv_not_xor : CRule
-  | bv_and_simplify_1 : CRule
-  | bv_and_simplify_2 : CRule
-  | bv_or_simplify_1 : CRule
-  | bv_or_simplify_2 : CRule
-  | bv_xor_simplify_1 : CRule
-  | bv_xor_simplify_2 : CRule
-  | bv_xor_simplify_3 : CRule
-  | bv_ult_add_one : CRule
-  | bv_mult_slt_mult_1 : CRule
-  | bv_mult_slt_mult_2 : CRule
-  | bv_commutative_xor : CRule
-  | bv_commutative_comp : CRule
-  | bv_zero_extend_eliminate_0 : CRule
-  | bv_sign_extend_eliminate_0 : CRule
-  | bv_not_neq : CRule
-  | bv_ult_ones : CRule
-  | bv_concat_merge_const : CRule
-  | bv_commutative_add : CRule
-  | bv_sub_eliminate : CRule
-  | bv_ite_width_one : CRule
-  | bv_ite_width_one_not : CRule
-  | bv_eq_xor_solve : CRule
-  | bv_eq_not_solve : CRule
-  | bv_ugt_eliminate : CRule
-  | bv_uge_eliminate : CRule
-  | bv_sgt_eliminate : CRule
-  | bv_sge_eliminate : CRule
-  | bv_sle_eliminate : CRule
-  | bv_redor_eliminate : CRule
-  | bv_redand_eliminate : CRule
-  | bv_ule_eliminate : CRule
-  | bv_comp_eliminate : CRule
-  | bv_rotate_left_eliminate_1 : CRule
-  | bv_rotate_left_eliminate_2 : CRule
-  | bv_rotate_right_eliminate_1 : CRule
-  | bv_rotate_right_eliminate_2 : CRule
-  | bv_nand_eliminate : CRule
-  | bv_nor_eliminate : CRule
-  | bv_xnor_eliminate : CRule
-  | bv_sdiv_eliminate : CRule
-  | bv_zero_extend_eliminate : CRule
-  | bv_uaddo_eliminate : CRule
-  | bv_saddo_eliminate : CRule
-  | bv_sdivo_eliminate : CRule
-  | bv_smod_eliminate : CRule
-  | bv_srem_eliminate : CRule
-  | bv_usubo_eliminate : CRule
-  | bv_ssubo_eliminate : CRule
-  | bv_nego_eliminate : CRule
-  | bv_ite_equal_children : CRule
-  | bv_ite_const_cond_1 : CRule
-  | bv_ite_const_cond_2 : CRule
-  | bv_ite_const_children_1 : CRule
-  | bv_ite_const_children_2 : CRule
-  | bv_ite_equal_cond_1 : CRule
-  | bv_ite_equal_cond_2 : CRule
-  | bv_ite_equal_cond_3 : CRule
-  | bv_ite_merge_then_if : CRule
-  | bv_ite_merge_else_if : CRule
-  | bv_ite_merge_then_else : CRule
-  | bv_ite_merge_else_else : CRule
-  | bv_shl_by_const_0 : CRule
-  | bv_shl_by_const_1 : CRule
-  | bv_shl_by_const_2 : CRule
-  | bv_lshr_by_const_0 : CRule
-  | bv_lshr_by_const_1 : CRule
-  | bv_lshr_by_const_2 : CRule
-  | bv_ashr_by_const_0 : CRule
-  | bv_ashr_by_const_1 : CRule
-  | bv_ashr_by_const_2 : CRule
-  | bv_and_concat_pullup : CRule
-  | bv_or_concat_pullup : CRule
-  | bv_xor_concat_pullup : CRule
-  | bv_and_concat_pullup2 : CRule
-  | bv_or_concat_pullup2 : CRule
-  | bv_xor_concat_pullup2 : CRule
-  | bv_and_concat_pullup3 : CRule
-  | bv_or_concat_pullup3 : CRule
-  | bv_xor_concat_pullup3 : CRule
-  | bv_xor_duplicate : CRule
-  | bv_xor_ones : CRule
-  | bv_xor_not : CRule
-  | bv_not_idemp : CRule
-  | bv_ult_zero_1 : CRule
-  | bv_ult_zero_2 : CRule
-  | bv_ult_self : CRule
-  | bv_lt_self : CRule
-  | bv_ule_self : CRule
-  | bv_ule_zero : CRule
-  | bv_zero_ule : CRule
-  | bv_sle_self : CRule
-  | bv_ule_max : CRule
-  | bv_not_ult : CRule
-  | bv_mult_pow2_1 : CRule
-  | bv_mult_pow2_2 : CRule
-  | bv_mult_pow2_2b : CRule
-  | bv_extract_mult_leading_bit : CRule
-  | bv_udiv_pow2_not_one : CRule
-  | bv_udiv_zero : CRule
-  | bv_udiv_one : CRule
-  | bv_urem_pow2_not_one : CRule
-  | bv_urem_one : CRule
-  | bv_urem_self : CRule
-  | bv_shl_zero : CRule
-  | bv_lshr_zero : CRule
-  | bv_ashr_zero : CRule
-  | bv_ugt_urem : CRule
-  | bv_ult_one : CRule
-  | bv_merge_sign_extend_1 : CRule
-  | bv_merge_sign_extend_2 : CRule
-  | bv_sign_extend_eq_const_1 : CRule
-  | bv_sign_extend_eq_const_2 : CRule
-  | bv_zero_extend_ult_const_1 : CRule
-  | bv_zero_extend_ult_const_2 : CRule
-  | bv_sign_extend_ult_const_1 : CRule
-  | bv_sign_extend_ult_const_2 : CRule
-  | bv_sign_extend_ult_const_3 : CRule
-  | bv_sign_extend_ult_const_4 : CRule
-  | sets_eq_singleton_emp : CRule
-  | sets_member_singleton : CRule
-  | sets_member_emp : CRule
-  | sets_subset_elim : CRule
-  | sets_insert_elim : CRule
-  | sets_union_comm : CRule
-  | sets_inter_comm : CRule
-  | sets_inter_emp1 : CRule
-  | sets_inter_emp2 : CRule
-  | sets_minus_emp1 : CRule
-  | sets_minus_emp2 : CRule
-  | sets_union_emp1 : CRule
-  | sets_union_emp2 : CRule
-  | sets_inter_member : CRule
-  | sets_minus_member : CRule
-  | sets_union_member : CRule
-  | sets_choose_singleton : CRule
-  | sets_minus_self : CRule
-  | sets_union_self : CRule
-  | sets_inter_self : CRule
-  | sets_is_empty_elim : CRule
-  | sets_is_singleton_elim : CRule
-  | str_eq_ctn_false : CRule
-  | str_eq_ctn_full_false1 : CRule
-  | str_eq_ctn_full_false2 : CRule
-  | str_eq_len_false : CRule
-  | str_substr_empty_str : CRule
-  | str_substr_empty_range : CRule
-  | str_substr_empty_start : CRule
-  | str_substr_empty_start_neg : CRule
-  | str_substr_substr_start_geq_len : CRule
-  | str_substr_eq_empty : CRule
-  | str_substr_z_eq_empty_leq : CRule
-  | str_substr_eq_empty_leq_len : CRule
-  | str_len_replace_inv : CRule
-  | str_len_replace_all_inv : CRule
-  | str_len_update_inv : CRule
-  | str_update_oob : CRule
-  | str_update_rev : CRule
-  | str_update_fit : CRule
-  | str_update_concat_fit0 : CRule
-  | str_update_concat_fit : CRule
-  | str_update_in_first_concat : CRule
-  | str_len_substr_in_range : CRule
-  | str_concat_clash : CRule
-  | str_concat_clash_rev : CRule
-  | str_concat_clash2 : CRule
-  | str_concat_clash2_rev : CRule
-  | str_concat_unify : CRule
-  | str_concat_unify_rev : CRule
-  | str_concat_unify_base : CRule
-  | str_concat_unify_base_rev : CRule
-  | str_prefixof_elim : CRule
-  | str_suffixof_elim : CRule
-  | str_prefixof_eq : CRule
-  | str_suffixof_eq : CRule
-  | str_prefixof_one : CRule
-  | str_suffixof_one : CRule
-  | str_substr_combine1 : CRule
-  | str_substr_combine2 : CRule
-  | str_substr_combine3 : CRule
-  | str_substr_combine4 : CRule
-  | str_substr_concat1 : CRule
-  | str_substr_concat2 : CRule
-  | str_substr_replace : CRule
-  | str_substr_full : CRule
-  | str_substr_full_eq : CRule
-  | str_contains_refl : CRule
-  | str_contains_concat_find : CRule
-  | str_contains_concat_find_contra : CRule
-  | str_contains_split_char : CRule
-  | str_contains_leq_len_eq : CRule
-  | str_contains_emp : CRule
-  | str_contains_cnst_split_leq_one : CRule
-  | str_contains_strip_from_int_pre : CRule
-  | str_contains_strip_from_int_post : CRule
-  | str_contains_char : CRule
-  | str_at_elim : CRule
-  | str_replace_self : CRule
-  | str_replace_id : CRule
-  | str_replace_prefix : CRule
-  | str_replace_prefix_concat : CRule
-  | str_replace_no_contains : CRule
-  | str_replace_find_base : CRule
-  | str_replace_find_first_concat : CRule
-  | str_replace_empty : CRule
-  | str_replace_one_pre : CRule
-  | str_replace_find_pre : CRule
-  | str_replace_all_no_contains : CRule
-  | str_replace_all_find_pre : CRule
-  | str_replace_all_find : CRule
-  | str_replace_all_empty : CRule
-  | str_replace_all_id : CRule
-  | str_replace_all_self : CRule
-  | str_replace_re_none : CRule
-  | str_replace_re_all_none : CRule
-  | str_len_concat_rec : CRule
-  | str_len_eq_zero_concat_rec : CRule
-  | str_len_eq_zero_base : CRule
-  | str_indexof_self : CRule
-  | str_indexof_no_contains : CRule
-  | str_indexof_oob : CRule
-  | str_indexof_oob2 : CRule
-  | str_indexof_len : CRule
-  | str_indexof_strip_char_pre : CRule
-  | str_indexof_strip_prefix_len : CRule
-  | str_indexof_strip_sym_len : CRule
-  | str_indexof_contains_pre : CRule
-  | str_indexof_contains_concat_pre : CRule
-  | str_indexof_prefix_concat : CRule
-  | str_indexof_len_oob : CRule
-  | str_indexof_len_oob2 : CRule
-  | str_indexof_find_emp : CRule
-  | str_indexof_eq_irr : CRule
-  | str_indexof_re_none : CRule
-  | str_indexof_re_emp_re : CRule
-  | str_to_lower_concat : CRule
-  | str_to_upper_concat : CRule
-  | str_to_lower_upper : CRule
-  | str_to_lower_idem : CRule
-  | str_to_upper_lower : CRule
-  | str_to_upper_idem : CRule
-  | str_to_lower_len : CRule
-  | str_to_upper_len : CRule
-  | str_to_lower_from_int : CRule
-  | str_to_upper_from_int : CRule
-  | str_to_int_concat_neg_one : CRule
-  | str_is_digit_elim : CRule
-  | str_leq_empty : CRule
-  | str_leq_empty_eq : CRule
-  | str_leq_id : CRule
-  | str_leq_concat_false : CRule
-  | str_leq_concat_true : CRule
-  | str_leq_concat_base_1 : CRule
-  | str_leq_concat_base_2 : CRule
-  | str_lt_elim : CRule
-  | str_from_int_no_ctn_nondigit : CRule
-  | str_substr_ctn_contra : CRule
-  | str_substr_ctn : CRule
-  | str_replace_dual_ctn : CRule
-  | str_replace_dual_ctn_false : CRule
-  | str_replace_self_ctn_simp : CRule
-  | str_replace_emp_ctn_src : CRule
-  | str_substr_char_start_eq_len : CRule
-  | str_contains_repl_char : CRule
-  | str_contains_repl_self_tgt_char : CRule
-  | str_contains_repl_self_tgt_leq_one : CRule
-  | str_contains_repl_self : CRule
-  | str_contains_repl_tgt : CRule
-  | str_repl_repl_len_id : CRule
-  | str_repl_repl_src_tgt_no_ctn : CRule
-  | str_repl_repl_tgt_self : CRule
-  | str_repl_repl_tgt_no_ctn : CRule
-  | str_repl_repl_src_self : CRule
-  | str_repl_repl_src_inv_no_ctn1 : CRule
-  | str_repl_repl_src_inv_no_ctn2 : CRule
-  | str_repl_repl_src_inv_no_ctn3 : CRule
-  | str_repl_repl_dual_self : CRule
-  | str_repl_repl_dual_ite1 : CRule
-  | str_repl_repl_dual_ite2 : CRule
-  | str_repl_repl_lookahead_id_simp : CRule
-  | re_all_elim : CRule
-  | re_opt_elim : CRule
-  | re_diff_elim : CRule
-  | re_plus_elim : CRule
-  | re_repeat_elim : CRule
-  | re_concat_star_swap : CRule
-  | re_concat_star_repeat : CRule
-  | re_concat_star_nullable1 : CRule
-  | re_concat_star_nullable2 : CRule
-  | re_concat_merge : CRule
-  | re_union_all : CRule
-  | re_union_const_elim : CRule
-  | re_inter_const_elim : CRule
-  | re_inter_all : CRule
-  | re_star_none : CRule
-  | re_star_emp : CRule
-  | re_star_star : CRule
-  | re_range_refl : CRule
-  | re_range_emp : CRule
-  | re_range_non_singleton_1 : CRule
-  | re_range_non_singleton_2 : CRule
-  | re_star_union_char : CRule
-  | re_star_union_drop_emp : CRule
-  | re_loop_neg : CRule
-  | re_loop_star : CRule
-  | re_inter_cstring : CRule
-  | re_inter_cstring_neg : CRule
-  | re_inter_const_const_conflict : CRule
-  | str_substr_len_include : CRule
-  | str_substr_len_include_pre : CRule
-  | str_substr_len_norm : CRule
-  | seq_len_rev : CRule
-  | seq_rev_rev : CRule
-  | seq_rev_concat : CRule
-  | str_eq_repl_self_emp : CRule
-  | str_eq_repl_no_change : CRule
-  | str_eq_repl_tgt_eq_len : CRule
-  | str_eq_repl_len_one_emp_prefix : CRule
-  | str_eq_repl_emp_tgt_nemp : CRule
-  | str_eq_repl_nemp_src_emp : CRule
-  | str_eq_repl_self_src : CRule
-  | seq_len_unit : CRule
-  | seq_nth_unit : CRule
-  | seq_nth_concat_unit : CRule
-  | seq_nth_concat_unit_gen : CRule
-  | seq_rev_unit : CRule
-  | re_in_empty : CRule
-  | re_in_sigma : CRule
-  | re_in_sigma_star : CRule
-  | re_in_cstring : CRule
-  | re_in_comp : CRule
-  | str_in_re_union_elim : CRule
-  | str_in_re_inter_elim : CRule
-  | str_in_re_range_elim : CRule
-  | str_in_re_contains : CRule
-  | str_in_re_from_int_nemp_dig_range : CRule
-  | str_in_re_from_int_dig_range : CRule
-  | re_char_in_str_star : CRule
-  | eq_refl : CRule
-  | eq_symm : CRule
-  | eq_cond_deq : CRule
-  | eq_ite_lift : CRule
-  | distinct_binary_elim : CRule
-  | uf_bv2nat_int2bv : CRule
-  | uf_bv2nat_int2bv_extend : CRule
-  | uf_bv2nat_int2bv_extract : CRule
-  | uf_int2bv_bv2nat : CRule
-  | uf_bv2nat_geq_elim : CRule
-  | uf_int2bv_bvult_equiv : CRule
-  | uf_int2bv_bvule_equiv : CRule
-  | uf_sbv_to_int_elim : CRule
-  | evaluate : CRule
-  | distinct_values : CRule
-  | aci_norm : CRule
-  | absorb : CRule
-  | distinct_card_conflict : CRule
-
+inductive RlStr : Type where
+  | string_length_pos : RlStr
+  | string_length_non_empty : RlStr
+  | concat_eq : RlStr
+  | concat_unify : RlStr
+  | concat_csplit : RlStr
+  | concat_split : RlStr
+  | concat_lprop : RlStr
+  | concat_cprop : RlStr
+  | string_decompose : RlStr
+  | exists_string_length : RlStr
+  | string_code_inj : RlStr
+  | string_seq_unit_inj : RlStr
+  | re_inter : RlStr
+  | re_concat : RlStr
+  | re_unfold_pos : RlStr
+  | re_unfold_neg_concat_fixed : RlStr
+  | re_unfold_neg : RlStr
+  | string_ext : RlStr
+  | string_reduction : RlStr
+  | string_eager_reduction : RlStr
+  | arith_string_pred_entail : RlStr
+  | arith_string_pred_safe_approx : RlStr
+  | str_in_re_eval : RlStr
+  | str_in_re_consume : RlStr
+  | re_loop_elim : RlStr
+  | re_eq_elim : RlStr
+  | re_inter_inclusion : RlStr
+  | re_union_inclusion : RlStr
+  | str_in_re_concat_star_char : RlStr
+  | str_in_re_sigma : RlStr
+  | str_in_re_sigma_star : RlStr
+  | str_ctn_multiset_subset : RlStr
+  | str_overlap_split_ctn : RlStr
+  | str_overlap_endpoints_ctn : RlStr
+  | str_overlap_endpoints_indexof : RlStr
+  | str_overlap_endpoints_replace : RlStr
+  | str_indexof_re_eval : RlStr
+  | str_replace_re_eval : RlStr
+  | str_replace_re_all_eval : RlStr
+  | seq_eval_op : RlStr
 deriving Repr, Inhabited
+
+inductive RlSAT : Type where
+  | split : RlSAT
+  | resolution : RlSAT
+  | chain_resolution : RlSAT
+  | chain_m_resolution : RlSAT
+  | factoring : RlSAT
+  | reordering : RlSAT
+  | eq_resolve : RlSAT
+  | modus_ponens : RlSAT
+  | contra : RlSAT
+deriving Repr, Inhabited
+
+inductive RlConn : Type where
+  | not_not_elim : RlConn
+  | and_elim : RlConn
+  | and_intro : RlConn
+  | not_or_elim : RlConn
+  | implies_elim : RlConn
+  | not_implies_elim1 : RlConn
+  | not_implies_elim2 : RlConn
+  | equiv_elim1 : RlConn
+  | equiv_elim2 : RlConn
+  | not_equiv_elim1 : RlConn
+  | not_equiv_elim2 : RlConn
+  | xor_elim1 : RlConn
+  | xor_elim2 : RlConn
+  | not_xor_elim1 : RlConn
+  | not_xor_elim2 : RlConn
+  | ite_elim1 : RlConn
+  | ite_elim2 : RlConn
+  | not_ite_elim1 : RlConn
+  | not_ite_elim2 : RlConn
+  | not_and : RlConn
+deriving Repr, Inhabited
+
+inductive RlCNF : Type where
+  | cnf_and_pos : RlCNF
+  | cnf_and_neg : RlCNF
+  | cnf_or_pos : RlCNF
+  | cnf_or_neg : RlCNF
+  | cnf_implies_pos : RlCNF
+  | cnf_implies_neg1 : RlCNF
+  | cnf_implies_neg2 : RlCNF
+  | cnf_equiv_pos1 : RlCNF
+  | cnf_equiv_pos2 : RlCNF
+  | cnf_equiv_neg1 : RlCNF
+  | cnf_equiv_neg2 : RlCNF
+  | cnf_xor_pos1 : RlCNF
+  | cnf_xor_pos2 : RlCNF
+  | cnf_xor_neg1 : RlCNF
+  | cnf_xor_neg2 : RlCNF
+  | cnf_ite_pos1 : RlCNF
+  | cnf_ite_pos2 : RlCNF
+  | cnf_ite_pos3 : RlCNF
+  | cnf_ite_neg1 : RlCNF
+  | cnf_ite_neg2 : RlCNF
+  | cnf_ite_neg3 : RlCNF
+deriving Repr, Inhabited
+
+inductive RlEUF : Type where
+  | refl : RlEUF
+  | symm : RlEUF
+  | trans : RlEUF
+  | cong : RlEUF
+  | nary_cong : RlEUF
+  | pairwise_cong : RlEUF
+  | true_intro : RlEUF
+  | true_elim : RlEUF
+  | false_intro : RlEUF
+  | false_elim : RlEUF
+  | ho_cong : RlEUF
+  | distinct_elim : RlEUF
+  | distinct_true : RlEUF
+  | distinct_false : RlEUF
+deriving Repr, Inhabited
+
+inductive RlQuant : Type where
+  | instantiate : RlQuant
+  | skolemize : RlQuant
+  | skolem_intro : RlQuant
+  | alpha_equiv : RlQuant
+  | quant_var_reordering : RlQuant
+  | exists_elim : RlQuant
+  | quant_unused_vars : RlQuant
+  | quant_merge_prenex : RlQuant
+  | quant_miniscope_and : RlQuant
+  | quant_miniscope_or : RlQuant
+  | quant_miniscope_ite : RlQuant
+  | quant_var_elim_eq : RlQuant
+  | quant_dt_split : RlQuant
+deriving Repr, Inhabited
+
+inductive RlArith : Type where
+  | arith_sum_ub : RlArith
+  | arith_mult_pos : RlArith
+  | arith_mult_neg : RlArith
+  | arith_trichotomy : RlArith
+  | int_tight_ub : RlArith
+  | int_tight_lb : RlArith
+  | arith_mult_tangent : RlArith
+  | arith_mult_sign : RlArith
+  | arith_mult_abs_comparison : RlArith
+  | arith_reduction : RlArith
+  | arith_poly_norm : RlArith
+  | arith_poly_norm_rel : RlArith
+deriving Repr, Inhabited
+
+inductive RlDatatype : Type where
+  | dt_split : RlDatatype
+  | dt_inst : RlDatatype
+  | dt_collapse_selector : RlDatatype
+  | dt_collapse_tester : RlDatatype
+  | dt_collapse_tester_singleton : RlDatatype
+  | dt_cons_eq : RlDatatype
+  | dt_cons_eq_clash : RlDatatype
+  | dt_cycle : RlDatatype
+  | dt_collapse_updater : RlDatatype
+  | dt_updater_elim : RlDatatype
+deriving Repr, Inhabited
+
+inductive RlBitVec : Type where
+  | bv_repeat_elim : RlBitVec
+  | bv_smulo_elim : RlBitVec
+  | bv_umulo_elim : RlBitVec
+  | bv_bitwise_slicing : RlBitVec
+  | bv_bitblast_step : RlBitVec
+  | bv_poly_norm : RlBitVec
+  | bv_poly_norm_eq : RlBitVec
+  | ubv_to_int_range : RlBitVec
+  | ubv_to_int_elim : RlBitVec
+  | int_to_bv_elim : RlBitVec
+deriving Repr, Inhabited
+
+inductive RlEval : Type where
+  | evaluate : RlEval
+  | distinct_values : RlEval
+  | aci_norm : RlEval
+  | absorb : RlEval
+  | distinct_card_conflict : RlEval
+deriving Repr, Inhabited
+
+inductive RlArray : Type where
+  | arrays_read_over_write : RlArray
+  | arrays_read_over_write_contra : RlArray
+  | arrays_read_over_write_1 : RlArray
+  | arrays_ext : RlArray
+deriving Repr, Inhabited
+
+inductive RlSet : Type where
+  | sets_singleton_inj : RlSet
+  | sets_ext : RlSet
+  | sets_choose_member : RlSet
+  | sets_eval_op : RlSet
+deriving Repr, Inhabited
+
+inductive RlOther : Type where
+  | scope : RlOther
+  | process_scope : RlOther
+  | ite_eq : RlOther
+deriving Repr, Inhabited
+
+inductive RwStr : Type where
+  | str_eq_ctn_false : RwStr
+  | str_eq_ctn_full_false1 : RwStr
+  | str_eq_ctn_full_false2 : RwStr
+  | str_eq_len_false : RwStr
+  | str_substr_empty_str : RwStr
+  | str_substr_empty_range : RwStr
+  | str_substr_empty_start : RwStr
+  | str_substr_empty_start_neg : RwStr
+  | str_substr_substr_start_geq_len : RwStr
+  | str_substr_eq_empty : RwStr
+  | str_substr_z_eq_empty_leq : RwStr
+  | str_substr_eq_empty_leq_len : RwStr
+  | str_len_replace_inv : RwStr
+  | str_len_replace_all_inv : RwStr
+  | str_len_update_inv : RwStr
+  | str_update_oob : RwStr
+  | str_update_rev : RwStr
+  | str_update_fit : RwStr
+  | str_update_concat_fit0 : RwStr
+  | str_update_concat_fit : RwStr
+  | str_update_in_first_concat : RwStr
+  | str_len_substr_in_range : RwStr
+  | str_concat_clash : RwStr
+  | str_concat_clash_rev : RwStr
+  | str_concat_clash2 : RwStr
+  | str_concat_clash2_rev : RwStr
+  | str_concat_unify : RwStr
+  | str_concat_unify_rev : RwStr
+  | str_concat_unify_base : RwStr
+  | str_concat_unify_base_rev : RwStr
+  | str_prefixof_elim : RwStr
+  | str_suffixof_elim : RwStr
+  | str_prefixof_eq : RwStr
+  | str_suffixof_eq : RwStr
+  | str_prefixof_one : RwStr
+  | str_suffixof_one : RwStr
+  | str_substr_combine1 : RwStr
+  | str_substr_combine2 : RwStr
+  | str_substr_combine3 : RwStr
+  | str_substr_combine4 : RwStr
+  | str_substr_concat1 : RwStr
+  | str_substr_concat2 : RwStr
+  | str_substr_replace : RwStr
+  | str_substr_full : RwStr
+  | str_substr_full_eq : RwStr
+  | str_contains_refl : RwStr
+  | str_contains_concat_find : RwStr
+  | str_contains_concat_find_contra : RwStr
+  | str_contains_split_char : RwStr
+  | str_contains_leq_len_eq : RwStr
+  | str_contains_emp : RwStr
+  | str_contains_cnst_split_leq_one : RwStr
+  | str_contains_strip_from_int_pre : RwStr
+  | str_contains_strip_from_int_post : RwStr
+  | str_contains_char : RwStr
+  | str_at_elim : RwStr
+  | str_replace_self : RwStr
+  | str_replace_id : RwStr
+  | str_replace_prefix : RwStr
+  | str_replace_prefix_concat : RwStr
+  | str_replace_no_contains : RwStr
+  | str_replace_find_base : RwStr
+  | str_replace_find_first_concat : RwStr
+  | str_replace_empty : RwStr
+  | str_replace_one_pre : RwStr
+  | str_replace_find_pre : RwStr
+  | str_replace_all_no_contains : RwStr
+  | str_replace_all_find_pre : RwStr
+  | str_replace_all_find : RwStr
+  | str_replace_all_empty : RwStr
+  | str_replace_all_id : RwStr
+  | str_replace_all_self : RwStr
+  | str_replace_re_none : RwStr
+  | str_replace_re_all_none : RwStr
+  | str_len_concat_rec : RwStr
+  | str_len_eq_zero_concat_rec : RwStr
+  | str_len_eq_zero_base : RwStr
+  | str_indexof_self : RwStr
+  | str_indexof_no_contains : RwStr
+  | str_indexof_oob : RwStr
+  | str_indexof_oob2 : RwStr
+  | str_indexof_len : RwStr
+  | str_indexof_strip_char_pre : RwStr
+  | str_indexof_strip_prefix_len : RwStr
+  | str_indexof_strip_sym_len : RwStr
+  | str_indexof_contains_pre : RwStr
+  | str_indexof_contains_concat_pre : RwStr
+  | str_indexof_prefix_concat : RwStr
+  | str_indexof_len_oob : RwStr
+  | str_indexof_len_oob2 : RwStr
+  | str_indexof_find_emp : RwStr
+  | str_indexof_eq_irr : RwStr
+  | str_indexof_re_none : RwStr
+  | str_indexof_re_emp_re : RwStr
+  | str_to_lower_concat : RwStr
+  | str_to_upper_concat : RwStr
+  | str_to_lower_upper : RwStr
+  | str_to_lower_idem : RwStr
+  | str_to_upper_lower : RwStr
+  | str_to_upper_idem : RwStr
+  | str_to_lower_len : RwStr
+  | str_to_upper_len : RwStr
+  | str_to_lower_from_int : RwStr
+  | str_to_upper_from_int : RwStr
+  | str_to_int_concat_neg_one : RwStr
+  | str_is_digit_elim : RwStr
+  | str_leq_empty : RwStr
+  | str_leq_empty_eq : RwStr
+  | str_leq_id : RwStr
+  | str_leq_concat_false : RwStr
+  | str_leq_concat_true : RwStr
+  | str_leq_concat_base_1 : RwStr
+  | str_leq_concat_base_2 : RwStr
+  | str_lt_elim : RwStr
+  | str_from_int_no_ctn_nondigit : RwStr
+  | str_substr_ctn_contra : RwStr
+  | str_substr_ctn : RwStr
+  | str_replace_dual_ctn : RwStr
+  | str_replace_dual_ctn_false : RwStr
+  | str_replace_self_ctn_simp : RwStr
+  | str_replace_emp_ctn_src : RwStr
+  | str_substr_char_start_eq_len : RwStr
+  | str_contains_repl_char : RwStr
+  | str_contains_repl_self_tgt_char : RwStr
+  | str_contains_repl_self_tgt_leq_one : RwStr
+  | str_contains_repl_self : RwStr
+  | str_contains_repl_tgt : RwStr
+  | str_repl_repl_len_id : RwStr
+  | str_repl_repl_src_tgt_no_ctn : RwStr
+  | str_repl_repl_tgt_self : RwStr
+  | str_repl_repl_tgt_no_ctn : RwStr
+  | str_repl_repl_src_self : RwStr
+  | str_repl_repl_src_inv_no_ctn1 : RwStr
+  | str_repl_repl_src_inv_no_ctn2 : RwStr
+  | str_repl_repl_src_inv_no_ctn3 : RwStr
+  | str_repl_repl_dual_self : RwStr
+  | str_repl_repl_dual_ite1 : RwStr
+  | str_repl_repl_dual_ite2 : RwStr
+  | str_repl_repl_lookahead_id_simp : RwStr
+  | re_all_elim : RwStr
+  | re_opt_elim : RwStr
+  | re_diff_elim : RwStr
+  | re_plus_elim : RwStr
+  | re_repeat_elim : RwStr
+  | re_concat_star_swap : RwStr
+  | re_concat_star_repeat : RwStr
+  | re_concat_star_nullable1 : RwStr
+  | re_concat_star_nullable2 : RwStr
+  | re_concat_merge : RwStr
+  | re_union_all : RwStr
+  | re_union_const_elim : RwStr
+  | re_inter_const_elim : RwStr
+  | re_inter_all : RwStr
+  | re_star_none : RwStr
+  | re_star_emp : RwStr
+  | re_star_star : RwStr
+  | re_range_refl : RwStr
+  | re_range_emp : RwStr
+  | re_range_non_singleton_1 : RwStr
+  | re_range_non_singleton_2 : RwStr
+  | re_star_union_char : RwStr
+  | re_star_union_drop_emp : RwStr
+  | re_loop_neg : RwStr
+  | re_loop_star : RwStr
+  | re_inter_cstring : RwStr
+  | re_inter_cstring_neg : RwStr
+  | re_inter_const_const_conflict : RwStr
+  | str_substr_len_include : RwStr
+  | str_substr_len_include_pre : RwStr
+  | str_substr_len_norm : RwStr
+  | seq_len_rev : RwStr
+  | seq_rev_rev : RwStr
+  | seq_rev_concat : RwStr
+  | str_eq_repl_self_emp : RwStr
+  | str_eq_repl_no_change : RwStr
+  | str_eq_repl_tgt_eq_len : RwStr
+  | str_eq_repl_len_one_emp_prefix : RwStr
+  | str_eq_repl_emp_tgt_nemp : RwStr
+  | str_eq_repl_nemp_src_emp : RwStr
+  | str_eq_repl_self_src : RwStr
+  | seq_len_unit : RwStr
+  | seq_nth_unit : RwStr
+  | seq_nth_concat_unit : RwStr
+  | seq_nth_concat_unit_gen : RwStr
+  | seq_rev_unit : RwStr
+  | re_in_empty : RwStr
+  | re_in_sigma : RwStr
+  | re_in_sigma_star : RwStr
+  | re_in_cstring : RwStr
+  | re_in_comp : RwStr
+  | str_in_re_union_elim : RwStr
+  | str_in_re_inter_elim : RwStr
+  | str_in_re_range_elim : RwStr
+  | str_in_re_contains : RwStr
+  | str_in_re_from_int_nemp_dig_range : RwStr
+  | str_in_re_from_int_dig_range : RwStr
+  | re_char_in_str_star : RwStr
+deriving Repr, Inhabited
+
+inductive RwBV : Type where
+  | bv_concat_extract_merge : RwBV
+  | bv_extract_extract : RwBV
+  | bv_extract_whole : RwBV
+  | bv_extract_concat_1 : RwBV
+  | bv_extract_concat_2 : RwBV
+  | bv_extract_concat_3 : RwBV
+  | bv_extract_concat_4 : RwBV
+  | bv_eq_extract_elim1 : RwBV
+  | bv_eq_extract_elim2 : RwBV
+  | bv_eq_extract_elim3 : RwBV
+  | bv_extract_not : RwBV
+  | bv_extract_sign_extend_1 : RwBV
+  | bv_extract_sign_extend_2 : RwBV
+  | bv_extract_sign_extend_3 : RwBV
+  | bv_not_xor : RwBV
+  | bv_and_simplify_1 : RwBV
+  | bv_and_simplify_2 : RwBV
+  | bv_or_simplify_1 : RwBV
+  | bv_or_simplify_2 : RwBV
+  | bv_xor_simplify_1 : RwBV
+  | bv_xor_simplify_2 : RwBV
+  | bv_xor_simplify_3 : RwBV
+  | bv_ult_add_one : RwBV
+  | bv_mult_slt_mult_1 : RwBV
+  | bv_mult_slt_mult_2 : RwBV
+  | bv_commutative_xor : RwBV
+  | bv_commutative_comp : RwBV
+  | bv_zero_extend_eliminate_0 : RwBV
+  | bv_sign_extend_eliminate_0 : RwBV
+  | bv_not_neq : RwBV
+  | bv_ult_ones : RwBV
+  | bv_concat_merge_const : RwBV
+  | bv_commutative_add : RwBV
+  | bv_sub_eliminate : RwBV
+  | bv_ite_width_one : RwBV
+  | bv_ite_width_one_not : RwBV
+  | bv_eq_xor_solve : RwBV
+  | bv_eq_not_solve : RwBV
+  | bv_ugt_eliminate : RwBV
+  | bv_uge_eliminate : RwBV
+  | bv_sgt_eliminate : RwBV
+  | bv_sge_eliminate : RwBV
+  | bv_sle_eliminate : RwBV
+  | bv_redor_eliminate : RwBV
+  | bv_redand_eliminate : RwBV
+  | bv_ule_eliminate : RwBV
+  | bv_comp_eliminate : RwBV
+  | bv_rotate_left_eliminate_1 : RwBV
+  | bv_rotate_left_eliminate_2 : RwBV
+  | bv_rotate_right_eliminate_1 : RwBV
+  | bv_rotate_right_eliminate_2 : RwBV
+  | bv_nand_eliminate : RwBV
+  | bv_nor_eliminate : RwBV
+  | bv_xnor_eliminate : RwBV
+  | bv_sdiv_eliminate : RwBV
+  | bv_zero_extend_eliminate : RwBV
+  | bv_uaddo_eliminate : RwBV
+  | bv_saddo_eliminate : RwBV
+  | bv_sdivo_eliminate : RwBV
+  | bv_smod_eliminate : RwBV
+  | bv_srem_eliminate : RwBV
+  | bv_usubo_eliminate : RwBV
+  | bv_ssubo_eliminate : RwBV
+  | bv_nego_eliminate : RwBV
+  | bv_ite_equal_children : RwBV
+  | bv_ite_const_cond_1 : RwBV
+  | bv_ite_const_cond_2 : RwBV
+  | bv_ite_const_children_1 : RwBV
+  | bv_ite_const_children_2 : RwBV
+  | bv_ite_equal_cond_1 : RwBV
+  | bv_ite_equal_cond_2 : RwBV
+  | bv_ite_equal_cond_3 : RwBV
+  | bv_ite_merge_then_if : RwBV
+  | bv_ite_merge_else_if : RwBV
+  | bv_ite_merge_then_else : RwBV
+  | bv_ite_merge_else_else : RwBV
+  | bv_shl_by_const_0 : RwBV
+  | bv_shl_by_const_1 : RwBV
+  | bv_shl_by_const_2 : RwBV
+  | bv_lshr_by_const_0 : RwBV
+  | bv_lshr_by_const_1 : RwBV
+  | bv_lshr_by_const_2 : RwBV
+  | bv_ashr_by_const_0 : RwBV
+  | bv_ashr_by_const_1 : RwBV
+  | bv_ashr_by_const_2 : RwBV
+  | bv_and_concat_pullup : RwBV
+  | bv_or_concat_pullup : RwBV
+  | bv_xor_concat_pullup : RwBV
+  | bv_and_concat_pullup2 : RwBV
+  | bv_or_concat_pullup2 : RwBV
+  | bv_xor_concat_pullup2 : RwBV
+  | bv_and_concat_pullup3 : RwBV
+  | bv_or_concat_pullup3 : RwBV
+  | bv_xor_concat_pullup3 : RwBV
+  | bv_xor_duplicate : RwBV
+  | bv_xor_ones : RwBV
+  | bv_xor_not : RwBV
+  | bv_not_idemp : RwBV
+  | bv_ult_zero_1 : RwBV
+  | bv_ult_zero_2 : RwBV
+  | bv_ult_self : RwBV
+  | bv_lt_self : RwBV
+  | bv_ule_self : RwBV
+  | bv_ule_zero : RwBV
+  | bv_zero_ule : RwBV
+  | bv_sle_self : RwBV
+  | bv_ule_max : RwBV
+  | bv_not_ult : RwBV
+  | bv_mult_pow2_1 : RwBV
+  | bv_mult_pow2_2 : RwBV
+  | bv_mult_pow2_2b : RwBV
+  | bv_extract_mult_leading_bit : RwBV
+  | bv_udiv_pow2_not_one : RwBV
+  | bv_udiv_zero : RwBV
+  | bv_udiv_one : RwBV
+  | bv_urem_pow2_not_one : RwBV
+  | bv_urem_one : RwBV
+  | bv_urem_self : RwBV
+  | bv_shl_zero : RwBV
+  | bv_lshr_zero : RwBV
+  | bv_ashr_zero : RwBV
+  | bv_ugt_urem : RwBV
+  | bv_ult_one : RwBV
+  | bv_merge_sign_extend_1 : RwBV
+  | bv_merge_sign_extend_2 : RwBV
+  | bv_sign_extend_eq_const_1 : RwBV
+  | bv_sign_extend_eq_const_2 : RwBV
+  | bv_zero_extend_ult_const_1 : RwBV
+  | bv_zero_extend_ult_const_2 : RwBV
+  | bv_sign_extend_ult_const_1 : RwBV
+  | bv_sign_extend_ult_const_2 : RwBV
+  | bv_sign_extend_ult_const_3 : RwBV
+  | bv_sign_extend_ult_const_4 : RwBV
+  | uf_bv2nat_int2bv : RwBV
+  | uf_bv2nat_int2bv_extend : RwBV
+  | uf_bv2nat_int2bv_extract : RwBV
+  | uf_int2bv_bv2nat : RwBV
+  | uf_bv2nat_geq_elim : RwBV
+  | uf_int2bv_bvult_equiv : RwBV
+  | uf_int2bv_bvule_equiv : RwBV
+  | uf_sbv_to_int_elim : RwBV
+deriving Repr, Inhabited
+
+inductive RwBool : Type where
+  | bool_double_not_elim : RwBool
+  | bool_not_true : RwBool
+  | bool_not_false : RwBool
+  | bool_eq_true : RwBool
+  | bool_eq_false : RwBool
+  | bool_eq_nrefl : RwBool
+  | bool_impl_false1 : RwBool
+  | bool_impl_false2 : RwBool
+  | bool_impl_true1 : RwBool
+  | bool_impl_true2 : RwBool
+  | bool_impl_elim : RwBool
+  | bool_dual_impl_eq : RwBool
+  | bool_and_conf : RwBool
+  | bool_and_conf2 : RwBool
+  | bool_or_taut : RwBool
+  | bool_or_taut2 : RwBool
+  | bool_or_de_morgan : RwBool
+  | bool_implies_de_morgan : RwBool
+  | bool_and_de_morgan : RwBool
+  | bool_or_and_distrib : RwBool
+  | bool_implies_or_distrib : RwBool
+  | bool_xor_refl : RwBool
+  | bool_xor_nrefl : RwBool
+  | bool_xor_false : RwBool
+  | bool_xor_true : RwBool
+  | bool_xor_comm : RwBool
+  | bool_xor_elim : RwBool
+  | bool_not_xor_elim : RwBool
+  | bool_not_eq_elim1 : RwBool
+  | bool_not_eq_elim2 : RwBool
+  | ite_neg_branch : RwBool
+  | ite_then_true : RwBool
+  | ite_else_false : RwBool
+  | ite_then_false : RwBool
+  | ite_else_true : RwBool
+  | ite_then_lookahead_self : RwBool
+  | ite_else_lookahead_self : RwBool
+  | ite_then_lookahead_not_self : RwBool
+  | ite_else_lookahead_not_self : RwBool
+  | ite_expand : RwBool
+  | bool_not_ite_elim : RwBool
+  | ite_true_cond : RwBool
+  | ite_false_cond : RwBool
+  | ite_not_cond : RwBool
+  | ite_eq_branch : RwBool
+  | ite_then_lookahead : RwBool
+  | ite_else_lookahead : RwBool
+  | ite_then_neg_lookahead : RwBool
+  | ite_else_neg_lookahead : RwBool
+deriving Repr, Inhabited
+
+inductive RwArith : Type where
+  | arith_div_total_zero_real : RwArith
+  | arith_div_total_zero_int : RwArith
+  | arith_int_div_total : RwArith
+  | arith_int_div_total_one : RwArith
+  | arith_int_div_total_zero : RwArith
+  | arith_int_div_total_neg : RwArith
+  | arith_int_mod_total : RwArith
+  | arith_int_mod_total_one : RwArith
+  | arith_int_mod_total_zero : RwArith
+  | arith_int_mod_total_neg : RwArith
+  | arith_int_div_total_over_mod : RwArith
+  | arith_elim_gt : RwArith
+  | arith_elim_lt : RwArith
+  | arith_elim_int_gt : RwArith
+  | arith_elim_int_lt : RwArith
+  | arith_elim_leq : RwArith
+  | arith_leq_norm : RwArith
+  | arith_geq_tighten : RwArith
+  | arith_geq_norm1_int : RwArith
+  | arith_geq_norm1_real : RwArith
+  | arith_eq_elim_real : RwArith
+  | arith_eq_elim_int : RwArith
+  | arith_to_int_elim_to_real : RwArith
+  | arith_is_int_elim_to_real : RwArith
+  | arith_div_int_to_real : RwArith
+  | arith_div_total_int_to_real : RwArith
+  | arith_mod_over_mod_1 : RwArith
+  | arith_mod_over_mod : RwArith
+  | arith_mod_over_mod_mult : RwArith
+  | arith_int_eq_conflict : RwArith
+  | arith_int_geq_tighten : RwArith
+  | arith_divisible_elim : RwArith
+  | arith_abs_eq : RwArith
+  | arith_abs_int_gt : RwArith
+  | arith_abs_real_gt : RwArith
+  | arith_geq_ite_lift : RwArith
+  | arith_leq_ite_lift : RwArith
+  | arith_min_lt1 : RwArith
+  | arith_min_lt2 : RwArith
+  | arith_max_geq1 : RwArith
+  | arith_max_geq2 : RwArith
+deriving Repr, Inhabited
+
+inductive RwSets : Type where
+  | sets_eq_singleton_emp : RwSets
+  | sets_member_singleton : RwSets
+  | sets_member_emp : RwSets
+  | sets_subset_elim : RwSets
+  | sets_insert_elim : RwSets
+  | sets_union_comm : RwSets
+  | sets_inter_comm : RwSets
+  | sets_inter_emp1 : RwSets
+  | sets_inter_emp2 : RwSets
+  | sets_minus_emp1 : RwSets
+  | sets_minus_emp2 : RwSets
+  | sets_union_emp1 : RwSets
+  | sets_union_emp2 : RwSets
+  | sets_inter_member : RwSets
+  | sets_minus_member : RwSets
+  | sets_union_member : RwSets
+  | sets_choose_singleton : RwSets
+  | sets_minus_self : RwSets
+  | sets_union_self : RwSets
+  | sets_inter_self : RwSets
+  | sets_is_empty_elim : RwSets
+  | sets_is_singleton_elim : RwSets
+deriving Repr, Inhabited
+
+inductive RwArray : Type where
+  | array_read_over_write : RwArray
+  | array_read_over_write2 : RwArray
+  | array_store_overwrite : RwArray
+  | array_store_self : RwArray
+  | array_read_over_write_split : RwArray
+  | array_store_swap : RwArray
+deriving Repr, Inhabited
+
+inductive RwEq : Type where
+  | eq_refl : RwEq
+  | eq_symm : RwEq
+  | eq_cond_deq : RwEq
+  | eq_ite_lift : RwEq
+  | distinct_binary_elim : RwEq
+deriving Repr, Inhabited
+
+/-
+The proof rules: one constructor of each group of them above, so that a
+match on a rule splits by its group and then within it, rather than
+once over every rule of the calculus.
+-/
+inductive CRule : Type where
+  | RlStr : RlStr -> CRule
+  | RlSAT : RlSAT -> CRule
+  | RlConn : RlConn -> CRule
+  | RlCNF : RlCNF -> CRule
+  | RlEUF : RlEUF -> CRule
+  | RlQuant : RlQuant -> CRule
+  | RlArith : RlArith -> CRule
+  | RlDatatype : RlDatatype -> CRule
+  | RlBitVec : RlBitVec -> CRule
+  | RlEval : RlEval -> CRule
+  | RlArray : RlArray -> CRule
+  | RlSet : RlSet -> CRule
+  | RlOther : RlOther -> CRule
+  | RwStr : RwStr -> CRule
+  | RwBV : RwBV -> CRule
+  | RwBool : RwBool -> CRule
+  | RwArith : RwArith -> CRule
+  | RwSets : RwSets -> CRule
+  | RwArray : RwArray -> CRule
+  | RwEq : RwEq -> CRule
+deriving Repr, Inhabited
+
+/-
+Each rule as a rule of CRule. It is matched on as the constructor of
+CRule it stands for, so that a rule is written CRule.r whatever its group.
+-/
+@[match_pattern] abbrev CRule.string_length_pos : CRule := CRule.RlStr RlStr.string_length_pos
+@[match_pattern] abbrev CRule.string_length_non_empty : CRule := CRule.RlStr RlStr.string_length_non_empty
+@[match_pattern] abbrev CRule.concat_eq : CRule := CRule.RlStr RlStr.concat_eq
+@[match_pattern] abbrev CRule.concat_unify : CRule := CRule.RlStr RlStr.concat_unify
+@[match_pattern] abbrev CRule.concat_csplit : CRule := CRule.RlStr RlStr.concat_csplit
+@[match_pattern] abbrev CRule.concat_split : CRule := CRule.RlStr RlStr.concat_split
+@[match_pattern] abbrev CRule.concat_lprop : CRule := CRule.RlStr RlStr.concat_lprop
+@[match_pattern] abbrev CRule.concat_cprop : CRule := CRule.RlStr RlStr.concat_cprop
+@[match_pattern] abbrev CRule.string_decompose : CRule := CRule.RlStr RlStr.string_decompose
+@[match_pattern] abbrev CRule.exists_string_length : CRule := CRule.RlStr RlStr.exists_string_length
+@[match_pattern] abbrev CRule.string_code_inj : CRule := CRule.RlStr RlStr.string_code_inj
+@[match_pattern] abbrev CRule.string_seq_unit_inj : CRule := CRule.RlStr RlStr.string_seq_unit_inj
+@[match_pattern] abbrev CRule.re_inter : CRule := CRule.RlStr RlStr.re_inter
+@[match_pattern] abbrev CRule.re_concat : CRule := CRule.RlStr RlStr.re_concat
+@[match_pattern] abbrev CRule.re_unfold_pos : CRule := CRule.RlStr RlStr.re_unfold_pos
+@[match_pattern] abbrev CRule.re_unfold_neg_concat_fixed : CRule := CRule.RlStr RlStr.re_unfold_neg_concat_fixed
+@[match_pattern] abbrev CRule.re_unfold_neg : CRule := CRule.RlStr RlStr.re_unfold_neg
+@[match_pattern] abbrev CRule.string_ext : CRule := CRule.RlStr RlStr.string_ext
+@[match_pattern] abbrev CRule.string_reduction : CRule := CRule.RlStr RlStr.string_reduction
+@[match_pattern] abbrev CRule.string_eager_reduction : CRule := CRule.RlStr RlStr.string_eager_reduction
+@[match_pattern] abbrev CRule.arith_string_pred_entail : CRule := CRule.RlStr RlStr.arith_string_pred_entail
+@[match_pattern] abbrev CRule.arith_string_pred_safe_approx : CRule := CRule.RlStr RlStr.arith_string_pred_safe_approx
+@[match_pattern] abbrev CRule.str_in_re_eval : CRule := CRule.RlStr RlStr.str_in_re_eval
+@[match_pattern] abbrev CRule.str_in_re_consume : CRule := CRule.RlStr RlStr.str_in_re_consume
+@[match_pattern] abbrev CRule.re_loop_elim : CRule := CRule.RlStr RlStr.re_loop_elim
+@[match_pattern] abbrev CRule.re_eq_elim : CRule := CRule.RlStr RlStr.re_eq_elim
+@[match_pattern] abbrev CRule.re_inter_inclusion : CRule := CRule.RlStr RlStr.re_inter_inclusion
+@[match_pattern] abbrev CRule.re_union_inclusion : CRule := CRule.RlStr RlStr.re_union_inclusion
+@[match_pattern] abbrev CRule.str_in_re_concat_star_char : CRule := CRule.RlStr RlStr.str_in_re_concat_star_char
+@[match_pattern] abbrev CRule.str_in_re_sigma : CRule := CRule.RlStr RlStr.str_in_re_sigma
+@[match_pattern] abbrev CRule.str_in_re_sigma_star : CRule := CRule.RlStr RlStr.str_in_re_sigma_star
+@[match_pattern] abbrev CRule.str_ctn_multiset_subset : CRule := CRule.RlStr RlStr.str_ctn_multiset_subset
+@[match_pattern] abbrev CRule.str_overlap_split_ctn : CRule := CRule.RlStr RlStr.str_overlap_split_ctn
+@[match_pattern] abbrev CRule.str_overlap_endpoints_ctn : CRule := CRule.RlStr RlStr.str_overlap_endpoints_ctn
+@[match_pattern] abbrev CRule.str_overlap_endpoints_indexof : CRule := CRule.RlStr RlStr.str_overlap_endpoints_indexof
+@[match_pattern] abbrev CRule.str_overlap_endpoints_replace : CRule := CRule.RlStr RlStr.str_overlap_endpoints_replace
+@[match_pattern] abbrev CRule.str_indexof_re_eval : CRule := CRule.RlStr RlStr.str_indexof_re_eval
+@[match_pattern] abbrev CRule.str_replace_re_eval : CRule := CRule.RlStr RlStr.str_replace_re_eval
+@[match_pattern] abbrev CRule.str_replace_re_all_eval : CRule := CRule.RlStr RlStr.str_replace_re_all_eval
+@[match_pattern] abbrev CRule.seq_eval_op : CRule := CRule.RlStr RlStr.seq_eval_op
+@[match_pattern] abbrev CRule.split : CRule := CRule.RlSAT RlSAT.split
+@[match_pattern] abbrev CRule.resolution : CRule := CRule.RlSAT RlSAT.resolution
+@[match_pattern] abbrev CRule.chain_resolution : CRule := CRule.RlSAT RlSAT.chain_resolution
+@[match_pattern] abbrev CRule.chain_m_resolution : CRule := CRule.RlSAT RlSAT.chain_m_resolution
+@[match_pattern] abbrev CRule.factoring : CRule := CRule.RlSAT RlSAT.factoring
+@[match_pattern] abbrev CRule.reordering : CRule := CRule.RlSAT RlSAT.reordering
+@[match_pattern] abbrev CRule.eq_resolve : CRule := CRule.RlSAT RlSAT.eq_resolve
+@[match_pattern] abbrev CRule.modus_ponens : CRule := CRule.RlSAT RlSAT.modus_ponens
+@[match_pattern] abbrev CRule.contra : CRule := CRule.RlSAT RlSAT.contra
+@[match_pattern] abbrev CRule.not_not_elim : CRule := CRule.RlConn RlConn.not_not_elim
+@[match_pattern] abbrev CRule.and_elim : CRule := CRule.RlConn RlConn.and_elim
+@[match_pattern] abbrev CRule.and_intro : CRule := CRule.RlConn RlConn.and_intro
+@[match_pattern] abbrev CRule.not_or_elim : CRule := CRule.RlConn RlConn.not_or_elim
+@[match_pattern] abbrev CRule.implies_elim : CRule := CRule.RlConn RlConn.implies_elim
+@[match_pattern] abbrev CRule.not_implies_elim1 : CRule := CRule.RlConn RlConn.not_implies_elim1
+@[match_pattern] abbrev CRule.not_implies_elim2 : CRule := CRule.RlConn RlConn.not_implies_elim2
+@[match_pattern] abbrev CRule.equiv_elim1 : CRule := CRule.RlConn RlConn.equiv_elim1
+@[match_pattern] abbrev CRule.equiv_elim2 : CRule := CRule.RlConn RlConn.equiv_elim2
+@[match_pattern] abbrev CRule.not_equiv_elim1 : CRule := CRule.RlConn RlConn.not_equiv_elim1
+@[match_pattern] abbrev CRule.not_equiv_elim2 : CRule := CRule.RlConn RlConn.not_equiv_elim2
+@[match_pattern] abbrev CRule.xor_elim1 : CRule := CRule.RlConn RlConn.xor_elim1
+@[match_pattern] abbrev CRule.xor_elim2 : CRule := CRule.RlConn RlConn.xor_elim2
+@[match_pattern] abbrev CRule.not_xor_elim1 : CRule := CRule.RlConn RlConn.not_xor_elim1
+@[match_pattern] abbrev CRule.not_xor_elim2 : CRule := CRule.RlConn RlConn.not_xor_elim2
+@[match_pattern] abbrev CRule.ite_elim1 : CRule := CRule.RlConn RlConn.ite_elim1
+@[match_pattern] abbrev CRule.ite_elim2 : CRule := CRule.RlConn RlConn.ite_elim2
+@[match_pattern] abbrev CRule.not_ite_elim1 : CRule := CRule.RlConn RlConn.not_ite_elim1
+@[match_pattern] abbrev CRule.not_ite_elim2 : CRule := CRule.RlConn RlConn.not_ite_elim2
+@[match_pattern] abbrev CRule.not_and : CRule := CRule.RlConn RlConn.not_and
+@[match_pattern] abbrev CRule.cnf_and_pos : CRule := CRule.RlCNF RlCNF.cnf_and_pos
+@[match_pattern] abbrev CRule.cnf_and_neg : CRule := CRule.RlCNF RlCNF.cnf_and_neg
+@[match_pattern] abbrev CRule.cnf_or_pos : CRule := CRule.RlCNF RlCNF.cnf_or_pos
+@[match_pattern] abbrev CRule.cnf_or_neg : CRule := CRule.RlCNF RlCNF.cnf_or_neg
+@[match_pattern] abbrev CRule.cnf_implies_pos : CRule := CRule.RlCNF RlCNF.cnf_implies_pos
+@[match_pattern] abbrev CRule.cnf_implies_neg1 : CRule := CRule.RlCNF RlCNF.cnf_implies_neg1
+@[match_pattern] abbrev CRule.cnf_implies_neg2 : CRule := CRule.RlCNF RlCNF.cnf_implies_neg2
+@[match_pattern] abbrev CRule.cnf_equiv_pos1 : CRule := CRule.RlCNF RlCNF.cnf_equiv_pos1
+@[match_pattern] abbrev CRule.cnf_equiv_pos2 : CRule := CRule.RlCNF RlCNF.cnf_equiv_pos2
+@[match_pattern] abbrev CRule.cnf_equiv_neg1 : CRule := CRule.RlCNF RlCNF.cnf_equiv_neg1
+@[match_pattern] abbrev CRule.cnf_equiv_neg2 : CRule := CRule.RlCNF RlCNF.cnf_equiv_neg2
+@[match_pattern] abbrev CRule.cnf_xor_pos1 : CRule := CRule.RlCNF RlCNF.cnf_xor_pos1
+@[match_pattern] abbrev CRule.cnf_xor_pos2 : CRule := CRule.RlCNF RlCNF.cnf_xor_pos2
+@[match_pattern] abbrev CRule.cnf_xor_neg1 : CRule := CRule.RlCNF RlCNF.cnf_xor_neg1
+@[match_pattern] abbrev CRule.cnf_xor_neg2 : CRule := CRule.RlCNF RlCNF.cnf_xor_neg2
+@[match_pattern] abbrev CRule.cnf_ite_pos1 : CRule := CRule.RlCNF RlCNF.cnf_ite_pos1
+@[match_pattern] abbrev CRule.cnf_ite_pos2 : CRule := CRule.RlCNF RlCNF.cnf_ite_pos2
+@[match_pattern] abbrev CRule.cnf_ite_pos3 : CRule := CRule.RlCNF RlCNF.cnf_ite_pos3
+@[match_pattern] abbrev CRule.cnf_ite_neg1 : CRule := CRule.RlCNF RlCNF.cnf_ite_neg1
+@[match_pattern] abbrev CRule.cnf_ite_neg2 : CRule := CRule.RlCNF RlCNF.cnf_ite_neg2
+@[match_pattern] abbrev CRule.cnf_ite_neg3 : CRule := CRule.RlCNF RlCNF.cnf_ite_neg3
+@[match_pattern] abbrev CRule.refl : CRule := CRule.RlEUF RlEUF.refl
+@[match_pattern] abbrev CRule.symm : CRule := CRule.RlEUF RlEUF.symm
+@[match_pattern] abbrev CRule.trans : CRule := CRule.RlEUF RlEUF.trans
+@[match_pattern] abbrev CRule.cong : CRule := CRule.RlEUF RlEUF.cong
+@[match_pattern] abbrev CRule.nary_cong : CRule := CRule.RlEUF RlEUF.nary_cong
+@[match_pattern] abbrev CRule.pairwise_cong : CRule := CRule.RlEUF RlEUF.pairwise_cong
+@[match_pattern] abbrev CRule.true_intro : CRule := CRule.RlEUF RlEUF.true_intro
+@[match_pattern] abbrev CRule.true_elim : CRule := CRule.RlEUF RlEUF.true_elim
+@[match_pattern] abbrev CRule.false_intro : CRule := CRule.RlEUF RlEUF.false_intro
+@[match_pattern] abbrev CRule.false_elim : CRule := CRule.RlEUF RlEUF.false_elim
+@[match_pattern] abbrev CRule.ho_cong : CRule := CRule.RlEUF RlEUF.ho_cong
+@[match_pattern] abbrev CRule.distinct_elim : CRule := CRule.RlEUF RlEUF.distinct_elim
+@[match_pattern] abbrev CRule.distinct_true : CRule := CRule.RlEUF RlEUF.distinct_true
+@[match_pattern] abbrev CRule.distinct_false : CRule := CRule.RlEUF RlEUF.distinct_false
+@[match_pattern] abbrev CRule.instantiate : CRule := CRule.RlQuant RlQuant.instantiate
+@[match_pattern] abbrev CRule.skolemize : CRule := CRule.RlQuant RlQuant.skolemize
+@[match_pattern] abbrev CRule.skolem_intro : CRule := CRule.RlQuant RlQuant.skolem_intro
+@[match_pattern] abbrev CRule.alpha_equiv : CRule := CRule.RlQuant RlQuant.alpha_equiv
+@[match_pattern] abbrev CRule.quant_var_reordering : CRule := CRule.RlQuant RlQuant.quant_var_reordering
+@[match_pattern] abbrev CRule.exists_elim : CRule := CRule.RlQuant RlQuant.exists_elim
+@[match_pattern] abbrev CRule.quant_unused_vars : CRule := CRule.RlQuant RlQuant.quant_unused_vars
+@[match_pattern] abbrev CRule.quant_merge_prenex : CRule := CRule.RlQuant RlQuant.quant_merge_prenex
+@[match_pattern] abbrev CRule.quant_miniscope_and : CRule := CRule.RlQuant RlQuant.quant_miniscope_and
+@[match_pattern] abbrev CRule.quant_miniscope_or : CRule := CRule.RlQuant RlQuant.quant_miniscope_or
+@[match_pattern] abbrev CRule.quant_miniscope_ite : CRule := CRule.RlQuant RlQuant.quant_miniscope_ite
+@[match_pattern] abbrev CRule.quant_var_elim_eq : CRule := CRule.RlQuant RlQuant.quant_var_elim_eq
+@[match_pattern] abbrev CRule.quant_dt_split : CRule := CRule.RlQuant RlQuant.quant_dt_split
+@[match_pattern] abbrev CRule.arith_sum_ub : CRule := CRule.RlArith RlArith.arith_sum_ub
+@[match_pattern] abbrev CRule.arith_mult_pos : CRule := CRule.RlArith RlArith.arith_mult_pos
+@[match_pattern] abbrev CRule.arith_mult_neg : CRule := CRule.RlArith RlArith.arith_mult_neg
+@[match_pattern] abbrev CRule.arith_trichotomy : CRule := CRule.RlArith RlArith.arith_trichotomy
+@[match_pattern] abbrev CRule.int_tight_ub : CRule := CRule.RlArith RlArith.int_tight_ub
+@[match_pattern] abbrev CRule.int_tight_lb : CRule := CRule.RlArith RlArith.int_tight_lb
+@[match_pattern] abbrev CRule.arith_mult_tangent : CRule := CRule.RlArith RlArith.arith_mult_tangent
+@[match_pattern] abbrev CRule.arith_mult_sign : CRule := CRule.RlArith RlArith.arith_mult_sign
+@[match_pattern] abbrev CRule.arith_mult_abs_comparison : CRule := CRule.RlArith RlArith.arith_mult_abs_comparison
+@[match_pattern] abbrev CRule.arith_reduction : CRule := CRule.RlArith RlArith.arith_reduction
+@[match_pattern] abbrev CRule.arith_poly_norm : CRule := CRule.RlArith RlArith.arith_poly_norm
+@[match_pattern] abbrev CRule.arith_poly_norm_rel : CRule := CRule.RlArith RlArith.arith_poly_norm_rel
+@[match_pattern] abbrev CRule.dt_split : CRule := CRule.RlDatatype RlDatatype.dt_split
+@[match_pattern] abbrev CRule.dt_inst : CRule := CRule.RlDatatype RlDatatype.dt_inst
+@[match_pattern] abbrev CRule.dt_collapse_selector : CRule := CRule.RlDatatype RlDatatype.dt_collapse_selector
+@[match_pattern] abbrev CRule.dt_collapse_tester : CRule := CRule.RlDatatype RlDatatype.dt_collapse_tester
+@[match_pattern] abbrev CRule.dt_collapse_tester_singleton : CRule := CRule.RlDatatype RlDatatype.dt_collapse_tester_singleton
+@[match_pattern] abbrev CRule.dt_cons_eq : CRule := CRule.RlDatatype RlDatatype.dt_cons_eq
+@[match_pattern] abbrev CRule.dt_cons_eq_clash : CRule := CRule.RlDatatype RlDatatype.dt_cons_eq_clash
+@[match_pattern] abbrev CRule.dt_cycle : CRule := CRule.RlDatatype RlDatatype.dt_cycle
+@[match_pattern] abbrev CRule.dt_collapse_updater : CRule := CRule.RlDatatype RlDatatype.dt_collapse_updater
+@[match_pattern] abbrev CRule.dt_updater_elim : CRule := CRule.RlDatatype RlDatatype.dt_updater_elim
+@[match_pattern] abbrev CRule.bv_repeat_elim : CRule := CRule.RlBitVec RlBitVec.bv_repeat_elim
+@[match_pattern] abbrev CRule.bv_smulo_elim : CRule := CRule.RlBitVec RlBitVec.bv_smulo_elim
+@[match_pattern] abbrev CRule.bv_umulo_elim : CRule := CRule.RlBitVec RlBitVec.bv_umulo_elim
+@[match_pattern] abbrev CRule.bv_bitwise_slicing : CRule := CRule.RlBitVec RlBitVec.bv_bitwise_slicing
+@[match_pattern] abbrev CRule.bv_bitblast_step : CRule := CRule.RlBitVec RlBitVec.bv_bitblast_step
+@[match_pattern] abbrev CRule.bv_poly_norm : CRule := CRule.RlBitVec RlBitVec.bv_poly_norm
+@[match_pattern] abbrev CRule.bv_poly_norm_eq : CRule := CRule.RlBitVec RlBitVec.bv_poly_norm_eq
+@[match_pattern] abbrev CRule.ubv_to_int_range : CRule := CRule.RlBitVec RlBitVec.ubv_to_int_range
+@[match_pattern] abbrev CRule.ubv_to_int_elim : CRule := CRule.RlBitVec RlBitVec.ubv_to_int_elim
+@[match_pattern] abbrev CRule.int_to_bv_elim : CRule := CRule.RlBitVec RlBitVec.int_to_bv_elim
+@[match_pattern] abbrev CRule.evaluate : CRule := CRule.RlEval RlEval.evaluate
+@[match_pattern] abbrev CRule.distinct_values : CRule := CRule.RlEval RlEval.distinct_values
+@[match_pattern] abbrev CRule.aci_norm : CRule := CRule.RlEval RlEval.aci_norm
+@[match_pattern] abbrev CRule.absorb : CRule := CRule.RlEval RlEval.absorb
+@[match_pattern] abbrev CRule.distinct_card_conflict : CRule := CRule.RlEval RlEval.distinct_card_conflict
+@[match_pattern] abbrev CRule.arrays_read_over_write : CRule := CRule.RlArray RlArray.arrays_read_over_write
+@[match_pattern] abbrev CRule.arrays_read_over_write_contra : CRule := CRule.RlArray RlArray.arrays_read_over_write_contra
+@[match_pattern] abbrev CRule.arrays_read_over_write_1 : CRule := CRule.RlArray RlArray.arrays_read_over_write_1
+@[match_pattern] abbrev CRule.arrays_ext : CRule := CRule.RlArray RlArray.arrays_ext
+@[match_pattern] abbrev CRule.sets_singleton_inj : CRule := CRule.RlSet RlSet.sets_singleton_inj
+@[match_pattern] abbrev CRule.sets_ext : CRule := CRule.RlSet RlSet.sets_ext
+@[match_pattern] abbrev CRule.sets_choose_member : CRule := CRule.RlSet RlSet.sets_choose_member
+@[match_pattern] abbrev CRule.sets_eval_op : CRule := CRule.RlSet RlSet.sets_eval_op
+@[match_pattern] abbrev CRule.scope : CRule := CRule.RlOther RlOther.scope
+@[match_pattern] abbrev CRule.process_scope : CRule := CRule.RlOther RlOther.process_scope
+@[match_pattern] abbrev CRule.ite_eq : CRule := CRule.RlOther RlOther.ite_eq
+@[match_pattern] abbrev CRule.str_eq_ctn_false : CRule := CRule.RwStr RwStr.str_eq_ctn_false
+@[match_pattern] abbrev CRule.str_eq_ctn_full_false1 : CRule := CRule.RwStr RwStr.str_eq_ctn_full_false1
+@[match_pattern] abbrev CRule.str_eq_ctn_full_false2 : CRule := CRule.RwStr RwStr.str_eq_ctn_full_false2
+@[match_pattern] abbrev CRule.str_eq_len_false : CRule := CRule.RwStr RwStr.str_eq_len_false
+@[match_pattern] abbrev CRule.str_substr_empty_str : CRule := CRule.RwStr RwStr.str_substr_empty_str
+@[match_pattern] abbrev CRule.str_substr_empty_range : CRule := CRule.RwStr RwStr.str_substr_empty_range
+@[match_pattern] abbrev CRule.str_substr_empty_start : CRule := CRule.RwStr RwStr.str_substr_empty_start
+@[match_pattern] abbrev CRule.str_substr_empty_start_neg : CRule := CRule.RwStr RwStr.str_substr_empty_start_neg
+@[match_pattern] abbrev CRule.str_substr_substr_start_geq_len : CRule := CRule.RwStr RwStr.str_substr_substr_start_geq_len
+@[match_pattern] abbrev CRule.str_substr_eq_empty : CRule := CRule.RwStr RwStr.str_substr_eq_empty
+@[match_pattern] abbrev CRule.str_substr_z_eq_empty_leq : CRule := CRule.RwStr RwStr.str_substr_z_eq_empty_leq
+@[match_pattern] abbrev CRule.str_substr_eq_empty_leq_len : CRule := CRule.RwStr RwStr.str_substr_eq_empty_leq_len
+@[match_pattern] abbrev CRule.str_len_replace_inv : CRule := CRule.RwStr RwStr.str_len_replace_inv
+@[match_pattern] abbrev CRule.str_len_replace_all_inv : CRule := CRule.RwStr RwStr.str_len_replace_all_inv
+@[match_pattern] abbrev CRule.str_len_update_inv : CRule := CRule.RwStr RwStr.str_len_update_inv
+@[match_pattern] abbrev CRule.str_update_oob : CRule := CRule.RwStr RwStr.str_update_oob
+@[match_pattern] abbrev CRule.str_update_rev : CRule := CRule.RwStr RwStr.str_update_rev
+@[match_pattern] abbrev CRule.str_update_fit : CRule := CRule.RwStr RwStr.str_update_fit
+@[match_pattern] abbrev CRule.str_update_concat_fit0 : CRule := CRule.RwStr RwStr.str_update_concat_fit0
+@[match_pattern] abbrev CRule.str_update_concat_fit : CRule := CRule.RwStr RwStr.str_update_concat_fit
+@[match_pattern] abbrev CRule.str_update_in_first_concat : CRule := CRule.RwStr RwStr.str_update_in_first_concat
+@[match_pattern] abbrev CRule.str_len_substr_in_range : CRule := CRule.RwStr RwStr.str_len_substr_in_range
+@[match_pattern] abbrev CRule.str_concat_clash : CRule := CRule.RwStr RwStr.str_concat_clash
+@[match_pattern] abbrev CRule.str_concat_clash_rev : CRule := CRule.RwStr RwStr.str_concat_clash_rev
+@[match_pattern] abbrev CRule.str_concat_clash2 : CRule := CRule.RwStr RwStr.str_concat_clash2
+@[match_pattern] abbrev CRule.str_concat_clash2_rev : CRule := CRule.RwStr RwStr.str_concat_clash2_rev
+@[match_pattern] abbrev CRule.str_concat_unify : CRule := CRule.RwStr RwStr.str_concat_unify
+@[match_pattern] abbrev CRule.str_concat_unify_rev : CRule := CRule.RwStr RwStr.str_concat_unify_rev
+@[match_pattern] abbrev CRule.str_concat_unify_base : CRule := CRule.RwStr RwStr.str_concat_unify_base
+@[match_pattern] abbrev CRule.str_concat_unify_base_rev : CRule := CRule.RwStr RwStr.str_concat_unify_base_rev
+@[match_pattern] abbrev CRule.str_prefixof_elim : CRule := CRule.RwStr RwStr.str_prefixof_elim
+@[match_pattern] abbrev CRule.str_suffixof_elim : CRule := CRule.RwStr RwStr.str_suffixof_elim
+@[match_pattern] abbrev CRule.str_prefixof_eq : CRule := CRule.RwStr RwStr.str_prefixof_eq
+@[match_pattern] abbrev CRule.str_suffixof_eq : CRule := CRule.RwStr RwStr.str_suffixof_eq
+@[match_pattern] abbrev CRule.str_prefixof_one : CRule := CRule.RwStr RwStr.str_prefixof_one
+@[match_pattern] abbrev CRule.str_suffixof_one : CRule := CRule.RwStr RwStr.str_suffixof_one
+@[match_pattern] abbrev CRule.str_substr_combine1 : CRule := CRule.RwStr RwStr.str_substr_combine1
+@[match_pattern] abbrev CRule.str_substr_combine2 : CRule := CRule.RwStr RwStr.str_substr_combine2
+@[match_pattern] abbrev CRule.str_substr_combine3 : CRule := CRule.RwStr RwStr.str_substr_combine3
+@[match_pattern] abbrev CRule.str_substr_combine4 : CRule := CRule.RwStr RwStr.str_substr_combine4
+@[match_pattern] abbrev CRule.str_substr_concat1 : CRule := CRule.RwStr RwStr.str_substr_concat1
+@[match_pattern] abbrev CRule.str_substr_concat2 : CRule := CRule.RwStr RwStr.str_substr_concat2
+@[match_pattern] abbrev CRule.str_substr_replace : CRule := CRule.RwStr RwStr.str_substr_replace
+@[match_pattern] abbrev CRule.str_substr_full : CRule := CRule.RwStr RwStr.str_substr_full
+@[match_pattern] abbrev CRule.str_substr_full_eq : CRule := CRule.RwStr RwStr.str_substr_full_eq
+@[match_pattern] abbrev CRule.str_contains_refl : CRule := CRule.RwStr RwStr.str_contains_refl
+@[match_pattern] abbrev CRule.str_contains_concat_find : CRule := CRule.RwStr RwStr.str_contains_concat_find
+@[match_pattern] abbrev CRule.str_contains_concat_find_contra : CRule := CRule.RwStr RwStr.str_contains_concat_find_contra
+@[match_pattern] abbrev CRule.str_contains_split_char : CRule := CRule.RwStr RwStr.str_contains_split_char
+@[match_pattern] abbrev CRule.str_contains_leq_len_eq : CRule := CRule.RwStr RwStr.str_contains_leq_len_eq
+@[match_pattern] abbrev CRule.str_contains_emp : CRule := CRule.RwStr RwStr.str_contains_emp
+@[match_pattern] abbrev CRule.str_contains_cnst_split_leq_one : CRule := CRule.RwStr RwStr.str_contains_cnst_split_leq_one
+@[match_pattern] abbrev CRule.str_contains_strip_from_int_pre : CRule := CRule.RwStr RwStr.str_contains_strip_from_int_pre
+@[match_pattern] abbrev CRule.str_contains_strip_from_int_post : CRule := CRule.RwStr RwStr.str_contains_strip_from_int_post
+@[match_pattern] abbrev CRule.str_contains_char : CRule := CRule.RwStr RwStr.str_contains_char
+@[match_pattern] abbrev CRule.str_at_elim : CRule := CRule.RwStr RwStr.str_at_elim
+@[match_pattern] abbrev CRule.str_replace_self : CRule := CRule.RwStr RwStr.str_replace_self
+@[match_pattern] abbrev CRule.str_replace_id : CRule := CRule.RwStr RwStr.str_replace_id
+@[match_pattern] abbrev CRule.str_replace_prefix : CRule := CRule.RwStr RwStr.str_replace_prefix
+@[match_pattern] abbrev CRule.str_replace_prefix_concat : CRule := CRule.RwStr RwStr.str_replace_prefix_concat
+@[match_pattern] abbrev CRule.str_replace_no_contains : CRule := CRule.RwStr RwStr.str_replace_no_contains
+@[match_pattern] abbrev CRule.str_replace_find_base : CRule := CRule.RwStr RwStr.str_replace_find_base
+@[match_pattern] abbrev CRule.str_replace_find_first_concat : CRule := CRule.RwStr RwStr.str_replace_find_first_concat
+@[match_pattern] abbrev CRule.str_replace_empty : CRule := CRule.RwStr RwStr.str_replace_empty
+@[match_pattern] abbrev CRule.str_replace_one_pre : CRule := CRule.RwStr RwStr.str_replace_one_pre
+@[match_pattern] abbrev CRule.str_replace_find_pre : CRule := CRule.RwStr RwStr.str_replace_find_pre
+@[match_pattern] abbrev CRule.str_replace_all_no_contains : CRule := CRule.RwStr RwStr.str_replace_all_no_contains
+@[match_pattern] abbrev CRule.str_replace_all_find_pre : CRule := CRule.RwStr RwStr.str_replace_all_find_pre
+@[match_pattern] abbrev CRule.str_replace_all_find : CRule := CRule.RwStr RwStr.str_replace_all_find
+@[match_pattern] abbrev CRule.str_replace_all_empty : CRule := CRule.RwStr RwStr.str_replace_all_empty
+@[match_pattern] abbrev CRule.str_replace_all_id : CRule := CRule.RwStr RwStr.str_replace_all_id
+@[match_pattern] abbrev CRule.str_replace_all_self : CRule := CRule.RwStr RwStr.str_replace_all_self
+@[match_pattern] abbrev CRule.str_replace_re_none : CRule := CRule.RwStr RwStr.str_replace_re_none
+@[match_pattern] abbrev CRule.str_replace_re_all_none : CRule := CRule.RwStr RwStr.str_replace_re_all_none
+@[match_pattern] abbrev CRule.str_len_concat_rec : CRule := CRule.RwStr RwStr.str_len_concat_rec
+@[match_pattern] abbrev CRule.str_len_eq_zero_concat_rec : CRule := CRule.RwStr RwStr.str_len_eq_zero_concat_rec
+@[match_pattern] abbrev CRule.str_len_eq_zero_base : CRule := CRule.RwStr RwStr.str_len_eq_zero_base
+@[match_pattern] abbrev CRule.str_indexof_self : CRule := CRule.RwStr RwStr.str_indexof_self
+@[match_pattern] abbrev CRule.str_indexof_no_contains : CRule := CRule.RwStr RwStr.str_indexof_no_contains
+@[match_pattern] abbrev CRule.str_indexof_oob : CRule := CRule.RwStr RwStr.str_indexof_oob
+@[match_pattern] abbrev CRule.str_indexof_oob2 : CRule := CRule.RwStr RwStr.str_indexof_oob2
+@[match_pattern] abbrev CRule.str_indexof_len : CRule := CRule.RwStr RwStr.str_indexof_len
+@[match_pattern] abbrev CRule.str_indexof_strip_char_pre : CRule := CRule.RwStr RwStr.str_indexof_strip_char_pre
+@[match_pattern] abbrev CRule.str_indexof_strip_prefix_len : CRule := CRule.RwStr RwStr.str_indexof_strip_prefix_len
+@[match_pattern] abbrev CRule.str_indexof_strip_sym_len : CRule := CRule.RwStr RwStr.str_indexof_strip_sym_len
+@[match_pattern] abbrev CRule.str_indexof_contains_pre : CRule := CRule.RwStr RwStr.str_indexof_contains_pre
+@[match_pattern] abbrev CRule.str_indexof_contains_concat_pre : CRule := CRule.RwStr RwStr.str_indexof_contains_concat_pre
+@[match_pattern] abbrev CRule.str_indexof_prefix_concat : CRule := CRule.RwStr RwStr.str_indexof_prefix_concat
+@[match_pattern] abbrev CRule.str_indexof_len_oob : CRule := CRule.RwStr RwStr.str_indexof_len_oob
+@[match_pattern] abbrev CRule.str_indexof_len_oob2 : CRule := CRule.RwStr RwStr.str_indexof_len_oob2
+@[match_pattern] abbrev CRule.str_indexof_find_emp : CRule := CRule.RwStr RwStr.str_indexof_find_emp
+@[match_pattern] abbrev CRule.str_indexof_eq_irr : CRule := CRule.RwStr RwStr.str_indexof_eq_irr
+@[match_pattern] abbrev CRule.str_indexof_re_none : CRule := CRule.RwStr RwStr.str_indexof_re_none
+@[match_pattern] abbrev CRule.str_indexof_re_emp_re : CRule := CRule.RwStr RwStr.str_indexof_re_emp_re
+@[match_pattern] abbrev CRule.str_to_lower_concat : CRule := CRule.RwStr RwStr.str_to_lower_concat
+@[match_pattern] abbrev CRule.str_to_upper_concat : CRule := CRule.RwStr RwStr.str_to_upper_concat
+@[match_pattern] abbrev CRule.str_to_lower_upper : CRule := CRule.RwStr RwStr.str_to_lower_upper
+@[match_pattern] abbrev CRule.str_to_lower_idem : CRule := CRule.RwStr RwStr.str_to_lower_idem
+@[match_pattern] abbrev CRule.str_to_upper_lower : CRule := CRule.RwStr RwStr.str_to_upper_lower
+@[match_pattern] abbrev CRule.str_to_upper_idem : CRule := CRule.RwStr RwStr.str_to_upper_idem
+@[match_pattern] abbrev CRule.str_to_lower_len : CRule := CRule.RwStr RwStr.str_to_lower_len
+@[match_pattern] abbrev CRule.str_to_upper_len : CRule := CRule.RwStr RwStr.str_to_upper_len
+@[match_pattern] abbrev CRule.str_to_lower_from_int : CRule := CRule.RwStr RwStr.str_to_lower_from_int
+@[match_pattern] abbrev CRule.str_to_upper_from_int : CRule := CRule.RwStr RwStr.str_to_upper_from_int
+@[match_pattern] abbrev CRule.str_to_int_concat_neg_one : CRule := CRule.RwStr RwStr.str_to_int_concat_neg_one
+@[match_pattern] abbrev CRule.str_is_digit_elim : CRule := CRule.RwStr RwStr.str_is_digit_elim
+@[match_pattern] abbrev CRule.str_leq_empty : CRule := CRule.RwStr RwStr.str_leq_empty
+@[match_pattern] abbrev CRule.str_leq_empty_eq : CRule := CRule.RwStr RwStr.str_leq_empty_eq
+@[match_pattern] abbrev CRule.str_leq_id : CRule := CRule.RwStr RwStr.str_leq_id
+@[match_pattern] abbrev CRule.str_leq_concat_false : CRule := CRule.RwStr RwStr.str_leq_concat_false
+@[match_pattern] abbrev CRule.str_leq_concat_true : CRule := CRule.RwStr RwStr.str_leq_concat_true
+@[match_pattern] abbrev CRule.str_leq_concat_base_1 : CRule := CRule.RwStr RwStr.str_leq_concat_base_1
+@[match_pattern] abbrev CRule.str_leq_concat_base_2 : CRule := CRule.RwStr RwStr.str_leq_concat_base_2
+@[match_pattern] abbrev CRule.str_lt_elim : CRule := CRule.RwStr RwStr.str_lt_elim
+@[match_pattern] abbrev CRule.str_from_int_no_ctn_nondigit : CRule := CRule.RwStr RwStr.str_from_int_no_ctn_nondigit
+@[match_pattern] abbrev CRule.str_substr_ctn_contra : CRule := CRule.RwStr RwStr.str_substr_ctn_contra
+@[match_pattern] abbrev CRule.str_substr_ctn : CRule := CRule.RwStr RwStr.str_substr_ctn
+@[match_pattern] abbrev CRule.str_replace_dual_ctn : CRule := CRule.RwStr RwStr.str_replace_dual_ctn
+@[match_pattern] abbrev CRule.str_replace_dual_ctn_false : CRule := CRule.RwStr RwStr.str_replace_dual_ctn_false
+@[match_pattern] abbrev CRule.str_replace_self_ctn_simp : CRule := CRule.RwStr RwStr.str_replace_self_ctn_simp
+@[match_pattern] abbrev CRule.str_replace_emp_ctn_src : CRule := CRule.RwStr RwStr.str_replace_emp_ctn_src
+@[match_pattern] abbrev CRule.str_substr_char_start_eq_len : CRule := CRule.RwStr RwStr.str_substr_char_start_eq_len
+@[match_pattern] abbrev CRule.str_contains_repl_char : CRule := CRule.RwStr RwStr.str_contains_repl_char
+@[match_pattern] abbrev CRule.str_contains_repl_self_tgt_char : CRule := CRule.RwStr RwStr.str_contains_repl_self_tgt_char
+@[match_pattern] abbrev CRule.str_contains_repl_self_tgt_leq_one : CRule := CRule.RwStr RwStr.str_contains_repl_self_tgt_leq_one
+@[match_pattern] abbrev CRule.str_contains_repl_self : CRule := CRule.RwStr RwStr.str_contains_repl_self
+@[match_pattern] abbrev CRule.str_contains_repl_tgt : CRule := CRule.RwStr RwStr.str_contains_repl_tgt
+@[match_pattern] abbrev CRule.str_repl_repl_len_id : CRule := CRule.RwStr RwStr.str_repl_repl_len_id
+@[match_pattern] abbrev CRule.str_repl_repl_src_tgt_no_ctn : CRule := CRule.RwStr RwStr.str_repl_repl_src_tgt_no_ctn
+@[match_pattern] abbrev CRule.str_repl_repl_tgt_self : CRule := CRule.RwStr RwStr.str_repl_repl_tgt_self
+@[match_pattern] abbrev CRule.str_repl_repl_tgt_no_ctn : CRule := CRule.RwStr RwStr.str_repl_repl_tgt_no_ctn
+@[match_pattern] abbrev CRule.str_repl_repl_src_self : CRule := CRule.RwStr RwStr.str_repl_repl_src_self
+@[match_pattern] abbrev CRule.str_repl_repl_src_inv_no_ctn1 : CRule := CRule.RwStr RwStr.str_repl_repl_src_inv_no_ctn1
+@[match_pattern] abbrev CRule.str_repl_repl_src_inv_no_ctn2 : CRule := CRule.RwStr RwStr.str_repl_repl_src_inv_no_ctn2
+@[match_pattern] abbrev CRule.str_repl_repl_src_inv_no_ctn3 : CRule := CRule.RwStr RwStr.str_repl_repl_src_inv_no_ctn3
+@[match_pattern] abbrev CRule.str_repl_repl_dual_self : CRule := CRule.RwStr RwStr.str_repl_repl_dual_self
+@[match_pattern] abbrev CRule.str_repl_repl_dual_ite1 : CRule := CRule.RwStr RwStr.str_repl_repl_dual_ite1
+@[match_pattern] abbrev CRule.str_repl_repl_dual_ite2 : CRule := CRule.RwStr RwStr.str_repl_repl_dual_ite2
+@[match_pattern] abbrev CRule.str_repl_repl_lookahead_id_simp : CRule := CRule.RwStr RwStr.str_repl_repl_lookahead_id_simp
+@[match_pattern] abbrev CRule.re_all_elim : CRule := CRule.RwStr RwStr.re_all_elim
+@[match_pattern] abbrev CRule.re_opt_elim : CRule := CRule.RwStr RwStr.re_opt_elim
+@[match_pattern] abbrev CRule.re_diff_elim : CRule := CRule.RwStr RwStr.re_diff_elim
+@[match_pattern] abbrev CRule.re_plus_elim : CRule := CRule.RwStr RwStr.re_plus_elim
+@[match_pattern] abbrev CRule.re_repeat_elim : CRule := CRule.RwStr RwStr.re_repeat_elim
+@[match_pattern] abbrev CRule.re_concat_star_swap : CRule := CRule.RwStr RwStr.re_concat_star_swap
+@[match_pattern] abbrev CRule.re_concat_star_repeat : CRule := CRule.RwStr RwStr.re_concat_star_repeat
+@[match_pattern] abbrev CRule.re_concat_star_nullable1 : CRule := CRule.RwStr RwStr.re_concat_star_nullable1
+@[match_pattern] abbrev CRule.re_concat_star_nullable2 : CRule := CRule.RwStr RwStr.re_concat_star_nullable2
+@[match_pattern] abbrev CRule.re_concat_merge : CRule := CRule.RwStr RwStr.re_concat_merge
+@[match_pattern] abbrev CRule.re_union_all : CRule := CRule.RwStr RwStr.re_union_all
+@[match_pattern] abbrev CRule.re_union_const_elim : CRule := CRule.RwStr RwStr.re_union_const_elim
+@[match_pattern] abbrev CRule.re_inter_const_elim : CRule := CRule.RwStr RwStr.re_inter_const_elim
+@[match_pattern] abbrev CRule.re_inter_all : CRule := CRule.RwStr RwStr.re_inter_all
+@[match_pattern] abbrev CRule.re_star_none : CRule := CRule.RwStr RwStr.re_star_none
+@[match_pattern] abbrev CRule.re_star_emp : CRule := CRule.RwStr RwStr.re_star_emp
+@[match_pattern] abbrev CRule.re_star_star : CRule := CRule.RwStr RwStr.re_star_star
+@[match_pattern] abbrev CRule.re_range_refl : CRule := CRule.RwStr RwStr.re_range_refl
+@[match_pattern] abbrev CRule.re_range_emp : CRule := CRule.RwStr RwStr.re_range_emp
+@[match_pattern] abbrev CRule.re_range_non_singleton_1 : CRule := CRule.RwStr RwStr.re_range_non_singleton_1
+@[match_pattern] abbrev CRule.re_range_non_singleton_2 : CRule := CRule.RwStr RwStr.re_range_non_singleton_2
+@[match_pattern] abbrev CRule.re_star_union_char : CRule := CRule.RwStr RwStr.re_star_union_char
+@[match_pattern] abbrev CRule.re_star_union_drop_emp : CRule := CRule.RwStr RwStr.re_star_union_drop_emp
+@[match_pattern] abbrev CRule.re_loop_neg : CRule := CRule.RwStr RwStr.re_loop_neg
+@[match_pattern] abbrev CRule.re_loop_star : CRule := CRule.RwStr RwStr.re_loop_star
+@[match_pattern] abbrev CRule.re_inter_cstring : CRule := CRule.RwStr RwStr.re_inter_cstring
+@[match_pattern] abbrev CRule.re_inter_cstring_neg : CRule := CRule.RwStr RwStr.re_inter_cstring_neg
+@[match_pattern] abbrev CRule.re_inter_const_const_conflict : CRule := CRule.RwStr RwStr.re_inter_const_const_conflict
+@[match_pattern] abbrev CRule.str_substr_len_include : CRule := CRule.RwStr RwStr.str_substr_len_include
+@[match_pattern] abbrev CRule.str_substr_len_include_pre : CRule := CRule.RwStr RwStr.str_substr_len_include_pre
+@[match_pattern] abbrev CRule.str_substr_len_norm : CRule := CRule.RwStr RwStr.str_substr_len_norm
+@[match_pattern] abbrev CRule.seq_len_rev : CRule := CRule.RwStr RwStr.seq_len_rev
+@[match_pattern] abbrev CRule.seq_rev_rev : CRule := CRule.RwStr RwStr.seq_rev_rev
+@[match_pattern] abbrev CRule.seq_rev_concat : CRule := CRule.RwStr RwStr.seq_rev_concat
+@[match_pattern] abbrev CRule.str_eq_repl_self_emp : CRule := CRule.RwStr RwStr.str_eq_repl_self_emp
+@[match_pattern] abbrev CRule.str_eq_repl_no_change : CRule := CRule.RwStr RwStr.str_eq_repl_no_change
+@[match_pattern] abbrev CRule.str_eq_repl_tgt_eq_len : CRule := CRule.RwStr RwStr.str_eq_repl_tgt_eq_len
+@[match_pattern] abbrev CRule.str_eq_repl_len_one_emp_prefix : CRule := CRule.RwStr RwStr.str_eq_repl_len_one_emp_prefix
+@[match_pattern] abbrev CRule.str_eq_repl_emp_tgt_nemp : CRule := CRule.RwStr RwStr.str_eq_repl_emp_tgt_nemp
+@[match_pattern] abbrev CRule.str_eq_repl_nemp_src_emp : CRule := CRule.RwStr RwStr.str_eq_repl_nemp_src_emp
+@[match_pattern] abbrev CRule.str_eq_repl_self_src : CRule := CRule.RwStr RwStr.str_eq_repl_self_src
+@[match_pattern] abbrev CRule.seq_len_unit : CRule := CRule.RwStr RwStr.seq_len_unit
+@[match_pattern] abbrev CRule.seq_nth_unit : CRule := CRule.RwStr RwStr.seq_nth_unit
+@[match_pattern] abbrev CRule.seq_nth_concat_unit : CRule := CRule.RwStr RwStr.seq_nth_concat_unit
+@[match_pattern] abbrev CRule.seq_nth_concat_unit_gen : CRule := CRule.RwStr RwStr.seq_nth_concat_unit_gen
+@[match_pattern] abbrev CRule.seq_rev_unit : CRule := CRule.RwStr RwStr.seq_rev_unit
+@[match_pattern] abbrev CRule.re_in_empty : CRule := CRule.RwStr RwStr.re_in_empty
+@[match_pattern] abbrev CRule.re_in_sigma : CRule := CRule.RwStr RwStr.re_in_sigma
+@[match_pattern] abbrev CRule.re_in_sigma_star : CRule := CRule.RwStr RwStr.re_in_sigma_star
+@[match_pattern] abbrev CRule.re_in_cstring : CRule := CRule.RwStr RwStr.re_in_cstring
+@[match_pattern] abbrev CRule.re_in_comp : CRule := CRule.RwStr RwStr.re_in_comp
+@[match_pattern] abbrev CRule.str_in_re_union_elim : CRule := CRule.RwStr RwStr.str_in_re_union_elim
+@[match_pattern] abbrev CRule.str_in_re_inter_elim : CRule := CRule.RwStr RwStr.str_in_re_inter_elim
+@[match_pattern] abbrev CRule.str_in_re_range_elim : CRule := CRule.RwStr RwStr.str_in_re_range_elim
+@[match_pattern] abbrev CRule.str_in_re_contains : CRule := CRule.RwStr RwStr.str_in_re_contains
+@[match_pattern] abbrev CRule.str_in_re_from_int_nemp_dig_range : CRule := CRule.RwStr RwStr.str_in_re_from_int_nemp_dig_range
+@[match_pattern] abbrev CRule.str_in_re_from_int_dig_range : CRule := CRule.RwStr RwStr.str_in_re_from_int_dig_range
+@[match_pattern] abbrev CRule.re_char_in_str_star : CRule := CRule.RwStr RwStr.re_char_in_str_star
+@[match_pattern] abbrev CRule.bv_concat_extract_merge : CRule := CRule.RwBV RwBV.bv_concat_extract_merge
+@[match_pattern] abbrev CRule.bv_extract_extract : CRule := CRule.RwBV RwBV.bv_extract_extract
+@[match_pattern] abbrev CRule.bv_extract_whole : CRule := CRule.RwBV RwBV.bv_extract_whole
+@[match_pattern] abbrev CRule.bv_extract_concat_1 : CRule := CRule.RwBV RwBV.bv_extract_concat_1
+@[match_pattern] abbrev CRule.bv_extract_concat_2 : CRule := CRule.RwBV RwBV.bv_extract_concat_2
+@[match_pattern] abbrev CRule.bv_extract_concat_3 : CRule := CRule.RwBV RwBV.bv_extract_concat_3
+@[match_pattern] abbrev CRule.bv_extract_concat_4 : CRule := CRule.RwBV RwBV.bv_extract_concat_4
+@[match_pattern] abbrev CRule.bv_eq_extract_elim1 : CRule := CRule.RwBV RwBV.bv_eq_extract_elim1
+@[match_pattern] abbrev CRule.bv_eq_extract_elim2 : CRule := CRule.RwBV RwBV.bv_eq_extract_elim2
+@[match_pattern] abbrev CRule.bv_eq_extract_elim3 : CRule := CRule.RwBV RwBV.bv_eq_extract_elim3
+@[match_pattern] abbrev CRule.bv_extract_not : CRule := CRule.RwBV RwBV.bv_extract_not
+@[match_pattern] abbrev CRule.bv_extract_sign_extend_1 : CRule := CRule.RwBV RwBV.bv_extract_sign_extend_1
+@[match_pattern] abbrev CRule.bv_extract_sign_extend_2 : CRule := CRule.RwBV RwBV.bv_extract_sign_extend_2
+@[match_pattern] abbrev CRule.bv_extract_sign_extend_3 : CRule := CRule.RwBV RwBV.bv_extract_sign_extend_3
+@[match_pattern] abbrev CRule.bv_not_xor : CRule := CRule.RwBV RwBV.bv_not_xor
+@[match_pattern] abbrev CRule.bv_and_simplify_1 : CRule := CRule.RwBV RwBV.bv_and_simplify_1
+@[match_pattern] abbrev CRule.bv_and_simplify_2 : CRule := CRule.RwBV RwBV.bv_and_simplify_2
+@[match_pattern] abbrev CRule.bv_or_simplify_1 : CRule := CRule.RwBV RwBV.bv_or_simplify_1
+@[match_pattern] abbrev CRule.bv_or_simplify_2 : CRule := CRule.RwBV RwBV.bv_or_simplify_2
+@[match_pattern] abbrev CRule.bv_xor_simplify_1 : CRule := CRule.RwBV RwBV.bv_xor_simplify_1
+@[match_pattern] abbrev CRule.bv_xor_simplify_2 : CRule := CRule.RwBV RwBV.bv_xor_simplify_2
+@[match_pattern] abbrev CRule.bv_xor_simplify_3 : CRule := CRule.RwBV RwBV.bv_xor_simplify_3
+@[match_pattern] abbrev CRule.bv_ult_add_one : CRule := CRule.RwBV RwBV.bv_ult_add_one
+@[match_pattern] abbrev CRule.bv_mult_slt_mult_1 : CRule := CRule.RwBV RwBV.bv_mult_slt_mult_1
+@[match_pattern] abbrev CRule.bv_mult_slt_mult_2 : CRule := CRule.RwBV RwBV.bv_mult_slt_mult_2
+@[match_pattern] abbrev CRule.bv_commutative_xor : CRule := CRule.RwBV RwBV.bv_commutative_xor
+@[match_pattern] abbrev CRule.bv_commutative_comp : CRule := CRule.RwBV RwBV.bv_commutative_comp
+@[match_pattern] abbrev CRule.bv_zero_extend_eliminate_0 : CRule := CRule.RwBV RwBV.bv_zero_extend_eliminate_0
+@[match_pattern] abbrev CRule.bv_sign_extend_eliminate_0 : CRule := CRule.RwBV RwBV.bv_sign_extend_eliminate_0
+@[match_pattern] abbrev CRule.bv_not_neq : CRule := CRule.RwBV RwBV.bv_not_neq
+@[match_pattern] abbrev CRule.bv_ult_ones : CRule := CRule.RwBV RwBV.bv_ult_ones
+@[match_pattern] abbrev CRule.bv_concat_merge_const : CRule := CRule.RwBV RwBV.bv_concat_merge_const
+@[match_pattern] abbrev CRule.bv_commutative_add : CRule := CRule.RwBV RwBV.bv_commutative_add
+@[match_pattern] abbrev CRule.bv_sub_eliminate : CRule := CRule.RwBV RwBV.bv_sub_eliminate
+@[match_pattern] abbrev CRule.bv_ite_width_one : CRule := CRule.RwBV RwBV.bv_ite_width_one
+@[match_pattern] abbrev CRule.bv_ite_width_one_not : CRule := CRule.RwBV RwBV.bv_ite_width_one_not
+@[match_pattern] abbrev CRule.bv_eq_xor_solve : CRule := CRule.RwBV RwBV.bv_eq_xor_solve
+@[match_pattern] abbrev CRule.bv_eq_not_solve : CRule := CRule.RwBV RwBV.bv_eq_not_solve
+@[match_pattern] abbrev CRule.bv_ugt_eliminate : CRule := CRule.RwBV RwBV.bv_ugt_eliminate
+@[match_pattern] abbrev CRule.bv_uge_eliminate : CRule := CRule.RwBV RwBV.bv_uge_eliminate
+@[match_pattern] abbrev CRule.bv_sgt_eliminate : CRule := CRule.RwBV RwBV.bv_sgt_eliminate
+@[match_pattern] abbrev CRule.bv_sge_eliminate : CRule := CRule.RwBV RwBV.bv_sge_eliminate
+@[match_pattern] abbrev CRule.bv_sle_eliminate : CRule := CRule.RwBV RwBV.bv_sle_eliminate
+@[match_pattern] abbrev CRule.bv_redor_eliminate : CRule := CRule.RwBV RwBV.bv_redor_eliminate
+@[match_pattern] abbrev CRule.bv_redand_eliminate : CRule := CRule.RwBV RwBV.bv_redand_eliminate
+@[match_pattern] abbrev CRule.bv_ule_eliminate : CRule := CRule.RwBV RwBV.bv_ule_eliminate
+@[match_pattern] abbrev CRule.bv_comp_eliminate : CRule := CRule.RwBV RwBV.bv_comp_eliminate
+@[match_pattern] abbrev CRule.bv_rotate_left_eliminate_1 : CRule := CRule.RwBV RwBV.bv_rotate_left_eliminate_1
+@[match_pattern] abbrev CRule.bv_rotate_left_eliminate_2 : CRule := CRule.RwBV RwBV.bv_rotate_left_eliminate_2
+@[match_pattern] abbrev CRule.bv_rotate_right_eliminate_1 : CRule := CRule.RwBV RwBV.bv_rotate_right_eliminate_1
+@[match_pattern] abbrev CRule.bv_rotate_right_eliminate_2 : CRule := CRule.RwBV RwBV.bv_rotate_right_eliminate_2
+@[match_pattern] abbrev CRule.bv_nand_eliminate : CRule := CRule.RwBV RwBV.bv_nand_eliminate
+@[match_pattern] abbrev CRule.bv_nor_eliminate : CRule := CRule.RwBV RwBV.bv_nor_eliminate
+@[match_pattern] abbrev CRule.bv_xnor_eliminate : CRule := CRule.RwBV RwBV.bv_xnor_eliminate
+@[match_pattern] abbrev CRule.bv_sdiv_eliminate : CRule := CRule.RwBV RwBV.bv_sdiv_eliminate
+@[match_pattern] abbrev CRule.bv_zero_extend_eliminate : CRule := CRule.RwBV RwBV.bv_zero_extend_eliminate
+@[match_pattern] abbrev CRule.bv_uaddo_eliminate : CRule := CRule.RwBV RwBV.bv_uaddo_eliminate
+@[match_pattern] abbrev CRule.bv_saddo_eliminate : CRule := CRule.RwBV RwBV.bv_saddo_eliminate
+@[match_pattern] abbrev CRule.bv_sdivo_eliminate : CRule := CRule.RwBV RwBV.bv_sdivo_eliminate
+@[match_pattern] abbrev CRule.bv_smod_eliminate : CRule := CRule.RwBV RwBV.bv_smod_eliminate
+@[match_pattern] abbrev CRule.bv_srem_eliminate : CRule := CRule.RwBV RwBV.bv_srem_eliminate
+@[match_pattern] abbrev CRule.bv_usubo_eliminate : CRule := CRule.RwBV RwBV.bv_usubo_eliminate
+@[match_pattern] abbrev CRule.bv_ssubo_eliminate : CRule := CRule.RwBV RwBV.bv_ssubo_eliminate
+@[match_pattern] abbrev CRule.bv_nego_eliminate : CRule := CRule.RwBV RwBV.bv_nego_eliminate
+@[match_pattern] abbrev CRule.bv_ite_equal_children : CRule := CRule.RwBV RwBV.bv_ite_equal_children
+@[match_pattern] abbrev CRule.bv_ite_const_cond_1 : CRule := CRule.RwBV RwBV.bv_ite_const_cond_1
+@[match_pattern] abbrev CRule.bv_ite_const_cond_2 : CRule := CRule.RwBV RwBV.bv_ite_const_cond_2
+@[match_pattern] abbrev CRule.bv_ite_const_children_1 : CRule := CRule.RwBV RwBV.bv_ite_const_children_1
+@[match_pattern] abbrev CRule.bv_ite_const_children_2 : CRule := CRule.RwBV RwBV.bv_ite_const_children_2
+@[match_pattern] abbrev CRule.bv_ite_equal_cond_1 : CRule := CRule.RwBV RwBV.bv_ite_equal_cond_1
+@[match_pattern] abbrev CRule.bv_ite_equal_cond_2 : CRule := CRule.RwBV RwBV.bv_ite_equal_cond_2
+@[match_pattern] abbrev CRule.bv_ite_equal_cond_3 : CRule := CRule.RwBV RwBV.bv_ite_equal_cond_3
+@[match_pattern] abbrev CRule.bv_ite_merge_then_if : CRule := CRule.RwBV RwBV.bv_ite_merge_then_if
+@[match_pattern] abbrev CRule.bv_ite_merge_else_if : CRule := CRule.RwBV RwBV.bv_ite_merge_else_if
+@[match_pattern] abbrev CRule.bv_ite_merge_then_else : CRule := CRule.RwBV RwBV.bv_ite_merge_then_else
+@[match_pattern] abbrev CRule.bv_ite_merge_else_else : CRule := CRule.RwBV RwBV.bv_ite_merge_else_else
+@[match_pattern] abbrev CRule.bv_shl_by_const_0 : CRule := CRule.RwBV RwBV.bv_shl_by_const_0
+@[match_pattern] abbrev CRule.bv_shl_by_const_1 : CRule := CRule.RwBV RwBV.bv_shl_by_const_1
+@[match_pattern] abbrev CRule.bv_shl_by_const_2 : CRule := CRule.RwBV RwBV.bv_shl_by_const_2
+@[match_pattern] abbrev CRule.bv_lshr_by_const_0 : CRule := CRule.RwBV RwBV.bv_lshr_by_const_0
+@[match_pattern] abbrev CRule.bv_lshr_by_const_1 : CRule := CRule.RwBV RwBV.bv_lshr_by_const_1
+@[match_pattern] abbrev CRule.bv_lshr_by_const_2 : CRule := CRule.RwBV RwBV.bv_lshr_by_const_2
+@[match_pattern] abbrev CRule.bv_ashr_by_const_0 : CRule := CRule.RwBV RwBV.bv_ashr_by_const_0
+@[match_pattern] abbrev CRule.bv_ashr_by_const_1 : CRule := CRule.RwBV RwBV.bv_ashr_by_const_1
+@[match_pattern] abbrev CRule.bv_ashr_by_const_2 : CRule := CRule.RwBV RwBV.bv_ashr_by_const_2
+@[match_pattern] abbrev CRule.bv_and_concat_pullup : CRule := CRule.RwBV RwBV.bv_and_concat_pullup
+@[match_pattern] abbrev CRule.bv_or_concat_pullup : CRule := CRule.RwBV RwBV.bv_or_concat_pullup
+@[match_pattern] abbrev CRule.bv_xor_concat_pullup : CRule := CRule.RwBV RwBV.bv_xor_concat_pullup
+@[match_pattern] abbrev CRule.bv_and_concat_pullup2 : CRule := CRule.RwBV RwBV.bv_and_concat_pullup2
+@[match_pattern] abbrev CRule.bv_or_concat_pullup2 : CRule := CRule.RwBV RwBV.bv_or_concat_pullup2
+@[match_pattern] abbrev CRule.bv_xor_concat_pullup2 : CRule := CRule.RwBV RwBV.bv_xor_concat_pullup2
+@[match_pattern] abbrev CRule.bv_and_concat_pullup3 : CRule := CRule.RwBV RwBV.bv_and_concat_pullup3
+@[match_pattern] abbrev CRule.bv_or_concat_pullup3 : CRule := CRule.RwBV RwBV.bv_or_concat_pullup3
+@[match_pattern] abbrev CRule.bv_xor_concat_pullup3 : CRule := CRule.RwBV RwBV.bv_xor_concat_pullup3
+@[match_pattern] abbrev CRule.bv_xor_duplicate : CRule := CRule.RwBV RwBV.bv_xor_duplicate
+@[match_pattern] abbrev CRule.bv_xor_ones : CRule := CRule.RwBV RwBV.bv_xor_ones
+@[match_pattern] abbrev CRule.bv_xor_not : CRule := CRule.RwBV RwBV.bv_xor_not
+@[match_pattern] abbrev CRule.bv_not_idemp : CRule := CRule.RwBV RwBV.bv_not_idemp
+@[match_pattern] abbrev CRule.bv_ult_zero_1 : CRule := CRule.RwBV RwBV.bv_ult_zero_1
+@[match_pattern] abbrev CRule.bv_ult_zero_2 : CRule := CRule.RwBV RwBV.bv_ult_zero_2
+@[match_pattern] abbrev CRule.bv_ult_self : CRule := CRule.RwBV RwBV.bv_ult_self
+@[match_pattern] abbrev CRule.bv_lt_self : CRule := CRule.RwBV RwBV.bv_lt_self
+@[match_pattern] abbrev CRule.bv_ule_self : CRule := CRule.RwBV RwBV.bv_ule_self
+@[match_pattern] abbrev CRule.bv_ule_zero : CRule := CRule.RwBV RwBV.bv_ule_zero
+@[match_pattern] abbrev CRule.bv_zero_ule : CRule := CRule.RwBV RwBV.bv_zero_ule
+@[match_pattern] abbrev CRule.bv_sle_self : CRule := CRule.RwBV RwBV.bv_sle_self
+@[match_pattern] abbrev CRule.bv_ule_max : CRule := CRule.RwBV RwBV.bv_ule_max
+@[match_pattern] abbrev CRule.bv_not_ult : CRule := CRule.RwBV RwBV.bv_not_ult
+@[match_pattern] abbrev CRule.bv_mult_pow2_1 : CRule := CRule.RwBV RwBV.bv_mult_pow2_1
+@[match_pattern] abbrev CRule.bv_mult_pow2_2 : CRule := CRule.RwBV RwBV.bv_mult_pow2_2
+@[match_pattern] abbrev CRule.bv_mult_pow2_2b : CRule := CRule.RwBV RwBV.bv_mult_pow2_2b
+@[match_pattern] abbrev CRule.bv_extract_mult_leading_bit : CRule := CRule.RwBV RwBV.bv_extract_mult_leading_bit
+@[match_pattern] abbrev CRule.bv_udiv_pow2_not_one : CRule := CRule.RwBV RwBV.bv_udiv_pow2_not_one
+@[match_pattern] abbrev CRule.bv_udiv_zero : CRule := CRule.RwBV RwBV.bv_udiv_zero
+@[match_pattern] abbrev CRule.bv_udiv_one : CRule := CRule.RwBV RwBV.bv_udiv_one
+@[match_pattern] abbrev CRule.bv_urem_pow2_not_one : CRule := CRule.RwBV RwBV.bv_urem_pow2_not_one
+@[match_pattern] abbrev CRule.bv_urem_one : CRule := CRule.RwBV RwBV.bv_urem_one
+@[match_pattern] abbrev CRule.bv_urem_self : CRule := CRule.RwBV RwBV.bv_urem_self
+@[match_pattern] abbrev CRule.bv_shl_zero : CRule := CRule.RwBV RwBV.bv_shl_zero
+@[match_pattern] abbrev CRule.bv_lshr_zero : CRule := CRule.RwBV RwBV.bv_lshr_zero
+@[match_pattern] abbrev CRule.bv_ashr_zero : CRule := CRule.RwBV RwBV.bv_ashr_zero
+@[match_pattern] abbrev CRule.bv_ugt_urem : CRule := CRule.RwBV RwBV.bv_ugt_urem
+@[match_pattern] abbrev CRule.bv_ult_one : CRule := CRule.RwBV RwBV.bv_ult_one
+@[match_pattern] abbrev CRule.bv_merge_sign_extend_1 : CRule := CRule.RwBV RwBV.bv_merge_sign_extend_1
+@[match_pattern] abbrev CRule.bv_merge_sign_extend_2 : CRule := CRule.RwBV RwBV.bv_merge_sign_extend_2
+@[match_pattern] abbrev CRule.bv_sign_extend_eq_const_1 : CRule := CRule.RwBV RwBV.bv_sign_extend_eq_const_1
+@[match_pattern] abbrev CRule.bv_sign_extend_eq_const_2 : CRule := CRule.RwBV RwBV.bv_sign_extend_eq_const_2
+@[match_pattern] abbrev CRule.bv_zero_extend_ult_const_1 : CRule := CRule.RwBV RwBV.bv_zero_extend_ult_const_1
+@[match_pattern] abbrev CRule.bv_zero_extend_ult_const_2 : CRule := CRule.RwBV RwBV.bv_zero_extend_ult_const_2
+@[match_pattern] abbrev CRule.bv_sign_extend_ult_const_1 : CRule := CRule.RwBV RwBV.bv_sign_extend_ult_const_1
+@[match_pattern] abbrev CRule.bv_sign_extend_ult_const_2 : CRule := CRule.RwBV RwBV.bv_sign_extend_ult_const_2
+@[match_pattern] abbrev CRule.bv_sign_extend_ult_const_3 : CRule := CRule.RwBV RwBV.bv_sign_extend_ult_const_3
+@[match_pattern] abbrev CRule.bv_sign_extend_ult_const_4 : CRule := CRule.RwBV RwBV.bv_sign_extend_ult_const_4
+@[match_pattern] abbrev CRule.uf_bv2nat_int2bv : CRule := CRule.RwBV RwBV.uf_bv2nat_int2bv
+@[match_pattern] abbrev CRule.uf_bv2nat_int2bv_extend : CRule := CRule.RwBV RwBV.uf_bv2nat_int2bv_extend
+@[match_pattern] abbrev CRule.uf_bv2nat_int2bv_extract : CRule := CRule.RwBV RwBV.uf_bv2nat_int2bv_extract
+@[match_pattern] abbrev CRule.uf_int2bv_bv2nat : CRule := CRule.RwBV RwBV.uf_int2bv_bv2nat
+@[match_pattern] abbrev CRule.uf_bv2nat_geq_elim : CRule := CRule.RwBV RwBV.uf_bv2nat_geq_elim
+@[match_pattern] abbrev CRule.uf_int2bv_bvult_equiv : CRule := CRule.RwBV RwBV.uf_int2bv_bvult_equiv
+@[match_pattern] abbrev CRule.uf_int2bv_bvule_equiv : CRule := CRule.RwBV RwBV.uf_int2bv_bvule_equiv
+@[match_pattern] abbrev CRule.uf_sbv_to_int_elim : CRule := CRule.RwBV RwBV.uf_sbv_to_int_elim
+@[match_pattern] abbrev CRule.bool_double_not_elim : CRule := CRule.RwBool RwBool.bool_double_not_elim
+@[match_pattern] abbrev CRule.bool_not_true : CRule := CRule.RwBool RwBool.bool_not_true
+@[match_pattern] abbrev CRule.bool_not_false : CRule := CRule.RwBool RwBool.bool_not_false
+@[match_pattern] abbrev CRule.bool_eq_true : CRule := CRule.RwBool RwBool.bool_eq_true
+@[match_pattern] abbrev CRule.bool_eq_false : CRule := CRule.RwBool RwBool.bool_eq_false
+@[match_pattern] abbrev CRule.bool_eq_nrefl : CRule := CRule.RwBool RwBool.bool_eq_nrefl
+@[match_pattern] abbrev CRule.bool_impl_false1 : CRule := CRule.RwBool RwBool.bool_impl_false1
+@[match_pattern] abbrev CRule.bool_impl_false2 : CRule := CRule.RwBool RwBool.bool_impl_false2
+@[match_pattern] abbrev CRule.bool_impl_true1 : CRule := CRule.RwBool RwBool.bool_impl_true1
+@[match_pattern] abbrev CRule.bool_impl_true2 : CRule := CRule.RwBool RwBool.bool_impl_true2
+@[match_pattern] abbrev CRule.bool_impl_elim : CRule := CRule.RwBool RwBool.bool_impl_elim
+@[match_pattern] abbrev CRule.bool_dual_impl_eq : CRule := CRule.RwBool RwBool.bool_dual_impl_eq
+@[match_pattern] abbrev CRule.bool_and_conf : CRule := CRule.RwBool RwBool.bool_and_conf
+@[match_pattern] abbrev CRule.bool_and_conf2 : CRule := CRule.RwBool RwBool.bool_and_conf2
+@[match_pattern] abbrev CRule.bool_or_taut : CRule := CRule.RwBool RwBool.bool_or_taut
+@[match_pattern] abbrev CRule.bool_or_taut2 : CRule := CRule.RwBool RwBool.bool_or_taut2
+@[match_pattern] abbrev CRule.bool_or_de_morgan : CRule := CRule.RwBool RwBool.bool_or_de_morgan
+@[match_pattern] abbrev CRule.bool_implies_de_morgan : CRule := CRule.RwBool RwBool.bool_implies_de_morgan
+@[match_pattern] abbrev CRule.bool_and_de_morgan : CRule := CRule.RwBool RwBool.bool_and_de_morgan
+@[match_pattern] abbrev CRule.bool_or_and_distrib : CRule := CRule.RwBool RwBool.bool_or_and_distrib
+@[match_pattern] abbrev CRule.bool_implies_or_distrib : CRule := CRule.RwBool RwBool.bool_implies_or_distrib
+@[match_pattern] abbrev CRule.bool_xor_refl : CRule := CRule.RwBool RwBool.bool_xor_refl
+@[match_pattern] abbrev CRule.bool_xor_nrefl : CRule := CRule.RwBool RwBool.bool_xor_nrefl
+@[match_pattern] abbrev CRule.bool_xor_false : CRule := CRule.RwBool RwBool.bool_xor_false
+@[match_pattern] abbrev CRule.bool_xor_true : CRule := CRule.RwBool RwBool.bool_xor_true
+@[match_pattern] abbrev CRule.bool_xor_comm : CRule := CRule.RwBool RwBool.bool_xor_comm
+@[match_pattern] abbrev CRule.bool_xor_elim : CRule := CRule.RwBool RwBool.bool_xor_elim
+@[match_pattern] abbrev CRule.bool_not_xor_elim : CRule := CRule.RwBool RwBool.bool_not_xor_elim
+@[match_pattern] abbrev CRule.bool_not_eq_elim1 : CRule := CRule.RwBool RwBool.bool_not_eq_elim1
+@[match_pattern] abbrev CRule.bool_not_eq_elim2 : CRule := CRule.RwBool RwBool.bool_not_eq_elim2
+@[match_pattern] abbrev CRule.ite_neg_branch : CRule := CRule.RwBool RwBool.ite_neg_branch
+@[match_pattern] abbrev CRule.ite_then_true : CRule := CRule.RwBool RwBool.ite_then_true
+@[match_pattern] abbrev CRule.ite_else_false : CRule := CRule.RwBool RwBool.ite_else_false
+@[match_pattern] abbrev CRule.ite_then_false : CRule := CRule.RwBool RwBool.ite_then_false
+@[match_pattern] abbrev CRule.ite_else_true : CRule := CRule.RwBool RwBool.ite_else_true
+@[match_pattern] abbrev CRule.ite_then_lookahead_self : CRule := CRule.RwBool RwBool.ite_then_lookahead_self
+@[match_pattern] abbrev CRule.ite_else_lookahead_self : CRule := CRule.RwBool RwBool.ite_else_lookahead_self
+@[match_pattern] abbrev CRule.ite_then_lookahead_not_self : CRule := CRule.RwBool RwBool.ite_then_lookahead_not_self
+@[match_pattern] abbrev CRule.ite_else_lookahead_not_self : CRule := CRule.RwBool RwBool.ite_else_lookahead_not_self
+@[match_pattern] abbrev CRule.ite_expand : CRule := CRule.RwBool RwBool.ite_expand
+@[match_pattern] abbrev CRule.bool_not_ite_elim : CRule := CRule.RwBool RwBool.bool_not_ite_elim
+@[match_pattern] abbrev CRule.ite_true_cond : CRule := CRule.RwBool RwBool.ite_true_cond
+@[match_pattern] abbrev CRule.ite_false_cond : CRule := CRule.RwBool RwBool.ite_false_cond
+@[match_pattern] abbrev CRule.ite_not_cond : CRule := CRule.RwBool RwBool.ite_not_cond
+@[match_pattern] abbrev CRule.ite_eq_branch : CRule := CRule.RwBool RwBool.ite_eq_branch
+@[match_pattern] abbrev CRule.ite_then_lookahead : CRule := CRule.RwBool RwBool.ite_then_lookahead
+@[match_pattern] abbrev CRule.ite_else_lookahead : CRule := CRule.RwBool RwBool.ite_else_lookahead
+@[match_pattern] abbrev CRule.ite_then_neg_lookahead : CRule := CRule.RwBool RwBool.ite_then_neg_lookahead
+@[match_pattern] abbrev CRule.ite_else_neg_lookahead : CRule := CRule.RwBool RwBool.ite_else_neg_lookahead
+@[match_pattern] abbrev CRule.arith_div_total_zero_real : CRule := CRule.RwArith RwArith.arith_div_total_zero_real
+@[match_pattern] abbrev CRule.arith_div_total_zero_int : CRule := CRule.RwArith RwArith.arith_div_total_zero_int
+@[match_pattern] abbrev CRule.arith_int_div_total : CRule := CRule.RwArith RwArith.arith_int_div_total
+@[match_pattern] abbrev CRule.arith_int_div_total_one : CRule := CRule.RwArith RwArith.arith_int_div_total_one
+@[match_pattern] abbrev CRule.arith_int_div_total_zero : CRule := CRule.RwArith RwArith.arith_int_div_total_zero
+@[match_pattern] abbrev CRule.arith_int_div_total_neg : CRule := CRule.RwArith RwArith.arith_int_div_total_neg
+@[match_pattern] abbrev CRule.arith_int_mod_total : CRule := CRule.RwArith RwArith.arith_int_mod_total
+@[match_pattern] abbrev CRule.arith_int_mod_total_one : CRule := CRule.RwArith RwArith.arith_int_mod_total_one
+@[match_pattern] abbrev CRule.arith_int_mod_total_zero : CRule := CRule.RwArith RwArith.arith_int_mod_total_zero
+@[match_pattern] abbrev CRule.arith_int_mod_total_neg : CRule := CRule.RwArith RwArith.arith_int_mod_total_neg
+@[match_pattern] abbrev CRule.arith_int_div_total_over_mod : CRule := CRule.RwArith RwArith.arith_int_div_total_over_mod
+@[match_pattern] abbrev CRule.arith_elim_gt : CRule := CRule.RwArith RwArith.arith_elim_gt
+@[match_pattern] abbrev CRule.arith_elim_lt : CRule := CRule.RwArith RwArith.arith_elim_lt
+@[match_pattern] abbrev CRule.arith_elim_int_gt : CRule := CRule.RwArith RwArith.arith_elim_int_gt
+@[match_pattern] abbrev CRule.arith_elim_int_lt : CRule := CRule.RwArith RwArith.arith_elim_int_lt
+@[match_pattern] abbrev CRule.arith_elim_leq : CRule := CRule.RwArith RwArith.arith_elim_leq
+@[match_pattern] abbrev CRule.arith_leq_norm : CRule := CRule.RwArith RwArith.arith_leq_norm
+@[match_pattern] abbrev CRule.arith_geq_tighten : CRule := CRule.RwArith RwArith.arith_geq_tighten
+@[match_pattern] abbrev CRule.arith_geq_norm1_int : CRule := CRule.RwArith RwArith.arith_geq_norm1_int
+@[match_pattern] abbrev CRule.arith_geq_norm1_real : CRule := CRule.RwArith RwArith.arith_geq_norm1_real
+@[match_pattern] abbrev CRule.arith_eq_elim_real : CRule := CRule.RwArith RwArith.arith_eq_elim_real
+@[match_pattern] abbrev CRule.arith_eq_elim_int : CRule := CRule.RwArith RwArith.arith_eq_elim_int
+@[match_pattern] abbrev CRule.arith_to_int_elim_to_real : CRule := CRule.RwArith RwArith.arith_to_int_elim_to_real
+@[match_pattern] abbrev CRule.arith_is_int_elim_to_real : CRule := CRule.RwArith RwArith.arith_is_int_elim_to_real
+@[match_pattern] abbrev CRule.arith_div_int_to_real : CRule := CRule.RwArith RwArith.arith_div_int_to_real
+@[match_pattern] abbrev CRule.arith_div_total_int_to_real : CRule := CRule.RwArith RwArith.arith_div_total_int_to_real
+@[match_pattern] abbrev CRule.arith_mod_over_mod_1 : CRule := CRule.RwArith RwArith.arith_mod_over_mod_1
+@[match_pattern] abbrev CRule.arith_mod_over_mod : CRule := CRule.RwArith RwArith.arith_mod_over_mod
+@[match_pattern] abbrev CRule.arith_mod_over_mod_mult : CRule := CRule.RwArith RwArith.arith_mod_over_mod_mult
+@[match_pattern] abbrev CRule.arith_int_eq_conflict : CRule := CRule.RwArith RwArith.arith_int_eq_conflict
+@[match_pattern] abbrev CRule.arith_int_geq_tighten : CRule := CRule.RwArith RwArith.arith_int_geq_tighten
+@[match_pattern] abbrev CRule.arith_divisible_elim : CRule := CRule.RwArith RwArith.arith_divisible_elim
+@[match_pattern] abbrev CRule.arith_abs_eq : CRule := CRule.RwArith RwArith.arith_abs_eq
+@[match_pattern] abbrev CRule.arith_abs_int_gt : CRule := CRule.RwArith RwArith.arith_abs_int_gt
+@[match_pattern] abbrev CRule.arith_abs_real_gt : CRule := CRule.RwArith RwArith.arith_abs_real_gt
+@[match_pattern] abbrev CRule.arith_geq_ite_lift : CRule := CRule.RwArith RwArith.arith_geq_ite_lift
+@[match_pattern] abbrev CRule.arith_leq_ite_lift : CRule := CRule.RwArith RwArith.arith_leq_ite_lift
+@[match_pattern] abbrev CRule.arith_min_lt1 : CRule := CRule.RwArith RwArith.arith_min_lt1
+@[match_pattern] abbrev CRule.arith_min_lt2 : CRule := CRule.RwArith RwArith.arith_min_lt2
+@[match_pattern] abbrev CRule.arith_max_geq1 : CRule := CRule.RwArith RwArith.arith_max_geq1
+@[match_pattern] abbrev CRule.arith_max_geq2 : CRule := CRule.RwArith RwArith.arith_max_geq2
+@[match_pattern] abbrev CRule.sets_eq_singleton_emp : CRule := CRule.RwSets RwSets.sets_eq_singleton_emp
+@[match_pattern] abbrev CRule.sets_member_singleton : CRule := CRule.RwSets RwSets.sets_member_singleton
+@[match_pattern] abbrev CRule.sets_member_emp : CRule := CRule.RwSets RwSets.sets_member_emp
+@[match_pattern] abbrev CRule.sets_subset_elim : CRule := CRule.RwSets RwSets.sets_subset_elim
+@[match_pattern] abbrev CRule.sets_insert_elim : CRule := CRule.RwSets RwSets.sets_insert_elim
+@[match_pattern] abbrev CRule.sets_union_comm : CRule := CRule.RwSets RwSets.sets_union_comm
+@[match_pattern] abbrev CRule.sets_inter_comm : CRule := CRule.RwSets RwSets.sets_inter_comm
+@[match_pattern] abbrev CRule.sets_inter_emp1 : CRule := CRule.RwSets RwSets.sets_inter_emp1
+@[match_pattern] abbrev CRule.sets_inter_emp2 : CRule := CRule.RwSets RwSets.sets_inter_emp2
+@[match_pattern] abbrev CRule.sets_minus_emp1 : CRule := CRule.RwSets RwSets.sets_minus_emp1
+@[match_pattern] abbrev CRule.sets_minus_emp2 : CRule := CRule.RwSets RwSets.sets_minus_emp2
+@[match_pattern] abbrev CRule.sets_union_emp1 : CRule := CRule.RwSets RwSets.sets_union_emp1
+@[match_pattern] abbrev CRule.sets_union_emp2 : CRule := CRule.RwSets RwSets.sets_union_emp2
+@[match_pattern] abbrev CRule.sets_inter_member : CRule := CRule.RwSets RwSets.sets_inter_member
+@[match_pattern] abbrev CRule.sets_minus_member : CRule := CRule.RwSets RwSets.sets_minus_member
+@[match_pattern] abbrev CRule.sets_union_member : CRule := CRule.RwSets RwSets.sets_union_member
+@[match_pattern] abbrev CRule.sets_choose_singleton : CRule := CRule.RwSets RwSets.sets_choose_singleton
+@[match_pattern] abbrev CRule.sets_minus_self : CRule := CRule.RwSets RwSets.sets_minus_self
+@[match_pattern] abbrev CRule.sets_union_self : CRule := CRule.RwSets RwSets.sets_union_self
+@[match_pattern] abbrev CRule.sets_inter_self : CRule := CRule.RwSets RwSets.sets_inter_self
+@[match_pattern] abbrev CRule.sets_is_empty_elim : CRule := CRule.RwSets RwSets.sets_is_empty_elim
+@[match_pattern] abbrev CRule.sets_is_singleton_elim : CRule := CRule.RwSets RwSets.sets_is_singleton_elim
+@[match_pattern] abbrev CRule.array_read_over_write : CRule := CRule.RwArray RwArray.array_read_over_write
+@[match_pattern] abbrev CRule.array_read_over_write2 : CRule := CRule.RwArray RwArray.array_read_over_write2
+@[match_pattern] abbrev CRule.array_store_overwrite : CRule := CRule.RwArray RwArray.array_store_overwrite
+@[match_pattern] abbrev CRule.array_store_self : CRule := CRule.RwArray RwArray.array_store_self
+@[match_pattern] abbrev CRule.array_read_over_write_split : CRule := CRule.RwArray RwArray.array_read_over_write_split
+@[match_pattern] abbrev CRule.array_store_swap : CRule := CRule.RwArray RwArray.array_store_swap
+@[match_pattern] abbrev CRule.eq_refl : CRule := CRule.RwEq RwEq.eq_refl
+@[match_pattern] abbrev CRule.eq_symm : CRule := CRule.RwEq RwEq.eq_symm
+@[match_pattern] abbrev CRule.eq_cond_deq : CRule := CRule.RwEq RwEq.eq_cond_deq
+@[match_pattern] abbrev CRule.eq_ite_lift : CRule := CRule.RwEq RwEq.eq_ite_lift
+@[match_pattern] abbrev CRule.distinct_binary_elim : CRule := CRule.RwEq RwEq.distinct_binary_elim
 
 /-
 -/
