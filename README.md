@@ -248,10 +248,14 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
 `scripts/run-ci.sh cpc-proofs`):
 
 - Every rule, `Cpc.Proofs.Checker`, `Cpc.ApiCorrect` and the rest of the
-  `CpcVerification` library are built. From scratch this is about five hours on
-  a CI runner, close to GitHub's limit of six hours a job, so the build is split
-  into up to three jobs of at most 150 minutes of building each: a job that runs
-  out of time saves what it built to the cache, and the next one continues.
+  `CpcVerification` library are built. From scratch this is about 6.7 hours of
+  Lean, five in one job, so it is split: a base job builds what the rules
+  share, six jobs build the rules side by side (they do not import each other),
+  and a final job gathers their builds and builds the checker
+  (`scripts/cpc-proofs-plan.py` makes the split). When little is left to
+  build, the base job does it all.
+- A failed batch does not stop the others. What every job built is saved, and
+  re-running the failed jobs resumes from it.
 - A pull request's first run starts from main's cached build, and Lake rebuilds
   only what changed. One that changes proofs only takes minutes. One that adds
   a rule or changes a definition many proofs share rebuilds most of the proof,

@@ -18,7 +18,8 @@ maximum-parallelism behavior and can require a large amount of RAM.
 
 With --jobs N greater than one, Lake runs up to N Lean processes at once. The
 modules known to need the most memory (HEAVY in this script) are then built
-first, one at a time, and the other rules after them.
+first, one at a time (what each imports before it, N at a time), and the other
+rules after them.
 
 A step that fails does not stop the build: the remaining steps still run, so
 that one build reports every broken proof. The errors of each failed step are
@@ -33,6 +34,11 @@ Options:
                        library: Cpc.Proofs.Checker, Cpc.ApiCorrect and the few
                        modules that no rule imports. This is the whole proof.
   --package PKG        Cpc (default) or CpcMini.
+  --targets FILE       Build the modules FILE lists, one a line, instead of
+                       every rule (the heavy ones among them first, as above).
+                       With --with-checker, FILE may be empty. CI's parallel
+                       build (scripts/cpc-proofs-plan.py) gives each job its
+                       part this way.
   --budget MINUTES     Stop after MINUTES: the Lake invocation running then is
                        stopped, none is started after it, and the exit status
                        is 3 unless everything got built. What Lake finished is
@@ -82,6 +88,7 @@ package=Cpc
 budget=""
 check=false
 log=""
+targets_file=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -102,6 +109,8 @@ while [ "$#" -gt 0 ]; do
     --budget) budget="${2:-}"; shift ;;
     --budget=*) budget="${1#--budget=}" ;;
     --check) check=true ;;
+    --targets) targets_file="${2:-}"; shift ;;
+    --targets=*) targets_file="${1#--targets=}" ;;
     --log) log="${2:-}"; shift ;;
     --log=*) log="${1#--log=}" ;;
     --dry-run) dry_run=true ;;
@@ -208,6 +217,18 @@ done < <(find "${rules_dir}" -maxdepth 1 -type f -name '*.lean' | sort)
 
 [ "${#modules[@]}" -gt 0 ] || die "no rule files found under ${rules_dir}"
 
+# Or the modules a file lists.
+if [ -n "${targets_file}" ]; then
+  [ -f "${targets_file}" ] || die "no such file: ${targets_file}"
+  modules=()
+  while read -r module; do
+    [ -n "${module}" ] || continue
+    [ -f "${repo_root}/${module//.//}.lean" ] || die "no source for ${module} (from ${targets_file})"
+    modules+=("${module}")
+  done < "${targets_file}"
+  [ "${#modules[@]}" -gt 0 ] || [ "${with_checker}" = true ] || die "no modules listed in ${targets_file}"
+fi
+
 # What a complete build has built: the library takes in the rules.
 if [ "${with_checker}" = true ]; then
   targets=("${library}")
@@ -236,8 +257,12 @@ if [ "${dry_run}" != true ] && [ "${do_clean}" != true ] && all_built; then
   exit 0
 fi
 
-echo "Rules directory: ${package}/Proofs/Rules"
-echo "Rule count: ${#modules[@]}"
+if [ -n "${targets_file}" ]; then
+  echo "Modules: ${#modules[@]}, from ${targets_file}"
+else
+  echo "Rules directory: ${package}/Proofs/Rules"
+  echo "Rule count: ${#modules[@]}"
+fi
 if [ "${all_at_once}" = true ]; then
   echo "Build mode: all at once (high memory)"
 else
@@ -459,14 +484,38 @@ step() {
   fi
 }
 
+# The modules of this project MODULE imports, from the import lines of its
+# header (Lean's and Mathlib's have no source here).
+project_imports() {
+  local module
+  sed -nE 's/^[[:space:]]*((public|private|meta)[[:space:]]+)*import[[:space:]]+(all[[:space:]]+)?([A-Za-z0-9_.]+).*/\4/p' \
+    "${repo_root}/${1//.//}.lean" | sort -u | while read -r module; do
+      if [ -f "${repo_root}/${module//.//}.lean" ]; then
+        echo "${module}"
+      fi
+    done
+}
+
 rest=("${modules[@]}")
 
 # With several Lean processes at a time, the heavy modules first, one at a time.
+# What a heavy module imports is built before it, several at a time: that is
+# hundreds of modules for some (Translation.Full needs Cpc.Logos and most of
+# the translation proofs), over an hour more with one Lean process at a time.
+# With --targets, only the heavy modules listed.
 if [ "${jobs}" -gt 1 ] && [ "${all_at_once}" != true ] && [ "${package}" = Cpc ]; then
+  listed=" ${modules[*]} "
   heavy=" "
   for module in "${HEAVY[@]}"; do
     [ -f "${repo_root}/${module//.//}.lean" ] || continue
+    if [ -n "${targets_file}" ]; then
+      case "${listed}" in *" ${module} "*) ;; *) continue ;; esac
+    fi
     heavy+="${module} "
+    mapfile -t deps < <(project_imports "${module}")
+    if [ "${#deps[@]}" -gt 0 ]; then
+      step "Imports of heavy module ${module}" "${jobs}" "${deps[@]}"
+    fi
     step "Heavy module ${module}" 1 "${module}"
   done
   rest=()
@@ -478,7 +527,7 @@ if [ "${jobs}" -gt 1 ] && [ "${all_at_once}" != true ] && [ "${package}" = Cpc ]
   done
 fi
 
-if [ "${all_at_once}" = true ]; then
+if [ "${all_at_once}" = true ] && [ "${#rest[@]}" -gt 0 ]; then
   batch_size="${#rest[@]}"
 fi
 batch_count=$(( (${#rest[@]} + batch_size - 1) / batch_size ))

@@ -28,9 +28,11 @@ jobs:
         uses: actions/checkout@v6
 
       # scripts/ci-cache-prune.sh removes the entries of GITHUB_REF, which is
-      # main here: name the pull request's ref, where its runs saved.
+      # main here, unless CACHE_REF names another: the pull request's ref,
+      # where its runs saved. (Not GITHUB_REF itself: GitHub does not start a
+      # workflow that sets a variable named GITHUB_*.)
       - name: Remove them
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+          CACHE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
         run: bash scripts/ci-cache-prune.sh "cpc-proofs-${{ runner.os }}-"

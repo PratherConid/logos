@@ -11,9 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       cpc_proofs_budget:
-        description: "Minutes of building in each cpc-proofs job (at most three jobs)"
+        description: "Minutes of building in each cpc-proofs job"
         type: number
-        default: 150
+        default: 240
+      cpc_proofs_batches:
+        description: "Batches of rules the cpc-proofs jobs build side by side"
+        type: number
+        default: 6
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -189,55 +193,28 @@ jobs:
         run: bash scripts/ci-cache-prune.sh "lake-build-${{ runner.os }}-${{ matrix.group }}-" "${{ steps.lake-build.outputs.cache-primary-key }}"
 
   # The whole proof of CPC: every rule, Cpc.Proofs.Checker, Cpc.ApiCorrect and
-  # the rest of the verification library, in up to three jobs of at most 150
-  # minutes of building each, the next continuing where the previous stopped
-  # (cpc-proofs.yml says why and how). With a warm cache the first job does it
-  # all, and the others are skipped.
+  # the rest of the verification library. Cold, a base job, then batches of
+  # rules side by side, then a final job; with a warm cache the base job does
+  # it all, and the others are skipped (cpc-proofs.yml says why and how).
   #
-  # The budget is cpc_proofs_budget when dispatched by hand (to try the
-  # hand-over between jobs without waiting hours), and 150 otherwise; fromJSON
-  # makes it a number, as cpc-proofs.yml's input is, where a dispatch's input
-  # may be a string.
-  cpc_proofs_1:
+  # The budget and the number of batches are the inputs when dispatched by
+  # hand, and cpc-proofs.yml's defaults otherwise; fromJSON makes them
+  # numbers, as cpc-proofs.yml's inputs are, where a dispatch's input may be a
+  # string.
+  cpc_proofs:
     name: cpc-proofs
     # Not on a draft pull request: a pull request that adds a rule or changes a
-    # definition many proofs share rebuilds most of the proof, hours, which is
-    # paid once the pull request is ready for review, not on every push while
-    # it is written. The quick checks above run on drafts too. (The later jobs
-    # are skipped with this one.)
+    # definition many proofs share rebuilds most of the proof, hours of
+    # runners, which are paid once the pull request is ready for review, not on
+    # every push while it is written. The quick checks above run on drafts too.
     if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/cpc-proofs.yml
     permissions:
       contents: read
       actions: write
     with:
-      stage: 1
-      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
-
-  cpc_proofs_2:
-    name: cpc-proofs
-    needs: cpc_proofs_1
-    if: needs.cpc_proofs_1.outputs.done != 'true'
-    uses: ./.github/workflows/cpc-proofs.yml
-    permissions:
-      contents: read
-      actions: write
-    with:
-      stage: 2
-      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
-
-  cpc_proofs_3:
-    name: cpc-proofs
-    needs: cpc_proofs_2
-    if: needs.cpc_proofs_2.outputs.done != 'true'
-    uses: ./.github/workflows/cpc-proofs.yml
-    permissions:
-      contents: read
-      actions: write
-    with:
-      stage: 3
-      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '150') }}
-      last: true
+      budget: ${{ fromJSON(inputs.cpc_proofs_budget || '240') }}
+      batches: ${{ fromJSON(inputs.cpc_proofs_batches || '6') }}
 
   verify:
     if: ${{ always() }}
@@ -245,9 +222,7 @@ jobs:
     # failure this gate cannot see, which is worse than not having written it.
     needs:
       - checks
-      - cpc_proofs_1
-      - cpc_proofs_2
-      - cpc_proofs_3
+      - cpc_proofs
       - proof_hygiene
       - proof_modularity
       - regeneration
@@ -257,8 +232,8 @@ jobs:
       - name: Require every CI group to pass
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
-          CPC_PROOFS_RESULTS: ${{ needs.cpc_proofs_1.result }} ${{ needs.cpc_proofs_2.result }} ${{ needs.cpc_proofs_3.result }}
-          CPC_PROOFS_DONE: ${{ needs.cpc_proofs_1.outputs.done }} ${{ needs.cpc_proofs_2.outputs.done }} ${{ needs.cpc_proofs_3.outputs.done }}
+          CPC_PROOFS_RESULT: ${{ needs.cpc_proofs.result }}
+          CPC_PROOFS_DONE: ${{ needs.cpc_proofs.outputs.done }}
           DRAFT: ${{ github.event.pull_request.draft || false }}
           PROOF_HYGIENE_RESULT: ${{ needs.proof_hygiene.result }}
           PROOF_MODULARITY_RESULT: ${{ needs.proof_modularity.result }}
@@ -268,29 +243,14 @@ jobs:
             echo "One or more CI groups did not pass: ${CHECKS_RESULT}" >&2
             exit 1
           fi
-          # A later cpc-proofs job is skipped when an earlier one built
-          # everything, and then one of them must say so.
-          for result in ${CPC_PROOFS_RESULTS}; do
-            case "${result}" in
-              success|skipped) ;;
-              *)
-                echo "The build of the CPC proofs did not pass: ${CPC_PROOFS_RESULTS}" >&2
-                exit 1
-                ;;
-            esac
-          done
           # A draft does not build the proof (and cannot be merged); it is
           # built once the pull request is ready for review.
-          case "${DRAFT} ${CPC_PROOFS_DONE} " in
-            "true "*)
-              echo "A draft: the full proof is built once it is ready for review."
-              ;;
-            *" true "*) ;;
-            *)
-              echo "The CPC proofs were not built: ${CPC_PROOFS_RESULTS}" >&2
-              exit 1
-              ;;
-          esac
+          if [ "${DRAFT}" = true ]; then
+            echo "A draft: the full proof is built once it is ready for review."
+          elif [ "${CPC_PROOFS_RESULT}" != success ] || [ "${CPC_PROOFS_DONE}" != true ]; then
+            echo "The build of the CPC proofs did not pass: ${CPC_PROOFS_RESULT}, done: ${CPC_PROOFS_DONE:-no}" >&2
+            exit 1
+          fi
           if [ "${PROOF_HYGIENE_RESULT}" != "success" ]; then
             echo "Proof hygiene did not pass: ${PROOF_HYGIENE_RESULT}" >&2
             exit 1

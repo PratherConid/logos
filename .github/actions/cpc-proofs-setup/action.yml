@@ -1,0 +1,80 @@
+# What every job of cpc-proofs.yml does before building, after checking out the
+# repository: room on the disk, Lean, the verification dependencies (Mathlib),
+# and the keys of the proof build's cache entries.
+name: cpc-proofs setup
+description: Disk space, Lean and Mathlib for a job of the CPC proof build
+
+inputs:
+  stage:
+    description: "The job, for the key of the cache entry it may save"
+    required: true
+
+outputs:
+  build-prefix:
+    description: "The prefix of this build configuration's proof builds"
+    value: ${{ steps.keys.outputs.build }}
+  save-key:
+    description: "The key this job saves its proof build under"
+    value: ${{ steps.keys.outputs.save }}
+
+runs:
+  using: composite
+  steps:
+    # The dependencies and the build need about 10 GB, and a standard runner
+    # may have little more than that free.
+    - name: Free disk space
+      shell: bash
+      run: |
+        df -h /
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        df -h /
+
+    - name: Set up Lean
+      uses: leanprover/lean-action@v1
+      with:
+        auto-config: false
+        build: false
+        test: false
+        lint: false
+        use-github-cache: false
+
+    # The dependencies' key is the one ci.yml's `checks` use, so that the entry
+    # is shared.
+    - name: Cache keys
+      id: keys
+      shell: bash
+      run: |
+        echo "deps=verification-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json', 'scripts/cache-mathlib.sh') }}" >> "${GITHUB_OUTPUT}"
+        echo "build=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-" >> "${GITHUB_OUTPUT}"
+        echo "save=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.stage }}" >> "${GITHUB_OUTPUT}"
+
+    - name: Restore verification dependencies
+      id: deps
+      uses: actions/cache/restore@v5
+      with:
+        path: verification/.lake/packages
+        key: ${{ steps.keys.outputs.deps }}
+
+    # On a miss, a pull request that changes the dependencies fetches them
+    # again in each job: minutes, against keeping a second copy in the cache.
+    - name: Fetch Mathlib build cache
+      if: steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/cache-mathlib.sh
+
+    # Only main saves them, and only its first job (the others fetch the
+    # same).
+    - name: Save verification dependencies
+      id: save-deps
+      if: steps.deps.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && inputs.stage == 'base'
+      uses: actions/cache/save@v5
+      with:
+        path: verification/.lake/packages
+        key: ${{ steps.keys.outputs.deps }}
+
+    - name: Remove superseded verification dependencies
+      if: steps.save-deps.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash scripts/ci-cache-prune.sh "verification-deps-${{ runner.os }}-${{ runner.arch }}-" "${{ steps.keys.outputs.deps }}"
