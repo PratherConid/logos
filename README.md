@@ -410,4 +410,7 @@ The s-expression reader `Logos/Sexp.lean` is adapted from
 header keeps the upstream copyright notice and author list and records how the
 file was modified.
 
+Logos is distributed under the BSD 3-clause license; see [COPYING](COPYING)
+and [AUTHORS](AUTHORS).
+
 Logos is under active development, and these policies are subject to change.
