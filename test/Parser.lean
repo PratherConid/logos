@@ -500,4 +500,57 @@ private def unary : String := "(declare-sort U 0) (declare-const a U) (assume @p
 #guard commands checkingConfig (unary ++ "(step @p1 b :rule r)") == none
 #guard commands testConfig (unary ++ "(step @p1 b :rule r)") == none
 
+/-!
+### Free variables of `let` values, and the scope of macros
+
+A `let` value or macro argument is refused only where substituting it would
+capture a variable free in it.  A variable bound inside the value is not free
+there, even when the value is substituted under a binder of the same name.
+-/
+
+-- A closed value containing its own binder may be used under another binder of
+-- the same variable, as when cvc5 `let`-binds a closed quantified subformula.
+#guard (assumptions (binary ++
+    "(assume @p0 (let ((y (all ((x U)) (g x x)))) (all ((x U)) (g y x))))")).isSome
+#guard (assumptions (binary ++
+    "(define d ((y U)) (all ((x U)) (g y x)))
+     (assume @p0 (d (all ((x U)) (g x x))))")).isSome
+-- A value using the variable outside its own binder still carries it.
+#guard assumptions (binary ++
+    "(assume @p0 (all ((x U)) (let ((y (g x (all ((x U)) x)))) (all ((x U)) (g y x)))))")
+  == none
+
+-- A macro redefined under the same name keeps its own scope: `h` expands the
+-- first `f`, which is read where it was given, before `q` was declared.
+#guard assumptions (binary ++
+    "(define f ((y U)) (q y)) (define h ((y U)) (f y))
+     (declare-fun q (U) U) (define f ((y U)) (g y y))
+     (assume @p0 (h a))") == none
+#guard (assumptions (binary ++
+    "(declare-fun q (U) U) (define f ((y U)) (q y)) (define h ((y U)) (f y))
+     (define f ((y U)) (g y y))
+     (assume @p0 (h a))")).isSome
+
+/-- `testConfig` with macros of its own: `sg` uses `sh`, whose body names `z`,
+which the signature does not know, and `r` refers to itself. -/
+private def macroConfig : Config TestTerm String TestCmd (List TestCmd) :=
+  { testConfig with
+    macros := [
+      ("sh", { params := ["x"], body := .atom "z" }),
+      ("sg", { params := ["x"], body := .expr [.atom "sh", .atom "x"] }),
+      ("r", { params := ["x"], body := .expr [.atom "r", .atom "x"] })] }
+
+private def macroAssumptions (input : String) : Option (List TestTerm) :=
+  match parseProof macroConfig input with
+  | .ok (assums, _) => some assums
+  | .error _ => none
+
+-- A signature macro is read in the signature's scope: neither a proof's
+-- declaration nor a proof's macro of the same name reaches into it.
+#guard macroAssumptions (binary ++ "(assume @p0 (sg a))") == none
+#guard macroAssumptions (binary ++
+    "(declare-const z U) (define sh ((x U)) x) (assume @p0 (sg a))") == none
+-- A self-referring signature macro is an error, not a stack overflow.
+#guard macroAssumptions (binary ++ "(assume @p0 (r a))") == none
+
 end Logos.Parser.Tests

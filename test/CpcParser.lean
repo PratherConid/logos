@@ -392,6 +392,82 @@ private def quantPrelude : String := "(declare-const P (-> Int Int Bool))"
 #guard assumptions (quantPrelude ++ "(assume @p0 (forall ((7 Int)) (P 7 7)))") == none
 
 /-!
+### Quoted symbols
+
+In SMT-LIB `|x|` and `x` are one symbol, so either spelling binds and finds the
+same thing (`Logos.Parser.canonicalAtom`).  A quoted symbol that cannot be
+written without its bars, such as `|5|`, keeps them and is not the literal.
+-/
+
+-- A quoted binder binds the plain name in its body, not an outer `x`.
+#guard assumptions (quantPrelude ++
+    "(declare-const x Int) (assume @p0 (exists ((|x| Int)) (P x x)))") ==
+  assumptions (quantPrelude ++
+    "(declare-const x Int) (assume @p0 (exists ((x Int)) (P x x)))")
+#guard assumptions (quantPrelude ++
+    "(declare-const x Int) (assume @p0 (exists ((x Int)) (P |x| |x|)))") ==
+  assumptions (quantPrelude ++
+    "(declare-const x Int) (assume @p0 (exists ((x Int)) (P x x)))")
+
+-- So does a quoted `let` name, and a quoted declaration.
+#guard assumptions (quantPrelude ++
+    "(declare-const y Int) (assume @p0 (let ((|y| 6)) (P y y)))") ==
+  assumptions (quantPrelude ++ "(declare-const y Int) (assume @p0 (P 6 6))")
+#guard assumptions (quantPrelude ++ "(declare-const |y| Int) (assume @p0 (P y |y|))") ==
+  assumptions (quantPrelude ++ "(declare-const y Int) (assume @p0 (P y y))")
+
+-- `|5|` is a symbol, not the numeral: declared, it is a constant; undeclared, an error.
+#guard assumptions (quantPrelude ++ "(declare-const |5| Int) (assume @p0 (P |5| 5))") !=
+  assumptions (quantPrelude ++ "(assume @p0 (P 5 5))")
+#guard assumptions (quantPrelude ++ "(assume @p0 (P |5| 5))") == none
+
+/-!
+### Definitions and substitution
+
+A `define` with parameters is read in the scope it is given in, and neither a
+`let` value nor a macro argument may be substituted under a binder that rebinds
+a variable it mentions: variables are identified by name and type, so the
+binder would capture it.  Such an input is refused.
+-/
+
+-- A free name of a macro body means what it meant at the `define`, not what a
+-- `let` at the use site binds it to.
+#guard assumptions (quantPrelude ++
+    "(declare-const x Int) (define f ((y Int)) (P x y)) (assume @p0 (let ((x 3)) (f x)))") ==
+  assumptions (quantPrelude ++ "(declare-const x Int) (assume @p0 (P x 3))")
+-- Nor what a binder at the use site binds it to (`xg` names the declared `x`).
+#guard assumptions (quantPrelude ++
+    "(declare-const x Int) (define f ((y Int)) (P x y))
+     (assume @p0 (forall ((x Int)) (f x)))") ==
+  assumptions (quantPrelude ++
+    "(declare-const x Int) (define xg () x) (assume @p0 (forall ((x Int)) (P xg x)))")
+-- A macro sees only the macros defined before it.
+#guard assumptions (quantPrelude ++
+    "(define f ((y Int)) (g y)) (define g ((y Int)) (P y y)) (assume @p0 (f 1))") == none
+
+-- A `let` value mentioning `x`, used under a binder that rebinds `x`, is refused.
+#guard assumptions (quantPrelude ++
+    "(assume @p0 (exists ((x Int)) (let ((y x)) (exists ((x Int)) (P y x)))))") == none
+-- Also through another `let`, and through a macro argument.
+#guard assumptions (quantPrelude ++
+    "(assume @p0 (exists ((x Int)) (let ((y x)) (let ((z y))
+       (exists ((x Int)) (P z x))))))") == none
+#guard assumptions (quantPrelude ++
+    "(define f ((y Int)) (exists ((x Int)) (P y x)))
+     (assume @p0 (exists ((x Int)) (f x)))") == none
+-- No capture, no refusal: the value is used outside the inner binder, the
+-- inner binder binds another name, or the value mentions no variable.
+#guard (assumptions (quantPrelude ++
+    "(assume @p0 (exists ((x Int)) (let ((y x)) (and (P y y) (exists ((x Int)) (P x x))))))")).isSome
+#guard (assumptions (quantPrelude ++
+    "(assume @p0 (exists ((x Int)) (let ((y x)) (exists ((z Int)) (P y z)))))")).isSome
+#guard (assumptions (quantPrelude ++
+    "(assume @p0 (exists ((x Int)) (let ((y 1)) (exists ((x Int)) (P y x)))))")).isSome
+#guard (assumptions (quantPrelude ++
+    "(define f ((y Int)) (exists ((z Int)) (P y z)))
+     (assume @p0 (exists ((x Int)) (f x)))")).isSome
+
+/-!
 ## Datatype block order
 
 The specification witnesses a datatype of a `declare-datatypes` block only
