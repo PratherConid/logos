@@ -5,15 +5,19 @@
 # which pass their builds to each other as artifacts.
 #
 #   scripts/cpc-proofs-archive.sh list LIST
-#       Write the files of the build, sorted, one a line, to LIST.
+#       Write the files of the build, sorted, one a line, to LIST, and their
+#       checksums to LIST.sums.
 #   scripts/cpc-proofs-archive.sh create ARCHIVE [LIST]
-#       Pack the build into ARCHIVE (tar, zstd): all of it, or with LIST, the
-#       files not in LIST (what this job built on top of what it unpacked).
-#       Files in LIST changed since are reported, as warnings: the jobs build
-#       disjoint sets of modules, and none is to touch another's files.
-#   scripts/cpc-proofs-archive.sh extract ARCHIVE...
-#       Unpack each ARCHIVE in turn, keeping file times. A file in more than
-#       one is reported, as a warning; the last one's copy is kept.
+#       Pack the build into ARCHIVE (tar, zstd): all of it, or with LIST, what
+#       this job built on top of what it unpacked: the files not in LIST, and
+#       the files of LIST whose contents changed since (by LIST.sums). The
+#       latter happens when the base restored an earlier build whose rules are
+#       out of date: the batch builds them again, and its copies must win.
+#   scripts/cpc-proofs-archive.sh extract BASE [ARCHIVE...]
+#       Unpack BASE, then each ARCHIVE in turn, keeping file times. The
+#       ARCHIVEs' files replace BASE's; a file in more than one ARCHIVE is
+#       reported, as a warning (the jobs build disjoint sets of modules), and
+#       the last one's copy is kept.
 #
 # Each module's outputs (.olean, .ilean, .trace, .c and their .hash files) are
 # files of their own, so a build that is the union of the jobs' is what one
@@ -56,6 +60,9 @@ case "${1:-}" in
   list)
     [ "$#" -eq 2 ] || { echo "Usage: $0 list LIST" >&2; exit 2; }
     list_build > "$2"
+    # Their checksums, for `create`: Lake may touch a file's time without
+    # changing it, so contents decide what this job built.
+    tr '\n' '\0' < "$2" | xargs -0 -r sha1sum > "$2.sums"
     echo "$(wc -l < "$2") files in the build."
     ;;
   create)
@@ -64,16 +71,19 @@ case "${1:-}" in
     files="$(mktemp)"
     if [ -n "${before}" ]; then
       list_build | LC_ALL=C comm -13 "${before}" - > "${files}"
-      # A file of the unpacked build that is newer than the list was written
-      # by this job.
-      changed=0
-      while read -r f; do
-        if [ -f "${f}" ] && [ "${f}" -nt "${before}" ]; then
-          [ "${changed}" -lt 20 ] && warn "rewritten here, though unpacked from another job: ${f}"
-          changed=$((changed + 1))
-        fi
-      done < "${before}"
-      [ "${changed}" -eq 0 ] || warn "${changed} files of the unpacked build were rewritten by this job."
+      # Files of the unpacked build that this job built again (removed ones
+      # are left out: Lake does not remove a module's outputs).
+      [ -f "${before}.sums" ] || { echo "error: ${before}.sums is missing (written by \`list\`)." >&2; exit 1; }
+      rebuilt="$(mktemp)"
+      (sha1sum -c --quiet "${before}.sums" 2>/dev/null || true) \
+        | sed -n 's/: FAILED$//p' | while IFS= read -r f; do
+            if [ -f "${f}" ]; then echo "${f}"; fi
+          done > "${rebuilt}"
+      if [ -s "${rebuilt}" ]; then
+        echo "$(wc -l < "${rebuilt}") files of the unpacked build were built again here."
+        LC_ALL=C sort -u "${files}" "${rebuilt}" -o "${files}"
+      fi
+      rm -f "${rebuilt}"
     else
       list_build > "${files}"
     fi
@@ -83,7 +93,10 @@ case "${1:-}" in
     ;;
   extract)
     shift
-    [ "$#" -gt 0 ] || { echo "Usage: $0 extract ARCHIVE..." >&2; exit 2; }
+    [ "$#" -gt 0 ] || { echo "Usage: $0 extract BASE [ARCHIVE...]" >&2; exit 2; }
+    zstd -q -dc "$1" | tar -xf -
+    echo "Unpacked $1 ($(size "$1"))."
+    shift
     seen="$(mktemp)"
     for archive in "$@"; do
       names="$(mktemp)"
