@@ -215,7 +215,7 @@ jobs:
 
       - name: Upload the base
         if: steps.left.outputs.fan_out == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cpc-proofs-base
           path: ${{ runner.temp }}/cpc-proofs-base.tar.zst
@@ -294,7 +294,7 @@ jobs:
           stage: batch-${{ matrix.batch }}
 
       - name: Download the base
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cpc-proofs-base
           path: ${{ runner.temp }}/base
@@ -302,7 +302,7 @@ jobs:
       # On a rerun, what this batch built before.
       - name: Download this batch's earlier build
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cpc-proofs-batch-${{ matrix.batch }}
           path: ${{ runner.temp }}/earlier
@@ -349,7 +349,7 @@ jobs:
 
       - name: Upload it
         if: always() && steps.pack.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cpc-proofs-batch-${{ matrix.batch }}
           path: ${{ runner.temp }}/cpc-proofs-batch.tar.zst
@@ -382,7 +382,7 @@ jobs:
           stage: final
 
       - name: Download the builds
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: cpc-proofs-*
           path: ${{ runner.temp }}/builds
