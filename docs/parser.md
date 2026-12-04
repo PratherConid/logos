@@ -44,6 +44,12 @@ A name that a declaration, a datatype, a `define`, a macro parameter or a `let` 
 introduces is a symbol, as in Ethos: a literal (`5`, `#b1`, `1/2`, `"s"`) or a keyword
 is refused there, since binding one would change what that literal means for the rest
 of the proof.
+As in SMT-LIB, `|x|` and `x` are one symbol: before a proof is read, a quoted symbol whose
+text could be written without bars (a simple symbol that is neither a literal nor a
+reserved word) loses them (`Logos.Parser.canonicalAtom`), so both spellings bind and find
+the same declaration, variable, `let` binding or macro parameter.  A quoted symbol that
+cannot be written without bars, such as `|a b|` or `|5|`, keeps them, so `|5|` is a symbol
+and not the numeral `5`.
 Every `assume` must stand before the first proof step, since a proof is read as an
 assumption set together with the steps that refute it; an `assume` after a `step`,
 `assume-push` or `step-pop` is refused, where Ethos accepts one anywhere.
@@ -59,9 +65,15 @@ inference. The sort of sorts is not itself syntax: `Type` is an ordinary symbol 
 which cvc5 output declares (e.g. proofs from Verus).
 A `define` with parameters is a macro, since Eunoia has no lambda: its body is kept as an
 s-expression and read again wherever the defined symbol is applied, with the parameters bound
-to the arguments given there.  Consequently a parameter's declared type is not used, an error
-in the body is reported at the use site, and a recursive `define` is rejected.  A `define`
-without parameters is read where it is given, as before.
+to the arguments given there.  The body is read in the scope of the `define`, not the use
+site's: a free name in it means what it meant where the macro was defined, whatever a `let`,
+a binder or a later declaration binds that name to at the use site, as with SMT-LIB's
+`define-fun`.  Consequently a parameter's declared type is not used, an error in the body is
+reported at the use site, and a macro sees only the macros defined before it, so a recursive
+`define` is rejected.  Each definition keeps its own scope, so a name defined twice, or defined
+by a proof as well as by the signature, does not lend one definition's scope to the other.  The
+signature's macros are read in the signature's scope, each seeing only the signature's macros
+before it.  A `define` without parameters is read where it is given, as before.
 Datatypes may be mutually recursive.  The generic parser reads parametric datatypes (a
 non-zero arity with `par` bodies) for a calculus that supplies the hooks of `DatatypeOps`:
 the parameters are read as `mkParam`, and each use of a generic sort, constructor or selector
@@ -130,6 +142,15 @@ Parameterized operators also accept Eunoia's flat application syntax, which is w
 for example, `(extract 1 0 x)` is equivalent to `((_ extract 1 0) x)`.  SMT-LIB type
 ascriptions such as `(as set.empty (Set Int))` supply the ascribed sort as the operator index.
 Term-level `let` uses parallel bindings whose names are scoped to its body.
+A `let` value, like a macro argument, is substituted as a term.  Variables are identified
+by name and type, so substituting a value that mentions a bound variable `x` under a binder
+that rebinds `x` would capture it, as in
+`(exists ((x Int)) (let ((y x)) (exists ((x Int)) (not (= y x)))))`, which would denote
+`∃x.∃x. x ≠ x`.  SMT-LIB renames the inner variable instead; Logos refuses such a use with a
+parse error (`Logos.Parser.noteUse`).  Only the variables free in the value count: a closed
+value such as `(forall ((x Int)) (P x))` may be used under any binder.  Variables are compared
+by name only here, so an inner binder of the same name but another type is refused too.  cvc5
+does not print this shape.
 An operator with Eunoia's `:binder` attribute (`forall` and `exists` in CPC) may be
 applied to a sorted variable list, as in `(forall ((x Int) (y Int)) F)`.  As in Ethos,
 that denotes `(forall (@list x y) F)`, where each variable is `(@var "x" Int)`, the same
@@ -153,5 +174,6 @@ form (`1/2`, `-1.25`), bit-vectors in binary and hexadecimal (`#b0110`, `#x1f`) 
 with the SMT-LIB `""` escape.  A string literal's `\u{d…}` and `\ud₃d₂d₁d₀` escapes are
 decoded as well, since they belong to the SMT-LIB theory of strings rather than to its
 syntax: `"\u{a}"` is one character, not six.  A malformed escape stands for its own
-characters, as in Ethos; a well-formed one naming a surrogate is rejected, since Lean has
-no `Char` for it.
+characters, as in Ethos.  A string literal is read as a list of code points rather than a
+Lean `String`, because SMT-LIB's alphabet (`0` to `0x2FFFF`) includes the surrogates `0xd800`
+to `0xdfff`, which a Lean `Char` cannot be: `"\u{d800}"` is the one character 55296.

@@ -595,14 +595,14 @@ private def elaborationConfig (repr : DatatypeTerms T) (cfg : Config T R C CL) (
 private def parseConfigured [BEq T] (cfg : Config T R C CL) (ss : List Sexp) :
     Option (DatatypeTerms T) → Except String (List T × CL)
   | none =>
-      (parseCommands cfg ss).run' { State.ofOps cfg.ops with macros := .ofList cfg.macros }
+      (parseCommands cfg ss).run' (State.initial cfg.ops cfg.macros)
   | some repr =>
       letI : Inhabited T := ⟨repr.stuck⟩
       do
         -- The types of the lists that binders, such as `lambda`, take.
         let listTys := ((cfg.ops.filterMap (·.binder)).map fun mk => repr.typeOf (mk [])).eraseDups
         let parserCfg := elaborationConfig repr cfg listTys
-        let state := { State.ofOps parserCfg.ops with macros := .ofList parserCfg.macros }
+        let state := State.initial parserCfg.ops parserCfg.macros
         let (ts, cmds) ← (parseCommands parserCfg ss).run' state
         return (ts.map (resolved repr), cmds)
 

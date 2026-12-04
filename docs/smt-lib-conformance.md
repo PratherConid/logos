@@ -117,7 +117,12 @@ Logos is meant for first-order SMT-LIB input. The following are not supported:
   over `RegLan`.
 - **Parametric datatypes needing infinitely many instances**, such as
   `(declare-datatype N (par (X) ((nil) (cons (hd X) (tl (N (Option X)))))))`.
-- **String escapes naming a surrogate code point**, such as `"\u{d800}"`.
+- **A `let` value captured by a binder in its body**, such as
+  `(exists ((x Int)) (let ((y x)) (exists ((x Int)) (not (= y x)))))`. A `let`
+  value, like the argument of a parameterised `define`, is substituted as a
+  term, and SMT-LIB would rename the inner `x` where Logos cannot. The check
+  compares variables by name only, so an inner binder of the same name and a
+  different type is refused as well.
 
 The last two are refused by the parser, and the run exits 1 without a verdict.
 A proof whose assumptions contain a `lambda` or a term of a refused sort is

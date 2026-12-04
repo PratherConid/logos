@@ -1,0 +1,7 @@
+; A surrogate code point, 0xd800 to 0xdfff, is a character of SMT-LIB's
+; alphabet, though not a Lean Char: "\u{d800}" is the one character whose code
+; point is 55296, and "\uDFFF" is the one character 57343.
+(assume @p0 (not (= (+ (str.to_code "\u{d800}") (str.len "a\uDFFFb")) 55299)))
+(step @p1 (= (+ (str.to_code "\u{d800}") (str.len "a\uDFFFb")) 55299)
+  :rule evaluate :args ((+ (str.to_code "\u{d800}") (str.len "a\uDFFFb"))))
+(step @p2 false :rule contra :premises (@p1 @p0))

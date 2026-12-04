@@ -47,25 +47,32 @@ The behaviour on a malformed escape follows Ethos: it is not an escape, and
 stands for its own characters.
 -/
 
-#guard Literal.ofString "\"a\"" == some (.string "a")
-#guard Literal.ofString "\"\\u{a}\"" == some (.string "\n")
-#guard Literal.ofString "\"\\u0041\"" == some (.string "A")
-#guard Literal.ofString "\"ab\\u{63}de\"" == some (.string "abcde")
+/-- The string literal made of the characters of `s`. -/
+private def str (s : String) : Literal := .string (s.toList.map Char.toNat)
+
+#guard Literal.ofString "\"a\"" == some (str "a")
+#guard Literal.ofString "\"\\u{a}\"" == some (str "\n")
+#guard Literal.ofString "\"\\u0041\"" == some (str "A")
+#guard Literal.ofString "\"ab\\u{63}de\"" == some (str "abcde")
 
 -- `""` is the one escape of the syntax, and is undone before `\u` is read.
-#guard Literal.ofString "\"a\"\"b\"" == some (.string "a\"b")
+#guard Literal.ofString "\"a\"\"b\"" == some (str "a\"b")
 
 -- Not escapes: no digits, an unterminated brace, more than five digits, fewer
 -- than four digits without a brace, and a code point above the largest one.
-#guard Literal.ofString "\"\\u{}\"" == some (.string "\\u{}")
-#guard Literal.ofString "\"\\u{61\"" == some (.string "\\u{61")
-#guard Literal.ofString "\"\\u{000061}\"" == some (.string "\\u{000061}")
-#guard Literal.ofString "\"\\u004\"" == some (.string "\\u004")
-#guard Literal.ofString "\"\\u{30000}\"" == some (.string "\\u{30000}")
+#guard Literal.ofString "\"\\u{}\"" == some (str "\\u{}")
+#guard Literal.ofString "\"\\u{61\"" == some (str "\\u{61")
+#guard Literal.ofString "\"\\u{000061}\"" == some (str "\\u{000061}")
+#guard Literal.ofString "\"\\u004\"" == some (str "\\u004")
+#guard Literal.ofString "\"\\u{30000}\"" == some (str "\\u{30000}")
 
--- The largest code point there is, and a surrogate, which has no `Char`.
-#guard Literal.ofString "\"\\u{2ffff}\"" == some (.string (String.singleton (Char.ofNat 0x2ffff)))
-#guard Literal.ofString "\"\\uD800\"" == none
+-- The largest code point there is.
+#guard Literal.ofString "\"\\u{2ffff}\"" == some (.string [0x2ffff])
+
+-- A surrogate is a character of SMT-LIB's alphabet, though not a Lean `Char`,
+-- so its escape is decoded like any other: the literal is one code point.
+#guard Literal.ofString "\"\\uD800\"" == some (.string [0xd800])
+#guard Literal.ofString "\"a\\u{dfff}b\"" == some (.string ['a'.toNat, 0xdfff, 'b'.toNat])
 
 /-!
 ## Commands
@@ -499,5 +506,58 @@ private def unary : String := "(declare-sort U 0) (declare-const a U) (assume @p
 -- An unknown symbol in a conclusion is refused, checked or not.
 #guard commands checkingConfig (unary ++ "(step @p1 b :rule r)") == none
 #guard commands testConfig (unary ++ "(step @p1 b :rule r)") == none
+
+/-!
+### Free variables of `let` values, and the scope of macros
+
+A `let` value or macro argument is refused only where substituting it would
+capture a variable free in it.  A variable bound inside the value is not free
+there, even when the value is substituted under a binder of the same name.
+-/
+
+-- A closed value containing its own binder may be used under another binder of
+-- the same variable, as when cvc5 `let`-binds a closed quantified subformula.
+#guard (assumptions (binary ++
+    "(assume @p0 (let ((y (all ((x U)) (g x x)))) (all ((x U)) (g y x))))")).isSome
+#guard (assumptions (binary ++
+    "(define d ((y U)) (all ((x U)) (g y x)))
+     (assume @p0 (d (all ((x U)) (g x x))))")).isSome
+-- A value using the variable outside its own binder still carries it.
+#guard assumptions (binary ++
+    "(assume @p0 (all ((x U)) (let ((y (g x (all ((x U)) x)))) (all ((x U)) (g y x)))))")
+  == none
+
+-- A macro redefined under the same name keeps its own scope: `h` expands the
+-- first `f`, which is read where it was given, before `q` was declared.
+#guard assumptions (binary ++
+    "(define f ((y U)) (q y)) (define h ((y U)) (f y))
+     (declare-fun q (U) U) (define f ((y U)) (g y y))
+     (assume @p0 (h a))") == none
+#guard (assumptions (binary ++
+    "(declare-fun q (U) U) (define f ((y U)) (q y)) (define h ((y U)) (f y))
+     (define f ((y U)) (g y y))
+     (assume @p0 (h a))")).isSome
+
+/-- `testConfig` with macros of its own: `sg` uses `sh`, whose body names `z`,
+which the signature does not know, and `r` refers to itself. -/
+private def macroConfig : Config TestTerm String TestCmd (List TestCmd) :=
+  { testConfig with
+    macros := [
+      ("sh", { params := ["x"], body := .atom "z" }),
+      ("sg", { params := ["x"], body := .expr [.atom "sh", .atom "x"] }),
+      ("r", { params := ["x"], body := .expr [.atom "r", .atom "x"] })] }
+
+private def macroAssumptions (input : String) : Option (List TestTerm) :=
+  match parseProof macroConfig input with
+  | .ok (assums, _) => some assums
+  | .error _ => none
+
+-- A signature macro is read in the signature's scope: neither a proof's
+-- declaration nor a proof's macro of the same name reaches into it.
+#guard macroAssumptions (binary ++ "(assume @p0 (sg a))") == none
+#guard macroAssumptions (binary ++
+    "(declare-const z U) (define sh ((x U)) x) (assume @p0 (sg a))") == none
+-- A self-referring signature macro is an error, not a stack overflow.
+#guard macroAssumptions (binary ++ "(assume @p0 (r a))") == none
 
 end Logos.Parser.Tests
