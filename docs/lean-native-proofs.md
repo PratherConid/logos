@@ -78,7 +78,7 @@ state as it goes:
 * `logos_invoke_cmd` records whether the command's arguments satisfy the per-rule
   translation side condition the rule's proof assumes.
 
-Both are decided by the definitions of `Cpc/Proofs/Assumptions.lean` that `logos` uses, so
+Both are decided by the definitions of `Cpc/TranslationChecks.lean` that `logos` uses, so
 neither front end has its own copy.  `LogosState` is the whole interface a script needs: it
 is the checker state together with those records, and a script never names anything else
 internal to the checker.

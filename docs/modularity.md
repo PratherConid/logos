@@ -56,14 +56,14 @@ essentially as-is.
 
 | layer | files | Cpc | CpcMini | reusable? |
 | --- | --- | ---: | ---: | --- |
-| checker | `Proofs/{Checker,CheckerState,CheckerCore}.lean`, `Proofs/Invariants/Stability.lean`, `Proofs/RuleSupport/Contract.lean`, `Proofs/Assumptions.lean` | 4K | 4K | yes, except `Assumptions.lean` |
+| checker | `Proofs/{Checker,CheckerState,CheckerCore}.lean`, `Proofs/Invariants/Stability.lean`, `Proofs/RuleSupport/Contract.lean`, `Proofs/Assumptions.lean` | 4K | 4K | yes |
 | common | `Proofs/{ModelEval,Common,CommonBoolOps,TermCompat}.lean` | 1K | 1K | mostly |
 | translation | `Proofs/Translation*` | 33K | 5K | no — signature-specific |
 | type preservation | `Proofs/TypePreservation*` | 18K | 6K | no — signature-specific |
 | canonical models | `Proofs/Canonical*` | 10K | <1K | no — signature-specific |
 | closedness / var-model | `Proofs/Closed*` | 32K | — | only with binder rules |
 | rule support | `Proofs/RuleSupport/*` | 350K | <1K | no — rule-specific |
-| rules | `Proofs/Rules/*` | 280K (591 files) | 1K (5 files) | no |
+| rules | `Proofs/Rules/*` | 290K (630 files) | 1K (5 files) | no |
 
 `Logos.lean`, `LogosTerm.lean`, `LogosTermOrder.lean`, `SmtEval.lean`,
 `SmtSyntax.lean`, `SmtTyping.lean`, `SmtTranslate.lean`, `SmtModel*.lean`,
@@ -109,7 +109,7 @@ calculus-specific invariant, and it uses three `Term` constructors: `Stuck`,
 contains no occurrence of `Invariant`.
 
 That this is real rather than aspirational is what `CpcMini` shows: it uses the
-same `Checker.lean` verbatim while differing in rule set (5 rules against 591),
+same `Checker.lean` verbatim while differing in rule set (5 rules against 630),
 in signature, *and* in which invariants its rules need.
 
 `scripts/check-proof-modularity.sh` keeps it that way. Every property it checks
@@ -198,9 +198,11 @@ optimization" shape a shared SMT-LIB model would want.
 
 ### 4. `cmdTranslationOk`
 
-`Proofs/Assumptions.lean`. Seed it from **CpcMini's** version, whose
-`cmdTranslationOk` is generic and names no rule. Cpc's is a hand-maintained
-specialization — see [What is left to do](#what-is-left-to-do).
+`TranslationChecks.lean`. CpcMini's version is generic and names no rule: every
+argument of a step must have a translation. Cpc's reads the generated
+`__eo_translatable_cmd` of `CmdTranslation.lean`, which `ethos-eoc` compiles
+from what each rule asks of its arguments; see the first item of
+[What is left to do](#what-is-left-to-do), which is done.
 
 ### 5. Optionally, an extra invariant
 
@@ -231,7 +233,7 @@ and share the SMT-LIB half properly, since `SmtModel.lean` is a formalization of
 
 The rest, roughly in order of value:
 
-- **`cmdTranslationOk` is generated.** What each rule asks of its arguments is
+- **Done: `cmdTranslationOk` is generated.** What each rule asks of its arguments is
   inferred by `ethos-eoc` from the rule's argument types (`list`, `type`,
   `term`), or declared with `define-rule <rule> :args (<kind> ...)` in
   `install/defs/Cpc.eos` where no type says it, and `ethos-eoc` compiles it into
@@ -240,7 +242,7 @@ The rest, roughly in order of value:
   kinds cannot be inferred from the signature: the kind is discovered while
   proving the rule, so a rule proof that needs a stronger one adds it there.
 - **Seed the checker layer rather than maintaining it per package.**
-  `Checker.lean`, `CheckerState.lean`, `RuleSupport/Contract.lean` and a generic
+  `Checker.lean`, `CheckerState.lean`, `RuleSupport/Contract.lean` and
   `Assumptions.lean` want the install-once, preserve-if-present treatment that
   `Proofs/Rules/*.lean` already gets from `install/install-sig.sh`. Today they
   are hand-maintained in each package, and they drifted badly before being
