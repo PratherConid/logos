@@ -47,25 +47,32 @@ The behaviour on a malformed escape follows Ethos: it is not an escape, and
 stands for its own characters.
 -/
 
-#guard Literal.ofString "\"a\"" == some (.string "a")
-#guard Literal.ofString "\"\\u{a}\"" == some (.string "\n")
-#guard Literal.ofString "\"\\u0041\"" == some (.string "A")
-#guard Literal.ofString "\"ab\\u{63}de\"" == some (.string "abcde")
+/-- The string literal made of the characters of `s`. -/
+private def str (s : String) : Literal := .string (s.toList.map Char.toNat)
+
+#guard Literal.ofString "\"a\"" == some (str "a")
+#guard Literal.ofString "\"\\u{a}\"" == some (str "\n")
+#guard Literal.ofString "\"\\u0041\"" == some (str "A")
+#guard Literal.ofString "\"ab\\u{63}de\"" == some (str "abcde")
 
 -- `""` is the one escape of the syntax, and is undone before `\u` is read.
-#guard Literal.ofString "\"a\"\"b\"" == some (.string "a\"b")
+#guard Literal.ofString "\"a\"\"b\"" == some (str "a\"b")
 
 -- Not escapes: no digits, an unterminated brace, more than five digits, fewer
 -- than four digits without a brace, and a code point above the largest one.
-#guard Literal.ofString "\"\\u{}\"" == some (.string "\\u{}")
-#guard Literal.ofString "\"\\u{61\"" == some (.string "\\u{61")
-#guard Literal.ofString "\"\\u{000061}\"" == some (.string "\\u{000061}")
-#guard Literal.ofString "\"\\u004\"" == some (.string "\\u004")
-#guard Literal.ofString "\"\\u{30000}\"" == some (.string "\\u{30000}")
+#guard Literal.ofString "\"\\u{}\"" == some (str "\\u{}")
+#guard Literal.ofString "\"\\u{61\"" == some (str "\\u{61")
+#guard Literal.ofString "\"\\u{000061}\"" == some (str "\\u{000061}")
+#guard Literal.ofString "\"\\u004\"" == some (str "\\u004")
+#guard Literal.ofString "\"\\u{30000}\"" == some (str "\\u{30000}")
 
--- The largest code point there is, and a surrogate, which has no `Char`.
-#guard Literal.ofString "\"\\u{2ffff}\"" == some (.string (String.singleton (Char.ofNat 0x2ffff)))
-#guard Literal.ofString "\"\\uD800\"" == none
+-- The largest code point there is.
+#guard Literal.ofString "\"\\u{2ffff}\"" == some (.string [0x2ffff])
+
+-- A surrogate is a character of SMT-LIB's alphabet, though not a Lean `Char`,
+-- so its escape is decoded like any other: the literal is one code point.
+#guard Literal.ofString "\"\\uD800\"" == some (.string [0xd800])
+#guard Literal.ofString "\"a\\u{dfff}b\"" == some (.string ['a'.toNat, 0xdfff, 'b'.toNat])
 
 /-!
 ## Commands

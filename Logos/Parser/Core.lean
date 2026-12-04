@@ -153,10 +153,13 @@ inductive Literal where
   /-- A rational literal, e.g. `1/2` or `0.5`.  The denominator is positive. -/
   | rational (num den : Int)
   /--
-  A string literal; the enclosing quotes are removed, `""` unescaped to `"`, and
-  the `\u` escapes of the SMT-LIB theory of strings decoded (`decodeEscapes`).
+  A string literal, as the code points of its characters: the enclosing quotes
+  are removed, `""` unescaped to `"`, and the `\u` escapes of the SMT-LIB theory
+  of strings decoded (`decodeEscapes`).  A character is a code point rather than
+  a Lean `Char`, because SMT-LIB's alphabet includes the surrogates `0xd800` to
+  `0xdfff`, which a `Char` cannot be.
   -/
-  | string (s : String)
+  | string (codes : List Nat)
   /-- A bit-vector literal, e.g. `#b0110` or `#x1f`, of the given width and value. -/
   | binary (width : Nat) (value : Nat)
 deriving Repr, BEq, Inhabited
@@ -230,22 +233,18 @@ the proof is about.
 
 A sequence that is not a well-formed escape, or that names a code point at or
 above `numCodePoints`, is not an escape and stands for the characters it is
-written with, as in Ethos.  A well-formed escape naming a code point Lean cannot
-represent as a `Char` -- a surrogate, `0xd800` to `0xdfff` -- gives `none`, since
-reading the literal at all would mean reading it as a string it does not denote.
+written with, as in Ethos.  The result is a list of code points, so every escape
+below `numCodePoints` is decoded, the surrogates `0xd800` to `0xdfff` included.
 -/
-private def decodeEscapes : List Char → Option (List Char)
-  | [] => some []
+private def decodeEscapes : List Char → List Nat
+  | [] => []
   | '\\' :: 'u' :: cs =>
-    let literal := (fun ds => '\\' :: 'u' :: ds) <$> decodeEscapes cs
     match readEscape cs with
-    | none => literal
     | some (v, used) =>
-      if v ≥ numCodePoints then literal
-      else
-        let c := Char.ofNat v
-        if c.toNat == v then (c :: ·) <$> decodeEscapes (cs.drop used) else none
-  | c :: cs => (c :: ·) <$> decodeEscapes cs
+      if v < numCodePoints then v :: decodeEscapes (cs.drop used)
+      else '\\'.toNat :: 'u'.toNat :: decodeEscapes cs
+    | none => '\\'.toNat :: 'u'.toNat :: decodeEscapes cs
+  | c :: cs => c.toNat :: decodeEscapes cs
 termination_by cs => cs.length
 decreasing_by
   all_goals (try simp +arith [List.length_drop])
@@ -271,8 +270,7 @@ private def ofDecimal (s : String) : Option Literal := do
 /-- Lex an atom as a literal, if it is one. -/
 def ofString (value : String) : Option Literal :=
   if value.startsWith "\"" && value.endsWith "\"" && value.length ≥ 2 then
-    (decodeEscapes (unescape (value.drop 1).toString.toList.dropLast)).map
-      fun cs => .string (String.ofList cs)
+    some (.string (decodeEscapes (unescape (value.drop 1).toString.toList.dropLast)))
   else if value.startsWith "#b" then
     let digits := (value.drop 2).toString.toList
     (digitsToNat 2 binDigit digits).map (.binary digits.length)
@@ -814,11 +812,6 @@ partial def parseTermCore (cfg : Config T R C CL) : Sexp → ParserM T T
       return t
     if let some m := (← get).macros[a]? then
       throw s!"Error: {a} takes {m.params.length} arguments and cannot be used unapplied"
-    if a.startsWith "\"" && a.endsWith "\"" && a.length ≥ 2 then
-      -- The only string literal `Literal.ofString` refuses is one whose `\u`
-      -- escape names a code point Lean has no `Char` for; see `decodeEscapes`.
-      throw s!"Error: the string literal {a} names a code point that is not a \
-                character, which Logos cannot represent"
     throw s!"Error: unknown identifier {a}"
   | .expr [] => throw "Error: empty s-expression"
   | .expr [.atom "as", .atom name, ty] =>

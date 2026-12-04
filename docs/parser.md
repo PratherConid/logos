@@ -174,5 +174,6 @@ form (`1/2`, `-1.25`), bit-vectors in binary and hexadecimal (`#b0110`, `#x1f`) 
 with the SMT-LIB `""` escape.  A string literal's `\u{d…}` and `\ud₃d₂d₁d₀` escapes are
 decoded as well, since they belong to the SMT-LIB theory of strings rather than to its
 syntax: `"\u{a}"` is one character, not six.  A malformed escape stands for its own
-characters, as in Ethos; a well-formed one naming a surrogate is rejected, since Lean has
-no `Char` for it.
+characters, as in Ethos.  A string literal is read as a list of code points rather than a
+Lean `String`, because SMT-LIB's alphabet (`0` to `0x2FFFF`) includes the surrogates `0xd800`
+to `0xdfff`, which a Lean `Char` cannot be: `"\u{d800}"` is the one character 55296.
