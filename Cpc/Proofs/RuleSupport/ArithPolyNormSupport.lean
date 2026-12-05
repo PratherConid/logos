@@ -3302,6 +3302,47 @@ private theorem arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_nume
       arith_atomic_poly]
   exact arith_poly_denote_real_eq_arith_poly_norm_atom_denote_real_of_norm_eq_atomic M _ hNorm
 
+/-- The arms of `__get_arith_poly_norm` that a term other than `Stuck` or a sum
+takes: a numeric constant, a recursive arm, a division by a numeric constant, or
+the catch-all arm (which a division by anything else also reaches), where the
+term is its own atomic polynomial. -/
+private theorem get_arith_poly_norm_arm_cases (t : Term)
+    (hNotStuck : t ≠ Term.Stuck)
+    (hP : ¬ ∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.plus) y) x) :
+    (∃ q, t = Term.Rational q) ∨
+    (∃ n, t = Term.Numeral n) ∨
+    (∃ x, t = Term.Apply (Term.UOp UserOp.__eoo_neg_2) x) ∨
+    (∃ x, t = Term.Apply (Term.UOp UserOp.to_real) x) ∨
+    (∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.neg) y) x) ∨
+    (∃ y x, t = Term.Apply (Term.Apply (Term.UOp UserOp.mult) y) x) ∨
+    (∃ y q, t = Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q)) ∨
+    (∃ y n, t = Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n)) ∨
+    (∃ y q, t = Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q)) ∨
+    (∃ y n, t = Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n)) ∨
+    __get_arith_poly_norm t = arith_atomic_poly t := by
+  -- One goal per arm of the function, in its order; a division and the catch-all
+  -- arm then split on `__eo_to_q` of the divisor or the term.
+  unfold __get_arith_poly_norm
+  split
+  next => exact absurd rfl hNotStuck
+  next => simp
+  next y x => exact absurd ⟨y, x, rfl⟩ hP
+  next => simp
+  next => simp
+  next =>
+    unfold __eo_to_q
+    split <;> simp [__eo_ite, __eo_is_q, __eo_is_q_internal, native_ite, native_teq,
+      SmtEval.native_and, SmtEval.native_not, arith_atomic_poly]
+  next =>
+    unfold __eo_to_q
+    split <;> simp [__eo_ite, __eo_is_q, __eo_is_q_internal, native_ite, native_teq,
+      SmtEval.native_and, SmtEval.native_not, arith_atomic_poly]
+  next => simp
+  next =>
+    unfold __eo_to_q
+    split <;> simp [__eo_ite, __eo_is_q, __eo_is_q_internal, native_ite, native_teq,
+      SmtEval.native_and, SmtEval.native_not, arith_atomic_poly]
+
 theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
     (M : SmtModel) (hM : model_wf M) :
     (t : Term) ->
@@ -3365,318 +3406,235 @@ theorem arith_poly_denote_real_of_get_arith_poly_norm_of_smt_arith_type
         arith_poly_wf (__get_arith_poly_norm t) ∧
         arith_poly_denote_real M (__get_arith_poly_norm t) = arith_poly_norm_atom_denote_real M t from
       ⟨hA, arith_summands_ok_of_not_plus M hNotStuck hP hA.1⟩
-    cases hEq : t with
-    | Rational q =>
-        have hRat : arith_poly_rational M (__get_arith_poly_norm (Term.Rational q)) :=
-          arith_poly_rational_of_get_arith_poly_norm_rational M q
+    -- Dispatch on the arm of `__get_arith_poly_norm` that `t` takes; the
+    -- catch-all arm gives the atomic polynomial in one goal.
+    rcases get_arith_poly_norm_arm_cases t hNotStuck hP with
+      ⟨q, rfl⟩ | ⟨n, rfl⟩ | ⟨x, rfl⟩ | ⟨x, rfl⟩ | ⟨y, x, rfl⟩ | ⟨y, x, rfl⟩ |
+        ⟨y, q, rfl⟩ | ⟨y, n, rfl⟩ | ⟨y, q, rfl⟩ | ⟨y, n, rfl⟩ | hNorm
+    · have hRat : arith_poly_rational M (__get_arith_poly_norm (Term.Rational q)) :=
+        arith_poly_rational_of_get_arith_poly_norm_rational M q
+      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+      exact arith_poly_denote_real_of_get_arith_poly_norm_rational M q
+    · have hRat : arith_poly_rational M (__get_arith_poly_norm (Term.Numeral n)) :=
+        arith_poly_rational_of_get_arith_poly_norm_numeral M n
+      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+      exact arith_poly_denote_real_of_get_arith_poly_norm_numeral M n
+    · have ht : term_has_non_none_type ((__eo_to_smt x).uneg) := by
+        unfold term_has_non_none_type
+        rw [← eo_to_smt_uneg_eq x]
+        exact non_none_of_smt_arith_type hTy
+      have hXTy :
+          __smtx_typeof (__eo_to_smt x) = SmtType.Int ∨
+            __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
+        arith_unop_arg_of_non_none
+          (op := SmtTerm.uneg)
+          (t := __eo_to_smt x)
+          (typeof_uneg_eq (__eo_to_smt x)) ht
+      rcases (go x hXTy).1 with ⟨hRatX, hWfX, hRecX⟩
+      have hRat :
+          arith_poly_rational M
+            (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) :=
+        arith_poly_rational_of_get_arith_poly_norm_uneg M x hRatX
+      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+      exact arith_poly_denote_real_of_get_arith_poly_norm_uneg M x hWfX hRecX
+    · have ht : term_has_non_none_type ((__eo_to_smt x).to_real) := by
+        unfold term_has_non_none_type
+        rw [← eo_to_smt_to_real_eq x]
+        exact non_none_of_smt_arith_type hTy
+      have hXInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+        to_real_arg_of_non_none ht
+      rcases (go x (Or.inl hXInt)).1 with ⟨hRatX, _hWfX, hRecX⟩
+      have hRat :
+          arith_poly_rational M
+            (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.to_real) x)) :=
+        arith_poly_rational_of_get_arith_poly_norm_to_real M x hRatX
+      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+      exact arith_poly_denote_real_of_get_arith_poly_norm_to_real M hM x hXInt hRecX
+    · have ht : term_has_non_none_type
+          (SmtTerm.neg (__eo_to_smt y) (__eo_to_smt x)) := by
+        unfold term_has_non_none_type
+        rw [← eo_to_smt_neg_eq y x]
+        exact non_none_of_smt_arith_type hTy
+      rcases arith_binop_args_of_non_none
+          (op := SmtTerm.neg)
+          (typeof_neg_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
+      · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+        rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.neg) y) x)) :=
+          arith_poly_rational_of_get_arith_poly_norm_neg M y x hRatY hRatX
         refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-        exact arith_poly_denote_real_of_get_arith_poly_norm_rational M q
-    | Numeral n =>
-        have hRat : arith_poly_rational M (__get_arith_poly_norm (Term.Numeral n)) :=
-          arith_poly_rational_of_get_arith_poly_norm_numeral M n
+        exact arith_poly_denote_real_of_get_arith_poly_norm_neg
+          M hM y x hTy hWfX hRatY hRatX hRecY hRecX
+      · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+        rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.neg) y) x)) :=
+          arith_poly_rational_of_get_arith_poly_norm_neg M y x hRatY hRatX
         refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-        exact arith_poly_denote_real_of_get_arith_poly_norm_numeral M n
-    | Stuck =>
-        have hTy' :
-            __smtx_typeof (__eo_to_smt Term.Stuck) = SmtType.Int ∨
-              __smtx_typeof (__eo_to_smt Term.Stuck) = SmtType.Real := by
-          simpa [hEq] using hTy
-        exfalso
-        rcases hTy' with hInt | hReal
-        · rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl,
-            TranslationProofs.smtx_typeof_none] at hInt
-          cases hInt
-        · rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl,
-            TranslationProofs.smtx_typeof_none] at hReal
-          cases hReal
-    | Apply f x =>
-        have hTy :
-            __smtx_typeof (__eo_to_smt (Term.Apply f x)) = SmtType.Int ∨
-              __smtx_typeof (__eo_to_smt (Term.Apply f x)) = SmtType.Real := by
-          simpa [hEq] using hTy
-        let tApplyF := Term.Apply f x
-        cases f with
-        | UOp op =>
-            let tUnary := Term.Apply (Term.UOp op) x
-            cases op with
-            | __eoo_neg_2 =>
-                have ht : term_has_non_none_type ((__eo_to_smt x).uneg) := by
-                  unfold term_has_non_none_type
-                  rw [← eo_to_smt_uneg_eq x]
-                  exact non_none_of_smt_arith_type hTy
-                have hXTy :
-                    __smtx_typeof (__eo_to_smt x) = SmtType.Int ∨
-                      __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
-                  arith_unop_arg_of_non_none
-                    (op := SmtTerm.uneg)
-                    (t := __eo_to_smt x)
-                    (typeof_uneg_eq (__eo_to_smt x)) ht
-                rcases (go x hXTy).1 with ⟨hRatX, hWfX, hRecX⟩
-                have hRat :
-                    arith_poly_rational M
-                      (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) :=
-                  arith_poly_rational_of_get_arith_poly_norm_uneg M x hRatX
-                refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                exact arith_poly_denote_real_of_get_arith_poly_norm_uneg M x hWfX hRecX
-            | to_real =>
-                have ht : term_has_non_none_type ((__eo_to_smt x).to_real) := by
-                  unfold term_has_non_none_type
-                  rw [← eo_to_smt_to_real_eq x]
-                  exact non_none_of_smt_arith_type hTy
-                have hXInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-                  to_real_arg_of_non_none ht
-                rcases (go x (Or.inl hXInt)).1 with ⟨hRatX, _hWfX, hRecX⟩
-                have hRat :
-                    arith_poly_rational M
-                      (__get_arith_poly_norm (Term.Apply (Term.UOp UserOp.to_real) x)) :=
-                  arith_poly_rational_of_get_arith_poly_norm_to_real M x hRatX
-                refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                exact arith_poly_denote_real_of_get_arith_poly_norm_to_real M hM x hXInt hRecX
-            | _ =>
-                have hNorm :
-                    __get_arith_poly_norm tUnary =
-                      arith_atomic_poly tUnary := by
-                  simp [tUnary, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                    __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                    SmtEval.native_and, SmtEval.native_not]
-                exact finishAtomic tUnary hTy hNorm
-        | Apply g y =>
-            let tApplyG := Term.Apply (Term.Apply g y) x
-            cases g with
-            | UOp op =>
-                let tBinary := Term.Apply (Term.Apply (Term.UOp op) y) x
-                cases op with
-                | plus =>
-                    exact absurd ⟨y, x, hEq⟩ hP
-                | neg =>
-                    have ht : term_has_non_none_type
-                        (SmtTerm.neg (__eo_to_smt y) (__eo_to_smt x)) := by
-                      unfold term_has_non_none_type
-                      rw [← eo_to_smt_neg_eq y x]
-                      exact non_none_of_smt_arith_type hTy
-                    rcases arith_binop_args_of_non_none
-                        (op := SmtTerm.neg)
-                        (typeof_neg_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
-                    · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.neg) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_neg M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_neg
-                        M hM y x hTy hWfX hRatY hRatX hRecY hRecX
-                    · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.neg) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_neg M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_neg
-                        M hM y x hTy hWfX hRatY hRatX hRecY hRecX
-                | mult =>
-                    have ht : term_has_non_none_type
-                        (SmtTerm.mult (__eo_to_smt y) (__eo_to_smt x)) := by
-                      unfold term_has_non_none_type
-                      rw [← eo_to_smt_mult_eq y x]
-                      exact non_none_of_smt_arith_type hTy
-                    rcases arith_binop_args_of_non_none
-                        (op := SmtTerm.mult)
-                        (typeof_mult_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
-                    · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.mult) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_mult M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_mult
-                        M hM y x hTy hRatY hRatX hRecY hRecX
-                    · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
-                      rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
-                      have hRat :
-                          arith_poly_rational M
-                            (__get_arith_poly_norm
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.mult) y) x)) :=
-                        arith_poly_rational_of_get_arith_poly_norm_mult M y x hRatY hRatX
-                      refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                      exact arith_poly_denote_real_of_get_arith_poly_norm_mult
-                        M hM y x hTy hRatY hRatX hRecY hRecX
-                | qdiv =>
-                    let tQdiv := Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) x
-                    have hQdivTy :
-                        __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) x)) =
-                          SmtType.Real :=
-                      smt_typeof_qdiv_of_smt_arith_type y x hTy
-                    cases x with
-                    | Rational q =>
-                        by_cases hZero : q = native_mk_rational 0 1
-                        · have hNorm :
-                              __get_arith_poly_norm
-                                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q)) =
-                                arith_atomic_poly
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q)) := by
-                            simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
-                              __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
-                              SmtEval.native_not, SmtEval.native_and, hZero,
-                              arith_atomic_poly]
-                          exact finishAtomic
-                            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))
-                            hTy hNorm
-                        · rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
-                            ⟨hRatY, _hWfY, hRecY⟩
-                          have hRat :
-                              arith_poly_rational M
-                                (__get_arith_poly_norm
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))) :=
-                            arith_poly_rational_of_get_arith_poly_norm_qdiv_of_rational M y q hZero hRatY
-                          refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                          exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_of_rational
-                            M hM y q hQdivTy hZero hRatY hRecY
-                    | Numeral n =>
-                        by_cases hZero : native_to_real n = native_mk_rational 0 1
-                        · have hNorm :
-                              __get_arith_poly_norm
-                                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n)) =
-                                arith_atomic_poly
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n)) := by
-                            simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
-                              __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
-                              SmtEval.native_not, SmtEval.native_and, hZero,
-                              arith_atomic_poly]
-                          exact finishAtomic
-                            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))
-                            hTy hNorm
-                        · rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
-                            ⟨hRatY, _hWfY, hRecY⟩
-                          have hRat :
-                              arith_poly_rational M
-                                (__get_arith_poly_norm
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))) :=
-                            arith_poly_rational_of_get_arith_poly_norm_qdiv_of_numeral M y n hZero hRatY
-                          refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                          exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_of_numeral
-                            M hM y n hQdivTy hZero hRatY hRecY
-                    | _ =>
-                        have hNorm :
-                            __get_arith_poly_norm tQdiv =
-                              arith_atomic_poly tQdiv := by
-                          simp [tQdiv, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                            __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                            SmtEval.native_and, SmtEval.native_not]
-                        exact finishAtomic tQdiv hTy hNorm
-                | qdiv_total =>
-                    let tQdivTotal := Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) x
-                    have hQdivTotalTy :
-                        __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) x)) =
-                          SmtType.Real :=
-                      smt_typeof_qdiv_total_of_smt_arith_type y x hTy
-                    cases x with
-                    | Rational q =>
-                        by_cases hZero : q = native_mk_rational 0 1
-                        · have hNorm :
-                              __get_arith_poly_norm
-                                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q)) =
-                                arith_atomic_poly
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q)) := by
-                            simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
-                              __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
-                              SmtEval.native_not, SmtEval.native_and, hZero,
-                              arith_atomic_poly]
-                          exact finishAtomic
-                            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q))
-                            hTy hNorm
-                        · have hQdivTy :
-                              __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
-                                (Term.Rational q))) = SmtType.Real :=
-                            smt_typeof_qdiv_of_qdiv_total y (Term.Rational q) hQdivTotalTy
-                          rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
-                            ⟨hRatY, _hWfY, hRecY⟩
-                          have hRat :
-                              arith_poly_rational M
-                                (__get_arith_poly_norm
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q))) :=
-                            arith_poly_rational_of_get_arith_poly_norm_qdiv_total_of_rational M y q hZero hRatY
-                          refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                          exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_rational
-                            M hM y q hQdivTotalTy hZero hRatY hRecY
-                    | Numeral n =>
-                        by_cases hZero : native_to_real n = native_mk_rational 0 1
-                        · have hRat :
-                              arith_poly_rational M
-                                (__get_arith_poly_norm
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))) :=
-                            arith_poly_rational_of_get_arith_poly_norm_eq_atomic_of_smt_arith_type
-                              M hM
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))
-                              hTy
-                              (by
-                                simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
-                                  __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
-                                  SmtEval.native_not, SmtEval.native_and, hZero,
-                                  arith_atomic_poly])
-                          refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                          exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_numeral_zero
-                            M hM y n hQdivTotalTy hZero
-                        · have hQdivTy :
-                              __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
-                                (Term.Numeral n))) = SmtType.Real :=
-                            smt_typeof_qdiv_of_qdiv_total y (Term.Numeral n) hQdivTotalTy
-                          rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
-                            ⟨hRatY, _hWfY, hRecY⟩
-                          have hRat :
-                              arith_poly_rational M
-                                (__get_arith_poly_norm
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))) :=
-                            arith_poly_rational_of_get_arith_poly_norm_qdiv_total_of_numeral M y n hZero hRatY
-                          refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
-                          exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_numeral
-                            M hM y n hQdivTotalTy hZero hRatY hRecY
-                    | _ =>
-                        have hNorm :
-                            __get_arith_poly_norm tQdivTotal =
-                              arith_atomic_poly tQdivTotal := by
-                          simp [tQdivTotal, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                            __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                            SmtEval.native_and, SmtEval.native_not]
-                        exact finishAtomic
-                          tQdivTotal hTy hNorm
-                | _ =>
-                    have hNorm :
-                        __get_arith_poly_norm tBinary = arith_atomic_poly tBinary := by
-                      simp [tBinary, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                        __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                        SmtEval.native_and, SmtEval.native_not]
-                    exact finishAtomic tBinary hTy hNorm
-            | _ =>
-                have hNorm :
-                    __get_arith_poly_norm tApplyG =
-                      arith_atomic_poly tApplyG := by
-                  simp [tApplyG, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                    __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                    SmtEval.native_and, SmtEval.native_not]
-                exact finishAtomic tApplyG hTy hNorm
-        | _ =>
-            have hNorm :
-                __get_arith_poly_norm tApplyF = arith_atomic_poly tApplyF := by
-              simp [tApplyF, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-                __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-                SmtEval.native_and, SmtEval.native_not]
-            exact finishAtomic tApplyF hTy hNorm
-    | _ =>
-        have hTy' :
-            __smtx_typeof (__eo_to_smt t) = SmtType.Int ∨
-              __smtx_typeof (__eo_to_smt t) = SmtType.Real := by
-          simpa [hEq] using hTy
-        have hNorm : __get_arith_poly_norm t = arith_atomic_poly t := by
-          simp [hEq, __get_arith_poly_norm, arith_atomic_poly, __eo_to_q, __eo_is_q,
-            __eo_is_q_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not]
-        simpa [hEq] using finishAtomic t hTy' hNorm
+        exact arith_poly_denote_real_of_get_arith_poly_norm_neg
+          M hM y x hTy hWfX hRatY hRatX hRecY hRecX
+    · have ht : term_has_non_none_type
+          (SmtTerm.mult (__eo_to_smt y) (__eo_to_smt x)) := by
+        unfold term_has_non_none_type
+        rw [← eo_to_smt_mult_eq y x]
+        exact non_none_of_smt_arith_type hTy
+      rcases arith_binop_args_of_non_none
+          (op := SmtTerm.mult)
+          (typeof_mult_eq (__eo_to_smt y) (__eo_to_smt x)) ht with hArgs | hArgs
+      · rcases (go y (Or.inl hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+        rcases (go x (Or.inl hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.mult) y) x)) :=
+          arith_poly_rational_of_get_arith_poly_norm_mult M y x hRatY hRatX
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_mult
+          M hM y x hTy hRatY hRatX hRecY hRecX
+      · rcases (go y (Or.inr hArgs.1)).1 with ⟨hRatY, _hWfY, hRecY⟩
+        rcases (go x (Or.inr hArgs.2)).1 with ⟨hRatX, _hWfX, hRecX⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.mult) y) x)) :=
+          arith_poly_rational_of_get_arith_poly_norm_mult M y x hRatY hRatX
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_mult
+          M hM y x hTy hRatY hRatX hRecY hRecX
+    · have hQdivTy :
+          __smtx_typeof (__eo_to_smt
+            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))) =
+            SmtType.Real :=
+        smt_typeof_qdiv_of_smt_arith_type y (Term.Rational q) hTy
+      by_cases hZero : q = native_mk_rational 0 1
+      · have hNorm :
+            __get_arith_poly_norm
+              (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q)) =
+              arith_atomic_poly
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q)) := by
+          simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
+            __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
+            SmtEval.native_not, SmtEval.native_and, hZero,
+            arith_atomic_poly]
+        exact finishAtomic
+          (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))
+          hTy hNorm
+      · rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
+          ⟨hRatY, _hWfY, hRecY⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Rational q))) :=
+          arith_poly_rational_of_get_arith_poly_norm_qdiv_of_rational M y q hZero hRatY
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_of_rational
+          M hM y q hQdivTy hZero hRatY hRecY
+    · have hQdivTy :
+          __smtx_typeof (__eo_to_smt
+            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))) =
+            SmtType.Real :=
+        smt_typeof_qdiv_of_smt_arith_type y (Term.Numeral n) hTy
+      by_cases hZero : native_to_real n = native_mk_rational 0 1
+      · have hNorm :
+            __get_arith_poly_norm
+              (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n)) =
+              arith_atomic_poly
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n)) := by
+          simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
+            __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
+            SmtEval.native_not, SmtEval.native_and, hZero,
+            arith_atomic_poly]
+        exact finishAtomic
+          (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))
+          hTy hNorm
+      · rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
+          ⟨hRatY, _hWfY, hRecY⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y) (Term.Numeral n))) :=
+          arith_poly_rational_of_get_arith_poly_norm_qdiv_of_numeral M y n hZero hRatY
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_of_numeral
+          M hM y n hQdivTy hZero hRatY hRecY
+    · have hQdivTotalTy :
+          __smtx_typeof (__eo_to_smt
+            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q))) =
+            SmtType.Real :=
+        smt_typeof_qdiv_total_of_smt_arith_type y (Term.Rational q) hTy
+      by_cases hZero : q = native_mk_rational 0 1
+      · have hNorm :
+            __get_arith_poly_norm
+              (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q)) =
+              arith_atomic_poly
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q)) := by
+          simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
+            __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
+            SmtEval.native_not, SmtEval.native_and, hZero,
+            arith_atomic_poly]
+        exact finishAtomic
+          (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q))
+          hTy hNorm
+      · have hQdivTy :
+            __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
+              (Term.Rational q))) = SmtType.Real :=
+          smt_typeof_qdiv_of_qdiv_total y (Term.Rational q) hQdivTotalTy
+        rcases (go y (Or.inr (smt_typeof_qdiv_left_of_rational_right y q hQdivTy))).1 with
+          ⟨hRatY, _hWfY, hRecY⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Rational q))) :=
+          arith_poly_rational_of_get_arith_poly_norm_qdiv_total_of_rational M y q hZero hRatY
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_rational
+          M hM y q hQdivTotalTy hZero hRatY hRecY
+    · have hQdivTotalTy :
+          __smtx_typeof (__eo_to_smt
+            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))) =
+            SmtType.Real :=
+        smt_typeof_qdiv_total_of_smt_arith_type y (Term.Numeral n) hTy
+      by_cases hZero : native_to_real n = native_mk_rational 0 1
+      · have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))) :=
+          arith_poly_rational_of_get_arith_poly_norm_eq_atomic_of_smt_arith_type
+            M hM
+            (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))
+            hTy
+            (by
+              simp [__get_arith_poly_norm, __eo_to_q, __eo_is_q, __eo_is_q_internal,
+                __eo_ite, native_ite, __eo_eq, native_teq, __eo_not,
+                SmtEval.native_not, SmtEval.native_and, hZero,
+                arith_atomic_poly])
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_numeral_zero
+          M hM y n hQdivTotalTy hZero
+      · have hQdivTy :
+            __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv) y)
+              (Term.Numeral n))) = SmtType.Real :=
+          smt_typeof_qdiv_of_qdiv_total y (Term.Numeral n) hQdivTotalTy
+        rcases (go y (Or.inl (smt_typeof_qdiv_left_of_numeral_right y n hQdivTy))).1 with
+          ⟨hRatY, _hWfY, hRecY⟩
+        have hRat :
+            arith_poly_rational M
+              (__get_arith_poly_norm
+                (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) y) (Term.Numeral n))) :=
+          arith_poly_rational_of_get_arith_poly_norm_qdiv_total_of_numeral M y n hZero hRatY
+        refine ⟨hRat, arith_poly_wf_of_rational hRat, ?_⟩
+        exact arith_poly_denote_real_of_get_arith_poly_norm_qdiv_total_of_numeral
+          M hM y n hQdivTotalTy hZero hRatY hRecY
+    · exact finishAtomic t hTy hNorm
+  -- Each call of `go` is on an operand of `t` (an equation in the context); the
+  -- default `decreasing_tactic` is slow over them.
+  termination_by t
+  decreasing_by all_goals (subst_vars; simp +arith)
   exact (go t hTy).1.2.2
 
 private theorem smt_value_rel_of_eq_arith_poly_norm_atom_denote_real_of_smt_arith_type

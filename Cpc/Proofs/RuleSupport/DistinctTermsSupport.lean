@@ -919,27 +919,12 @@ private theorem seq_distinct_terms_left_empty_non_empty
   change __seq_distinct_terms
       (Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) t T =
       Term.Boolean true at hDistinct
-  cases t <;> try
-    (cases T <;> simp [__seq_distinct_terms, __seq_is_non_empty] at hDistinct ⊢
-     all_goals exact hDistinct)
-  case UOp1 op arg =>
-    cases op
-    case seq_empty =>
-      cases arg <;> try
-        (cases T <;> simp [__seq_distinct_terms, __seq_is_non_empty] at hDistinct ⊢
-         all_goals exact hDistinct)
-      case Apply f x =>
-        cases f <;> try
-          (cases T <;> simp [__seq_distinct_terms, __seq_is_non_empty] at hDistinct ⊢
-           all_goals exact hDistinct)
-        case UOp fop =>
-          cases fop <;>
-            cases T <;>
-              simp [__seq_distinct_terms, __seq_is_non_empty] at hDistinct ⊢
-          all_goals exact hDistinct
-    all_goals
-      cases T <;> simp [__seq_distinct_terms, __seq_is_non_empty] at hDistinct ⊢
-      all_goals exact hDistinct
+  -- Past the stuck arms, an empty `t` gives `__seq_is_non_empty` of the left
+  -- side (false); any other `t` reaches the arm whose result is the goal.
+  rw [__seq_distinct_terms.eq_def] at hDistinct
+  split at hDistinct <;> try contradiction
+  · simp [__seq_is_non_empty] at hDistinct
+  · exact hDistinct
 
 private theorem seq_distinct_terms_right_empty_model_eval_eq_false
     (M : SmtModel) (hM : model_wf M) (t U T : Term) :
@@ -1271,9 +1256,9 @@ private theorem set_is_not_subset_union_left_true_branch
         (Term.Boolean true) (__set_is_not_subset ts s U) =
       Term.Boolean true := by
   intro hNotSubset
-  cases U <;> cases s <;>
-    simp [__set_is_not_subset] at hNotSubset ⊢
-  all_goals exact hNotSubset
+  -- Past the stuck arms, only the left-union arm matches; its result is the goal.
+  rw [__set_is_not_subset.eq_def] at hNotSubset
+  split at hNotSubset <;> simp_all
 
 private theorem set_is_not_subset_lookup_witness
     (M : SmtModel) (hM : model_wf M) (a b U : Term) :
@@ -1587,11 +1572,11 @@ private theorem set_is_not_subset_lookup_witness
             (set_is_not_subset_not_true_of_not_shapes hSingletonEmpty
               hSingletonSingleton hSingletonUnion hUnionLeft hNotSubset)
 termination_by sizeOf a + sizeOf b
+-- Each recursive call has its measure fact in context (`hRecMeasure`,
+-- `hHeadMeasure`, `hTailMeasure`) once `a` and `b` are substituted; `simp_all`
+-- over this large context took about 15 s per call.
 decreasing_by
-  all_goals simp_wf
-  all_goals try assumption
-  all_goals simp_all
-  all_goals omega
+  all_goals (subst_vars; assumption)
 
 private theorem set_is_not_subset_model_eval_eq_false_of_head_sound
     (M : SmtModel) (hM : model_wf M) (a b U : Term) :
@@ -2170,11 +2155,10 @@ private theorem seq_distinct_terms_model_eval_eq_false_of_head_sound
                   hbEmpty haEmpty hConcatConcat hConcatUnit hUnitConcat
                   hUnitUnit hDistinct)
 termination_by sizeOf a + sizeOf b
+-- The recursive call has its measure fact `hTailMeasure` in context once `a`
+-- and `b` are substituted; `simp_all [mkConcat]` over this context took 9 s.
 decreasing_by
-  all_goals simp_wf
-  all_goals try assumption
-  all_goals simp_all [mkConcat]
-  all_goals omega
+  all_goals (subst_vars; assumption)
 
 private def dtDistinctBaseGuard (c : Term) : Term :=
   __eo_ite (__eo_is_eq c (Term.UOp UserOp.tuple)) (Term.Boolean true)
@@ -2715,6 +2699,24 @@ private theorem dt_distinct_terms_model_eval_eq_false_of_head_sound
   · exact smtx_model_eval_eq_false_of_type_ne
       M hM (__eo_to_smt a) (__eo_to_smt b) haTrans hbTrans hTyEq
 
+/-- A type with no arm of its own in `__are_distinct_terms_type` (none of `Int`,
+`Real`, `Bool`, a bit-vector, sequence or set type) falls through to the
+datatype recognizer. -/
+private theorem are_distinct_terms_type_true_dt_distinct {a b T : Term}
+    (hInt : T ≠ Term.UOp UserOp.Int) (hReal : T ≠ Term.UOp UserOp.Real)
+    (hBool : T ≠ Term.Bool)
+    (hBitVec : ¬ ∃ x, T = Term.Apply (Term.UOp UserOp.BitVec) x)
+    (hSeq : ¬ ∃ x, T = Term.Apply (Term.UOp UserOp.Seq) x)
+    (hSet : ¬ ∃ x, T = Term.Apply (Term.UOp UserOp.Set) x) :
+    __are_distinct_terms_type a b T = Term.Boolean true ->
+    __dt_distinct_terms a b = Term.Boolean true := by
+  intro hDistinct
+  rw [__are_distinct_terms_type.eq_def] at hDistinct
+  -- `hDistinct` rules out the stuck arms and the hypotheses the typed ones;
+  -- only the last, datatype arm remains.
+  split at hDistinct <;> try simp_all
+  exact dt_ite_is_ok_self_true hDistinct
+
 private theorem are_distinct_terms_type_model_eval_eq_false_of_type
     (M : SmtModel) (hM : model_wf M) (T a b : Term) :
     RuleProofs.eo_has_smt_translation a ->
@@ -2724,135 +2726,74 @@ private theorem are_distinct_terms_type_model_eval_eq_false_of_type
     __smtx_model_eval_eq (__smtx_model_eval M (__eo_to_smt a))
       (__smtx_model_eval M (__eo_to_smt b)) = SmtValue.Boolean false := by
   intro haTrans hbTrans hEqFalse hDistinct
-  cases T with
-  | UOp op =>
-      cases op with
-      | Int =>
-          exact are_distinct_terms_type_primitive_model_eval_eq_false
-            M a b (Term.UOp UserOp.Int) hEqFalse hDistinct (by simp)
-      | Real =>
-          exact are_distinct_terms_type_primitive_model_eval_eq_false
-            M a b (Term.UOp UserOp.Real) hEqFalse hDistinct (by simp)
-      | _ =>
-        -- Non-primitive type heads fall through to the datatype recognizer.
-        have hDtDistinct :
-            __dt_distinct_terms a b = Term.Boolean true := by
-          by_cases ha : a = Term.Stuck
-          · subst a
-            simp [__are_distinct_terms_type.eq_def] at hDistinct
-          by_cases hb : b = Term.Stuck
-          · subst b
-            simp [__are_distinct_terms_type.eq_def] at hDistinct
-          exact dt_ite_is_ok_self_true (by simpa [__are_distinct_terms_type.eq_def, ha, hb] using hDistinct)
-        exact dt_distinct_terms_model_eval_eq_false_of_head_sound
-          M hM a b haTrans hbTrans
-          (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-            are_distinct_terms_type_model_eval_eq_false_of_type
-              M hM (__eo_typeof e₁) e₁ e₂ he₁Trans he₂Trans
-              hHeadEqFalse hHeadDistinct)
-          hDtDistinct
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | BitVec =>
-              exact are_distinct_terms_type_primitive_model_eval_eq_false
-                M a b (Term.Apply (Term.UOp UserOp.BitVec) x)
-                hEqFalse hDistinct (by simp)
-          | Seq =>
-              by_cases hxChar : x = Term.UOp UserOp.Char
-              · subst x
-                exact are_distinct_terms_type_primitive_model_eval_eq_false
-                  M a b
-                  (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-                  hEqFalse hDistinct (by simp)
-              · have hSeqDistinct :
-                    __seq_distinct_terms a b x = Term.Boolean true :=
-                  are_distinct_terms_type_seq_true_seq_distinct hxChar hDistinct
-                exact seq_distinct_terms_model_eval_eq_false_of_head_sound
-                  M hM a b x haTrans hbTrans
-                  (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-                    are_distinct_terms_type_model_eval_eq_false_of_type
-                      M hM x e₁ e₂ he₁Trans he₂Trans
-                      hHeadEqFalse hHeadDistinct)
-                  hSeqDistinct
-          | Set =>
-              have hSetWitness :
-                  __set_is_not_subset a b x = Term.Boolean true ∨
-                    __set_is_not_subset b a x = Term.Boolean true :=
-                are_distinct_terms_type_set_true_not_subset hDistinct
-              rcases hSetWitness with hAB | hBA
-              · exact set_is_not_subset_model_eval_eq_false_of_head_sound
-                  M hM a b x haTrans hbTrans
-                  (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-                    are_distinct_terms_type_model_eval_eq_false_of_type
-                      M hM x e₁ e₂ he₁Trans he₂Trans
-                      hHeadEqFalse hHeadDistinct)
-                  hAB
-              · exact set_is_not_subset_model_eval_eq_false_of_head_sound_symm
-                  M hM a b x haTrans hbTrans
-                  (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-                    are_distinct_terms_type_model_eval_eq_false_of_type
-                      M hM x e₁ e₂ he₁Trans he₂Trans
-                      hHeadEqFalse hHeadDistinct)
-                  hBA
-          | _ =>
-              -- Other applied type heads use datatype spine distinctness.
-              have hDtDistinct :
-                  __dt_distinct_terms a b = Term.Boolean true := by
-                by_cases ha : a = Term.Stuck
-                · subst a
-                  simp [__are_distinct_terms_type.eq_def] at hDistinct
-                by_cases hb : b = Term.Stuck
-                · subst b
-                  simp [__are_distinct_terms_type.eq_def] at hDistinct
-                exact dt_ite_is_ok_self_true (by simpa [__are_distinct_terms_type.eq_def, ha, hb] using hDistinct)
-              exact dt_distinct_terms_model_eval_eq_false_of_head_sound
-                M hM a b haTrans hbTrans
-                (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-                  are_distinct_terms_type_model_eval_eq_false_of_type
-                    M hM (__eo_typeof e₁) e₁ e₂ he₁Trans he₂Trans
-                    hHeadEqFalse hHeadDistinct)
-                hDtDistinct
-      | _ =>
-          -- Non-`UOp` type applications are datatype-style fallthroughs.
-          have hDtDistinct :
-              __dt_distinct_terms a b = Term.Boolean true := by
-            by_cases ha : a = Term.Stuck
-            · subst a
-              simp [__are_distinct_terms_type.eq_def] at hDistinct
-            by_cases hb : b = Term.Stuck
-            · subst b
-              simp [__are_distinct_terms_type.eq_def] at hDistinct
-            exact dt_ite_is_ok_self_true (by simpa [__are_distinct_terms_type.eq_def, ha, hb] using hDistinct)
-          exact dt_distinct_terms_model_eval_eq_false_of_head_sound
-            M hM a b haTrans hbTrans
-            (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
-              are_distinct_terms_type_model_eval_eq_false_of_type
-                M hM (__eo_typeof e₁) e₁ e₂ he₁Trans he₂Trans
-                hHeadEqFalse hHeadDistinct)
-            hDtDistinct
-  | Bool =>
+  -- Only the types with an arm of their own are told apart; the datatype arm
+  -- shared by all others is proved once at the end (a `cases` on `T` repeated
+  -- it, recursive call included, for every other `Term` and `UserOp`).
+  by_cases hInt : T = Term.UOp UserOp.Int
+  · subst hInt
+    exact are_distinct_terms_type_primitive_model_eval_eq_false
+      M a b (Term.UOp UserOp.Int) hEqFalse hDistinct (by simp)
+  by_cases hReal : T = Term.UOp UserOp.Real
+  · subst hReal
+    exact are_distinct_terms_type_primitive_model_eval_eq_false
+      M a b (Term.UOp UserOp.Real) hEqFalse hDistinct (by simp)
+  by_cases hBitVec : ∃ x, T = Term.Apply (Term.UOp UserOp.BitVec) x
+  · rcases hBitVec with ⟨x, rfl⟩
+    exact are_distinct_terms_type_primitive_model_eval_eq_false
+      M a b (Term.Apply (Term.UOp UserOp.BitVec) x)
+      hEqFalse hDistinct (by simp)
+  by_cases hSeq : ∃ x, T = Term.Apply (Term.UOp UserOp.Seq) x
+  · rcases hSeq with ⟨x, rfl⟩
+    by_cases hxChar : x = Term.UOp UserOp.Char
+    · subst x
       exact are_distinct_terms_type_primitive_model_eval_eq_false
-        M a b Term.Bool hEqFalse hDistinct (by simp)
-  | _ =>
-      -- All other EO types use datatype spine distinctness.
-      have hDtDistinct :
-          __dt_distinct_terms a b = Term.Boolean true := by
-        by_cases ha : a = Term.Stuck
-        · subst a
-          simp [__are_distinct_terms_type.eq_def] at hDistinct
-        by_cases hb : b = Term.Stuck
-        · subst b
-          simp [__are_distinct_terms_type.eq_def] at hDistinct
-        exact dt_ite_is_ok_self_true (by simpa [__are_distinct_terms_type.eq_def, ha, hb] using hDistinct)
-      exact dt_distinct_terms_model_eval_eq_false_of_head_sound
-        M hM a b haTrans hbTrans
+        M a b
+        (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+        hEqFalse hDistinct (by simp)
+    · have hSeqDistinct :
+          __seq_distinct_terms a b x = Term.Boolean true :=
+        are_distinct_terms_type_seq_true_seq_distinct hxChar hDistinct
+      exact seq_distinct_terms_model_eval_eq_false_of_head_sound
+        M hM a b x haTrans hbTrans
         (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
           are_distinct_terms_type_model_eval_eq_false_of_type
-            M hM (__eo_typeof e₁) e₁ e₂ he₁Trans he₂Trans
+            M hM x e₁ e₂ he₁Trans he₂Trans
             hHeadEqFalse hHeadDistinct)
-        hDtDistinct
+        hSeqDistinct
+  by_cases hSet : ∃ x, T = Term.Apply (Term.UOp UserOp.Set) x
+  · rcases hSet with ⟨x, rfl⟩
+    have hSetWitness :
+        __set_is_not_subset a b x = Term.Boolean true ∨
+          __set_is_not_subset b a x = Term.Boolean true :=
+      are_distinct_terms_type_set_true_not_subset hDistinct
+    rcases hSetWitness with hAB | hBA
+    · exact set_is_not_subset_model_eval_eq_false_of_head_sound
+        M hM a b x haTrans hbTrans
+        (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
+          are_distinct_terms_type_model_eval_eq_false_of_type
+            M hM x e₁ e₂ he₁Trans he₂Trans
+            hHeadEqFalse hHeadDistinct)
+        hAB
+    · exact set_is_not_subset_model_eval_eq_false_of_head_sound_symm
+        M hM a b x haTrans hbTrans
+        (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
+          are_distinct_terms_type_model_eval_eq_false_of_type
+            M hM x e₁ e₂ he₁Trans he₂Trans
+            hHeadEqFalse hHeadDistinct)
+        hBA
+  by_cases hBool : T = Term.Bool
+  · subst hBool
+    exact are_distinct_terms_type_primitive_model_eval_eq_false
+      M a b Term.Bool hEqFalse hDistinct (by simp)
+  -- All other EO types use datatype spine distinctness.
+  exact dt_distinct_terms_model_eval_eq_false_of_head_sound
+    M hM a b haTrans hbTrans
+    (fun e₁ e₂ hSmall he₁Trans he₂Trans hHeadEqFalse hHeadDistinct =>
+      are_distinct_terms_type_model_eval_eq_false_of_type
+        M hM (__eo_typeof e₁) e₁ e₂ he₁Trans he₂Trans
+        hHeadEqFalse hHeadDistinct)
+    (are_distinct_terms_type_true_dt_distinct hInt hReal hBool hBitVec hSeq hSet
+      hDistinct)
 termination_by sizeOf a + sizeOf b
 decreasing_by
   all_goals simp_wf

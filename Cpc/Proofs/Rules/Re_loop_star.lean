@@ -186,12 +186,13 @@ theorem loop_star_types (a1 a2 a3 : Term)
           rw [typeof_re_loop_eq] at hLoopNN
           simp [__smtx_typeof_re_loop] at hLoopNN
   | _ =>
+      -- A non-numeral lower bound already selects the catch-all arm of
+      -- `__smtx_typeof_re_loop`, so no case split on `a2` is needed.
       exfalso
-      cases h2 : __eo_to_smt a2 <;>
-        (rw [h1] at hLoopNN
-         unfold term_has_non_none_type at hLoopNN
-         rw [typeof_re_loop_eq] at hLoopNN
-         simp [__smtx_typeof_re_loop] at hLoopNN)
+      rw [h1] at hLoopNN
+      unfold term_has_non_none_type at hLoopNN
+      rw [typeof_re_loop_eq] at hLoopNN
+      simp [__smtx_typeof_re_loop] at hLoopNN
 
 /-- The premise `geq x y = true` forces the numeral values to satisfy `b ≤ a`. -/
 theorem zleq_of_geq_premise (M : SmtModel) (x y : Term) (a b : Int)

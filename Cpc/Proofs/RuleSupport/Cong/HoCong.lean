@@ -335,8 +335,16 @@ private theorem mk_ho_cong_step_eq_of_ne_stuck
         (Term.Apply (Term.Apply (Term.UOp UserOp.and) (mkEq x y)) tail) =
       __mk_ho_cong (Term.Apply l x) (Term.Apply r y) tail := by
   intro hProg
-  cases l <;> cases r <;>
-    simp [__mk_ho_cong] at hProg ⊢
+  -- No case split on `l` and `r` is needed: a stuck function makes the
+  -- program stuck (the first two arms), and with `hl` and `hr` in the context
+  -- `simp` passes those arms to the step arm.
+  have hl : l ≠ Term.Stuck := by
+    rintro rfl
+    simp [__mk_ho_cong] at hProg
+  have hr : r ≠ Term.Stuck := by
+    rintro rfl
+    simp [__mk_ho_cong] at hProg
+  simp [__mk_ho_cong]
 
 private theorem mk_ho_cong_step_ne_stuck_of_ne_stuck
     (l r x y tail : Term) :

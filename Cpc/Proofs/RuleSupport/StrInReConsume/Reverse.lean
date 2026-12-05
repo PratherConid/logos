@@ -3727,19 +3727,15 @@ theorem StrInReConsumeInternal.consume_wf_chain_split_str_to_re_local :
           StrInReConsumeInternal.consume_wf_local]
   | case4 c tail hCNe hTailNe hNotCons =>
       intro hTail
+      -- Only the catch-all arm is left: neither argument is stuck, and `c` is no
+      -- `str_concat` cell.
       have hEq : __re_split_str_to_re c tail = tail := by
-        cases tail <;>
-          try exact absurd rfl hTailNe
-        all_goals cases c
-        all_goals try exact absurd rfl hCNe
-        all_goals try rfl
-        all_goals (rename_i f x; cases f)
-        all_goals try rfl
-        all_goals (rename_i g y; cases g)
-        all_goals try rfl
-        all_goals (rename_i op; cases op)
-        all_goals try rfl
-        all_goals exact ((hNotCons _ _ rfl).elim)
+        unfold __re_split_str_to_re
+        split
+        · exact absurd rfl hCNe
+        · exact absurd rfl hTailNe
+        · exact (hNotCons _ _ rfl).elim
+        · rfl
       rw [hEq]
       exact hTail
 
@@ -3951,10 +3947,10 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
           simp [__re_flatten]
         rw [hRed]
         have hChunk := (ih.2 rfl).1 (fun a b h => hConcat a b h)
-        cases hX : __re_flatten (Term.Boolean false) c <;>
-          rw [hX] at hChunk <;>
-          simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chain_local,
-            StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
+        -- As in `case5`, without a case split on the flattened chunk.
+        exact StrInReConsumeInternal.consume_wf_mk_apply2_local
+          (StrInReConsumeInternal.consume_wf_chain_of_parts_local hChunk
+            StrInReConsumeInternal.consume_wf_chain_eps_local)
       · intro hMode
         simp at hMode
   | case8 =>
@@ -4053,84 +4049,17 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
       · intro hMode
         simp at hMode
       · intro _
+        -- No case split on `c` is needed: `simp` discharges the earlier arms'
+        -- side conditions with the case's hypotheses and reaches the catch-all
+        -- arm, which returns `c`.
         have hEq : __re_flatten (Term.Boolean false) c = c := by
-          cases c
-          case Stuck => exact absurd rfl (fun h => hCNe h)
-          case UOp op => cases op <;> simp [__re_flatten]
-          case Apply f x =>
-            cases f
-            case UOp op =>
-              cases op <;>
-                first
-                  | exact ((hMult _ rfl).elim)
-                  | simp [__re_flatten]
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hInter _ _ rfl).elim)
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [__re_flatten]
-              all_goals simp [__re_flatten]
-            all_goals simp [__re_flatten]
-          all_goals simp [__re_flatten]
+          simp [__re_flatten]
         rw [hEq]
-        refine ⟨fun hNotConcat => ?_, ?_, ?_⟩
-        · cases c
-          case Apply f x =>
-            cases f
-            case UOp op =>
-              cases op <;>
-                first
-                  | exact ((hMult _ rfl).elim)
-                  | simp [StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hNotConcat _ _ rfl).elim)
-                    | exact ((hInter _ _ rfl).elim)
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
-              all_goals simp [StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
-            all_goals simp [StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
-          all_goals simp [StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
-        · cases c
-          case Apply f x =>
-            cases f
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hInter _ _ rfl).elim)
-                    | simp [StrInReConsumeInternal.consume_wf_inter_tail_local,
-                        StrInReConsumeInternal.consume_wf_local]
-              all_goals simp [StrInReConsumeInternal.consume_wf_inter_tail_local,
-                StrInReConsumeInternal.consume_wf_local]
-            all_goals simp [StrInReConsumeInternal.consume_wf_inter_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
-          all_goals simp [StrInReConsumeInternal.consume_wf_inter_tail_local,
-            StrInReConsumeInternal.consume_wf_local]
-        · cases c
-          case Apply f x =>
-            cases f
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [StrInReConsumeInternal.consume_wf_union_tail_local,
-                        StrInReConsumeInternal.consume_wf_local]
-              all_goals simp [StrInReConsumeInternal.consume_wf_union_tail_local,
-                StrInReConsumeInternal.consume_wf_local]
-            all_goals simp [StrInReConsumeInternal.consume_wf_union_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
-          all_goals simp [StrInReConsumeInternal.consume_wf_union_tail_local,
-            StrInReConsumeInternal.consume_wf_local]
+        -- `c` has none of the shapes `consume_wf_local` constrains, so each flag
+        -- reaches its last arm, `True`. `simp_all` turns the case's `… → False`
+        -- hypotheses into the negations that discharge that arm's side conditions.
+        refine ⟨fun hNotConcat => ?_, ?_, ?_⟩ <;>
+          simp_all [StrInReConsumeInternal.consume_wf_local]
   | case14 x x_1 hTreeNe hEmpty hConcatStr hNested hConcat hStr hTrue
       hAll hNone hMult hInter hUnion hFalse =>
       constructor

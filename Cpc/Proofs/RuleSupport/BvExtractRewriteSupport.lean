@@ -602,10 +602,10 @@ private theorem bvExtractNotProgram_eq_term_of_ne_stuck
     x ≠ Term.Stuck -> i ≠ Term.Stuck -> j ≠ Term.Stuck ->
     bvExtractNotProgram x i j = bvExtractNotTerm x j i := by
   intro hXNe hINe hJNe
-  cases x <;> cases i <;> cases j <;>
-    simp [bvExtractNotProgram, bvExtractNotTerm, bvExtractNotLhs,
-      bvExtractNotRhs, bvExtractTerm, __eo_prog_bv_extract_not]
-      at hXNe hINe hJNe ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hINe`, `hJNe`.
+  simp [bvExtractNotProgram, bvExtractNotTerm, bvExtractNotLhs,
+    bvExtractNotRhs, bvExtractTerm, __eo_prog_bv_extract_not]
 
 theorem bvExtractNotProgram_eq_term_of_type_bool
     (x i j : Term) :

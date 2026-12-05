@@ -133,8 +133,10 @@ private theorem tp_result_seq_components_wf_seq_diff
 private theorem tp_result_seq_components_wf_str_indexof
     (T U V : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_str_indexof T U V) := by
-  cases T <;> cases U <;> cases V <;> simp [__smtx_typeof_str_indexof,
-    tp_result_seq_components_wf, native_ite, native_Teq]
+  -- Both arms give `Int` or `None`, so splitting on the arms is enough: no
+  -- product of `SmtType` cases.
+  unfold __smtx_typeof_str_indexof
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_str_indexof_re
     (T U V : SmtType) :
@@ -1542,10 +1544,15 @@ private theorem supported_type_preservation
 
 termination_by sizeOf t
 decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | (simp_wf; omega)
-    | (simp_wf; simp; omega)
+  -- `cases hs` leaves the equation `t = …` of the constructor's term in each
+  -- goal. Substituted, the size bound is linear arithmetic; the bound values of
+  -- a `bind` use `_hlt`. (`decreasing_tactic` tries every other rule of
+  -- `decreasing_trivial` first, before and after `subst_vars`: over 20 s here.)
+  all_goals
+    subst_vars
+    first
+      | assumption
+      | simp +arith
 
 /-- Canonicity preservation: evaluating a supported, well-typed SMT term in a
 total typed model yields a canonical value.  Mutually recursive with
@@ -2246,10 +2253,12 @@ private theorem canonical_of_supported
 
 termination_by sizeOf t
 decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | (simp_wf; omega)
-    | (simp_wf; simp; omega)
+  -- As for `supported_type_preservation`.
+  all_goals
+    subst_vars
+    first
+      | assumption
+      | simp +arith
 
 end
 
@@ -5443,7 +5452,8 @@ theorem supported_preservation_term_of_non_none :
             have ht2 : term_has_non_none_type t2 := term_has_non_none_of_type_eq hArgs.2 (by simp)
             exact supported_preservation_term.re_exp n ht2 (go t2 ht2)
         | _ =>
-            exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_exp]))
+            -- Any other exponent makes the type `None` by definition.
+            exact False.elim (ht rfl)
     | SmtTerm.re_opt t1 =>
         have hArg : __smtx_typeof t1 = SmtType.RegLan :=
           reglan_arg_of_non_none (op := SmtTerm.re_opt) (typeof_re_opt_eq t1) ht
@@ -5488,9 +5498,10 @@ theorem supported_preservation_term_of_non_none :
                 have ht3 : term_has_non_none_type t3 := term_has_non_none_of_type_eq hArgs.2.2 (by simp)
                 exact supported_preservation_term.re_loop n1 n2 ht3 (go t3 ht3)
             | _ =>
-                exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_loop]))
+                -- Any other bound makes the type `None` by definition.
+                exact False.elim (ht rfl)
         | _ =>
-            exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_loop]))
+            exact False.elim (ht rfl)
     | SmtTerm.str_in_re t1 t2 =>
         have hArgs := seq_char_reglan_args_of_non_none (op := SmtTerm.str_in_re) (typeof_str_in_re_eq t1 t2) ht
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArgs.1 (by simp)
@@ -5576,6 +5587,14 @@ theorem supported_preservation_term_of_non_none :
         rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.sbv_to_int) (by rw [__smtx_typeof.eq_def] <;> simp only) ht with ⟨w, hArg⟩
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArg (by simp)
         exact supported_preservation_term.sbv_to_int ht1 (go t1 ht1)
+  -- Each size bound is linear arithmetic, or for a `bind`'s bound values `_hlt`.
+  -- (`decreasing_tactic` tries every other rule of `decreasing_trivial` first:
+  -- about 6 s for these calls.)
+  decreasing_by
+    all_goals
+      first
+        | assumption
+        | simp +arith
   exact go
 
 /-- Main type-preservation theorem for evaluation of non-`None` SMT terms in total typed models. -/

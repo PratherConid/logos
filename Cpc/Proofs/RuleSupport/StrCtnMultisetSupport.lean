@@ -352,36 +352,36 @@ theorem eoListSeqValueCount_erase_rec_le
       eoListSeqValueCount M v L <=
         eoListSeqValueCount M v (__eo_list_erase_rec L a) + seqTermValueCount M v a := by
   intro L a hL ha
-  induction L, a using __eo_list_erase_rec.induct with
-  | case1 z =>
-      exact absurd hL (by simp [SetsEvalOpSupport.IsElemList])
-  | case2 s hs =>
-      exact absurd rfl ha
-  | case3 f x y t ht ih =>
-      obtain ⟨hf, hx, hy⟩ := hL
-      rw [SetsEvalOpSupport.erase_rec_cons f x y t ha]
-      rw [eo_eq_val x t hx ha]
-      cases hteq : native_teq t x
-      · have hTail := ih hy ha
-        have hErTail : SetsEvalOpSupport.IsElemList (__eo_list_erase_rec y t) :=
-          SetsEvalOpSupport.erase_rec_isElemList y t hy ha
-        have hErTailNe : __eo_list_erase_rec y t ≠ Term.Stuck :=
-          SetsEvalOpSupport.isElemList_ne_stuck hErTail
-        rw [eo_ite_false,
-          SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hErTailNe]
-        simp [eoListSeqValueCount]
-        omega
-      · have htx : t = x := of_decide_eq_true hteq
-        subst htx
-        rw [eo_ite_true]
-        simp [eoListSeqValueCount]
-        omega
-  | case4 nil t hns hts hncons =>
-      have hEq : __eo_list_erase_rec nil t = nil := by
-        unfold __eo_list_erase_rec
-        split <;> simp_all
-      rw [hEq]
+  -- The cases of `__eo_list_erase_rec` (`hL` and `ha` exclude its stuck arms), by
+  -- recursion on the tail rather than its `induct`: Lean makes that lemma in each
+  -- module that uses it, and two copies clash in an importer.
+  by_cases hCons : ∃ f x y, L = Term.Apply (Term.Apply f x) y
+  · obtain ⟨f, x, y, rfl⟩ := hCons
+    obtain ⟨hf, hx, hy⟩ := hL
+    rw [SetsEvalOpSupport.erase_rec_cons f x y a ha]
+    rw [eo_eq_val x a hx ha]
+    cases hteq : native_teq a x
+    · have hTail := eoListSeqValueCount_erase_rec_le M v y a hy ha
+      have hErTail : SetsEvalOpSupport.IsElemList (__eo_list_erase_rec y a) :=
+        SetsEvalOpSupport.erase_rec_isElemList y a hy ha
+      have hErTailNe : __eo_list_erase_rec y a ≠ Term.Stuck :=
+        SetsEvalOpSupport.isElemList_ne_stuck hErTail
+      rw [eo_ite_false,
+        SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hErTailNe]
+      simp [eoListSeqValueCount]
       omega
+    · have hax : a = x := of_decide_eq_true hteq
+      subst hax
+      rw [eo_ite_true]
+      simp [eoListSeqValueCount]
+      omega
+  · have hEq : __eo_list_erase_rec L a = L := by
+      unfold __eo_list_erase_rec
+      split <;> simp_all
+    rw [hEq]
+    omega
+termination_by L _ _ _ => sizeOf L
+decreasing_by subst_vars; simp only [Term.Apply.sizeOf_spec]; omega
 
 theorem eoListSeqValueCount_erase_le
     (M : SmtModel) (v : SmtValue)
@@ -2803,17 +2803,39 @@ theorem scratch_str_flatten_eq_default_of_not_str_concat (x : Term)
   | _ =>
       simp [__str_flatten]
 
+/-- Induction on a term by the arms of `__str_flatten`: a concatenation whose head is
+a concatenation, any other concatenation, and any other term (`Stuck` too). It stands
+in for the `induct` lemma of `__str_flatten`, which Lean makes on demand in each module
+that uses it; two copies clash in a module that imports both. -/
+private theorem str_flatten_induction {motive : Term → Prop}
+    (concatConcat : ∀ a a2 b, motive (mkConcat a a2) → motive b →
+      motive (mkConcat (mkConcat a a2) b))
+    (concat : ∀ s ss, (∀ head tail, s = mkConcat head tail → False) → motive ss →
+      motive (mkConcat s ss))
+    (other : ∀ t, (∀ head tail, t = mkConcat head tail → False) → motive t) :
+    ∀ t, motive t := by
+  intro t
+  by_cases hConcatConcat : ∃ a a2 b, t = mkConcat (mkConcat a a2) b
+  · obtain ⟨a, a2, b, rfl⟩ := hConcatConcat
+    exact concatConcat a a2 b
+      (str_flatten_induction concatConcat concat other (mkConcat a a2))
+      (str_flatten_induction concatConcat concat other b)
+  by_cases hConcat : ∃ s ss, t = mkConcat s ss
+  · obtain ⟨s, ss, rfl⟩ := hConcat
+    exact concat s ss (fun head tail h => hConcatConcat ⟨head, tail, ss, by rw [h]⟩)
+      (str_flatten_induction concatConcat concat other ss)
+  · exact other t (fun head tail h => hConcat ⟨head, tail, h⟩)
+termination_by t => sizeOf t
+decreasing_by all_goals (subst_vars; simp only [Term.Apply.sizeOf_spec]; omega)
+
 theorem scratch_smt_typeof_str_flatten_of_seq :
     ∀ (t : Term) (T : SmtType),
       __smtx_typeof (__eo_to_smt t) = SmtType.Seq T ->
       __str_flatten t ≠ Term.Stuck ->
       __smtx_typeof (__eo_to_smt (__str_flatten t)) = SmtType.Seq T := by
   intro t
-  induction t using __str_flatten.induct with
-  | case1 =>
-      intro T hTy hFlatNe
-      simp [__str_flatten] at hFlatNe
-  | case2 a a2 b ih1 ih2 =>
+  induction t using str_flatten_induction with
+  | concatConcat a a2 b ih1 ih2 =>
       intro T hTy hFlatNe
       rw [__str_flatten.eq_2] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
@@ -2831,7 +2853,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
       exact scratch_smt_typeof_list_concat_str_concat_of_seq
         (__str_flatten (mkConcat a a2)) (__str_flatten b) T hLists.1 hLists.2
         (ih1 T hHeadTy hHeadNe) (ih2 T hTailTy hTailNe) hFlatNe
-  | case3 s ss hNotConcat ih =>
+  | concat s ss hNotConcat ih =>
       intro T hTy hFlatNe
       obtain ⟨hsTy, hssTy⟩ := strConcat_args_of_seq_type s ss T hTy
       have hsNe : s ≠ Term.Stuck := term_ne_stuck_of_smt_seq_type s T hsTy
@@ -2877,7 +2899,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
         have hTailTy := ih T hssTy hTailFlatNe
         rw [flatten_concat_nonstr s ss hStrFalse hNotConcat hTailFlatNe]
         exact smt_typeof_str_concat_of_seq s (__str_flatten ss) T hsTy hTailTy
-  | case4 t hStuck hNotSeq hNotConcat =>
+  | other t hNotConcat =>
       intro T hTy hFlatNe
       have hNot : ¬ ∃ head tail : Term, t = mkConcat head tail := by
         rintro ⟨head, tail, hEq⟩
@@ -3049,11 +3071,8 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
       flatSeqValueCount M v (__str_flatten t) <=
         valueCount v (native_unpack_seq S) := by
   intro t
-  induction t using __str_flatten.induct with
-  | case1 =>
-      intro S T hTy hEval hFlatNe
-      simp [__str_flatten] at hFlatNe
-  | case2 a a2 b ih1 ih2 =>
+  induction t using str_flatten_induction with
+  | concatConcat a a2 b ih1 ih2 =>
       intro S T hTy hEval hFlatNe
       rw [__str_flatten.eq_2] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
@@ -3084,7 +3103,7 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
       rw [hSeq, hUnpack, valueCount_append]
       simp only [mkConcat] at hHeadBound ⊢
       omega
-  | case3 s ss hNotConcat ih =>
+  | concat s ss hNotConcat ih =>
       intro S T hTy hEval hFlatNe
       obtain ⟨hsTy, hssTy⟩ := strConcat_args_of_seq_type s ss T hTy
       obtain ⟨⟨Ss, hSsEval⟩, ⟨Sss, hSssEval⟩⟩ :=
@@ -3132,7 +3151,7 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
         rw [seqTermValueCount_of_eval_seq M v s Ss hSsEval]
         rw [hSeq, hUnpack, valueCount_append]
         omega
-  | case4 t hStuck hNotSeq hNotConcat =>
+  | other t hNotConcat =>
       intro S T hTy hEval hFlatNe
       have hNot : ¬ ∃ head tail : Term, t = mkConcat head tail := by
         rintro ⟨head, tail, hEq⟩

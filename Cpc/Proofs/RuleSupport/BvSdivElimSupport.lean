@@ -127,6 +127,9 @@ private theorem bv_sdiv_context (x y nm : Term) :
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) ≠ Term.Stuck := by
     intro h
     cases h
+  -- The types of `bvSdivRhs` and its parts below unfold by definition;
+  -- `simp [__eo_typeof]` would generate that function's equation lemmas in
+  -- this module.
   have hOuter := typeof_ite_inv_nonstuck
     (__eo_typeof
       (Term.Apply (Term.Apply (Term.UOp UserOp.xor) (bvSdivSign nm x))
@@ -135,7 +138,7 @@ private theorem bv_sdiv_context (x y nm : Term) :
       (bvSdivQuot x y nm)))
     (__eo_typeof (bvSdivQuot x y nm))
     (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w))
-    (by simpa [bvSdivRhs, __eo_typeof, __eo_typeof_ite, bvSdivQuot, bvSdivSign] using hRhsTy) hWidthNe
+    hRhsTy hWidthNe
   have hSigns :
       __eo_typeof (bvSdivSign nm x) = Term.Bool ∧
         __eo_typeof (bvSdivSign nm y) = Term.Bool := by
@@ -144,10 +147,9 @@ private theorem bv_sdiv_context (x y nm : Term) :
     try simp at hsimpa ⊢
     exact hsimpa
   have hExtractNe : __eo_typeof (bvSdivExtract nm x) ≠ Term.Stuck :=
-    (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _
-      (by simpa [bvSdivSign, __eo_typeof, __eo_typeof_or, __eo_typeof_eq, bvSdivBitOne, bvSdivExtract] using hSigns.1)).1
-  rcases bv_extract_context_of_non_stuck x nm nm hXTrans
-      (by simpa [bvSdivExtract, __eo_typeof, bvExtractTerm] using hExtractNe) with
+    (RuleProofs.eo_typeof_eq_bool_operands_not_stuck
+      (__eo_typeof (bvSdivExtract nm x)) (__eo_typeof bvSdivBitOne) hSigns.1).1
+  rcases bv_extract_context_of_non_stuck x nm nm hXTrans hExtractNe with
     ⟨w', nHi, nLo, hXTy', hNmHi, hNmLo, hw'0, hn0, hnW,
       _hOne0, hXSmtTy'⟩
   have hWNat : native_int_to_nat w' = native_int_to_nat w := by

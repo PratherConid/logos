@@ -28,11 +28,12 @@ theorem EvaluateProofInternal.eo_typeof_str_to_lower_eq_seq_char_arg
       Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) ->
     T = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
   intro h
-  cases T <;> simp [__eo_typeof_str_to_lower] at h ⊢
-  case Apply f x =>
-    cases f <;> cases x <;> simp at h ⊢
-    case UOp.UOp op arg =>
-      cases op <;> cases arg <;> simp at h ⊢
+  -- Every arm but the `Seq Char` one is stuck, so no case split on `T` is
+  -- needed.
+  unfold __eo_typeof_str_to_lower at h
+  split at h
+  · rfl
+  · contradiction
 
 theorem EvaluateProofInternal.eo_typeof_apply_str_to_lower_eq_seq_char_arg
     (t : Term) :

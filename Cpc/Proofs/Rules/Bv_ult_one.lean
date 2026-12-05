@@ -4,6 +4,8 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.TypePreservation.BitVecCmp
 import all Cpc.Proofs.TypePreservation.BitVecCmp
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -39,10 +41,11 @@ private theorem prog_bv_ult_one_eq_of_ne_stuck (x n : Term) :
     __eo_prog_bv_ult_one x n (Proof.pf (bvUltOnePrem x)) =
       bvUltOneTerm x n := by
   intro hX hN
-  cases x <;> cases n <;>
-    simp [__eo_prog_bv_ult_one, bvUltOnePrem, bvUltOneTerm,
-      __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-      SmtEval.native_not] at hX hN ⊢
+  -- No case split on `x` and `n` is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hX` and `hN`.
+  simp [__eo_prog_bv_ult_one, bvUltOnePrem, bvUltOneTerm,
+    __eo_requires, __eo_eq, native_ite, native_teq, native_not,
+    SmtEval.native_not]
 
 private theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
     __eo_requires (__eo_eq x y) (Term.Boolean true) B ≠ Term.Stuck ->
@@ -137,50 +140,19 @@ private theorem typeof_args_of_bv_ult_one_term_bool (x n : Term) :
           (__eo_typeof_eq (__eo_typeof x)
             (__eo_typeof_int_to_bv (__eo_typeof n) n (Term.UOp UserOp.Int))) =
         Term.Bool at hTy
-      cases hXTy : __eo_typeof x with
-      | Apply f w =>
-          cases f with
-          | UOp op =>
-              cases op
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · cases hNTy : __eo_typeof n with
-                | UOp nop =>
-                    cases nop
-                    · have hEq : n = w :=
-                        bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool
-                          w n hN hNTy (by simpa [hXTy] using hTy)
-                      subst n
-                      exact ⟨w, by simpa [hXTy], rfl, hN⟩
-                    all_goals
-                      exfalso
-                      simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                        __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                        hXTy, hNTy] using hTy
-                | _ =>
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                      __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                      hXTy, hNTy] using hTy
-              all_goals
-                exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-          | _ =>
-              simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hXTy] at hTy
-      | _ =>
-          simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-            __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-            hXTy] at hTy
+      -- No case split on the types is needed: the `bvult` side's type check
+      -- is not stuck, so both of its operands are bit-vectors of one width.
+      obtain ⟨w, hXTy, hBvTy, hW⟩ :=
+        RuleProofs.eo_typeof_bvult_args_of_ne_stuck _ _
+          (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2
+      -- Only an `Int`-typed width avoids the stuck arm of
+      -- `__eo_typeof_int_to_bv`.
+      have hNTy : __eo_typeof n = Term.UOp UserOp.Int := by
+        by_contra hNTy
+        simp [__eo_typeof_int_to_bv, hNTy] at hBvTy
+      rw [hXTy] at hTy
+      exact ⟨w, hXTy,
+        bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool w n hN hNTy hTy, hW⟩
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x w : Term) :

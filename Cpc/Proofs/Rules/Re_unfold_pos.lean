@@ -1251,6 +1251,16 @@ private theorem re_unfold_pos_concat_rec_tail_ne_of_ne
   split <;> simp_all [idxTerm, __eo_add, SmtEval.native_zplus, __pair_first,
     __pair_second, __eo_mk_apply]
 
+/-- Only the empty `str_to_re` and a `re_concat` avoid the stuck arms of
+`__re_unfold_pos_concat_rec`. -/
+private theorem re_unfold_pos_concat_rec_shape_of_ne_stuck (t r ro i : Term) :
+    __re_unfold_pos_concat_rec t r ro i ≠ Term.Stuck ->
+    r = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) ∨
+      ∃ r1 r2, r = Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2 := by
+  intro h
+  unfold __re_unfold_pos_concat_rec at h
+  split at h <;> simp_all
+
 private theorem re_unfold_pos_concat_rec_eval_true
     (M : SmtModel) (hM : model_wf M)
     (t ro : Term) :
@@ -1272,582 +1282,432 @@ private theorem re_unfold_pos_concat_rec_eval_true
         __smtx_typeof (__eo_to_smt first) = SmtType.Seq SmtType.Char ∧
         __smtx_model_eval M (__eo_to_smt guard) = SmtValue.Boolean true ∧
         RuleProofs.eo_has_bool_type guard
-  | Term.Apply f arg, idx, curS, ss, rv, hComponent, hCurTy, hCurEval,
-      hrTy, hrEval, hMem, hRecNe => by
-      cases f with
-      | UOp op =>
-          cases op with
-          | str_to_re =>
-              cases arg with
-              | String pat =>
-                  cases pat with
-                  | nil =>
-                      change __smtx_model_eval M
-                          (SmtTerm.str_to_re (SmtTerm.String [])) =
-                        SmtValue.RegLan rv at hrEval
-                      simp [__smtx_model_eval, __smtx_model_eval_str_to_re] at hrEval
-                      cases hrEval
-                      have hSeqTy :=
-                        seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval
-                      have hEmpty :
-                          native_unpack_string ss = ([] : native_String) :=
-                        native_str_in_re_str_to_re_true_eq hMem
-                      have hss :
-                          ss = native_pack_string ([] : native_String) := by
-                        calc
-                          ss = native_pack_string (native_unpack_string ss) :=
-                            (native_pack_string_unpack_string_of_typeof_seq_char
-                              ss hSeqTy).symm
-                          _ = native_pack_string ([] : native_String) := by rw [hEmpty]
-                      have htNe : t ≠ Term.Stuck := by
-                        intro ht
-                        apply hRecNe
-                        subst t
-                        simp [__re_unfold_pos_concat_rec]
-                      have hroNe : ro ≠ Term.Stuck := by
-                        intro hro
-                        apply hRecNe
-                        subst ro
-                        unfold __re_unfold_pos_concat_rec
-                        split <;> simp_all [idxTerm]
-                      refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_, ?_, ?_⟩
-                      · unfold __re_unfold_pos_concat_rec
-                        split <;> simp_all [idxTerm]
-                      · change __smtx_model_eval M (SmtTerm.String []) =
-                          SmtValue.Seq ss
-                        simp [__smtx_model_eval, hss]
-                      · change __smtx_typeof (SmtTerm.String []) =
-                          SmtType.Seq SmtType.Char
-                        simp [__smtx_typeof, native_string_valid, native_ite]
-                      · simp [__smtx_model_eval]
-                      · exact RuleProofs.eo_has_bool_type_true
-                  | cons _ _ =>
-                      exact False.elim (by
-                        unfold __re_unfold_pos_concat_rec at hRecNe
-                        split at hRecNe <;> simp_all)
-              | _ =>
-                  exact False.elim (by
-                    unfold __re_unfold_pos_concat_rec at hRecNe
-                    split at hRecNe <;> simp_all)
-          | _ =>
-              exact False.elim (by
-                unfold __re_unfold_pos_concat_rec at hRecNe
-                split at hRecNe <;> simp_all)
-      | Apply fHead r1 =>
-          cases fHead with
-          | UOp op =>
-              cases op with
-              | re_concat =>
-                  have hRArgs :=
-                    smtx_typeof_re_concat_args_of_reglan r1 arg hrTy
-                  rcases smt_eval_reglan_of_smt_type_reglan M hM
-                      (__eo_to_smt r1) hRArgs.1 with
-                    ⟨rv1, hr1Eval⟩
-                  rcases smt_eval_reglan_of_smt_type_reglan M hM
-                      (__eo_to_smt arg) hRArgs.2 with
-                    ⟨rv2, hr2Eval⟩
-                  have hConcatEval :=
-                    eval_re_concat_of_reglan M r1 arg rv1 rv2 hr1Eval hr2Eval
-                  rw [hConcatEval] at hrEval
-                  cases hrEval
-                  rcases native_str_indexof_re_split_spec
-                      (native_unpack_string ss) rv1 rv2 hMem with
-                    ⟨left, right, hAppend, hLeftMem, hRightMem, hSplit⟩
-                  let splitTerm : SmtTerm :=
-                    SmtTerm.str_indexof_re_split curS (__eo_to_smt r1)
-                      (__eo_to_smt arg)
-                  let suffixSmt : SmtTerm :=
-                    SmtTerm.str_substr curS splitTerm
-                      (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
-                  let rightSeq : SmtSeq :=
-                    native_pack_seq (__smtx_elem_typeof_seq_value ss)
-                      (native_seq_extract (native_unpack_seq ss)
-                        (Int.ofNat left.length)
-                        (native_seq_len (native_unpack_seq ss) -
-                          Int.ofNat left.length))
-                  have hSplitEval :
-                      __smtx_model_eval M splitTerm =
-                        SmtValue.Numeral (Int.ofNat left.length) := by
-                    simpa [splitTerm, hSplit] using
-                      eval_smt_str_indexof_re_split_of_seq_reglan
-                        M curS (__eo_to_smt r1) (__eo_to_smt arg)
-                        ss rv1 rv2
-                        (seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval)
-                        hCurEval hr1Eval hr2Eval
-                  have hLenEval :
-                      __smtx_model_eval M (SmtTerm.str_len curS) =
-                        SmtValue.Numeral
-                          (native_seq_len (native_unpack_seq ss)) :=
-                    eval_smt_strlen_of_seq M curS ss hCurEval
-                  have hNegEval :
-                      __smtx_model_eval M
-                          (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
-                        SmtValue.Numeral
-                          (native_seq_len (native_unpack_seq ss) -
-                            Int.ofNat left.length) :=
-                    eval_smt_neg_of_ints M (SmtTerm.str_len curS) splitTerm
-                      (native_seq_len (native_unpack_seq ss))
-                      (Int.ofNat left.length) hLenEval hSplitEval
-                  have hSuffixEval :
-                      __smtx_model_eval M suffixSmt = SmtValue.Seq rightSeq := by
-                    simpa [suffixSmt, rightSeq] using
-                      eval_smt_substr_of_seq_ints M curS splitTerm
-                        (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
-                        ss (Int.ofNat left.length)
-                        (native_seq_len (native_unpack_seq ss) -
-                          Int.ofNat left.length)
-                        hCurEval hSplitEval hNegEval
-                  have hSplitTy :
-                      __smtx_typeof splitTerm = SmtType.Int :=
-                    smtx_typeof_smt_str_indexof_re_split_of_seq_reglan
-                      curS (__eo_to_smt r1) (__eo_to_smt arg)
-                      hCurTy hRArgs.1 hRArgs.2
-                  have hLenTy :
-                      __smtx_typeof (SmtTerm.str_len curS) = SmtType.Int :=
-                    smtx_typeof_smt_strlen_of_seq_char curS hCurTy
-                  have hNegTy :
-                      __smtx_typeof
-                          (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
-                        SmtType.Int :=
-                    smtx_typeof_smt_neg_of_ints (SmtTerm.str_len curS)
-                      splitTerm hLenTy hSplitTy
-                  have hSuffixTy :
-                      __smtx_typeof suffixSmt =
-                        SmtType.Seq SmtType.Char := by
-                    simpa [suffixSmt] using
-                      smtx_typeof_smt_substr_of_seq_char curS splitTerm
-                        (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
-                        hCurTy hSplitTy hNegTy
-                  have hSeqTy :=
-                    seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval
-                  have hRightUnpack :
-                      native_unpack_string rightSeq = right := by
-                    simpa [rightSeq] using
-                      native_unpack_string_substr_right ss left right hSeqTy
-                        hAppend.symm
-                  have hRightMemSeq :
-                      native_str_in_re (native_unpack_string rightSeq) rv2 =
-                        true := by
-                    simpa [hRightUnpack] using hRightMem
-                  have hComponent' :
-                      ∀ j : Nat,
-                        __eo_to_smt
-                            (mkAtReUnfoldPosComponent t ro
-                              (idxTerm ((idx + 1) + j))) =
-                          __eo_to_smt_re_unfold_pos_component suffixSmt
-                            (__eo_to_smt arg) j := by
-                    intro j
-                    have h := hComponent (j + 1)
-                    have hNat : idx + (j + 1) = (idx + 1) + j := by omega
-                    simpa [hNat, __eo_to_smt_re_unfold_pos_component,
-                      suffixSmt, splitTerm] using h
-                  have hTailRecNe :
-                      __re_unfold_pos_concat_rec t arg ro (idxTerm (idx + 1)) ≠
-                        Term.Stuck :=
-                    re_unfold_pos_concat_rec_tail_ne_of_ne t r1 arg ro idx hRecNe
-                  rcases re_unfold_pos_concat_rec_eval_true M hM t ro arg
-                      (idx + 1) suffixSmt rightSeq rv2 hComponent'
-                      hSuffixTy hSuffixEval hRArgs.2 hr2Eval hRightMemSeq
-                      hTailRecNe with
-                    ⟨tailFirst, tailGuard, hTailEq, hTailFirstEval,
-                      hTailFirstTy, hTailGuardEval, hTailGuardBool⟩
-                  have hRightSeqTy :=
-                    seq_value_type_of_eval_seq M hM suffixSmt rightSeq
-                      hSuffixTy hSuffixEval
-                  have hTailFirstNe :
-                      tailFirst ≠ Term.Stuck :=
-                    term_ne_stuck_of_smt_type_seq_char tailFirst hTailFirstTy
-                  have hTailGuardNe :
-                      tailGuard ≠ Term.Stuck :=
-                    term_ne_stuck_of_has_smt_translation tailGuard
-                      (RuleProofs.eo_has_smt_translation_of_has_bool_type
-                        tailGuard hTailGuardBool)
-                  have htNe : t ≠ Term.Stuck := by
-                    intro ht
-                    apply hRecNe
-                    subst t
-                    simp [__re_unfold_pos_concat_rec]
-                  have hroNe : ro ≠ Term.Stuck := by
-                    intro hro
-                    apply hRecNe
-                    subst ro
-                    unfold __re_unfold_pos_concat_rec
-                    split <;> simp_all [idxTerm]
-                  by_cases hLit : ∃ s1, r1 = mkStrToRe s1
-                  · rcases hLit with ⟨s1, rfl⟩
-                    have hs1Ty :
-                        __smtx_typeof (__eo_to_smt s1) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_to_re_arg_of_reglan s1 hRArgs.1
-                    rcases smt_eval_seq_char_of_smt_type_seq_char M hM
-                        (__eo_to_smt s1) hs1Ty with
-                      ⟨s1Seq, hs1Eval⟩
-                    have hs1SeqTy :=
-                      seq_value_type_of_eval_seq M hM (__eo_to_smt s1)
-                        s1Seq hs1Ty hs1Eval
-                    have hr1Eval' :=
-                      eval_str_to_re_of_seq M s1 s1Seq hs1SeqTy hs1Eval
-                    rw [hr1Eval'] at hr1Eval
-                    cases hr1Eval
-                    have hLeftEq :
-                        left = native_unpack_string s1Seq :=
-                      native_str_in_re_str_to_re_true_eq hLeftMem
-                    let first := mkStrConcat s1 tailFirst
-                    have hFirstTy :
-                        __smtx_typeof (__eo_to_smt first) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_concat_of_seq_char s1 tailFirst
-                        hs1Ty hTailFirstTy
-                    have hFirstNe : first ≠ Term.Stuck := by
-                      simp [first, mkStrConcat]
-                    have hConcatAppNe :
-                        __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                            tailFirst ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                        tailFirst (by simp) hTailFirstNe
-                    have hConcatAppEq :
-                        __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                            tailFirst = first :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
-                    have hPairFunNe :
-                        __eo_mk_apply
-                            (Term.UOp UserOp._at__at_pair) first ≠
-                          Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.UOp UserOp._at__at_pair) first
-                        (by simp) hFirstNe
-                    have hFinalNe :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_pair) first)
-                        tailGuard hPairFunNe hTailGuardNe
-                    have hFinalEq :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard =
-                          Term.Apply
-                            (Term.Apply (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
-                    refine ⟨first, tailGuard, ?_, ?_, hFirstTy,
-                      hTailGuardEval, hTailGuardBool⟩
-                    · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
-                        SmtEval.native_zplus, __pair_first, __pair_second,
-                        __eo_mk_apply, mkStrToRe]
-                    · have hConcatEvalFirst :=
-                        eval_str_concat_of_seq M s1 tailFirst s1Seq rightSeq
-                          hs1Eval hTailFirstEval
-                      change __smtx_model_eval M (__eo_to_smt first) =
-                        SmtValue.Seq ss
-                      rw [hConcatEvalFirst]
-                      congr
-                      exact
-                        native_seq_concat_eq_of_unpack_string ss s1Seq rightSeq
-                          (native_unpack_string s1Seq) right
-                          hSeqTy hs1SeqTy hRightSeqTy
-                          (by simpa [hLeftEq] using hAppend.symm)
-                          rfl hRightUnpack
-                  · have hComponent0 := hComponent 0
-                    let comp :=
-                      mkAtReUnfoldPosComponent t ro (idxTerm idx)
-                    let leftSeq : SmtSeq :=
-                      native_pack_seq (__smtx_elem_typeof_seq_value ss)
-                        (native_seq_extract (native_unpack_seq ss) 0
-                          (Int.ofNat left.length))
-                    have hLeftUnpack :
-                        native_unpack_string leftSeq = left := by
-                      simpa [leftSeq] using
-                        native_unpack_string_substr_left ss left right hSeqTy
-                          hAppend.symm
-                    have hComponent0' :
-                        __eo_to_smt comp =
-                          __eo_to_smt_re_unfold_pos_component curS
-                            (__eo_to_smt
-                              (((Term.UOp UserOp.re_concat).Apply r1).Apply arg))
-                            0 := by
-                      simpa [comp, idxTerm] using hComponent0
-                    have hCompEval :
-                        __smtx_model_eval M (__eo_to_smt comp) =
-                          SmtValue.Seq leftSeq := by
-                      rw [hComponent0']
-                      simpa [leftSeq, splitTerm,
-                        __eo_to_smt_re_unfold_pos_component] using
-                        eval_smt_substr_of_seq_ints M curS
-                          (SmtTerm.Numeral 0) splitTerm ss 0
-                          (Int.ofNat left.length) hCurEval
-                          (by simp [__smtx_model_eval])
-                          hSplitEval
-                    have hCompTy :
-                        __smtx_typeof (__eo_to_smt comp) =
-                          SmtType.Seq SmtType.Char := by
-                      rw [hComponent0']
-                      simpa [splitTerm,
-                        __eo_to_smt_re_unfold_pos_component] using
-                        smtx_typeof_smt_substr_of_seq_char curS
-                          (SmtTerm.Numeral 0) splitTerm hCurTy
-                          (by simp [__smtx_typeof])
-                          hSplitTy
-                    have hLeftSeqTy :=
-                      seq_value_type_of_eval_seq M hM (__eo_to_smt comp)
-                        leftSeq hCompTy hCompEval
-                    have hLeftInEval :
-                        __smtx_model_eval M (__eo_to_smt (mkStrInRe comp r1)) =
-                          SmtValue.Boolean true := by
-                      have hRaw :=
-                        eval_str_in_re_of_seq_reglan M comp r1 leftSeq rv1
-                          hCompEval hr1Eval
-                      simpa [native_unpack_seq_eq_string_to_values_of_typeof_seq_char
-                          hLeftSeqTy,
-                        ← native_str_in_re_eq_model, hLeftUnpack, hLeftMem]
-                        using hRaw
-                    have hLeftInBool :
-                        RuleProofs.eo_has_bool_type (mkStrInRe comp r1) :=
-                      smtx_typeof_str_in_re_of_seq_reglan comp r1
-                        hCompTy hRArgs.1
-                    let first := mkStrConcat comp tailFirst
-                    let guard := mkAnd (mkStrInRe comp r1) tailGuard
-                    have hFirstTy :
-                        __smtx_typeof (__eo_to_smt first) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_concat_of_seq_char comp tailFirst
-                        hCompTy hTailFirstTy
-                    have hGuardBool :
-                        RuleProofs.eo_has_bool_type guard :=
-                      RuleProofs.eo_has_bool_type_and_of_bool_args
-                        _ _ hLeftInBool hTailGuardBool
-                    have hGuardEval :
-                        __smtx_model_eval M (__eo_to_smt guard) =
-                          SmtValue.Boolean true := by
-                      change __smtx_model_eval M
-                          (SmtTerm.and (__eo_to_smt (mkStrInRe comp r1))
-                            (__eo_to_smt tailGuard)) =
-                        SmtValue.Boolean true
-                      simp [__smtx_model_eval, __smtx_model_eval_and,
-                        hLeftInEval, hTailGuardEval, SmtEval.native_and]
-                    have hCompNe :
-                        comp ≠ Term.Stuck :=
-                      term_ne_stuck_of_smt_type_seq_char comp hCompTy
-                    have hFirstNe : first ≠ Term.Stuck := by
-                      simp [first, mkStrConcat]
-                    have hLeftInNe :
-                        mkStrInRe comp r1 ≠ Term.Stuck :=
-                      term_ne_stuck_of_has_smt_translation (mkStrInRe comp r1)
-                        (RuleProofs.eo_has_smt_translation_of_has_bool_type
-                          (mkStrInRe comp r1) hLeftInBool)
-                    have hGuardNe : guard ≠ Term.Stuck := by
-                      simp [guard, mkAnd]
-                    have hConcatAppNe :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                            tailFirst ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                        tailFirst (by simp) hTailFirstNe
-                    have hConcatAppEq :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                            tailFirst = first :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
-                    have hGuardAppNe :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.and)
-                              (mkStrInRe comp r1))
-                            tailGuard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.and)
-                          (mkStrInRe comp r1))
-                        tailGuard (by simp) hTailGuardNe
-                    have hGuardAppEq :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.and)
-                              (mkStrInRe comp r1))
-                            tailGuard = guard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hGuardAppNe
-                    have hPairFunNe :
-                        __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
-                          Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.UOp UserOp._at__at_pair) first
-                        (by simp) hFirstNe
-                    have hFinalNe :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            guard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_pair) first)
-                        guard hPairFunNe hGuardNe
-                    have hFinalEq :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            guard =
-                          Term.Apply
-                            (Term.Apply (Term.UOp UserOp._at__at_pair) first)
-                            guard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
-                    refine ⟨first, guard, ?_, ?_, hFirstTy, hGuardEval,
-                      hGuardBool⟩
-                    · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
-                        SmtEval.native_zplus, __pair_first, __pair_second,
-                        __eo_mk_apply, mkStrToRe]
-                      constructor
-                      · have hsimpa := hConcatAppEq; (try simp [comp, mkAtReUnfoldPosComponent] at hsimpa ⊢); exact hsimpa
-                      · have hsimpa := hGuardAppEq; (try simp [comp, mkAtReUnfoldPosComponent, mkStrInRe] at hsimpa ⊢); exact hsimpa
-                    · have hConcatEvalFirst :=
-                        eval_str_concat_of_seq M comp tailFirst leftSeq rightSeq
-                          hCompEval hTailFirstEval
-                      change __smtx_model_eval M (__eo_to_smt first) =
-                        SmtValue.Seq ss
-                      rw [hConcatEvalFirst]
-                      congr
-                      exact
-                        native_seq_concat_eq_of_unpack_string ss leftSeq rightSeq
-                          left right hSeqTy hLeftSeqTy hRightSeqTy
-                          hAppend.symm hLeftUnpack hRightUnpack
-              | _ =>
-                  exact False.elim (by
-                    unfold __re_unfold_pos_concat_rec at hRecNe
-                    split at hRecNe <;> simp_all)
-          | _ =>
-              exact False.elim (by
-                unfold __re_unfold_pos_concat_rec at hRecNe
-                split at hRecNe <;> simp_all)
-      | _ =>
-          exact False.elim (by
-            unfold __re_unfold_pos_concat_rec at hRecNe
-            split at hRecNe <;> simp_all)
-  | Term.UOp _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy, hrEval,
-      hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp1 _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp2 _ _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp3 _ _ _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List_nil, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List_cons, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Bool, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy, hrEval,
-      hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Boolean _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Numeral _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Rational _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.String _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Binary _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Type, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy, hrEval,
-      hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Stuck, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy, hrEval,
-      hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.FunType, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Var _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DatatypeType _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval,
-      hrTy, hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DatatypeTypeRef _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval,
-      hrTy, hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtcAppType _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval,
-      hrTy, hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtCons _ _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtSel _ _ _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.USort _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UConst _ _, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy,
-      hrEval, hMem, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
+  | r, idx, curS, ss, rv, hComponent, hCurTy, hCurEval, hrTy, hrEval, hMem,
+      hRecNe => by
+      -- Only the empty `str_to_re` and a `re_concat` avoid the stuck arms, so
+      -- no case split on `r` is needed.
+      rcases re_unfold_pos_concat_rec_shape_of_ne_stuck t r ro (idxTerm idx)
+          hRecNe with
+        rfl | ⟨r1, arg, rfl⟩
+      · change __smtx_model_eval M
+            (SmtTerm.str_to_re (SmtTerm.String [])) =
+          SmtValue.RegLan rv at hrEval
+        simp [__smtx_model_eval, __smtx_model_eval_str_to_re] at hrEval
+        cases hrEval
+        have hSeqTy :=
+          seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval
+        have hEmpty :
+            native_unpack_string ss = ([] : native_String) :=
+          native_str_in_re_str_to_re_true_eq hMem
+        have hss :
+            ss = native_pack_string ([] : native_String) := by
+          calc
+            ss = native_pack_string (native_unpack_string ss) :=
+              (native_pack_string_unpack_string_of_typeof_seq_char
+                ss hSeqTy).symm
+            _ = native_pack_string ([] : native_String) := by rw [hEmpty]
+        have htNe : t ≠ Term.Stuck := by
+          intro ht
+          apply hRecNe
+          subst t
+          simp [__re_unfold_pos_concat_rec]
+        have hroNe : ro ≠ Term.Stuck := by
+          intro hro
+          apply hRecNe
+          subst ro
+          unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_, ?_, ?_⟩
+        · unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        · change __smtx_model_eval M (SmtTerm.String []) =
+            SmtValue.Seq ss
+          simp [__smtx_model_eval, hss]
+        · change __smtx_typeof (SmtTerm.String []) =
+            SmtType.Seq SmtType.Char
+          simp [__smtx_typeof, native_string_valid, native_ite]
+        · simp [__smtx_model_eval]
+        · exact RuleProofs.eo_has_bool_type_true
+      · have hRArgs :=
+          smtx_typeof_re_concat_args_of_reglan r1 arg hrTy
+        rcases smt_eval_reglan_of_smt_type_reglan M hM
+            (__eo_to_smt r1) hRArgs.1 with
+          ⟨rv1, hr1Eval⟩
+        rcases smt_eval_reglan_of_smt_type_reglan M hM
+            (__eo_to_smt arg) hRArgs.2 with
+          ⟨rv2, hr2Eval⟩
+        have hConcatEval :=
+          eval_re_concat_of_reglan M r1 arg rv1 rv2 hr1Eval hr2Eval
+        rw [hConcatEval] at hrEval
+        cases hrEval
+        rcases native_str_indexof_re_split_spec
+            (native_unpack_string ss) rv1 rv2 hMem with
+          ⟨left, right, hAppend, hLeftMem, hRightMem, hSplit⟩
+        let splitTerm : SmtTerm :=
+          SmtTerm.str_indexof_re_split curS (__eo_to_smt r1)
+            (__eo_to_smt arg)
+        let suffixSmt : SmtTerm :=
+          SmtTerm.str_substr curS splitTerm
+            (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
+        let rightSeq : SmtSeq :=
+          native_pack_seq (__smtx_elem_typeof_seq_value ss)
+            (native_seq_extract (native_unpack_seq ss)
+              (Int.ofNat left.length)
+              (native_seq_len (native_unpack_seq ss) -
+                Int.ofNat left.length))
+        have hSplitEval :
+            __smtx_model_eval M splitTerm =
+              SmtValue.Numeral (Int.ofNat left.length) := by
+          simpa [splitTerm, hSplit] using
+            eval_smt_str_indexof_re_split_of_seq_reglan
+              M curS (__eo_to_smt r1) (__eo_to_smt arg)
+              ss rv1 rv2
+              (seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval)
+              hCurEval hr1Eval hr2Eval
+        have hLenEval :
+            __smtx_model_eval M (SmtTerm.str_len curS) =
+              SmtValue.Numeral
+                (native_seq_len (native_unpack_seq ss)) :=
+          eval_smt_strlen_of_seq M curS ss hCurEval
+        have hNegEval :
+            __smtx_model_eval M
+                (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
+              SmtValue.Numeral
+                (native_seq_len (native_unpack_seq ss) -
+                  Int.ofNat left.length) :=
+          eval_smt_neg_of_ints M (SmtTerm.str_len curS) splitTerm
+            (native_seq_len (native_unpack_seq ss))
+            (Int.ofNat left.length) hLenEval hSplitEval
+        have hSuffixEval :
+            __smtx_model_eval M suffixSmt = SmtValue.Seq rightSeq := by
+          simpa [suffixSmt, rightSeq] using
+            eval_smt_substr_of_seq_ints M curS splitTerm
+              (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
+              ss (Int.ofNat left.length)
+              (native_seq_len (native_unpack_seq ss) -
+                Int.ofNat left.length)
+              hCurEval hSplitEval hNegEval
+        have hSplitTy :
+            __smtx_typeof splitTerm = SmtType.Int :=
+          smtx_typeof_smt_str_indexof_re_split_of_seq_reglan
+            curS (__eo_to_smt r1) (__eo_to_smt arg)
+            hCurTy hRArgs.1 hRArgs.2
+        have hLenTy :
+            __smtx_typeof (SmtTerm.str_len curS) = SmtType.Int :=
+          smtx_typeof_smt_strlen_of_seq_char curS hCurTy
+        have hNegTy :
+            __smtx_typeof
+                (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
+              SmtType.Int :=
+          smtx_typeof_smt_neg_of_ints (SmtTerm.str_len curS)
+            splitTerm hLenTy hSplitTy
+        have hSuffixTy :
+            __smtx_typeof suffixSmt =
+              SmtType.Seq SmtType.Char := by
+          simpa [suffixSmt] using
+            smtx_typeof_smt_substr_of_seq_char curS splitTerm
+              (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
+              hCurTy hSplitTy hNegTy
+        have hSeqTy :=
+          seq_value_type_of_eval_seq M hM curS ss hCurTy hCurEval
+        have hRightUnpack :
+            native_unpack_string rightSeq = right := by
+          simpa [rightSeq] using
+            native_unpack_string_substr_right ss left right hSeqTy
+              hAppend.symm
+        have hRightMemSeq :
+            native_str_in_re (native_unpack_string rightSeq) rv2 =
+              true := by
+          simpa [hRightUnpack] using hRightMem
+        have hComponent' :
+            ∀ j : Nat,
+              __eo_to_smt
+                  (mkAtReUnfoldPosComponent t ro
+                    (idxTerm ((idx + 1) + j))) =
+                __eo_to_smt_re_unfold_pos_component suffixSmt
+                  (__eo_to_smt arg) j := by
+          intro j
+          have h := hComponent (j + 1)
+          have hNat : idx + (j + 1) = (idx + 1) + j := by omega
+          simpa [hNat, __eo_to_smt_re_unfold_pos_component,
+            suffixSmt, splitTerm] using h
+        have hTailRecNe :
+            __re_unfold_pos_concat_rec t arg ro (idxTerm (idx + 1)) ≠
+              Term.Stuck :=
+          re_unfold_pos_concat_rec_tail_ne_of_ne t r1 arg ro idx hRecNe
+        rcases re_unfold_pos_concat_rec_eval_true M hM t ro arg
+            (idx + 1) suffixSmt rightSeq rv2 hComponent'
+            hSuffixTy hSuffixEval hRArgs.2 hr2Eval hRightMemSeq
+            hTailRecNe with
+          ⟨tailFirst, tailGuard, hTailEq, hTailFirstEval,
+            hTailFirstTy, hTailGuardEval, hTailGuardBool⟩
+        have hRightSeqTy :=
+          seq_value_type_of_eval_seq M hM suffixSmt rightSeq
+            hSuffixTy hSuffixEval
+        have hTailFirstNe :
+            tailFirst ≠ Term.Stuck :=
+          term_ne_stuck_of_smt_type_seq_char tailFirst hTailFirstTy
+        have hTailGuardNe :
+            tailGuard ≠ Term.Stuck :=
+          term_ne_stuck_of_has_smt_translation tailGuard
+            (RuleProofs.eo_has_smt_translation_of_has_bool_type
+              tailGuard hTailGuardBool)
+        have htNe : t ≠ Term.Stuck := by
+          intro ht
+          apply hRecNe
+          subst t
+          simp [__re_unfold_pos_concat_rec]
+        have hroNe : ro ≠ Term.Stuck := by
+          intro hro
+          apply hRecNe
+          subst ro
+          unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        by_cases hLit : ∃ s1, r1 = mkStrToRe s1
+        · rcases hLit with ⟨s1, rfl⟩
+          have hs1Ty :
+              __smtx_typeof (__eo_to_smt s1) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_to_re_arg_of_reglan s1 hRArgs.1
+          rcases smt_eval_seq_char_of_smt_type_seq_char M hM
+              (__eo_to_smt s1) hs1Ty with
+            ⟨s1Seq, hs1Eval⟩
+          have hs1SeqTy :=
+            seq_value_type_of_eval_seq M hM (__eo_to_smt s1)
+              s1Seq hs1Ty hs1Eval
+          have hr1Eval' :=
+            eval_str_to_re_of_seq M s1 s1Seq hs1SeqTy hs1Eval
+          rw [hr1Eval'] at hr1Eval
+          cases hr1Eval
+          have hLeftEq :
+              left = native_unpack_string s1Seq :=
+            native_str_in_re_str_to_re_true_eq hLeftMem
+          let first := mkStrConcat s1 tailFirst
+          have hFirstTy :
+              __smtx_typeof (__eo_to_smt first) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_concat_of_seq_char s1 tailFirst
+              hs1Ty hTailFirstTy
+          have hFirstNe : first ≠ Term.Stuck := by
+            simp [first, mkStrConcat]
+          have hConcatAppNe :
+              __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
+                  tailFirst ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.str_concat) s1)
+              tailFirst (by simp) hTailFirstNe
+          have hConcatAppEq :
+              __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
+                  tailFirst = first :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
+          have hPairFunNe :
+              __eo_mk_apply
+                  (Term.UOp UserOp._at__at_pair) first ≠
+                Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.UOp UserOp._at__at_pair) first
+              (by simp) hFirstNe
+          have hFinalNe :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_pair) first)
+              tailGuard hPairFunNe hTailGuardNe
+          have hFinalEq :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard =
+                Term.Apply
+                  (Term.Apply (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
+          refine ⟨first, tailGuard, ?_, ?_, hFirstTy,
+            hTailGuardEval, hTailGuardBool⟩
+          · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
+              SmtEval.native_zplus, __pair_first, __pair_second,
+              __eo_mk_apply, mkStrToRe]
+          · have hConcatEvalFirst :=
+              eval_str_concat_of_seq M s1 tailFirst s1Seq rightSeq
+                hs1Eval hTailFirstEval
+            change __smtx_model_eval M (__eo_to_smt first) =
+              SmtValue.Seq ss
+            rw [hConcatEvalFirst]
+            congr
+            exact
+              native_seq_concat_eq_of_unpack_string ss s1Seq rightSeq
+                (native_unpack_string s1Seq) right
+                hSeqTy hs1SeqTy hRightSeqTy
+                (by simpa [hLeftEq] using hAppend.symm)
+                rfl hRightUnpack
+        · have hComponent0 := hComponent 0
+          let comp :=
+            mkAtReUnfoldPosComponent t ro (idxTerm idx)
+          let leftSeq : SmtSeq :=
+            native_pack_seq (__smtx_elem_typeof_seq_value ss)
+              (native_seq_extract (native_unpack_seq ss) 0
+                (Int.ofNat left.length))
+          have hLeftUnpack :
+              native_unpack_string leftSeq = left := by
+            simpa [leftSeq] using
+              native_unpack_string_substr_left ss left right hSeqTy
+                hAppend.symm
+          have hComponent0' :
+              __eo_to_smt comp =
+                __eo_to_smt_re_unfold_pos_component curS
+                  (__eo_to_smt
+                    (((Term.UOp UserOp.re_concat).Apply r1).Apply arg))
+                  0 := by
+            simpa [comp, idxTerm] using hComponent0
+          have hCompEval :
+              __smtx_model_eval M (__eo_to_smt comp) =
+                SmtValue.Seq leftSeq := by
+            rw [hComponent0']
+            simpa [leftSeq, splitTerm,
+              __eo_to_smt_re_unfold_pos_component] using
+              eval_smt_substr_of_seq_ints M curS
+                (SmtTerm.Numeral 0) splitTerm ss 0
+                (Int.ofNat left.length) hCurEval
+                (by simp [__smtx_model_eval])
+                hSplitEval
+          have hCompTy :
+              __smtx_typeof (__eo_to_smt comp) =
+                SmtType.Seq SmtType.Char := by
+            rw [hComponent0']
+            simpa [splitTerm,
+              __eo_to_smt_re_unfold_pos_component] using
+              smtx_typeof_smt_substr_of_seq_char curS
+                (SmtTerm.Numeral 0) splitTerm hCurTy
+                (by simp [__smtx_typeof])
+                hSplitTy
+          have hLeftSeqTy :=
+            seq_value_type_of_eval_seq M hM (__eo_to_smt comp)
+              leftSeq hCompTy hCompEval
+          have hLeftInEval :
+              __smtx_model_eval M (__eo_to_smt (mkStrInRe comp r1)) =
+                SmtValue.Boolean true := by
+            have hRaw :=
+              eval_str_in_re_of_seq_reglan M comp r1 leftSeq rv1
+                hCompEval hr1Eval
+            simpa [native_unpack_seq_eq_string_to_values_of_typeof_seq_char
+                hLeftSeqTy,
+              ← native_str_in_re_eq_model, hLeftUnpack, hLeftMem]
+              using hRaw
+          have hLeftInBool :
+              RuleProofs.eo_has_bool_type (mkStrInRe comp r1) :=
+            smtx_typeof_str_in_re_of_seq_reglan comp r1
+              hCompTy hRArgs.1
+          let first := mkStrConcat comp tailFirst
+          let guard := mkAnd (mkStrInRe comp r1) tailGuard
+          have hFirstTy :
+              __smtx_typeof (__eo_to_smt first) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_concat_of_seq_char comp tailFirst
+              hCompTy hTailFirstTy
+          have hGuardBool :
+              RuleProofs.eo_has_bool_type guard :=
+            RuleProofs.eo_has_bool_type_and_of_bool_args
+              _ _ hLeftInBool hTailGuardBool
+          have hGuardEval :
+              __smtx_model_eval M (__eo_to_smt guard) =
+                SmtValue.Boolean true := by
+            change __smtx_model_eval M
+                (SmtTerm.and (__eo_to_smt (mkStrInRe comp r1))
+                  (__eo_to_smt tailGuard)) =
+              SmtValue.Boolean true
+            simp [__smtx_model_eval, __smtx_model_eval_and,
+              hLeftInEval, hTailGuardEval, SmtEval.native_and]
+          have hCompNe :
+              comp ≠ Term.Stuck :=
+            term_ne_stuck_of_smt_type_seq_char comp hCompTy
+          have hFirstNe : first ≠ Term.Stuck := by
+            simp [first, mkStrConcat]
+          have hLeftInNe :
+              mkStrInRe comp r1 ≠ Term.Stuck :=
+            term_ne_stuck_of_has_smt_translation (mkStrInRe comp r1)
+              (RuleProofs.eo_has_smt_translation_of_has_bool_type
+                (mkStrInRe comp r1) hLeftInBool)
+          have hGuardNe : guard ≠ Term.Stuck := by
+            simp [guard, mkAnd]
+          have hConcatAppNe :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.str_concat) comp)
+                  tailFirst ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.str_concat) comp)
+              tailFirst (by simp) hTailFirstNe
+          have hConcatAppEq :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.str_concat) comp)
+                  tailFirst = first :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
+          have hGuardAppNe :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.and)
+                    (mkStrInRe comp r1))
+                  tailGuard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.and)
+                (mkStrInRe comp r1))
+              tailGuard (by simp) hTailGuardNe
+          have hGuardAppEq :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.and)
+                    (mkStrInRe comp r1))
+                  tailGuard = guard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hGuardAppNe
+          have hPairFunNe :
+              __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
+                Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.UOp UserOp._at__at_pair) first
+              (by simp) hFirstNe
+          have hFinalNe :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  guard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_pair) first)
+              guard hPairFunNe hGuardNe
+          have hFinalEq :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  guard =
+                Term.Apply
+                  (Term.Apply (Term.UOp UserOp._at__at_pair) first)
+                  guard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
+          refine ⟨first, guard, ?_, ?_, hFirstTy, hGuardEval,
+            hGuardBool⟩
+          · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
+              SmtEval.native_zplus, __pair_first, __pair_second,
+              __eo_mk_apply, mkStrToRe]
+            constructor
+            · have hsimpa := hConcatAppEq; (try simp [comp, mkAtReUnfoldPosComponent] at hsimpa ⊢); exact hsimpa
+            · have hsimpa := hGuardAppEq; (try simp [comp, mkAtReUnfoldPosComponent, mkStrInRe] at hsimpa ⊢); exact hsimpa
+          · have hConcatEvalFirst :=
+              eval_str_concat_of_seq M comp tailFirst leftSeq rightSeq
+                hCompEval hTailFirstEval
+            change __smtx_model_eval M (__eo_to_smt first) =
+              SmtValue.Seq ss
+            rw [hConcatEvalFirst]
+            congr
+            exact
+              native_seq_concat_eq_of_unpack_string ss leftSeq rightSeq
+                left right hSeqTy hLeftSeqTy hRightSeqTy
+                hAppend.symm hLeftUnpack hRightUnpack
 termination_by r idx curS ss rv hComponent hCurTy hCurEval hrTy hrEval hMem
     hRecNe => sizeOf r
 decreasing_by
-  simp_wf
+  -- `subst_vars` puts in the `re_concat` shape of `r` found above; the
+  -- recursive call is on its tail.
+  subst_vars; simp_wf
 
 private theorem re_unfold_pos_concat_rec_types
     (t ro : Term) :
@@ -1863,381 +1723,255 @@ private theorem re_unfold_pos_concat_rec_types
           Term.Apply (Term.Apply (Term.UOp UserOp._at__at_pair) first) guard ∧
         __smtx_typeof (__eo_to_smt first) = SmtType.Seq SmtType.Char ∧
         RuleProofs.eo_has_bool_type guard
-  | Term.Apply f arg, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      cases f with
-      | UOp op =>
-          cases op with
-          | str_to_re =>
-              cases arg with
-              | String pat =>
-                  cases pat with
-                  | nil =>
-                      have htNe : t ≠ Term.Stuck := by
-                        intro ht
-                        apply hRecNe
-                        subst t
-                        simp [__re_unfold_pos_concat_rec]
-                      have hroNe : ro ≠ Term.Stuck := by
-                        intro hro
-                        apply hRecNe
-                        subst ro
-                        unfold __re_unfold_pos_concat_rec
-                        split <;> simp_all [idxTerm]
-                      refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_⟩
-                      · unfold __re_unfold_pos_concat_rec
-                        split <;> simp_all [idxTerm]
-                      · change __smtx_typeof (SmtTerm.String []) =
-                          SmtType.Seq SmtType.Char
-                        simp [__smtx_typeof, native_string_valid, native_ite]
-                      · exact RuleProofs.eo_has_bool_type_true
-                  | cons _ _ =>
-                      exact False.elim (by
-                        unfold __re_unfold_pos_concat_rec at hRecNe
-                        split at hRecNe <;> simp_all)
-              | _ =>
-                  exact False.elim (by
-                    unfold __re_unfold_pos_concat_rec at hRecNe
-                    split at hRecNe <;> simp_all)
-          | _ =>
-              exact False.elim (by
-                unfold __re_unfold_pos_concat_rec at hRecNe
-                split at hRecNe <;> simp_all)
-      | Apply fHead r1 =>
-          cases fHead with
-          | UOp op =>
-              cases op with
-              | re_concat =>
-                  have hRArgs :=
-                    smtx_typeof_re_concat_args_of_reglan r1 arg hrTy
-                  let splitTerm : SmtTerm :=
-                    SmtTerm.str_indexof_re_split curS (__eo_to_smt r1)
-                      (__eo_to_smt arg)
-                  let suffixSmt : SmtTerm :=
-                    SmtTerm.str_substr curS splitTerm
-                      (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
-                  have hSplitTy :
-                      __smtx_typeof splitTerm = SmtType.Int :=
-                    smtx_typeof_smt_str_indexof_re_split_of_seq_reglan
-                      curS (__eo_to_smt r1) (__eo_to_smt arg)
-                      hCurTy hRArgs.1 hRArgs.2
-                  have hLenTy :
-                      __smtx_typeof (SmtTerm.str_len curS) = SmtType.Int :=
-                    smtx_typeof_smt_strlen_of_seq_char curS hCurTy
-                  have hNegTy :
-                      __smtx_typeof
-                          (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
-                        SmtType.Int :=
-                    smtx_typeof_smt_neg_of_ints (SmtTerm.str_len curS)
-                      splitTerm hLenTy hSplitTy
-                  have hSuffixTy :
-                      __smtx_typeof suffixSmt =
-                        SmtType.Seq SmtType.Char := by
-                    simpa [suffixSmt] using
-                      smtx_typeof_smt_substr_of_seq_char curS splitTerm
-                        (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
-                        hCurTy hSplitTy hNegTy
-                  have hComponent' :
-                      ∀ j : Nat,
-                        __eo_to_smt
-                            (mkAtReUnfoldPosComponent t ro
-                              (idxTerm ((idx + 1) + j))) =
-                          __eo_to_smt_re_unfold_pos_component suffixSmt
-                            (__eo_to_smt arg) j := by
-                    intro j
-                    have h := hComponent (j + 1)
-                    have hNat : idx + (j + 1) = (idx + 1) + j := by omega
-                    simpa [hNat, __eo_to_smt_re_unfold_pos_component,
-                      suffixSmt, splitTerm] using h
-                  have hTailRecNe :
-                      __re_unfold_pos_concat_rec t arg ro (idxTerm (idx + 1)) ≠
-                        Term.Stuck :=
-                    re_unfold_pos_concat_rec_tail_ne_of_ne t r1 arg ro idx hRecNe
-                  rcases re_unfold_pos_concat_rec_types t ro arg
-                      (idx + 1) suffixSmt hComponent' hSuffixTy hRArgs.2
-                      hTailRecNe with
-                    ⟨tailFirst, tailGuard, hTailEq, hTailFirstTy,
-                      hTailGuardBool⟩
-                  have hTailFirstNe :
-                      tailFirst ≠ Term.Stuck :=
-                    term_ne_stuck_of_smt_type_seq_char tailFirst hTailFirstTy
-                  have hTailGuardNe :
-                      tailGuard ≠ Term.Stuck :=
-                    term_ne_stuck_of_has_smt_translation tailGuard
-                      (RuleProofs.eo_has_smt_translation_of_has_bool_type
-                        tailGuard hTailGuardBool)
-                  have htNe : t ≠ Term.Stuck := by
-                    intro ht
-                    apply hRecNe
-                    subst t
-                    simp [__re_unfold_pos_concat_rec]
-                  have hroNe : ro ≠ Term.Stuck := by
-                    intro hro
-                    apply hRecNe
-                    subst ro
-                    unfold __re_unfold_pos_concat_rec
-                    split <;> simp_all [idxTerm]
-                  by_cases hLit : ∃ s1, r1 = mkStrToRe s1
-                  · rcases hLit with ⟨s1, rfl⟩
-                    have hs1Ty :
-                        __smtx_typeof (__eo_to_smt s1) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_to_re_arg_of_reglan s1 hRArgs.1
-                    let first := mkStrConcat s1 tailFirst
-                    have hFirstTy :
-                        __smtx_typeof (__eo_to_smt first) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_concat_of_seq_char s1 tailFirst
-                        hs1Ty hTailFirstTy
-                    have hFirstNe : first ≠ Term.Stuck := by
-                      simp [first, mkStrConcat]
-                    have hConcatAppNe :
-                        __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                            tailFirst ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                        tailFirst (by simp) hTailFirstNe
-                    have hConcatAppEq :
-                        __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                            tailFirst = first :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
-                    have hPairFunNe :
-                        __eo_mk_apply
-                            (Term.UOp UserOp._at__at_pair) first ≠
-                          Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.UOp UserOp._at__at_pair) first
-                        (by simp) hFirstNe
-                    have hFinalNe :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_pair) first)
-                        tailGuard hPairFunNe hTailGuardNe
-                    have hFinalEq :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard =
-                          Term.Apply
-                            (Term.Apply (Term.UOp UserOp._at__at_pair) first)
-                            tailGuard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
-                    refine ⟨first, tailGuard, ?_, hFirstTy, hTailGuardBool⟩
-                    · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
-                        SmtEval.native_zplus, __pair_first, __pair_second,
-                        __eo_mk_apply, mkStrToRe]
-                  · have hComponent0 := hComponent 0
-                    let comp :=
-                      mkAtReUnfoldPosComponent t ro (idxTerm idx)
-                    have hComponent0' :
-                        __eo_to_smt comp =
-                          __eo_to_smt_re_unfold_pos_component curS
-                            (__eo_to_smt
-                              (Term.Apply
-                                (Term.Apply (Term.UOp UserOp.re_concat) r1)
-                                arg)) 0 := by
-                      simpa [comp, idxTerm, Nat.add_zero] using hComponent0
-                    have hCompTy :
-                        __smtx_typeof (__eo_to_smt comp) =
-                          SmtType.Seq SmtType.Char := by
-                      rw [hComponent0']
-                      simpa [comp, splitTerm,
-                        __eo_to_smt_re_unfold_pos_component] using
-                        smtx_typeof_smt_substr_of_seq_char curS
-                          (SmtTerm.Numeral 0) splitTerm hCurTy
-                          (by simp [__smtx_typeof])
-                          hSplitTy
-                    have hLeftInBool :
-                        RuleProofs.eo_has_bool_type (mkStrInRe comp r1) :=
-                      smtx_typeof_str_in_re_of_seq_reglan comp r1
-                        hCompTy hRArgs.1
-                    let first := mkStrConcat comp tailFirst
-                    let guard := mkAnd (mkStrInRe comp r1) tailGuard
-                    have hFirstTy :
-                        __smtx_typeof (__eo_to_smt first) =
-                          SmtType.Seq SmtType.Char :=
-                      smtx_typeof_str_concat_of_seq_char comp tailFirst
-                        hCompTy hTailFirstTy
-                    have hGuardBool :
-                        RuleProofs.eo_has_bool_type guard :=
-                      RuleProofs.eo_has_bool_type_and_of_bool_args
-                        _ _ hLeftInBool hTailGuardBool
-                    have hFirstNe : first ≠ Term.Stuck := by
-                      simp [first, mkStrConcat]
-                    have hGuardNe : guard ≠ Term.Stuck := by
-                      simp [guard, mkAnd]
-                    have hConcatAppNe :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                            tailFirst ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                        tailFirst (by simp) hTailFirstNe
-                    have hConcatAppEq :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.str_concat) comp)
-                            tailFirst = first :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
-                    have hGuardAppNe :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.and)
-                              (mkStrInRe comp r1))
-                            tailGuard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.Apply (Term.UOp UserOp.and)
-                          (mkStrInRe comp r1))
-                        tailGuard (by simp) hTailGuardNe
-                    have hGuardAppEq :
-                        __eo_mk_apply
-                            (Term.Apply (Term.UOp UserOp.and)
-                              (mkStrInRe comp r1))
-                            tailGuard = guard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hGuardAppNe
-                    have hPairFunNe :
-                        __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
-                          Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (Term.UOp UserOp._at__at_pair) first
-                        (by simp) hFirstNe
-                    have hFinalNe :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            guard ≠ Term.Stuck :=
-                      eo_mk_apply_ne_stuck_of_ne_stuck
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_pair) first)
-                        guard hPairFunNe hGuardNe
-                    have hFinalEq :
-                        __eo_mk_apply
-                            (__eo_mk_apply
-                              (Term.UOp UserOp._at__at_pair) first)
-                            guard =
-                          Term.Apply
-                            (Term.Apply (Term.UOp UserOp._at__at_pair) first)
-                            guard :=
-                      eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
-                    refine ⟨first, guard, ?_, hFirstTy, hGuardBool⟩
-                    · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
-                        SmtEval.native_zplus, __pair_first, __pair_second,
-                        __eo_mk_apply, mkStrToRe]
-                      constructor
-                      · have hsimpa := hConcatAppEq; (try simp [comp, mkAtReUnfoldPosComponent] at hsimpa ⊢); exact hsimpa
-                      · have hsimpa := hGuardAppEq; (try simp [comp, mkAtReUnfoldPosComponent, mkStrInRe] at hsimpa ⊢); exact hsimpa
-              | _ =>
-                  exact False.elim (by
-                    unfold __re_unfold_pos_concat_rec at hRecNe
-                    split at hRecNe <;> simp_all)
-          | _ =>
-              exact False.elim (by
-                unfold __re_unfold_pos_concat_rec at hRecNe
-                split at hRecNe <;> simp_all)
-      | _ =>
-          exact False.elim (by
-            unfold __re_unfold_pos_concat_rec at hRecNe
-            split at hRecNe <;> simp_all)
-  | Term.Stuck, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Var _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List_nil, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.__eo_List_cons, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Bool, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.String _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Numeral _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Rational _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Binary _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.Boolean _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp1 _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp2 _ _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UOp3 _ _ _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.«Type», idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.FunType, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DatatypeType _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DatatypeTypeRef _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtcAppType _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtCons _ _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.DtSel _ _ _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.USort _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
-  | Term.UConst _ _, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
-      exact False.elim (by
-        unfold __re_unfold_pos_concat_rec at hRecNe
-        split at hRecNe <;> simp_all)
+  | r, idx, curS, hComponent, hCurTy, hrTy, hRecNe => by
+      -- Only the empty `str_to_re` and a `re_concat` avoid the stuck arms, so
+      -- no case split on `r` is needed.
+      rcases re_unfold_pos_concat_rec_shape_of_ne_stuck t r ro (idxTerm idx)
+          hRecNe with
+        rfl | ⟨r1, arg, rfl⟩
+      · have htNe : t ≠ Term.Stuck := by
+          intro ht
+          apply hRecNe
+          subst t
+          simp [__re_unfold_pos_concat_rec]
+        have hroNe : ro ≠ Term.Stuck := by
+          intro hro
+          apply hRecNe
+          subst ro
+          unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_⟩
+        · unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        · change __smtx_typeof (SmtTerm.String []) =
+            SmtType.Seq SmtType.Char
+          simp [__smtx_typeof, native_string_valid, native_ite]
+        · exact RuleProofs.eo_has_bool_type_true
+      · have hRArgs :=
+          smtx_typeof_re_concat_args_of_reglan r1 arg hrTy
+        let splitTerm : SmtTerm :=
+          SmtTerm.str_indexof_re_split curS (__eo_to_smt r1)
+            (__eo_to_smt arg)
+        let suffixSmt : SmtTerm :=
+          SmtTerm.str_substr curS splitTerm
+            (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
+        have hSplitTy :
+            __smtx_typeof splitTerm = SmtType.Int :=
+          smtx_typeof_smt_str_indexof_re_split_of_seq_reglan
+            curS (__eo_to_smt r1) (__eo_to_smt arg)
+            hCurTy hRArgs.1 hRArgs.2
+        have hLenTy :
+            __smtx_typeof (SmtTerm.str_len curS) = SmtType.Int :=
+          smtx_typeof_smt_strlen_of_seq_char curS hCurTy
+        have hNegTy :
+            __smtx_typeof
+                (SmtTerm.neg (SmtTerm.str_len curS) splitTerm) =
+              SmtType.Int :=
+          smtx_typeof_smt_neg_of_ints (SmtTerm.str_len curS)
+            splitTerm hLenTy hSplitTy
+        have hSuffixTy :
+            __smtx_typeof suffixSmt =
+              SmtType.Seq SmtType.Char := by
+          simpa [suffixSmt] using
+            smtx_typeof_smt_substr_of_seq_char curS splitTerm
+              (SmtTerm.neg (SmtTerm.str_len curS) splitTerm)
+              hCurTy hSplitTy hNegTy
+        have hComponent' :
+            ∀ j : Nat,
+              __eo_to_smt
+                  (mkAtReUnfoldPosComponent t ro
+                    (idxTerm ((idx + 1) + j))) =
+                __eo_to_smt_re_unfold_pos_component suffixSmt
+                  (__eo_to_smt arg) j := by
+          intro j
+          have h := hComponent (j + 1)
+          have hNat : idx + (j + 1) = (idx + 1) + j := by omega
+          simpa [hNat, __eo_to_smt_re_unfold_pos_component,
+            suffixSmt, splitTerm] using h
+        have hTailRecNe :
+            __re_unfold_pos_concat_rec t arg ro (idxTerm (idx + 1)) ≠
+              Term.Stuck :=
+          re_unfold_pos_concat_rec_tail_ne_of_ne t r1 arg ro idx hRecNe
+        rcases re_unfold_pos_concat_rec_types t ro arg
+            (idx + 1) suffixSmt hComponent' hSuffixTy hRArgs.2
+            hTailRecNe with
+          ⟨tailFirst, tailGuard, hTailEq, hTailFirstTy,
+            hTailGuardBool⟩
+        have hTailFirstNe :
+            tailFirst ≠ Term.Stuck :=
+          term_ne_stuck_of_smt_type_seq_char tailFirst hTailFirstTy
+        have hTailGuardNe :
+            tailGuard ≠ Term.Stuck :=
+          term_ne_stuck_of_has_smt_translation tailGuard
+            (RuleProofs.eo_has_smt_translation_of_has_bool_type
+              tailGuard hTailGuardBool)
+        have htNe : t ≠ Term.Stuck := by
+          intro ht
+          apply hRecNe
+          subst t
+          simp [__re_unfold_pos_concat_rec]
+        have hroNe : ro ≠ Term.Stuck := by
+          intro hro
+          apply hRecNe
+          subst ro
+          unfold __re_unfold_pos_concat_rec
+          split <;> simp_all [idxTerm]
+        by_cases hLit : ∃ s1, r1 = mkStrToRe s1
+        · rcases hLit with ⟨s1, rfl⟩
+          have hs1Ty :
+              __smtx_typeof (__eo_to_smt s1) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_to_re_arg_of_reglan s1 hRArgs.1
+          let first := mkStrConcat s1 tailFirst
+          have hFirstTy :
+              __smtx_typeof (__eo_to_smt first) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_concat_of_seq_char s1 tailFirst
+              hs1Ty hTailFirstTy
+          have hFirstNe : first ≠ Term.Stuck := by
+            simp [first, mkStrConcat]
+          have hConcatAppNe :
+              __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
+                  tailFirst ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.str_concat) s1)
+              tailFirst (by simp) hTailFirstNe
+          have hConcatAppEq :
+              __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
+                  tailFirst = first :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
+          have hPairFunNe :
+              __eo_mk_apply
+                  (Term.UOp UserOp._at__at_pair) first ≠
+                Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.UOp UserOp._at__at_pair) first
+              (by simp) hFirstNe
+          have hFinalNe :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_pair) first)
+              tailGuard hPairFunNe hTailGuardNe
+          have hFinalEq :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard =
+                Term.Apply
+                  (Term.Apply (Term.UOp UserOp._at__at_pair) first)
+                  tailGuard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
+          refine ⟨first, tailGuard, ?_, hFirstTy, hTailGuardBool⟩
+          · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
+              SmtEval.native_zplus, __pair_first, __pair_second,
+              __eo_mk_apply, mkStrToRe]
+        · have hComponent0 := hComponent 0
+          let comp :=
+            mkAtReUnfoldPosComponent t ro (idxTerm idx)
+          have hComponent0' :
+              __eo_to_smt comp =
+                __eo_to_smt_re_unfold_pos_component curS
+                  (__eo_to_smt
+                    (Term.Apply
+                      (Term.Apply (Term.UOp UserOp.re_concat) r1)
+                      arg)) 0 := by
+            simpa [comp, idxTerm, Nat.add_zero] using hComponent0
+          have hCompTy :
+              __smtx_typeof (__eo_to_smt comp) =
+                SmtType.Seq SmtType.Char := by
+            rw [hComponent0']
+            simpa [comp, splitTerm,
+              __eo_to_smt_re_unfold_pos_component] using
+              smtx_typeof_smt_substr_of_seq_char curS
+                (SmtTerm.Numeral 0) splitTerm hCurTy
+                (by simp [__smtx_typeof])
+                hSplitTy
+          have hLeftInBool :
+              RuleProofs.eo_has_bool_type (mkStrInRe comp r1) :=
+            smtx_typeof_str_in_re_of_seq_reglan comp r1
+              hCompTy hRArgs.1
+          let first := mkStrConcat comp tailFirst
+          let guard := mkAnd (mkStrInRe comp r1) tailGuard
+          have hFirstTy :
+              __smtx_typeof (__eo_to_smt first) =
+                SmtType.Seq SmtType.Char :=
+            smtx_typeof_str_concat_of_seq_char comp tailFirst
+              hCompTy hTailFirstTy
+          have hGuardBool :
+              RuleProofs.eo_has_bool_type guard :=
+            RuleProofs.eo_has_bool_type_and_of_bool_args
+              _ _ hLeftInBool hTailGuardBool
+          have hFirstNe : first ≠ Term.Stuck := by
+            simp [first, mkStrConcat]
+          have hGuardNe : guard ≠ Term.Stuck := by
+            simp [guard, mkAnd]
+          have hConcatAppNe :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.str_concat) comp)
+                  tailFirst ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.str_concat) comp)
+              tailFirst (by simp) hTailFirstNe
+          have hConcatAppEq :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.str_concat) comp)
+                  tailFirst = first :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatAppNe
+          have hGuardAppNe :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.and)
+                    (mkStrInRe comp r1))
+                  tailGuard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.Apply (Term.UOp UserOp.and)
+                (mkStrInRe comp r1))
+              tailGuard (by simp) hTailGuardNe
+          have hGuardAppEq :
+              __eo_mk_apply
+                  (Term.Apply (Term.UOp UserOp.and)
+                    (mkStrInRe comp r1))
+                  tailGuard = guard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hGuardAppNe
+          have hPairFunNe :
+              __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
+                Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (Term.UOp UserOp._at__at_pair) first
+              (by simp) hFirstNe
+          have hFinalNe :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  guard ≠ Term.Stuck :=
+            eo_mk_apply_ne_stuck_of_ne_stuck
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_pair) first)
+              guard hPairFunNe hGuardNe
+          have hFinalEq :
+              __eo_mk_apply
+                  (__eo_mk_apply
+                    (Term.UOp UserOp._at__at_pair) first)
+                  guard =
+                Term.Apply
+                  (Term.Apply (Term.UOp UserOp._at__at_pair) first)
+                  guard :=
+            eo_mk_apply_eq_apply_of_ne_stuck _ _ hFinalNe
+          refine ⟨first, guard, ?_, hFirstTy, hGuardBool⟩
+          · simp_all [__re_unfold_pos_concat_rec, idxTerm, __eo_add,
+              SmtEval.native_zplus, __pair_first, __pair_second,
+              __eo_mk_apply, mkStrToRe]
+            constructor
+            · have hsimpa := hConcatAppEq; (try simp [comp, mkAtReUnfoldPosComponent] at hsimpa ⊢); exact hsimpa
+            · have hsimpa := hGuardAppEq; (try simp [comp, mkAtReUnfoldPosComponent, mkStrInRe] at hsimpa ⊢); exact hsimpa
 termination_by r idx curS hComponent hCurTy hrTy hRecNe => sizeOf r
 decreasing_by
-  simp_wf
+  -- `subst_vars` puts in the `re_concat` shape of `r` found above; the
+  -- recursive call is on its tail.
+  subst_vars; simp_wf
 
 
 theorem re_unfold_pos_nonstuck_shape (p : Term) :
@@ -2277,11 +2011,18 @@ theorem re_unfold_pos_star_rec_ne_of_mk_ne (t r : Term) :
     __re_unfold_pos_concat_rec t (reUnfoldPosStarFactor r)
       (reUnfoldPosStarFactor r) (Term.Numeral 0) ≠ Term.Stuck := by
   intro hMk hRec
+  -- No case split on `t` and `r` is needed: with `htNe` and `hrNe`, `simp`
+  -- passes the `Stuck` arms of `__mk_re_unfold_pos` and `__mk_re_unfold_pos_star`.
+  have htNe : t ≠ Term.Stuck := by
+    rintro rfl
+    simp [__mk_re_unfold_pos] at hMk
+  have hrNe : r ≠ Term.Stuck := by
+    rintro rfl
+    simp [__mk_re_unfold_pos, __mk_re_unfold_pos_star] at hMk
   apply hMk
   change __mk_re_unfold_pos t (Term.Apply (Term.UOp UserOp.re_mult) r) =
     Term.Stuck
-  cases t <;> cases r <;>
-    simp [__mk_re_unfold_pos, hRec, __mk_re_unfold_pos_star]
+  simp [__mk_re_unfold_pos, hRec, __mk_re_unfold_pos_star]
 
 theorem re_unfold_pos_star_factor_rec_eq (t r : Term)
     (htNe : t ≠ Term.Stuck) :
@@ -2314,18 +2055,15 @@ theorem re_unfold_pos_star_eq_formula_of_ne_stuck (t r : Term) :
     intro hr
     apply hMkNe
     subst r
-    cases t <;>
-      simp [__mk_re_unfold_pos, __mk_re_unfold_pos_star]
+    simp [__mk_re_unfold_pos, __mk_re_unfold_pos_star]
   have hRecEq := re_unfold_pos_star_factor_rec_eq t r htNe
-  cases t <;> try exact False.elim (htNe rfl)
-  all_goals
-    cases r <;> try exact False.elim (hrNe rfl)
-    all_goals
-      simp [__mk_re_unfold_pos, mkReMult, hRecEq,
-        __mk_re_unfold_pos_star, reUnfoldPosStarFormula,
-        reUnfoldPosStarFirst, reUnfoldPosStarGuard,
-        reUnfoldPosStarComponent, mkOr, mkEq, mkStrInRe, mkAnd,
-        mkStrConcat]
+  -- No case split on `t` and `r` is needed: `simp` passes the `Stuck` arms
+  -- with `htNe` and `hrNe`.
+  simp [__mk_re_unfold_pos, mkReMult, hRecEq,
+    __mk_re_unfold_pos_star, reUnfoldPosStarFormula,
+    reUnfoldPosStarFirst, reUnfoldPosStarGuard,
+    reUnfoldPosStarComponent, mkOr, mkEq, mkStrInRe, mkAnd,
+    mkStrConcat]
 
 theorem smtx_typeof_re_unfold_pos_star_factor_of_reglan (r : Term)
     (hr : __smtx_typeof (__eo_to_smt r) = SmtType.RegLan) :
@@ -3079,6 +2817,16 @@ theorem re_unfold_pos_concat_has_bool_type
 end ReUnfoldPosSupport
 end RuleProofs
 
+/-- Only a `re_mult` or a `re_concat` avoids the stuck arms of
+`__mk_re_unfold_pos`. -/
+private theorem mk_re_unfold_pos_shape_of_ne_stuck (t r : Term) :
+    __mk_re_unfold_pos t r ≠ Term.Stuck ->
+    (∃ r1, r = Term.Apply (Term.UOp UserOp.re_mult) r1) ∨
+      ∃ r1 r2, r = Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2 := by
+  intro h
+  unfold __mk_re_unfold_pos at h
+  split at h <;> simp_all
+
 public theorem cmd_step_re_unfold_pos_properties
     (M : SmtModel) (hM : model_wf M)
     (s : CState) (args : CArgList) (premises : CIndexList) :
@@ -3127,122 +2875,103 @@ by
                 intro hStuck
                 apply hProgLocal
                 rw [hProgEq, hStuck]
-              cases r with
-              | Apply f rArg =>
-                  cases f with
-                  | UOp op =>
-                      by_cases hop : op = UserOp.re_mult
-                      · subst op
-                        let r1 := rArg
-                        have hr1 :
-                            __smtx_typeof (__eo_to_smt r1) =
-                              SmtType.RegLan :=
-                          RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_arg_of_reglan
-                            r1 hArgs.2
-                        have hStarFormulaEq :
-                            __mk_re_unfold_pos t
-                                (RuleProofs.ReUnfoldNegSupport.mkReMult r1) =
-                              RuleProofs.ReUnfoldPosSupport.reUnfoldPosStarFormula t r1 :=
-                          RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_eq_formula_of_ne_stuck
-                              t r1 hMkNe
-                        have hStarFormulaBool :
-                            RuleProofs.eo_has_bool_type
-                              (RuleProofs.ReUnfoldPosSupport.reUnfoldPosStarFormula t r1) :=
-                          RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_formula_has_bool_type
-                            t r1 hArgs.1 hr1 hMkNe
-                        have hResultBool :
-                            RuleProofs.eo_has_bool_type
-                              (__mk_re_unfold_pos t
-                                (RuleProofs.ReUnfoldNegSupport.mkReMult r1)) :=
-                          by
-                            simpa [hStarFormulaEq] using hStarFormulaBool
-                        refine ⟨?_, ?_⟩
-                        · intro hTrue
-                          have hPremM :
-                              eo_interprets M
-                                (RuleProofs.ReUnfoldNegSupport.mkStrInRe t
-                                  (RuleProofs.ReUnfoldNegSupport.mkReMult r1))
-                                true := by
-                            have h := hTrue.true_here p (by simp [p])
-                            simpa [hp, r1,
-                              RuleProofs.ReUnfoldNegSupport.mkReMult] using h
-                          have hStar :=
-                            RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_interprets_true_and_bool
-                              M hM t r1 hArgs.1 hr1 hPremM hMkNe
-                          simpa [hProgEq, r1,
-                            RuleProofs.ReUnfoldNegSupport.mkReMult] using
-                            hStar.1
-                        · exact
-                            RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                              (by
-                                simpa [hProgEq, r1,
-                                  RuleProofs.ReUnfoldNegSupport.mkReMult]
-                                  using hResultBool)
-                      · cases t <;> cases op <;>
-                          first
-                          | exact False.elim (hop rfl)
-                          | simp [__mk_re_unfold_pos] at hMkNe
-                  | Apply fHead r1 =>
-                      cases fHead with
-                      | UOp op =>
-                          by_cases hop : op = UserOp.re_concat
-                          · subst op
-                            let r2 := rArg
-                            have hRArgs :
-                                __smtx_typeof (__eo_to_smt r1) =
-                                    SmtType.RegLan ∧
-                                  __smtx_typeof (__eo_to_smt r2) =
-                                    SmtType.RegLan :=
-                              RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_concat_args_of_reglan
-                                r1 r2 hArgs.2
-                            have hResultBool :
-                                RuleProofs.eo_has_bool_type
-                                  (__mk_re_unfold_pos t
-                                    (RuleProofs.ReUnfoldNegSupport.mkReConcat
-                                      r1 r2)) :=
-                              RuleProofs.ReUnfoldPosSupport.re_unfold_pos_concat_has_bool_type
-                                t r1 r2 hArgs.1 hRArgs.1 hRArgs.2 hMkNe
-                            refine ⟨?_, ?_⟩
-                            · intro hTrue
-                              have hPremM :
-                                  eo_interprets M
-                                    (RuleProofs.ReUnfoldNegSupport.mkStrInRe t
-                                      (RuleProofs.ReUnfoldNegSupport.mkReConcat
-                                        r1 r2))
-                                    true := by
-                                have h := hTrue.true_here p (by simp [p])
-                                simpa [hp, r2,
-                                  RuleProofs.ReUnfoldNegSupport.mkReConcat]
-                                  using h
-                              have hEvalBool :=
-                                RuleProofs.ReUnfoldPosSupport.re_unfold_pos_concat_eval_true_and_bool
-                                  M hM t r1 r2 hArgs.1 hRArgs.1 hRArgs.2
-                                  hPremM hMkNe
-                              have hInterp :
-                                  eo_interprets M
-                                    (__mk_re_unfold_pos t
-                                      (RuleProofs.ReUnfoldNegSupport.mkReConcat
-                                        r1 r2)) true := by
-                                apply RuleProofs.eo_interprets_of_bool_eval
-                                  M _ true hEvalBool.2
-                                exact hEvalBool.1
-                              simpa [hProgEq, r2,
-                                RuleProofs.ReUnfoldNegSupport.mkReConcat]
-                                using hInterp
-                            · exact
-                                RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                                  (by
-                                    simpa [hProgEq, r2,
-                                      RuleProofs.ReUnfoldNegSupport.mkReConcat]
-                                      using hResultBool)
-                          · cases t <;> cases op <;>
-                              first
-                              | exact False.elim (hop rfl)
-                              | simp [__mk_re_unfold_pos] at hMkNe
-                      | _ => cases t <;> simp [__mk_re_unfold_pos] at hMkNe
-                  | _ => cases t <;> simp [__mk_re_unfold_pos] at hMkNe
-              | _ =>
-                  cases t <;> simp [__mk_re_unfold_pos] at hMkNe
+              -- No case split on `r` (or `t`) is needed: only a `re_mult` or a
+              -- `re_concat` avoids the stuck arms of `__mk_re_unfold_pos`.
+              rcases mk_re_unfold_pos_shape_of_ne_stuck t r hMkNe with
+                ⟨rArg, rfl⟩ | ⟨r1, rArg, rfl⟩
+              · let r1 := rArg
+                have hr1 :
+                    __smtx_typeof (__eo_to_smt r1) =
+                      SmtType.RegLan :=
+                  RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_arg_of_reglan
+                    r1 hArgs.2
+                have hStarFormulaEq :
+                    __mk_re_unfold_pos t
+                        (RuleProofs.ReUnfoldNegSupport.mkReMult r1) =
+                      RuleProofs.ReUnfoldPosSupport.reUnfoldPosStarFormula t r1 :=
+                  RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_eq_formula_of_ne_stuck
+                      t r1 hMkNe
+                have hStarFormulaBool :
+                    RuleProofs.eo_has_bool_type
+                      (RuleProofs.ReUnfoldPosSupport.reUnfoldPosStarFormula t r1) :=
+                  RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_formula_has_bool_type
+                    t r1 hArgs.1 hr1 hMkNe
+                have hResultBool :
+                    RuleProofs.eo_has_bool_type
+                      (__mk_re_unfold_pos t
+                        (RuleProofs.ReUnfoldNegSupport.mkReMult r1)) :=
+                  by
+                    simpa [hStarFormulaEq] using hStarFormulaBool
+                refine ⟨?_, ?_⟩
+                · intro hTrue
+                  have hPremM :
+                      eo_interprets M
+                        (RuleProofs.ReUnfoldNegSupport.mkStrInRe t
+                          (RuleProofs.ReUnfoldNegSupport.mkReMult r1))
+                        true := by
+                    have h := hTrue.true_here p (by simp [p])
+                    simpa [hp, r1,
+                      RuleProofs.ReUnfoldNegSupport.mkReMult] using h
+                  have hStar :=
+                    RuleProofs.ReUnfoldPosSupport.re_unfold_pos_star_interprets_true_and_bool
+                      M hM t r1 hArgs.1 hr1 hPremM hMkNe
+                  simpa [hProgEq, r1,
+                    RuleProofs.ReUnfoldNegSupport.mkReMult] using
+                    hStar.1
+                · exact
+                    RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                      (by
+                        simpa [hProgEq, r1,
+                          RuleProofs.ReUnfoldNegSupport.mkReMult]
+                          using hResultBool)
+              · let r2 := rArg
+                have hRArgs :
+                    __smtx_typeof (__eo_to_smt r1) =
+                        SmtType.RegLan ∧
+                      __smtx_typeof (__eo_to_smt r2) =
+                        SmtType.RegLan :=
+                  RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_concat_args_of_reglan
+                    r1 r2 hArgs.2
+                have hResultBool :
+                    RuleProofs.eo_has_bool_type
+                      (__mk_re_unfold_pos t
+                        (RuleProofs.ReUnfoldNegSupport.mkReConcat
+                          r1 r2)) :=
+                  RuleProofs.ReUnfoldPosSupport.re_unfold_pos_concat_has_bool_type
+                    t r1 r2 hArgs.1 hRArgs.1 hRArgs.2 hMkNe
+                refine ⟨?_, ?_⟩
+                · intro hTrue
+                  have hPremM :
+                      eo_interprets M
+                        (RuleProofs.ReUnfoldNegSupport.mkStrInRe t
+                          (RuleProofs.ReUnfoldNegSupport.mkReConcat
+                            r1 r2))
+                        true := by
+                    have h := hTrue.true_here p (by simp [p])
+                    simpa [hp, r2,
+                      RuleProofs.ReUnfoldNegSupport.mkReConcat]
+                      using h
+                  have hEvalBool :=
+                    RuleProofs.ReUnfoldPosSupport.re_unfold_pos_concat_eval_true_and_bool
+                      M hM t r1 r2 hArgs.1 hRArgs.1 hRArgs.2
+                      hPremM hMkNe
+                  have hInterp :
+                      eo_interprets M
+                        (__mk_re_unfold_pos t
+                          (RuleProofs.ReUnfoldNegSupport.mkReConcat
+                            r1 r2)) true := by
+                    apply RuleProofs.eo_interprets_of_bool_eval
+                      M _ true hEvalBool.2
+                    exact hEvalBool.1
+                  simpa [hProgEq, r2,
+                    RuleProofs.ReUnfoldNegSupport.mkReConcat]
+                    using hInterp
+                · exact
+                    RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                      (by
+                        simpa [hProgEq, r2,
+                          RuleProofs.ReUnfoldNegSupport.mkReConcat]
+                          using hResultBool)
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

@@ -2,6 +2,8 @@ module
 
 public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -49,20 +51,8 @@ private theorem eo_typeof_bvand_arg_types_of_ne_stuck_local
     ∃ u,
       A = Term.Apply (Term.UOp UserOp.BitVec) u ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) u := by
-  cases A <;> cases B <;> simp [__eo_typeof_bvand] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_bvand] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_bvand] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true)
-              (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-            Term.Stuck := by
-        simpa [__eo_typeof_bvand] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  obtain ⟨u, hA, hB, -⟩ := RuleProofs.eo_typeof_bvand_args_of_ne_stuck A B h
+  exact ⟨u, hA, hB⟩
 
 theorem bv_bitwise_elim_args_type_of_bool
     (k : BvBitwiseElimKind) (x y : Term) :
@@ -73,14 +63,12 @@ theorem bv_bitwise_elim_args_type_of_bool
   intro hTy
   have hLeftNN :
       __eo_typeof (bvBitwiseElimLhs k x y) ≠ Term.Stuck := by
+    -- The equation's type is `__eo_typeof_eq` of its sides' types by definition;
+    -- `simp [__eo_typeof]` would generate that function's equation lemmas (about 40 s).
     have hOperands :=
       RuleProofs.eo_typeof_eq_bool_operands_not_stuck
         (__eo_typeof (bvBitwiseElimLhs k x y))
-        (__eo_typeof (bvBitwiseElimRhs k x y))
-        (by
-          cases k <;>
-            simpa [bvBitwiseElimTerm, bvBitwiseElimLhs, bvBitwiseElimRhs, __eo_nil, __eo_typeof, __eo_typeof_eq]
-              using hTy)
+        (__eo_typeof (bvBitwiseElimRhs k x y)) hTy
     exact hOperands.1
   have hBvAndNN :
       __eo_typeof_bvand (__eo_typeof x) (__eo_typeof y) ≠ Term.Stuck := by
@@ -101,14 +89,12 @@ theorem bv_bitwise_elim_nil_ne
   intro hTy
   have hRightNN :
       __eo_typeof (bvBitwiseElimRhs k x y) ≠ Term.Stuck := by
+    -- The equation's type is `__eo_typeof_eq` of its sides' types by definition;
+    -- `simp [__eo_typeof]` would generate that function's equation lemmas (about 40 s).
     have hOperands :=
       RuleProofs.eo_typeof_eq_bool_operands_not_stuck
         (__eo_typeof (bvBitwiseElimLhs k x y))
-        (__eo_typeof (bvBitwiseElimRhs k x y))
-        (by
-          cases k <;>
-            simpa [bvBitwiseElimTerm, bvBitwiseElimLhs, bvBitwiseElimRhs, __eo_nil, __eo_typeof, __eo_typeof_eq]
-              using hTy)
+        (__eo_typeof (bvBitwiseElimRhs k x y)) hTy
     exact hOperands.2
   intro hNil
   apply hRightNN
@@ -1036,11 +1022,13 @@ private theorem bvBitwiseElimProgram_eq_skeleton_of_ne_stuck
     bvBitwiseElimProgram k x y =
       bvBitwiseElimProgramSkeleton k x y := by
   intro hXNe hYNe
-  cases k <;> cases x <;> cases y <;>
+  -- No case split on the arguments is needed: `simp` passes the programs'
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hYNe`.
+  cases k <;>
     simp [bvBitwiseElimProgram, bvBitwiseElimProgramSkeleton,
       __eo_prog_bv_nand_eliminate, __eo_prog_bv_nor_eliminate,
       __eo_prog_bv_xnor_eliminate, bvBitwiseElimLhs,
-      BvBitwiseElimKind.lhsOp, BvBitwiseElimKind.innerOp] at hXNe hYNe ⊢
+      BvBitwiseElimKind.lhsOp, BvBitwiseElimKind.innerOp]
 
 theorem bvBitwiseElimProgram_eq_term_of_type_bool
     (k : BvBitwiseElimKind) (x y : Term) :

@@ -1369,83 +1369,17 @@ theorem StrInReConsumeInternal.consume_rev_flat_flatten_facts_local :
       · intro hMode
         simp at hMode
       · intro _
+        -- No case split on `c` is needed: `simp` discharges the earlier arms'
+        -- side conditions with the case's hypotheses and reaches the catch-all
+        -- arm, which returns `c`.
         have hEq : __re_flatten (Term.Boolean false) c = c := by
-          cases c
-          case Stuck => exact absurd rfl (fun h => hCNe h)
-          case UOp op => cases op <;> simp [__re_flatten]
-          case Apply f x =>
-            cases f
-            case UOp op =>
-              cases op <;>
-                first
-                  | exact ((hMult _ rfl).elim)
-                  | simp [__re_flatten]
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hInter _ _ rfl).elim)
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [__re_flatten]
-              all_goals simp [__re_flatten]
-            all_goals simp [__re_flatten]
-          all_goals simp [__re_flatten]
+          simp [__re_flatten]
         rw [hEq]
-        constructor
-        · intro hNotConcat hNotStr
-          refine Or.inl ?_
-          cases c
-          case Apply f x =>
-            cases f
-            case UOp op =>
-              cases op <;>
-                first
-                  | exact ((hMult _ rfl).elim)
-                  | exact ((hNotStr _ rfl).elim)
-                  | simp [StrInReConsumeInternal.consume_rev_flat_chunk_local,
-                      StrInReConsumeInternal.consume_rev_flat_local]
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hNotConcat _ _ rfl).elim)
-                    | exact ((hInter _ _ rfl).elim)
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [StrInReConsumeInternal.consume_rev_flat_chunk_local,
-                        StrInReConsumeInternal.consume_rev_flat_local]
-              all_goals simp [StrInReConsumeInternal.consume_rev_flat_chunk_local,
-                StrInReConsumeInternal.consume_rev_flat_local]
-            all_goals simp [StrInReConsumeInternal.consume_rev_flat_chunk_local,
-              StrInReConsumeInternal.consume_rev_flat_local]
-          all_goals simp [StrInReConsumeInternal.consume_rev_flat_chunk_local,
-            StrInReConsumeInternal.consume_rev_flat_local]
-        · refine Or.inl ?_
-          cases c
-          case Apply f x =>
-            cases f
-            case UOp op =>
-              cases op <;>
-                first
-                  | exact ((hMult _ rfl).elim)
-                  | simp [StrInReConsumeInternal.consume_rev_flat_inter_tail_local,
-                      StrInReConsumeInternal.consume_rev_flat_local]
-            case Apply g y =>
-              cases g
-              case UOp op2 =>
-                cases op2 <;>
-                  first
-                    | exact ((hInter _ _ rfl).elim)
-                    | exact ((hUnion _ _ rfl).elim)
-                    | simp [StrInReConsumeInternal.consume_rev_flat_inter_tail_local,
-                        StrInReConsumeInternal.consume_rev_flat_local]
-              all_goals simp [StrInReConsumeInternal.consume_rev_flat_inter_tail_local,
-                StrInReConsumeInternal.consume_rev_flat_local]
-            all_goals simp [StrInReConsumeInternal.consume_rev_flat_inter_tail_local,
-              StrInReConsumeInternal.consume_rev_flat_local]
-          all_goals simp [StrInReConsumeInternal.consume_rev_flat_inter_tail_local,
-            StrInReConsumeInternal.consume_rev_flat_local]
+        -- `c` has none of the shapes `consume_rev_flat_local` constrains, so both
+        -- flags reach its last arm, `True`. `simp_all` turns the case's `… → False`
+        -- hypotheses into the negations that discharge that arm's side conditions.
+        refine ⟨fun hNotConcat hNotStr => Or.inl ?_, Or.inl ?_⟩ <;>
+          simp_all [StrInReConsumeInternal.consume_rev_flat_local]
   | case14 x x_1 hTreeNe hEmpty hConcatStr hNested hConcat hStr hTrue
       hAll hNone hMult hInter hUnion hFalse =>
       constructor

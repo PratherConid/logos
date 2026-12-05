@@ -4682,7 +4682,15 @@ private theorem eo_to_smt_typeof_matches_translation_apply_generic_from_ih_of_va
       f x ihF ihX
       hGeneric hTranslate hEoApply hNonNone).1
 
-set_option maxHeartbeats 40000000 in
+/-- The EO type of a selector, by definition: the function type from its datatype to
+its return type, built with `__eo_mk_apply`. Rewriting with it avoids unfolding
+`__eo_typeof`, whose equation lemmas take about 40 s to generate. -/
+private theorem eo_typeof_dt_sel (s : native_String) (d : DatatypeDecl) (i j : native_Nat) :
+    __eo_typeof (Term.DtSel s d i j) =
+      __eo_mk_apply (__eo_mk_apply Term.FunType (Term.DatatypeType s d))
+        (__eo_typeof_dt_sel_return (__eo_dd_resolve s d) i j) :=
+  rfl
+
 /-- Selector application typing, using the local IH for the selector argument. -/
 private theorem eo_to_smt_type_typeof_apply_dt_sel_of_smt_datatype_from_ih
     (x : Term) (s : native_String) (d : DatatypeDecl) (i j : native_Nat)
@@ -4731,11 +4739,11 @@ private theorem eo_to_smt_type_typeof_apply_dt_sel_of_smt_datatype_from_ih
     change
       __eo_typeof_apply (__eo_typeof (Term.DtSel s d i j)) (__eo_typeof x) =
         __eo_typeof_dt_sel_return (__eo_dd_resolve s d) i j
-    rw [hxType]
+    rw [hxType, eo_typeof_dt_sel]
     -- The selector's EO type is built with `__eo_mk_apply`, so a stuck return
     -- type makes the whole function type stuck.
-    cases hR : __eo_typeof_dt_sel_return (__eo_dd_resolve s d) i j <;>
-      simp [__eo_typeof, __eo_typeof_apply, __eo_requires, __eo_mk_apply, hR,
+    cases __eo_typeof_dt_sel_return (__eo_dd_resolve s d) i j <;>
+      simp [__eo_typeof_apply, __eo_requires, __eo_mk_apply,
         native_teq, native_ite, native_not]
   rw [hEo, eo_to_smt_typeof_dt_sel_return]
   unfold __smtx_ret_typeof_sel
@@ -13564,7 +13572,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_update
         have hR : __eo_typeof_dt_sel_return (__eo_dd_resolve s d0) i j = Term.Stuck := by
           cases hRet : __eo_typeof_dt_sel_return (__eo_dd_resolve s d0) i j with
           | Stuck => rfl
-          | _ => simp [__eo_typeof, __eo_mk_apply, hRet] at hStuck
+          | _ => simp [eo_typeof_dt_sel, __eo_mk_apply, hRet] at hStuck
         have hRet := eo_to_smt_typeof_dt_sel_return (__eo_dd_resolve s d0) i j
         rw [hR, eo_to_smt_dd_resolve_of_no_none s d0
           (by simpa [dd] using hLookupNoNone) (by simpa [dd] using hDeclNoNone)] at hRet

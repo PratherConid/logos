@@ -4919,7 +4919,12 @@ private theorem eo_typeof_update_of_non_stuck
     (hS : S ≠ Term.Stuck)
     (hT : T ≠ Term.Stuck) :
     __eo_typeof_update S D T = D := by
-  cases S <;> cases D <;> cases T <;> simp [__eo_typeof_update] at hS hT ⊢
+  -- No case split on `S` or `T` is needed: `simp` passes their `Stuck` arms by
+  -- discharging the side conditions with `hS` and `hT`. A stuck `D` gives `Stuck`.
+  by_cases hD : D = Term.Stuck
+  · subst hD
+    simp [__eo_typeof_update]
+  · simp [__eo_typeof_update]
 
 /-- Private EO-side helper for `tuple_select`. -/
 private theorem eo_typeof_tuple_select_of_non_stuck
@@ -4938,8 +4943,9 @@ private theorem eo_typeof_tuple_update_of_non_stuck
     (hU : U ≠ Term.Stuck) :
     __eo_typeof_tuple_update (Term.UOp UserOp.Int) i T U =
       __eo_requires U (__eo_list_nth (Term.UOp UserOp.Tuple) T i) T := by
-  cases i <;> cases T <;> cases U <;>
-    simp [__eo_typeof_tuple_update] at hi hT hU ⊢
+  -- No case split is needed: `simp` passes the `Stuck` arms by discharging their
+  -- side conditions with `hi`, `hT`, `hU`.
+  simp [__eo_typeof_tuple_update]
 
 /-- Private EO-side helper for `_at_witness_string_length`. -/
 private theorem eo_typeof_at_witness_string_length_of_non_stuck

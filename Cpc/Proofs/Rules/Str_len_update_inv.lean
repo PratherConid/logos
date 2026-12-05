@@ -200,11 +200,10 @@ private theorem typed___eo_prog_str_len_update_inv_impl
               (Term.Apply Term.str_len
                 (Term.Apply (Term.Apply (Term.Apply Term.str_update t) n) r)))
             (Term.Apply Term.str_len t) := by
-      cases ht : t <;> cases hn : n <;> cases hr : r <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hNNotStuck hn)
-        | exact False.elim (hRNotStuck hr)
-        | rfl
+      -- No case split on the arguments is needed: `simp` passes the program's
+      -- `Stuck` arms by discharging their side conditions with the `≠ Stuck`
+      -- hypotheses.
+      simp [__eo_prog_str_len_update_inv]
     simpa [lhs, rhs, upd] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -237,11 +236,10 @@ private theorem facts___eo_prog_str_len_update_inv_impl
               (Term.Apply Term.str_len
                 (Term.Apply (Term.Apply (Term.Apply Term.str_update t) n) r)))
             (Term.Apply Term.str_len t) := by
-      cases ht : t <;> cases hn : n <;> cases hr : r <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hNNotStuck hn)
-        | exact False.elim (hRNotStuck hr)
-        | rfl
+      -- No case split on the arguments is needed: `simp` passes the program's
+      -- `Stuck` arms by discharging their side conditions with the `≠ Stuck`
+      -- hypotheses.
+      simp [__eo_prog_str_len_update_inv]
     simpa [lhs, rhs, upd] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -347,7 +345,10 @@ by
                         intro hStuck
                         subst a3
                         apply hProg
-                        cases a1 <;> cases a2 <;> rfl
+                        -- `simp` passes the program's first two `Stuck` arms with
+                        -- `hA1NotStuck` and `hA2NotStuck`, leaving the third.
+                        change __eo_prog_str_len_update_inv a1 a2 Term.Stuck = Term.Stuck
+                        simp [__eo_prog_str_len_update_inv]
                       let upd :=
                         Term.Apply (Term.Apply (Term.Apply Term.str_update a1) a2) a3
                       let lhs := Term.Apply Term.str_len upd
@@ -373,12 +374,11 @@ by
                                         (Term.Apply Term.str_update a1) a2)
                                       a3)))
                                 (Term.Apply Term.str_len a1) := by
-                          cases hA1 : a1 <;> cases hA2 : a2 <;>
-                            cases hA3 : a3 <;> first
-                            | exact False.elim (hA1NotStuck hA1)
-                            | exact False.elim (hA2NotStuck hA2)
-                            | exact False.elim (hA3NotStuck hA3)
-                            | rfl
+                          -- No case split on the arguments is needed: `simp` passes
+                          -- the program's `Stuck` arms by discharging their side
+                          -- conditions with the `≠ Stuck` hypotheses.
+                          change __eo_prog_str_len_update_inv a1 a2 a3 = _
+                          simp [__eo_prog_str_len_update_inv]
                         simpa [lhs, rhs, upd] using hProgEqRaw
                       rw [hProgEq] at hResultTy
                       change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

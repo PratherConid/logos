@@ -827,7 +827,8 @@ theorem var_type_inhabited_of_non_none
     type_inhabited T := by
   have hGuard : __smtx_typeof_guard_wf T T ≠ SmtType.None := by
     unfold term_has_non_none_type at ht
-    simpa [__smtx_typeof] using ht
+    -- The type of a variable is this guard by definition.
+    exact ht
   exact smtx_typeof_guard_wf_inhabited_of_non_none T T hGuard
 
 /-- Extracts inhabitation of the declared uninterpreted-constant type from a non-`None` typing judgment. -/
@@ -838,7 +839,8 @@ theorem uconst_type_inhabited_of_non_none
     type_inhabited T := by
   have hGuard : __smtx_typeof_guard_wf T T ≠ SmtType.None := by
     unfold term_has_non_none_type at ht
-    simpa [__smtx_typeof] using ht
+    -- The type of an uninterpreted constant is this guard by definition.
+    exact ht
   exact smtx_typeof_guard_wf_inhabited_of_non_none T T hGuard
 
 /-- Extracts inhabitation of the element type of `seq_empty` from a non-`None` typing judgment. -/
@@ -848,7 +850,8 @@ theorem seq_empty_type_inhabited_of_non_none
     type_inhabited T := by
   have hGuard : __smtx_typeof_guard_wf (SmtType.Seq T) (SmtType.Seq T) ≠ SmtType.None := by
     unfold term_has_non_none_type at ht
-    simpa [__smtx_typeof] using ht
+    -- The type of `seq_empty` is this guard by definition.
+    exact ht
   have hSeqWF :
       __smtx_type_wf (SmtType.Seq T) = true :=
     smtx_typeof_guard_wf_wf_of_non_none (SmtType.Seq T) (SmtType.Seq T) hGuard
@@ -861,7 +864,8 @@ theorem set_empty_type_inhabited_of_non_none
     type_inhabited T := by
   have hGuard : __smtx_typeof_guard_wf (SmtType.Set T) (SmtType.Set T) ≠ SmtType.None := by
     unfold term_has_non_none_type at ht
-    simpa [__smtx_typeof] using ht
+    -- The type of `set_empty` is this guard by definition.
+    exact ht
   have hSetWF :
       __smtx_type_wf (SmtType.Set T) = true :=
     smtx_typeof_guard_wf_wf_of_non_none (SmtType.Set T) (SmtType.Set T) hGuard
@@ -923,11 +927,12 @@ theorem generic_apply_type_of_non_datatype_head
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
     generic_apply_type f x := by
   unfold generic_apply_type
+  -- Every other head takes the generic `Apply` arm by definition.
   cases f <;>
     first
     | exact absurd rfl (hSel _ _ _ _)
     | exact absurd rfl (hTester _ _ _)
-    | simp [__smtx_typeof]
+    | rfl
 
 /-- Computes generic application evaluation for application heads that are not datatype selectors or testers. -/
 theorem generic_apply_eval_of_non_datatype_head
@@ -937,11 +942,12 @@ theorem generic_apply_eval_of_non_datatype_head
     generic_apply_eval f x := by
   unfold generic_apply_eval
   intro M
+  -- Every other head takes the generic `Apply` arm by definition.
   cases f <;>
     first
     | exact absurd rfl (hSel _ _ _ _)
     | exact absurd rfl (hTester _ _ _)
-    | simp [__smtx_model_eval]
+    | rfl
 
 /-- Builds support for generic applications whose heads are not datatype selectors or testers. -/
 theorem supported_apply_of_non_datatype_head

@@ -41,9 +41,15 @@ abbrev __eo_reserved_datatype_name : native_String -> native_Bool :=
     __eo_typeof (Term.UOp UserOp.re_all) = Term.UOp UserOp.RegLan := by
   decide +kernel
 
-/-- Simplifies EO-to-SMT translation for `boolean`. -/
+/-- Simplifies EO-to-SMT translation for `boolean`.
+
+Using `simp only` here also generates `__eo_to_smt.eq_def` and the equations of
+its arms in this shared proof module, as `ModelEval` does for the evaluator.
+The translation has an exposed body, so downstream proofs reuse those theorems
+under the same names instead of generating copies in each module. -/
 @[simp] theorem eo_to_smt_boolean (b : native_Bool) :
-    __eo_to_smt (Term.Boolean b) = SmtTerm.Boolean b := rfl
+    __eo_to_smt (Term.Boolean b) = SmtTerm.Boolean b := by
+  simp only [__eo_to_smt]
 
 /-- Simplifies EO-to-SMT translation for `re_allchar`. -/
 @[simp] theorem eo_to_smt_re_allchar :
@@ -395,7 +401,7 @@ theorem smtx_typeof_var_of_non_none
     __smtx_typeof (SmtTerm.Var s T) ≠ SmtType.None ->
     __smtx_typeof (SmtTerm.Var s T) = T := by
   intro h
-  unfold __smtx_typeof at h ⊢
+  -- The `Var` arm of `__smtx_typeof` is this guard by definition.
   exact smtx_typeof_guard_wf_of_non_none T T h
 
 /-- Computes `__smtx_typeof` for `uconst_of_non_none`. -/
@@ -404,7 +410,6 @@ theorem smtx_typeof_uconst_of_non_none
     __smtx_typeof (SmtTerm.UConst s T) ≠ SmtType.None ->
     __smtx_typeof (SmtTerm.UConst s T) = T := by
   intro h
-  unfold __smtx_typeof at h ⊢
   exact smtx_typeof_guard_wf_of_non_none T T h
 
 /-- Computes `__smtx_typeof` for `seq_empty_of_non_none`. -/
@@ -413,7 +418,6 @@ theorem smtx_typeof_seq_empty_of_non_none
     __smtx_typeof (SmtTerm.seq_empty T) ≠ SmtType.None ->
     __smtx_typeof (SmtTerm.seq_empty T) = SmtType.Seq T := by
   intro h
-  unfold __smtx_typeof at h ⊢
   exact smtx_typeof_guard_wf_of_non_none (SmtType.Seq T) (SmtType.Seq T) h
 
 /-- Computes `__smtx_typeof` for `set_empty_of_non_none`. -/
@@ -422,8 +426,17 @@ theorem smtx_typeof_set_empty_of_non_none
     __smtx_typeof (SmtTerm.set_empty T) ≠ SmtType.None ->
     __smtx_typeof (SmtTerm.set_empty T) = SmtType.Set T := by
   intro h
-  unfold __smtx_typeof at h ⊢
   exact smtx_typeof_guard_wf_of_non_none (SmtType.Set T) (SmtType.Set T) h
+
+/-- The type of a binary literal, by definition: a bitvector type when the
+literal is well formed. Rewriting with it avoids unfolding all of
+`__smtx_typeof`. -/
+private theorem smtx_typeof_binary_eq (w n : native_Int) :
+    __smtx_typeof (SmtTerm.Binary w n) =
+      native_ite
+        (native_and (native_zleq 0 w)
+          (native_zeq n (native_mod_total n (native_int_pow2 w))))
+        (SmtType.BitVec (native_int_to_nat w)) SmtType.None := rfl
 
 /-- Derives `smtx_binary_well_formed` from `non_none`. -/
 theorem smtx_binary_well_formed_of_non_none
@@ -440,7 +453,7 @@ theorem smtx_binary_well_formed_of_non_none
     | false =>
         exfalso
         apply h
-        unfold __smtx_typeof
+        rw [smtx_typeof_binary_eq]
         simp [g, native_ite, h']
     | true =>
         rfl
@@ -464,7 +477,7 @@ theorem smtx_typeof_binary_of_non_none
       native_and (native_zleq 0 w)
         (native_zeq n (native_mod_total n (native_int_pow2 w))) = true := by
     simp [SmtEval.native_and, hWidth, hMod]
-  unfold __smtx_typeof
+  rw [smtx_typeof_binary_eq]
   simp [hAnd, native_ite]
 
 /-- A non-`None` BV-size witness must come from a bitvector SMT type. -/
@@ -494,7 +507,6 @@ theorem smtx_bv_sizeof_term_non_none
           decide +kernel
         rw [hTy]
         simp [__eo_to_smt_bv_size, hNeg, native_ite]
-        unfold __smtx_typeof
         rfl
       exact h hNone
 

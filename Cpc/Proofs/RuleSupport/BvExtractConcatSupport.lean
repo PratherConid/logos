@@ -547,158 +547,151 @@ private theorem smt_typeof_concat_list_of_translation
     RuleProofs.eo_has_smt_translation t ->
     ∃ w : Nat, __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w := by
   intro hList hTrans
-  revert hList hTrans
-  induction t using __eo_get_elements_rec.induct with
-  | case1 =>
-      intro hList _hTrans
+  -- `cases` on the shape, not `__eo_get_elements_rec.induct` (no induction
+  -- hypothesis is needed): Lean makes that lemma in each module that uses it,
+  -- and two copies clash in an importer. Only a cons cell or `Binary 0 0` is a list.
+  cases t with
+  | Binary w n =>
+      by_cases hEq : Term.Binary w n = Term.Binary 0 0
+      · cases hEq
+        exact ⟨0, smt_typeof_concat_empty⟩
+      · exfalso
+        simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+          __eo_requires, __eo_is_ok, native_ite, native_teq,
+          native_not, SmtEval.native_not, hEq] at hList
+  | Apply g xs =>
+      cases g with
+      | Apply f x =>
+          have hf : f = Term.UOp UserOp.concat :=
+            eo_is_list_cons_head_eq_of_true
+              (Term.UOp UserOp.concat) f x xs hList
+          subst f
+          have hNN : term_has_non_none_type
+              (SmtTerm.concat (__eo_to_smt x) (__eo_to_smt xs)) := by
+            simpa [RuleProofs.eo_has_smt_translation,
+              term_has_non_none_type] using hTrans
+          rcases bv_concat_args_of_non_none hNN with
+            ⟨wx, wxs, hXTy, hXsTy⟩
+          exact ⟨wx + wxs,
+            by simpa [bvConcatTerm] using
+              smt_typeof_bv_concat_eq x xs wx wxs hXTy hXsTy⟩
+      | _ =>
+          exfalso
+          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+            __eo_requires, __eo_is_ok, native_ite, native_teq,
+            native_not, SmtEval.native_not] at hList
+  | Stuck =>
       simp [__eo_is_list] at hList
-  | case2 f x xs ih =>
-      intro hList hTrans
-      have hf : f = Term.UOp UserOp.concat :=
-        eo_is_list_cons_head_eq_of_true
-          (Term.UOp UserOp.concat) f x xs hList
-      subst f
-      have hNN : term_has_non_none_type
-          (SmtTerm.concat (__eo_to_smt x) (__eo_to_smt xs)) := by
-        simpa [RuleProofs.eo_has_smt_translation,
-          term_has_non_none_type] using hTrans
-      rcases bv_concat_args_of_non_none hNN with
-        ⟨wx, wxs, hXTy, hXsTy⟩
-      exact ⟨wx + wxs,
-        by simpa [bvConcatTerm] using
-          smt_typeof_bv_concat_eq x xs wx wxs hXTy hXsTy⟩
-  | case3 t _hNil hNot =>
-      intro hList hTrans
-      cases t with
-      | Binary w n =>
-          by_cases hEq : Term.Binary w n = Term.Binary 0 0
-          · cases hEq
-            exact ⟨0, smt_typeof_concat_empty⟩
-          · exfalso
-            simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-              __eo_requires, __eo_is_ok, native_ite, native_teq,
-              native_not, SmtEval.native_not, hEq] at hList
-      | Apply f arg =>
-          cases f with
-          | Apply g head =>
-              exact False.elim (hNot g head arg rfl)
-          | _ =>
-              exfalso
-              simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-                __eo_requires, __eo_is_ok, native_ite, native_teq,
-                native_not, SmtEval.native_not] at hList
-      | Stuck =>
-          simp [__eo_is_list] at hList
-      | UOp op =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | UOp1 op a =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | UOp2 op a b =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | UOp3 op a b c =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | __eo_List =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | __eo_List_nil =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | __eo_List_cons =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | Bool =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | Boolean b =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | Numeral n =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | Rational r =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | String s =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | «Type» =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | FunType =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | Var s T =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | DatatypeType s d =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | DatatypeTypeRef s =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | DtcAppType a b =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | DtCons s d i =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | DtSel s d i j =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | USort s =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
-      | UConst i T =>
-          exfalso
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-            __eo_requires, __eo_is_ok, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hList
+  | UOp op =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | UOp1 op a =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | UOp2 op a b =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | UOp3 op a b c =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | __eo_List =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | __eo_List_nil =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | __eo_List_cons =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | Bool =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | Boolean b =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | Numeral n =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | Rational r =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | String s =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | «Type» =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | FunType =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | Var s T =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | DatatypeType s d =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | DatatypeTypeRef s =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | DtcAppType a b =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | DtCons s d i =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | DtSel s d i j =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | USort s =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
+  | UConst i T =>
+      exfalso
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+        __eo_requires, __eo_is_ok, native_ite, native_teq,
+        native_not, SmtEval.native_not] at hList
 
 private theorem bv_list_concat_lists_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
@@ -2156,41 +2149,34 @@ private theorem bvConcatListCanonical_of_smt_type
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
     BvConcatListCanonical M t
   | t, w, hList, hTy => by
-      revert w hList hTy
-      induction t using __eo_get_elements_rec.induct with
-      | case1 =>
-          intro w hList hTy
-          simp [__eo_is_list] at hList
-      | case2 f x xs ih =>
-          intro w hList hTy
-          have hf : f = Term.UOp UserOp.concat :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.concat) f x xs hList
-          subst f
-          have hXsList :
-              __eo_is_list (Term.UOp UserOp.concat) xs =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.concat) x xs hList
-          rcases bvConcat_args_of_bitvec_type x xs w (by
-              simpa [bvConcatTerm] using hTy) with
-            ⟨wx, wxs, hXTy, hXsTy⟩
-          exact ⟨
-            bvEvalCanonical_of_smt_type M hM x wx hXTy,
-            ih wxs hXsList hXsTy⟩
-      | case3 t _hNil hNot =>
-          intro w hList hTy
-          cases t with
-          | Apply f xs =>
-              cases f with
-              | Apply g x =>
-                  exact False.elim (hNot g x xs rfl)
-              | _ =>
-                  simpa [BvConcatListCanonical] using
-                    bvEvalCanonical_of_smt_type M hM _ w hTy
+      -- Recursion on the tail, not `__eo_get_elements_rec.induct`: Lean makes that
+      -- lemma in each module that uses it, and two copies clash in an importer.
+      -- Any term but a cons cell, `Stuck` too, is a single canonical value.
+      cases t with
+      | Apply g xs =>
+          cases g with
+          | Apply f x =>
+              have hf : f = Term.UOp UserOp.concat :=
+                eo_is_list_cons_head_eq_of_true
+                  (Term.UOp UserOp.concat) f x xs hList
+              subst f
+              have hXsList :
+                  __eo_is_list (Term.UOp UserOp.concat) xs =
+                    Term.Boolean true :=
+                eo_is_list_tail_true_of_cons_self
+                  (Term.UOp UserOp.concat) x xs hList
+              rcases bvConcat_args_of_bitvec_type x xs w (by
+                  simpa [bvConcatTerm] using hTy) with
+                ⟨wx, wxs, hXTy, hXsTy⟩
+              exact ⟨
+                bvEvalCanonical_of_smt_type M hM x wx hXTy,
+                bvConcatListCanonical_of_smt_type M hM xs wxs hXsList hXsTy⟩
           | _ =>
               simpa [BvConcatListCanonical] using
                 bvEvalCanonical_of_smt_type M hM _ w hTy
+      | _ =>
+          simpa [BvConcatListCanonical] using
+            bvEvalCanonical_of_smt_type M hM _ w hTy
 
 private theorem concat_is_list_nil_boolean_of_ne_stuck (t : Term) :
     t ≠ Term.Stuck ->

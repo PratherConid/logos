@@ -434,20 +434,12 @@ private theorem stringExtDeq_eq (a b A : Term)
               (Term.Apply (Term.Apply (Term.UOp UserOp._at_strings_deq_diff) a) b)))
             (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) b)
               (Term.Apply (Term.Apply (Term.UOp UserOp._at_strings_deq_diff) a) b)))) := by
-  unfold stringExtDeq __str_mk_ext_deq
-  cases a with
-  | Stuck => exact absurd rfl ha
-  | _ =>
-    cases b with
-    | Stuck => exact absurd rfl hb
-    | _ =>
-      cases A with
-      | UOp op =>
-        cases op with
-        | Char => simp
-        | _ => simp [Term.UOp.injEq]
-      | _ => simp
-      all_goals simp
+  -- No case split on `a` and `b` is needed: `simp` passes the `Stuck` arms of
+  -- `__str_mk_ext_deq` by discharging their side conditions with `ha` and `hb`.
+  by_cases hA : A = Term.UOp UserOp.Char
+  · subst hA
+    simp [stringExtDeq, __str_mk_ext_deq]
+  · simp [stringExtDeq, __str_mk_ext_deq, hA]
 
 /-- The deq conjunct is Boolean-typed. -/
 private theorem stringExtDeq_bool

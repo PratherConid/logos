@@ -917,35 +917,30 @@ private theorem false_of_typeof_plus_eq_dtcapp_full
     {Y X A B : Term}
     (hTy : __eo_typeof_plus Y X = Term.DtcAppType A B) :
     False := by
-  cases Y <;> cases X <;>
-    simp [__eo_typeof_plus, __is_arith_type, __eo_requires, __eo_eq,
-      native_ite, native_teq, native_not] at hTy
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try simp at hTy
-  all_goals
-    try cases hTy
+  -- No case split on the operands is needed: the stuck arms are not
+  -- datatypes, and the main arm returns `Y` only if `Y` is arithmetic.
+  unfold __eo_typeof_plus at hTy
+  split at hTy
+  · cases hTy
+  · cases hTy
+  · refine false_of_requires_eq_dtcapp_of_payload_ne_full ?_ hTy
+    intro hArith
+    by_cases hY : Y = Term.DtcAppType A B
+    · subst hY
+      simp [__is_arith_type, __eo_requires, native_ite, native_teq] at hArith
+    · exact false_of_requires_eq_dtcapp_of_payload_ne_full hY hArith
 
 private theorem false_of_typeof_lt_eq_dtcapp_full
     {Y X A B : Term}
     (hTy : __eo_typeof_lt Y X = Term.DtcAppType A B) :
     False := by
-  cases Y <;> cases X <;>
-    simp [__eo_typeof_lt, __is_arith_type, __eo_requires, __eo_eq,
-      native_ite, native_teq, native_not] at hTy
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try simp at hTy
-  all_goals
-    try cases hTy
+  -- No case split on the operands is needed: every arm is stuck or `Bool`.
+  unfold __eo_typeof_lt at hTy
+  repeat (first | split at hTy)
+  all_goals first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full
+        (false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h)) hTy
 
 private theorem false_of_typeof_set_member_eq_dtcapp_full
     {Y X A B : Term}
@@ -962,17 +957,13 @@ private theorem false_of_typeof_qdiv_eq_dtcapp_full
     {Y X A B : Term}
     (hTy : __eo_typeof_qdiv Y X = Term.DtcAppType A B) :
     False := by
-  cases Y <;> cases X <;>
-    simp [__eo_typeof_qdiv, __is_arith_type, __eo_requires, __eo_eq,
-      native_ite, native_teq, native_not] at hTy
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try cases ‹UserOp›
-  all_goals
-    try simp at hTy
-  all_goals
-    try cases hTy
+  -- No case split on the operands is needed: every arm is stuck or `Real`.
+  unfold __eo_typeof_qdiv at hTy
+  repeat (first | split at hTy)
+  all_goals first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full
+        (false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h)) hTy
 
 private theorem false_of_typeof_int_pow2_eq_dtcapp_full
     {x A B : Term}
@@ -2627,6 +2618,1481 @@ private theorem eo_to_smt_quantifiers_skolemize_var_type_valid_of_non_none
         | _ => simp [__eo_to_smt_quantifiers_skolemize] at hNN
       | _ => simp [__eo_to_smt_quantifiers_skolemize] at hNN
 
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for an
+operator applied to one argument. -/
+private theorem eo_type_valid_of_uop_apply_eq_dtcapp_full
+    (op : UserOp) (x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.UOp op) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) ≠ SmtType.None)
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.UOp op) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp op) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.UOp op) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihX := ih x (by simp +arith)
+  cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
+  case _at_purify =>
+    have hxNN : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      intro hNone
+      apply hNonNone
+      change __smtx_typeof (SmtTerm._at_purify (__eo_to_smt x)) =
+        SmtType.None
+      simpa [__smtx_typeof] using hNone
+    have hxValid := (ihX hxNN).2
+    cases hxTy : __eo_typeof x <;>
+      simp [__eo_typeof__at_purify, hxTy] at hTy hTypeNN ⊢
+    all_goals try cases hTy
+    all_goals
+      subst_vars
+      simpa [eo_type_valid, eo_type_valid_rec, hxTy] using hxValid
+  all_goals first
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cond_cases_full
+        (by intro T U h hU; cases h <;> cases hU)
+        (by intro T U h hU; cases h <;> cases hU)
+        hTy
+    | exact False.elim (false_of_typeof_BitVec_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_typed_list_nil_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_distinct_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_to_real_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_to_int_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_is_int_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_abs_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_int_pow2_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_int_ispow2_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_at_bvsize_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_bvnot_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_bvnego_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_bvredand_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_len_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_rev_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_to_lower_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_to_code_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_from_code_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_is_digit_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_to_re_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_re_mult_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_seq_unit_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_set_singleton_eq_dtcapp_full hTy)
+    | exact eo_type_valid_of_set_choose_eq_dtcapp_full
+        ihX hTermNN hTy
+    | exact False.elim (false_of_typeof_set_is_empty_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_div_by_zero_eq_dtcapp_full hTy)
+    | simp [eo_type_valid,
+
+        __eo_typeof_Seq,
+        __eo_typeof_not
+
+
+
+
+
+
+
+
+
+
+
+        ] at hTy hTypeNN ⊢
+      cases hxTy : __eo_typeof x <;>
+        simp [hxTy
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+          ] at hTy hTypeNN ⊢
+      all_goals try cases hTy
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for an
+indexed operator applied to one argument. -/
+private theorem eo_type_valid_of_uop1_apply_eq_dtcapp_full
+    (op : UserOp1) (y x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.UOp1 op y) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp1 op y) x)) ≠ SmtType.None)
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.UOp1 op y) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp1 op y) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.UOp1 op y) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihX := ih x (by simp +arith)
+  cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
+  case seq_empty =>
+    exact False.elim (hNonNone (by
+      change
+        __smtx_typeof
+            (SmtTerm.Apply (__eo_to_smt_seq_empty (__eo_to_smt_type y))
+              (__eo_to_smt x)) =
+          SmtType.None
+      exact typeof_apply_eo_to_smt_seq_empty_eq_none
+        (__eo_to_smt_type y) (__eo_to_smt x)))
+  case tuple_select =>
+    exact eo_type_valid_of_tuple_select_eq_dtcapp_full
+      ihX hTermNN hTy
+  case set_empty =>
+    exact False.elim (hNonNone (by
+      change
+        __smtx_typeof
+            (SmtTerm.Apply (__eo_to_smt_set_empty (__eo_to_smt_type y))
+              (__eo_to_smt x)) =
+          SmtType.None
+      exact typeof_apply_eo_to_smt_set_empty_eq_none
+        (__eo_to_smt_type y) (__eo_to_smt x)))
+  all_goals first
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
+        (by intro T U h; cases h)
+        (by intro T U h; cases h)
+        hTy
+    | exact False.elim (false_of_typeof_repeat_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_zero_extend_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_rotate_left_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_at_bit2_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_re_exp_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_strings_stoi_result_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_strings_itos_result_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_str_at_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_is_eq_dtcapp_full hTy)
+    | exact False.elim (false_of_typeof_int_to_bv_eq_dtcapp_full hTy)
+    | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
+        __eo_typeof_apply, __eo_requires, __eo_typeof__at_purify,
+        __eo_typeof_repeat, __eo_typeof_zero_extend,
+        __eo_typeof_rotate_left, __eo_typeof__at_bit,
+        __eo_typeof_seq_empty, __eo_typeof_re_exp,
+        __eo_typeof__at_strings_stoi_result,
+        __eo_typeof_str_to_code, __eo_typeof_div,
+        __eo_typeof_str_at, __eo_typeof_is,
+        __eo_typeof_tuple_select, __eo_typeof_set_empty,
+        __eo_typeof_int_to_bv, __eo_mk_apply, __eo_requires,
+        __eo_add, __eo_mul, __is_arith_type, __eo_eq, native_ite,
+        native_teq, native_not] at hTy hTypeNN ⊢
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for a
+two-index operator applied to one argument. -/
+private theorem eo_type_valid_of_uop2_apply_eq_dtcapp_full
+    (op : UserOp2) (y z x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.UOp2 op y z) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hEq :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp2 op y z) x)) =
+        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp2 op y z) x)))
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.UOp2 op y z) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp2 op y z) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.UOp2 op y z) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihF := ih (Term.UOp2 op y z) (by simp +arith)
+  cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
+  case extract =>
+    exact False.elim (false_of_eq_eo_dtcapp_type_of_no_smt_dtcapp_full
+      (t := SmtTerm.extract (__eo_to_smt y) (__eo_to_smt z)
+        (__eo_to_smt x))
+      (a := a) (b := b)
+      (by
+        change
+          __smtx_typeof
+              (__eo_to_smt
+                (Term.Apply (Term.UOp2 UserOp2.extract y z) x)) =
+            __eo_to_smt_type (Term.DtcAppType a b)
+        rw [hEq]
+        change
+          __eo_to_smt_type
+              (__eo_typeof_extract (__eo_typeof y) y (__eo_typeof z) z
+                (__eo_typeof x)) =
+            __eo_to_smt_type (Term.DtcAppType a b)
+        rw [hTy])
+      (by
+        intro hNone
+        apply hTypeNN
+        change
+          __eo_to_smt_type
+              (__eo_typeof_extract (__eo_typeof y) y (__eo_typeof z) z
+                (__eo_typeof x)) =
+            SmtType.None
+        rw [hTy]
+        exact hNone)
+      (smtx_typeof_extract_ne_dtcapp_full
+        (__eo_to_smt y) (__eo_to_smt z) (__eo_to_smt x)))
+  case re_loop =>
+    exact False.elim (false_of_typeof_re_loop_eq_dtcapp_full hTy)
+  case _at_quantifiers_skolemize =>
+    exact eo_type_valid_of_generic_apply_eq_dtcapp_full
+      (f := Term.UOp2 UserOp2._at_quantifiers_skolemize y z)
+      (x := x) (A := a) (B := b)
+      ihF
+      (by
+        intro s d i j h
+        rcases eo_to_smt_eq_dt_sel_cases
+            (Term.UOp2 UserOp2._at_quantifiers_skolemize y z) s d i j h with
+          ⟨d0, hd, hTerm, hReserved⟩ | ⟨q, hTerm, hq⟩
+        · cases hTerm
+        · cases hTerm)
+      (by
+        intro s d i h
+        exact eo_to_smt_ne_dt_tester
+          (Term.UOp2 UserOp2._at_quantifiers_skolemize y z) s d i h)
+      rfl rfl hTermNN (by
+        change
+          __eo_typeof_apply
+              (__eo_typeof
+                (Term.UOp2 UserOp2._at_quantifiers_skolemize y z))
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case _at_const =>
+    exact eo_type_valid_of_generic_apply_eq_dtcapp_full
+      (f := Term.UOp2 UserOp2._at_const y z)
+      (x := x) (A := a) (B := b)
+      ihF
+      (by
+        intro s d i j h
+        exact eo_to_smt_at_const_ne_dt_sel y z s d i j h)
+      (by
+        intro s d i h
+        exact eo_to_smt_at_const_ne_dt_tester y z s d i h)
+      rfl rfl hTermNN (by
+        change
+          __eo_typeof_apply
+              (__eo_typeof (Term.UOp2 UserOp2._at_const y z))
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy)
+  all_goals first
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
+        (by intro T U h; cases h)
+        (by intro T U h; cases h)
+        hTy
+    | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
+        __eo_typeof_apply, __eo_requires,
+        __eo_typeof__at_array_deq_diff, __eo_typeof_extract,
+        __eo_typeof_re_loop,
+        __eo_typeof__at_strings_deq_diff,
+        __eo_typeof__at_strings_num_occur_re,
+        __eo_typeof__at_strings_occur_index_re,
+        __eo_typeof__at_sets_deq_diff,
+        __eo_typeof__at_quantifiers_skolemize,
+        __eo_typeof__at_const, __eo_mk_apply, __eo_add, __eo_mul,
+        __is_arith_type, __eo_eq, __eo_and, native_ite, native_teq,
+        native_not] at hTy hTypeNN ⊢
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for a
+three-index operator applied to one argument. -/
+private theorem eo_type_valid_of_uop3_apply_eq_dtcapp_full
+    (op : UserOp3) (y z w x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.UOp3 op y z w) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.UOp3 op y z w) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp3 op y z w) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.UOp3 op y z w) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihF := ih (Term.UOp3 op y z w) (by simp +arith)
+  first
+    | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
+        (f := Term.UOp3 op y z w) (x := x) (A := a) (B := b)
+        ihF
+        (by
+          intro s d i j h
+          rcases eo_to_smt_eq_dt_sel_cases
+              (Term.UOp3 op y z w) s d i j h with
+            ⟨d0, hd, hTerm, hReserved⟩ | ⟨q, hTerm, hq⟩
+          · cases hTerm
+          · cases hTerm)
+        (by
+          intro s d i h
+          exact eo_to_smt_ne_dt_tester (Term.UOp3 op y z w) s d i h)
+        rfl rfl hTermNN hTy
+    | (cases op <;> dsimp [__eo_typeof, __eo_typeof__at_re_unfold_pos_component] at hTy hTypeNN
+       all_goals first
+        | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
+            (by intro T U h; cases h)
+            (by intro T U h; cases h)
+            hTy
+        | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
+            __eo_typeof_apply, __eo_requires,
+            __eo_typeof__at_re_unfold_pos_component, native_ite,
+            native_teq, native_not] at hTy hTypeNN ⊢)
+
+/-- `__eo_typeof_or` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_or_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_or Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_or at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof_eq` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_eq_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_eq Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_eq at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_divisible` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_divisible_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_divisible Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_divisible at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof_concat` is a bit-vector type or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_concat_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_concat Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_concat at hTy
+  split at hTy
+  · exact eo_mk_apply_ne_dtcapp_full _ _ _ _ hTy
+  · cases hTy
+
+/-- `__eo_typeof_bvand` is a bit-vector type or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_bvand_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_bvand Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_bvand at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_bvcomp` is a bit-vector type or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_bvcomp_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_bvcomp Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_bvcomp at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_bvult` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_bvult_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_bvult Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_bvult at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof__at_from_bools` is a bit-vector type or stuck, never a
+datatype-constructor type. -/
+private theorem false_of_typeof_from_bools_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof__at_from_bools Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof__at_from_bools at hTy
+  split at hTy
+  · exact eo_mk_apply_ne_dtcapp_full _ _ _ _ hTy
+  · cases hTy
+
+/-- `__eo_typeof_str_concat` is a sequence type or stuck, never a
+datatype-constructor type. -/
+private theorem false_of_typeof_str_concat_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_str_concat Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_str_concat at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_str_contains` is `Bool` or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_str_contains_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_str_contains Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_str_contains at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_str_lt` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_str_lt_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_str_lt Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_str_lt at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof_re_range` is `RegLan` or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_re_range_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_re_range Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_re_range at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof_re_concat` is `RegLan` or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_re_concat_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_re_concat Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_re_concat at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof_str_in_re` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_str_in_re_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_str_in_re Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_str_in_re at hTy
+  split at hTy <;> cases hTy
+
+/-- `__eo_typeof__at_strings_deq_diff` is `Int` or stuck, never a
+datatype-constructor type. -/
+private theorem false_of_typeof_strings_deq_diff_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof__at_strings_deq_diff Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof__at_strings_deq_diff at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_tuple` is a tuple type or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_tuple_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_tuple Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_tuple at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_set_union` is a set type or stuck, never a datatype-constructor
+type. -/
+private theorem false_of_typeof_set_union_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_set_union Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_set_union at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_set_subset` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_set_subset_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_set_subset Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_set_subset at hTy
+  split at hTy <;> first
+    | cases hTy
+    | exact false_of_requires_eq_dtcapp_of_payload_ne_full (by intro h; cases h) hTy
+
+/-- `__eo_typeof_forall` is `Bool` or stuck, never a datatype-constructor type. -/
+private theorem false_of_typeof_forall_eq_dtcapp_full
+    {Y X A B : Term}
+    (hTy : __eo_typeof_forall Y X = Term.DtcAppType A B) : False := by
+  unfold __eo_typeof_forall at hTy
+  split at hTy <;> cases hTy
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for an
+operator applied to two arguments. -/
+private theorem eo_type_valid_of_uop_apply_apply_eq_dtcapp_full
+    (op : UserOp) (y x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.Apply (Term.UOp op) y) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) y) x)) ≠ SmtType.None)
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) y) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihY := ih y (by simp +arith)
+  have ihX := ih x (by simp +arith)
+  have ihGY := ih (Term.Apply (Term.UOp op) y) (by simp +arith)
+  cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
+  case lambda =>
+    have hv := (eo_to_smt_typeof_matches_translation_lambda y x
+      ih hNonNone).2
+    have hTy' : __eo_typeof
+        (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) y) x) = Term.DtcAppType a b := hTy
+    rw [hTy'] at hv
+    exact hv
+  case select =>
+    exact eo_type_valid_of_select_eq_dtcapp_full
+      ihY ihX hTermNN hTy
+  case seq_nth =>
+    exact eo_type_valid_of_seq_nth_eq_dtcapp_full
+      ihY ihX hTermNN hTy
+  case plus =>
+    exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
+  case neg =>
+    exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
+  case mult =>
+    exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
+  case lt =>
+    exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
+  case leq =>
+    exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
+  case gt =>
+    exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
+  case geq =>
+    exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
+  case set_insert =>
+    exact False.elim (false_of_typeof_set_insert_eq_dtcapp_full hTy)
+  case set_member =>
+    exact False.elim (false_of_typeof_set_member_eq_dtcapp_full hTy)
+  case qdiv =>
+    exact False.elim (false_of_typeof_qdiv_eq_dtcapp_full hTy)
+  case qdiv_total =>
+    exact False.elim (false_of_typeof_qdiv_eq_dtcapp_full hTy)
+  case _at_array_deq_diff =>
+    have hEq :=
+      eo_to_smt_typeof_matches_translation_array_deq_diff y x
+        (fun h => (ihY h).1) (fun h => (ihY h).2)
+        (fun h => (ihX h).1) (fun h => (ihX h).2) hNonNone
+    have hValid :=
+      eo_type_valid_of_array_deq_diff_non_none_full y x hEq hNonNone
+    change
+      eo_type_valid
+        (__eo_typeof__at_array_deq_diff (__eo_typeof y) (__eo_typeof x))
+      at hValid
+    rw [hTy] at hValid
+    exact hValid
+  case _at_strings_deq_diff =>
+    have hValid :=
+      (eo_to_smt_typeof_matches_translation_apply_at_strings_deq_diff
+        x y (fun h => (ihY h).1) (fun h => (ihX h).1)
+        hNonNone).2
+    change
+      eo_type_valid
+        (__eo_typeof__at_strings_deq_diff (__eo_typeof y) (__eo_typeof x))
+      at hValid
+    rw [hTy] at hValid
+    exact hValid
+  case _at_strings_stoi_result =>
+    exact False.elim
+      (false_of_typeof_strings_stoi_result_eq_dtcapp_full hTy)
+  case _at_strings_itos_result =>
+    exact False.elim
+      (false_of_typeof_strings_itos_result_eq_dtcapp_full hTy)
+  case _at_strings_num_occur_re =>
+    exact False.elim
+      (false_of_typeof_strings_num_occur_re_eq_dtcapp_full (by
+        change
+          __eo_typeof__at_strings_num_occur_re
+              (__eo_typeof y) (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy))
+  case _at_sets_deq_diff =>
+    have hEq :=
+      eo_to_smt_typeof_matches_translation_sets_deq_diff y x
+        (fun h => (ihY h).1) (fun h => (ihY h).2)
+        (fun h => (ihX h).1) (fun h => (ihX h).2) hNonNone
+    have hValid :=
+      eo_type_valid_of_sets_deq_diff_non_none_full y x hEq hNonNone
+    change
+      eo_type_valid
+        (__eo_typeof__at_sets_deq_diff (__eo_typeof y) (__eo_typeof x))
+      at hValid
+    rw [hTy] at hValid
+    exact hValid
+  -- The other operators with a typing function of their own: none of these
+  -- functions returns a datatype-constructor type.
+  case or | and | imp | xor =>
+    exact False.elim (false_of_typeof_or_eq_dtcapp_full hTy)
+  case eq =>
+    exact False.elim (false_of_typeof_eq_eq_dtcapp_full hTy)
+  case div | mod | div_total | mod_total =>
+    exact False.elim (false_of_typeof_strings_itos_result_eq_dtcapp_full hTy)
+  case divisible =>
+    exact False.elim (false_of_typeof_divisible_eq_dtcapp_full hTy)
+  case concat =>
+    exact False.elim (false_of_typeof_concat_eq_dtcapp_full hTy)
+  case bvand | bvor | bvnand | bvnor | bvxor | bvxnor | bvadd | bvmul | bvudiv
+      | bvurem | bvsub | bvsdiv | bvsrem | bvsmod | bvshl | bvlshr | bvashr =>
+    exact False.elim (false_of_typeof_bvand_eq_dtcapp_full hTy)
+  case bvcomp | bvultbv | bvsltbv =>
+    exact False.elim (false_of_typeof_bvcomp_eq_dtcapp_full hTy)
+  case bvult | bvule | bvugt | bvuge | bvslt | bvsle | bvsgt | bvsge | bvuaddo
+      | bvsaddo | bvumulo | bvsmulo | bvusubo | bvssubo | bvsdivo =>
+    exact False.elim (false_of_typeof_bvult_eq_dtcapp_full hTy)
+  case _at_from_bools =>
+    exact False.elim (false_of_typeof_from_bools_eq_dtcapp_full hTy)
+  case str_concat =>
+    exact False.elim (false_of_typeof_str_concat_eq_dtcapp_full hTy)
+  case str_contains | str_prefixof | str_suffixof =>
+    exact False.elim (false_of_typeof_str_contains_eq_dtcapp_full hTy)
+  case str_at =>
+    exact False.elim (false_of_typeof_str_at_eq_dtcapp_full hTy)
+  case str_lt | str_leq =>
+    exact False.elim (false_of_typeof_str_lt_eq_dtcapp_full hTy)
+  case re_range =>
+    exact False.elim (false_of_typeof_re_range_eq_dtcapp_full hTy)
+  case re_concat | re_inter | re_union | re_diff =>
+    exact False.elim (false_of_typeof_re_concat_eq_dtcapp_full hTy)
+  case str_in_re =>
+    exact False.elim (false_of_typeof_str_in_re_eq_dtcapp_full hTy)
+  case _at_strings_num_occur =>
+    exact False.elim (false_of_typeof_strings_deq_diff_eq_dtcapp_full hTy)
+  case tuple =>
+    exact False.elim (false_of_typeof_tuple_eq_dtcapp_full hTy)
+  case set_union | set_inter | set_minus =>
+    exact False.elim (false_of_typeof_set_union_eq_dtcapp_full hTy)
+  case set_subset =>
+    exact False.elim (false_of_typeof_set_subset_eq_dtcapp_full hTy)
+  case «forall» | «exists» =>
+    exact False.elim (false_of_typeof_forall_eq_dtcapp_full hTy)
+  all_goals first
+    | exact False.elim
+        (hNonNone
+          (typeof_apply_apply_none_head_eq (__eo_to_smt y) (__eo_to_smt x)))
+    | exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
+        ihGY (by rfl) hTermNN hTy
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
+        (by intro T U h; cases h)
+        (by intro T U h; cases h)
+        hTy
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for an
+indexed operator applied to two arguments. -/
+private theorem eo_type_valid_of_uop1_apply_apply_eq_dtcapp_full
+    (op : UserOp1) (z y x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.Apply (Term.UOp1 op z) y) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp1 op z) y) x)) ≠ SmtType.None)
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp1 op z) y) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp1 op z) y) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.Apply (Term.UOp1 op z) y) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihY := ih y (by simp +arith)
+  have ihGY := ih (Term.Apply (Term.UOp1 op z) y) (by simp +arith)
+  cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
+  case «repeat» =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.repeat z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.repeat z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case zero_extend =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.zero_extend z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.zero_extend z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case sign_extend =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.sign_extend z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.sign_extend z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case rotate_left =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.rotate_left z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.rotate_left z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case rotate_right =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.rotate_right z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.rotate_right z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case _at_bit =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1._at_bit z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1._at_bit z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case seq_empty =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.seq_empty z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.seq_empty z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case re_exp =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.re_exp z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.re_exp z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case «is» =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.is z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.is z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case update =>
+    cases hz : __eo_to_smt z
+    case DtSel s d i j =>
+      have hUpdaterNN :
+          __smtx_typeof
+              (__eo_to_smt_updater (SmtTerm.DtSel s d i j)
+                (__eo_to_smt y) (__eo_to_smt x)) ≠
+            SmtType.None := by
+        change
+          __smtx_typeof
+              (__eo_to_smt_updater (__eo_to_smt z)
+                (__eo_to_smt y) (__eo_to_smt x)) ≠
+            SmtType.None at hNonNone
+        rw [hz] at hNonNone
+        exact hNonNone
+      have hIdx :
+          native_zlt (native_nat_to_int j)
+              (native_nat_to_int
+                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)) =
+            true :=
+        eo_to_smt_updater_dt_sel_guard_of_non_none
+          s d i j (__eo_to_smt y) (__eo_to_smt x) hUpdaterNN
+      have hIteNN :
+          term_has_non_none_type
+            (SmtTerm.ite
+              (SmtTerm.Apply (SmtTerm.DtTester s d i) (__eo_to_smt y))
+              (__eo_to_smt_updater_rec
+                (SmtTerm.DtSel s d i j)
+                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+                (__eo_to_smt y) (__eo_to_smt x)
+                (SmtTerm.DtCons s d i))
+              (__eo_to_smt y)) := by
+        unfold term_has_non_none_type
+        simpa [__eo_to_smt_updater, native_ite, hIdx] using hUpdaterNN
+      rcases ite_args_of_non_none hIteNN with
+        ⟨T, hCond, _hThen, hElse, _hT⟩
+      have hCondNN :
+          term_has_non_none_type
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) (__eo_to_smt y)) := by
+        unfold term_has_non_none_type
+        rw [hCond]
+        simp
+      have hYTy :
+          __smtx_typeof (__eo_to_smt y) = SmtType.Datatype s d :=
+        dt_tester_arg_datatype_of_non_none hCondNN
+      have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
+        rw [hYTy]
+        simp
+      have hYValid : eo_type_valid (__eo_typeof y) := (ihY hYNN).2
+      exact eo_type_valid_of_update_eq_dtcapp_full hYValid (by
+        change
+          __eo_typeof_update (__eo_typeof z) (__eo_typeof y)
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy)
+    all_goals
+      exact False.elim (hNonNone (by
+        change
+          __smtx_typeof
+              (__eo_to_smt_updater (__eo_to_smt z)
+                (__eo_to_smt y) (__eo_to_smt x)) =
+            SmtType.None
+        rw [hz]
+        simp [__eo_to_smt_updater]))
+  case tuple_select =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.tuple_select z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by first | rfl | exact rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.tuple_select z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case tuple_update =>
+    cases hYType : __smtx_typeof (__eo_to_smt y)
+    case Datatype s d =>
+      cases hz : __eo_to_smt z
+      case Numeral n =>
+        by_cases hs : s = (native_string_lit "@Tuple")
+        · subst s
+          have hTupleNN :
+              __smtx_typeof
+                  (__eo_to_smt_tuple_update (SmtType.Datatype (native_string_lit "@Tuple") d)
+                    (SmtTerm.Numeral n) (__eo_to_smt y) (__eo_to_smt x)) ≠
+                SmtType.None := by
+            change
+              __smtx_typeof
+                  (__eo_to_smt_tuple_update
+                    (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
+                    (__eo_to_smt y) (__eo_to_smt x)) ≠
+                SmtType.None at hNonNone
+            rw [hYType, hz] at hNonNone
+            exact hNonNone
+          have hDecl :
+              ∃ body, d = __eo_to_smt_tuple_decl body := by
+            cases d with
+            | nil =>
+                exfalso
+                apply hTupleNN
+                simp [__eo_to_smt_tuple_update]
+            | cons s2 body rest =>
+                cases rest with
+                | nil =>
+                    by_cases hs2 :
+                        s2 = native_string_lit "@Tuple"
+                    · subst s2
+                      exact ⟨body, rfl⟩
+                    · exfalso
+                      apply hTupleNN
+                      simp [__eo_to_smt_tuple_update, hs2,
+                        native_streq, native_and, native_ite]
+                | cons s3 body3 rest3 =>
+                    exfalso
+                    apply hTupleNN
+                    simp [__eo_to_smt_tuple_update]
+          rcases hDecl with ⟨body, rfl⟩
+          let tupleDD := __eo_to_smt_tuple_decl body
+          have hGe : native_zleq 0 n = true := by
+            cases hTest : native_zleq 0 n
+            · simp [__eo_to_smt_tuple_update,
+                __eo_to_smt_tuple_decl, hTest,
+                native_streq, native_and, native_ite] at hTupleNN
+            · rfl
+          have hUpdaterNN :
+              __smtx_typeof
+                  (__eo_to_smt_updater
+                    (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero
+                      (native_int_to_nat n))
+                    (__eo_to_smt y) (__eo_to_smt x)) ≠
+                SmtType.None := by
+            simpa [__eo_to_smt_tuple_update,
+              __eo_to_smt_tuple_decl, tupleDD, hGe,
+              native_streq, native_and, native_ite] using
+              hTupleNN
+          have hIdx :
+              native_zlt
+                  (native_nat_to_int (native_int_to_nat n))
+                  (native_nat_to_int
+                    (__smtx_dt_num_sels
+                      (__smtx_dd_lookup
+                        (native_string_lit "@Tuple") tupleDD)
+                      native_nat_zero)) =
+                true :=
+            eo_to_smt_updater_dt_sel_guard_of_non_none
+              (native_string_lit "@Tuple") tupleDD native_nat_zero
+              (native_int_to_nat n)
+              (__eo_to_smt y) (__eo_to_smt x) hUpdaterNN
+          have hIteNN :
+              term_has_non_none_type
+                (SmtTerm.ite
+                    (SmtTerm.Apply
+                    (SmtTerm.DtTester (native_string_lit "@Tuple") tupleDD native_nat_zero)
+                    (__eo_to_smt y))
+                  (__eo_to_smt_updater_rec
+                    (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero
+                      (native_int_to_nat n))
+                    (__smtx_dt_num_sels
+                      (__smtx_dd_lookup
+                        (native_string_lit "@Tuple") tupleDD)
+                      native_nat_zero)
+                    (__eo_to_smt y) (__eo_to_smt x)
+                    (SmtTerm.DtCons (native_string_lit "@Tuple") tupleDD native_nat_zero))
+                  (__eo_to_smt y)) := by
+            unfold term_has_non_none_type
+            simpa [__eo_to_smt_updater, native_ite, hIdx] using hUpdaterNN
+          rcases ite_args_of_non_none hIteNN with
+            ⟨T, hCond, _hThen, hElse, _hT⟩
+          have hCondNN :
+              term_has_non_none_type
+                (SmtTerm.Apply
+                  (SmtTerm.DtTester (native_string_lit "@Tuple") tupleDD native_nat_zero)
+                  (__eo_to_smt y)) := by
+            unfold term_has_non_none_type
+            rw [hCond]
+            simp
+          have hYTy :
+              __smtx_typeof (__eo_to_smt y) =
+                SmtType.Datatype (native_string_lit "@Tuple") tupleDD :=
+            dt_tester_arg_datatype_of_non_none hCondNN
+          have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
+            rw [hYTy]
+            simp
+          have hYValid : eo_type_valid (__eo_typeof y) := (ihY hYNN).2
+          exact eo_type_valid_of_tuple_update_eq_dtcapp_full hYValid (by
+            change
+              __eo_typeof_tuple_update
+                  (__eo_typeof z) z (__eo_typeof y) (__eo_typeof x) =
+                Term.DtcAppType a b
+            exact hTy)
+        · exact False.elim (hNonNone (by
+            change
+              __smtx_typeof
+                  (__eo_to_smt_tuple_update
+                    (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
+                    (__eo_to_smt y) (__eo_to_smt x)) =
+                SmtType.None
+            rw [hYType, hz]
+            cases d with
+            | nil =>
+                simp [__eo_to_smt_tuple_update]
+            | cons s2 body rest =>
+                cases rest with
+                | nil =>
+                    simp [__eo_to_smt_tuple_update, hs,
+                      native_streq, native_and, native_ite]
+                | cons s3 body3 rest3 =>
+                    simp [__eo_to_smt_tuple_update]))
+      all_goals
+        exact False.elim (hNonNone (by
+          change
+            __smtx_typeof
+                (__eo_to_smt_tuple_update
+                  (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
+                  (__eo_to_smt y) (__eo_to_smt x)) =
+              SmtType.None
+          rw [hYType, hz]
+          simp [__eo_to_smt_tuple_update]))
+    all_goals
+      exact False.elim (hNonNone (by
+        change
+          __smtx_typeof
+              (__eo_to_smt_tuple_update
+                (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
+                (__eo_to_smt y) (__eo_to_smt x)) =
+            SmtType.None
+        rw [hYType]
+        simp [__eo_to_smt_tuple_update]))
+  case set_empty =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.set_empty z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.set_empty z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case int_to_bv =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UOp1 UserOp1.int_to_bv z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof
+              (Term.Apply (Term.Apply (Term.UOp1 UserOp1.int_to_bv z) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  all_goals first
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
+        (by intro T U h; cases h)
+        (by intro T U h; cases h)
+        (by
+          simpa [__eo_typeof] using hTy)
+    | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
+        __eo_typeof_apply, __eo_requires,
+        __eo_typeof__at_witness_string_length, __eo_typeof_update,
+        __eo_typeof_tuple_update, __eo_requires, __eo_eq,
+        native_ite, native_teq, native_not] at hTy hTypeNN ⊢
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for a
+term applied to three or more arguments. -/
+private theorem eo_type_valid_of_apply_apply_apply_eq_dtcapp_full
+    (g0 z y x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.Apply (Term.Apply g0 z) y) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.Apply g0 z) y) x)) ≠ SmtType.None)
+    (hSp : ¬ SmtPendingLam (__eo_to_smt (Term.Apply (Term.Apply g0 z) y)))
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.Apply (Term.Apply g0 z) y) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.Apply g0 z) y) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.Apply (Term.Apply g0 z) y) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihY := ih y (by simp +arith)
+  have ihGY := ih (Term.Apply (Term.Apply g0 z) y) (by simp +arith)
+  by_cases hG0UOp : ∃ op, g0 = Term.UOp op
+  · rcases hG0UOp with ⟨op, rfl⟩
+    by_cases hIte : op = UserOp.ite
+    · subst op
+      have hIteNN :
+          term_has_non_none_type
+            (SmtTerm.ite (__eo_to_smt z) (__eo_to_smt y)
+              (__eo_to_smt x)) := by
+        change
+          term_has_non_none_type
+            (SmtTerm.ite (__eo_to_smt z) (__eo_to_smt y)
+              (__eo_to_smt x)) at hTermNN
+        exact hTermNN
+      rcases ite_args_of_non_none hIteNN with
+        ⟨T, _hCond, hThen, _hElse, hTNN⟩
+      have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
+        rw [hThen]
+        exact hTNN
+      have hYValid : eo_type_valid (__eo_typeof y) := (ihY hYNN).2
+      exact eo_type_valid_of_ite_eq_dtcapp_full hYValid (by
+        change
+          __eo_typeof_ite (__eo_typeof z) (__eo_typeof y)
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy)
+    by_cases hStore : op = UserOp.store
+    · subst op
+      exact False.elim (false_of_typeof_store_eq_dtcapp_full (by
+        change
+          __eo_typeof_store (__eo_typeof z) (__eo_typeof y)
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy))
+    by_cases hBvite : op = UserOp.bvite
+    · subst op
+      have hIteNN :
+          term_has_non_none_type
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt z) (SmtTerm.Binary 1 1))
+              (__eo_to_smt y) (__eo_to_smt x)) := by
+        change
+          term_has_non_none_type
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt z) (SmtTerm.Binary 1 1))
+              (__eo_to_smt y) (__eo_to_smt x)) at hTermNN
+        exact hTermNN
+      rcases ite_args_of_non_none hIteNN with
+        ⟨T, _hCond, hThen, _hElse, hTNN⟩
+      have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
+        rw [hThen]
+        exact hTNN
+      have hYValid : eo_type_valid (__eo_typeof y) := (ihY hYNN).2
+      exact eo_type_valid_of_bvite_eq_dtcapp_full hYValid (by
+        change
+          __eo_typeof_bvite (__eo_typeof z) (__eo_typeof y)
+              (__eo_typeof x) =
+            Term.DtcAppType a b
+        exact hTy)
+    by_cases hStrSubstr : op = UserOp.str_substr
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_substr_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_substr (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrReplace : op = UserOp.str_replace
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_replace_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_replace (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrIndexof : op = UserOp.str_indexof
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_indexof_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_indexof (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrUpdate : op = UserOp.str_update
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_update_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_update (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrReplaceAll : op = UserOp.str_replace_all
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_replace_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_replace (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrReplaceRe : op = UserOp.str_replace_re
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_replace_re_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_replace_re (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrReplaceReAll : op = UserOp.str_replace_re_all
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_replace_re_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_replace_re (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStrIndexofRe : op = UserOp.str_indexof_re
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_indexof_re_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_indexof_re (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStringsOccurIndex :
+        op = UserOp._at_strings_occur_index
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_indexof_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_indexof (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    by_cases hStringsOccurIndexRe :
+        op = UserOp._at_strings_occur_index_re
+    · subst op
+      exact False.elim
+        (false_of_typeof_str_indexof_re_eq_dtcapp_full (by
+          change
+            __eo_typeof_str_indexof_re (__eo_typeof z)
+                (__eo_typeof y) (__eo_typeof x) =
+              Term.DtcAppType a b
+          exact hTy))
+    have hLambda := hSp
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Apply (Term.UOp op) z) (y := y) (x := x)
+      (A := a) (B := b)
+      ihGY
+      (eo_to_smt_apply_apply_apply_uop_generic_full op z y x
+        hIte hStore hBvite hStrSubstr hStrReplace hStrIndexof
+        hStrUpdate hStrReplaceAll hStrReplaceRe hStrReplaceReAll
+        hStrIndexofRe hStringsOccurIndex
+        hStringsOccurIndexRe hLambda)
+      (eo_typeof_apply_apply_apply_uop_generic_full op z y x
+        hIte hStore hBvite hStrSubstr hStrReplace hStrIndexof
+        hStrUpdate hStrReplaceAll hStrReplaceRe hStrReplaceReAll
+        hStrIndexofRe hStringsOccurIndex
+        hStringsOccurIndexRe)
+      hTermNN hTy
+  ·
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Apply g0 z) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by
+        cases g0 <;> try first | rfl | exact rfl
+        case UOp op =>
+          exact False.elim (hG0UOp ⟨op, rfl⟩)
+        case Apply g1 w =>
+          cases g1 <;> try first | rfl | exact rfl
+          case UOp op =>
+            cases op <;> try first | rfl | exact rfl
+            case _at_strings_replace_all_result =>
+              exact False.elim
+                (false_of_typeof_strings_replace_all_result_eq_dtcapp_full
+                  (by
+                    change
+                      __eo_typeof__at_strings_replace_all_result
+                          (__eo_typeof w) (__eo_typeof z)
+                          (__eo_typeof y) (__eo_typeof x) =
+                        Term.DtcAppType a b
+                    exact hTy))
+            case _at_strings_replace_re_all_result =>
+              exact False.elim
+                (false_of_typeof_strings_replace_re_all_result_eq_dtcapp_full
+                  (by
+                    change
+                      __eo_typeof__at_strings_replace_re_all_result
+                          (__eo_typeof w) (__eo_typeof z)
+                          (__eo_typeof y) (__eo_typeof x) =
+                        Term.DtcAppType a b
+                    exact hTy)))
+      (by
+        cases g0 <;> try rfl
+        case UOp op =>
+          exact False.elim (hG0UOp ⟨op, rfl⟩)
+        case Apply g1 w =>
+          cases g1 <;> try rfl
+          case UOp op =>
+            cases op <;> try rfl
+            case _at_strings_replace_all_result =>
+              exact False.elim
+                (false_of_typeof_strings_replace_all_result_eq_dtcapp_full
+                  (by
+                    change
+                      __eo_typeof__at_strings_replace_all_result
+                          (__eo_typeof w) (__eo_typeof z)
+                          (__eo_typeof y) (__eo_typeof x) =
+                        Term.DtcAppType a b
+                    exact hTy))
+            case _at_strings_replace_re_all_result =>
+              exact False.elim
+                (false_of_typeof_strings_replace_re_all_result_eq_dtcapp_full
+                  (by
+                    change
+                      __eo_typeof__at_strings_replace_re_all_result
+                          (__eo_typeof w) (__eo_typeof z)
+                          (__eo_typeof y) (__eo_typeof x) =
+                        Term.DtcAppType a b
+                    exact hTy)))
+      hTermNN hTy
+
+/-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for a
+term applied to two or more arguments. -/
+private theorem eo_type_valid_of_apply_apply_eq_dtcapp_full
+    (g y x : Term) {a b : Term}
+    (ih :
+      ∀ u, sizeOf u < sizeOf (Term.Apply (Term.Apply g y) x) ->
+        __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+        __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+          eo_type_valid (__eo_typeof u))
+    (hNonNone : __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply g y) x)) ≠ SmtType.None)
+    (hSp : ¬ SmtPendingLam (__eo_to_smt (Term.Apply g y)))
+    (hTermNN : term_has_non_none_type (__eo_to_smt (Term.Apply (Term.Apply g y) x)))
+    (hTypeNN : __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply g y) x)) ≠ SmtType.None)
+    (hTy : __eo_typeof (Term.Apply (Term.Apply g y) x) = Term.DtcAppType a b) :
+    eo_type_valid (Term.DtcAppType a b) := by
+  have ihGY := ih (Term.Apply g y) (by simp +arith)
+  cases g
+  case UOp op =>
+    exact eo_type_valid_of_uop_apply_apply_eq_dtcapp_full op y x ih hNonNone
+      hTermNN hTypeNN hTy
+  case UOp1 op z =>
+    exact eo_type_valid_of_uop1_apply_apply_eq_dtcapp_full op z y x ih hNonNone
+      hTermNN hTypeNN hTy
+  case Apply g0 z =>
+    exact eo_type_valid_of_apply_apply_apply_eq_dtcapp_full g0 z y x ih hNonNone
+      hSp hTermNN hTypeNN hTy
+  all_goals dsimp [__eo_typeof] at hTy hTypeNN
+  case UOp2 op z w =>
+    exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
+      (g := Term.UOp2 op z w) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by first | rfl | exact rfl) hTermNN hTy
+  case UOp3 op z w v =>
+    exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
+      (g := Term.UOp3 op z w v) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) hTermNN hTy
+  case __eo_List =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.__eo_List) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply Term.__eo_List y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case __eo_List_nil =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.__eo_List_nil) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply Term.__eo_List_nil y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Bool =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Bool) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply Term.Bool y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Boolean q =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Boolean q) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.Boolean q) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Numeral n =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Numeral n) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.Numeral n) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Rational q =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Rational q) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.Rational q) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case String s =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.String s) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.String s) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Binary w n =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Binary w n) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.Binary w n) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case «Type» =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Type) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply Term.Type y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Stuck =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Stuck) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply Term.Stuck y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case Var name T =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.Var name T) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.Var name T) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case DatatypeType s d =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.DatatypeType s d) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.DatatypeType s d) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case DatatypeTypeRef s =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.DatatypeTypeRef s) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.DatatypeTypeRef s) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case DtcAppType T U =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.DtcAppType T U) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.DtcAppType T U) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case DtCons s d i =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.DtCons s d i) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.DtCons s d i) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case DtSel s d i j =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.DtSel s d i j) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.DtSel s d i j) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case USort i =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.USort i) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.USort i) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case UConst i T =>
+    exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
+      (g := Term.UConst i T) (y := y) (x := x) (A := a) (B := b)
+      ihGY
+      (by rfl) (by rfl) hTermNN (by
+        change
+          __eo_typeof (Term.Apply (Term.Apply (Term.UConst i T) y) x) =
+            Term.DtcAppType a b
+        exact hTy)
+  case FunType =>
+    cases hy : __eo_typeof y <;> cases hx : __eo_typeof x <;>
+      simp [__eo_typeof_fun_type, hy, hx] at hTy
+  all_goals first
+    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cond_cases_full
+        (by intro T U h hU; cases h <;> cases hU)
+        (by intro T U h hU; cases h <;> cases hU)
+        hTy
+    | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
+        __eo_typeof_apply, __eo_requires, native_ite, native_teq,
+        native_not] at hTy hTypeNN ⊢
 
 /-- Strong induction form: translation typing plus proof-side validity. -/
 private theorem eo_to_smt_typeof_matches_translation_and_valid
@@ -3092,1273 +4558,31 @@ private theorem eo_to_smt_typeof_matches_translation_and_valid
             case DtcAppType A B =>
               exact False.elim (eo_to_smt_type_apply_ne_dtcapp a b A B hSmt)
           case DtcAppType a b =>
-            cases f <;> try dsimp [__eo_typeof] at hTy <;> try cases hTy
+            -- The head cases are separate lemmas, which get the induction
+            -- hypothesis for every smaller term.
+            have ih :
+                ∀ u, sizeOf u < sizeOf (Term.Apply f x) ->
+                  __smtx_typeof (__eo_to_smt u) ≠ SmtType.None ->
+                  __smtx_typeof (__eo_to_smt u) = __eo_to_smt_type (__eo_typeof u) ∧
+                    eo_type_valid (__eo_typeof u) :=
+              fun u _ hNN => go u hNN
+            cases f
             case UOp op =>
-              cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
-              case _at_purify =>
-                have hxNN : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-                  intro hNone
-                  apply hNonNone
-                  change __smtx_typeof (SmtTerm._at_purify (__eo_to_smt x)) =
-                    SmtType.None
-                  simpa [__smtx_typeof] using hNone
-                have hxValid := (go x hxNN).2
-                cases hxTy : __eo_typeof x <;>
-                  simp [__eo_typeof__at_purify, hxTy] at hTy hTypeNN ⊢
-                all_goals try cases hTy
-                all_goals
-                  subst_vars
-                  simpa [eo_type_valid, eo_type_valid_rec, hxTy] using hxValid
-              all_goals first
-                | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                    (f := Term.UOp op) (x := x) (A := a) (B := b)
-                    (go (Term.UOp op))
-                    (by
-                      intro s d i j h
-                      cases op <;> simp [__eo_to_smt] at h)
-                    (by
-                      intro s d i h
-                      cases op <;> simp [__eo_to_smt] at h)
-                    rfl rfl hTermNN (by
-                      change
-                        __eo_typeof_apply (__eo_typeof (Term.UOp1 op y))
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cond_cases_full
-                    (by intro T U h hU; cases h <;> cases hU)
-                    (by intro T U h hU; cases h <;> cases hU)
-                    hTy
-                | exact False.elim (false_of_typeof_BitVec_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_typed_list_nil_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_distinct_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_to_real_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_to_int_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_is_int_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_abs_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_int_pow2_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_int_ispow2_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_at_bvsize_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_bvnot_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_bvnego_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_bvredand_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_len_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_rev_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_to_lower_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_to_code_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_from_code_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_is_digit_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_to_re_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_re_mult_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_seq_unit_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_set_singleton_eq_dtcapp_full hTy)
-                | exact eo_type_valid_of_set_choose_eq_dtcapp_full
-                    (go x) hTermNN hTy
-                | exact False.elim (false_of_typeof_set_is_empty_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_div_by_zero_eq_dtcapp_full hTy)
-                | simp [eo_type_valid,
-                    
-                    __eo_typeof_Seq,
-                    __eo_typeof_not
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    
-                    ] at hTy hTypeNN ⊢
-                  cases hxTy : __eo_typeof x <;>
-                    simp [hxTy
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-                      ] at hTy hTypeNN ⊢
-                  all_goals try cases hTy
+              exact eo_type_valid_of_uop_apply_eq_dtcapp_full op x ih hNonNone
+                hTermNN hTypeNN hTy
             case UOp1 op y =>
-              cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
-              case seq_empty =>
-                exact False.elim (hNonNone (by
-                  change
-                    __smtx_typeof
-                        (SmtTerm.Apply (__eo_to_smt_seq_empty (__eo_to_smt_type y))
-                          (__eo_to_smt x)) =
-                      SmtType.None
-                  exact typeof_apply_eo_to_smt_seq_empty_eq_none
-                    (__eo_to_smt_type y) (__eo_to_smt x)))
-              case tuple_select =>
-                exact eo_type_valid_of_tuple_select_eq_dtcapp_full
-                  (go x) hTermNN hTy
-              case set_empty =>
-                exact False.elim (hNonNone (by
-                  change
-                    __smtx_typeof
-                        (SmtTerm.Apply (__eo_to_smt_set_empty (__eo_to_smt_type y))
-                          (__eo_to_smt x)) =
-                      SmtType.None
-                  exact typeof_apply_eo_to_smt_set_empty_eq_none
-                    (__eo_to_smt_type y) (__eo_to_smt x)))
-              all_goals first
-                | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                    (f := Term.UOp1 op y) (x := x) (A := a) (B := b)
-                    (go (Term.UOp1 op y))
-                    (by
-                      intro s d i j h
-                      exact eo_to_smt_uop1_ne_dt_sel_full op y s d i j h)
-                    (by
-                      intro s d i h
-                      exact eo_to_smt_uop1_ne_dt_tester_full op y s d i h)
-                    rfl rfl hTermNN (by
-                      change
-                        __eo_typeof (Term.Apply (Term.UOp1 op y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
-                    (by intro T U h; cases h)
-                    (by intro T U h; cases h)
-                    hTy
-                | exact False.elim (false_of_typeof_repeat_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_zero_extend_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_rotate_left_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_at_bit2_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_re_exp_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_strings_stoi_result_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_strings_itos_result_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_str_at_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_is_eq_dtcapp_full hTy)
-                | exact False.elim (false_of_typeof_int_to_bv_eq_dtcapp_full hTy)
-                | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                    __eo_typeof_apply, __eo_requires, __eo_typeof__at_purify,
-                    __eo_typeof_repeat, __eo_typeof_zero_extend,
-                    __eo_typeof_rotate_left, __eo_typeof__at_bit,
-                    __eo_typeof_seq_empty, __eo_typeof_re_exp,
-                    __eo_typeof__at_strings_stoi_result,
-                    __eo_typeof_str_to_code, __eo_typeof_div,
-                    __eo_typeof_str_at, __eo_typeof_is,
-                    __eo_typeof_tuple_select, __eo_typeof_set_empty,
-                    __eo_typeof_int_to_bv, __eo_mk_apply, __eo_requires,
-                    __eo_add, __eo_mul, __is_arith_type, __eo_eq, native_ite,
-                    native_teq, native_not] at hTy hTypeNN ⊢
+              exact eo_type_valid_of_uop1_apply_eq_dtcapp_full op y x ih hNonNone
+                hTermNN hTypeNN hTy
             case UOp2 op y z =>
-              cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
-              case extract =>
-                exact False.elim (false_of_eq_eo_dtcapp_type_of_no_smt_dtcapp_full
-                  (t := SmtTerm.extract (__eo_to_smt y) (__eo_to_smt z)
-                    (__eo_to_smt x))
-                  (a := a) (b := b)
-                  (by
-                    change
-                      __smtx_typeof
-                          (__eo_to_smt
-                            (Term.Apply (Term.UOp2 UserOp2.extract y z) x)) =
-                        __eo_to_smt_type (Term.DtcAppType a b)
-                    rw [hEq]
-                    change
-                      __eo_to_smt_type
-                          (__eo_typeof_extract (__eo_typeof y) y (__eo_typeof z) z
-                            (__eo_typeof x)) =
-                        __eo_to_smt_type (Term.DtcAppType a b)
-                    rw [hTy])
-                  (by
-                    intro hNone
-                    apply hTypeNN
-                    change
-                      __eo_to_smt_type
-                          (__eo_typeof_extract (__eo_typeof y) y (__eo_typeof z) z
-                            (__eo_typeof x)) =
-                        SmtType.None
-                    rw [hTy]
-                    exact hNone)
-                  (smtx_typeof_extract_ne_dtcapp_full
-                    (__eo_to_smt y) (__eo_to_smt z) (__eo_to_smt x)))
-              case re_loop =>
-                exact False.elim (false_of_typeof_re_loop_eq_dtcapp_full hTy)
-              case _at_quantifiers_skolemize =>
-                exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                  (f := Term.UOp2 UserOp2._at_quantifiers_skolemize y z)
-                  (x := x) (A := a) (B := b)
-                  (go (Term.UOp2 UserOp2._at_quantifiers_skolemize y z))
-                  (by
-                    intro s d i j h
-                    rcases eo_to_smt_eq_dt_sel_cases
-                        (Term.UOp2 UserOp2._at_quantifiers_skolemize y z) s d i j h with
-                      ⟨d0, hd, hTerm, hReserved⟩ | ⟨q, hTerm, hq⟩
-                    · cases hTerm
-                    · cases hTerm)
-                  (by
-                    intro s d i h
-                    exact eo_to_smt_ne_dt_tester
-                      (Term.UOp2 UserOp2._at_quantifiers_skolemize y z) s d i h)
-                  rfl rfl hTermNN (by
-                    change
-                      __eo_typeof_apply
-                          (__eo_typeof
-                            (Term.UOp2 UserOp2._at_quantifiers_skolemize y z))
-                          (__eo_typeof x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case _at_const =>
-                exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                  (f := Term.UOp2 UserOp2._at_const y z)
-                  (x := x) (A := a) (B := b)
-                  (go (Term.UOp2 UserOp2._at_const y z))
-                  (by
-                    intro s d i j h
-                    exact eo_to_smt_at_const_ne_dt_sel y z s d i j h)
-                  (by
-                    intro s d i h
-                    exact eo_to_smt_at_const_ne_dt_tester y z s d i h)
-                  rfl rfl hTermNN (by
-                    change
-                      __eo_typeof_apply
-                          (__eo_typeof (Term.UOp2 UserOp2._at_const y z))
-                          (__eo_typeof x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              all_goals first
-                | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                    (f := Term.UOp2 op y z) (x := x) (A := a) (B := b)
-                    (go (Term.UOp2 op y z))
-                    (by
-                      intro s d i j h
-                      rcases eo_to_smt_eq_dt_sel_cases
-                          (Term.UOp2 op y z) s d i j h with
-                        ⟨d0, hd, hTerm, hReserved⟩ | ⟨q, hTerm, hq⟩
-                      · cases hTerm
-                      · cases hTerm)
-                    (by
-                      intro s d i h
-                      exact eo_to_smt_ne_dt_tester (Term.UOp2 op y z) s d i h)
-                    rfl rfl hTermNN (by
-                      change
-                        __eo_typeof_apply (__eo_typeof (Term.UOp2 op y z))
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
-                    (by intro T U h; cases h)
-                    (by intro T U h; cases h)
-                    hTy
-                | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                    __eo_typeof_apply, __eo_requires,
-                    __eo_typeof__at_array_deq_diff, __eo_typeof_extract,
-                    __eo_typeof_re_loop,
-                    __eo_typeof__at_strings_deq_diff,
-                    __eo_typeof__at_strings_num_occur_re,
-                    __eo_typeof__at_strings_occur_index_re,
-                    __eo_typeof__at_sets_deq_diff,
-                    __eo_typeof__at_quantifiers_skolemize,
-                    __eo_typeof__at_const, __eo_mk_apply, __eo_add, __eo_mul,
-                    __is_arith_type, __eo_eq, __eo_and, native_ite, native_teq,
-                    native_not] at hTy hTypeNN ⊢
+              exact eo_type_valid_of_uop2_apply_eq_dtcapp_full op y z x ih hEq
+                hTermNN hTypeNN hTy
             case UOp3 op y z w =>
-              first
-                | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                    (f := Term.UOp3 op y z w) (x := x) (A := a) (B := b)
-                    (go (Term.UOp3 op y z w))
-                    (by
-                      intro s d i j h
-                      rcases eo_to_smt_eq_dt_sel_cases
-                          (Term.UOp3 op y z w) s d i j h with
-                        ⟨d0, hd, hTerm, hReserved⟩ | ⟨q, hTerm, hq⟩
-                      · cases hTerm
-                      · cases hTerm)
-                    (by
-                      intro s d i h
-                      exact eo_to_smt_ne_dt_tester (Term.UOp3 op y z w) s d i h)
-                    rfl rfl hTermNN hTy
-                | (cases op <;> dsimp [__eo_typeof, __eo_typeof__at_re_unfold_pos_component] at hTy hTypeNN
-                   all_goals first
-                    | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
-                        (by intro T U h; cases h)
-                        (by intro T U h; cases h)
-                        hTy
-                    | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                        __eo_typeof_apply, __eo_requires,
-                        __eo_typeof__at_re_unfold_pos_component, native_ite,
-                        native_teq, native_not] at hTy hTypeNN ⊢)
+              exact eo_type_valid_of_uop3_apply_eq_dtcapp_full op y z w x ih
+                hTermNN hTypeNN hTy
             case Apply g y =>
-              cases g <;> dsimp [__eo_typeof] at hTy hTypeNN
-              case UOp op =>
-                cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
-                case lambda =>
-                  have hv := (eo_to_smt_typeof_matches_translation_lambda y x
-                    (fun u _ hNN => go u hNN) hNonNone).2
-                  have hTy' : __eo_typeof
-                      (Term.Apply (Term.Apply (Term.UOp UserOp.lambda) y) x) = Term.DtcAppType a b := hTy
-                  rw [hTy'] at hv
-                  exact hv
-                case select =>
-                  exact eo_type_valid_of_select_eq_dtcapp_full
-                    (go y) (go x) hTermNN hTy
-                case seq_nth =>
-                  exact eo_type_valid_of_seq_nth_eq_dtcapp_full
-                    (go y) (go x) hTermNN hTy
-                case plus =>
-                  exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
-                case neg =>
-                  exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
-                case mult =>
-                  exact False.elim (false_of_typeof_plus_eq_dtcapp_full hTy)
-                case lt =>
-                  exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
-                case leq =>
-                  exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
-                case gt =>
-                  exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
-                case geq =>
-                  exact False.elim (false_of_typeof_lt_eq_dtcapp_full hTy)
-                case set_insert =>
-                  exact False.elim (false_of_typeof_set_insert_eq_dtcapp_full hTy)
-                case set_member =>
-                  exact False.elim (false_of_typeof_set_member_eq_dtcapp_full hTy)
-                case qdiv =>
-                  exact False.elim (false_of_typeof_qdiv_eq_dtcapp_full hTy)
-                case qdiv_total =>
-                  exact False.elim (false_of_typeof_qdiv_eq_dtcapp_full hTy)
-                case _at_array_deq_diff =>
-                  have hEq :=
-                    eo_to_smt_typeof_matches_translation_array_deq_diff y x
-                      (fun h => (go y h).1) (fun h => (go y h).2)
-                      (fun h => (go x h).1) (fun h => (go x h).2) hNonNone
-                  have hValid :=
-                    eo_type_valid_of_array_deq_diff_non_none_full y x hEq hNonNone
-                  change
-                    eo_type_valid
-                      (__eo_typeof__at_array_deq_diff (__eo_typeof y) (__eo_typeof x))
-                    at hValid
-                  rw [hTy] at hValid
-                  exact hValid
-                case _at_strings_deq_diff =>
-                  have hValid :=
-                    (eo_to_smt_typeof_matches_translation_apply_at_strings_deq_diff
-                      x y (fun h => (go y h).1) (fun h => (go x h).1)
-                      hNonNone).2
-                  change
-                    eo_type_valid
-                      (__eo_typeof__at_strings_deq_diff (__eo_typeof y) (__eo_typeof x))
-                    at hValid
-                  rw [hTy] at hValid
-                  exact hValid
-                case _at_strings_stoi_result =>
-                  exact False.elim
-                    (false_of_typeof_strings_stoi_result_eq_dtcapp_full hTy)
-                case _at_strings_itos_result =>
-                  exact False.elim
-                    (false_of_typeof_strings_itos_result_eq_dtcapp_full hTy)
-                case _at_strings_num_occur_re =>
-                  exact False.elim
-                    (false_of_typeof_strings_num_occur_re_eq_dtcapp_full (by
-                      change
-                        __eo_typeof__at_strings_num_occur_re
-                            (__eo_typeof y) (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy))
-                case _at_sets_deq_diff =>
-                  have hEq :=
-                    eo_to_smt_typeof_matches_translation_sets_deq_diff y x
-                      (fun h => (go y h).1) (fun h => (go y h).2)
-                      (fun h => (go x h).1) (fun h => (go x h).2) hNonNone
-                  have hValid :=
-                    eo_type_valid_of_sets_deq_diff_non_none_full y x hEq hNonNone
-                  change
-                    eo_type_valid
-                      (__eo_typeof__at_sets_deq_diff (__eo_typeof y) (__eo_typeof x))
-                    at hValid
-                  rw [hTy] at hValid
-                  exact hValid
-                all_goals first
-                  | exact False.elim
-                      (hNonNone
-                        (typeof_apply_apply_none_head_eq (__eo_to_smt y) (__eo_to_smt x)))
-                  | exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
-                      (go _) (by rfl) hTermNN hTy
-                  | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
-                      (by intro T U h; cases h)
-                      (by intro T U h; cases h)
-                      hTy
-                  | (simp [
-                        __eo_requires,
-                        
-                        __eo_typeof_or,
-                        __eo_typeof_eq,
-                        __eo_typeof_div, __eo_typeof_divisible, __eo_typeof_concat,
-                        __eo_typeof_bvand, __eo_typeof_bvcomp, __eo_typeof_bvult,
-                        __eo_typeof__at_from_bools, __eo_typeof_str_concat,
-                        __eo_typeof_str_contains, __eo_typeof_str_at,
-                        __eo_typeof_str_lt, __eo_typeof_re_range,
-                        __eo_typeof_re_concat, __eo_typeof_str_in_re,
-                        __eo_typeof__at_strings_deq_diff, __eo_typeof_tuple,
-                        __eo_typeof_set_union,
-                        __eo_typeof_set_subset,
-                        __eo_typeof_forall,
-                        
-                        __eo_is_list,
-                        __eo_is_ok,
-                        __eo_list_len, __eo_eq,
-                        __eo_mk_apply, __eo_add, native_ite, native_teq,
-                        native_not] at hTy hTypeNN
-                     repeat (first | split at hTy | split at hTypeNN)
-                     all_goals simp [eo_type_valid
-                       
-                       
-                       
-                       
-                       ] at hTy hTypeNN ⊢
-                     all_goals
-                       repeat (first | split at hTy | split at hTypeNN)
-                     all_goals simp at hTy hTypeNN ⊢
-                     all_goals
-                       try
-                         (cases hy : __eo_typeof y <;> cases hx : __eo_typeof x <;>
-                          simp [hy, hx,
-                            __eo_to_smt_type
-                            
-                            
-                            
-                            ] at hTy hTypeNN ⊢)
-                     all_goals
-                       repeat (first | split at hTy | split at hTypeNN)
-                     all_goals simp at hTy hTypeNN ⊢
-                     all_goals cases hTy)
-                  | (set_option linter.unusedSimpArgs false in
-                     simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                       __eo_typeof_apply, __eo_requires, __eo_typeof__at__at_Pair,
-                       __eo_typeof__at__at_pair, __eo_typeof__at__at_TypedList_cons,
-                       __eo_typeof_or, __eo_typeof_eq, __eo_typeof_plus,
-                       __eo_typeof_lt, __eo_typeof_div, __eo_typeof_divisible,
-                       __eo_typeof_concat, __eo_typeof_bvand, __eo_typeof_bvcomp,
-                       __eo_typeof_bvult, __eo_typeof__at_from_bools,
-                       __eo_typeof_str_concat, __eo_typeof_str_contains,
-                       __eo_typeof_str_at, __eo_typeof_str_lt,
-                       __eo_typeof_re_range, __eo_typeof_re_concat,
-                       __eo_typeof_str_in_re, __eo_typeof__at_strings_deq_diff,
-                       __eo_typeof_tuple, __eo_typeof_set_union,
-                       __eo_typeof_set_member, __eo_typeof_set_subset,
-                       __eo_typeof_qdiv,
-                       __eo_typeof_forall, __eo_is_list, __eo_get_nil_rec,
-                       __eo_is_list_nil, __eo_is_ok, __eo_list_len, __is_arith_type,
-                       __eo_eq, __eo_and, __eo_mk_apply, __eo_add, native_ite,
-                       native_teq, native_not] at hTy hTypeNN ⊢
-                     all_goals
-                       cases hy : __eo_typeof y <;> cases hx : __eo_typeof x <;>
-                         simp [hy, hx, eo_type_valid, eo_type_valid_rec,
-                           __eo_to_smt_type, __eo_requires, native_ite,
-                           native_teq, native_not] at hTy hTypeNN ⊢
-                     all_goals
-                       repeat (first | split at hTy | split at hTypeNN)
-                     all_goals
-                       simp_all [eo_type_valid, eo_type_valid_rec,
-                         __eo_to_smt_type, __eo_requires, native_ite,
-                         native_teq, native_not]
-                     all_goals cases hTy)
-              case UOp1 op z =>
-                cases op <;> dsimp [__eo_typeof] at hTy hTypeNN
-                case «repeat» =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.repeat z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.repeat z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.repeat z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case zero_extend =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.zero_extend z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.zero_extend z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.zero_extend z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case sign_extend =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.sign_extend z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.sign_extend z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.sign_extend z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case rotate_left =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.rotate_left z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.rotate_left z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.rotate_left z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case rotate_right =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.rotate_right z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.rotate_right z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.rotate_right z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case _at_bit =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1._at_bit z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1._at_bit z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1._at_bit z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case seq_empty =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.seq_empty z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.seq_empty z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.seq_empty z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case re_exp =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.re_exp z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.re_exp z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.re_exp z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case «is» =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.is z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.is z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.is z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case update =>
-                  cases hz : __eo_to_smt z
-                  case DtSel s d i j =>
-                    have hUpdaterNN :
-                        __smtx_typeof
-                            (__eo_to_smt_updater (SmtTerm.DtSel s d i j)
-                              (__eo_to_smt y) (__eo_to_smt x)) ≠
-                          SmtType.None := by
-                      change
-                        __smtx_typeof
-                            (__eo_to_smt_updater (__eo_to_smt z)
-                              (__eo_to_smt y) (__eo_to_smt x)) ≠
-                          SmtType.None at hNonNone
-                      rw [hz] at hNonNone
-                      exact hNonNone
-                    have hIdx :
-                        native_zlt (native_nat_to_int j)
-                            (native_nat_to_int
-                              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)) =
-                          true :=
-                      eo_to_smt_updater_dt_sel_guard_of_non_none
-                        s d i j (__eo_to_smt y) (__eo_to_smt x) hUpdaterNN
-                    have hIteNN :
-                        term_has_non_none_type
-                          (SmtTerm.ite
-                            (SmtTerm.Apply (SmtTerm.DtTester s d i) (__eo_to_smt y))
-                            (__eo_to_smt_updater_rec
-                              (SmtTerm.DtSel s d i j)
-                              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                              (__eo_to_smt y) (__eo_to_smt x)
-                              (SmtTerm.DtCons s d i))
-                            (__eo_to_smt y)) := by
-                      unfold term_has_non_none_type
-                      simpa [__eo_to_smt_updater, native_ite, hIdx] using hUpdaterNN
-                    rcases ite_args_of_non_none hIteNN with
-                      ⟨T, hCond, _hThen, hElse, _hT⟩
-                    have hCondNN :
-                        term_has_non_none_type
-                          (SmtTerm.Apply (SmtTerm.DtTester s d i) (__eo_to_smt y)) := by
-                      unfold term_has_non_none_type
-                      rw [hCond]
-                      simp
-                    have hYTy :
-                        __smtx_typeof (__eo_to_smt y) = SmtType.Datatype s d :=
-                      dt_tester_arg_datatype_of_non_none hCondNN
-                    have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
-                      rw [hYTy]
-                      simp
-                    have hYValid : eo_type_valid (__eo_typeof y) := (go y hYNN).2
-                    exact eo_type_valid_of_update_eq_dtcapp_full hYValid (by
-                      change
-                        __eo_typeof_update (__eo_typeof z) (__eo_typeof y)
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                  all_goals
-                    exact False.elim (hNonNone (by
-                      change
-                        __smtx_typeof
-                            (__eo_to_smt_updater (__eo_to_smt z)
-                              (__eo_to_smt y) (__eo_to_smt x)) =
-                          SmtType.None
-                      rw [hz]
-                      simp [__eo_to_smt_updater]))
-                case tuple_select =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.tuple_select z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.tuple_select z) y))
-                    (by first | rfl | exact rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.tuple_select z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case tuple_update =>
-                  cases hYType : __smtx_typeof (__eo_to_smt y)
-                  case Datatype s d =>
-                    cases hz : __eo_to_smt z
-                    case Numeral n =>
-                      by_cases hs : s = (native_string_lit "@Tuple")
-                      · subst s
-                        have hTupleNN :
-                            __smtx_typeof
-                                (__eo_to_smt_tuple_update (SmtType.Datatype (native_string_lit "@Tuple") d)
-                                  (SmtTerm.Numeral n) (__eo_to_smt y) (__eo_to_smt x)) ≠
-                              SmtType.None := by
-                          change
-                            __smtx_typeof
-                                (__eo_to_smt_tuple_update
-                                  (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
-                                  (__eo_to_smt y) (__eo_to_smt x)) ≠
-                              SmtType.None at hNonNone
-                          rw [hYType, hz] at hNonNone
-                          exact hNonNone
-                        have hDecl :
-                            ∃ body, d = __eo_to_smt_tuple_decl body := by
-                          cases d with
-                          | nil =>
-                              exfalso
-                              apply hTupleNN
-                              simp [__eo_to_smt_tuple_update]
-                          | cons s2 body rest =>
-                              cases rest with
-                              | nil =>
-                                  by_cases hs2 :
-                                      s2 = native_string_lit "@Tuple"
-                                  · subst s2
-                                    exact ⟨body, rfl⟩
-                                  · exfalso
-                                    apply hTupleNN
-                                    simp [__eo_to_smt_tuple_update, hs2,
-                                      native_streq, native_and, native_ite]
-                              | cons s3 body3 rest3 =>
-                                  exfalso
-                                  apply hTupleNN
-                                  simp [__eo_to_smt_tuple_update]
-                        rcases hDecl with ⟨body, rfl⟩
-                        let tupleDD := __eo_to_smt_tuple_decl body
-                        have hGe : native_zleq 0 n = true := by
-                          cases hTest : native_zleq 0 n
-                          · simp [__eo_to_smt_tuple_update,
-                              __eo_to_smt_tuple_decl, hTest,
-                              native_streq, native_and, native_ite] at hTupleNN
-                          · rfl
-                        have hUpdaterNN :
-                            __smtx_typeof
-                                (__eo_to_smt_updater
-                                  (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero
-                                    (native_int_to_nat n))
-                                  (__eo_to_smt y) (__eo_to_smt x)) ≠
-                              SmtType.None := by
-                          simpa [__eo_to_smt_tuple_update,
-                            __eo_to_smt_tuple_decl, tupleDD, hGe,
-                            native_streq, native_and, native_ite] using
-                            hTupleNN
-                        have hIdx :
-                            native_zlt
-                                (native_nat_to_int (native_int_to_nat n))
-                                (native_nat_to_int
-                                  (__smtx_dt_num_sels
-                                    (__smtx_dd_lookup
-                                      (native_string_lit "@Tuple") tupleDD)
-                                    native_nat_zero)) =
-                              true :=
-                          eo_to_smt_updater_dt_sel_guard_of_non_none
-                            (native_string_lit "@Tuple") tupleDD native_nat_zero
-                            (native_int_to_nat n)
-                            (__eo_to_smt y) (__eo_to_smt x) hUpdaterNN
-                        have hIteNN :
-                            term_has_non_none_type
-                              (SmtTerm.ite
-                                  (SmtTerm.Apply
-                                  (SmtTerm.DtTester (native_string_lit "@Tuple") tupleDD native_nat_zero)
-                                  (__eo_to_smt y))
-                                (__eo_to_smt_updater_rec
-                                  (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero
-                                    (native_int_to_nat n))
-                                  (__smtx_dt_num_sels
-                                    (__smtx_dd_lookup
-                                      (native_string_lit "@Tuple") tupleDD)
-                                    native_nat_zero)
-                                  (__eo_to_smt y) (__eo_to_smt x)
-                                  (SmtTerm.DtCons (native_string_lit "@Tuple") tupleDD native_nat_zero))
-                                (__eo_to_smt y)) := by
-                          unfold term_has_non_none_type
-                          simpa [__eo_to_smt_updater, native_ite, hIdx] using hUpdaterNN
-                        rcases ite_args_of_non_none hIteNN with
-                          ⟨T, hCond, _hThen, hElse, _hT⟩
-                        have hCondNN :
-                            term_has_non_none_type
-                              (SmtTerm.Apply
-                                (SmtTerm.DtTester (native_string_lit "@Tuple") tupleDD native_nat_zero)
-                                (__eo_to_smt y)) := by
-                          unfold term_has_non_none_type
-                          rw [hCond]
-                          simp
-                        have hYTy :
-                            __smtx_typeof (__eo_to_smt y) =
-                              SmtType.Datatype (native_string_lit "@Tuple") tupleDD :=
-                          dt_tester_arg_datatype_of_non_none hCondNN
-                        have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
-                          rw [hYTy]
-                          simp
-                        have hYValid : eo_type_valid (__eo_typeof y) := (go y hYNN).2
-                        exact eo_type_valid_of_tuple_update_eq_dtcapp_full hYValid (by
-                          change
-                            __eo_typeof_tuple_update
-                                (__eo_typeof z) z (__eo_typeof y) (__eo_typeof x) =
-                              Term.DtcAppType a b
-                          exact hTy)
-                      · exact False.elim (hNonNone (by
-                          change
-                            __smtx_typeof
-                                (__eo_to_smt_tuple_update
-                                  (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
-                                  (__eo_to_smt y) (__eo_to_smt x)) =
-                              SmtType.None
-                          rw [hYType, hz]
-                          cases d with
-                          | nil =>
-                              simp [__eo_to_smt_tuple_update]
-                          | cons s2 body rest =>
-                              cases rest with
-                              | nil =>
-                                  simp [__eo_to_smt_tuple_update, hs,
-                                    native_streq, native_and, native_ite]
-                              | cons s3 body3 rest3 =>
-                                  simp [__eo_to_smt_tuple_update]))
-                    all_goals
-                      exact False.elim (hNonNone (by
-                        change
-                          __smtx_typeof
-                              (__eo_to_smt_tuple_update
-                                (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
-                                (__eo_to_smt y) (__eo_to_smt x)) =
-                            SmtType.None
-                        rw [hYType, hz]
-                        simp [__eo_to_smt_tuple_update]))
-                  all_goals
-                    exact False.elim (hNonNone (by
-                      change
-                        __smtx_typeof
-                            (__eo_to_smt_tuple_update
-                              (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt z)
-                              (__eo_to_smt y) (__eo_to_smt x)) =
-                          SmtType.None
-                      rw [hYType]
-                      simp [__eo_to_smt_tuple_update]))
-                case set_empty =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.set_empty z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.set_empty z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.set_empty z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                case int_to_bv =>
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.UOp1 UserOp1.int_to_bv z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.UOp1 UserOp1.int_to_bv z) y))
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof
-                            (Term.Apply (Term.Apply (Term.UOp1 UserOp1.int_to_bv z) y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                all_goals first
-                  | exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                      (g := Term.UOp1 op z) (y := y) (x := x) (A := a) (B := b)
-                      (go (Term.Apply (Term.UOp1 op z) y))
-                      (by rfl) (by rfl) hTermNN hTy
-                  | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
-                      (by intro T U h; cases h)
-                      (by intro T U h; cases h)
-                      (by
-                        simpa [__eo_typeof] using hTy)
-                  | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                      __eo_typeof_apply, __eo_requires,
-                      __eo_typeof__at_witness_string_length, __eo_typeof_update,
-                      __eo_typeof_tuple_update, __eo_requires, __eo_eq,
-                      native_ite, native_teq, native_not] at hTy hTypeNN ⊢
-              case UOp2 op z w =>
-                exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
-                  (g := Term.UOp2 op z w) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.UOp2 op z w) y))
-                  (by first | rfl | exact rfl) hTermNN hTy
-              case UOp3 op z w v =>
-                exact eo_type_valid_of_nested_generic_apply_typeof_apply_eq_dtcapp_full
-                  (g := Term.UOp3 op z w v) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.UOp3 op z w v) y))
-                  (by rfl) hTermNN hTy
-              case Apply g0 z =>
-                by_cases hG0UOp : ∃ op, g0 = Term.UOp op
-                · rcases hG0UOp with ⟨op, rfl⟩
-                  by_cases hIte : op = UserOp.ite
-                  · subst op
-                    have hIteNN :
-                        term_has_non_none_type
-                          (SmtTerm.ite (__eo_to_smt z) (__eo_to_smt y)
-                            (__eo_to_smt x)) := by
-                      change
-                        term_has_non_none_type
-                          (SmtTerm.ite (__eo_to_smt z) (__eo_to_smt y)
-                            (__eo_to_smt x)) at hTermNN
-                      exact hTermNN
-                    rcases ite_args_of_non_none hIteNN with
-                      ⟨T, _hCond, hThen, _hElse, hTNN⟩
-                    have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
-                      rw [hThen]
-                      exact hTNN
-                    have hYValid : eo_type_valid (__eo_typeof y) := (go y hYNN).2
-                    exact eo_type_valid_of_ite_eq_dtcapp_full hYValid (by
-                      change
-                        __eo_typeof_ite (__eo_typeof z) (__eo_typeof y)
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                  by_cases hStore : op = UserOp.store
-                  · subst op
-                    exact False.elim (false_of_typeof_store_eq_dtcapp_full (by
-                      change
-                        __eo_typeof_store (__eo_typeof z) (__eo_typeof y)
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy))
-                  by_cases hBvite : op = UserOp.bvite
-                  · subst op
-                    have hIteNN :
-                        term_has_non_none_type
-                          (SmtTerm.ite
-                            (SmtTerm.eq (__eo_to_smt z) (SmtTerm.Binary 1 1))
-                            (__eo_to_smt y) (__eo_to_smt x)) := by
-                      change
-                        term_has_non_none_type
-                          (SmtTerm.ite
-                            (SmtTerm.eq (__eo_to_smt z) (SmtTerm.Binary 1 1))
-                            (__eo_to_smt y) (__eo_to_smt x)) at hTermNN
-                      exact hTermNN
-                    rcases ite_args_of_non_none hIteNN with
-                      ⟨T, _hCond, hThen, _hElse, hTNN⟩
-                    have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
-                      rw [hThen]
-                      exact hTNN
-                    have hYValid : eo_type_valid (__eo_typeof y) := (go y hYNN).2
-                    exact eo_type_valid_of_bvite_eq_dtcapp_full hYValid (by
-                      change
-                        __eo_typeof_bvite (__eo_typeof z) (__eo_typeof y)
-                            (__eo_typeof x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                  by_cases hStrSubstr : op = UserOp.str_substr
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_substr_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_substr (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrReplace : op = UserOp.str_replace
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_replace_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_replace (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrIndexof : op = UserOp.str_indexof
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_indexof_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_indexof (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrUpdate : op = UserOp.str_update
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_update_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_update (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrReplaceAll : op = UserOp.str_replace_all
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_replace_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_replace (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrReplaceRe : op = UserOp.str_replace_re
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_replace_re_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_replace_re (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrReplaceReAll : op = UserOp.str_replace_re_all
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_replace_re_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_replace_re (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStrIndexofRe : op = UserOp.str_indexof_re
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_indexof_re_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_indexof_re (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStringsOccurIndex :
-                      op = UserOp._at_strings_occur_index
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_indexof_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_indexof (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  by_cases hStringsOccurIndexRe :
-                      op = UserOp._at_strings_occur_index_re
-                  · subst op
-                    exact False.elim
-                      (false_of_typeof_str_indexof_re_eq_dtcapp_full (by
-                        change
-                          __eo_typeof_str_indexof_re (__eo_typeof z)
-                              (__eo_typeof y) (__eo_typeof x) =
-                            Term.DtcAppType a b
-                        exact hTy))
-                  have hLambda := hSp
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.Apply (Term.UOp op) z) (y := y) (x := x)
-                    (A := a) (B := b)
-                    (go (Term.Apply (Term.Apply (Term.UOp op) z) y))
-                    (eo_to_smt_apply_apply_apply_uop_generic_full op z y x
-                      hIte hStore hBvite hStrSubstr hStrReplace hStrIndexof
-                      hStrUpdate hStrReplaceAll hStrReplaceRe hStrReplaceReAll
-                      hStrIndexofRe hStringsOccurIndex
-                      hStringsOccurIndexRe hLambda)
-                    (eo_typeof_apply_apply_apply_uop_generic_full op z y x
-                      hIte hStore hBvite hStrSubstr hStrReplace hStrIndexof
-                      hStrUpdate hStrReplaceAll hStrReplaceRe hStrReplaceReAll
-                      hStrIndexofRe hStringsOccurIndex
-                      hStringsOccurIndexRe)
-                    hTermNN hTy
-                ·
-                  exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                    (g := Term.Apply g0 z) (y := y) (x := x) (A := a) (B := b)
-                    (go (Term.Apply (Term.Apply g0 z) y))
-                    (by
-                      cases g0 <;> try first | rfl | exact rfl
-                      case UOp op =>
-                        exact False.elim (hG0UOp ⟨op, rfl⟩)
-                      case Apply g1 w =>
-                        cases g1 <;> try first | rfl | exact rfl
-                        case UOp op =>
-                          cases op <;> try first | rfl | exact rfl
-                          case _at_strings_replace_all_result =>
-                            exact False.elim
-                              (false_of_typeof_strings_replace_all_result_eq_dtcapp_full
-                                (by
-                                  change
-                                    __eo_typeof__at_strings_replace_all_result
-                                        (__eo_typeof w) (__eo_typeof z)
-                                        (__eo_typeof y) (__eo_typeof x) =
-                                      Term.DtcAppType a b
-                                  exact hTy))
-                          case _at_strings_replace_re_all_result =>
-                            exact False.elim
-                              (false_of_typeof_strings_replace_re_all_result_eq_dtcapp_full
-                                (by
-                                  change
-                                    __eo_typeof__at_strings_replace_re_all_result
-                                        (__eo_typeof w) (__eo_typeof z)
-                                        (__eo_typeof y) (__eo_typeof x) =
-                                      Term.DtcAppType a b
-                                  exact hTy)))
-                    (by
-                      cases g0 <;> try rfl
-                      case UOp op =>
-                        exact False.elim (hG0UOp ⟨op, rfl⟩)
-                      case Apply g1 w =>
-                        cases g1 <;> try rfl
-                        case UOp op =>
-                          cases op <;> try rfl
-                          case _at_strings_replace_all_result =>
-                            exact False.elim
-                              (false_of_typeof_strings_replace_all_result_eq_dtcapp_full
-                                (by
-                                  change
-                                    __eo_typeof__at_strings_replace_all_result
-                                        (__eo_typeof w) (__eo_typeof z)
-                                        (__eo_typeof y) (__eo_typeof x) =
-                                      Term.DtcAppType a b
-                                  exact hTy))
-                          case _at_strings_replace_re_all_result =>
-                            exact False.elim
-                              (false_of_typeof_strings_replace_re_all_result_eq_dtcapp_full
-                                (by
-                                  change
-                                    __eo_typeof__at_strings_replace_re_all_result
-                                        (__eo_typeof w) (__eo_typeof z)
-                                        (__eo_typeof y) (__eo_typeof x) =
-                                      Term.DtcAppType a b
-                                  exact hTy)))
-                    hTermNN hTy
-              case __eo_List =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.__eo_List) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply Term.__eo_List y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply Term.__eo_List y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case __eo_List_nil =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.__eo_List_nil) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply Term.__eo_List_nil y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply Term.__eo_List_nil y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Bool =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Bool) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply Term.Bool y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply Term.Bool y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Boolean q =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Boolean q) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.Boolean q) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.Boolean q) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Numeral n =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Numeral n) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.Numeral n) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.Numeral n) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Rational q =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Rational q) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.Rational q) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.Rational q) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case String s =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.String s) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.String s) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.String s) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Binary w n =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Binary w n) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.Binary w n) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.Binary w n) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case «Type» =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Type) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply Term.Type y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply Term.Type y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Stuck =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Stuck) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply Term.Stuck y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply Term.Stuck y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case Var name T =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.Var name T) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.Var name T) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.Var name T) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case DatatypeType s d =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.DatatypeType s d) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.DatatypeType s d) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.DatatypeType s d) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case DatatypeTypeRef s =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.DatatypeTypeRef s) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.DatatypeTypeRef s) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.DatatypeTypeRef s) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case DtcAppType T U =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.DtcAppType T U) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.DtcAppType T U) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.DtcAppType T U) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case DtCons s d i =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.DtCons s d i) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.DtCons s d i) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.DtCons s d i) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case DtSel s d i j =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.DtSel s d i j) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.DtSel s d i j) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.DtSel s d i j) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case USort i =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.USort i) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.USort i) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.USort i) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case UConst i T =>
-                exact eo_type_valid_of_nested_generic_apply_eq_dtcapp_full
-                  (g := Term.UConst i T) (y := y) (x := x) (A := a) (B := b)
-                  (go (Term.Apply (Term.UConst i T) y))
-                  (by rfl) (by rfl) hTermNN (by
-                    change
-                      __eo_typeof (Term.Apply (Term.Apply (Term.UConst i T) y) x) =
-                        Term.DtcAppType a b
-                    exact hTy)
-              case FunType =>
-                cases hy : __eo_typeof y <;> cases hx : __eo_typeof x <;>
-                  simp [__eo_typeof_fun_type, hy, hx] at hTy
-              all_goals first
-                | exact eo_type_valid_of_generic_apply_eq_dtcapp_full
-                    (f := Term.Apply g y) (x := x) (A := a) (B := b)
-                    (go (Term.Apply g y))
-                    (by
-                      intro s d i j h
-                      exact (eo_to_smt_apply_ne_dt_sel g y s d i j h).elim)
-                    (by
-                      intro s d i h
-                      exact (eo_to_smt_apply_ne_dt_tester g y s d i h).elim)
-                    (by rfl) (by rfl) hTermNN (by
-                      change
-                        __eo_typeof (Term.Apply (Term.Apply g y) x) =
-                          Term.DtcAppType a b
-                      exact hTy)
-                | exact eo_type_valid_of_typeof_apply_eq_dtcapp_cond_cases_full
-                    (by intro T U h hU; cases h <;> cases hU)
-                    (by intro T U h hU; cases h <;> cases hU)
-                    hTy
-                | simp [eo_type_valid, eo_type_valid_rec, __eo_to_smt_type,
-                    __eo_typeof_apply, __eo_requires, native_ite, native_teq,
-                    native_not] at hTy hTypeNN ⊢
+              exact eo_type_valid_of_apply_apply_eq_dtcapp_full g y x ih hNonNone hSp
+                hTermNN hTypeNN hTy
+            all_goals try dsimp [__eo_typeof] at hTy <;> try cases hTy
             case __eo_List =>
               exact eo_type_valid_of_typeof_apply_eq_dtcapp_cases_full
                 (by intro T U h; cases h)
@@ -4940,6 +5164,9 @@ private theorem eo_to_smt_typeof_matches_translation_and_valid
           rw [hTypeEq]
           exact ⟨smtx_typeof_uconst_of_non_none _ (__eo_to_smt_type T) hNonNone,
             eo_type_valid_of_smt_wf T hTWF⟩
+  -- The default `decreasing_tactic` is slow over the many calls of `go`; each
+  -- goal is a subterm bound (`simp +arith`) or one carried as a hypothesis.
+  decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
   exact go t
 
 /-- Direct form of the translation typing theorem. -/

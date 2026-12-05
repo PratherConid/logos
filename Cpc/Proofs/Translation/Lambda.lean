@@ -156,21 +156,85 @@ private theorem smtHeadBL_seq_empty (T) : smtHeadBL (__eo_to_smt_seq_empty T) = 
 private theorem smtHeadBL_set_empty (T) : smtHeadBL (__eo_to_smt_set_empty T) = false := by
   unfold __eo_to_smt_set_empty; split <;> rfl
 
+/-- A `native_ite` is headed by `bind` or `lam` only if one of its branches is. -/
+private theorem smtHeadBL_ite_false {c : Bool} {a b : SmtTerm}
+    (ha : smtHeadBL a = false) (hb : smtHeadBL b = false) :
+    smtHeadBL (native_ite c a b) = false := by
+  cases c <;> assumption
+
 /-- Only a lambda translates to a term headed by `bind` or `lam`. -/
 theorem eo_to_smt_headBL_cases (t : Term) (h : smtHeadBL (__eo_to_smt t) = true) :
     ∃ us body, t = Term.Apply (Term.Apply (Term.UOp UserOp.lambda) us) body := by
-  generalize hr : __eo_to_smt t = r at h ⊢
-  rw [__eo_to_smt.eq_def] at hr
-  split at hr <;> subst hr
-  all_goals first
-    | exact ⟨_, _, rfl⟩
-    | (exfalso; revert h
-       try simp only [smtHeadBL_ite, smtHeadBL_re_unfold, smtHeadBL_skolemize,
-         smtHeadBL_updater, smtHeadBL_tuple_prepend, smtHeadBL_tuple_select,
-         smtHeadBL_tuple_update, smtHeadBL_distinct, smtHeadBL_array_deq_diff,
-         smtHeadBL_sets_deq_diff, smtHeadBL_seq_empty, smtHeadBL_set_empty]
-       simp [smtHeadBL, native_ite]; done)
-    | (exfalso; rename_i hne; rw [smtHeadBL_exists _ _ hne] at h; cases h)
+  -- An arm whose translation `smtHeadBL` rejects contradicts `h`.
+  have contra : ∀ {P : Prop}, smtHeadBL (__eo_to_smt t) = false → P :=
+    fun hf => absurd h (Bool.ne_true_of_eq_false hf)
+  -- Split `t` only as deep as the patterns of `__eo_to_smt` go, so that each
+  -- case computes by reduction (`__eo_to_smt.eq_def` and its match splitter
+  -- take over 30 s). `cases h` closes every case whose translation is a
+  -- constructor other than `bind` and `lam`; the rest compute through
+  -- `native_ite` or a helper.
+  cases t <;> try cases h
+  case Var name T => cases name <;> cases h
+  case DtCons | DtSel => exact contra (smtHeadBL_ite_false rfl rfl)
+  case UOp op => cases op <;> cases h
+  case UOp1 op x =>
+    cases op <;> try cases h
+    case seq_empty => exact contra (smtHeadBL_seq_empty _)
+    case set_empty => exact contra (smtHeadBL_set_empty _)
+  case UOp2 op x y =>
+    cases op <;> try cases h
+    case _at_const => exact contra (smtHeadBL_ite_false rfl rfl)
+    case _at_quantifiers_skolemize =>
+      -- Only a `forall` is skolemized; anything else translates to no term.
+      cases x <;> try cases h
+      case Apply f body =>
+        cases f <;> try cases h
+        case Apply g vs =>
+          cases g <;> try cases h
+          case UOp op =>
+            cases op <;> try cases h
+            case «forall» => exact contra (smtHeadBL_ite_false (smtHeadBL_skolemize _ _ _) rfl)
+  case UOp3 op x y z =>
+    cases op
+    case _at_re_unfold_pos_component =>
+      exact contra (smtHeadBL_ite_false (smtHeadBL_re_unfold _ _ _) rfl)
+    case _at_witness_string_length =>
+      exact contra (smtHeadBL_ite_false (smtHeadBL_ite_false rfl rfl) rfl)
+  case Apply f x =>
+    cases f <;> try cases h
+    case UOp op =>
+      cases op <;> try cases h
+      case distinct => exact contra (smtHeadBL_ite_false rfl (smtHeadBL_distinct _))
+      case _at_bvsize => exact contra (smtHeadBL_ite_false rfl rfl)
+    case UOp1 op i =>
+      cases op <;> try cases h
+      case tuple_select => exact contra (smtHeadBL_tuple_select _ _ _)
+    case UOp2 op i j => cases op <;> cases h
+    case Apply g y =>
+      cases g <;> try cases h
+      case UOp op =>
+        cases op <;> try cases h
+        case lambda => exact ⟨_, _, rfl⟩
+        -- Any `y` gives a `not`, or no term.
+        case «forall» => cases y <;> cases h
+        case «exists» =>
+          -- An application `y` is translated through `__eo_to_smt_exists`;
+          -- any other `y` gives no term.
+          cases y <;> try cases h
+          exact contra (smtHeadBL_exists _ _ nofun)
+        case tuple => exact contra (smtHeadBL_tuple_prepend _ _ _)
+        case _at_array_deq_diff => exact contra (smtHeadBL_array_deq_diff _ _ _ _)
+        case _at_sets_deq_diff => exact contra (smtHeadBL_sets_deq_diff _ _ _ _)
+      case UOp1 op i =>
+        cases op <;> try cases h
+        case update => exact contra (smtHeadBL_updater _ _ _)
+        case tuple_update => exact contra (smtHeadBL_tuple_update _ _ _ _)
+      case Apply g z =>
+        cases g <;> try cases h
+        case UOp op => cases op <;> cases h
+        case Apply g w =>
+          cases g <;> try cases h
+          case UOp op => cases op <;> cases h
 
 /-! ## Lambda spines -/
 
