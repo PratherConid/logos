@@ -61,15 +61,15 @@ theorem EvaluateProofInternal.eo_extract_typeof_seq_of_target_seq_and_ne_stuck
     (hNe : __eo_extract x i j ≠ Term.Stuck) :
     __eo_typeof (__eo_extract x i j) =
       Term.Apply (Term.UOp UserOp.Seq) U := by
-  cases x <;> cases i <;> cases j <;>
-    simp [__eo_extract] at hX hNe ⊢
-  all_goals
-    first
-    | rfl
-    | simpa using hX
-    | cases hX
-    | contradiction
-  all_goals rfl
+  -- Only a string or a bit-vector target with numeral bounds avoids the stuck
+  -- catch-all arm, and a bit-vector target does not have a sequence type.
+  unfold __eo_extract at hNe
+  split at hNe
+  · -- `__eo_typeof (Term.String _)` is `Seq Char`, so `U` is `Char`.
+    cases hX
+    rfl
+  · cases hX
+  · contradiction
 
 theorem EvaluateProofInternal.eo_not_is_neg_find_typeof_bool_of_ne_stuck
     (x y : Term)
@@ -560,18 +560,24 @@ theorem EvaluateProofInternal.eo_str_leq_body_typeof_bool_of_seq_char_args_and_n
     change __eo_typeof_str_lt (__eo_typeof x) (__eo_typeof y) = Term.Bool
     rw [hX, hY]
     rfl
-  cases x <;> cases y <;>
-    simp [__eo_is_str, __eo_is_str_internal, __eo_and, __eo_ite,
-      __eo_mk_apply, __eo_typeof_str_lt, native_and, native_not,
-      native_ite, native_teq] at hX hY hNe hFallback ⊢
-  case String.String sx sy =>
-    exact EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck
-      (__str_flatten (__str_nary_intro (Term.String sx)))
-      (__str_flatten (__str_nary_intro (Term.String sy))) hNe
+  have hYNe : y ≠ Term.Stuck := by
+    rintro rfl
+    cases hY
+  -- Split `y` only under a string `x`: for any other `x` the condition is
+  -- false whatever `y` is, and `hYNe` takes `__eo_mk_apply` to the `str_leq`
+  -- application of `hFallback` (a stuck `x` makes `hNe` false).
+  cases x
+  case String sx =>
+    cases y <;>
+      simp [__eo_is_str, __eo_is_str_internal, __eo_and, __eo_ite,
+        __eo_mk_apply, native_and, native_not, native_ite, native_teq] at hNe ⊢
+    case String sy =>
+      exact EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck
+        (__str_flatten (__str_nary_intro (Term.String sx)))
+        (__str_flatten (__str_nary_intro (Term.String sy))) hNe
+    all_goals exact hFallback
   all_goals
-    first
-    | exact hFallback
-    | rfl
-    | contradiction
-    | cases hX
-    | cases hY
+    simp [__eo_is_str, __eo_is_str_internal, __eo_and, __eo_ite,
+      __eo_mk_apply, native_and, native_not, native_ite, native_teq,
+      hYNe] at hNe ⊢ <;>
+    exact hFallback

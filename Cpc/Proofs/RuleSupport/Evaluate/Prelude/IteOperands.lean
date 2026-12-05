@@ -14,6 +14,8 @@ import all Cpc.Proofs.RuleSupport.StrInReEvalSupport
 import all Init.Data.Repr
 public import Cpc.Proofs.RuleSupport.Evaluate.Prelude.StringToInt
 import all Cpc.Proofs.RuleSupport.Evaluate.Prelude.StringToInt
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -29,10 +31,8 @@ theorem EvaluateProofInternal.eo_typeof_ite_args_of_ne_stuck
     __eo_typeof_ite cTy tTy eTy ≠ Term.Stuck ->
       cTy = Term.Bool ∧ tTy = eTy ∧ tTy ≠ Term.Stuck := by
   intro h
-  cases cTy <;> cases tTy <;> cases eTy <;>
-    simp [__eo_typeof_ite, __eo_requires, __eo_eq, native_ite,
-      native_not, native_teq] at h ⊢ <;>
-    simp_all
+  -- The shared inversion avoids splitting over all three operand types.
+  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck cTy tTy eTy h
 
 theorem EvaluateProofInternal.eo_typeof_ite_bool_same_of_ne_stuck
     (T : Term) :
