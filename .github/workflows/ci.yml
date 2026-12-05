@@ -217,7 +217,7 @@ jobs:
   cpc_proofs:
     name: cpc-proofs
     # Not on a draft pull request: a pull request that adds a rule or changes a
-    # definition many proofs share rebuilds most of the proof, hours of
+    # definition many proofs share rebuilds most of the proof, TODO of
     # runners, which are paid once the pull request is ready for review, not on
     # every push while it is written. The quick checks above run on drafts too.
     if: ${{ !github.event.pull_request.draft }}

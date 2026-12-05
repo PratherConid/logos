@@ -36,8 +36,9 @@ on branch `opt-slow-theorems`, from `a41e10aa` to `5ed3c215`.
 
 ### The heavy modules
 
-These are the 12 modules that the build script builds alone. "Before" is the module's build time in
-the full builds before the pass. "After" is from the plain build above.
+These are the 12 modules that the build script built alone. After the pass it builds them like any
+other module. "Before" is the module's build time in the full builds before the pass. "After" is
+from the plain build above.
 
 | Module | Before | After | Peak memory after |
 |---|---|---|---|

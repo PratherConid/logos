@@ -19,8 +19,7 @@ header only) and writes into DIR:
 
 Rules are split in name order, which keeps a theory's rules, and the support
 modules only they use, together; batches are balanced by the size of their
-sources, rule and support modules. Each heavy module (HEAVY in
-scripts/build-all-cpc-rules.sh) counts three times, as it is built alone.
+sources, rule and support modules.
 
 `stale` reads the modules that `lake build --no-build` found out of date among
 the rules once base.txt is built (a rule, or a support module of one batch),
@@ -71,13 +70,6 @@ def imports(module):
     return result
 
 
-def heavy_modules():
-    """HEAVY from scripts/build-all-cpc-rules.sh."""
-    text = open(os.path.join(REPO, "scripts", "build-all-cpc-rules.sh"), encoding="utf-8").read()
-    m = re.search(r"^HEAVY=\((.*?)^\)", text, re.S | re.M)
-    return set(m.group(1).split()) if m else set()
-
-
 def plan(args):
     rules = sorted(
         RULE_PREFIX + f[:-5] for f in os.listdir(RULES_DIR) if f.endswith(".lean")
@@ -110,8 +102,7 @@ def plan(args):
     for m in graph:
         anc(m)
 
-    heavy = heavy_modules()
-    size = {m: os.path.getsize(source(m)) * (3 if m in heavy else 1) for m in graph}
+    size = {m: os.path.getsize(source(m)) for m in graph}
 
     # Which rules need each non-rule module.
     users = {}

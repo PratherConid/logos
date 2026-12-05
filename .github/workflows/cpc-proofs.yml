@@ -2,9 +2,8 @@
 # Cpc.ApiCorrect and the rest of the verification library. ci.yml calls it once
 # (the `cpc_proofs` job), and `verify` reads its `done`.
 #
-# Cold, the build is about 6.7 hours of Lean on a standard runner, which runs
-# three Lean processes at a time (16 GB). In one job that took about five hours
-# (4 h 59 min on 2026-12-02, at f27ef6c1), close to GitHub's 6 hours a job,
+# Cold, the build is TODO of Lean on a standard runner (four cores). In one job
+# that takes TODO, against GitHub's 6 hours a job,
 # and a pull request that adds a rule or changes a definition the proofs share
 # rebuilds nearly all of it: every proof imports the generated Cpc/Logos.lean,
 # which lists the rules. But the rule proofs, 626 of the 922 modules, do not
@@ -14,7 +13,7 @@
 # 1. `base` restores the most recent build (see the cache, below). If it is
 #    complete and up to date, that is all. Otherwise it builds the modules
 #    that the rules of two or more batches need (scripts/cpc-proofs-plan.py:
-#    about 220 modules, an hour cold), and asks Lake which rules are left.
+#    about 220 modules, TODO cold), and asks Lake which rules are left.
 #    With few (a pull request that changes some proofs), it builds them and
 #    the rest itself, and that is all. With many, it passes its build on to:
 # 2. `batch`, one job for each batch of rules that has any left (6 batches,
@@ -22,7 +21,7 @@
 #    build, builds its rules and the support modules only they need, and
 #    passes on the files it added. No two batches build the same module.
 # 3. `final` unpacks the base's build and every batch's, builds the rest of
-#    the library (the checker, minutes) and checks that the whole proof is
+#    the library (the checker, TODO) and checks that the whole proof is
 #    built.
 #
 # Builds pass from job to job as artifacts of the run (zstd tarballs, kept 3
@@ -42,7 +41,7 @@
 #   the pull request changed: it decides by the hashes of the sources and of
 #   what they import, not by file times. Its later runs (a rerun, the next
 #   push) restore its own, and rebuild only what changed since: a pull request
-#   that adds a rule pays the hours once, not on every push.
+#   that adds a rule pays the rebuild (TODO) once, not on every push.
 # - ci.yml's `cpc_proofs_cleanup` removes a pull request's entries once it is
 #   merged, on the run of the merge commit on main, leaving the repository's
 #   10 GB to main's and the open pull requests'. (A pull request closed
@@ -61,7 +60,7 @@
 # the repository: GitHub's permissions of a job are fixed, not decided as the
 # run goes, and a pull request's jobs get no more than read. It restores the
 # build that job saved (or found complete), checks it again, adds CpcMini's
-# proof (CpcMini.Proofs.Checker, minutes), packs it and publishes it, and
+# proof (CpcMini.Proofs.Checker, TODO), packs it and publishes it, and
 # deletes the build releases no longer kept. About 2 GB a
 # commit; the most recent ten and those of the last 30 days are kept, and
 # any marked pinned.
@@ -104,6 +103,8 @@ defaults:
 
 env:
   PLAN: .lake/cpc-proofs-plan
+  # Lean processes at a time in each job's build; scripts/run-ci.sh reads it too.
+  CPC_PROOFS_JOBS: 6
 
 jobs:
   base:
@@ -159,8 +160,7 @@ jobs:
         if: steps.warm.outputs.built != 'true'
         run: python3 scripts/cpc-proofs-plan.py plan --batches "${{ inputs.batches }}" --out "${PLAN}"
 
-      # The heavy modules among them (Translation.Full) one Lean process at a
-      # time, after what they import; the rest three at a time.
+      # One Lake invocation, CPC_PROOFS_JOBS Lean processes at a time.
       - name: Build the base
         id: base
         if: steps.warm.outputs.built != 'true'
@@ -169,8 +169,7 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/base.txt" \
-            --batch-size 100000 --jobs 3 --budget "${BUDGET}" \
-            --log .lake/base.log || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --log .lake/base.log || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::The base is not built after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi
@@ -318,15 +317,14 @@ jobs:
           rm -rf "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/earlier"
           python3 scripts/cpc-proofs-plan.py plan --batches "${{ inputs.batches }}" --out "${PLAN}"
 
-      # The heavy rules one Lean process at a time, after what they import;
-      # the rest three at a time, in one Lake invocation.
+      # One Lake invocation, CPC_PROOFS_JOBS Lean processes at a time.
       - name: Build batch ${{ matrix.batch }}
         env:
           BUDGET: ${{ inputs.budget }}
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/batch-${{ matrix.batch }}.txt" \
-            --batch-size 100000 --jobs 3 --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job built."
           fi
@@ -406,7 +404,7 @@ jobs:
           : > .lake/no-targets.txt
           rc=0
           bash scripts/build-all-cpc-rules.sh --with-checker --targets .lake/no-targets.txt \
-            --jobs 3 --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi
@@ -504,7 +502,7 @@ jobs:
 
       # CpcMini's proof too, which the projects that import the proof use as
       # well, and which the build above leaves out (the `cpcmini` group of
-      # ci.yml builds it, in a cache of its own): a few minutes, on top of
+      # ci.yml builds it, in a cache of its own): TODO, on top of
       # Mathlib and what the CPC proof built.
       - name: Build CpcMini's proof
         run: lake -d verification build CpcMini.Proofs.Checker

@@ -5,7 +5,6 @@ defaultTargets = ["Cpc.ApiChecks", "Cpc.Proofs.StaticTyping", "CpcMini.Proofs.Ch
 # Mathlib's linters are for Mathlib's own style; they do not apply to this project,
 # whose generated code breaks several and whose build treats warnings as errors.
 weakLeanArgs = [
-  "-j1",
   "-Dweak.linter.mathlibStandardSet=false",
   "-Dweak.linter.internalConstructors=false",
   "-Dweak.linter.style.nameCheck=false",

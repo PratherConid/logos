@@ -52,8 +52,8 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
   everything that imports it.
 - **Test only the branch you change**, in a test file. If a single command runs for more than
   **30 s**, stop it and find out why (`time_file.py` stops it for you).
-- **Single-threaded:** run every build and test with `LEAN_NUM_THREADS=1`, so that times can be
-  compared. `-j1` is already in `weakLeanArgs`.
+- **Single-threaded:** run every build and test with `LEAN_NUM_THREADS=1` (one Lean process at a
+  time) and `-j1` (one thread in each, see step 1), so that times can be compared.
 - **Memory:** run every build under `memcap.py`. The machine (WSL2) has 15 GB, and an uncapped
   build can run out of it.
 
@@ -62,14 +62,15 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
 Add these to `weakLeanArgs` in `verification/lakefile.toml`:
 
 ```toml
+  "-j1",
   "-DElab.async=false",
   "-Dtrace.profiler=true",
   "-Dtrace.profiler.threshold=5000",
 ```
 
-- **What they do:** `Elab.async=false` puts each command's whole time on one line of the build
-  log, including its proof and kernel check. The threshold (in ms) lists only commands of 5 s or
-  more.
+- **What they do:** `-j1` gives each Lean process one thread. `Elab.async=false` puts each
+  command's whole time on one line of the build log, including its proof and kernel check. The
+  threshold (in ms) lists only commands of 5 s or more.
 - **Clean build:** Lake doesn't record `weakLeanArgs` in its traces, so adding or removing them
   rebuilds nothing. Measure with a clean build.
 - **One lakefile:** build every module of the pass with this lakefile, flags included. Never
@@ -83,7 +84,7 @@ Add these to `weakLeanArgs` in `verification/lakefile.toml`:
 export LEAN_NUM_THREADS=1
 mkdir -p scratch/perfopt/logs
 python3 perfopt/memcap.py 10 scratch/perfopt/logs/full-build-mem.log -- \
-  scripts/build-all-cpc-rules.sh --clean --with-checker --batch-size 50 \
+  scripts/build-all-cpc-rules.sh --clean --with-checker \
   > scratch/perfopt/logs/full-build.log 2>&1
 python3 perfopt/slow_units.py scratch/perfopt/logs/full-build.log            # commands of 10 s or more
 python3 perfopt/slow_units.py --modules scratch/perfopt/logs/full-build.log  # module times
@@ -132,7 +133,7 @@ In dependency order, for each slow command:
 
 ```bash
 python3 perfopt/memcap.py 10 scratch/perfopt/logs/final-build-mem.log -- \
-  scripts/build-all-cpc-rules.sh --with-checker --batch-size 50 \
+  scripts/build-all-cpc-rules.sh --with-checker -j1 \
   > scratch/perfopt/logs/final-build.log 2>&1
 scripts/build-all-cpc-rules.sh --with-checker --check
 python3 perfopt/ondemand.py

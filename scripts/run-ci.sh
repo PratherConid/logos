@@ -140,11 +140,10 @@ run_regressions() {
 }
 
 # The whole proof of CPC: every rule, then Cpc.Proofs.Checker, Cpc.ApiCorrect and
-# the rest of the verification library. Cold, this is about five hours on a CI
-# runner (four cores, 16 GB), and needs that memory: the rules are built three
-# Lean processes at a time (CPC_PROOFS_JOBS, default 3), except for the
-# heaviest modules, which are built alone. Lake keeps what it built, so a second
-# run rebuilds only what changed.
+# the rest of the verification library. Cold, this is TODO on a CI
+# runner (four cores). Lake runs a Lean process a core, or CPC_PROOFS_JOBS (6
+# in CI, set in .github/workflows/cpc-proofs.yml). Lake keeps what it built, so
+# a second run rebuilds only what changed.
 #
 # With CPC_PROOFS_BUDGET (minutes), this exits 3 when time is up before the
 # build is complete, and a rerun continues. CI builds it this way when little
@@ -155,11 +154,10 @@ run_regressions() {
 # ApiCorrect.lean with the rules stubbed, is not needed here: both are built in
 # full.
 run_cpc_proofs() {
-  local args=(
-    --with-checker
-    --batch-size "${CPC_PROOFS_BATCH:-50}"
-    --jobs "${CPC_PROOFS_JOBS:-3}"
-  )
+  local args=(--with-checker)
+  if [ -n "${CPC_PROOFS_JOBS:-}" ]; then
+    args+=(--jobs "${CPC_PROOFS_JOBS}")
+  fi
   if [ -n "${CPC_PROOFS_BUDGET:-}" ]; then
     args+=(--budget "${CPC_PROOFS_BUDGET}")
   fi

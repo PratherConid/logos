@@ -3,7 +3,7 @@
 # Publish the whole proof build (.lake/build and verification/.lake/build) as a
 # pre-release of this repository, tagged build-<commit>, for the projects that
 # import logos's proofs (Cpc.Proofs.Checker, CpcMini.Proofs.Checker) and would
-# otherwise build them again: hours of Lean. CI's `publish` job runs it on main, once the build is
+# otherwise build them again: TODO of Lean. CI's `publish` job runs it on main, once the build is
 # complete (.github/workflows/cpc-proofs.yml).
 #
 #   scripts/cpc-proofs-publish.sh pack DIR
