@@ -11,8 +11,7 @@ SMT-LIB in five ways, and they are different kinds of thing:
   the auxiliary operators the semantics adds. Conformance is not defined for
   them, so nothing here is measured against the standard.
 - **Refusals.** Parametric datatypes needing infinitely many instances are
-  rejected rather than interpreted, and so is a `let` whose value would be
-  captured by a binder in its body. This costs coverage and nothing else.
+  rejected rather than interpreted. This costs coverage and nothing else.
 - **Higher-order input is out of scope.** Function values are names, and
   equality on them is intensional, deliberately. On a formula that compares
   functions or quantifies over them, the semantics and SMT-LIB 2.7 can disagree
@@ -132,65 +131,6 @@ and nothing else: a proof over such a datatype is not checked, rather than
 checked against the wrong meaning. Every other parametric datatype SMT-LIB
 allows is accepted, including blocks mixing arities and datatypes whose own
 datatypes appear in their fields at permuted or ground arguments.
-
-## A coverage limit: a `let` value substituted under a binder that rebinds its variable
-
-A `let` value, like the argument of a parameterised `define`, is substituted
-into the body as a term, and a variable is the same term wherever its name and
-type are, as in Eunoia. When the value mentions a bound variable and the body
-uses it under a binder of that same name, as in
-
-```smt2
-(exists ((x Int)) (let ((y x)) (exists ((x Int)) (not (= y x)))))
-```
-
-then substituting the term would capture `x`, and the formula would mean
-`∃x.∃x. x ≠ x` instead of the satisfiable `∃x.∃x'. x ≠ x'`. SMT-LIB renames the inner
-variable. Logos refuses the input during parsing, in `Logos/Parser/Core.lean`
-(`noteUse`), and the run exits 1 without a verdict. This costs coverage and
-nothing else. The check compares variables by name only, so an inner binder of
-the same name and a different type is refused as well. A value that is used
-only outside the inner binder, or that mentions no bound variable, is accepted.
-
-cvc5's parser has the same complication, for the same reason. By default
-(`--fresh-binders=false`) it gives a bound variable one term per name and sort,
-as Eunoia's `(@var "x" Int)` is, so that the proofs it prints refer to
-variables by name. When a binder would bind a variable that occurs in the value
-of a `let` enclosing it, cvc5 makes a fresh variable for that binder instead,
-which gives the SMT-LIB meaning, and warns `Constructing a fresh variable for x
-since this symbol occurs in a let term …`
-(`ParserState::bindBoundVars`, `src/parser/parser_state.cpp`). The two differ
-as follows:
-
-- **Outcome.** cvc5 renames and goes on. Logos cannot rename: a step's stated
-  conclusions and arguments have to match the assumptions syntactically, and they
-  name variables the same way. So Logos refuses.
-- **When it triggers.** cvc5 checks at the binder: a variable of the same name
-  and sort occurring in any enclosing `let` value triggers it, whether or not
-  that `let` name is used under the binder. Logos checks at the use: only a `let`
-  name or macro parameter actually read under the rebinding binder triggers it.
-  So `(exists ((x Int)) (let ((y x)) (and (P y) (exists ((x Int)) (P x)))))` makes
-  cvc5 rename and is accepted by Logos unchanged.
-- **Precision.** cvc5 tests occurrence on the parsed term, with name and sort.
-  Logos tracks the variables a value's names refer to, compared by name only. It
-  may refuse more than cvc5 renames, never less.
-- **Macros.** cvc5 reads `define-fun` as a function and applies it, so this
-  check does not concern it. Logos expands a parameterised `define` by
-  substitution, so its arguments are checked like `let` values.
-
-Once cvc5 has renamed, it cannot print what it did. The fresh variable is
-printed like the original, as `(@var "x" Int)`, so the assumption in its proof
-reads as the captured formula. cvc5's warning says so: proof reference checking
-is not accurate in that case. A proof cvc5 prints for such an input is
-therefore about a different formula from the one written. Logos reads that
-printed formula faithfully, and on
-
-```smt2
-(assert (exists ((x Int)) (let ((y x)) (forall ((x Int)) (= y x)))))
-```
-
-(unsat in SMT-LIB, while the captured reading `∃x.∀x. x = x` is valid) it
-reports the proof `incorrect`.
 
 ## Uninterpreted sort constructors
 

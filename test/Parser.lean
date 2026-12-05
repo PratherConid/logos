@@ -203,10 +203,10 @@ private def gTy : TestTerm := arrow (.usort 1) (arrow (.usort 1) (.usort 1))
 #guard assumptions (binary ++ "(assume @p0 (_ (_ g a) b))") ==
   assumptions (binary ++ "(assume @p0 (g a b))")
 
--- `let` bindings are parallel, and their scope ends after the body.
-#guard assumptions (binary ++
-    "(assume @p0 (let ((a b) (b a)) (g a b))) (assume @p1 (g a b))") ==
-  assumptions (binary ++ "(assume @p0 (g b a)) (assume @p1 (g a b))")
+-- As in Ethos, `let` is not syntax in a proof: it is an ordinary symbol.
+#guard assumptions (binary ++ "(assume @p0 (let ((a b)) a))") == none
+#guard assumptions (binary ++ "(declare-const let U) (assume @p0 (g let |let|))") ==
+  assumptions (binary ++ "(declare-const c U) (assume @p0 (g c c))")
 
 -- The body is read with the parameters bound to the arguments at the use site.
 #guard assumptions (binary ++ "(define swap ((x U) (y U)) (g y x)) (assume @p0 (swap a b))")
@@ -294,7 +294,6 @@ that literal means for the rest of the proof.
 #guard (assumptions (binary ++ "(declare-const k U) (declare-sort h 0) (assume @p0 a)")).isSome
 #guard assumptions (binary ++ "(define 7 () a) (assume @p0 7)") == none
 #guard assumptions (binary ++ "(define h ((7 U)) (g a a)) (assume @p0 (h a))") == none
-#guard assumptions (binary ++ "(assume @p0 (let ((7 a)) 7))") == none
 -- A quoted symbol is a symbol, whatever it quotes.
 #guard assumptions "(declare-sort U 0) (declare-const |5| U) (assume @p0 |5|)"
   == some [.uconst 1 (.usort 1)]
@@ -318,6 +317,12 @@ unwrapped, as Ethos refuses it.
 -- A file holding one command is that command, not a wrapper around one.
 #guard assumptions "(declare-sort U 0)" == some []
 #guard assumptions "((declare-sort U 0))" == none
+
+-- An unbalanced parenthesis is an error wherever it is, as in Ethos.
+#guard assumptions "(declare-sort U 0) (define x () )) (declare-const a U) (assume @p0 a)"
+  == none
+#guard assumptions "(declare-sort U 0) (declare-const a U) (assume @p0 a))" == none
+#guard assumptions "(declare-sort U 0) (declare-const a U) (assume @p0 a" == none
 
 /-!
 ### Parametric datatypes
@@ -508,24 +513,20 @@ private def unary : String := "(declare-sort U 0) (declare-const a U) (assume @p
 #guard commands testConfig (unary ++ "(step @p1 b :rule r)") == none
 
 /-!
-### Free variables of `let` values, and the scope of macros
+### Capture by macros, and the scope of macros
 
-A `let` value or macro argument is refused only where substituting it would
-capture a variable free in it.  A variable bound inside the value is not free
-there, even when the value is substituted under a binder of the same name.
+A macro argument is substituted as a term, so a binder of the macro body
+captures a variable of the argument it rebinds, as in Ethos.
 -/
 
--- A closed value containing its own binder may be used under another binder of
--- the same variable, as when cvc5 `let`-binds a closed quantified subformula.
-#guard (assumptions (binary ++
-    "(assume @p0 (let ((y (all ((x U)) (g x x)))) (all ((x U)) (g y x))))")).isSome
-#guard (assumptions (binary ++
-    "(define d ((y U)) (all ((x U)) (g y x)))
-     (assume @p0 (d (all ((x U)) (g x x))))")).isSome
--- A value using the variable outside its own binder still carries it.
 #guard assumptions (binary ++
-    "(assume @p0 (all ((x U)) (let ((y (g x (all ((x U)) x)))) (all ((x U)) (g y x)))))")
-  == none
+    "(define d ((y U)) (all ((x U)) (g y x)))
+     (assume @p0 (all ((x U)) (d x)))") ==
+  assumptions (binary ++ "(assume @p0 (all ((x U)) (all ((x U)) (g x x))))")
+#guard assumptions (binary ++
+    "(define d ((y U)) (all ((x U)) (g y x)))
+     (assume @p0 (d (all ((x U)) (g x x))))") ==
+  assumptions (binary ++ "(assume @p0 (all ((x U)) (g (all ((x U)) (g x x)) x)))")
 
 -- A macro redefined under the same name keeps its own scope: `h` expands the
 -- first `f`, which is read where it was given, before `q` was declared.

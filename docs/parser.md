@@ -40,21 +40,30 @@ The parser supports the commands `declare-const`, `declare-fun`, `declare-sort`,
 `declare-datatype`, `declare-datatypes`, `define`, `assume`, `assume-push`, `step` and
 `step-pop`.  `declare-datatype` is SMT-LIB's form of a `declare-datatypes` block
 declaring one datatype, and is read as that block.
-A name that a declaration, a datatype, a `define`, a macro parameter or a `let` binding
-introduces is a symbol, as in Ethos: a literal (`5`, `#b1`, `1/2`, `"s"`) or a keyword
-is refused there, since binding one would change what that literal means for the rest
-of the proof.
+A name that a declaration, a datatype, a `define`, a macro parameter or a binder
+introduces is a symbol, as in Ethos: a literal (`5`, `#b1`, `1/2`, `"s"`), a keyword or
+one of the words Ethos's lexer reads as syntax (`!`, `Bool`, `eo::define`, `par`) is
+refused there, since binding one would change what that literal means for the rest of
+the proof.
 As in SMT-LIB, `|x|` and `x` are one symbol: before a proof is read, a quoted symbol whose
-text could be written without bars (a simple symbol that is neither a literal nor a
-reserved word) loses them (`Logos.Parser.canonicalAtom`), so both spellings bind and find
-the same declaration, variable, `let` binding or macro parameter.  A quoted symbol that
-cannot be written without bars, such as `|a b|` or `|5|`, keeps them, so `|5|` is a symbol
-and not the numeral `5`.
+text could be written without bars (a symbol that is neither a literal nor one of those
+four words) loses them (`Logos.Parser.canonicalAtom`), so both spellings bind and find
+the same declaration, variable or macro parameter.  `|forall|`, `|as|` and `|assume|` are
+therefore `forall`, `as` and `assume`, as in Ethos.  A quoted symbol that cannot be written
+without bars, such as `|a b|`, `|5|` or `|Bool|`, keeps them, so `|5|` is a symbol and not
+the numeral `5`, and `|Bool|` is not the sort `Bool`.
+Atoms that Ethos's lexer refuses are refused before the proof is read
+(`Logos.Parser.checkAtom`).  A string literal holds printable ASCII characters only: a
+tab, a newline, another control character or a non-ASCII character has to be written as
+an escape sequence such as `\u{9}`.  A quoted symbol may hold any character except a
+backslash, `DEL` and the control characters other than tab, carriage return and newline,
+which it keeps, so `|a<TAB>b|` and `|ab|` are different symbols.  An unquoted symbol holds
+only SMT-LIB's symbol characters, and `:` after the first, as in `eo::define`.
 Every `assume` must stand before the first proof step, since a proof is read as an
 assumption set together with the steps that refute it; an `assume` after a `step`,
 `assume-push` or `step-pop` is refused, where Ethos accepts one anywhere.
-`include` and `reference` commands are ignored: Logos has the signature built in and does not
-check the proof against the original input problem.
+`include` and `reference` commands are ignored: Logos has the signature built in, and does not
+check the proof against the input problem (see [Reference checking](#reference-checking)).
 A `declare-sort` of arity `0` declares an uninterpreted sort; a positive arity declares
 a sort constructor. The parser stores each constructor's identity and arity and maps
 its ground applications to ordinary uninterpreted sorts. Repeated applications share
@@ -66,8 +75,8 @@ which cvc5 output declares (e.g. proofs from Verus).
 A `define` with parameters is a macro, since Eunoia has no lambda: its body is kept as an
 s-expression and read again wherever the defined symbol is applied, with the parameters bound
 to the arguments given there.  The body is read in the scope of the `define`, not the use
-site's: a free name in it means what it meant where the macro was defined, whatever a `let`,
-a binder or a later declaration binds that name to at the use site, as with SMT-LIB's
+site's: a free name in it means what it meant where the macro was defined, whatever a macro
+parameter, a binder or a later declaration binds that name to at the use site, as with SMT-LIB's
 `define-fun`.  Consequently a parameter's declared type is not used, an error in the body is
 reported at the use site, and a macro sees only the macros defined before it, so a recursive
 `define` is rejected.  Each definition keeps its own scope, so a name defined twice, or defined
@@ -141,16 +150,14 @@ so `(_ BitVec 4)` is equivalent to `(BitVec 4)`.
 Parameterized operators also accept Eunoia's flat application syntax, which is what cvc5 emits:
 for example, `(extract 1 0 x)` is equivalent to `((_ extract 1 0) x)`.  SMT-LIB type
 ascriptions such as `(as set.empty (Set Int))` supply the ascribed sort as the operator index.
-Term-level `let` uses parallel bindings whose names are scoped to its body.
-A `let` value, like a macro argument, is substituted as a term.  Variables are identified
-by name and type, so substituting a value that mentions a bound variable `x` under a binder
-that rebinds `x` would capture it, as in
-`(exists ((x Int)) (let ((y x)) (exists ((x Int)) (not (= y x)))))`, which would denote
-`∃x.∃x. x ≠ x`.  SMT-LIB renames the inner variable instead; Logos refuses such a use with a
-parse error (`Logos.Parser.noteUse`).  Only the variables free in the value count: a closed
-value such as `(forall ((x Int)) (P x))` may be used under any binder.  Variables are compared
-by name only here, so an inner binder of the same name but another type is refused too.  cvc5
-does not print this shape.
+As in Ethos, a proof has no `let`: `let` is an ordinary symbol, so `(let ((y t)) b)` is
+refused, even if the proof declares a `let`.  Ethos's `eo::define` is refused as well.  Shared
+subterms are written with `define`.
+A macro argument is substituted as a term.  Variables are identified by name and type, so
+an argument mentioning a bound variable `x`, substituted under a binder of the macro body
+that rebinds `x`, is captured by it: after `(define f ((y Int)) (exists ((x Int)) (P y x)))`,
+`(exists ((x Int)) (f x))` denotes `∃x.∃x. P x x`.  This is how Ethos reads it, since a
+`define` is a macro; SMT-LIB's `define-fun` would rename the inner variable instead.
 An operator with Eunoia's `:binder` attribute (`forall` and `exists` in CPC) may be
 applied to a sorted variable list, as in `(forall ((x Int) (y Int)) F)`.  As in Ethos,
 that denotes `(forall (@list x y) F)`, where each variable is `(@var "x" Int)`, the same
@@ -163,8 +170,8 @@ A name may be declared more than once, as SMT-LIB allows, and a proof's own symb
 carry the name of one of the signature's operators; every declaration of a name is kept,
 and a use of it means the reading the calculus gives a type to (`Config.wellTyped`, which
 `Cpc.Parser` decides with `__eo_typeof`).  A name with only one reading is never rejected
-this way, so a partially applied operator, which has no type, still parses.  A `let`
-binding and a macro parameter shadow instead of overloading.
+this way, so a partially applied operator, which has no type, still parses.  A bound
+variable and a macro parameter shadow instead of overloading.
 
 ## Literals
 
@@ -177,3 +184,10 @@ syntax: `"\u{a}"` is one character, not six.  A malformed escape stands for its 
 characters, as in Ethos.  A string literal is read as a list of code points rather than a
 Lean `String`, because SMT-LIB's alphabet (`0` to `0x2FFFF`) includes the surrogates `0xd800`
 to `0xdfff`, which a Lean `Char` cannot be: `"\u{d800}"` is the one character 55296.
+
+## Reference checking
+
+Logos does not implement reference checking, intentionally, as it is not intended to be a
+feature complete proof checker. Reference checking is left to Pathos and Kairos.  Questions
+about how an SMT-LIB input is read therefore fall to them and not to Logos, for instance
+whether an input whose `let` values would be captured by a binder was read correctly.
