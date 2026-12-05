@@ -2,6 +2,8 @@ module
 
 public import Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationBinaryStringComparisonHelpers
 import all Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationBinaryStringComparisonHelpers
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -97,21 +99,11 @@ theorem smt_re_range_non_none_of_eo_typeof_re_range_ne_stuck
   rw [typeof_re_range_eq, hXSmt, hYSmt]
   simp [native_ite, native_Teq]
 
-theorem eo_typeof_re_concat_arg_types_of_ne_stuck
-    {A B : Term}
-    (h : __eo_typeof_re_concat A B ≠ Term.Stuck) :
-    A = Term.UOp UserOp.RegLan ∧ B = Term.UOp UserOp.RegLan := by
-  -- Only the `RegLan, RegLan` arm avoids the catch-all `Stuck` arm.
-  unfold __eo_typeof_re_concat at h
-  split at h
-  · exact ⟨rfl, rfl⟩
-  · contradiction
-
 theorem eo_typeof_re_concat_args_not_stuck_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof_re_concat A B ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  rcases eo_typeof_re_concat_arg_types_of_ne_stuck h with ⟨hA, hB⟩
+  rcases RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck _ _ h with ⟨hA, hB⟩
   constructor
   · intro hStuck
     rw [hA] at hStuck
@@ -141,7 +133,7 @@ theorem smt_reglan_binop_non_none_of_eo_typeof_re_concat_ne_stuck
     TranslationProofs.eo_to_smt_typeof_matches_translation X hXTrans
   have hYSmt :=
     TranslationProofs.eo_to_smt_typeof_matches_translation Y hYTrans
-  rcases eo_typeof_re_concat_arg_types_of_ne_stuck hApp with
+  rcases RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck _ _ hApp with
     ⟨hXTy, hYTy⟩
   rw [hSmtType, hXSmt, hYSmt, hXTy, hYTy]
   simp [native_ite, native_Teq]

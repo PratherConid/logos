@@ -292,17 +292,6 @@ private theorem rotate_right_decomp_value
   rw [hTracked] at hRotate
   simpa [X, low, high] using congrArg BitVec.toNat hRotate
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ wa wb,
-      A = Term.Apply (Term.UOp UserOp.BitVec) wa ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) wb := by
-  -- Only the `BitVec, BitVec` arm avoids the catch-all `Stuck` arm.
-  unfold __eo_typeof_concat at h
-  split at h
-  · exact ⟨_, _, rfl, rfl⟩
-  · contradiction
-
 private theorem rotate_lhs_type_eq_x_of_ne_stuck
     (k : BvRotateElimKind) (x amount : Term)
     (h : __eo_typeof (bvRotateElimLhs k x amount) ≠ Term.Stuck) :
@@ -368,7 +357,7 @@ theorem bv_rotate_decomp_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x u2 l1)) (Term.Binary 0 0))) ≠
       Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨wa, wb, hExt1Ty, hInnerTy⟩
   have hInnerNe :
       __eo_typeof_concat (__eo_typeof (bvExtractTerm x u2 l1))
@@ -380,7 +369,7 @@ theorem bv_rotate_decomp_context
         rw [hInnerTy]
         intro h
         cases h)
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hInnerNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerNe with
     ⟨wc, wd, hExt2Ty, _hEmptyTy⟩
   have hExt1Ne : __eo_typeof (bvExtractTerm x u1 (Term.Numeral 0)) ≠
       Term.Stuck := by rw [hExt1Ty]; intro h; cases h

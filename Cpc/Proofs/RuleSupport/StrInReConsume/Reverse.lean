@@ -2193,7 +2193,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_str_concat_re_concat_fro
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local r1 r2 hRTy).1
     have hR2Ty :=
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local r1 r2 hRTy).2
-    rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+    rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
       hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult] at hSide
     have hIteFalse := hSide.symm.trans hFalse
     refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
@@ -2328,7 +2328,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_str_concat_re_concat_fro
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local r1 r2 hRTy).1
     have hR2Ty :=
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local r1 r2 hRTy).2
-    rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+    rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
       hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult] at hSide
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -2984,7 +2984,7 @@ theorem StrInReConsumeInternal.str_re_consume_union_unrev_from_ih_local
     rcases StrInReConsumeInternal.re_rev_comp_union_decomp_local M hM c1 c2 rvU hRTy hRvU with
       ⟨v1, v2, hV1, hV2, hRvUEq⟩
     subst hRvUEq
-    rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+    rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
       at hSide
     have hIteFalse := hSide.symm.trans hFalse
     rcases eo_ite_cases_of_ne_stuck _ _ _
@@ -3053,7 +3053,7 @@ theorem StrInReConsumeInternal.str_re_consume_union_unrev_from_ih_local
       (StrInReConsumeInternal.re_union_arg_types_of_reglan_consume_local c1 c2 hRTy).1
     have hC2Ty :=
       (StrInReConsumeInternal.re_union_arg_types_of_reglan_consume_local c1 c2 hRTy).2
-    rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+    rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
       at hSide
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -3205,7 +3205,7 @@ theorem StrInReConsumeInternal.str_re_consume_inter_unrev_from_ih_local
     rcases StrInReConsumeInternal.re_rev_comp_inter_decomp_local M hM c1 c2 rvU hRTy hRvU with
       ⟨v1, v2, hV1, hV2, hRvUEq⟩
     subst hRvUEq
-    rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+    rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
       at hSide
     have hIteFalse := hSide.symm.trans hFalse
     rcases eo_ite_cases_of_ne_stuck _ _ _
@@ -3291,7 +3291,7 @@ theorem StrInReConsumeInternal.str_re_consume_inter_unrev_from_ih_local
       (StrInReConsumeInternal.re_inter_arg_types_of_reglan_consume_local c1 c2 hRTy).1
     have hC2Ty :=
       (StrInReConsumeInternal.re_inter_arg_types_of_reglan_consume_local c1 c2 hRTy).2
-    rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+    rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
       at hSide
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -4890,7 +4890,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
           simp
         exact seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
           (typeof_str_to_re_eq (__eo_to_smt s3)) hNN
-      rw [__str_re_consume_rec.eq_5 fuel s1 s2 s3 r2 hS3Ne hFuel]
+      rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
         at hSide
       have hIteFalse := hSide.symm.trans hFalse
       rcases eo_ite_cases_of_ne_stuck _ _ _
@@ -5001,7 +5001,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
       have hR2Ty :=
         (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
           (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
-      rw [__str_re_consume_rec.eq_5 fuel s1 s2 s3 r2 hS3Ne hFuel]
+      rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
         at hSide
       have hSideNe : side ≠ Term.Stuck := by
         intro hBad
@@ -5128,7 +5128,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
           simp
         exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
           (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-      rw [__str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r2 hFuel] at hSide
+      rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
       have hIteFalse := hSide.symm.trans hFalse
       rcases eo_ite_cases_of_ne_stuck _ _ _
           (by
@@ -5266,7 +5266,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
           simp
         exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
           (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-      rw [__str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r2 hFuel] at hSide
+      rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
       have hSideNe : side ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hMemEps
@@ -5386,7 +5386,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
       have hR2Ty :=
         (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
           (Term.UOp UserOp.re_allchar) r2 hRTy).2
-      rw [__str_re_consume_rec.eq_7 fuel s1 s2 r2 hFuel] at hSide
+      rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
       have hIteFalse := hSide.symm.trans hFalse
       rcases eo_ite_cases_of_ne_stuck _ _ _
           (by
@@ -5506,7 +5506,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
       have hR2Ty :=
         (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
           (Term.UOp UserOp.re_allchar) r2 hRTy).2
-      rw [__str_re_consume_rec.eq_7 fuel s1 s2 r2 hFuel] at hSide
+      rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
       have hSideNe : side ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hMemEps
@@ -5668,7 +5668,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
       have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
         StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
       have hWfR2 := hWfParts.2
-      rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr] at hSide
+      rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
       have hIteFalse := hSide.symm.trans hFalse
       refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
       intro rvU hRvU
@@ -5859,7 +5859,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
       have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
         StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
       have hWfR2 := hWfParts.2
-      rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr] at hSide
+      rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
       have hSideNe : side ≠ Term.Stuck := by
         intro hBad
         rw [hBad] at hMemEps
@@ -6965,7 +6965,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
     have hR2Ty :=
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
         (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
-    rw [__str_re_consume_rec.eq_5 fuel s1 s2 s3 r2 hS3Ne hFuel]
+    rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
       at hSide
     rcases eo_ite_cases_of_ne_stuck _ _ _
         (by
@@ -7095,7 +7095,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
         simp
       exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
         (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-    rw [__str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r2 hFuel] at hSide
+    rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
     rcases eo_ite_cases_of_ne_stuck _ _ _
         (by
           rw [← hSide]
@@ -7222,7 +7222,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
     have hR2Ty :=
       (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
         (Term.UOp UserOp.re_allchar) r2 hRTy).2
-    rw [__str_re_consume_rec.eq_7 fuel s1 s2 r2 hFuel] at hSide
+    rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
     rcases eo_ite_cases_of_ne_stuck _ _ _
         (by
           rw [← hSide]
@@ -7338,7 +7338,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
         hUnrevNe with ⟨ssU, hSsU, hSsUTy⟩
     have hL := StrInReConsumeInternal.consume_unrev_pair_eval_local M _ _ ssU rvU hSsU hRvU
       hSsUTy
-    rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr] at hSide
+    rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
     rcases eo_ite_cases_of_ne_stuck _ _ _
         (by
           rw [← hSide]
@@ -7567,7 +7567,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
         hUnrevNe with ⟨ssU, hSsU, hSsUTy⟩
     have hL := StrInReConsumeInternal.consume_unrev_pair_eval_local M _ _ ssU rvU hSsU hRvU
       hSsUTy
-    rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+    rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
       hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult]
       at hSide
     rcases eo_ite_cases_of_ne_stuck _ _ _

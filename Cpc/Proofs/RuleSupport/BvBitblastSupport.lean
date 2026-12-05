@@ -1796,9 +1796,7 @@ private theorem shift_add_rec_eval {M : SmtModel}
   induction ha1 generalizing k res rs with
   | nil =>
       rw [shiftAddRecBits]
-      rw [__bv_shift_add_multiplier_rec.eq_4 a2
-        (Term.Numeral (k : Int)) res ha2.ne_stuck
-        (by intro h; cases h) hres.ne_stuck]
+      simp [__bv_shift_add_multiplier_rec, ha2.ne_stuck, hres.ne_stuck]
       exact hres
   | cons bit tail b bs hb htail ih =>
       have hk : k ≤ rs.length := by
@@ -1831,9 +1829,7 @@ private theorem shift_add_rec_eval {M : SmtModel}
             simp only [List.length_cons] at hbound
             omega)
       rw [shiftAddRecBits]
-      rw [__bv_shift_add_multiplier_rec.eq_5 a2
-        (Term.Numeral (k : Int)) res bit tail
-        ha2.ne_stuck (by intro h; cases h) hres.ne_stuck]
+      simp [__bv_shift_add_multiplier_rec, ha2.ne_stuck, hres.ne_stuck]
       simp only [__eo_add, native_zplus]
       have hkInt : (↑k : Int) + 1 = ↑(k + 1) := by omega
       rw [hkInt]

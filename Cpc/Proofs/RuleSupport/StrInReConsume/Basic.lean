@@ -9582,6 +9582,213 @@ theorem str_re_consume_model_rel_of_re_concat_empty_right
     exact RuleProofs.smt_value_rel_refl _
   exact RuleProofs.smt_value_rel_trans _ _ _ hOrigReduced hReducedRel
 
+/-! The arms of `__str_re_consume_rec`, `__str_re_consume_union` and
+`__str_re_consume_inter` that the consume proofs rewrite with.
+
+These functions come from `Cpc/Logos.lean`, so their equation lemmas are private:
+each module that rewrites with them makes its own copy, about 13 s for
+`__str_re_consume_rec`. This module makes them anyway. The theorems below state
+the arms once, so that the modules that import this one rewrite with them
+instead. Each states its arm as Lean does, with the `let`s of the definition
+unfolded. -/
+
+/-- `__str_re_consume_rec` is stuck on a stuck string. -/
+theorem str_re_consume_rec_stuck_left_eq (r fuel : Term) :
+    __str_re_consume_rec Term.Stuck r fuel = Term.Stuck := by
+  simp [__str_re_consume_rec]
+
+/-- `__str_re_consume_rec` on a concatenation against a non-empty `str_to_re`
+head. -/
+theorem str_re_consume_rec_str_concat_str_to_re_eq
+    (s1 s2 s3 r2 fuel : Term) (hS3Ne : s3 ≠ Term.String [])
+    (hFuel : fuel ≠ Term.Stuck) :
+    __str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.str_to_re) s3)) r2) fuel =
+      __eo_ite (__eo_eq s1 s3) (__str_re_consume_rec s2 r2 fuel)
+        (__eo_ite (__eo_and (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
+            (__eo_is_eq (__eo_len s3) (Term.Numeral 1)))
+          (Term.Boolean false)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.str_in_re)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+            (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+              (Term.Apply (Term.UOp UserOp.str_to_re) s3)) r2))) := by
+  simp [__str_re_consume_rec]
+
+/-- `__str_re_consume_rec` on a concatenation against a `re_range` head. -/
+theorem str_re_consume_rec_str_concat_re_range_eq
+    (s1 s2 s3 s5 r2 fuel : Term) (hFuel : fuel ≠ Term.Stuck) :
+    __str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) r2) fuel =
+      __eo_ite
+        (__eo_and (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
+          (__eo_and (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
+            (__eo_is_eq (__eo_len s5) (Term.Numeral 1))))
+        (__eo_ite
+          (__eo_requires (__eo_is_str s1) (Term.Boolean true)
+            (__str_eval_str_in_re_rec
+              (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s1))
+              (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)))
+          (__str_re_consume_rec s2 r2 fuel) (Term.Boolean false))
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.str_in_re)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) r2)) := by
+  simp [__str_re_consume_rec]
+
+/-- `__str_re_consume_rec` on a concatenation against a `re_allchar` head. -/
+theorem str_re_consume_rec_str_concat_re_allchar_eq
+    (s1 s2 r2 fuel : Term) (hFuel : fuel ≠ Term.Stuck) :
+    __str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) (Term.UOp UserOp.re_allchar)) r2)
+        fuel =
+      __eo_ite (__eo_is_eq (__eo_len s1) (Term.Numeral 1)) (__str_re_consume_rec s2 r2 fuel)
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.str_in_re)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) (Term.UOp UserOp.re_allchar))
+            r2)) := by
+  simp [__str_re_consume_rec]
+
+/-- `__str_re_consume_rec` on a concatenation against a `re_mult` head, with a
+concatenation as fuel. -/
+theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_eq
+    (s1 s2 r3 r2 fc fr : Term) :
+    __str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) =
+      __eo_ite
+        (__eo_eq
+          (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r3
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))
+          (Term.Boolean false))
+        (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r2
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))
+        (__eo_ite
+          (__eo_eq
+            (__str_membership_re
+              (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                r3 (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr)))
+            (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])))
+          (__eo_ite
+            (__eo_is_eq
+              (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                r2 (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))
+              (Term.Boolean false))
+            (__eo_ite
+              (__eo_eq (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                (__str_membership_str
+                  (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                    r3 (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))))
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.str_in_re)
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+                (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+                  (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2))
+              (__str_re_consume_rec
+                (__str_membership_str
+                  (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                    r3 (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr)))
+                (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+                  (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2) fr))
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.str_in_re)
+                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+              (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+                (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)))
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.str_in_re)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+            (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+              (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2))) := by
+  -- All three arguments are constructor applications, so the match reduces.
+  conv_lhs => unfold __str_re_consume_rec
+
+/-- `__str_re_consume_rec` on a concatenation against any other `re_concat`
+head. -/
+theorem str_re_consume_rec_str_concat_re_concat_eq
+    (s1 s2 r1 r2 fuel : Term)
+    (hR1Empty : r1 ≠ Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
+    (hR1StrToRe : ∀ s3, r1 ≠ Term.Apply (Term.UOp UserOp.str_to_re) s3)
+    (hR1Range : ∀ s3 s5, r1 ≠ Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
+    (hR1Allchar : r1 ≠ Term.UOp UserOp.re_allchar)
+    (hR1Mult : ∀ r3, r1 ≠ Term.Apply (Term.UOp UserOp.re_mult) r3)
+    (hFuel : fuel ≠ Term.Stuck)
+    (hFuelMult : ∀ r3 fc fr,
+      fuel = Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr ->
+        r1 = Term.Apply (Term.UOp UserOp.re_mult) r3 -> False) :
+    __str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2) fuel =
+      __eo_ite
+        (__eo_is_eq
+          (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+            r1 fuel)
+          (Term.Boolean false))
+        (Term.Boolean false)
+        (__eo_ite
+          (__eo_is_eq
+            (__str_membership_re
+              (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                r1 fuel))
+            (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])))
+          (__str_re_consume_rec
+            (__str_membership_str
+              (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+                r1 fuel))
+            r2 fuel)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.str_in_re)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+            (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2))) := by
+  simp [__str_re_consume_rec]
+
+/-- `__str_re_consume_union` on a union whose right side is not `re_none`. -/
+theorem str_re_consume_union_re_union_eq
+    (s c1 c2 fuel : Term) (hC2Ne : c2 ≠ Term.UOp UserOp.re_none)
+    (hS : s ≠ Term.Stuck) (hFuel : fuel ≠ Term.Stuck) :
+    __str_re_consume_union s (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2) fuel =
+      __eo_ite (__eo_is_eq (__str_re_consume_rec s c1 fuel) (Term.Boolean false))
+        (__str_re_consume_union s c2 fuel)
+        (__eo_ite
+          (__eo_eq (__str_membership_re (__str_re_consume_rec s c1 fuel))
+            (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])))
+          (__eo_ite (__eo_is_eq (__str_re_consume_union s c2 fuel) (Term.Boolean false))
+            (__str_re_consume_rec s c1 fuel)
+            (__eo_ite (__eo_eq (__str_re_consume_rec s c1 fuel) (__str_re_consume_union s c2 fuel))
+              (__str_re_consume_rec s c1 fuel)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
+                (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2))))
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2))) := by
+  simp [__str_re_consume_union]
+
+/-- `__str_re_consume_inter` on an intersection whose right side is not
+`re_all`. -/
+theorem str_re_consume_inter_re_inter_eq
+    (s c1 c2 fuel : Term) (hC2Ne : c2 ≠ Term.UOp UserOp.re_all)
+    (hS : s ≠ Term.Stuck) (hFuel : fuel ≠ Term.Stuck) :
+    __str_re_consume_inter s (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2) fuel =
+      __eo_ite (__eo_is_eq (__str_re_consume_rec s c1 fuel) (Term.Boolean false))
+        (Term.Boolean false)
+        (__eo_ite
+          (__eo_eq (__str_membership_re (__str_re_consume_rec s c1 fuel))
+            (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])))
+          (__eo_ite (__eo_is_eq (__str_re_consume_inter s c2 fuel) (Term.Boolean false))
+            (Term.Boolean false)
+            (__eo_ite (__eo_eq (__str_re_consume_rec s c1 fuel) (__str_re_consume_inter s c2 fuel))
+              (__str_re_consume_rec s c1 fuel)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
+                (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2))))
+          (__eo_ite (__eo_is_eq (__str_re_consume_inter s c2 fuel) (Term.Boolean false))
+            (Term.Boolean false)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2)))) := by
+  simp [__str_re_consume_inter]
+
 theorem str_re_consume_rec_str_concat_re_concat_empty_left_eq
     (s1 s2 r fuel : Term)
     (hFuel : fuel ≠ Term.Stuck) :
@@ -9901,7 +10108,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_mem_not_epsilon_eq
           (Term.Apply (Term.UOp UserOp.re_concat)
             (Term.Apply (Term.UOp UserOp.re_mult) r3))
           r2) := by
-  rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+  rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
   simp [hLeftNotFalse, hMemNotEps, eo_ite_false]
 
 theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_right_not_false_eq
@@ -9946,7 +10153,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_right_not_false_eq
           (Term.Apply (Term.UOp UserOp.re_concat)
             (Term.Apply (Term.UOp UserOp.re_mult) r3))
           r2) := by
-  rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+  rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
   simp [hLeftNotFalse, hMemEps, hRightNotFalse, eo_ite_false,
     eo_ite_true]
 
@@ -10002,7 +10209,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_same_residual_eq
           (Term.Apply (Term.UOp UserOp.re_concat)
             (Term.Apply (Term.UOp UserOp.re_mult) r3))
           r2) := by
-  rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+  rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
   simp [hLeftNotFalse, hMemEps, hRightFalse, hSame, eo_ite_false,
     eo_ite_true]
 
@@ -10062,7 +10269,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_residual_eq
             (Term.Apply (Term.UOp UserOp.re_mult) r3))
           r2)
         fr := by
-  rw [__str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+  rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
   simp [hLeftNotFalse, hMemEps, hRightFalse, hDifferent, eo_ite_false,
     eo_ite_true]
 
@@ -10119,7 +10326,7 @@ theorem str_re_consume_rec_str_concat_re_concat_left_false_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2)
         fuel =
       Term.Boolean false := by
-  rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+  rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
     hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult]
   simp [hLeftFalse, eo_ite_true]
 
@@ -10166,7 +10373,7 @@ theorem str_re_consume_rec_str_concat_re_concat_mem_epsilon_eq
             (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
             r1 fuel))
         r2 fuel := by
-  rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+  rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
     hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult]
   simp [hLeftNotFalse, hMemEps, eo_ite_false, eo_ite_true]
 
@@ -10211,7 +10418,7 @@ theorem str_re_consume_rec_str_concat_re_concat_fallback_eq
         (Term.Apply (Term.UOp UserOp.str_in_re)
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2) := by
-  rw [__str_re_consume_rec.eq_10 fuel s1 s2 r1 r2 hR1Empty
+  rw [str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel hR1Empty
     hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel hFuelMult]
   simp [hLeftNotFalse, hMemNotEps, eo_ite_false]
 
@@ -11946,7 +12153,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_left_false_model_rel_o
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
           r2
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) := by
-    rw [hSide, __str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+    rw [hSide, str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
     simp [hLeftFalse, eo_ite_true]
   simpa [hSideRight] using hRightRel
 
@@ -14014,7 +14221,7 @@ theorem str_re_consume_inter_left_false_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2)
         fuel =
       Term.Boolean false := by
-  rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftFalse, eo_ite_true]
 
 theorem str_re_consume_inter_no_epsilon_eq
@@ -14041,7 +14248,7 @@ theorem str_re_consume_inter_no_epsilon_eq
       Term.Apply
         (Term.Apply (Term.UOp UserOp.str_in_re) s)
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2) := by
-  rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemNotEps, hRightNotFalse, eo_ite_false]
 
 theorem str_re_consume_inter_right_false_eq
@@ -14066,7 +14273,7 @@ theorem str_re_consume_inter_right_false_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2)
         fuel =
       Term.Boolean false := by
-  rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightFalse, eo_ite_true, eo_ite_false]
 
 theorem str_re_consume_inter_same_eq
@@ -14095,7 +14302,7 @@ theorem str_re_consume_inter_same_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2)
         fuel =
       __str_re_consume_rec s c1 fuel := by
-  rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightNotFalse, hSame, eo_ite_true,
     eo_ite_false]
 
@@ -14127,7 +14334,7 @@ theorem str_re_consume_inter_fallback_eq
       Term.Apply
         (Term.Apply (Term.UOp UserOp.str_in_re) s)
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2) := by
-  rw [__str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightNotFalse, hNotSame, eo_ite_true,
     eo_ite_false]
 
@@ -14157,7 +14364,7 @@ theorem str_re_consume_union_left_false_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2)
         fuel =
       __str_re_consume_union s c2 fuel := by
-  rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftFalse, eo_ite_true]
 
 theorem str_re_consume_union_no_epsilon_eq
@@ -14180,7 +14387,7 @@ theorem str_re_consume_union_no_epsilon_eq
       Term.Apply
         (Term.Apply (Term.UOp UserOp.str_in_re) s)
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2) := by
-  rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemNotEps, eo_ite_false]
 
 theorem str_re_consume_union_right_false_eq
@@ -14205,7 +14412,7 @@ theorem str_re_consume_union_right_false_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2)
         fuel =
       __str_re_consume_rec s c1 fuel := by
-  rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightFalse, eo_ite_true, eo_ite_false]
 
 theorem str_re_consume_union_same_eq
@@ -14234,7 +14441,7 @@ theorem str_re_consume_union_same_eq
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2)
         fuel =
       __str_re_consume_rec s c1 fuel := by
-  rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightNotFalse, hSame, eo_ite_true,
     eo_ite_false]
 
@@ -14266,7 +14473,7 @@ theorem str_re_consume_union_fallback_eq
       Term.Apply
         (Term.Apply (Term.UOp UserOp.str_in_re) s)
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2) := by
-  rw [__str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS hFuel]
+  rw [str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS hFuel]
   simp [hLeftNotFalse, hMemEps, hRightNotFalse, hNotSame, eo_ite_true,
     eo_ite_false]
 
@@ -14457,7 +14664,7 @@ theorem str_re_consume_rec_re_inter_eq
       __str_re_consume_inter s
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) r1) r2)
         fuel := by
-  exact __str_re_consume_rec.eq_12 s fuel r1 r2 hS hFuel
+  simp [__str_re_consume_rec]
 
 theorem str_re_consume_rec_re_union_none_eq
     (s r fuel : Term)
@@ -14482,7 +14689,7 @@ theorem str_re_consume_rec_re_union_eq
       __str_re_consume_union s
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) r1) r2)
         fuel := by
-  exact __str_re_consume_rec.eq_13 s fuel r1 r2 hS hFuel
+  simp [__str_re_consume_rec]
 
 theorem str_re_consume_rec_re_inter_all_model_rel
     (M : SmtModel) (hM : model_wf M)
@@ -14649,10 +14856,7 @@ theorem str_re_consume_rec_default_eq
         False) :
     __str_re_consume_rec s r fuel =
       Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s) r := by
-  exact __str_re_consume_rec.eq_14 s r fuel hS hR hNotRConcatEmpty
-    hNotRInter hNotRUnion hNotStrConcatEmpty hNotStrConcatStrToRe
-    hNotStrConcatRange hNotStrConcatAllchar hNotStrConcatMult
-    hNotStrConcatConcat hFuel hNotStrConcatMultFuel
+  simp [__str_re_consume_rec]
 
 theorem str_re_consume_rec_default_model_rel
     (M : SmtModel)
@@ -14835,8 +15039,7 @@ theorem str_re_consume_union_default_eq
         r = Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2 ->
         False) :
     __str_re_consume_union s r fuel = Term.Stuck := by
-  exact __str_re_consume_union.eq_5 s r fuel hS hNotUnionNone
-    hNotUnion hFuel
+  simp [__str_re_consume_union]
 
 theorem str_re_consume_inter_default_eq
     (s r fuel : Term)
@@ -14854,8 +15057,7 @@ theorem str_re_consume_inter_default_eq
         r = Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2 ->
         False) :
     __str_re_consume_inter s r fuel = Term.Stuck := by
-  exact __str_re_consume_inter.eq_5 s r fuel hS hNotInterAll
-    hNotInter hFuel
+  simp [__str_re_consume_inter]
 
 theorem str_re_consume_union_default_absurd
     (s r fuel side : Term)

@@ -1795,38 +1795,6 @@ theorem bvExtractConcat1ProgramBody_eq_term_of_type_bool
           simp [bvExtractConcat1Term, bvExtractConcat1Lhs,
             bvExtractConcat1Rhs, bvExtractTerm, whole, ext]
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck_local
-    {A B : Term}
-    (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ n m,
-      A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
-        B = Term.Apply (Term.UOp UserOp.BitVec) m := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          exact ⟨n, m, rfl, rfl⟩
-                      | _ =>
-                          simp [__eo_typeof_concat] at h
-                  | _ =>
-                      simp [__eo_typeof_concat] at h
-              | _ =>
-                  simp [__eo_typeof_concat] at h
-          | _ =>
-              simp [__eo_typeof_concat] at h
-      | _ =>
-          simp [__eo_typeof_concat] at h
-  | _ =>
-      simp [__eo_typeof_concat] at h
-
 private theorem eo_typeof_list_concat_rec_right_bitvec_of_result
     (a z : Term) :
     __eo_is_list (Term.UOp UserOp.concat) a = Term.Boolean true ->
@@ -1869,7 +1837,7 @@ private theorem eo_typeof_list_concat_rec_right_bitvec_of_result
         rw [hTy]
         intro h
         cases h
-      rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local
+      rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
           hConcatNe with
         ⟨_wh, wt, _hHeadTy, hTailTy⟩
       exact ih hTailList wt hTailTy
@@ -1939,7 +1907,7 @@ private theorem bvExtractConcat1_body_smt_context
     rw [hSeedEoTy]
     intro h
     cases h
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       (by
         change __eo_typeof_concat (__eo_typeof y)
             (__eo_typeof (bvConcatTerm x (Term.Binary 0 0))) ≠
@@ -3129,7 +3097,7 @@ private theorem bvExtractConcat2_body_smt_context
     rw [hSeedEoTy]
     intro h
     cases h
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local (by
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ (by
       change __eo_typeof_concat (__eo_typeof y)
           (__eo_typeof (bvConcatTerm x (Term.Binary 0 0))) ≠ Term.Stuck
       exact hSeedNe) with
@@ -3215,7 +3183,7 @@ theorem typed_bv_extract_concat2_program_body
       __eo_typeof_concat (__eo_typeof high) (__eo_typeof inner) ≠
         Term.Stuck := by
     exact hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hRhsConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsConcatNe with
     ⟨wHighEo, wInnerEo, hHighEoTy, hInnerEoTy⟩
   have hHighNe : __eo_typeof high ≠ Term.Stuck := by
     rw [hHighEoTy]
@@ -3237,7 +3205,7 @@ theorem typed_bv_extract_concat2_program_body
       __eo_typeof_concat (__eo_typeof low)
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hInnerNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hInnerConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerConcatNe with
     ⟨wLowEo, wEmptyEo, hLowEoTy, _hEmptyEoTy⟩
   have hLowNe : __eo_typeof low ≠ Term.Stuck := by
     rw [hLowEoTy]
@@ -3472,7 +3440,7 @@ private theorem bvExtractConcat3_body_smt_context
     rw [hSeedEoTy]
     intro h
     cases h
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local (by
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ (by
       change __eo_typeof_concat (__eo_typeof y)
           (__eo_typeof (bvConcatTerm x (Term.Binary 0 0))) ≠ Term.Stuck
       exact hSeedNe) with
@@ -3968,14 +3936,6 @@ theorem bvConcat_list_concat_lists_of_ne_stuck
       __eo_is_list (Term.UOp UserOp.concat) b = Term.Boolean true :=
   bv_list_concat_lists_of_ne_stuck (Term.UOp UserOp.concat) a b
 
-theorem bvConcat_eo_typeof_concat_args_bitvec
-    {A B : Term}
-    (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ n m,
-      A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
-        B = Term.Apply (Term.UOp UserOp.BitVec) m :=
-  eo_typeof_concat_args_bitvec_of_ne_stuck_local h
-
 theorem bvConcat_eo_typeof_list_concat_right_bitvec
     (a z w : Term) :
     __eo_is_list (Term.UOp UserOp.concat) a = Term.Boolean true ->
@@ -4349,7 +4309,7 @@ theorem facts_bv_extract_concat2_program_body
       __eo_typeof_concat (__eo_typeof high) (__eo_typeof inner) ≠
         Term.Stuck := by
     exact hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hRhsConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsConcatNe with
     ⟨wHighEo, wInnerEo, hHighEoTy, hInnerEoTy⟩
   have hHighNe : __eo_typeof high ≠ Term.Stuck := by
     rw [hHighEoTy]
@@ -4371,7 +4331,7 @@ theorem facts_bv_extract_concat2_program_body
       __eo_typeof_concat (__eo_typeof low)
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hInnerNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hInnerConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerConcatNe with
     ⟨wLowEo, wEmptyEo, hLowEoTy, _hEmptyEoTy⟩
   have hLowNe : __eo_typeof low ≠ Term.Stuck := by
     rw [hLowEoTy]

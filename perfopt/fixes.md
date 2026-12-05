@@ -44,6 +44,15 @@ already said it.
   - Example: `simp [__str_re_consume_rec]` takes 13 s, because it makes all of the function's
     arm equations. `unfold __str_re_consume_rec; split <;> simp_all` takes 3 s, which is the
     splitter, made once per module.
+  - When several modules need the same arms, state them once as theorems in the first module
+    that makes the lemmas, and let its importers rewrite with those. `StrInReConsume/Basic` does
+    this for `__str_re_consume_rec`: Semantics, Reverse and Normalization no longer make the
+    lemmas. State each arm as Lean does (`let`s unfolded), so that it can replace an `eq_N`
+    rewrite as is.
+- **Replacing an `f.eq_N` rewrite:** use `simp only [f]`, not `rw [f]`. `rw [f]` tries `f`'s
+  equations one by one until one applies, which is slow for a large generated match:
+  `Cong/TrueSpine` took 14 s with `rw [__smtx_model_eval]`, and 6 s with `eq_N` or
+  `simp only`.
 - **Match splitters of generated programs.** A program that matches many discriminants at once
   has a large splitter: 16 in `Rules/Bv_extract_mult_leading_bit`, at 43 s. The fix is in the
   generator: split the `Stuck` checks out of the large match.

@@ -38,30 +38,6 @@ def bvUdivPow2Term (x v n power nm : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq)
     (bvUdivPow2Lhs x v n)) (bvUdivPow2Rhs x power nm)
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ n m,
-      A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) m := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec => exact ⟨n, m, rfl, rfl⟩
-                      | _ => simp [__eo_typeof_concat] at h
-                  | _ => simp [__eo_typeof_concat] at h
-              | _ => simp [__eo_typeof_concat] at h
-          | _ => simp [__eo_typeof_concat] at h
-      | _ => simp [__eo_typeof_concat] at h
-  | _ => simp [__eo_typeof_concat] at h
-
 private theorem bv_udiv_pow2_context
     (x v n power nm : Term) :
     RuleProofs.eo_has_smt_translation x ->
@@ -121,7 +97,7 @@ private theorem bv_udiv_pow2_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x nm power)) (Term.Binary 0 0))) ≠
     Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨pWidth, tailWidth, hZeroTy, hTailTy⟩
   have hPowerNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation power hPowerTrans
@@ -140,7 +116,7 @@ private theorem bv_udiv_pow2_context
     cases h
   change __eo_typeof_concat (__eo_typeof (bvExtractTerm x nm power))
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck at hTailNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hTailNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTailNe with
     ⟨extractWidth, emptyWidth, hExtractTy, _hEmptyTy⟩
   have hExtractNe : __eo_typeof (bvExtractTerm x nm power) ≠ Term.Stuck := by
     rw [hExtractTy]
@@ -535,7 +511,7 @@ private theorem bv_urem_pow2_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x pm (Term.Numeral 0))) (Term.Binary 0 0))) ≠
     Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨aWidth, tailWidth, hZeroTy, hTailTy⟩
   have hNmpNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation nmp hNmpTrans
@@ -555,7 +531,7 @@ private theorem bv_urem_pow2_context
   change __eo_typeof_concat
       (__eo_typeof (bvExtractTerm x pm (Term.Numeral 0)))
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck at hTailNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hTailNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTailNe with
     ⟨extractWidth, emptyWidth, hExtractTy, _hEmptyTy⟩
   have hExtractNe :
       __eo_typeof (bvExtractTerm x pm (Term.Numeral 0)) ≠ Term.Stuck := by

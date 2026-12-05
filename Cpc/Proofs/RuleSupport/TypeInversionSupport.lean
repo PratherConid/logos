@@ -372,4 +372,25 @@ theorem eo_typeof_bvand_args_of_ne_stuck (A B : Term)
                 simp [__eo_requires, __eo_eq, native_ite, native_teq] at h
               exact ⟨n, rfl, rfl, hn⟩
 
+/-- Invert a non-stuck bit-vector concatenation type check: only the
+`BitVec, BitVec` arm of `__eo_typeof_concat` is not `Stuck`. -/
+theorem eo_typeof_concat_args_bitvec_of_ne_stuck (A B : Term)
+    (h : __eo_typeof_concat A B ≠ Term.Stuck) :
+    ∃ n m, A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
+      B = Term.Apply (Term.UOp UserOp.BitVec) m := by
+  unfold __eo_typeof_concat at h
+  split at h
+  · exact ⟨_, _, rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck regular-expression concatenation type check: only the
+`RegLan, RegLan` arm of `__eo_typeof_re_concat` is not `Stuck`. -/
+theorem eo_typeof_re_concat_args_reglan_of_ne_stuck (A B : Term)
+    (h : __eo_typeof_re_concat A B ≠ Term.Stuck) :
+    A = Term.UOp UserOp.RegLan ∧ B = Term.UOp UserOp.RegLan := by
+  unfold __eo_typeof_re_concat at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
+
 end RuleProofs

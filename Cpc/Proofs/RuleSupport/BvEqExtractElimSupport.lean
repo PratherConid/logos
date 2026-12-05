@@ -68,17 +68,6 @@ private theorem eo_typeof_eq_bool_of_ne_stuck_bv_extract
       native_not] at h ⊢
   all_goals assumption
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ wa wb,
-      A = Term.Apply (Term.UOp UserOp.BitVec) wa ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) wb := by
-  -- Only the `BitVec, BitVec` arm avoids the catch-all `Stuck` arm.
-  unfold __eo_typeof_concat at h
-  split at h
-  · exact ⟨_, _, rfl, rfl⟩
-  · contradiction
-
 private theorem smt_typeof_concat_bitvec_extract
     (a b : Term) (wa wb : native_Nat) :
     __smtx_typeof (__eo_to_smt a) = SmtType.BitVec wa ->
@@ -197,7 +186,7 @@ private theorem bv_eq_extract_elim2_smt_context
             (Term.Apply (Term.Apply (Term.UOp UserOp.concat) y)
               (Term.Binary 0 0))) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract hOuterConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuterConcatNe with
     ⟨highWidthTerm, innerWidthTerm, hHighEo, _hInnerEo⟩
   have hHighNe :
       __eo_typeof (bvEqExtractElim2High x wm jp) ≠ Term.Stuck := by
@@ -1091,7 +1080,7 @@ private theorem bv_eq_extract_elim3_smt_context
                 (bvEqExtractElim3Low x im))
               (Term.Binary 0 0))) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hOuterConcatNe with
     ⟨_yWidthTerm, innerWidthTerm, _hYEo, hInnerEo⟩
   have hInnerNe :
@@ -1107,7 +1096,7 @@ private theorem bv_eq_extract_elim3_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim3Low x im))
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hInnerNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hInnerConcatNe with
     ⟨lowWidthTerm, _emptyWidthTerm, hLowEo, _hEmptyEo⟩
   have hLowNe : __eo_typeof (bvEqExtractElim3Low x im) ≠ Term.Stuck := by
@@ -2044,7 +2033,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim1High x wm jp))
           (__eo_typeof middleWithLow) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hOuterConcatNe with
     ⟨_highWidthTerm, _middleWidthTerm, hHighEo, hMiddleEo⟩
   have hHighNe :
@@ -2060,7 +2049,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof y) (__eo_typeof lowWithEmpty) ≠
         Term.Stuck := by
     exact hMiddleNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hMiddleConcatNe with
     ⟨_yWidthTerm, _lowWithEmptyWidthTerm, _hYEo, hLowWithEmptyEo⟩
   have hLowWithEmptyNe :
@@ -2072,7 +2061,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim1Low x im))
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hLowWithEmptyNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hLowConcatNe with
     ⟨_lowWidthTerm, _emptyWidthTerm, hLowEo, _hEmptyEo⟩
   have hLowNe :

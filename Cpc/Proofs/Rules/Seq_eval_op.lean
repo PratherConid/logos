@@ -782,37 +782,33 @@ private theorem eo_add_int_args_numerals_of_ne_stuck
 private theorem seq_find_left_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     a ≠ Term.Stuck := by
-  intro ha
-  subst a
-  cases b <;> cases n <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  simp [__seq_find] at h
 
 private theorem seq_find_right_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     b ≠ Term.Stuck := by
-  intro hb
-  subst b
-  cases a <;> cases n <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases ha : a = Term.Stuck <;> simp [__seq_find, ha] at h
 
 private theorem seq_find_index_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     n ≠ Term.Stuck := by
-  intro hn
-  subst n
-  cases a <;> cases b <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases ha : a = Term.Stuck <;> by_cases hb : b = Term.Stuck <;>
+    simp [__seq_find, ha, hb] at h
 
 private theorem l1_seq_find_right_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __eo_l_1___seq_find a b n ≠ Term.Stuck) :
     b ≠ Term.Stuck := by
-  intro hb
-  subst b
-  cases a <;> cases n <;> rw [__eo_l_1___seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  simp [__eo_l_1___seq_find] at h
 
 private theorem l1_seq_find_index_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __eo_l_1___seq_find a b n ≠ Term.Stuck) :
     n ≠ Term.Stuck := by
-  intro hn
-  subst n
-  cases a <;> cases b <;> rw [__eo_l_1___seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases hb : b = Term.Stuck <;> simp [__eo_l_1___seq_find, hb] at h
 
 private theorem l1_seq_find_empty_eq_of_args_ne_stuck (s n U : Term)
     (hs : s ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -820,13 +816,7 @@ private theorem l1_seq_find_empty_eq_of_args_ne_stuck (s n U : Term)
         (Term.UOp1 UserOp1.seq_empty ((Term.UOp UserOp.Seq).Apply U))
         s n =
       Term.Numeral (-1 : native_Int) := by
-  cases s
-  case Stuck => exact False.elim (hs rfl)
-  all_goals
-    cases n
-    case Stuck => exact False.elim (hn rfl)
-    all_goals
-      rw [__eo_l_1___seq_find.eq_def]
+  simp [__eo_l_1___seq_find]
 
 private theorem l1_seq_find_concat_eq_of_args_ne_stuck (t ts s n : Term)
     (hs : s ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -837,13 +827,7 @@ private theorem l1_seq_find_concat_eq_of_args_ne_stuck (t ts s n : Term)
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts))
         n
         (__seq_find ts s (__eo_add n (Term.Numeral 1))) := by
-  cases s
-  case Stuck => exact False.elim (hs rfl)
-  all_goals
-    cases n
-    case Stuck => exact False.elim (hn rfl)
-    all_goals
-      rw [__eo_l_1___seq_find.eq_def]
+  simp [__eo_l_1___seq_find]
 
 private theorem seq_find_eq_of_args_ne_stuck (a b n : Term)
     (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :

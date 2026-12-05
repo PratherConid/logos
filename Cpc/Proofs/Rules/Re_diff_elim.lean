@@ -16,15 +16,6 @@ attribute [-instance] List.instMonad List.instAlternativeMonad_mathlib
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_re_concat_eq_reglan_of_ne_stuck (T U : Term)
-    (h : __eo_typeof_re_concat T U ≠ Term.Stuck) :
-    T = Term.RegLan ∧ U = Term.RegLan := by
-  -- Only the `RegLan, RegLan` arm avoids the catch-all `Stuck` arm.
-  unfold __eo_typeof_re_concat at h
-  split at h
-  · exact ⟨rfl, rfl⟩
-  · contradiction
-
 private theorem smt_value_rel_re_diff_elim (r s : SmtRegLan) :
     RuleProofs.smt_value_rel
       (__smtx_model_eval_re_diff (SmtValue.RegLan r) (SmtValue.RegLan s))
@@ -301,7 +292,7 @@ by
                       __eo_typeof a1 = Term.RegLan ∧ __eo_typeof a2 = Term.RegLan := by
                     change __eo_typeof_re_concat (__eo_typeof a1) (__eo_typeof a2) ≠
                       Term.Stuck at hLhsNotStuck
-                    exact eo_typeof_re_concat_eq_reglan_of_ne_stuck
+                    exact RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck
                       (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
                   have hProps :
                       StepRuleProperties M (premiseTermList s CIndexList.nil)

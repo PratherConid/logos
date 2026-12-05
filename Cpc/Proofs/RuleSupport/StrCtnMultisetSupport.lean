@@ -2775,10 +2775,7 @@ theorem scratch_flatten_concat_nonstr_tail_ne_stuck (a rest : Term)
     __str_flatten rest ≠ Term.Stuck := by
   intro htail
   apply h
-  rw [__str_flatten.eq_3 a rest hNotConcat, htail]
-  simp only [ha]
-  rw [eo_ite_false]
-  rfl
+  simp [__str_flatten, ha, htail, eo_ite_false, __eo_mk_apply]
 
 theorem scratch_str_flatten_eq_default_of_not_str_concat (x : Term)
     (hNotConcat : ¬ ∃ head tail : Term, x = mkConcat head tail) :
@@ -2802,6 +2799,14 @@ theorem scratch_str_flatten_eq_default_of_not_str_concat (x : Term)
           simp [__str_flatten]
   | _ =>
       simp [__str_flatten]
+
+/-- `__str_flatten` of a concatenation whose head is a concatenation joins the
+flattened head and tail. -/
+theorem str_flatten_concat_concat_eq (a a2 b : Term) :
+    __str_flatten (mkConcat (mkConcat a a2) b) =
+      __eo_list_concat (Term.UOp UserOp.str_concat) (__str_flatten (mkConcat a a2))
+        (__str_flatten b) := by
+  rfl
 
 /-- Induction on a term by the arms of `__str_flatten`: a concatenation whose head is
 a concatenation, any other concatenation, and any other term (`Stuck` too). It stands
@@ -2837,7 +2842,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
   induction t using str_flatten_induction with
   | concatConcat a a2 b ih1 ih2 =>
       intro T hTy hFlatNe
-      rw [__str_flatten.eq_2] at hFlatNe ⊢
+      rw [str_flatten_concat_concat_eq] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
         strConcat_args_of_seq_type (mkConcat a a2) b T hTy
       have hLists := scratch_list_concat_lists_of_ne_stuck
@@ -3074,7 +3079,7 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
   induction t using str_flatten_induction with
   | concatConcat a a2 b ih1 ih2 =>
       intro S T hTy hEval hFlatNe
-      rw [__str_flatten.eq_2] at hFlatNe ⊢
+      rw [str_flatten_concat_concat_eq] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
         strConcat_args_of_seq_type (mkConcat a a2) b T hTy
       obtain ⟨⟨Shead, hHeadEval⟩, ⟨Stail, hTailEval⟩⟩ :=

@@ -1937,7 +1937,7 @@ theorem bvConcatPullup1ExtractTypesNonStuck
     have hsimpa := hSides.2
     try simp [bvConcatPullup1Rhs, highExt, lowExt, highTail, lowTail, highPart, lowPart, lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuter with
     ⟨wh, wl, hHighPartTy, hLowConcatTy⟩
   have hLowOuter : __eo_typeof_concat (__eo_typeof lowPart)
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
@@ -1948,7 +1948,7 @@ theorem bvConcatPullup1ExtractTypesNonStuck
     have hsimpa := hNe
     try simp [lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLowOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLowOuter with
     ⟨wlo, we, hLowPartTy, _⟩
   have hHighArgs := pullup_typeof_apply_args_of_result_bitvec op
     highExt highTail wh (by simpa [highPart] using hHighPartTy)
@@ -2017,7 +2017,7 @@ theorem bvConcatPullup1RhsEoContext
     have hsimpa := hSides.2
     try simp [bvConcatPullup1Rhs, highExt, lowExt, highTail, lowTail, highPart, lowPart, lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuter with
     ⟨wh, _wlOuter, hHighPartTy, hLowConcatTy⟩
   have hLowOuter : __eo_typeof_concat (__eo_typeof lowPart)
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
@@ -2028,7 +2028,7 @@ theorem bvConcatPullup1RhsEoContext
     have hsimpa := hNe
     try simp [lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLowOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLowOuter with
     ⟨wl, _we, hLowPartTy, _hEmptyTy⟩
   have hHighArgs := pullup_typeof_apply_args_of_result_bitvec op
     highExt highTail wh (by simpa [highPart] using hHighPartTy)
@@ -3767,7 +3767,7 @@ theorem bvConcatPullupTwoRhsEoContext
     have hsimpa := hSides.2
     try simp [bvConcatPullupTwoRhs, highExt, lowExt, highTail, lowTail, highPart, lowPart, lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuter with
     ⟨wh, _wlOuter, hHighPartTy, hLowConcatTy⟩
   have hLowOuter : __eo_typeof_concat (__eo_typeof lowPart)
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
@@ -3778,7 +3778,7 @@ theorem bvConcatPullupTwoRhsEoContext
     have hsimpa := hNe
     try simp [lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLowOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLowOuter with
     ⟨wl, _we, hLowPartTy, _hEmptyTy⟩
   have hHighArgs := pullup_typeof_apply_args_of_result_bitvec op
     highExt highTail wh (by simpa [highPart] using hHighPartTy)
@@ -5541,7 +5541,7 @@ theorem bvConcatPullup3RhsEoContext
     have hsimpa := hSides.2
     try simp [bvConcatPullup3Rhs, highExt, midExt, lowExt, highTail, midTail, lowTail, highPart, midPart, lowPart, lowConcat, midConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuter with
     ⟨wh, _wrest, hHighPartTy, hMidConcatTy⟩
   have hMidOuter : __eo_typeof_concat (__eo_typeof midPart)
       (__eo_typeof lowConcat) ≠ Term.Stuck := by
@@ -5552,7 +5552,7 @@ theorem bvConcatPullup3RhsEoContext
     have hsimpa := hNe
     try simp [midConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hMidOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hMidOuter with
     ⟨wm, _wlow, hMidPartTy, hLowConcatTy⟩
   have hLowOuter : __eo_typeof_concat (__eo_typeof lowPart)
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
@@ -5563,7 +5563,7 @@ theorem bvConcatPullup3RhsEoContext
     have hsimpa := hNe
     try simp [lowConcat, bvConcatPullupConcat] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLowOuter with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLowOuter with
     ⟨wl, _we, hLowPartTy, _hEmptyTy⟩
   have hHighArgs := pullup_typeof_apply_args_of_result_bitvec op
     highExt highTail wh (by simpa [highPart] using hHighPartTy)

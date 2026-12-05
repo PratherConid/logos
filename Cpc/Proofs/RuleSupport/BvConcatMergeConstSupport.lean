@@ -301,7 +301,7 @@ private theorem bv_concat_merge_const_list_rec_right_type_ne
         (Term.UOp UserOp.concat) x y z hTailRecNe] at hTy
       change __eo_typeof_concat (__eo_typeof x)
           (__eo_typeof (__eo_list_concat_rec y z)) ≠ Term.Stuck at hTy
-      rcases bvConcat_eo_typeof_concat_args_bitvec hTy with
+      rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTy with
         ⟨_wh, wt, _hHeadTy, hTailTy⟩
       apply ih hTailList
       rw [hTailTy]
@@ -620,7 +620,7 @@ private theorem bv_concat_merge_const_lhs_context
   change __eo_typeof_concat (__eo_typeof (bvConcatMergeConstAt w1 n1))
       (__eo_typeof (bvConcatTerm (bvConcatMergeConstAt w2 n2) zs)) ≠
         Term.Stuck at hLeftSeedTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLeftSeedTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLeftSeedTyNe with
     ⟨width1, widthTail, hAt1Ty, hTailTy⟩
   have hTailTyNe :
       __eo_typeof (bvConcatTerm (bvConcatMergeConstAt w2 n2) zs) ≠
@@ -630,7 +630,7 @@ private theorem bv_concat_merge_const_lhs_context
     cases h
   change __eo_typeof_concat (__eo_typeof (bvConcatMergeConstAt w2 n2))
       (__eo_typeof zs) ≠ Term.Stuck at hTailTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hTailTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTailTyNe with
     ⟨width2, widthZs, hAt2Ty, _hZsEoTy⟩
   have hW1Ne := RuleProofs.term_ne_stuck_of_has_smt_translation w1 hW1Trans
   have hN1Ne := RuleProofs.term_ne_stuck_of_has_smt_translation n1 hN1Trans
@@ -842,7 +842,7 @@ private theorem bv_concat_merge_const_body_context
         (bvConcatMergeConstAt ww
           (bvConcatMergeConstMergedValue n1 (Term.Numeral W2) n2)))
       (__eo_typeof zs) ≠ Term.Stuck at hRightSeedTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hRightSeedTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRightSeedTyNe with
     ⟨widthMerged, widthZs, hMergedAtEoTy, _hZsEoTy⟩
   have hWwNe := RuleProofs.term_ne_stuck_of_has_smt_translation ww hWwTrans
   have hMergedNe :

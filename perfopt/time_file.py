@@ -9,7 +9,9 @@ verification workspace.
 1. Its imports are built first, with Lake, so that the time limit below counts only FILE.
 2. FILE is elaborated with `lake lean`, with the profiler on (`Elab.async=false`,
    `trace.profiler`, the given threshold, default 100 ms), `maxHeartbeats` 10,000,000 (as in the
-   proof library) and LEAN_NUM_THREADS=1, under memcap.py (default cap 10 GB).
+   proof library) and LEAN_NUM_THREADS=1, under memcap.py (default cap 10 GB). It also gets the
+   `weakLeanArgs` of verification/lakefile.toml, which turn off linters that don't apply to this
+   project: `lake lean` doesn't pass them itself.
 
 It prints each command's line and time, and every message of FILE (#check, #print axioms,
 errors, warnings). With --tree, it also prints each command's profiler tree.
@@ -43,6 +45,13 @@ IMPORT = re.compile(r'^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.]+)
 HEAD = re.compile(r'^\[Elab\.command\] \[([0-9.]+)\] (?:\S+ )?(.*)', re.S)
 DECL = re.compile(r'\b(?:theorem|lemma|def|abbrev|instance|structure|inductive|class|opaque|axiom|example)'
                   r'(?:\s+(?!:)([^\s:({\[]+))?')
+
+
+def weak_lean_args():
+    """The `weakLeanArgs` array of verification/lakefile.toml (its strings, in order)."""
+    toml = (ROOT / 'verification' / 'lakefile.toml').read_text()
+    m = re.search(r'^weakLeanArgs\s*=\s*\[(.*?)\]', toml, re.S | re.M)
+    return re.findall(r'"([^"]*)"', m.group(1)) if m else []
 
 
 def imports_of(path):
@@ -95,7 +104,8 @@ def main():
             sys.exit(f'building the imports failed (exit {r.returncode}); the log is {log}')
 
     cmd = [sys.executable, str(MEMCAP), str(a.cap), str(TMP / f'{stem}-mem.log'), '--',
-           'lake', 'lean', str(path), '--', '--json', '-DElab.async=false', '-Dtrace.profiler=true',
+           'lake', 'lean', str(path), '--', *weak_lean_args(), '--json', '-DElab.async=false',
+           '-Dtrace.profiler=true',
            f'-Dtrace.profiler.threshold={a.threshold}', '-DmaxHeartbeats=10000000']
     raw = open(TMP / f'{stem}.out', 'w')
     # Lean buffers its output to a pipe until it exits. A terminal gets each message as it is
@@ -140,16 +150,20 @@ def main():
         if line is None:
             break
         raw.write(line)
-        if not line.startswith('{'):
-            continue  # Lake's own output, such as messages it replays from the imports' builds
+        # Lake's own output, such as messages it replays from the imports' builds, has no JSON.
+        # On a terminal Lake also draws a progress line, which can end up in front of Lean's
+        # first message, so the message starts wherever its JSON does.
+        at = line.find('{"')
+        if at < 0:
+            continue
         try:
-            msg = json.loads(line)
+            msg = json.loads(line[at:])
         except ValueError:
             continue
         if Path(msg.get('fileName', '')).resolve() != path:
             continue
         first, last = False, time.time()
-        at, data = msg['pos']['line'], msg['data'].rstrip()
+        at, data = msg["pos"]["line"], msg["data"].rstrip()
         last_line = at
         head = HEAD.match(data) if msg.get('kind') == 'trace' else None
         if head:
