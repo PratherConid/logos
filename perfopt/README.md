@@ -5,6 +5,7 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
 - `README.md`: the rules and the steps of a pass.
 - `fixes.md`: the causes of slow elaboration found so far, with the fix for each.
 - `remaining.md`: what is still slow, and the follow-ups.
+- `first-pass.md`: what the first pass changed, theorem by theorem, and the time each change saved.
 - Tools:
   - `memcap.py` runs a command under a memory cap.
   - `slow_units.py` lists the slow commands and modules in build logs.
