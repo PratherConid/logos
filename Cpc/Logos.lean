@@ -4203,7 +4203,9 @@ def __eo_prog_dt_collapse_selector : Term -> Term
 
 
 def __eo_prog_dt_collapse_tester : Term -> Term
-  | (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.is c) t)) b) => (__eo_requires (__dt_eq_cons c t) b (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.is c) t)) b))
+  | (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.is c) t)) b) =>
+    let _v0 := (__eo_typeof t)
+    (__eo_requires (__dt_eq_cons (__assoc_nil_nth Term.__eo_List_cons (__eo_dt_constructors _v0) (__eo_list_find Term.__eo_List_cons (__dt_get_constructors _v0) c)) t) b (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.is c) t)) b))
   | _ => Term.Stuck
 
 
@@ -8380,7 +8382,11 @@ def __run_evaluate : Term -> Term
     let _v1 := (__run_evaluate sy)
     let _v2 := (__eo_find (__eo_to_str _v0) (__eo_to_str _v1))
     (__eo_ite (__eo_is_neg _v2) _v0 (__eo_concat (__eo_concat (__eo_extract _v0 (Term.Numeral 0) (__eo_add _v2 (Term.Numeral (-1 : native_Int)))) (__run_evaluate sz)) (__eo_extract _v0 (__eo_add _v2 (__eo_len _v1)) (__eo_len _v0))))
-  | (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) ssx) ssy) ssz) => (__eo_ite (__eo_and (__eo_and (__eo_is_str ssx) (__eo_is_str ssy)) (__eo_is_str ssz)) (__eo_ite (__eo_eq ssy (Term.String [])) ssx (__str_eval_replace_all_rec (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) ssx)) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) ssy)) ssz (Term.Numeral 0) (__eo_len ssy))) (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) ssx) ssy) ssz))
+  | (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) ssx) ssy) ssz) =>
+    let _v0 := (__run_evaluate ssz)
+    let _v1 := (__run_evaluate ssy)
+    let _v2 := (__run_evaluate ssx)
+    (__eo_ite (__eo_and (__eo_and (__eo_is_str _v2) (__eo_is_str _v1)) (__eo_is_str _v0)) (__eo_ite (__eo_eq _v1 (Term.String [])) _v2 (__str_eval_replace_all_rec (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) _v2)) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) _v1)) _v0 (Term.Numeral 0) (__eo_len _v1))) (__eo_mk_apply (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) _v2) _v1) _v0))
   | (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) sx) sy) =>
     let _v0 := (__run_evaluate sx)
     (__eo_eq _v0 (__eo_extract (__run_evaluate sy) (Term.Numeral 0) (__eo_add (__eo_len _v0) (Term.Numeral (-1 : native_Int)))))
