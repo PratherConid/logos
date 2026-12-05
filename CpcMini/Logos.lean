@@ -358,40 +358,14 @@ deriving Repr, Inhabited
 
 /-
 -/
-inductive RlSAT : Type where
-  | contra : RlSAT
-deriving Repr, Inhabited
-
-inductive RlEUF : Type where
-  | refl : RlEUF
-  | symm : RlEUF
-  | trans : RlEUF
-deriving Repr, Inhabited
-
-inductive RlOther : Type where
-  | scope : RlOther
-deriving Repr, Inhabited
-
-/-
-The proof rules: one constructor of each group of them above, so that a
-match on a rule splits by its group and then within it, rather than
-once over every rule of the calculus.
--/
 inductive CRule : Type where
-  | RlSAT : RlSAT -> CRule
-  | RlEUF : RlEUF -> CRule
-  | RlOther : RlOther -> CRule
-deriving Repr, Inhabited
+  | scope : CRule
+  | contra : CRule
+  | refl : CRule
+  | symm : CRule
+  | trans : CRule
 
-/-
-Each rule as a rule of CRule. It is matched on as the constructor of
-CRule it stands for, so that a rule is written CRule.r whatever its group.
--/
-@[match_pattern] abbrev CRule.contra : CRule := CRule.RlSAT RlSAT.contra
-@[match_pattern] abbrev CRule.refl : CRule := CRule.RlEUF RlEUF.refl
-@[match_pattern] abbrev CRule.symm : CRule := CRule.RlEUF RlEUF.symm
-@[match_pattern] abbrev CRule.trans : CRule := CRule.RlEUF RlEUF.trans
-@[match_pattern] abbrev CRule.scope : CRule := CRule.RlOther RlOther.scope
+deriving Repr, Inhabited
 
 /-
 -/

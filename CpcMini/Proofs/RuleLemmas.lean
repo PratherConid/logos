@@ -51,30 +51,26 @@ by
   have hPremisesBool : AllHaveBoolType (premiseTermList s premises) :=
     premiseTermList_has_bool_type s premises hsTy hsTrans
   cases r with
-  | RlSAT r =>
-      cases r with
-      | contra =>
-          exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-            intro N hN _hAgree
-            exact cmd_step_contra_properties N hN s args premises
-              (by simpa using hCmdTrans) hPremisesBool hResultTy
-  | RlEUF r =>
-      cases r with
-      | refl =>
-          exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-            intro N hN _hAgree
-            exact cmd_step_refl_properties N hN s args premises
-              (by simpa using hCmdTrans) hPremisesBool hResultTy
-      | symm =>
-          exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-            intro N hN _hAgree
-            exact cmd_step_symm_properties N hN s args premises
-              (by simpa using hCmdTrans) hPremisesBool hResultTy
-      | trans =>
-          exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
-            intro N hN _hAgree
-            exact cmd_step_trans_properties N hN s args premises
-              (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | contra =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_contra_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | refl =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_refl_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | symm =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_symm_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | trans =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_trans_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
 
   -- Every rule unsupported by plain `step` reduces definitionally to `Stuck`.
   | _ =>
@@ -115,12 +111,10 @@ by
   have hPremisesTy : AllTypeofBool (premiseTermList root premises) :=
     premiseTermList_has_typeof_bool root premises hsRootTy
   cases r with
-  | RlOther r =>
-      cases r with
-      | scope =>
-          exact cmd_step_pop_facts_of_rule_properties M hM root tail A premises hsRoot hsRootStable hSuffix <|
-            cmd_step_pop_scope_properties A root args premises
-              hATrans hATy hPremisesTrans hPremisesTy hResultTy
+  | scope =>
+      exact cmd_step_pop_facts_of_rule_properties M hM root tail A premises hsRoot hsRootStable hSuffix <|
+        cmd_step_pop_scope_properties A root args premises
+          hATrans hATy hPremisesTrans hPremisesTy hResultTy
 
   -- Every rule unsupported by `step_pop` reduces definitionally to `Stuck`.
   | _ =>

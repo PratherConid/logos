@@ -9,6 +9,12 @@ on branch `opt-slow-theorems`, from `a41e10aa` to `5ed3c215`.
   removed).
 - **Method:** `README.md` describes how the pass was run. `fixes.md` explains each cause and its fix.
   `remaining.md` lists what is still slow.
+- **The `CRule` split:** `a41e10aa` split the generated `CRule` type into one inductive type per
+  group of rules, which needed a change to ethos. After the pass it was reverted, and the generated
+  files were regenerated with the pinned ethos. Every time in this file was measured with the split,
+  but the split made no difference to the proofs. A plain build gives the same time for the 946 proof
+  modules with and without it: 6,449 s and 6,466 s. Only `Cpc/TranslationChecks` is slower without
+  it, at 246 s instead of 20 s.
 
 ## Result
 

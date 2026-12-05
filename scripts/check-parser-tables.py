@@ -41,16 +41,6 @@ def inductive_constructors(source: str, name: str) -> list[str]:
     return re.findall(r"^\s*\|\s*([A-Za-z_0-9]+)\s*:", body, re.M)
 
 
-def rule_names(source: str) -> list[str]:
-    """The proof rules of the calculus, in declaration order: the constructors
-    of `CRule`, or, when the signature groups its rules (`:group` in
-    install/defs/Cpc.eos), the abbreviation `CRule.r` the compiler writes for
-    each rule r, since `CRule` then has one constructor of each group."""
-    aliases = re.findall(
-        r"^@\[match_pattern\] abbrev CRule\.([A-Za-z_0-9]+) : CRule :=", source, re.M)
-    return aliases or inductive_constructors(source, "CRule")
-
-
 def parser_entries(source: str) -> list[dict]:
     """The operator declarations of a generated parser table."""
     start = source.index("private def parserOps")
@@ -144,7 +134,7 @@ def check(calculus: str) -> list[str]:
             errors.append(f"surface operator {name} declares {op} {count} times")
 
     # 2. Rule coverage.
-    rules = rule_names(logos_src)
+    rules = inductive_constructors(logos_src, "CRule")
     table = parser_src[parser_src.index("private def parserRules") :]
     table = table[: table.index("\n]")]
     named = Counter(c for _, c in re.findall(r'\("([^"]+)",\s*\.([A-Za-z_0-9]+)\)', table))
