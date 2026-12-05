@@ -19,15 +19,11 @@ set_option maxHeartbeats 10000000
 private theorem eo_typeof_re_concat_eq_reglan_of_ne_stuck (T U : Term)
     (h : __eo_typeof_re_concat T U ≠ Term.Stuck) :
     T = Term.RegLan ∧ U = Term.RegLan := by
-  cases T with
-  | UOp opT =>
-      cases opT <;> cases U with
-      | UOp opU =>
-          cases opU <;> simp [__eo_typeof_re_concat] at h ⊢
-      | _ =>
-          simp [__eo_typeof_re_concat] at h
-  | _ =>
-      cases U <;> simp [__eo_typeof_re_concat] at h
+  -- Only the `RegLan, RegLan` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_re_concat at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 private theorem smt_value_rel_re_diff_elim (r s : SmtRegLan) :
     RuleProofs.smt_value_rel
@@ -289,10 +285,11 @@ by
                                 (Term.Apply Term.re_inter
                                   (Term.Apply Term.re_comp a2))
                                 Term.re_all)) := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- Neither argument is stuck (`simp` discharges the main
+                      -- arm's side conditions with `hA1NotStuck` and
+                      -- `hA2NotStuck`), so the program takes its main arm.
+                      change __eo_prog_re_diff_elim a1 a2 = _
+                      simp [__eo_prog_re_diff_elim]
                     simpa [lhs, rhs, inner, comp] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

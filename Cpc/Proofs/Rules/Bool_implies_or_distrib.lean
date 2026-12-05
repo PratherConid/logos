@@ -57,10 +57,16 @@ private theorem typeof_eq_imp_left_bool {A B C : Term} :
   intro hTy
   change __eo_typeof_eq (__eo_typeof_or (__eo_typeof A) (__eo_typeof B))
     (__eo_typeof C) = Term.Bool at hTy
-  cases hA : __eo_typeof A <;> cases hB : __eo_typeof B <;>
-    cases hC : __eo_typeof C <;>
-    simp [__eo_typeof_eq, __eo_typeof_or, __eo_requires, __eo_eq,
-      native_ite, native_teq, native_not, hA, hB, hC] at hTy ⊢
+  -- Non-Boolean operands make the `or` type stuck, which the equality type
+  -- check rejects.
+  have hA : __eo_typeof A = Term.Bool := by
+    by_contra hA
+    simp [__eo_typeof_or, __eo_typeof_eq, hA] at hTy
+  have hB : __eo_typeof B = Term.Bool := by
+    by_contra hB
+    simp [__eo_typeof_or, __eo_typeof_eq, hB] at hTy
+  rw [hA, hB] at hTy
+  exact ⟨hA, hB, (support_eo_typeof_eq_bool_operands_eq _ _ hTy).symm⟩
 
 private theorem typeof_mk_imp_left_bool {A B : Term} :
     __eo_typeof (mkImp A B) = Term.Bool ->

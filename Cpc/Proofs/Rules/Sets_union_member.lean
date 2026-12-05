@@ -35,8 +35,9 @@ private theorem setsUnionMember_eo_arg_types
   let mxzTy := __eo_typeof_set_member (__eo_typeof x) (__eo_typeof z)
   let innerTy := __eo_typeof_or mxzTy Term.Bool
   let rhsTy := __eo_typeof_or mxyTy innerTy
-  have hEqTy : __eo_typeof_eq lhsTy rhsTy = Term.Bool := by
-    simpa [setsUnionMemberFormula, lhsTy, mxyTy, mxzTy, innerTy, rhsTy, __eo_typeof, __eo_typeof_eq, __eo_typeof_or, __eo_typeof_set_member, __eo_typeof_set_union] using hTy
+  -- `__eo_typeof` reduces on the formula's constructors by definition; unfolding
+  -- it with `simp` would make Lean generate its equation lemmas.
+  have hEqTy : __eo_typeof_eq lhsTy rhsTy = Term.Bool := hTy
   rcases eo_typeof_eq_eq_bool_info hEqTy with ⟨hSame, hLhsNS⟩
   have hRhsNS : rhsTy ≠ Term.Stuck := by
     rw [← hSame]

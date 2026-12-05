@@ -2639,8 +2639,9 @@ theorem str_re_consume_rec_re_none_eq
     __str_re_consume_rec s (Term.UOp UserOp.re_none) fuel =
       Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
         (Term.UOp UserOp.re_none) := by
-  cases s <;> cases fuel <;>
-    simp [__str_re_consume_rec] at hS hFuel ⊢
+  -- No case split is needed: `simp` passes the `Stuck` arms with `hS` and
+  -- `hFuel`, and `re_none` matches only the catch-all arm.
+  simp [__str_re_consume_rec]
 
 theorem str_re_consume_rec_re_all_eq
     (s fuel : Term)

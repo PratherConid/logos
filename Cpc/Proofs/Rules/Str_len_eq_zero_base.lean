@@ -65,15 +65,11 @@ private theorem prog_str_len_eq_zero_base_eq_of_ne_stuck
     (hs : s ≠ Term.Stuck) :
     __eo_prog_str_len_eq_zero_base s (Term.Apply Term.Seq T) =
       lenZeroBaseConclusion s (Term.Apply Term.Seq T) := by
-  cases hS : s <;> first
-    | exact False.elim (hs hS)
-    | cases T <;>
-        simp [__eo_prog_str_len_eq_zero_base, lenZeroBaseConclusion,
-          lenZeroBaseLhs, lenZeroBaseRhs, __eo_mk_apply, __seq_empty]
-      case UOp op =>
-        cases op <;>
-          simp [__eo_prog_str_len_eq_zero_base, lenZeroBaseConclusion,
-            lenZeroBaseLhs, lenZeroBaseRhs, __eo_mk_apply, __seq_empty]
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the main arm and of `__eo_mk_apply` from `hs` and `hEmpty`.
+  have hEmpty := seq_empty_ne_stuck_of_ne_stuck (Term.Apply Term.Seq T) (by simp)
+  simp [__eo_prog_str_len_eq_zero_base, lenZeroBaseConclusion,
+    lenZeroBaseLhs, lenZeroBaseRhs, __eo_mk_apply, hs, hEmpty]
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)

@@ -318,12 +318,11 @@ abbrev tReConcat (p q : Term) : Term :=
 theorem typeof_re_concat_args_reglan (T U : Term)
     (h : __eo_typeof_re_concat T U ≠ Term.Stuck) :
     T = Term.UOp UserOp.RegLan ∧ U = Term.UOp UserOp.RegLan := by
-  cases T with
-  | UOp opT =>
-      cases opT <;> cases U with
-      | UOp opU => cases opU <;> simp [__eo_typeof_re_concat] at h ⊢
-      | _ => simp [__eo_typeof_re_concat] at h
-  | _ => cases U <;> simp [__eo_typeof_re_concat] at h
+  -- Only the `RegLan, RegLan` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_re_concat at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 /-- Term-level inversion: a non-stuck `re_concat` application has `RegLan` arguments. -/
 theorem eo_typeof_re_concat_term_args (p q : Term)

@@ -18,91 +18,13 @@ private theorem eo_prog_concat_split_premise_shapes_of_ne_stuck
     ∃ t s tc sc,
       x1 = mkEq t s ∧
         x2 = mkNot (mkEq (mkStrLen tc) (mkStrLen sc)) := by
-  cases x1 with
-  | Apply lhs1 rhs1 =>
-      cases lhs1 with
-      | Apply op1 t =>
-          cases op1 with
-          | UOp u1 =>
-              cases u1 with
-              | eq =>
-                  cases x2 with
-                  | Apply notOp inner =>
-                      cases notOp with
-                      | UOp notU =>
-                          cases notU with
-                          | not =>
-                              cases inner with
-                              | Apply lhs2 rhs2 =>
-                                  cases lhs2 with
-                                  | Apply op2 lhsLen =>
-                                      cases op2 with
-                                      | UOp u2 =>
-                                          cases u2 with
-                                          | eq =>
-                                              cases lhsLen with
-                                              | Apply lenOp tc =>
-                                                  cases lenOp with
-                                                  | UOp lenU1 =>
-                                                      cases lenU1 with
-                                                      | str_len =>
-                                                          cases rhs2 with
-                                                          | Apply lenOp2 sc =>
-                                                              cases lenOp2 with
-                                                              | UOp lenU2 =>
-                                                                  cases lenU2 with
-                                                                  | str_len =>
-                                                                      exact
-                                                                        ⟨t, rhs1, tc, sc,
-                                                                          rfl, rfl⟩
-                                                                  | _ =>
-                                                                      cases rev <;>
-                                                                        simp [__eo_prog_concat_split]
-                                                                          at hProg
-                                                              | _ =>
-                                                                  cases rev <;>
-                                                                    simp [__eo_prog_concat_split]
-                                                                      at hProg
-                                                          | _ =>
-                                                              cases rev <;>
-                                                                simp [__eo_prog_concat_split]
-                                                                  at hProg
-                                                      | _ =>
-                                                          cases rev <;>
-                                                            simp [__eo_prog_concat_split]
-                                                              at hProg
-                                                  | _ =>
-                                                      cases rev <;>
-                                                        simp [__eo_prog_concat_split]
-                                                          at hProg
-                                              | _ =>
-                                                  cases rev <;>
-                                                    simp [__eo_prog_concat_split]
-                                                      at hProg
-                                          | _ =>
-                                              cases rev <;>
-                                                simp [__eo_prog_concat_split] at hProg
-                                      | _ =>
-                                          cases rev <;>
-                                            simp [__eo_prog_concat_split] at hProg
-                                  | _ =>
-                                      cases rev <;> simp [__eo_prog_concat_split] at hProg
-                              | _ =>
-                                  cases rev <;> simp [__eo_prog_concat_split] at hProg
-                          | _ =>
-                              cases rev <;> simp [__eo_prog_concat_split] at hProg
-                      | _ =>
-                          cases rev <;> simp [__eo_prog_concat_split] at hProg
-                  | _ =>
-                      cases rev <;> simp [__eo_prog_concat_split] at hProg
-              | _ =>
-                  cases rev <;> simp [__eo_prog_concat_split] at hProg
-          | _ =>
-              cases rev <;> simp [__eo_prog_concat_split] at hProg
-      | _ =>
-          cases rev <;> simp [__eo_prog_concat_split] at hProg
-  | _ =>
-      cases rev <;> simp [__eo_prog_concat_split] at hProg
+  -- Only the premise shapes of the program's main arm avoid the stuck arms.
+  unfold __eo_prog_concat_split at hProg
+  split at hProg <;> try contradiction
+  next heqEq heqNot =>
+    cases heqEq
+    cases heqNot
+    exact ⟨_, _, _, _, rfl, rfl⟩
 
 private theorem concat_split_lengths_ne_of_not_len_eq_eval
     (M : SmtModel) (x y : Term) (sx sy : SmtSeq)

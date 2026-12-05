@@ -11,6 +11,8 @@ import all Cpc.Proofs.RuleSupport.BvNaryXorSupport
 public import Cpc.Proofs.Rules.Bv_bitwise_slicing
 public import Cpc.Proofs.RuleSupport.BvBitwiseElimSupport
 import all Cpc.Proofs.RuleSupport.BvBitwiseElimSupport
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 import all Cpc.Logos
 
 public section
@@ -246,54 +248,18 @@ private theorem bvConcatPullup1_premise_shape
       P2 = bvConcatPullup1Prem2Raw nxmRef zRef yRef2 ysRef ∧
       P3 = bvConcatPullup1Prem3Raw nymRef yRef3 := by
   intro hXs hWs hY hZ hYs hNxm hNy hNym hProg
-  by_cases hShape :
-      ∃ nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3,
-        P1 = bvConcatPullup1Prem1Raw nyRef yRef1 ∧
-        P2 = bvConcatPullup1Prem2Raw nxmRef zRef yRef2 ysRef ∧
-        P3 = bvConcatPullup1Prem3Raw nymRef yRef3
-  · exact hShape
-  · exfalso
-    apply hProg
-    cases op with
-    | band =>
-        exact __eo_prog_bv_and_concat_pullup.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-              hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            exact hShape ⟨nyRef, yRef1, nxmRef, zRef, yRef2, ysRef,
-              nymRef, yRef3, by simpa [bvConcatPullup1Prem1Raw] using hP1',
-              by simpa [bvConcatPullup1Prem2Raw, bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup1Prem3Raw] using hP3'⟩)
-    | bor =>
-        exact __eo_prog_bv_or_concat_pullup.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-              hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            exact hShape ⟨nyRef, yRef1, nxmRef, zRef, yRef2, ysRef,
-              nymRef, yRef3, by simpa [bvConcatPullup1Prem1Raw] using hP1',
-              by simpa [bvConcatPullup1Prem2Raw, bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup1Prem3Raw] using hP3'⟩)
-    | bxor =>
-        exact __eo_prog_bv_xor_concat_pullup.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-              hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            exact hShape ⟨nyRef, yRef1, nxmRef, zRef, yRef2, ysRef,
-              nymRef, yRef3, by simpa [bvConcatPullup1Prem1Raw] using hP1',
-              by simpa [bvConcatPullup1Prem2Raw, bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup1Prem3Raw] using hP3'⟩)
+  -- Only the premise shapes of the program's main arm avoid the stuck arms
+  -- (the same arm for each operator).
+  unfold bvConcatPullup1Program __eo_prog_bv_and_concat_pullup
+    __eo_prog_bv_or_concat_pullup __eo_prog_bv_xor_concat_pullup at hProg
+  cases op <;> dsimp only at hProg
+  all_goals split at hProg <;> try contradiction
+  all_goals
+    next hP1 hP2 hP3 =>
+      cases hP1
+      cases hP2
+      cases hP3
+      exact ⟨_, _, _, _, _, _, _, _, rfl, rfl, rfl⟩
 
 theorem bvConcatPullup1Program_normalize
     (op : BvConcatPullupOp)
@@ -327,17 +293,18 @@ theorem bvConcatPullup1Program_normalize
       hP1, hP2, hP3⟩
   have hReq := hProg
   rw [hP1, hP2, hP3] at hReq
+  -- With these premise shapes and non-stuck arguments, `simp` reduces the
+  -- program to its main arm's guarded body.
   cases op with
   | band =>
       change __eo_prog_bv_and_concat_pullup xs ws y z ys nxm ny nym
         (Proof.pf (bvConcatPullup1Prem1Raw nyRef yRef1))
         (Proof.pf (bvConcatPullup1Prem2Raw nxmRef zRef yRef2 ysRef))
         (Proof.pf (bvConcatPullup1Prem3Raw nymRef yRef3)) ≠ Term.Stuck at hReq
+      unfold __eo_prog_bv_and_concat_pullup at hReq
       simp only [bvConcatPullup1Prem1Raw, bvConcatPullup1Prem2Raw,
-        bvConcatPullup1Prem3Raw, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_and_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+        bvConcatPullup1Prem3Raw, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup1_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨by simpa [bvConcatPullup1Prem1],
@@ -347,11 +314,10 @@ theorem bvConcatPullup1Program_normalize
         (Proof.pf (bvConcatPullup1Prem1Raw nyRef yRef1))
         (Proof.pf (bvConcatPullup1Prem2Raw nxmRef zRef yRef2 ysRef))
         (Proof.pf (bvConcatPullup1Prem3Raw nymRef yRef3)) ≠ Term.Stuck at hReq
+      unfold __eo_prog_bv_or_concat_pullup at hReq
       simp only [bvConcatPullup1Prem1Raw, bvConcatPullup1Prem2Raw,
-        bvConcatPullup1Prem3Raw, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_or_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+        bvConcatPullup1Prem3Raw, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup1_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨by simpa [bvConcatPullup1Prem1],
@@ -361,11 +327,10 @@ theorem bvConcatPullup1Program_normalize
         (Proof.pf (bvConcatPullup1Prem1Raw nyRef yRef1))
         (Proof.pf (bvConcatPullup1Prem2Raw nxmRef zRef yRef2 ysRef))
         (Proof.pf (bvConcatPullup1Prem3Raw nymRef yRef3)) ≠ Term.Stuck at hReq
+      unfold __eo_prog_bv_xor_concat_pullup at hReq
       simp only [bvConcatPullup1Prem1Raw, bvConcatPullup1Prem2Raw,
-        bvConcatPullup1Prem3Raw, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_xor_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        nyRef yRef1 nxmRef zRef yRef2 ysRef nymRef yRef3
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+        bvConcatPullup1Prem3Raw, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup1_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨by simpa [bvConcatPullup1Prem1],
@@ -383,14 +348,14 @@ theorem bvConcatPullup1Program_eq_raw
         (bvConcatPullup1Prem3 nym y) =
       bvConcatPullup1BodyRaw op xs ws y z ys nxm ny nym := by
   intro hXs hWs hY hZ hYs hNxm hNy hNym
+  -- The non-stuck arguments let `simp` pick the program's main arm.
   cases op with
   | band =>
       unfold bvConcatPullup1Program bvConcatPullup1Prem1
         bvConcatPullup1Prem2 bvConcatPullup1Prem3
         bvConcatPullup1Prem1Raw bvConcatPullup1Prem2Raw
         bvConcatPullup1Prem3Raw bvConcatPullupConcat
-      rw [__eo_prog_bv_and_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        ny y nxm z y ys nym y hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_and_concat_pullup
       simp [bvConcatPullup1BodyRaw, bvConcatPullup1LhsRaw,
         bvConcatPullup1RhsRaw, bvConcatPullup1LowRaw,
         bvConcatPullup1HighRaw, bvConcatPullupAggregate,
@@ -404,8 +369,7 @@ theorem bvConcatPullup1Program_eq_raw
         bvConcatPullup1Prem2 bvConcatPullup1Prem3
         bvConcatPullup1Prem1Raw bvConcatPullup1Prem2Raw
         bvConcatPullup1Prem3Raw bvConcatPullupConcat
-      rw [__eo_prog_bv_or_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        ny y nxm z y ys nym y hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_or_concat_pullup
       simp [bvConcatPullup1BodyRaw, bvConcatPullup1LhsRaw,
         bvConcatPullup1RhsRaw, bvConcatPullup1LowRaw,
         bvConcatPullup1HighRaw, bvConcatPullupAggregate,
@@ -419,8 +383,7 @@ theorem bvConcatPullup1Program_eq_raw
         bvConcatPullup1Prem2 bvConcatPullup1Prem3
         bvConcatPullup1Prem1Raw bvConcatPullup1Prem2Raw
         bvConcatPullup1Prem3Raw bvConcatPullupConcat
-      rw [__eo_prog_bv_xor_concat_pullup.eq_9 xs ws y z ys nxm ny nym
-        ny y nxm z y ys nym y hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_xor_concat_pullup
       simp [bvConcatPullup1BodyRaw, bvConcatPullup1LhsRaw,
         bvConcatPullup1RhsRaw, bvConcatPullup1LowRaw,
         bvConcatPullup1HighRaw, bvConcatPullupAggregate,
@@ -1268,19 +1231,8 @@ private theorem pullup_typeof_bvand_arg_types_of_ne_stuck
     ∃ width,
       A = Term.Apply (Term.UOp UserOp.BitVec) width ∧
       B = Term.Apply (Term.UOp UserOp.BitVec) width := by
-  cases A <;> cases B <;> simp [__eo_typeof_bvand] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_bvand] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_bvand] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true)
-              (Term.Apply (Term.UOp UserOp.BitVec) n) ≠ Term.Stuck := by
-        simpa [__eo_typeof_bvand] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  obtain ⟨width, hA, hB, -⟩ := RuleProofs.eo_typeof_bvand_args_of_ne_stuck A B h
+  exact ⟨width, hA, hB⟩
 
 private theorem pullup_typeof_apply_args_of_result_bitvec
     (op : BvConcatPullupOp) (x y width : Term) :
@@ -3313,65 +3265,18 @@ private theorem bvConcatPullup2_premise_shape
       Term.Stuck ->
     BvConcatPullup2PremiseShape P1 P2 P3 := by
   intro hXs hWs hY hZ hYs hNxm hNy hNym hProg
-  by_cases hShape : BvConcatPullup2PremiseShape P1 P2 P3
-  · exact hShape
-  · exfalso
-    apply hProg
-    cases op with
-    | band =>
-        exact __eo_prog_bv_and_concat_pullup2.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2
-              nymR zR4 yR3 ysR3 zR5 hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            apply hShape
-            exact ⟨nyR, zR1, yR1, ysR1, zR2, nxmR, zR3, yR2,
-              ysR2, nymR, zR4, yR3, ysR3, zR5,
-              by simpa [bvConcatPullup2Prem1Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP1',
-              by simpa [bvConcatPullup2Prem2Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup2Prem3Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP3'⟩)
-    | bor =>
-        exact __eo_prog_bv_or_concat_pullup2.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2
-              nymR zR4 yR3 ysR3 zR5 hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            apply hShape
-            exact ⟨nyR, zR1, yR1, ysR1, zR2, nxmR, zR3, yR2,
-              ysR2, nymR, zR4, yR3, ysR3, zR5,
-              by simpa [bvConcatPullup2Prem1Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP1',
-              by simpa [bvConcatPullup2Prem2Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup2Prem3Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP3'⟩)
-    | bxor =>
-        exact __eo_prog_bv_xor_concat_pullup2.eq_10
-          xs ws y z ys nxm ny nym (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-          hXs hWs hY hZ hYs hNxm hNy hNym (by
-            intro nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2
-              nymR zR4 yR3 ysR3 zR5 hP1 hP2 hP3
-            have hP1' := Proof.pf.inj hP1
-            have hP2' := Proof.pf.inj hP2
-            have hP3' := Proof.pf.inj hP3
-            apply hShape
-            exact ⟨nyR, zR1, yR1, ysR1, zR2, nxmR, zR3, yR2,
-              ysR2, nymR, zR4, yR3, ysR3, zR5,
-              by simpa [bvConcatPullup2Prem1Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP1',
-              by simpa [bvConcatPullup2Prem2Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP2',
-              by simpa [bvConcatPullup2Prem3Raw, bvConcatPullup2Full,
-                bvConcatPullupConcat] using hP3'⟩)
+  -- Only the premise shapes of the program's main arm avoid the stuck arms
+  -- (the same arm for each operator).
+  unfold bvConcatPullup2Program __eo_prog_bv_and_concat_pullup2
+    __eo_prog_bv_or_concat_pullup2 __eo_prog_bv_xor_concat_pullup2 at hProg
+  cases op <;> dsimp only at hProg
+  all_goals split at hProg <;> try contradiction
+  all_goals
+    next hP1 hP2 hP3 =>
+      cases hP1
+      cases hP2
+      cases hP3
+      exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl, rfl⟩
 
 theorem bvConcatPullup2Program_normalize
     (op : BvConcatPullupOp)
@@ -3406,14 +3311,14 @@ theorem bvConcatPullup2Program_normalize
       nymR, zR4, yR3, ysR3, zR5, hP1, hP2, hP3⟩
   have hReq := hProg
   rw [hP1, hP2, hP3] at hReq
+  -- With these premise shapes and non-stuck arguments, `simp` reduces the
+  -- program to its main arm's guarded body.
   cases op with
   | band =>
-      simp only [bvConcatPullup2Program, bvConcatPullup2Prem1Raw,
-        bvConcatPullup2Prem2Raw, bvConcatPullup2Prem3Raw,
-        bvConcatPullup2Full, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_and_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2 nymR zR4 yR3 ysR3 zR5
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+      unfold bvConcatPullup2Program __eo_prog_bv_and_concat_pullup2 at hReq
+      simp only [bvConcatPullup2Prem1Raw, bvConcatPullup2Prem2Raw,
+        bvConcatPullup2Prem3Raw, bvConcatPullup2Full, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup2_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
           rfl, rfl⟩
@@ -3421,12 +3326,10 @@ theorem bvConcatPullup2Program_normalize
         by simpa [bvConcatPullup2Prem2] using hP2,
         by simpa [bvConcatPullup2Prem3] using hP3⟩
   | bor =>
-      simp only [bvConcatPullup2Program, bvConcatPullup2Prem1Raw,
-        bvConcatPullup2Prem2Raw, bvConcatPullup2Prem3Raw,
-        bvConcatPullup2Full, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_or_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2 nymR zR4 yR3 ysR3 zR5
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+      unfold bvConcatPullup2Program __eo_prog_bv_or_concat_pullup2 at hReq
+      simp only [bvConcatPullup2Prem1Raw, bvConcatPullup2Prem2Raw,
+        bvConcatPullup2Prem3Raw, bvConcatPullup2Full, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup2_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
           rfl, rfl⟩
@@ -3434,12 +3337,10 @@ theorem bvConcatPullup2Program_normalize
         by simpa [bvConcatPullup2Prem2] using hP2,
         by simpa [bvConcatPullup2Prem3] using hP3⟩
   | bxor =>
-      simp only [bvConcatPullup2Program, bvConcatPullup2Prem1Raw,
-        bvConcatPullup2Prem2Raw, bvConcatPullup2Prem3Raw,
-        bvConcatPullup2Full, bvConcatPullupConcat] at hReq
-      rw [__eo_prog_bv_xor_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        nyR zR1 yR1 ysR1 zR2 nxmR zR3 yR2 ysR2 nymR zR4 yR3 ysR3 zR5
-        hXs hWs hY hZ hYs hNxm hNy hNym] at hReq
+      unfold bvConcatPullup2Program __eo_prog_bv_xor_concat_pullup2 at hReq
+      simp only [bvConcatPullup2Prem1Raw, bvConcatPullup2Prem2Raw,
+        bvConcatPullup2Prem3Raw, bvConcatPullup2Full, bvConcatPullupConcat,
+        hXs, hWs, hY, hZ, hYs, hNxm, hNy, hNym] at hReq
       rcases pullup2_guard_refs hReq with
         ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
           rfl, rfl⟩
@@ -3643,15 +3544,14 @@ theorem bvConcatPullup2Program_eq_raw
       bvConcatPullupTwoBodyRaw op xs ws (bvConcatPullup2Full z y ys) z
         (bvConcatPullup2LowComp y ys) nxm ny nym := by
   intro hXs hWs hY hZ hYs hNxm hNy hNym
+  -- The non-stuck arguments let `simp` pick the program's main arm.
   cases op with
   | band =>
       unfold bvConcatPullup2Program bvConcatPullup2Prem1
         bvConcatPullup2Prem2 bvConcatPullup2Prem3
         bvConcatPullup2Prem1Raw bvConcatPullup2Prem2Raw
         bvConcatPullup2Prem3Raw bvConcatPullup2Full bvConcatPullupConcat
-      rw [__eo_prog_bv_and_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        ny z y ys z nxm z y ys nym z y ys z
-        hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_and_concat_pullup2
       simp [bvConcatPullupTwoBodyRaw, bvConcatPullupTwoLhsRaw,
         bvConcatPullupTwoRhsRaw, bvConcatPullupTwoHighRaw,
         bvConcatPullupTwoLowRaw, bvConcatPullup2LowComp,
@@ -3665,9 +3565,7 @@ theorem bvConcatPullup2Program_eq_raw
         bvConcatPullup2Prem2 bvConcatPullup2Prem3
         bvConcatPullup2Prem1Raw bvConcatPullup2Prem2Raw
         bvConcatPullup2Prem3Raw bvConcatPullup2Full bvConcatPullupConcat
-      rw [__eo_prog_bv_or_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        ny z y ys z nxm z y ys nym z y ys z
-        hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_or_concat_pullup2
       simp [bvConcatPullupTwoBodyRaw, bvConcatPullupTwoLhsRaw,
         bvConcatPullupTwoRhsRaw, bvConcatPullupTwoHighRaw,
         bvConcatPullupTwoLowRaw, bvConcatPullup2LowComp,
@@ -3681,9 +3579,7 @@ theorem bvConcatPullup2Program_eq_raw
         bvConcatPullup2Prem2 bvConcatPullup2Prem3
         bvConcatPullup2Prem1Raw bvConcatPullup2Prem2Raw
         bvConcatPullup2Prem3Raw bvConcatPullup2Full bvConcatPullupConcat
-      rw [__eo_prog_bv_xor_concat_pullup2.eq_9 xs ws y z ys nxm ny nym
-        ny z y ys z nxm z y ys nym z y ys z
-        hXs hWs hY hZ hYs hNxm hNy hNym]
+        __eo_prog_bv_xor_concat_pullup2
       simp [bvConcatPullupTwoBodyRaw, bvConcatPullupTwoLhsRaw,
         bvConcatPullupTwoRhsRaw, bvConcatPullupTwoHighRaw,
         bvConcatPullupTwoLowRaw, bvConcatPullup2LowComp,
@@ -5136,56 +5032,21 @@ private theorem bvConcatPullup3_premise_shape
       P1 P2 P3 P4 P5 ≠ Term.Stuck ->
     BvConcatPullup3PremiseShape P1 P2 P3 P4 P5 := by
   intro hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum hProg
-  by_cases hShape : BvConcatPullup3PremiseShape P1 P2 P3 P4 P5
-  · exact hShape
-  · exfalso
-    apply hProg
-    cases op with
-    | band =>
-      exact __eo_prog_bv_and_concat_pullup3.eq_12
-        xs ws y z u nxm nyu nyum nu num
-        (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4) (Proof.pf P5)
-        hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum (by
-          intro nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3
-            nuR uR4 numR uR5 hP1 hP2 hP3 hP4 hP5
-          apply hShape
-          exact ⟨nxmR, uR1, yR1, zR1, nyuR, yR2, uR2, nyumR,
-            yR3, uR3, nuR, uR4, numR, uR5,
-            by simpa [bvConcatPullup3Prem1Raw] using Proof.pf.inj hP1,
-            by simpa [bvConcatPullup3Prem2Raw] using Proof.pf.inj hP2,
-            by simpa [bvConcatPullup3Prem3Raw] using Proof.pf.inj hP3,
-            by simpa [bvConcatPullup3Prem4Raw] using Proof.pf.inj hP4,
-            by simpa [bvConcatPullup3Prem5Raw] using Proof.pf.inj hP5⟩)
-    | bor =>
-      exact __eo_prog_bv_or_concat_pullup3.eq_12
-        xs ws y z u nxm nyu nyum nu num
-        (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4) (Proof.pf P5)
-        hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum (by
-          intro nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3
-            nuR uR4 numR uR5 hP1 hP2 hP3 hP4 hP5
-          apply hShape
-          exact ⟨nxmR, uR1, yR1, zR1, nyuR, yR2, uR2, nyumR,
-            yR3, uR3, nuR, uR4, numR, uR5,
-            by simpa [bvConcatPullup3Prem1Raw] using Proof.pf.inj hP1,
-            by simpa [bvConcatPullup3Prem2Raw] using Proof.pf.inj hP2,
-            by simpa [bvConcatPullup3Prem3Raw] using Proof.pf.inj hP3,
-            by simpa [bvConcatPullup3Prem4Raw] using Proof.pf.inj hP4,
-            by simpa [bvConcatPullup3Prem5Raw] using Proof.pf.inj hP5⟩)
-    | bxor =>
-      exact __eo_prog_bv_xor_concat_pullup3.eq_12
-        xs ws y z u nxm nyu nyum nu num
-        (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4) (Proof.pf P5)
-        hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum (by
-          intro nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3
-            nuR uR4 numR uR5 hP1 hP2 hP3 hP4 hP5
-          apply hShape
-          exact ⟨nxmR, uR1, yR1, zR1, nyuR, yR2, uR2, nyumR,
-            yR3, uR3, nuR, uR4, numR, uR5,
-            by simpa [bvConcatPullup3Prem1Raw] using Proof.pf.inj hP1,
-            by simpa [bvConcatPullup3Prem2Raw] using Proof.pf.inj hP2,
-            by simpa [bvConcatPullup3Prem3Raw] using Proof.pf.inj hP3,
-            by simpa [bvConcatPullup3Prem4Raw] using Proof.pf.inj hP4,
-            by simpa [bvConcatPullup3Prem5Raw] using Proof.pf.inj hP5⟩)
+  -- Only the premise shapes of the program's main arm avoid the stuck arms
+  -- (the same arm for each operator).
+  unfold bvConcatPullup3Program __eo_prog_bv_and_concat_pullup3
+    __eo_prog_bv_or_concat_pullup3 __eo_prog_bv_xor_concat_pullup3 at hProg
+  cases op <;> dsimp only at hProg
+  all_goals split at hProg <;> try contradiction
+  all_goals
+    next hP1 hP2 hP3 hP4 hP5 =>
+      cases hP1
+      cases hP2
+      cases hP3
+      cases hP4
+      cases hP5
+      exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        rfl, rfl, rfl, rfl, rfl⟩
 
 theorem bvConcatPullup3Program_normalize
     (op : BvConcatPullupOp)
@@ -5227,14 +5088,14 @@ theorem bvConcatPullup3Program_normalize
       nuR, uR4, numR, uR5, hP1, hP2, hP3, hP4, hP5⟩
   have hReq := hProg
   rw [hP1, hP2, hP3, hP4, hP5] at hReq
+  -- With these premise shapes and non-stuck arguments, `simp` reduces the
+  -- program to its main arm's guarded body.
   cases op with
   | band =>
-    simp only [bvConcatPullup3Program, bvConcatPullup3Prem1Raw,
-      bvConcatPullup3Prem2Raw, bvConcatPullup3Prem3Raw,
-      bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw] at hReq
-    rw [__eo_prog_bv_and_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3 nuR uR4 numR uR5
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum] at hReq
+    unfold bvConcatPullup3Program __eo_prog_bv_and_concat_pullup3 at hReq
+    simp only [bvConcatPullup3Prem1Raw, bvConcatPullup3Prem2Raw,
+      bvConcatPullup3Prem3Raw, bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw,
+      hXs, hWs, hY, hZ, hU, hNxm, hNyu, hNyum, hNu, hNum] at hReq
     rcases pullup3_guard_refs hReq with
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         rfl, rfl⟩
@@ -5244,12 +5105,10 @@ theorem bvConcatPullup3Program_normalize
       by simpa [bvConcatPullup3Prem4] using hP4,
       by simpa [bvConcatPullup3Prem5] using hP5⟩
   | bor =>
-    simp only [bvConcatPullup3Program, bvConcatPullup3Prem1Raw,
-      bvConcatPullup3Prem2Raw, bvConcatPullup3Prem3Raw,
-      bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw] at hReq
-    rw [__eo_prog_bv_or_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3 nuR uR4 numR uR5
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum] at hReq
+    unfold bvConcatPullup3Program __eo_prog_bv_or_concat_pullup3 at hReq
+    simp only [bvConcatPullup3Prem1Raw, bvConcatPullup3Prem2Raw,
+      bvConcatPullup3Prem3Raw, bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw,
+      hXs, hWs, hY, hZ, hU, hNxm, hNyu, hNyum, hNu, hNum] at hReq
     rcases pullup3_guard_refs hReq with
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         rfl, rfl⟩
@@ -5259,12 +5118,10 @@ theorem bvConcatPullup3Program_normalize
       by simpa [bvConcatPullup3Prem4] using hP4,
       by simpa [bvConcatPullup3Prem5] using hP5⟩
   | bxor =>
-    simp only [bvConcatPullup3Program, bvConcatPullup3Prem1Raw,
-      bvConcatPullup3Prem2Raw, bvConcatPullup3Prem3Raw,
-      bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw] at hReq
-    rw [__eo_prog_bv_xor_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxmR uR1 yR1 zR1 nyuR yR2 uR2 nyumR yR3 uR3 nuR uR4 numR uR5
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum] at hReq
+    unfold bvConcatPullup3Program __eo_prog_bv_xor_concat_pullup3 at hReq
+    simp only [bvConcatPullup3Prem1Raw, bvConcatPullup3Prem2Raw,
+      bvConcatPullup3Prem3Raw, bvConcatPullup3Prem4Raw, bvConcatPullup3Prem5Raw,
+      hXs, hWs, hY, hZ, hU, hNxm, hNyu, hNyum, hNu, hNum] at hReq
     rcases pullup3_guard_refs hReq with
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         rfl, rfl⟩
@@ -5472,6 +5329,7 @@ theorem bvConcatPullup3Program_eq_raw
         (bvConcatPullup3Prem5 num u) =
       bvConcatPullup3BodyRaw op xs ws y z u nxm nyu nyum nu num := by
   intro hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum
+  -- The non-stuck arguments let `simp` pick the program's main arm.
   cases op with
   | band =>
     unfold bvConcatPullup3Program bvConcatPullup3Prem1
@@ -5479,9 +5337,7 @@ theorem bvConcatPullup3Program_eq_raw
       bvConcatPullup3Prem5 bvConcatPullup3Prem1Raw
       bvConcatPullup3Prem2Raw bvConcatPullup3Prem3Raw
       bvConcatPullup3Prem4Raw bvConcatPullup3Prem5Raw
-    rw [__eo_prog_bv_and_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxm u y z nyu y u nyum y u nu u num u
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum]
+      __eo_prog_bv_and_concat_pullup3
     simp [bvConcatPullup3BodyRaw, bvConcatPullupTwoLhsRaw,
       bvConcatPullup3RhsRaw, bvConcatPullup3HighRaw,
       bvConcatPullup3MidRaw, bvConcatPullup3LowRaw,
@@ -5496,9 +5352,7 @@ theorem bvConcatPullup3Program_eq_raw
       bvConcatPullup3Prem5 bvConcatPullup3Prem1Raw
       bvConcatPullup3Prem2Raw bvConcatPullup3Prem3Raw
       bvConcatPullup3Prem4Raw bvConcatPullup3Prem5Raw
-    rw [__eo_prog_bv_or_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxm u y z nyu y u nyum y u nu u num u
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum]
+      __eo_prog_bv_or_concat_pullup3
     simp [bvConcatPullup3BodyRaw, bvConcatPullupTwoLhsRaw,
       bvConcatPullup3RhsRaw, bvConcatPullup3HighRaw,
       bvConcatPullup3MidRaw, bvConcatPullup3LowRaw,
@@ -5513,9 +5367,7 @@ theorem bvConcatPullup3Program_eq_raw
       bvConcatPullup3Prem5 bvConcatPullup3Prem1Raw
       bvConcatPullup3Prem2Raw bvConcatPullup3Prem3Raw
       bvConcatPullup3Prem4Raw bvConcatPullup3Prem5Raw
-    rw [__eo_prog_bv_xor_concat_pullup3.eq_11 xs ws y z u nxm nyu nyum nu num
-      nxm u y z nyu y u nyum y u nu u num u
-      hXs hWs hY hZ hU hNxm hNyu hNyum hNu hNum]
+      __eo_prog_bv_xor_concat_pullup3
     simp [bvConcatPullup3BodyRaw, bvConcatPullupTwoLhsRaw,
       bvConcatPullup3RhsRaw, bvConcatPullup3HighRaw,
       bvConcatPullup3MidRaw, bvConcatPullup3LowRaw,

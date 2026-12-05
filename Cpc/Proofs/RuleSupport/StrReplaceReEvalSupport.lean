@@ -926,8 +926,10 @@ private theorem replace_re_match_ne_stuck_of_eval_ne_stuck
     m ≠ Term.Stuck := by
   intro hm
   subst m
-  cases s <;> cases r <;> cases t <;>
-    simp [__str_eval_replace_re] at hNe
+  -- A stuck match gives `Stuck` in every arm, whatever `s`, `r` and `t` are:
+  -- the `@@pair` arms can't match it, and the others are `Stuck`.
+  unfold __str_eval_replace_re at hNe
+  split at hNe <;> contradiction
 
 private theorem str_first_match_rec_stuck_left_local (r rs n : Term) :
     __str_first_match_rec Term.Stuck r rs n = Term.Stuck := by

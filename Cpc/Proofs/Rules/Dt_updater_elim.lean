@@ -327,11 +327,10 @@ private theorem mk_dt_updater_elim_rhs_tuple_update_stuck_of_ne_tuple
         c ss =
       Term.Stuck := by
   intro hNe
-  cases c with
-  | UOp op =>
-      cases op <;> cases ss <;> simp [__mk_dt_updater_elim_rhs] at hNe ⊢
-  | _ =>
-      cases ss <;> simp [__mk_dt_updater_elim_rhs]
+  -- A `tuple_update` avoids `Stuck` only in the arm for the `tuple`
+  -- constructor, which `hNe` excludes.
+  unfold __mk_dt_updater_elim_rhs
+  split <;> simp_all
 
 private theorem mk_dt_updater_elim_rhs_non_updater_stuck
     (u t a c ss : Term) :
@@ -341,17 +340,10 @@ private theorem mk_dt_updater_elim_rhs_non_updater_stuck
         (Term.Apply (Term.Apply u t) a) c ss =
       Term.Stuck := by
   intro hNotUpdate hNotTupleUpdate
-  cases u with
-  | UOp1 op idx =>
-      cases op with
-      | update =>
-          exact False.elim (hNotUpdate idx rfl)
-      | tuple_update =>
-          exact False.elim (hNotTupleUpdate idx rfl)
-      | _ =>
-          cases c <;> cases ss <;> simp [__mk_dt_updater_elim_rhs]
-  | _ =>
-      cases c <;> cases ss <;> simp [__mk_dt_updater_elim_rhs]
+  -- Only the arms for `update` and `tuple_update` avoid `Stuck`, and the
+  -- hypotheses exclude both, so no split on `u`'s operator is needed.
+  unfold __mk_dt_updater_elim_rhs
+  split <;> simp_all
 
 private theorem eo_to_smt_updater_typeof_none_of_not_dt_sel
     (sel t u : SmtTerm) :
@@ -368,11 +360,10 @@ private theorem smtx_ite_cond_non_none
     __smtx_typeof c ≠ SmtType.None := by
   intro hNN hC
   apply hNN
-  cases hc : __smtx_typeof c <;>
-    cases hx : __smtx_typeof x <;>
-    cases hy : __smtx_typeof y <;>
-    simp [__smtx_typeof, __smtx_typeof_ite,
-      hc, hx, hy] at hC ⊢
+  -- A condition of type `None` takes the catch-all arm of `__smtx_typeof_ite`,
+  -- whatever the branches' types are.
+  rw [typeof_ite_eq, hC]
+  rfl
 
 private theorem smtx_ite_then_non_none
     (c x y : SmtTerm) :
@@ -380,11 +371,11 @@ private theorem smtx_ite_then_non_none
     __smtx_typeof x ≠ SmtType.None := by
   intro hNN hX
   apply hNN
-  cases hc : __smtx_typeof c <;>
-    cases hx : __smtx_typeof x <;>
-    cases hy : __smtx_typeof y <;>
-    simp [__smtx_typeof, __smtx_typeof_ite, native_ite, native_Teq,
-      hc, hx, hy] at hX ⊢
+  -- With the then-branch's type `None`, every arm of `__smtx_typeof_ite`
+  -- gives `None`, whatever the condition's and else-branch's types are.
+  rw [typeof_ite_eq, hX]
+  unfold __smtx_typeof_ite
+  split <;> simp
 
 private theorem tester_ctor_translation_of_non_none
     (c t : Term) :
@@ -766,14 +757,20 @@ private theorem datatype_cons_selectors_find_rec_false_implies_dt_sel
         Term.Boolean false ->
       ∃ j, target = Term.DtSel s root n j
   | Datatype.null, ci, ai, h => by
-      cases ci <;> cases target <;> cases start <;>
-        simp [__eo_datatype_cons_selectors_rec,
-          __eo_list_find_rec,__eo_is_neg
-          ] at h
+      -- No selector list: the search is `Stuck`, whatever `target` and `start` are.
+      cases ci <;>
+        simp [__eo_datatype_cons_selectors_rec, __eo_list_find_rec, __eo_is_neg] at h
   | Datatype.sum DatatypeCons.unit d, 0, ai, h => by
-      cases target <;> cases start <;>
-        simp [__eo_datatype_cons_selectors_rec,
-          __eo_list_find_rec,__eo_is_neg, native_zlt, SmtEval.native_zlt] at h
+      -- The empty selector list gives `-1`, or `Stuck` for a stuck `target` or
+      -- `start`; neither is a non-negative index.
+      by_cases hTarget : target = Term.Stuck
+      · simp [__eo_datatype_cons_selectors_rec, __eo_list_find_rec, __eo_is_neg,
+          hTarget] at h
+      by_cases hStart : start = Term.Stuck
+      · simp [__eo_datatype_cons_selectors_rec, __eo_list_find_rec, __eo_is_neg,
+          hStart] at h
+      simp [__eo_datatype_cons_selectors_rec, __eo_list_find_rec, __eo_is_neg,
+        native_zlt, SmtEval.native_zlt] at h
   | Datatype.sum (DatatypeCons.cons U c) d, 0, ai, h => by
       let rest :=
         __eo_datatype_cons_selectors_rec s root n
@@ -795,15 +792,15 @@ private theorem datatype_cons_selectors_find_rec_false_implies_dt_sel
                   (__eo_list_find_rec rest target
                     (__eo_add start (Term.Numeral 1))) =
                 Term.Boolean false := by
-            have hHead' : Term.DtSel s root n ai ≠ target := by
-              intro hEq
-              exact hHead hEq.symm
             have h' := h
             rw [hList] at h'
-            cases target <;> cases start <;>
-              simpa [__eo_list_find_rec, __eo_eq, __eo_ite, __eo_add,
-                __eo_is_neg, native_teq, hHead, hHead', rest,
-                native_zlt, SmtEval.native_zlt] using h'
+            -- A stuck `target` or `start` makes the search `Stuck`; otherwise
+            -- the head is not `target`, so the search goes on in `rest`.
+            by_cases hTarget : target = Term.Stuck
+            · simp [__eo_list_find_rec, __eo_is_neg, hTarget] at h'
+            by_cases hStart : start = Term.Stuck
+            · simp [__eo_list_find_rec, __eo_is_neg, hStart] at h'
+            simpa [__eo_list_find_rec, __eo_eq, __eo_ite, native_teq, hHead] using h'
           simpa [rest] using
             datatype_cons_selectors_find_rec_false_implies_dt_sel
               s root n target (__eo_add start (Term.Numeral 1))

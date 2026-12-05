@@ -1966,7 +1966,9 @@ theorem string_eager_reduction_true
               (SmtTerm.not (SmtTerm.eq ty tx))
           have hFormulaTy : __smtx_typeof formula = SmtType.Bool := by
             unfold RuleProofs.eo_has_bool_type at hGenBool
-            simpa [gen, iteHead, thenEo, rhs1, rhs2, rhs3, nil, suffix, start, pre, condEo, elseEo, formula, cond, rhs, nilS, suffixS, cut, pfx, idx, ty, tx, __eo_mk_apply, hNilNe, __eo_nil, __eo_to_smt, __eo_typeof, __smtx_typeof] using hGenBool
+            -- Both sides contain the same `__eo_to_smt nil` (`nilS`), so `nil` needs no
+            -- unfolding: unfolding `__eo_typeof` would make Lean generate its equations.
+            simpa [gen, iteHead, thenEo, rhs1, rhs2, rhs3, nil, suffix, start, pre, condEo, elseEo, formula, cond, rhs, nilS, suffixS, cut, pfx, idx, ty, tx, __eo_mk_apply, hNilNe, __eo_to_smt, __smtx_typeof] using hGenBool
           have hFormulaNN : term_has_non_none_type formula := by
             unfold term_has_non_none_type
             rw [hFormulaTy]

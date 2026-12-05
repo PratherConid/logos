@@ -35,9 +35,10 @@ private theorem prog_eq_cond_deq_eq
       (Proof.pf (mkEq (mkEq s2 r2) (Term.Boolean false))) =
       __eo_requires (__eo_and (__eo_eq s s2) (__eo_eq r r2))
         (Term.Boolean true) (eqCondDeqBody t s r) := by
-  cases t <;> cases s <;> cases r <;>
-    simp [__eo_prog_eq_cond_deq, eqCondDeqBody, mkEq, mkNot, mkAnd]
-      at hTNotStuck hSNotStuck hRNotStuck ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with the `≠ Stuck`
+  -- hypotheses.
+  simp [__eo_prog_eq_cond_deq, eqCondDeqBody, mkEq, mkNot, mkAnd]
 
 private theorem shape_of_prog_eq_cond_deq_not_stuck
     (t s r p : Term)

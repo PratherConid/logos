@@ -113,11 +113,8 @@ private theorem real_of_geq_zero_bool (t : Term)
 /-- `__eo_typeof_ite` is non-stuck only when its first argument (condition type)
     is `Bool`. -/
 private theorem ite_cond_bool_of_not_stuck (C T E : Term)
-    (h : __eo_typeof_ite C T E ≠ Term.Stuck) : C = Term.Bool := by
-  cases C <;>
-    first
-      | rfl
-      | (exfalso; apply h; cases T <;> cases E <;> rfl)
+    (h : __eo_typeof_ite C T E ≠ Term.Stuck) : C = Term.Bool :=
+  (RuleProofs.eo_typeof_ite_args_of_ne_stuck C T E h).1
 
 /-- The outer condition of the RHS is `geq x1 0`; the inner condition is `geq y1 0`.
     Non-stuck RHS forces both conditions to be Bool. -/

@@ -636,64 +636,18 @@ by
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
                   RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
-              cases a1 with
-              | Apply eqApp b =>
-                  cases eqApp with
-                  | Apply eqOp lhs =>
-                      cases eqOp with
-                      | UOp eqOpName =>
-                          cases eqOpName with
-                          | eq =>
-                              cases lhs with
-                              | Apply inApp r =>
-                                  cases inApp with
-                                  | Apply inOp str =>
-                                      cases inOp with
-                                      | UOp inOpName =>
-                                          cases inOpName with
-                                          | str_in_re =>
-                                              have hProps :=
-                                                RuleProofs.str_in_re_sigma_valid_properties
-                                                  M hM str r b (by
-                                                    simpa using hA1Trans) (by
-                                                    change
-                                                      __eo_prog_str_in_re_sigma
-                                                        (Term.Apply
-                                                          (Term.Apply (Term.UOp UserOp.eq)
-                                                            (Term.Apply
-                                                              (Term.Apply
-                                                                (Term.UOp UserOp.str_in_re) str) r)) b) ≠
-                                                        Term.Stuck at hProg
-                                                    exact hProg)
-                                              change StepRuleProperties M []
-                                                (__eo_prog_str_in_re_sigma
-                                                  (Term.Apply
-                                                    (Term.Apply (Term.UOp UserOp.eq)
-                                                      (Term.Apply
-                                                        (Term.Apply
-                                                          (Term.UOp UserOp.str_in_re) str) r)) b))
-                                              simpa [premiseTermList] using hProps
-                                          | _ =>
-                                              change Term.Stuck ≠ Term.Stuck at hProg
-                                              exact False.elim (hProg rfl)
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                          exact False.elim (hProg rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
+              change __eo_prog_str_in_re_sigma a1 ≠ Term.Stuck at hProg
+              change StepRuleProperties M [] (__eo_prog_str_in_re_sigma a1)
+              -- Only the argument shape of the program's main arm avoids its
+              -- catch-all `Stuck` arm.
+              obtain ⟨str, r, b, rfl⟩ :
+                  ∃ str r b,
+                    a1 =
+                      Term.Apply
+                        (Term.Apply (Term.UOp UserOp.eq)
+                          (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) str) r)) b := by
+                unfold __eo_prog_str_in_re_sigma at hProg
+                split at hProg
+                · exact ⟨_, _, _, rfl⟩
+                · contradiction
+              exact RuleProofs.str_in_re_sigma_valid_properties M hM str r b hA1Trans hProg

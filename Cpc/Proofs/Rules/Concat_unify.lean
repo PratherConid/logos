@@ -779,77 +779,13 @@ private theorem eo_prog_concat_unify_premise_shapes_of_ne_stuck
         Term.Stuck) :
     ∃ s t s1 t1,
       x1 = mkEq s t ∧ x2 = mkEq (mkStrLen s1) (mkStrLen t1) := by
-  cases x1 with
-  | Apply lhs1 rhs1 =>
-      cases lhs1 with
-      | Apply op1 s =>
-          cases op1 with
-          | UOp u1 =>
-              cases u1 with
-              | eq =>
-                  cases x2 with
-                  | Apply lhs2 rhs2 =>
-                      cases lhs2 with
-                      | Apply op2 lhsLen =>
-                          cases op2 with
-                          | UOp u2 =>
-                              cases u2 with
-                              | eq =>
-                                  cases lhsLen with
-                                  | Apply lenOp s1 =>
-                                      cases lenOp with
-                                      | UOp lenU1 =>
-                                          cases lenU1 with
-                                          | str_len =>
-                                              cases rhs2 with
-                                              | Apply lenOp2 t1 =>
-                                                  cases lenOp2 with
-                                                  | UOp lenU2 =>
-                                                      cases lenU2 with
-                                                      | str_len =>
-                                                          exact
-                                                            ⟨s, rhs1, s1, t1,
-                                                              rfl, rfl⟩
-                                                      | _ =>
-                                                          cases rev <;>
-                                                            simp [__eo_prog_concat_unify]
-                                                              at hProg
-                                                  | _ =>
-                                                      cases rev <;>
-                                                        simp [__eo_prog_concat_unify]
-                                                          at hProg
-                                              | _ =>
-                                                  cases rev <;>
-                                                    simp [__eo_prog_concat_unify]
-                                                      at hProg
-                                          | _ =>
-                                              cases rev <;>
-                                                simp [__eo_prog_concat_unify]
-                                                  at hProg
-                                      | _ =>
-                                          cases rev <;>
-                                            simp [__eo_prog_concat_unify] at hProg
-                                  | _ =>
-                                      cases rev <;>
-                                        simp [__eo_prog_concat_unify] at hProg
-                              | _ =>
-                                  cases rev <;>
-                                    simp [__eo_prog_concat_unify] at hProg
-                          | _ =>
-                              cases rev <;>
-                                simp [__eo_prog_concat_unify] at hProg
-                      | _ =>
-                          cases rev <;> simp [__eo_prog_concat_unify] at hProg
-                  | _ =>
-                      cases rev <;> simp [__eo_prog_concat_unify] at hProg
-              | _ =>
-                  cases rev <;> simp [__eo_prog_concat_unify] at hProg
-          | _ =>
-              cases rev <;> simp [__eo_prog_concat_unify] at hProg
-      | _ =>
-          cases rev <;> simp [__eo_prog_concat_unify] at hProg
-  | _ =>
-      cases rev <;> simp [__eo_prog_concat_unify] at hProg
+  -- Only the premise shapes of the program's main arm avoid the stuck arms.
+  unfold __eo_prog_concat_unify at hProg
+  split at hProg <;> try contradiction
+  next heqEq heqLen =>
+    cases heqEq
+    cases heqLen
+    exact ⟨_, _, _, _, rfl, rfl⟩
 
 private theorem eo_list_nth_arg_ne_stuck_of_ne_stuck
     (f a i : Term)

@@ -3796,6 +3796,28 @@ theorem StrInReConsumeInternal.consume_wf_chain_list_concat_rec_local :
       rw [hEq]
       exact hZ
 
+/-- Every position flag accepts `Stuck`. -/
+theorem StrInReConsumeInternal.consume_wf_local_stuck_local (n : Nat) :
+    StrInReConsumeInternal.consume_wf_local n Term.Stuck := by
+  rcases n with _ | _ | _ | _ | n <;> simp [StrInReConsumeInternal.consume_wf_local]
+
+/--
+A well-formedness fact about a binary application carries over to its
+`__eo_mk_apply` form, which is either that application or `Stuck`. Lets
+proofs avoid case-splitting the arguments over every `Term` constructor.
+-/
+theorem StrInReConsumeInternal.consume_wf_mk_apply2_local {n : Nat} {f x y : Term}
+    (h : StrInReConsumeInternal.consume_wf_local n (Term.Apply (Term.Apply f x) y)) :
+    StrInReConsumeInternal.consume_wf_local n (__eo_mk_apply (__eo_mk_apply f x) y) := by
+  by_cases hNe : __eo_mk_apply (__eo_mk_apply f x) y = Term.Stuck
+  · rw [hNe]
+    exact StrInReConsumeInternal.consume_wf_local_stuck_local n
+  · have hInner : __eo_mk_apply f x ≠ Term.Stuck := by
+      intro hStuck
+      exact hNe (by rw [hStuck] <;> simp [__eo_mk_apply])
+    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hNe, eo_mk_apply_eq_apply_of_ne_stuck _ _ hInner]
+    exact h
+
 /--
 Well-formedness of `__re_flatten` outputs: list mode yields a
 well-formed chain, component mode yields a well-formed chunk (on
@@ -3896,12 +3918,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
         rw [hRed]
         have hChunk := (ihA.2 rfl).1 (fun x y h => hNotNested x y h)
         have hChain := ihB.1 rfl
-        cases hX : __re_flatten (Term.Boolean false) a <;>
-          rw [hX] at hChunk <;>
-          cases hY : __re_flatten (Term.Boolean true) b <;>
-          rw [hY] at hChain <;>
-          simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chain_local,
-            StrInReConsumeInternal.consume_wf_chunk_local, StrInReConsumeInternal.consume_wf_local]
+        exact StrInReConsumeInternal.consume_wf_mk_apply2_local
+          (StrInReConsumeInternal.consume_wf_chain_of_parts_local hChunk hChain)
       · intro hMode
         simp at hMode
   | case6 s hNotEmpty =>
@@ -3997,22 +4015,14 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
           simp [__re_flatten]
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            rw [hX] at hChain <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            rw [hY] at hTail <;>
-            simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chunk_local,
-              StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            rw [hX] at hChain <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            rw [hY] at hTail <;>
-            simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_inter_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            simp [__eo_mk_apply, StrInReConsumeInternal.consume_wf_union_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp only [StrInReConsumeInternal.consume_wf_local]
+          exact ⟨hChain, hTail⟩
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp only [StrInReConsumeInternal.consume_wf_local]
+          exact ⟨hChain, hTail⟩
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp [StrInReConsumeInternal.consume_wf_local]
   | case12 c1 c2 ih1 ih2 =>
       constructor
       · intro hMode
@@ -4030,22 +4040,14 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
           simp [__re_flatten]
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            rw [hX] at hChain <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            rw [hY] at hTail <;>
-            simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chunk_local,
-              StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            simp [__eo_mk_apply, StrInReConsumeInternal.consume_wf_inter_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) c1 <;>
-            rw [hX] at hChain <;>
-            cases hY : __re_flatten (Term.Boolean false) c2 <;>
-            rw [hY] at hTail <;>
-            simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_union_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp only [StrInReConsumeInternal.consume_wf_local]
+          exact ⟨hChain, hTail⟩
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp [StrInReConsumeInternal.consume_wf_local]
+        · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
+          simp only [StrInReConsumeInternal.consume_wf_local]
+          exact ⟨hChain, hTail⟩
   | case13 c hCNe hAll hNone hMult hInter hUnion =>
       constructor
       · intro hMode

@@ -1666,7 +1666,9 @@ theorem alpha_eval_gen_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: `cases F` would copy a `let` into every branch, and
+      -- the recursion would then be compiled through each copy.
+      have hRec :
           ∀ {G bound' : Term} {boundVars' : List EoVarKey}
             {M' N' : SmtModel},
             sizeOf G < sizeOf F →

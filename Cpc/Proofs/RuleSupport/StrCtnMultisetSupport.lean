@@ -1434,19 +1434,11 @@ theorem str_multiset_subset_strict_empty_eq
     (hxs : xs ≠ Term.Stuck) (hnr : nr ≠ Term.Stuck) :
     __str_is_multiset_subset_strict emp xs nr =
       __str_is_multiset_subset_strict_done xs nr := by
-  rcases str_is_empty_cases emp hemp with ⟨U, rfl⟩ | rfl
-  · cases xs <;> first | exact absurd rfl hxs | (
-      cases nr <;> first | exact absurd rfl hnr | (
-        change __eo_ite (Term.Boolean true)
-            (__str_is_multiset_subset_strict_done _ _) _ =
-          __str_is_multiset_subset_strict_done _ _
-        rfl))
-  · cases xs <;> first | exact absurd rfl hxs | (
-      cases nr <;> first | exact absurd rfl hnr | (
-        change __eo_ite (Term.Boolean true)
-            (__str_is_multiset_subset_strict_done _ _) _ =
-          __str_is_multiset_subset_strict_done _ _
-        rfl))
+  -- No case split on `xs` and `nr` is needed: with `hxs` and `hnr`, `simp`
+  -- passes the program's `Stuck` arms and takes its last arm, whose `__eo_ite`
+  -- is on the empty `emp`.
+  rcases str_is_empty_cases emp hemp with ⟨U, rfl⟩ | rfl <;>
+    simp [__str_is_multiset_subset_strict, hemp, SetsEvalOpSupport.eo_ite_true]
 
 theorem atomTypedList_cons_count_pos
     (M : SmtModel) (T : SmtType) (s : Term)

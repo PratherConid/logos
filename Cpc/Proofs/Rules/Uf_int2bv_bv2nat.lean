@@ -126,13 +126,14 @@ private theorem typeof_args_of_prog_uf_int2bv_bv2nat_bool (w t : Term) :
                         hTTy, hPos] at hTySmall
                     exact ⟨n, rfl, nonneg_of_width_guard n hPos, by simpa [hTTy]⟩
                   · exfalso
-                    cases op <;>
-                      simp [ufInt2bvBv2natType, hWTy, __eo_lit_type_Numeral,
-                        __eo_typeof_eq, __eo_typeof__at_bvsize,
-                        __eo_typeof_int_to_bv, __eo_typeof_int_pow2,
-                        __eo_typeof_div, __eo_requires, __eo_gt, __eo_eq,
-                        native_ite, native_teq, native_not, __is_arith_type,
-                        hTTy] at hTOp hTySmall
+                    -- `hTOp` sends `__eo_typeof_int_to_bv` to its stuck
+                    -- catch-all arm, with no case split on `op`.
+                    simp [ufInt2bvBv2natType, hWTy, __eo_lit_type_Numeral,
+                      __eo_typeof_eq, __eo_typeof__at_bvsize,
+                      __eo_typeof_int_to_bv, __eo_typeof_int_pow2,
+                      __eo_typeof_div, __eo_requires, __eo_gt, __eo_eq,
+                      native_ite, native_teq, native_not, __is_arith_type,
+                      hTTy, hTOp] at hTySmall
               | _ =>
                   simp [ufInt2bvBv2natType, hWTy, __eo_lit_type_Numeral,
                     __eo_typeof_eq, __eo_typeof__at_bvsize,
@@ -140,27 +141,24 @@ private theorem typeof_args_of_prog_uf_int2bv_bv2nat_bool (w t : Term) :
                     __eo_typeof_div, __eo_requires, __eo_gt, __eo_eq,
                     native_ite, native_teq, native_not, __is_arith_type,
                     hTTy] at hTySmall
+            -- For a non-numeral `w` the type is stuck either way: through
+            -- `__eo_gt w (-1)` if `t` is an `Int`, and through the catch-all
+            -- arm of `__eo_typeof_int_to_bv` if not. So `t`'s type needs only
+            -- this split, not one over its constructors.
             all_goals
               exfalso
-              cases hTTy : __eo_typeof t with
-              | UOp tOp =>
-                  cases tOp <;>
-                    simpa [ufInt2bvBv2natType, hWTy, hTTy, __eo_typeof_eq,
-                      __eo_typeof__at_bvsize, __eo_typeof_int_to_bv,
-                      __eo_typeof_int_pow2, __eo_typeof_div, __eo_requires,
-                      __eo_gt, __eo_eq, native_ite, native_teq, native_not,
-                      __is_arith_type] using hTySmall
-              | _ =>
-                  simpa [ufInt2bvBv2natType, hWTy, hTTy, __eo_typeof_eq,
-                    __eo_typeof__at_bvsize, __eo_typeof_int_to_bv,
-                    __eo_typeof_int_pow2, __eo_typeof_div, __eo_requires,
-                    __eo_gt, __eo_eq, native_ite, native_teq, native_not,
-                    __is_arith_type] using hTySmall
+              by_cases hTTy : __eo_typeof t = Term.UOp UserOp.Int <;>
+                simpa [ufInt2bvBv2natType, hWTy, hTTy, __eo_typeof_eq,
+                  __eo_typeof__at_bvsize, __eo_typeof_int_to_bv,
+                  __eo_typeof_int_pow2, __eo_typeof_div, __eo_requires,
+                  __eo_gt, __eo_eq, native_ite, native_teq, native_not,
+                  __is_arith_type] using hTySmall
           · exfalso
-            cases op <;>
-              simp [ufInt2bvBv2natType, hWTy, __eo_typeof_eq,
-                __eo_typeof__at_bvsize, __eo_typeof_int_to_bv,
-                __eo_typeof_int_pow2, __eo_typeof_div] at hOp hTySmall
+            -- `hOp` sends `__eo_typeof_int_to_bv` to its stuck catch-all arm,
+            -- with no case split on `op`.
+            simp [ufInt2bvBv2natType, hWTy, __eo_typeof_eq,
+              __eo_typeof__at_bvsize, __eo_typeof_int_to_bv,
+              __eo_typeof_int_pow2, __eo_typeof_div, hOp] at hTySmall
       | _ =>
           exfalso
           simpa [ufInt2bvBv2natType, hWTy, __eo_typeof_eq,

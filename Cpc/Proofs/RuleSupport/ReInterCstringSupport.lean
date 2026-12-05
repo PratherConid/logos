@@ -104,12 +104,11 @@ theorem eqs_of_eo_and4_eq_true
 theorem eo_typeof_re_concat_ne_stuck_args_reglan (A B : Term)
     (h : __eo_typeof_re_concat A B ≠ Term.Stuck) :
     A = Term.UOp UserOp.RegLan ∧ B = Term.UOp UserOp.RegLan := by
-  cases A with
-  | UOp opA =>
-      cases opA <;> cases B with
-      | UOp opB => cases opB <;> simp [__eo_typeof_re_concat] at h ⊢
-      | _ => simp [__eo_typeof_re_concat] at h
-  | _ => cases B <;> simp [__eo_typeof_re_concat] at h
+  -- Only the `RegLan, RegLan` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_re_concat at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_re_concat_eq_reglan_args_reglan (A B : Term)
     (h : __eo_typeof_re_concat A B = Term.UOp UserOp.RegLan) :

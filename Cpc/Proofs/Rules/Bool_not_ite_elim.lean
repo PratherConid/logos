@@ -23,8 +23,9 @@ private theorem prog_bool_not_ite_elim_eq_of_ne_stuck (c1 x1 y1 : Term) :
         (Term.Apply (Term.Apply (Term.Apply Term.ite c1)
           (Term.Apply Term.not x1)) (Term.Apply Term.not y1)) := by
   intro hC1 hX1 hY1
-  cases c1 <;> cases x1 <;> cases y1 <;>
-    simp [__eo_prog_bool_not_ite_elim] at hC1 hX1 hY1 ⊢
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the equation lemma for the main arm from `hC1`, `hX1`, `hY1`.
+  simp [__eo_prog_bool_not_ite_elim]
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->

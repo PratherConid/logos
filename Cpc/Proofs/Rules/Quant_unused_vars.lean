@@ -675,8 +675,9 @@ private theorem eo_prepend_if_true_eq_local
   __eo_prepend_if (Term.Boolean true) f x res =
     Term.Apply (Term.Apply f x) res :=
 by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the equation lemma for the `Boolean true` arm from `hF`, `hX`, `hRes`.
+  simp [__eo_prepend_if]
 
 private theorem eo_prepend_if_false_eq_local
     {f x res : Term}
@@ -685,8 +686,9 @@ private theorem eo_prepend_if_false_eq_local
     (hRes : res ≠ Term.Stuck) :
   __eo_prepend_if (Term.Boolean false) f x res = res :=
 by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- As for `eo_prepend_if_true_eq_local`, `simp` takes the `≠ Stuck` facts
+  -- from the context.
+  simp [__eo_prepend_if]
 
 private theorem eo_var_env_erase_rec_eq_self_of_not_mem :
     ∀ {env : Term} {vars : List EoVarKey}
@@ -2223,6 +2225,8 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
         SmtValue.Boolean true ↔
       __smtx_model_eval M (__eo_to_smt_exists xs body) =
         SmtValue.Boolean true := by
+  -- Every shape other than `nil` and a cons of a `String` variable translates
+  -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
   cases hxs : xs
   case __eo_List_nil =>
     subst hxs
@@ -2280,19 +2284,19 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
             simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
           all_goals
             subst hname
-            simp [__eo_to_smt_exists, __smtx_model_eval]
+            exact Iff.rfl
         all_goals
           subst hy
-          simp [__eo_to_smt_exists, __smtx_model_eval]
+          exact Iff.rfl
       all_goals
         subst hg
-        simp [__eo_to_smt_exists, __smtx_model_eval]
+        exact Iff.rfl
     all_goals
       subst hf
-      simp [__eo_to_smt_exists, __smtx_model_eval]
+      exact Iff.rfl
   all_goals
     subst hxs
-    simp [__eo_to_smt_exists, __smtx_model_eval]
+    exact Iff.rfl
 
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
     (M : SmtModel) (hM : model_wf M)
@@ -2301,6 +2305,8 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
     __smtx_model_eval M
         (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.not body))) =
       __smtx_model_eval M (__eo_to_smt_exists xs body) := by
+  -- Every shape other than `nil` and a cons of a `String` variable translates
+  -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
   cases hxs : xs
   case __eo_List_nil =>
     subst hxs
@@ -2359,19 +2365,19 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
             simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
           all_goals
             subst hname
-            simp [__eo_to_smt_exists, __smtx_model_eval]
+            rfl
         all_goals
           subst hy
-          simp [__eo_to_smt_exists, __smtx_model_eval]
+          rfl
       all_goals
         subst hg
-        simp [__eo_to_smt_exists, __smtx_model_eval]
+        rfl
     all_goals
       subst hf
-      simp [__eo_to_smt_exists, __smtx_model_eval]
+      rfl
   all_goals
     subst hxs
-    simp [__eo_to_smt_exists, __smtx_model_eval]
+    rfl
 
 private theorem smtx_model_eval_eo_to_smt_forall_encoding_eq_base_of_body_eval_eq
     {xs : Term} {vars : List EoVarKey} {except : List SmtVarKey}

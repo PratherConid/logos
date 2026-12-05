@@ -54,50 +54,21 @@ private theorem typeof_args_of_prog_bv_ult_zero_1_bool (x1 n1 : Term) :
             (__eo_typeof_eq (__eo_typeof x1)
               (__eo_typeof_int_to_bv (__eo_typeof n1) n1 (Term.UOp UserOp.Int)))) =
         Term.Bool at hTy
-      cases hXTy : __eo_typeof x1 with
-      | Apply f w =>
-          cases f with
-          | UOp op =>
-              cases op
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                  native_teq, native_not, hXTy] using hTy
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                  native_teq, native_not, hXTy] using hTy
-              · cases hNTy : __eo_typeof n1 with
-                | UOp nop =>
-                    cases nop
-                    · have hEq : n1 = w :=
-                        bv_width_eq_of_typeof_bvult_at_bv_left_not_eq_bool
-                          n1 w hN1 hNTy (by simpa [hXTy] using hTy)
-                      subst n1
-                      exact ⟨w, by simpa [hXTy], rfl, hN1⟩
-                    all_goals
-                      exfalso
-                      simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                        __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                        native_teq, native_not, hXTy, hNTy] using hTy
-                | _ =>
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                      __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                      native_teq, native_not, hXTy, hNTy] using hTy
-              all_goals
-                exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                  __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                  native_teq, native_not, hXTy] using hTy
-          | _ =>
-              simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-                __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-                native_teq, native_not, hXTy] at hTy
-      | _ =>
-          simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv,
-            __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-            native_teq, native_not, hXTy] at hTy
+      -- No case split on the types is needed. Only a `BitVec` type for `x1`
+      -- avoids the catch-all arm of `__eo_typeof_bvult`.
+      obtain ⟨w, hXTy⟩ : ∃ w, __eo_typeof x1 = Term.Apply (Term.UOp UserOp.BitVec) w := by
+        by_contra hXTy
+        simp [__eo_typeof_eq, __eo_typeof_bvult, not_exists.mp hXTy] at hTy
+      -- Only an `Int` type for `n1` avoids the catch-all arm of `__eo_typeof_int_to_bv`.
+      have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int := by
+        by_contra hNTy
+        simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_int_to_bv, hXTy, hNTy,
+          hN1] at hTy
+      have hEq : n1 = w :=
+        bv_width_eq_of_typeof_bvult_at_bv_left_not_eq_bool
+          n1 w hN1 hNTy (by simpa [hXTy] using hTy)
+      subst n1
+      exact ⟨w, hXTy, rfl, hN1⟩
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :

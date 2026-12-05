@@ -970,138 +970,50 @@ private theorem dt_eq_cons_dtcons_true_spine
           __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
           native_not, native_and, SmtEval.native_not] at h
 
+/-- The final arm of `__dt_eq_cons` gives a Boolean or `Stuck`: it nests
+`__eo_requires` and `__eo_ite` over the Boolean leaves `true` and `false`,
+whatever its conditions `A`, `C` and `B` are. -/
+private theorem dt_eq_cons_final_arm_bool_or_stuck (A C B : Term) :
+    (∃ b : Bool,
+        __eo_requires A (Term.Boolean true)
+          (__eo_ite C (Term.Boolean true)
+            (__eo_requires B (Term.Boolean true) (Term.Boolean false))) =
+          Term.Boolean b) ∨
+      __eo_requires A (Term.Boolean true)
+          (__eo_ite C (Term.Boolean true)
+            (__eo_requires B (Term.Boolean true) (Term.Boolean false))) =
+        Term.Stuck := by
+  simp only [__eo_requires, __eo_ite, native_ite]
+  split_ifs <;> simp
+
+/-- `__dt_eq_cons` gives a Boolean or `Stuck` on all arguments: its recursive
+arms only strip applications. Splitting its match, rather than the arguments'
+constructors and operators, keeps the proof small. -/
+private theorem dt_eq_cons_bool_or_stuck (ct cs : Term) :
+    (∃ b : Bool, __dt_eq_cons ct cs = Term.Boolean b) ∨
+      __dt_eq_cons ct cs = Term.Stuck := by
+  unfold __dt_eq_cons
+  split
+  · exact Or.inr rfl
+  · exact Or.inr rfl
+  · exact dt_eq_cons_bool_or_stuck _ _
+  · exact dt_eq_cons_bool_or_stuck _ _
+  · exact dt_eq_cons_final_arm_bool_or_stuck _ _ _
+termination_by sizeOf ct + sizeOf cs
+-- `split` leaves the arm's equation (`ct = Term.Apply f a` or
+-- `cs = Term.Apply f a`) in each goal.
+decreasing_by
+  all_goals
+    subst_vars
+    simp only [Term.Apply.sizeOf_spec]
+    omega
+
 private theorem dt_eq_cons_dtcons_bool_or_stuck
     (s : native_String) (d : DatatypeDecl) (i : native_Nat) :
   ∀ t : Term,
     (∃ b : Bool, __dt_eq_cons (Term.DtCons s d i) t = Term.Boolean b) ∨
-      __dt_eq_cons (Term.DtCons s d i) t = Term.Stuck
-  | Term.Apply f a => by
-      simpa [__dt_eq_cons] using
-        dt_eq_cons_dtcons_bool_or_stuck s d i f
-  | Term.Stuck => by
-      simp [__dt_eq_cons]
-  | Term.UOp op => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-      all_goals
-        by_cases hSel :
-            __eo_datatype_cons_selectors_rec s d i
-              (__eo_dd_resolve s d) i 0 = Term.Stuck <;>
-          simp [hSel]
-  | Term.UOp1 op a => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-  | Term.UOp2 op a b => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-  | Term.UOp3 op a b c => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List_nil => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List_cons => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Bool => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Boolean b => by
-      cases b <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-  | Term.Numeral n => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Rational q => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.String str => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Binary w n => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Type => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.FunType => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.Var name T => by
-      cases name <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
-  | Term.DatatypeType name D => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.DatatypeTypeRef name => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.DtcAppType a b => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.DtCons s' d' i' => by
-      by_cases hEq : Term.DtCons s d i = Term.DtCons s' d' i'
-      · cases hEq
-        by_cases hSel : __eo_dt_selectors (Term.DtCons s d i) = Term.Stuck
-        · simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_is_eq,
-            __eo_is_ok, native_ite, native_teq, native_and, hSel, SmtEval.native_not]
-        · simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-            __eo_is_ok, native_ite, native_teq, native_and, hSel, SmtEval.native_not]
-      · have hRootNe : ¬(s' = s ∧ d' = d ∧ i' = i) := by
-          intro hParts
-          apply hEq
-          rcases hParts with ⟨rfl, rfl, rfl⟩
-          rfl
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_is_ok, native_ite, native_teq, native_and, hRootNe, SmtEval.native_not]
-        by_cases hLeftStuck :
-            __eo_dt_selectors (Term.DtCons s d i) = Term.Stuck
-        · simp [hLeftStuck]
-        · by_cases hRightStuck :
-              __eo_dt_selectors (Term.DtCons s' d' i') = Term.Stuck
-          · simp [hLeftStuck, hRightStuck]
-          · simp [hLeftStuck, hRightStuck]
-  | Term.DtSel name D i j => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.USort name => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-        native_not, native_and, SmtEval.native_not]
-  | Term.UConst name T => by
-      cases name <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite, native_teq,
-          native_not, native_and, SmtEval.native_not]
+      __dt_eq_cons (Term.DtCons s d i) t = Term.Stuck :=
+  dt_eq_cons_bool_or_stuck (Term.DtCons s d i)
 
 private theorem dt_eq_cons_dtcons_false_ctor_root
     (s : native_String) (d : DatatypeDecl) (i : native_Nat) :
@@ -1131,18 +1043,20 @@ private theorem dt_eq_cons_dtcons_false_ctor_root
       · exact ⟨Term.DtCons s' d' i', CtorSpineRoot.dtCons s' d' i',
           by intro hRoot; exact hEq hRoot.symm⟩
   | Term.UOp op, h => by
-      cases op
-      all_goals
-        first
-        | exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit,
-            by intro hEq; cases hEq⟩
-        | exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple,
-            by intro hEq; cases hEq⟩
-        | (exfalso
-           simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-             __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-             native_teq, native_not, native_and, SmtEval.native_not] at h
-           try split at h <;> cases h)
+      by_cases hTuple : op = UserOp.tuple
+      · subst hTuple
+        exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple, by intro hEq; cases hEq⟩
+      by_cases hUnit : op = UserOp.tuple_unit
+      · subst hUnit
+        exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit,
+          by intro hEq; cases hEq⟩
+      -- Any other operator has no selectors, so the final arm's requirement on
+      -- `t` fails: the result is `Stuck`, not `false`. No split on `op` needed.
+      exfalso
+      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
+        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
+        native_teq, native_not, native_and, SmtEval.native_not, Ne.symm hTuple,
+        Ne.symm hUnit] at h
   | Term.Stuck, h => by
       simp [__dt_eq_cons] at h
   | Term.UOp1 op a, h => by
@@ -1240,114 +1154,8 @@ private theorem dt_eq_cons_tupleUnit_bool_or_stuck :
   ∀ t : Term,
     (∃ b : Bool,
       __dt_eq_cons (Term.UOp UserOp.tuple_unit) t = Term.Boolean b) ∨
-      __dt_eq_cons (Term.UOp UserOp.tuple_unit) t = Term.Stuck
-  | Term.Apply f a => by
-      simpa [__dt_eq_cons] using dt_eq_cons_tupleUnit_bool_or_stuck f
-  | Term.Stuck => by
-      simp [__dt_eq_cons]
-  | Term.UOp op => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.DtCons s d i => by
-      by_cases hSel : __eo_dt_selectors (Term.DtCons s d i) = Term.Stuck
-      · simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_is_ok, native_ite, native_teq, native_not, native_and,
-          hSel, SmtEval.native_not]
-      · simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_is_ok, native_ite, native_teq, native_not, native_and,
-          hSel, SmtEval.native_not]
-  | Term.UOp1 op a => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.UOp2 op a b => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.UOp3 op a b c => by
-      cases op <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List_nil => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.__eo_List_cons => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Bool => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Boolean b => by
-      cases b <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Numeral n => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Rational q => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.String str => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Binary w n => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Type => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.FunType => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.Var name T => by
-      cases name <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.DatatypeType name D => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.DatatypeTypeRef name => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.DtcAppType a b => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.DtSel name D i j => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.USort name => by
-      simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-        __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-        native_teq, native_not, native_and, SmtEval.native_not]
-  | Term.UConst name T => by
-      cases name <;>
-        simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_eq, __eo_is_eq,
-          __eo_dt_selectors, __eo_dt_selectors_main, __eo_is_ok, native_ite,
-          native_teq, native_not, native_and, SmtEval.native_not]
+      __dt_eq_cons (Term.UOp UserOp.tuple_unit) t = Term.Stuck :=
+  dt_eq_cons_bool_or_stuck (Term.UOp UserOp.tuple_unit)
 
 private theorem dt_eq_cons_tupleUnit_false_ctor_root :
   ∀ t : Term,

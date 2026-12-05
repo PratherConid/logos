@@ -138,13 +138,9 @@ private theorem prog_seq_rev_concat_raw
                 (__eo_list_singleton_elim Term.str_concat
                   (Term.Apply (Term.Apply Term.str_concat x1) y1))))
             (__eo_nil Term.str_concat (__eo_typeof (Term.Apply Term.str_rev z1))))) := by
-  cases hx1 : x1 <;> first
-    | exact False.elim (hX1 hx1)
-    | (cases hy1 : y1 <;> first
-        | exact False.elim (hY1 hy1)
-        | (cases hz1 : z1 <;> first
-            | exact False.elim (hZ1 hz1)
-            | rfl))
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the equation lemma for the main arm from `hX1`, `hY1`, `hZ1`.
+  simp [__eo_prog_seq_rev_concat, hX1, hY1, hZ1]
 
 /-- `__eo_mk_apply` collapses to `Term.Apply` when both arguments are non-stuck. -/
 private theorem mk_apply_collapse {f a : Term}

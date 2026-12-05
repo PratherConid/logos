@@ -29,13 +29,9 @@ private theorem prog_str_to_lower_concat_raw
               (__eo_mk_apply Term.str_to_lower
                 (__str_nary_elim (mkConcat s2 s3))))
             (Term.String []))) := by
-  cases hs1 : s1 <;> first
-    | exact False.elim (hS1 hs1)
-    | (cases hs2 : s2 <;> first
-        | exact False.elim (hS2 hs2)
-        | (cases hs3 : s3 <;> first
-            | exact False.elim (hS3 hs3)
-            | rfl))
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the equation lemma for the main arm from `hS1`, `hS2`, `hS3`.
+  simp [__eo_prog_str_to_lower_concat, hS1, hS2, hS3]
 
 /-- Reduces the program to the readable `mkEq`/`mkConcat` form, given that all
     three arguments and the nary-elim are non-stuck. -/

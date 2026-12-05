@@ -122,11 +122,16 @@ private theorem right_source_eq_pattern_of_not_cons
       (__eo_nil (Term.UOp UserOp.str_concat) (__eo_typeof t1)) =
         Term.Boolean true
     rw [hT1EoTy]
-    cases U <;>
-      simp [nilFor, __eo_nil, __eo_nil_str_concat, __seq_empty,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
-        native_teq] at hNilNe ⊢
-    case UOp uop => cases uop <;> simp at hNilNe ⊢
+    -- The nil of a sequence type is `__seq_empty`: the empty string for
+    -- `Seq Char`, a `seq_empty` otherwise. Both are `str_concat` nils, so no
+    -- case split on `U` is needed.
+    change __eo_is_list_nil (Term.UOp UserOp.str_concat)
+      (__seq_empty (Term.Apply Term.Seq U)) = Term.Boolean true
+    unfold __seq_empty
+    split
+    · contradiction
+    · rfl
+    · rfl
   have hNilList : __eo_is_list op (nilFor t1) = Term.Boolean true :=
     eo_is_list_str_concat_nil_true_of_nil_true (nilFor t1) hNilNil
   have hRightTailList : __eo_is_list op (rightTail t1 t2) =

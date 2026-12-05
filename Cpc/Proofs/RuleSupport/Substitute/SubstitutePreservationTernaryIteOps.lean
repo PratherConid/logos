@@ -22,9 +22,21 @@ private theorem eo_typeof_ite_arg_types_of_ne_stuck
     {C X Y : Term}
     (h : __eo_typeof_ite C X Y ≠ Term.Stuck) :
     C = Term.Bool ∧ X ≠ Term.Stuck ∧ Y ≠ Term.Stuck ∧ Y = X := by
-  cases C <;> cases X <;> cases Y <;>
-    simp_all [__eo_typeof_ite, __eo_requires, __eo_eq, native_ite,
-      native_teq]
+  -- A stuck branch makes the type stuck (the first two arms).
+  have hX : X ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_ite] at h
+  have hY : Y ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_ite, hX] at h
+  -- Only a `Bool` condition avoids the last, catch-all arm.
+  have hC : C = Term.Bool := by
+    by_contra hC
+    simp [__eo_typeof_ite, hC, hX, hY] at h
+  subst hC
+  simp [__eo_typeof_ite, hX, hY] at h
+  exact ⟨rfl, hX, hY,
+    support_eq_of_eo_eq_true X Y (support_eo_requires_cond_eq_of_non_stuck h)⟩
 
 theorem substitute_simul_ite_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}

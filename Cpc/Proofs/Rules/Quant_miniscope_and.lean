@@ -700,37 +700,11 @@ private theorem mk_quant_miniscope_and_invalid_type_none
   by_cases hx : x = Term.Stuck
   · subst x
     simp [__mk_quant_miniscope_and, smtx_typeof_eo_to_smt_stuck_none]
-  · cases F with
-    | Boolean b =>
-        cases b
-        · cases x <;>
-            simp [__mk_quant_miniscope_and,
-              smtx_typeof_eo_to_smt_stuck_none] at hx ⊢
-        · exact False.elim (hTrue rfl)
-    | Apply lhs fs =>
-        cases lhs with
-        | Apply op f =>
-            cases op with
-            | UOp u =>
-                cases u with
-                | and =>
-                    exact False.elim (hAnd f fs rfl)
-                | _ =>
-                    cases x <;>
-                      simp [__mk_quant_miniscope_and,
-                        smtx_typeof_eo_to_smt_stuck_none] at hx ⊢
-            | _ =>
-                cases x <;>
-                  simp [__mk_quant_miniscope_and,
-                    smtx_typeof_eo_to_smt_stuck_none] at hx ⊢
-        | _ =>
-            cases x <;>
-              simp [__mk_quant_miniscope_and,
-                smtx_typeof_eo_to_smt_stuck_none] at hx ⊢
-    | _ =>
-        cases x <;>
-          simp [__mk_quant_miniscope_and,
-            smtx_typeof_eo_to_smt_stuck_none] at hx ⊢
+  · -- No case split on `F` or `x` is needed: `simp` discharges the side
+    -- conditions of the last, catch-all arm from `hx`, `hTrue` and `hAnd`
+    -- (once `hAnd` states the `and` pattern itself).
+    unfold qand at hAnd
+    simp [__mk_quant_miniscope_and, smtx_typeof_eo_to_smt_stuck_none]
 
 private theorem smtx_model_eval_quant_miniscope_and_invalid
     (M : SmtModel) (hM : model_wf M) (x F : Term) :
@@ -989,26 +963,14 @@ private theorem smtx_model_eval_quant_miniscope_and_mk
                       exact hEval
                     simpa [qand] using hEvalMk
               | _ =>
-                  have hRhsNN :=
-                    qeq_rhs_non_none_of_has_bool_type _ _ hBool
-                  exact False.elim (hRhsNN (by
-                    cases x <;>
-                      simp [__mk_quant_miniscope_and,
-                        smtx_typeof_eo_to_smt_stuck_none]))
+                  exact smtx_model_eval_quant_miniscope_and_invalid M hM x
+                    _ (by simp) (by intro _ _ hEq; cases hEq) hBool
           | _ =>
-              have hRhsNN :=
-                qeq_rhs_non_none_of_has_bool_type _ _ hBool
-              exact False.elim (hRhsNN (by
-                cases x <;>
-                  simp [__mk_quant_miniscope_and,
-                    smtx_typeof_eo_to_smt_stuck_none]))
+              exact smtx_model_eval_quant_miniscope_and_invalid M hM x
+                _ (by simp) (by intro _ _ hEq; cases hEq) hBool
       | _ =>
-          have hRhsNN :=
-            qeq_rhs_non_none_of_has_bool_type _ _ hBool
-          exact False.elim (hRhsNN (by
-            cases x <;>
-              simp [__mk_quant_miniscope_and,
-                smtx_typeof_eo_to_smt_stuck_none]))
+          exact smtx_model_eval_quant_miniscope_and_invalid M hM x
+            _ (by simp) (by intro _ _ hEq; cases hEq) hBool
   | Term.Boolean false => by
       intro hBool
       exact smtx_model_eval_quant_miniscope_and_invalid M hM x

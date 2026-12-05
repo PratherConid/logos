@@ -71,11 +71,12 @@ private theorem are_distinct_terms_list_rec_cons_true
         (Term.Boolean false) =
       Term.Boolean true := by
   intro h
-  cases t <;> try exact False.elim (ht rfl)
-  all_goals
-    cases T <;>
-      simp [__are_distinct_terms_list_rec] at h ⊢
-  all_goals exact h
+  -- No case split on `t` or `T` is needed: with `ht` and `hT`, `simp` passes
+  -- the program's `Stuck` arms and reduces `h` to its `cons` arm.
+  have hT : T ≠ Term.Stuck := by
+    rintro rfl
+    simp [__are_distinct_terms_list_rec] at h
+  simpa [__are_distinct_terms_list_rec] using h
 
 private theorem are_distinct_terms_list_cons_true
     {x xs T : Term} :

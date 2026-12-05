@@ -850,20 +850,29 @@ theorem substitute_simul_uop1_tuple_update_preserves_type_and_translation_of_typ
   have hYTrans : RuleProofs.eo_has_smt_translation y := by
     simpa [RuleProofs.eo_has_smt_translation, eoHasSmtTranslation]
       using hYTransEo
+  -- A stuck index, or a stuck argument type, makes the type stuck (the first
+  -- three arms of `__eo_typeof_tuple_update`). Given the earlier arguments'
+  -- `≠ Stuck` facts, `simp` passes those arms without a case split.
+  have hIdx : idx ≠ Term.Stuck := by
+    rintro rfl
+    apply hTyApply
+    change __eo_typeof_tuple_update (__eo_typeof Term.Stuck) Term.Stuck
+      (__eo_typeof xSub) (__eo_typeof ySub) = Term.Stuck
+    simp [__eo_typeof_tuple_update]
   have hXSubTy : __eo_typeof xSub ≠ Term.Stuck := by
     intro hXStuck
     apply hTyApply
     change __eo_typeof_tuple_update (__eo_typeof idx) idx
       (__eo_typeof xSub) (__eo_typeof ySub) = Term.Stuck
     rw [hXStuck]
-    cases __eo_typeof idx <;> cases idx <;> rfl
+    simp [__eo_typeof_tuple_update, hIdx]
   have hYSubTy : __eo_typeof ySub ≠ Term.Stuck := by
     intro hYStuck
     apply hTyApply
     change __eo_typeof_tuple_update (__eo_typeof idx) idx
       (__eo_typeof xSub) (__eo_typeof ySub) = Term.Stuck
     rw [hYStuck]
-    cases __eo_typeof idx <;> cases idx <;> cases __eo_typeof xSub <;> rfl
+    simp [__eo_typeof_tuple_update, hIdx, hXSubTy]
   have hXBoth := hRecX hXTrans hXSubTy
   have hYBoth := hRecY hYTrans hYSubTy
   have hTypeApply :
