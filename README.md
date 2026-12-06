@@ -287,8 +287,9 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
 - A Lean command (a theorem, a definition, an attribute, ...) that takes longer
   than 300 s fails the build, once the build is over. Both lakefiles turn on
   Lean's profiler for commands of 120 s or more, so the log also shows those
-  getting close, and `scripts/check-command-times.py` reads the build's output;
-  it lists the commands allowed to take longer, each with a TODO.
+  getting close, and `scripts/check-command-times.py` reads the build's output.
+  A command that cannot be made faster yet can be allowed to take longer by
+  listing it there, with a TODO.
 - The `checker-boundary` group builds both executables in a temporary tree
   containing only their source imports, with all semantic and verification
   sources absent. This also excludes caches from earlier proof builds.

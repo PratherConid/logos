@@ -28,14 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # The commands that may take longer than the limit: each one's source file, and the text it
-# starts with there.
-ALLOWED = [
-    # TODO: make this command fast, and remove it from this list. It takes about 250 s
-    # (246 s on 2026-12-05). Adding the generated `__eo_translatable_rule_args`, a match on the
-    # 626 constructors of `CRule`, to the simp set makes its equation lemmas. Splitting `CRule`
-    # into one type a group of rules made the module 20 s, but needed a change to ethos.
-    ('Cpc/TranslationChecks.lean', 'attribute [simp] __eo_translatable_rule_args'),
-]
+# starts with there, such as ('Cpc/Foo.lean', 'theorem foo'). Put a TODO above each one, saying
+# why it is slow and what would make it fast.
+ALLOWED = []
 
 # A top-level profiler line of Lean's output, as Lake prints it. The lines nested under it are
 # part of its time.
@@ -96,7 +91,7 @@ def main():
         print(f'Allowed to take longer than {a.limit:g} s: {path}:{line}, {seconds:.0f} s: {what}',
               flush=True)
     if not failed:
-        print(f'No other command took longer than {a.limit:g} s.')
+        print(f'No {"other " if allowed else ""}command took longer than {a.limit:g} s.')
         return 0
     print(f'error: {len(failed)} command(s) took longer than {a.limit:g} s:', file=sys.stderr)
     for (path, line, _), seconds, what in failed:
