@@ -1,11 +1,16 @@
 name = "Cpc"
 version = "0.1.0"
 defaultTargets = ["Logos", "Cpc", "CpcMini"]
-# Lean's profiler reports each command of 120 s or more in the build's output,
-# which scripts/check-command-times.py checks in CI. Lake does not record weak
-# arguments in its traces, so changing them rebuilds nothing: run `lake clean`
-# to rebuild with new ones. CI's cache keys hash them, so CI starts over.
-weakLeanArgs = ["-Dtrace.profiler=true", "-Dtrace.profiler.threshold=120000"]
+# Lean's profiler reports each command of 10^9 heartbeats or more in the
+# build's output, which scripts/check-command-heartbeats.py checks in CI. Lake
+# does not record weak arguments in its traces, so changing them rebuilds
+# nothing: run `lake clean` to rebuild with new ones. CI's cache keys hash them,
+# so CI starts over.
+weakLeanArgs = [
+  "-Dtrace.profiler=true",
+  "-Dtrace.profiler.useHeartbeats=true",
+  "-Dtrace.profiler.threshold=1000000000",
+]
 
 [[lean_lib]]
 name = "Logos"

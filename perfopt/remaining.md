@@ -90,5 +90,40 @@ The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the s
   `RuleLemmas` is generated: splitting it is a generator change (ask first).
 - **The check:** a textual script, like `scripts/check-rule-style.sh`, run in the
   `proof-modularity` group of `scripts/run-ci.sh` (no build needed). It fails on a theorem over
-  1,000 lines, except the ones it lists, each with a TODO, as `check-command-times.py` does. It
+  1,000 lines, except the ones it lists, each with a TODO, as `check-command-heartbeats.py` does. It
   can go in before the splits, listing the theorems above; each split then removes one.
+
+**The repo-wide `maxHeartbeats` increase** (time and robustness):
+- **The increase:** Lean's default is 200,000 (thousands of heartbeats, i.e. small allocations).
+  The repository raises it almost everywhere, so a proof can get much more expensive without
+  failing.
+  - Both lakefiles pass `-DmaxHeartbeats=10000000` (50x) for `Cpc` and `CpcVerification`.
+    `time_file.py` and `scripts/check-checker-soundness.sh` copy it.
+  - 904 files set it themselves, which overrides the lakefiles: 897 at file level to
+    10,000,000, including 625 of the 626 rule files (`Uf_sbv_to_int_elim` sets 4,000,000). A
+    few go higher: no limit (`0`) in `CheckerCore`,
+    both `CheckerState`s and `Invariants/Stability`, 1,000,000,000 in `QdsCtor`, 40,000,000 in
+    the two `StrReplaceReAll` supports, and 18 declarations with `100000000 in`.
+  - The generator writes it into `Cpc/Logos.lean`, `SmtTranslate`, `SmtTyping`, `RuleLemmas` and
+    `CpcMini/Logos.lean`. It is also in ethos's rule template
+    (`plugins/lean_meta/lean_meta_rule.lean`), which the rule files started from.
+- **What the default would catch** (measured 2026-12-05 with `trace.profiler.useHeartbeats`, in
+  thousands): the largest nodes are the match splitters of `Bv_extract_mult_leading_bit`
+  (1,107,000), `BvConcatPullupSupport` (518,000) and `__eo_to_smt` (317,000), and the equation
+  lemmas of `__smtx_model_eval` and `__smtx_typeof` (208,000). The largest proof is Aci_norm's
+  `smt_value_rel_of_aci_norm_guard_true` (185,000). Only the modules of the commands of 10 s or
+  more above were measured.
+  - Not yet known: whether `maxHeartbeats` limits those on-demand lemmas. The profiler reports
+    them apart from the theorem that needed them.
+- **The fix:**
+  - Remove the file-level `set_option maxHeartbeats` from the proof files, and
+    `-DmaxHeartbeats` from the lakefiles and `time_file.py`, so that the default applies.
+    Removing `0` (no limit) matters most.
+  - Build. A declaration that now fails either gets faster, or gets
+    `set_option maxHeartbeats N in` with N about twice its count and a TODO, as
+    `check-command-heartbeats.py` lists its exceptions.
+  - The generated files and the ethos template are generator changes (ask first; ethos is best
+    left alone). The template affects only new rule files, so the existing ones can change
+    without it.
+- **The check:** `scripts/check-rule-style.sh` (textual) can then fail on a file-level
+  `set_option maxHeartbeats` in a proof file, so it doesn't come back with a new rule file.

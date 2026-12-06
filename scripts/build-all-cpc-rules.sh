@@ -36,10 +36,11 @@ Options:
                        kept, so a later run continues.
   --check              Build nothing: exit 0 if every target is built and up
                        to date, 1 if not.
-  --check-command-times
-                       After the build, exit 1 if a Lean command took longer
-                       than scripts/check-command-times.py allows (300 s,
-                       except the commands it lists). CI builds this way.
+  --check-command-heartbeats
+                       After the build, exit 1 if a Lean command used more
+                       heartbeats than scripts/check-command-heartbeats.py
+                       allows (2*10^9, except the commands it lists). CI
+                       builds this way.
   --log FILE           Progress, one line per Lake invocation, and the output
                        of each failed invocation beside it as FILE.<step>.fail
                        (default: .lake/build-all-cpc-rules.log).
@@ -49,7 +50,7 @@ Options:
   -h, --help           Show this help.
 
 Exit status: 0 when everything is built, 1 when a step failed (or, with
---check-command-times, a command took too long), 2 for a usage error, 3 when
+--check-command-heartbeats, a command used too many), 2 for a usage error, 3 when
 the budget ran out first.
 
 Examples:
@@ -79,7 +80,7 @@ with_checker=false
 package=Cpc
 budget=""
 check=false
-check_times=false
+check_heartbeats=false
 log=""
 targets_file=""
 
@@ -97,7 +98,7 @@ while [ "$#" -gt 0 ]; do
     --budget) budget="${2:-}"; shift ;;
     --budget=*) budget="${1#--budget=}" ;;
     --check) check=true ;;
-    --check-command-times) check_times=true ;;
+    --check-command-heartbeats) check_heartbeats=true ;;
     --targets) targets_file="${2:-}"; shift ;;
     --targets=*) targets_file="${1#--targets=}" ;;
     --log) log="${2:-}"; shift ;;
@@ -237,8 +238,8 @@ fi
 if [ -n "${budget}" ]; then
   echo "Budget: ${budget} minutes"
 fi
-if [ "${check_times}" = true ]; then
-  echo "Then: the command times (scripts/check-command-times.py)"
+if [ "${check_heartbeats}" = true ]; then
+  echo "Then: the command heartbeats (scripts/check-command-heartbeats.py)"
 fi
 echo "Progress log: ${log}"
 echo
@@ -352,15 +353,15 @@ print_errors() {
   ' "$1"
 }
 
-# With --check-command-times, the output of every step, which
-# check-command-times.py reads once the build is over.
+# With --check-command-heartbeats, the output of every step, which
+# check-command-heartbeats.py reads once the build is over.
 build_output="${log}.output"
 
 if [ "${dry_run}" != true ]; then
   mkdir -p "$(dirname "${log}")"
   : > "${log}"
   : > "${seen_errors}"
-  if [ "${check_times}" = true ]; then
+  if [ "${check_heartbeats}" = true ]; then
     : > "${build_output}"
   fi
 fi
@@ -425,7 +426,7 @@ step() {
 
   echo "==> ${label} ($# target(s))"
   lake_build "${label}" "${seconds}" "$@"
-  if [ "${check_times}" = true ]; then
+  if [ "${check_heartbeats}" = true ]; then
     cat "${log}.current" >> "${build_output}"
   fi
   if [ "${rc}" -ne 0 ] && [ -n "${deadline}" ] && [ "$(date +%s)" -ge "${deadline}" ]; then
@@ -458,22 +459,22 @@ if [ "${with_checker}" = true ]; then
 fi
 
 if [ "${dry_run}" = true ]; then
-  if [ "${check_times}" = true ]; then
-    echo "Then: python3 scripts/check-command-times.py ${build_output}"
+  if [ "${check_heartbeats}" = true ]; then
+    echo "Then: python3 scripts/check-command-heartbeats.py ${build_output}"
   fi
   exit 0
 fi
 
-# Once the build is over, so that a slow command does not cut it short.
-slow_commands=false
-if [ "${check_times}" = true ]; then
+# Once the build is over, so that an expensive command does not cut it short.
+costly_commands=false
+if [ "${check_heartbeats}" = true ]; then
   echo
-  python3 "${script_dir}/check-command-times.py" "${build_output}" || slow_commands=true
+  python3 "${script_dir}/check-command-heartbeats.py" "${build_output}" || costly_commands=true
 fi
 
 summary="${what}: ${#failed_steps[@]} step(s) failed, ${unfinished} unfinished (out of time)"
-if [ "${slow_commands}" = true ]; then
-  summary+=", commands took too long"
+if [ "${costly_commands}" = true ]; then
+  summary+=", commands used too many heartbeats"
 fi
 summary+=", $(( $(date +%s) - start ))s"
 echo "${summary}" >> "${log}"
@@ -484,7 +485,7 @@ if [ "${#failed_steps[@]}" -gt 0 ]; then
   printf '  %s\n' "${failed_steps[@]}" >&2
   exit 1
 fi
-if [ "${slow_commands}" = true ]; then
+if [ "${costly_commands}" = true ]; then
   exit 1
 fi
 if [ "${unfinished}" -gt 0 ]; then

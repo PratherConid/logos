@@ -24,8 +24,10 @@
 #    the library (the checker, TODO) and checks that the whole proof is
 #    built.
 #
-# Each job's build, once it is over, fails if a Lean command took longer than
-# 300 s (scripts/check-command-times.py, which lists the exceptions).
+# Each job's build, once it is over, fails if a Lean command used more than
+# 2*10^9 heartbeats (scripts/check-command-heartbeats.py, which lists the
+# exceptions). Heartbeats count allocations, so they do not depend on how fast
+# or busy the runner is.
 #
 # Builds pass from job to job as artifacts of the run (zstd tarballs, kept 3
 # days: scripts/cpc-proofs-archive.sh), not through the cache, so that a run
@@ -177,7 +179,7 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/base.txt" \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times \
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats \
             --log .lake/base.log || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::The base is not built after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
@@ -333,7 +335,7 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/batch-${{ matrix.batch }}.txt" \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job built."
           fi
@@ -413,7 +415,7 @@ jobs:
           : > .lake/no-targets.txt
           rc=0
           bash scripts/build-all-cpc-rules.sh --with-checker --targets .lake/no-targets.txt \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi

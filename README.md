@@ -284,10 +284,13 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
 - A failed proof's Lean errors are printed in the job's log (after the
   collapsed output of the Lake invocation that failed) and shown as annotations
   on the run's summary page.
-- A Lean command (a theorem, a definition, an attribute, ...) that takes longer
-  than 300 s fails the build, once the build is over. Both lakefiles turn on
-  Lean's profiler for commands of 120 s or more, so the log also shows those
-  getting close, and `scripts/check-command-times.py` reads the build's output.
+- A Lean command (a theorem, a definition, an attribute, ...) that uses more
+  than 2*10^9 heartbeats fails the build, once the build is over. A heartbeat is
+  a small memory allocation (`maxHeartbeats` counts them in thousands), so the
+  count does not depend on how fast or busy the machine is. Both lakefiles turn
+  on Lean's profiler, in heartbeats, for commands of 10^9 or more, so the log
+  also shows those getting close, and `scripts/check-command-heartbeats.py`
+  reads the build's output.
   A command that cannot be made faster yet can be allowed to take longer by
   listing it there, with a TODO.
 - The `checker-boundary` group builds both executables in a temporary tree

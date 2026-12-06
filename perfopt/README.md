@@ -59,26 +59,29 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
 
 ## 1. Turn the profiler on
 
-`weakLeanArgs` in `verification/lakefile.toml` already turns the profiler on, for CI's check of
-command times. For the pass, add `-j1` and `-DElab.async=false`, and lower the threshold from
-120000 to 5000, so that the profiler's group reads:
+`weakLeanArgs` in `verification/lakefile.toml` already turns the profiler on, in heartbeats, for
+CI's check. For the pass, add `-j1` and `-DElab.async=false`, turn heartbeats off and set the
+threshold to 5000, so that the profiler's group reads:
 
 ```toml
   "-j1",
   "-DElab.async=false",
   "-Dtrace.profiler=true",
+  "-Dtrace.profiler.useHeartbeats=false",
   "-Dtrace.profiler.threshold=5000",
 ```
 
 - **What they do:** `-j1` gives each Lean process one thread. `Elab.async=false` puts each
-  command's whole time on one line of the build log, including its proof and kernel check. The
-  threshold (in ms) lists only commands of 5 s or more.
+  command's whole time on one line of the build log, including its proof and kernel check. With
+  heartbeats off, the profiler reports seconds, and the threshold (in ms) lists only commands of
+  5 s or more.
 - **Clean build:** Lake doesn't record `weakLeanArgs` in its traces, so adding or removing them
   rebuilds nothing. Measure with a clean build.
 - **One lakefile:** build every module of the pass with this lakefile, flags included. Never
   build some modules with a copy that lacks them (`lake -f`). See "On-demand lemmas made twice"
   in `fixes.md`.
-- **Before committing,** remove the flags and set the threshold back to 120000.
+- **Before committing,** remove `-j1` and `-DElab.async=false`, set `useHeartbeats` back to
+  `true` and the threshold back to 1000000000.
 
 ## 2. Measure
 

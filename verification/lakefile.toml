@@ -3,10 +3,11 @@ version = "0.1.0"
 srcDir = ".."
 defaultTargets = ["Cpc.ApiChecks", "Cpc.Proofs.StaticTyping", "CpcMini.Proofs.Checker"]
 weakLeanArgs = [
-  # Lean's profiler reports each command of 120 s or more in the build's output,
-  # which scripts/check-command-times.py checks in CI.
+  # Lean's profiler reports each command of 10^9 heartbeats or more in the
+  # build's output, which scripts/check-command-heartbeats.py checks in CI.
   "-Dtrace.profiler=true",
-  "-Dtrace.profiler.threshold=120000",
+  "-Dtrace.profiler.useHeartbeats=true",
+  "-Dtrace.profiler.threshold=1000000000",
   # Mathlib's linters are for Mathlib's own style; they do not apply to this project,
   # whose generated code breaks several and whose build treats warnings as errors.
   "-Dweak.linter.mathlibStandardSet=false",

@@ -144,8 +144,8 @@ run_regressions() {
 # runner (four cores). Lake runs a Lean process a core, or CPC_PROOFS_JOBS (6
 # in CI, set in .github/workflows/cpc-proofs.yml). Lake keeps what it built, so
 # a second run rebuilds only what changed. Once the build is over, this fails if
-# a Lean command took longer than 300 s (scripts/check-command-times.py, which
-# lists the exceptions).
+# a Lean command used more than 2*10^9 heartbeats
+# (scripts/check-command-heartbeats.py, which lists the exceptions).
 #
 # With CPC_PROOFS_BUDGET (minutes), this exits 3 when time is up before the
 # build is complete, and a rerun continues. CI builds it this way when little
@@ -156,7 +156,7 @@ run_regressions() {
 # ApiCorrect.lean with the rules stubbed, is not needed here: both are built in
 # full.
 run_cpc_proofs() {
-  local args=(--with-checker --check-command-times)
+  local args=(--with-checker --check-command-heartbeats)
   if [ -n "${CPC_PROOFS_JOBS:-}" ]; then
     args+=(--jobs "${CPC_PROOFS_JOBS}")
   fi
