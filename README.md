@@ -257,7 +257,9 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
   a rule or changes a definition many proofs share rebuilds most of the proof,
   and takes TODO: every proof imports the generated `Cpc/Logos.lean`, which
   lists the rules. Its later pushes start from its own last build, and rebuild
-  only what changed since.
+  only what changed since. One that changes the lakefiles' `weakLeanArgs`
+  starts from scratch: Lake does not record them, so it would otherwise keep
+  what was built with the old ones.
 - Drafts get the quick checks only; the full proof is built when the pull
   request is marked ready for review, and on every push after that.
 - The repository's cache is limited to 10 GB. Only main saves the dependencies;

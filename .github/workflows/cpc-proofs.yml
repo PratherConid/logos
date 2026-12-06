@@ -45,6 +45,10 @@
 #   what they import, not by file times. Its later runs (a rerun, the next
 #   push) restore its own, and rebuild only what changed since: a pull request
 #   that adds a rule pays the rebuild (TODO) once, not on every push.
+# - A change to the lakefiles' weakLeanArgs starts from scratch instead: Lake
+#   does not record them, so the keys start with their hash
+#   (.github/actions/cpc-proofs-setup), and no build made with other ones is
+#   restored.
 # - ci.yml's `cpc_proofs_cleanup` removes a pull request's entries once it is
 #   merged, on the run of the merge commit on main, leaving the repository's
 #   10 GB to main's and the open pull requests'. (A pull request closed
@@ -136,8 +140,9 @@ jobs:
           stage: base
 
       # The most recent build: this ref's (an earlier run, or one that did
-      # not finish), else main's; for this build configuration, else any, of
-      # which Lake rebuilds what differs.
+      # not finish), else main's; for this build configuration, else any made
+      # with the same weakLeanArgs, of which Lake rebuilds what differs. (It
+      # does not record weakLeanArgs, so it would rebuild nothing for them.)
       - name: Restore the proof build
         id: restore
         uses: actions/cache/restore@v5
@@ -148,7 +153,7 @@ jobs:
           key: ${{ steps.setup.outputs.save-key }}
           restore-keys: |
             ${{ steps.setup.outputs.build-prefix }}
-            cpc-proofs-${{ runner.os }}-
+            ${{ steps.setup.outputs.weak-args-prefix }}
 
       - name: Is the proof built already?
         id: warm
