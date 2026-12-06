@@ -38,7 +38,7 @@ Options:
                        to date, 1 if not.
   --check-command-times
                        After the build, exit 1 if a Lean command took longer
-                       than scripts/check-command-times.py allows (120 s,
+                       than scripts/check-command-times.py allows (300 s,
                        except the commands it lists). CI builds this way.
   --log FILE           Progress, one line per Lake invocation, and the output
                        of each failed invocation beside it as FILE.<step>.fail

@@ -13,7 +13,9 @@ A proof elaborated in parallel with the rest of its file is reported apart from 
 `[Elab.async] ... elaborating proof of foo`, at the command's position. Lake prints these lines
 again for a module it replays, so a module built earlier with the profiler on is checked too.
 
-A command that ALLOWED lists may take longer: it is printed, but does not fail the check.
+The limit, 300 s, is above that threshold: GitHub's runners are several times slower than a
+workstation, and a command between the two is in the log, without failing the check. A
+command that ALLOWED lists may take longer: it is printed, but does not fail the check.
 
 Exit status: 0, or 1 if a command that ALLOWED does not list took longer than the limit.
 """
@@ -65,8 +67,8 @@ def is_allowed(path, line, column):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--limit', type=float, default=120,
-                    help='seconds (default 120; the lakefiles report commands from 120 s)')
+    ap.add_argument('--limit', type=float, default=300,
+                    help='seconds (default 300; the lakefiles report commands from 120 s)')
     ap.add_argument('logs', nargs='+', type=Path)
     a = ap.parse_args()
 

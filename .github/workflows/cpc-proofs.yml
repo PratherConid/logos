@@ -25,7 +25,7 @@
 #    built.
 #
 # Each job's build, once it is over, fails if a Lean command took longer than
-# 120 s (scripts/check-command-times.py, which lists the exceptions).
+# 300 s (scripts/check-command-times.py, which lists the exceptions).
 #
 # Builds pass from job to job as artifacts of the run (zstd tarballs, kept 3
 # days: scripts/cpc-proofs-archive.sh), not through the cache, so that a run

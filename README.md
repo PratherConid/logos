@@ -285,10 +285,10 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
   collapsed output of the Lake invocation that failed) and shown as annotations
   on the run's summary page.
 - A Lean command (a theorem, a definition, an attribute, ...) that takes longer
-  than 120 s fails the build, once the build is over. Both lakefiles turn on
-  Lean's profiler for such commands, and `scripts/check-command-times.py` reads
-  the build's output; it lists the commands allowed to take longer, each with a
-  TODO.
+  than 300 s fails the build, once the build is over. Both lakefiles turn on
+  Lean's profiler for commands of 120 s or more, so the log also shows those
+  getting close, and `scripts/check-command-times.py` reads the build's output;
+  it lists the commands allowed to take longer, each with a TODO.
 - The `checker-boundary` group builds both executables in a temporary tree
   containing only their source imports, with all semantic and verification
   sources absent. This also excludes caches from earlier proof builds.
