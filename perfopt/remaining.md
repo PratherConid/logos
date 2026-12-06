@@ -57,3 +57,38 @@ The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the s
     theorem, also saves making the lemmas.
 - **The list:** `grep -rnE "\.(eq_[0-9]+|eq_def)\b" Cpc/Proofs --include=*.lean` (4,322 lines,
   comments included).
+
+**Proofs over 1,000 lines** (code quality, not time), then a CI check against them:
+- **The measure:** a theorem's non-blank lines, from `theorem` to the next top-level command.
+- **The proofs:** 17 theorems are over 1,000 lines, all in `Cpc/Proofs`. The longest are case
+  splits with a branch a constructor: `run_evaluate_typeof_apply_binary_uop` is one
+  `cases op with` over 45 binary operators.
+
+  | Theorem | Lines |
+  |---|---|
+  | `Evaluate/Typeof.run_evaluate_typeof_apply_binary_uop` | 3,842 |
+  | `SubstitutePreservationSupport.substitute_simul_special_head_preserves` | 3,577 |
+  | `SubstitutePreservationSupport.substitute_simul_apply_apply_head_preserves` | 3,514 |
+  | `RuleLemmas.cmd_step_proven_facts_of_invariants` (generated) | 3,147 |
+  | `Rules/Aci_norm.smt_value_rel_of_aci_norm_eq_true_normal_forms` | 2,361 |
+  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply` | 1,890 |
+  | `StrInReConsume/Reverse.str_re_consume_rec_unrev_semantic_local` | 1,822 |
+  | `Cong/TrueSpine.congTrueSpine_eq_true` | 1,704 |
+  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder_binary_uop` | 1,683 |
+  | `Cong/TypeSpine.congTypeSpine_eq_has_bool_type` | 1,617 |
+  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder` | 1,317 |
+  | `Evaluate/Typeof.run_evaluate_typeof_apply_uop` | 1,278 |
+  | `Rules/Concat_eq.step_concat_eq_core` | 1,255 |
+  | `StrReplaceReAllCaseSupport.str_replace_re_all_reduction_pred_true` | 1,101 |
+  | `RelCoincidenceSupport.smt_model_eval_rel_of_var_rel_lt` | 1,074 |
+  | `Translation/Full.eo_to_smt_typeof_matches_translation_and_valid` | 1,073 |
+  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply_uop_application_head_obligation` | 1,030 |
+- **The fix:** split each into theorems of at most 1,000 lines, such as one a branch (or a group
+  of similar branches) that the original theorem then cases into. Keep them in the same module:
+  a function of `Cpc/Logos.lean` named in another module has its equation lemmas made again
+  there. Time each module before and after (`time_file.py`), since a split can be slower.
+  `RuleLemmas` is generated: splitting it is a generator change (ask first).
+- **The check:** a textual script, like `scripts/check-rule-style.sh`, run in the
+  `proof-modularity` group of `scripts/run-ci.sh` (no build needed). It fails on a theorem over
+  1,000 lines, except the ones it lists, each with a TODO, as `check-command-times.py` does. It
+  can go in before the splits, listing the theorems above; each split then removes one.
