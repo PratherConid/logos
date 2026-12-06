@@ -59,7 +59,9 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
 
 ## 1. Turn the profiler on
 
-Add these to `weakLeanArgs` in `verification/lakefile.toml`:
+`weakLeanArgs` in `verification/lakefile.toml` already turns the profiler on, for CI's check of
+command times. For the pass, add `-j1` and `-DElab.async=false`, and lower the threshold from
+120000 to 5000, so that the profiler's group reads:
 
 ```toml
   "-j1",
@@ -76,7 +78,7 @@ Add these to `weakLeanArgs` in `verification/lakefile.toml`:
 - **One lakefile:** build every module of the pass with this lakefile, flags included. Never
   build some modules with a copy that lacks them (`lake -f`). See "On-demand lemmas made twice"
   in `fixes.md`.
-- **Remove the flags before committing.**
+- **Before committing,** remove the flags and set the threshold back to 120000.
 
 ## 2. Measure
 

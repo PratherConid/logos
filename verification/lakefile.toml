@@ -2,9 +2,13 @@ name = "LogosVerification"
 version = "0.1.0"
 srcDir = ".."
 defaultTargets = ["Cpc.ApiChecks", "Cpc.Proofs.StaticTyping", "CpcMini.Proofs.Checker"]
-# Mathlib's linters are for Mathlib's own style; they do not apply to this project,
-# whose generated code breaks several and whose build treats warnings as errors.
 weakLeanArgs = [
+  # Lean's profiler reports each command of 120 s or more in the build's output,
+  # which scripts/check-command-times.py checks in CI.
+  "-Dtrace.profiler=true",
+  "-Dtrace.profiler.threshold=120000",
+  # Mathlib's linters are for Mathlib's own style; they do not apply to this project,
+  # whose generated code breaks several and whose build treats warnings as errors.
   "-Dweak.linter.mathlibStandardSet=false",
   "-Dweak.linter.internalConstructors=false",
   "-Dweak.linter.style.nameCheck=false",

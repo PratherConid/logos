@@ -24,6 +24,9 @@
 #    the library (the checker, TODO) and checks that the whole proof is
 #    built.
 #
+# Each job's build, once it is over, fails if a Lean command took longer than
+# 120 s (scripts/check-command-times.py, which lists the exceptions).
+#
 # Builds pass from job to job as artifacts of the run (zstd tarballs, kept 3
 # days: scripts/cpc-proofs-archive.sh), not through the cache, so that a run
 # leaves one cache entry, not one a job.
@@ -169,7 +172,8 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/base.txt" \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --log .lake/base.log || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times \
+            --log .lake/base.log || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::The base is not built after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi
@@ -324,7 +328,7 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/batch-${{ matrix.batch }}.txt" \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job built."
           fi
@@ -404,7 +408,7 @@ jobs:
           : > .lake/no-targets.txt
           rc=0
           bash scripts/build-all-cpc-rules.sh --with-checker --targets .lake/no-targets.txt \
-            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-times || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi

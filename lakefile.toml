@@ -1,6 +1,10 @@
 name = "Cpc"
 version = "0.1.0"
 defaultTargets = ["Logos", "Cpc", "CpcMini"]
+# Lean's profiler reports each command of 120 s or more in the build's output,
+# which scripts/check-command-times.py checks in CI. Lake does not record weak
+# arguments in its traces, so changing them rebuilds nothing.
+weakLeanArgs = ["-Dtrace.profiler=true", "-Dtrace.profiler.threshold=120000"]
 
 [[lean_lib]]
 name = "Logos"
