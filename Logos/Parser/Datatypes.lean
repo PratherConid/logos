@@ -592,10 +592,22 @@ private def elaborationConfig (repr : DatatypeTerms T) (cfg : Config T R C CL) (
       ascribe := ascribe repr cfg.isType
       isGeneric := fun t => !t.generics.isEmpty }
 
-private def parseConfigured [BEq T] (cfg : Config T R C CL) (ss : List Sexp) :
-    Option (DatatypeTerms T) → Except String (List T × CL)
+/--
+Read a reference input's commands (`parseReferenceCommands`), then a proof's
+(`parseCommands`) in the state they leave.  Returns the reference's assertions,
+the proof's assumptions and its commands.
+-/
+private def parseBoth (cfg : Config T R C CL) (reference ss : List Sexp) :
+    ParserM T (List T × List T × CL) := do
+  let refs ← try parseReferenceCommands cfg reference
+    catch e => throw s!"Error in the reference: {e}"
+  let (assums, cmds) ← parseCommands cfg ss
+  return (refs, assums, cmds)
+
+private def parseConfigured [BEq T] (cfg : Config T R C CL) (reference ss : List Sexp) :
+    Option (DatatypeTerms T) → Except String (List T × List T × CL)
   | none =>
-      (parseCommands cfg ss).run' (State.initial cfg.ops cfg.macros)
+      (parseBoth cfg reference ss).run' (State.initial cfg.ops cfg.macros)
   | some repr =>
       letI : Inhabited T := ⟨repr.stuck⟩
       do
@@ -603,12 +615,25 @@ private def parseConfigured [BEq T] (cfg : Config T R C CL) (ss : List Sexp) :
         let listTys := ((cfg.ops.filterMap (·.binder)).map fun mk => repr.typeOf (mk [])).eraseDups
         let parserCfg := elaborationConfig repr cfg listTys
         let state := State.initial parserCfg.ops parserCfg.macros
-        let (ts, cmds) ← (parseCommands parserCfg ss).run' state
-        return (ts.map (resolved repr), cmds)
+        let (refs, ts, cmds) ← (parseBoth parserCfg reference ss).run' state
+        return (refs.map (resolved repr), ts.map (resolved repr), cmds)
 
 /-- Parse a proof into its assumptions and its list of commands. -/
 def parseProof [BEq T] (cfg : Config T R C CL) (input : String) : Except String (List T × CL) := do
   let ss ← Sexp.Parser.manySexps!.run input
-  parseConfigured cfg ss cfg.datatypeTerms
+  let (_, assums, cmds) ← parseConfigured cfg [] ss cfg.datatypeTerms
+  return (assums, cmds)
+
+/--
+Parse a proof against a reference input, given as the Eunoia commands it
+translates to: declarations and an `assume` per assertion, whose terms may use
+SMT-LIB's `let` (`parseReferenceCommands`).  A reference has no `define`.  The proof is read in
+the state the reference leaves, so it uses the reference's symbols.  Returns the
+reference's assertions, the proof's assumptions and its commands.
+-/
+def parseProofWithReference [BEq T] (cfg : Config T R C CL) (reference : List Sexp)
+    (input : String) : Except String (List T × List T × CL) := do
+  let ss ← Sexp.Parser.manySexps!.run input
+  parseConfigured cfg reference ss cfg.datatypeTerms
 
 end Logos.Parser

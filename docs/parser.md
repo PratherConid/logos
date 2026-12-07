@@ -42,12 +42,12 @@ The parser supports the commands `declare-const`, `declare-fun`, `declare-sort`,
 declaring one datatype, and is read as that block.
 A name that a declaration, a datatype, a `define`, a macro parameter or a binder
 introduces is a symbol, as in Ethos: a literal (`5`, `#b1`, `1/2`, `"s"`), a keyword or
-one of the words Ethos's lexer reads as syntax (`!`, `Bool`, `eo::define`, `par`) is
+one of the words Ethos's lexer reads as syntax (`!`, `Bool`, `par`) is
 refused there, since binding one would change what that literal means for the rest of
 the proof.
 As in SMT-LIB, `|x|` and `x` are one symbol: before a proof is read, a quoted symbol whose
 text could be written without bars (a symbol that is neither a literal nor one of those
-four words) loses them (`Logos.Parser.canonicalAtom`), so both spellings bind and find
+three words) loses them (`Logos.Parser.canonicalAtom`), so both spellings bind and find
 the same declaration, variable or macro parameter.  `|forall|`, `|as|` and `|assume|` are
 therefore `forall`, `as` and `assume`, as in Ethos.  A quoted symbol that cannot be written
 without bars, such as `|a b|`, `|5|` or `|Bool|`, keeps them, so `|5|` is a symbol and not
@@ -58,7 +58,9 @@ tab, a newline, another control character or a non-ASCII character has to be wri
 an escape sequence such as `\u{9}`.  A quoted symbol may hold any character except a
 backslash, `DEL` and the control characters other than tab, carriage return and newline,
 which it keeps, so `|a<TAB>b|` and `|ab|` are different symbols.  An unquoted symbol holds
-only SMT-LIB's symbol characters, and `:` after the first, as in `eo::define`.
+only SMT-LIB's symbol characters.  As in Ethos since cvc5/ethos#315, `:` is not one of them,
+so the Eunoia builtins such as `eo::add` and `eo::define`, which only a signature has, are
+refused; `|a:b|` is a quoted symbol.
 Every `assume` must stand before the first proof step, since a proof is read as an
 assumption set together with the steps that refute it; an `assume` after a `step`,
 `assume-push` or `step-pop` is refused, where Ethos accepts one anywhere.
@@ -151,8 +153,17 @@ Parameterized operators also accept Eunoia's flat application syntax, which is w
 for example, `(extract 1 0 x)` is equivalent to `((_ extract 1 0) x)`.  SMT-LIB type
 ascriptions such as `(as set.empty (Set Int))` supply the ascribed sort as the operator index.
 As in Ethos, a proof has no `let`: `let` is an ordinary symbol, so `(let ((y t)) b)` is
-refused, even if the proof declares a `let`.  Ethos's `eo::define` is refused as well.  Shared
-subterms are written with `define`.
+refused, even if the proof declares a `let`.  Ethos's `eo::define` is refused as well, as is
+every `eo::` symbol.  Shared subterms are written with `define`.
+A reference input is the exception, as in Ethos, which lexes `let` in a reference file:
+`Logos.Parser.parseProofWithReference` reads the commands a reference translates to with
+SMT-LIB's `let` (parallel bindings, scoped to the body, substituted as terms), and then the
+proof, in the state they leave, without it.  There `|let|` keeps its bars, as `|par|` does,
+and a proof refers to it as `|let|` or `let`, which Ethos reads as one symbol in a proof.
+A name bound by a `let`, a binder or a macro parameter opens a scope, as in Ethos: until it
+ends, the name denotes its bound term only, and an operator or a macro of that name is hidden.
+A reference has declarations and `assume`s only: `define` and proof commands are refused, and the
+proof cannot cite the reference's assumptions as premises.
 A macro argument is substituted as a term.  Variables are identified by name and type, so
 an argument mentioning a bound variable `x`, substituted under a binder of the macro body
 that rebinds `x`, is captured by it: after `(define f ((y Int)) (exists ((x Int)) (P y x)))`,
@@ -191,3 +202,6 @@ Logos does not implement reference checking, intentionally, as it is not intende
 feature complete proof checker. Reference checking is left to Pathos and Kairos.  Questions
 about how an SMT-LIB input is read therefore fall to them and not to Logos, for instance
 whether an input whose `let` values would be captured by a binder was read correctly.
+`parseProofWithReference` substitutes a `let` value as a term, so a value mentioning a bound
+variable `x`, used under a binder that rebinds `x`, is captured, as in Ethos; a reference
+checker that needs SMT-LIB's reading refuses such an input itself.
