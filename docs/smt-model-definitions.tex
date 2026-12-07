@@ -178,11 +178,12 @@ supports non-standard extensions of theories, and defines non-standard internal 
 
 \subsection{Deviations from SMT-LIB}
 
-The formalization that follows departs from SMT-LIB in three ways, which are
+The formalization that follows departs from SMT-LIB in four ways, which are
 different in kind.
 
 First, it admits fewer models than SMT-LIB does in that
-arrays are interpreted as almost-constant maps. The restriction is stated again
+arrays are interpreted as almost-constant maps, and a variable of sort
+\code{RegLan} ranges over the regular languages only. The restriction is stated again
 at the definition that introduces it. Read
 on the standard theories alone, every model of this semantics is an SMT-LIB
 model and the converse does not hold, so unsatisfiability as defined here is
@@ -196,12 +197,22 @@ define, including the theories of sets and sequences and the auxiliary operators
 introduced below. Conformance to SMT-LIB is not defined for these, and what they
 are measured against is the meaning CPC gives them.
 
-Third, the parser refuses the parametric datatypes SMT-LIB allows whose
-instances need infinitely many other instances, such as a datatype \code{N} with
-a field of sort \code{(N (Option X))}, rather than interpreting them.
+Third, equality on function values is intensional: a function value is an
+identifier whose behaviour the model supplies, and two identifiers with the same
+behaviour are distinct. On input that compares functions or quantifies over
+them, unsatisfiability as defined here is therefore relative to this semantics
+rather than to SMT-LIB 2.7. First-order input only applies functions, and there
+the two agree.
+
+Fourth, some input is refused rather than interpreted: the binder
+\code{lambda}, sorts with function or \code{RegLan} arguments or elements, and
+the parametric datatypes SMT-LIB allows whose instances need infinitely many
+other instances, such as a datatype \code{N} with a field of sort
+\code{(N (Option X))}.
 
 The file \code{docs/smt-lib-conformance.md} records the same list from the point
-of view of somebody running the checker, with what each restriction costs.
+of view of somebody running the checker, with examples and with which input
+gets which verdict.
 
 \subsection{An Overview of Core Definitions}
 

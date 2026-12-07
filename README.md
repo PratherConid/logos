@@ -32,6 +32,25 @@ The definition of Logos evolves and remains in sync with the definition of CPC
 as further reasoning capabilities are added to cvc5.
 See [Regenerating the calculus](#regenerating-the-calculus) for how to rerun that compilation.
 
+### Logos is a reference checker
+
+Logos is not meant for checking proofs at scale. It is defined to be the
+*reference* checker for CPC: its definitions are kept simple so that its
+soundness theorem is easy to state and to trust, not so that it runs fast, and
+it is significantly slower than performant proof checkers for SMT.
+
+To check proofs quickly with a verified checker, use one of these, which check
+the same CPC proofs, are verified to answer `correct` only when Logos's
+soundness theorem applies, and are tested to agree with Logos's verdicts:
+
+- [Kairos](https://github.com/ajreynol/kairos), a fast CPC checker in Lean,
+  generated from CPC and proven in Lean to accept only proofs that Logos
+  accepts, so Logos's soundness theorem carries over to it.
+- [Pathos](https://github.com/daniel-larraz/pathos), a fast CPC checker in
+  Rust, compiled from CPC and proven to answer `correct` only for assumptions
+  that are unsatisfiable under Logos's semantics. Its front end is tested
+  against Logos, not verified.
+
 ## Installing Logos
 
 To build the proof checker, run:
@@ -97,9 +116,6 @@ For example, a CPC proof may contain:
 
 The structure of the parser, the commands and term syntax it supports, and how it lexes
 literals are described in [docs/parser.md](docs/parser.md).
-
-Note that Logos has not (yet) been optimized for performance, so it is significantly slower
-than performant proof checkers for SMT.
 
 ## Correctness
 
@@ -183,16 +199,15 @@ assumptions the theorem talks about are whatever they read out of the file, and 
 compare them against an original input problem (`include` and `reference` are
 ignored).
 
-**Where the semantics is narrower than SMT-LIB.** The model semantics admits a
+**Where the semantics differs from SMT-LIB.** The model semantics admits a
 smaller class of models than SMT-LIB does in one way that matters: arrays are
 almost-constant maps. That takes quantifiers to reach — on quantifier-free input
-the two agree — and on the input it touches it makes `correct` claim slightly less than *unsatisfiable in
-SMT-LIB*. Separately, the semantics extends SMT-LIB with sorts and operators
-the standard does not define, sets and sequences among them, where conformance is
-not a question that arises; and parametric datatypes needing infinitely many
-instances are refused outright rather than mismodeled.
-[docs/smt-lib-conformance.md](docs/smt-lib-conformance.md) has all of these
-and what each costs.
+the two agree. The semantics also extends SMT-LIB with sorts and operators the
+standard does not define, such as sets and sequences. Higher-order input other
+than `lambda` is accepted, but function equality is intensional, so on such
+input `correct` is relative to this semantics rather than to SMT-LIB 2.7; and
+some input, `lambda` among it, is refused.
+[docs/smt-lib-conformance.md](docs/smt-lib-conformance.md) has the details.
 
 The proof of the core checker is agnostic to the proof rules being used, i.e.
 the core definition of Logos and its correctness does not depend on the particular rules of the calculus.
@@ -244,8 +259,8 @@ rules, with the per-rule proofs stubbed out, run
 is built).
 
 CI checks the full proof on every pull request that is not a draft, and on
-main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`,
-`scripts/run-ci.sh cpc-proofs`):
+main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`, defined in
+`.github/workflows/cpc-proofs.yml`; locally, `scripts/run-ci.sh cpc-proofs`):
 
 - Every rule, `Cpc.Proofs.Checker`, `Cpc.ApiCorrect` and the rest of the
   `CpcVerification` library are built. From scratch this is about 6.7 hours of
