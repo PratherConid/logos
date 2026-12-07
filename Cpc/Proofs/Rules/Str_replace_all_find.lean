@@ -140,7 +140,7 @@ private theorem program_info (t pat repl pre post P Q R S : Term)
     (h : __eo_prog_str_replace_all_find t pat repl pre post (Proof.pf P) (Proof.pf Q) (Proof.pf R) (Proof.pf S) ≠ Term.Stuck) :
     P = indexPremise t pat ∧ Q = positivePremise pat ∧ R = prePremise t pat pre ∧ S = postPremise t pat post ∧
     __eo_prog_str_replace_all_find t pat repl pre post (Proof.pf P) (Proof.pf Q) (Proof.pf R) (Proof.pf S) = conclusion t pat repl pre post := by
-  unfold __eo_prog_str_replace_all_find at h
+  unfold __eo_prog_str_replace_all_find at h ⊢
   split at h <;> try contradiction
   next hp hq hr hs =>
     cases hp
@@ -179,7 +179,7 @@ private theorem program_info (t pat repl pre post P Q R S : Term)
     have h2 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h1
     have h3 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h2
     refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-    simp only [__eo_prog_str_replace_all_find, __eo_requires, __eo_eq, __eo_and,
+    simp only [__eo_requires, __eo_eq, __eo_and,
       native_ite, native_teq, native_and, SmtEval.native_not]
     rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h,
       eo_mk_apply_eq_apply_of_ne_stuck _ _ h1,

@@ -278,7 +278,7 @@ by
         (__eo_typeof (ReInterConstElimProof.inner a1 a2)) ≠
       Term.Stuck at hLhsNotStuck
     exact
-      ReInterCstringProof.eo_typeof_re_concat_ne_stuck_args_reglan
+      RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck
         _ _ hLhsNotStuck
   have hInnerArgs :
       __eo_typeof a1 = Term.UOp UserOp.RegLan ∧

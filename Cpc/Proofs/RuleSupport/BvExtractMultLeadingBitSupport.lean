@@ -336,7 +336,7 @@ private theorem extractLead_operand_context
     have hsimpa := hOperandNe
     try simp [bvExtractMultLeadingOperand, extractLeadApp1, extractLeadApp2] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hOuterCore with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuterCore with
     ⟨prefixWidth, tailWidth, hPrefixTy, hTailConcatTy⟩
   have hPrefixNe :
       __eo_typeof (Term.Apply (Term.UOp1 UserOp1.int_to_bv n) i) ≠
@@ -364,7 +364,7 @@ private theorem extractLead_operand_context
     have hsimpa := hTailConcatNe
     try simp [extractLeadApp2] at hsimpa ⊢
     exact hsimpa
-  rcases bvConcat_eo_typeof_concat_args_bitvec hTailCore with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTailCore with
     ⟨tailArgWidth, _emptyWidth, hTailTyRaw, _hEmptyTy⟩
   rcases smt_bitvec_type_of_eo_bitvec_type_with_width tail tailArgWidth
       hTailTrans hTailTyRaw with

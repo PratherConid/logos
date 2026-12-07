@@ -275,7 +275,7 @@ private theorem bv_concat_extract_merge_list_rec_right_type_ne
         (Term.UOp UserOp.concat) x y z hTailRecNe] at hTy
       change __eo_typeof_concat (__eo_typeof x)
           (__eo_typeof (__eo_list_concat_rec y z)) ≠ Term.Stuck at hTy
-      rcases bvConcat_eo_typeof_concat_args_bitvec hTy with
+      rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTy with
         ⟨_wh, wt, _hHeadTy, hTailTy⟩
       apply ih hTailList
       rw [hTailTy]
@@ -369,7 +369,7 @@ private theorem bv_concat_extract_merge_body_context
       (__eo_typeof (bvConcatExtractMergeHigh s k j2))
       (__eo_typeof (bvConcatTerm (bvConcatExtractMergeLow s j1 i) ys)) ≠
         Term.Stuck at hLeftSeedTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hLeftSeedTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hLeftSeedTyNe with
     ⟨widthHigh, widthTail, hHighTy, hTailTy⟩
   have hTailTyNe :
       __eo_typeof (bvConcatTerm (bvConcatExtractMergeLow s j1 i) ys) ≠
@@ -380,7 +380,7 @@ private theorem bv_concat_extract_merge_body_context
   change __eo_typeof_concat
       (__eo_typeof (bvConcatExtractMergeLow s j1 i))
       (__eo_typeof ys) ≠ Term.Stuck at hTailTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hTailTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hTailTyNe with
     ⟨widthLow, widthYs, hLowTy, _hYsTy⟩
   have hHighTyNe :
       __eo_typeof (bvConcatExtractMergeHigh s k j2) ≠ Term.Stuck := by
@@ -558,7 +558,7 @@ private theorem bv_concat_extract_merge_body_context
       (__eo_typeof
         (bvConcatExtractMergeWhole s (Term.Numeral kv) (Term.Numeral iv)))
       (__eo_typeof ys) ≠ Term.Stuck at hRightSeedTyNe
-  rcases bvConcat_eo_typeof_concat_args_bitvec hRightSeedTyNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRightSeedTyNe with
     ⟨widthWhole, widthYsRhs, hWholeTy, _hYsEoTyRhs⟩
   have hWholeTyNe :
       __eo_typeof

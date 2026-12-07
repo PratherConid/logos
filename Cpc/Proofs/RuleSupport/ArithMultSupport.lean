@@ -638,12 +638,18 @@ private theorem typeof_plus_left_arith_of_nonstuck (T U : Term) :
     __eo_typeof_plus T U ≠ Term.Stuck ->
     T = Term.UOp UserOp.Int ∨ T = Term.UOp UserOp.Real := by
   intro h
-  cases T <;> cases U <;>
-    simp [__eo_typeof_plus, __eo_requires, __eo_eq, __is_arith_type,
-      native_teq, native_ite, native_not, SmtEval.native_not] at h ⊢
-  case UOp.UOp opT opU =>
-    cases opT <;> cases opU <;>
-      simp at h ⊢
+  -- A stuck operand makes the type stuck (the first two arms).
+  have hT : T ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_plus] at h
+  have hU : U ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_plus] at h
+  -- No case split on the operands is needed: `simp` passes the stuck arms by
+  -- discharging their side conditions with `hT` and `hU`.
+  simp [__eo_typeof_plus, __eo_requires, __eo_eq,
+    native_teq, native_ite, native_not, SmtEval.native_not] at h
+  exact RuleProofs.is_arith_type_true_cases T h.2.1
 
 private theorem scale_m_eo_arith_of_scale_not_stuck
     (m x : Term) :
@@ -1710,13 +1716,10 @@ private theorem arith_rel_inv_stuck_of_not_rel
     ¬ arithRelOp r ->
     __arith_rel_inv r x y = Term.Stuck := by
   intro hRel
-  cases r <;> simp [arithRelOp] at hRel ⊢
-  case UOp op =>
-    cases op <;> simp at hRel ⊢
-    all_goals
-      cases x <;> cases y <;> simp [__arith_rel_inv] at hRel ⊢
-  all_goals
-    cases x <;> cases y <;> simp [__arith_rel_inv] at hRel ⊢
+  -- One goal per arm: the stuck and catch-all arms are `Stuck` by definition,
+  -- and each relation arm contradicts `hRel`.
+  unfold __arith_rel_inv
+  split <;> first | rfl | simp [arithRelOp] at hRel
 
 private theorem arith_rel_inv_rel_of_ne_stuck
     (r x y : Term) :
@@ -3043,19 +3046,19 @@ private theorem eo_abs_rel_args_of_typeof_bool (r a b : Term)
     (hTy : __eo_typeof (relTerm r (absTerm a) (absTerm b)) = Term.Bool) :
     (__eo_typeof a = Term.Int ∧ __eo_typeof b = Term.Int) ∨
       (__eo_typeof a = Term.Real ∧ __eo_typeof b = Term.Real) := by
+  -- The type of an applied relation unfolds definitionally; `simp [__eo_typeof]`
+  -- would make that function's (private, very large) equation lemmas.
   rcases hr with rfl | rfl
-  · exact eo_typeof_lt_bool_abs_args (__eo_typeof a) (__eo_typeof b)
-      (by simpa [relTerm, absTerm, __eo_typeof, __eo_typeof_abs, __eo_typeof_lt] using hTy)
-  · have hEq : __eo_typeof_abs (__eo_typeof a) =
+  · exact eo_typeof_lt_bool_abs_args (__eo_typeof a) (__eo_typeof b) hTy
+  · change __eo_typeof_eq (__eo_typeof_abs (__eo_typeof a))
+        (__eo_typeof_abs (__eo_typeof b)) = Term.Bool at hTy
+    have hEq : __eo_typeof_abs (__eo_typeof a) =
         __eo_typeof_abs (__eo_typeof b) :=
-      RuleProofs.eo_typeof_eq_bool_operands_eq _ _
-        (by simpa [relTerm, absTerm, __eo_typeof, __eo_typeof_abs, __eo_typeof_eq] using hTy)
+      RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hTy
     have hANe : __eo_typeof_abs (__eo_typeof a) ≠ Term.Stuck :=
-      (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _
-        (by simpa [relTerm, absTerm, __eo_typeof, __eo_typeof_abs, __eo_typeof_eq] using hTy)).1
+      (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
     have hBNe : __eo_typeof_abs (__eo_typeof b) ≠ Term.Stuck :=
-      (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _
-        (by simpa [relTerm, absTerm, __eo_typeof, __eo_typeof_abs, __eo_typeof_eq] using hTy)).2
+      (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).2
     rcases eo_typeof_abs_nonstuck_arg_arith (__eo_typeof a) hANe with ha | ha <;>
       rcases eo_typeof_abs_nonstuck_arg_arith (__eo_typeof b) hBNe with hb | hb
     · exact Or.inl ⟨ha, hb⟩

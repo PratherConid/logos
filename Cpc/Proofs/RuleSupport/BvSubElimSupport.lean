@@ -4,6 +4,8 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.TypePreservation.BitVecCmp
 import all Cpc.Proofs.TypePreservation.BitVecCmp
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -35,20 +37,8 @@ private theorem eo_typeof_bvand_arg_types_of_ne_stuck_local
     ∃ u,
       A = Term.Apply (Term.UOp UserOp.BitVec) u ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) u := by
-  cases A <;> cases B <;> simp [__eo_typeof_bvand] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_bvand] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_bvand] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true)
-              (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-            Term.Stuck := by
-        simpa [__eo_typeof_bvand] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  obtain ⟨u, hA, hB, -⟩ := RuleProofs.eo_typeof_bvand_args_of_ne_stuck A B h
+  exact ⟨u, hA, hB⟩
 
 theorem bv_sub_elim_args_type_of_bool (x y : Term) :
     __eo_typeof (bvSubElimTerm x y) = Term.Bool ->

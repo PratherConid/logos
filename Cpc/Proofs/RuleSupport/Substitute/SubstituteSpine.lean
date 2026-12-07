@@ -437,7 +437,10 @@ theorem substitute_simul_rec_rename_vars
             | Var nm T' =>
                 cases nm with
                 | String s' =>
-                    have : T' = T := by simpa [__eo_typeof] using hTy
+                    -- The type of a string-named variable is its sort by
+                    -- definition; `simp [__eo_typeof]` would generate the
+                    -- equation lemmas of the whole `__eo_typeof`.
+                    have : T' = T := hTy
                     subst this
                     exact ⟨s', rfl⟩
                 | _ =>

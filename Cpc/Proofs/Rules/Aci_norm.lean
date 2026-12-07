@@ -7254,6 +7254,38 @@ private theorem bvAnd_list_erase_rec_cons_ne
     simp [mkBvAnd, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
 
+/-- The induction principle of `__eo_list_erase_rec`, one case per arm of its definition,
+exactly as Lean's `__eo_list_erase_rec.induct` states it. This module uses it instead of
+that lemma: Lean makes the lemma on demand in each module that uses it and sees no earlier
+copy, `StrInReEvalSupport` makes it too, and the two copies clash in `RuleLemmas`, which
+imports both. -/
+private theorem list_erase_rec_induction (motive : Term → Term → Prop)
+    (case1 : ∀ x, motive Term.Stuck x)
+    (case2 : ∀ t, (t = Term.Stuck → False) → motive t Term.Stuck)
+    (case3 : ∀ f x y z, (z = Term.Stuck → False) → motive y z →
+      motive (Term.Apply (Term.Apply f x) y) z)
+    (case4 : ∀ nil z, (nil = Term.Stuck → False) → (z = Term.Stuck → False) →
+      (∀ f x y, nil = Term.Apply (Term.Apply f x) y → False) → motive nil z) :
+    ∀ a b, motive a b := by
+  intro a b
+  -- A non-stuck `a` with a stuck `b` is the second arm; otherwise `b` is not stuck.
+  have byStuck : ∀ a, (a = Term.Stuck → False) →
+      ((b = Term.Stuck → False) → motive a b) → motive a b := by
+    intro a ha h
+    cases b with
+    | Stuck => exact case2 a ha
+    | _ => exact h nofun
+  cases a with
+  | Stuck => exact case1 b
+  | Apply g y =>
+      refine byStuck _ nofun fun hb => ?_
+      cases g with
+      | Apply f x =>
+          exact case3 f x y b hb
+            (list_erase_rec_induction motive case1 case2 case3 case4 y b)
+      | _ => exact case4 _ b nofun hb nofun
+  | _ => exact byStuck _ nofun fun hb => case4 _ b nofun hb nofun
+
 private theorem bvAnd_list_erase_rec_rel_eval
     (M : SmtModel) (w : Nat) :
     (c e : Term) ->
@@ -7269,7 +7301,7 @@ private theorem bvAnd_list_erase_rec_rel_eval
             (__eo_to_smt (mkBvAnd e (__eo_list_erase_rec c e))))
           (__smtx_model_eval M (__eo_to_smt c)))
   | c, e, hCList, hCCan, hECan => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hC =>
@@ -7498,7 +7530,7 @@ private theorem bvAnd_get_elements_erase_rec_eq
     __eo_get_elements_rec (__eo_list_erase_rec c e) =
       __eo_list_erase_rec (__eo_get_elements_rec c) e := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -9194,7 +9226,7 @@ private theorem bvXor_list_erase_rec_rel_eval
             (__eo_to_smt (mkBvXor e (__eo_list_erase_rec c e))))
           (__smtx_model_eval M (__eo_to_smt c)))
   | c, e, hCList, hCCan, hECan => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hC =>
@@ -9423,7 +9455,7 @@ private theorem bvXor_get_elements_erase_rec_eq
     __eo_get_elements_rec (__eo_list_erase_rec c e) =
       __eo_list_erase_rec (__eo_get_elements_rec c) e := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -11863,7 +11895,7 @@ private theorem bvOr_list_erase_rec_rel_eval
             (__eo_to_smt (mkBvOr e (__eo_list_erase_rec c e))))
           (__smtx_model_eval M (__eo_to_smt c)))
   | c, e, hCList, hCCan, hECan => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hC =>
@@ -12092,7 +12124,7 @@ private theorem bvOr_get_elements_erase_rec_eq
     __eo_get_elements_rec (__eo_list_erase_rec c e) =
       __eo_list_erase_rec (__eo_get_elements_rec c) e := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -16987,7 +17019,7 @@ private theorem reUnion_erase_rec_preserves_list
     __eo_is_list (Term.UOp UserOp.re_union) (__eo_list_erase_rec c e) =
       Term.Boolean true := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -17046,7 +17078,7 @@ private theorem reUnion_erase_rec_preserves_canonical
     RegLanEval M e ->
     ReUnionListCanonical M (__eo_list_erase_rec c e) := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -17145,7 +17177,7 @@ private theorem reUnion_get_elements_erase_rec_eq
     __eo_get_elements_rec (__eo_list_erase_rec c e) =
       __eo_list_erase_rec (__eo_get_elements_rec c) e := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -17248,7 +17280,7 @@ private theorem reUnion_erase_rec_contains_implies_original_contains
     RegLanContains M (__eo_list_erase_rec c e) str ->
     RegLanContains M c str
   | c, e, str, hCList, hCCan, hECan, hEraseIn => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hEStuck =>
@@ -17326,7 +17358,7 @@ private theorem reUnion_erase_rec_changed_and_lit_contains_implies_original_cont
     __eo_list_erase_rec c e ≠ c ->
     RegLanContains M c str
   | c, e, str, hCList, hCCan, hECan, hEIn, hChanged => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hEStuck =>
@@ -18719,7 +18751,7 @@ private theorem reInter_erase_rec_preserves_list
     __eo_is_list (Term.UOp UserOp.re_inter) (__eo_list_erase_rec c e) =
       Term.Boolean true := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -18778,7 +18810,7 @@ private theorem reInter_erase_rec_preserves_canonical
     RegLanEval M e ->
     ReInterListCanonical M (__eo_list_erase_rec c e) := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -18877,7 +18909,7 @@ private theorem reInter_get_elements_erase_rec_eq
     __eo_get_elements_rec (__eo_list_erase_rec c e) =
       __eo_list_erase_rec (__eo_get_elements_rec c) e := by
   intro hCList hCCan hECan
-  induction c, e using __eo_list_erase_rec.induct with
+  induction c, e using list_erase_rec_induction with
   | case1 e =>
       simp [__eo_is_list] at hCList
   | case2 c hEStuck =>
@@ -18978,7 +19010,7 @@ private theorem reInter_erase_rec_original_contains_implies_erase_contains
     RegLanContains M c str ->
     RegLanContains M (__eo_list_erase_rec c e) str
   | c, e, str, hCList, hCCan, hECan, hCIn => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hEStuck =>
@@ -19058,7 +19090,7 @@ private theorem reInter_erase_rec_changed_and_original_contains_implies_lit_cont
     __eo_list_erase_rec c e ≠ c ->
     RegLanContains M e str
   | c, e, str, hCList, hCCan, hECan, hCIn, hChanged => by
-      induction c, e using __eo_list_erase_rec.induct with
+      induction c, e using list_erase_rec_induction with
       | case1 e =>
           simp [__eo_is_list] at hCList
       | case2 c hEStuck =>

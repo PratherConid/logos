@@ -1703,109 +1703,22 @@ by
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
                   RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
-              cases a1 with
-              | Apply eqApp b =>
-                  cases eqApp with
-                  | Apply eqOp lhs =>
-                      cases eqOp with
-                      | UOp eqOpName =>
-                          cases eqOpName with
-                          | eq =>
-                              cases lhs with
-                              | Apply inApp reStar =>
-                                  cases inApp with
-                                  | Apply inOp strConcat =>
-                                      cases inOp with
-                                      | UOp inOpName =>
-                                          cases inOpName with
-                                          | str_in_re =>
-                                              cases strConcat with
-                                              | Apply concatApp s2 =>
-                                                  cases concatApp with
-                                                  | Apply concatOp s1 =>
-                                                      cases concatOp with
-                                                      | UOp concatOpName =>
-                                                          cases concatOpName with
-                                                          | str_concat =>
-                                                              cases reStar with
-                                                              | Apply starOp r =>
-                                                                  cases starOp with
-                                                                  | UOp starOpName =>
-                                                                      cases starOpName with
-                                                                      | re_mult =>
-                                                                          have hProps :=
-                                                                            RuleProofs.str_in_re_concat_star_char_valid_properties
-                                                                              M hM s1 s2 r b (by
-                                                                                simpa using hA1Trans) (by
-                                                                                change
-                                                                                  __eo_prog_str_in_re_concat_star_char
-                                                                                    (Term.Apply
-                                                                                      (Term.Apply (Term.UOp UserOp.eq)
-                                                                                        (Term.Apply
-                                                                                          (Term.Apply
-                                                                                            (Term.UOp UserOp.str_in_re)
-                                                                                            (Term.Apply
-                                                                                              (Term.Apply
-                                                                                                (Term.UOp UserOp.str_concat) s1) s2))
-                                                                                          (Term.Apply
-                                                                                            (Term.UOp UserOp.re_mult) r))) b) ≠
-                                                                                    Term.Stuck at hProg
-                                                                                exact hProg)
-                                                                          change StepRuleProperties M []
-                                                                            (__eo_prog_str_in_re_concat_star_char
-                                                                              (Term.Apply
-                                                                                (Term.Apply (Term.UOp UserOp.eq)
-                                                                                  (Term.Apply
-                                                                                    (Term.Apply
-                                                                                      (Term.UOp UserOp.str_in_re)
-                                                                                      (Term.Apply
-                                                                                        (Term.Apply
-                                                                                          (Term.UOp UserOp.str_concat) s1) s2))
-                                                                                    (Term.Apply
-                                                                                      (Term.UOp UserOp.re_mult) r))) b))
-                                                                          simpa [premiseTermList] using hProps
-                                                                      | _ =>
-                                                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                                                          exact False.elim (hProg rfl)
-                                                                  | _ =>
-                                                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                                                      exact False.elim (hProg rfl)
-                                                              | _ =>
-                                                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                                                  exact False.elim (hProg rfl)
-                                                          | _ =>
-                                                              change Term.Stuck ≠ Term.Stuck at hProg
-                                                              exact False.elim (hProg rfl)
-                                                      | _ =>
-                                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                                          exact False.elim (hProg rfl)
-                                                  | _ =>
-                                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                                      exact False.elim (hProg rfl)
-                                              | _ =>
-                                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                                  exact False.elim (hProg rfl)
-                                          | _ =>
-                                              change Term.Stuck ≠ Term.Stuck at hProg
-                                              exact False.elim (hProg rfl)
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                          exact False.elim (hProg rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
+              change __eo_prog_str_in_re_concat_star_char a1 ≠ Term.Stuck at hProg
+              change StepRuleProperties M [] (__eo_prog_str_in_re_concat_star_char a1)
+              -- Only the argument shape of the program's main arm avoids its
+              -- catch-all `Stuck` arm.
+              obtain ⟨s1, s2, r, b, rfl⟩ :
+                  ∃ s1 s2 r b,
+                    a1 =
+                      Term.Apply
+                        (Term.Apply (Term.UOp UserOp.eq)
+                          (Term.Apply
+                            (Term.Apply (Term.UOp UserOp.str_in_re)
+                              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+                            (Term.Apply (Term.UOp UserOp.re_mult) r))) b := by
+                unfold __eo_prog_str_in_re_concat_star_char at hProg
+                split at hProg
+                · exact ⟨_, _, _, _, rfl⟩
+                · contradiction
+              exact RuleProofs.str_in_re_concat_star_char_valid_properties
+                M hM s1 s2 r b hA1Trans hProg

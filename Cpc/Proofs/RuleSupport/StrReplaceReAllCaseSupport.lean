@@ -591,7 +591,6 @@ private theorem eval_shortest_part_true
 
 /-! ### The `str_replace_re_all` case -/
 
-set_option maxHeartbeats 40000000 in
 /-- The `str_replace_re_all` case of `string_reduction_pred_true`. -/
 theorem str_replace_re_all_reduction_pred_true
     (M : SmtModel) (hM : model_wf M) (z y x : Term)
@@ -1199,9 +1198,7 @@ theorem str_replace_re_all_reduction_pred_true
             have hIdxNat :
                 __smtx_model_eval N idx =
                   SmtValue.Numeral (Int.ofNat n) := by
-              rw [hIdxN]
-              congr 1
-              exact hmNat.symm
+              rw [hIdxN, hmNat]
             have hINextN :
                 __smtx_model_eval N iNext =
                   SmtValue.Numeral (Int.ofNat (n + 1)) := by
@@ -1210,7 +1207,11 @@ theorem str_replace_re_all_reduction_pred_true
                 StrSubstrContainsSupport.smtx_eval_plus_term_eq,
                 hIdxN, eval_numeral_term_eq, eval_numeral_term_eq]
               simp only [__smtx_model_eval_plus, native_zplus]
-              congr 1
+              -- `congrArg`, not `congr 1`: `congr` tries to close the new goal
+              -- by `assumption` at default transparency, and matching it
+              -- against the many evaluation facts in this context takes over
+              -- 30 s.
+              refine congrArg SmtValue.Numeral ?_
               rw [← hmNat]
               simp [native_zplus]
             have hOiN :
@@ -1244,7 +1245,7 @@ theorem str_replace_re_all_reduction_pred_true
               simp only [matchLen]
               rw [eval_neg_term_eq, hOiNextN, hStartN]
               simp only [__smtx_model_eval__, native_zplus, native_zneg]
-              congr 1
+              refine congrArg SmtValue.Numeral ?_
               have hStartLe :
                   start ≤ reBound regex source (n + 1) := by
                 omega
@@ -1310,7 +1311,7 @@ theorem str_replace_re_all_reduction_pred_true
                     (Int.ofNat (start - reBound regex source n)) := by
               rw [eval_neg_term_eq, hStartN, hOiN]
               simp only [__smtx_model_eval__, native_zplus, native_zneg]
-              congr 1
+              refine congrArg SmtValue.Numeral ?_
               have hsimpa :=
                 (Int.ofNat_sub hBoundary).symm
               try simp only [Int.sub_eq_add_neg] at hsimpa ⊢
@@ -1552,7 +1553,7 @@ theorem str_replace_re_all_reduction_pred_true
               simp only [matchLen]
               rw [eval_neg_term_eq, hOiNextLen v, hStartLen v]
               simp only [__smtx_model_eval__, native_zplus, native_zneg]
-              congr 1
+              refine congrArg SmtValue.Numeral ?_
               have hStartLe :
                   start ≤ reBound regex source (n + 1) := by
                 omega

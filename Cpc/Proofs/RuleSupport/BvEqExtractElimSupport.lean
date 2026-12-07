@@ -68,17 +68,6 @@ private theorem eo_typeof_eq_bool_of_ne_stuck_bv_extract
       native_not] at h ⊢
   all_goals assumption
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ wa wb,
-      A = Term.Apply (Term.UOp UserOp.BitVec) wa ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) wb := by
-  cases A <;> cases B <;> simp [__eo_typeof_concat] at h ⊢
-  case Apply.Apply f a g b =>
-    cases f <;> cases g <;> simp [__eo_typeof_concat] at h ⊢
-    case UOp.UOp op op' =>
-      cases op <;> cases op' <;> simp [__eo_typeof_concat] at h ⊢
-
 private theorem smt_typeof_concat_bitvec_extract
     (a b : Term) (wa wb : native_Nat) :
     __smtx_typeof (__eo_to_smt a) = SmtType.BitVec wa ->
@@ -197,7 +186,7 @@ private theorem bv_eq_extract_elim2_smt_context
             (Term.Apply (Term.Apply (Term.UOp UserOp.concat) y)
               (Term.Binary 0 0))) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract hOuterConcatNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hOuterConcatNe with
     ⟨highWidthTerm, innerWidthTerm, hHighEo, _hInnerEo⟩
   have hHighNe :
       __eo_typeof (bvEqExtractElim2High x wm jp) ≠ Term.Stuck := by
@@ -1091,7 +1080,7 @@ private theorem bv_eq_extract_elim3_smt_context
                 (bvEqExtractElim3Low x im))
               (Term.Binary 0 0))) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hOuterConcatNe with
     ⟨_yWidthTerm, innerWidthTerm, _hYEo, hInnerEo⟩
   have hInnerNe :
@@ -1107,7 +1096,7 @@ private theorem bv_eq_extract_elim3_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim3Low x im))
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hInnerNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hInnerConcatNe with
     ⟨lowWidthTerm, _emptyWidthTerm, hLowEo, _hEmptyEo⟩
   have hLowNe : __eo_typeof (bvEqExtractElim3Low x im) ≠ Term.Stuck := by
@@ -2044,7 +2033,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim1High x wm jp))
           (__eo_typeof middleWithLow) ≠ Term.Stuck := by
     exact hRebuildNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hOuterConcatNe with
     ⟨_highWidthTerm, _middleWidthTerm, hHighEo, hMiddleEo⟩
   have hHighNe :
@@ -2060,7 +2049,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof y) (__eo_typeof lowWithEmpty) ≠
         Term.Stuck := by
     exact hMiddleNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hMiddleConcatNe with
     ⟨_yWidthTerm, _lowWithEmptyWidthTerm, _hYEo, hLowWithEmptyEo⟩
   have hLowWithEmptyNe :
@@ -2072,7 +2061,7 @@ private theorem bv_eq_extract_elim1_smt_context
       __eo_typeof_concat (__eo_typeof (bvEqExtractElim1Low x im))
           (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck := by
     exact hLowWithEmptyNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_bv_extract
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _
       hLowConcatNe with
     ⟨_lowWidthTerm, _emptyWidthTerm, hLowEo, _hEmptyEo⟩
   have hLowNe :
@@ -2604,28 +2593,16 @@ private theorem bv_eq_extract_elim1_premise_shape
       P4 = bvEqExtractElimHighRoomPrem wmRef2 jRef2 ∧
       P5 = bvEqExtractElimPositivePrem iRef2 := by
   intro hX hY hI hJ hWm hJp hIm hProg
-  by_cases hShape :
-      ∃ wmRef1 xRef jpRef jRef1 imRef iRef1 wmRef2 jRef2 iRef2,
-        P1 = bvEqExtractElimWidthMinusOnePrem xRef wmRef1 ∧
-        P2 = bvEqExtractElimSuccessorPrem jRef1 jpRef ∧
-        P3 = bvEqExtractElimPredecessorPrem iRef1 imRef ∧
-        P4 = bvEqExtractElimHighRoomPrem wmRef2 jRef2 ∧
-        P5 = bvEqExtractElimPositivePrem iRef2
-  · exact hShape
-  · exfalso
-    apply hProg
-    exact __eo_prog_bv_eq_extract_elim1.eq_9
-      x y i j wm jp im (Proof.pf P1) (Proof.pf P2) (Proof.pf P3)
-      (Proof.pf P4) (Proof.pf P5) hX hY hI hJ hWm hJp hIm (by
-        intro wmRef1 xRef jpRef jRef1 imRef iRef1 wmRef2 jRef2 iRef2
-          hP1 hP2 hP3 hP4 hP5
-        cases hP1
-        cases hP2
-        cases hP3
-        cases hP4
-        cases hP5
-        exact hShape ⟨wmRef1, xRef, jpRef, jRef1, imRef, iRef1,
-          wmRef2, jRef2, iRef2, rfl, rfl, rfl, rfl, rfl⟩)
+  -- Only the premise shapes of the program's main arm avoid the stuck arms.
+  unfold bvEqExtractElim1Program __eo_prog_bv_eq_extract_elim1 at hProg
+  split at hProg <;> try contradiction
+  next hP1 hP2 hP3 hP4 hP5 =>
+    cases hP1
+    cases hP2
+    cases hP3
+    cases hP4
+    cases hP5
+    exact ⟨_, _, _, _, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl⟩
 
 private theorem bv_eq_extract_elim1_program_canonical
     (x y i j wm jp im : Term) :
@@ -2643,9 +2620,8 @@ private theorem bv_eq_extract_elim1_program_canonical
   unfold bvEqExtractElim1Program bvEqExtractElimWidthMinusOnePrem
     bvEqExtractElimSuccessorPrem bvEqExtractElimPredecessorPrem
     bvEqExtractElimHighRoomPrem bvEqExtractElimPositivePrem
-  rw [__eo_prog_bv_eq_extract_elim1.eq_8
-    x y i j wm jp im wm x jp j im i wm j i
-    hX hY hI hJ hWm hJp hIm]
+    __eo_prog_bv_eq_extract_elim1
+  -- No argument is stuck, so `simp` takes the program's main arm.
   simp [bvEqExtractElim1Term, bvEqExtractElim1LeftEq,
     bvEqExtractElim1RightEq, bvEqExtractElim1Rebuild,
     bvEqExtractElim1High, bvEqExtractElim1Low,
@@ -2687,10 +2663,10 @@ private theorem bv_eq_extract_elim1_program_normalize
   rw [hP1, hP2, hP3, hP4, hP5] at hReq
   unfold bvEqExtractElim1Program bvEqExtractElimWidthMinusOnePrem
     bvEqExtractElimSuccessorPrem bvEqExtractElimPredecessorPrem
-    bvEqExtractElimHighRoomPrem bvEqExtractElimPositivePrem at hReq
-  rw [__eo_prog_bv_eq_extract_elim1.eq_8
-    x y i j wm jp im wmRef1 xRef jpRef jRef1 imRef iRef1
-    wmRef2 jRef2 iRef2 hX hY hI hJ hWm hJp hIm] at hReq
+    bvEqExtractElimHighRoomPrem bvEqExtractElimPositivePrem
+    __eo_prog_bv_eq_extract_elim1 at hReq
+  -- No argument is stuck, so the program takes its main arm.
+  simp only [hX, hY, hI, hJ, hWm, hJp, hIm] at hReq
   have hGuard := bv_extract_support_requires_guard hReq
   rcases bv_extract_support_and_true hGuard with ⟨hFirst8, hIRef2⟩
   rcases bv_extract_support_and_true hFirst8 with ⟨hFirst7, hJRef2⟩

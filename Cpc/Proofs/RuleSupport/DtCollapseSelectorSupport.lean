@@ -2233,23 +2233,11 @@ private theorem tuple_get_selectors_rec_stuck_of_not_tuple_or_unit
     (∀ T1 T2, T ≠ Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) T1) T2) ->
     __tuple_get_selectors_rec T n = Term.Stuck := by
   intro hUnit hTuple
-  cases n <;> try rfl
-  all_goals
-    cases T with
-    | UOp op =>
-        cases op <;> simp [__tuple_get_selectors_rec] at hUnit ⊢
-    | Apply f x =>
-        cases f with
-        | Apply g y =>
-            cases g with
-            | UOp op =>
-                cases op <;> simp [__tuple_get_selectors_rec] at hTuple ⊢
-            | _ =>
-                simp [__tuple_get_selectors_rec]
-        | _ =>
-            simp [__tuple_get_selectors_rec]
-    | _ =>
-        simp [__tuple_get_selectors_rec]
+  -- No case split on `T` is needed: for a non-stuck `n`, `simp` discharges the
+  -- side conditions of the catch-all arm with `hUnit`, `hTuple` and `hn`.
+  by_cases hn : n = Term.Stuck
+  · simp [__tuple_get_selectors_rec, hn]
+  · simp [__tuple_get_selectors_rec]
 
 private theorem tuple_get_selectors_rec_find_rec_eq_index_of_assoc_ne_stuck :
     ∀ (T : Term) (start j : native_Nat) (xs : List Term) (ti : Term),

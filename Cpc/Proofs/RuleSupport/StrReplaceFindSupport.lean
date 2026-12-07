@@ -213,7 +213,7 @@ theorem prog_first_concat_info
       __eo_prog_str_replace_find_first_concat t tail pat repl pre post
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) =
         firstConcatConclusion t tail pat repl pre post := by
-  unfold __eo_prog_str_replace_find_first_concat at hProg
+  unfold __eo_prog_str_replace_find_first_concat at hProg ⊢
   split at hProg <;> try contradiction
   next heq1 heq2 heq3 =>
     cases heq1
@@ -256,9 +256,8 @@ theorem prog_first_concat_info
     have e12 := RuleProofs.eq_of_eo_eq_true _ _ h12
     subst_vars
     refine ⟨rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_replace_find_first_concat, __eo_requires,
-      __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
-      SmtEval.native_not, firstConcatConclusion, firstConcatLeft,
+    simp [__eo_requires, __eo_eq, __eo_and, SmtEval.native_ite, native_teq,
+      native_and, SmtEval.native_not, firstConcatConclusion, firstConcatLeft,
       firstConcatRight, firstConcatSource]
 
 theorem prog_base_info

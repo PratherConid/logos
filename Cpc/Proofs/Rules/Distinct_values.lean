@@ -85,14 +85,18 @@ private theorem prog_distinct_values_shape_of_ne_stuck {a b : Term} :
       Term.Apply (Term.UOp UserOp.not)
         (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) := by
   intro hProg
-  cases a <;> cases b <;>
-    try
-      (change Term.Stuck ≠ Term.Stuck at hProg
-       exact False.elim (hProg rfl))
-  all_goals
-    constructor
-    · exact _root_.eo_requires_arg_eq_of_ne_stuck hProg
-    · exact _root_.eo_requires_result_eq_of_ne_stuck hProg
+  -- A stuck argument makes the program stuck (its first two arms). With `ha`
+  -- and `hb`, `simp` reduces the program to the `__eo_requires` of its main
+  -- arm, without a case split on `a` and `b`.
+  have ha : a ≠ Term.Stuck := by
+    rintro rfl
+    exact hProg rfl
+  have hb : b ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_prog_distinct_values] at hProg
+  simp only [__eo_prog_distinct_values] at hProg ⊢
+  exact ⟨_root_.eo_requires_arg_eq_of_ne_stuck hProg,
+    _root_.eo_requires_result_eq_of_ne_stuck hProg⟩
 
 private theorem prog_distinct_values_shape_of_typeof_bool {a b : Term} :
     __eo_typeof (__eo_prog_distinct_values a b) = Term.Bool ->

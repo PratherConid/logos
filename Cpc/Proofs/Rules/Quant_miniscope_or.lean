@@ -887,7 +887,10 @@ private theorem miniToSmt_eval_eq_of_contains_atomic_term_list_free_rec_false_ma
   | zero =>
       omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: the case splits below would copy a `let` value,
+      -- and with it the recursive call and its termination proof, into every
+      -- branch.
+      have hRec :
           ∀ {u except' : Term} {exceptVars' : List EoVarKey}
             {M' N' : SmtModel},
             sizeOf u < sizeOf t ->

@@ -347,15 +347,15 @@ private theorem skol_prepend_if_true_eq
     (hF : f ≠ Term.Stuck) (hX : x ≠ Term.Stuck) (hRes : res ≠ Term.Stuck) :
     __eo_prepend_if (Term.Boolean true) f x res =
       Term.Apply (Term.Apply f x) res := by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- `simp` passes the `Stuck` arms by discharging their side conditions with `hF`, `hX`, `hRes`.
+  simp [__eo_prepend_if]
 
 private theorem skol_prepend_if_false_eq
     {f x res : Term}
     (hF : f ≠ Term.Stuck) (hX : x ≠ Term.Stuck) (hRes : res ≠ Term.Stuck) :
     __eo_prepend_if (Term.Boolean false) f x res = res := by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- `simp` passes the `Stuck` arms by discharging their side conditions with `hF`, `hX`, `hRes`.
+  simp [__eo_prepend_if]
 
 /-- `__eo_list_erase_all_rec` on a reflected environment computes `eraseKey`. -/
 theorem erase_all_rec_env

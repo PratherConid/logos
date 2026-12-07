@@ -194,35 +194,16 @@ theorem prog_instantiate_shape
       __is_instantiation xs ts = Term.Boolean true ∧
       __eo_prog_instantiate ts (Proof.pf prem) =
         __substitute_simul_rec (Term.Boolean false) F xs ts Term.__eo_List_nil := by
-  cases prem with
-  | Apply f F =>
-      cases f with
-      | Apply g xs =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | «forall» =>
-                  -- `__eo_prog_instantiate` wraps the substitution in a
-                  -- `__is_instantiation` capture/type guard; a non-`Stuck`
-                  -- result forces that guard, collapsing `requires` to the
-                  -- substitution itself, and pins `__is_instantiation` to `true`.
-                  have hProgEq :
-                      __eo_prog_instantiate ts
-                          (Proof.pf
-                            (Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) F)) =
-                        __eo_requires (__is_instantiation xs ts) (Term.Boolean true)
-                          (__substitute_simul_rec (Term.Boolean false) F xs ts
-                            Term.__eo_List_nil) := by
-                    cases ts <;> first | rfl | exact absurd rfl hNe
-                  rw [hProgEq] at hNe
-                  refine ⟨xs, F, rfl, ?_, ?_⟩
-                  · exact instantiate_eo_requires_arg_eq_of_ne_stuck hNe
-                  · rw [hProgEq]
-                    exact instantiate_eo_requires_result_eq_of_ne_stuck hNe
-              | _ => cases ts <;> exact absurd rfl hNe
-          | _ => cases ts <;> exact absurd rfl hNe
-      | _ => cases ts <;> exact absurd rfl hNe
-  | _ => cases ts <;> exact absurd rfl hNe
+  -- Only a `forall` premise avoids the stuck arms. There `__eo_prog_instantiate`
+  -- wraps the substitution in a `__is_instantiation` capture/type guard; a
+  -- non-`Stuck` result forces that guard, collapsing `requires` to the
+  -- substitution itself, and pins `__is_instantiation` to `true`.
+  unfold __eo_prog_instantiate at hNe ⊢
+  split at hNe <;> try contradiction
+  next heq =>
+    cases heq
+    exact ⟨_, _, rfl, instantiate_eo_requires_arg_eq_of_ne_stuck hNe,
+      instantiate_eo_requires_result_eq_of_ne_stuck hNe⟩
 
 /--
 Soundness core: if the premise `(forall xs F)` is true in `M`, the conclusion

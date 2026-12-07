@@ -173,6 +173,8 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
     __smtx_model_eval M (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.not body))) =
         SmtValue.Boolean true ↔
       __smtx_model_eval M (__eo_to_smt_exists xs body) = SmtValue.Boolean true := by
+  -- Every shape other than `nil` and a cons of a `String` variable translates
+  -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
   cases hxs : xs
   case __eo_List_nil =>
     subst hxs
@@ -224,19 +226,19 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
             simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
           all_goals
             subst hname
-            simp [__eo_to_smt_exists, __smtx_model_eval]
+            exact Iff.rfl
         all_goals
           subst hy
-          simp [__eo_to_smt_exists, __smtx_model_eval]
+          exact Iff.rfl
       all_goals
         subst hg
-        simp [__eo_to_smt_exists, __smtx_model_eval]
+        exact Iff.rfl
     all_goals
       subst hf
-      simp [__eo_to_smt_exists, __smtx_model_eval]
+      exact Iff.rfl
   all_goals
     subst hxs
-    simp [__eo_to_smt_exists, __smtx_model_eval]
+    exact Iff.rfl
 
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
     (M : SmtModel) (hM : model_wf M)
@@ -244,6 +246,8 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
     (hBody : __smtx_typeof body = SmtType.Bool) :
     __smtx_model_eval M (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.not body))) =
       __smtx_model_eval M (__eo_to_smt_exists xs body) := by
+  -- Every shape other than `nil` and a cons of a `String` variable translates
+  -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
   cases hxs : xs
   case __eo_List_nil =>
     subst hxs
@@ -296,19 +300,19 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
             simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
           all_goals
             subst hname
-            simp [__eo_to_smt_exists, __smtx_model_eval]
+            rfl
         all_goals
           subst hy
-          simp [__eo_to_smt_exists, __smtx_model_eval]
+          rfl
       all_goals
         subst hg
-        simp [__eo_to_smt_exists, __smtx_model_eval]
+        rfl
     all_goals
       subst hf
-      simp [__eo_to_smt_exists, __smtx_model_eval]
+      rfl
   all_goals
     subst hxs
-    simp [__eo_to_smt_exists, __smtx_model_eval]
+    rfl
 
 private def eoListOfTerms : List Term -> Term
   | [] => Term.__eo_List_nil

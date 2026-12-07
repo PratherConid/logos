@@ -2,19 +2,18 @@
 # Cpc.ApiCorrect and the rest of the verification library. ci.yml calls it once
 # (the `cpc_proofs` job), and `verify` reads its `done`.
 #
-# Cold, the build is about 6.7 hours of Lean on a standard runner, which runs
-# three Lean processes at a time (16 GB). In one job that took about five hours
-# (4 h 59 min on 2026-12-02, at f27ef6c1), close to GitHub's 6 hours a job,
-# and a pull request that adds a rule or changes a definition the proofs share
-# rebuilds nearly all of it: every proof imports the generated Cpc/Logos.lean,
-# which lists the rules. But the rule proofs, 626 of the 922 modules, do not
-# import each other (scripts/check-rule-style.sh), so they are built side by
-# side, in several jobs:
+# Cold, the build would take about 80 minutes in one job on a standard runner
+# (four cores): the builds of the eight jobs below add up to 77 minutes
+# (2026-12-06). And a pull request that adds a rule or changes a definition the
+# proofs share rebuilds nearly all of it: every proof imports the generated
+# Cpc/Logos.lean, which lists the rules. But the rule proofs, 630 of the 927
+# modules, do not import each other (scripts/check-rule-style.sh), so they are
+# built side by side, in several jobs, which take 53 minutes cold:
 #
 # 1. `base` restores the most recent build (see the cache, below). If it is
 #    complete and up to date, that is all. Otherwise it builds the modules
 #    that the rules of two or more batches need (scripts/cpc-proofs-plan.py:
-#    about 220 modules, an hour cold), and asks Lake which rules are left.
+#    about 220 modules, half an hour cold), and asks Lake which rules are left.
 #    With few (a pull request that changes some proofs), it builds them and
 #    the rest itself, and that is all. With many, it passes its build on to:
 # 2. `batch`, one job for each batch of rules that has any left (6 batches,
@@ -22,8 +21,13 @@
 #    build, builds its rules and the support modules only they need, and
 #    passes on the files it added. No two batches build the same module.
 # 3. `final` unpacks the base's build and every batch's, builds the rest of
-#    the library (the checker, minutes) and checks that the whole proof is
-#    built.
+#    the library (the checker, under a minute) and checks that the whole proof
+#    is built.
+#
+# Each job's build, once it is over, fails if a Lean command used more than
+# 2*10^9 heartbeats (scripts/check-command-heartbeats.py, which lists the
+# exceptions). Heartbeats count allocations, so they do not depend on how fast
+# or busy the runner is.
 #
 # Builds pass from job to job as artifacts of the run (zstd tarballs, kept 3
 # days: scripts/cpc-proofs-archive.sh), not through the cache, so that a run
@@ -42,7 +46,11 @@
 #   the pull request changed: it decides by the hashes of the sources and of
 #   what they import, not by file times. Its later runs (a rerun, the next
 #   push) restore its own, and rebuild only what changed since: a pull request
-#   that adds a rule pays the hours once, not on every push.
+#   that adds a rule pays the rebuild (around an hour) once, not on every push.
+# - A change to the lakefiles' weakLeanArgs starts from scratch instead: Lake
+#   does not record them, so the keys start with their hash
+#   (.github/actions/cpc-proofs-setup), and no build made with other ones is
+#   restored.
 # - ci.yml's `cpc_proofs_cleanup` removes a pull request's entries once it is
 #   merged, on the run of the merge commit on main, leaving the repository's
 #   10 GB to main's and the open pull requests'. (A pull request closed
@@ -104,6 +112,8 @@ defaults:
 
 env:
   PLAN: .lake/cpc-proofs-plan
+  # Lean processes at a time in each job's build; scripts/run-ci.sh reads it too.
+  CPC_PROOFS_JOBS: 6
 
 jobs:
   base:
@@ -132,8 +142,9 @@ jobs:
           stage: base
 
       # The most recent build: this ref's (an earlier run, or one that did
-      # not finish), else main's; for this build configuration, else any, of
-      # which Lake rebuilds what differs.
+      # not finish), else main's; for this build configuration, else any made
+      # with the same weakLeanArgs, of which Lake rebuilds what differs. (It
+      # does not record weakLeanArgs, so it would rebuild nothing for them.)
       - name: Restore the proof build
         id: restore
         uses: actions/cache/restore@v5
@@ -144,23 +155,27 @@ jobs:
           key: ${{ steps.setup.outputs.save-key }}
           restore-keys: |
             ${{ steps.setup.outputs.build-prefix }}
-            cpc-proofs-${{ runner.os }}-
+            ${{ steps.setup.outputs.weak-args-prefix }}
 
+      # And checked: Lake replays what each module of the restored build
+      # logged, so a command that used too many heartbeats when an earlier run
+      # built it (which saved the build all the same) fails this job too.
       - name: Is the proof built already?
         id: warm
         run: |
-          if bash scripts/build-all-cpc-rules.sh --with-checker --check; then
-            echo "built=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "built=false" >> "${GITHUB_OUTPUT}"
-          fi
+          rc=0
+          bash scripts/build-all-cpc-rules.sh --with-checker --check --check-command-heartbeats || rc=$?
+          case "${rc}" in
+            0) echo "built=true" >> "${GITHUB_OUTPUT}" ;;
+            1) echo "built=false" >> "${GITHUB_OUTPUT}" ;;
+            *) exit "${rc}" ;;
+          esac
 
       - name: Plan the batches
         if: steps.warm.outputs.built != 'true'
         run: python3 scripts/cpc-proofs-plan.py plan --batches "${{ inputs.batches }}" --out "${PLAN}"
 
-      # The heavy modules among them (Translation.Full) one Lean process at a
-      # time, after what they import; the rest three at a time.
+      # One Lake invocation, CPC_PROOFS_JOBS Lean processes at a time.
       - name: Build the base
         id: base
         if: steps.warm.outputs.built != 'true'
@@ -169,7 +184,7 @@ jobs:
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/base.txt" \
-            --batch-size 100000 --jobs 3 --budget "${BUDGET}" \
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats \
             --log .lake/base.log || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::The base is not built after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
@@ -318,15 +333,14 @@ jobs:
           rm -rf "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/earlier"
           python3 scripts/cpc-proofs-plan.py plan --batches "${{ inputs.batches }}" --out "${PLAN}"
 
-      # The heavy rules one Lean process at a time, after what they import;
-      # the rest three at a time, in one Lake invocation.
+      # One Lake invocation, CPC_PROOFS_JOBS Lean processes at a time.
       - name: Build batch ${{ matrix.batch }}
         env:
           BUDGET: ${{ inputs.budget }}
         run: |
           rc=0
           bash scripts/build-all-cpc-rules.sh --targets "${PLAN}/batch-${{ matrix.batch }}.txt" \
-            --batch-size 100000 --jobs 3 --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job built."
           fi
@@ -406,7 +420,7 @@ jobs:
           : > .lake/no-targets.txt
           rc=0
           bash scripts/build-all-cpc-rules.sh --with-checker --targets .lake/no-targets.txt \
-            --jobs 3 --budget "${BUDGET}" || rc=$?
+            --jobs "${CPC_PROOFS_JOBS}" --budget "${BUDGET}" --check-command-heartbeats || rc=$?
           if [ "${rc}" -eq 3 ]; then
             echo "::error::Out of time after ${BUDGET} minutes. Re-run the failed jobs: the build resumes from what this job saved."
           fi

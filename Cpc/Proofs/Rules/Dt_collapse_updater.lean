@@ -281,11 +281,11 @@ private theorem smtx_ite_then_non_none
     __smtx_typeof x ≠ SmtType.None := by
   intro hNN hX
   apply hNN
-  cases hc : __smtx_typeof c <;>
-    cases hx : __smtx_typeof x <;>
-    cases hy : __smtx_typeof y <;>
-    simp [__smtx_typeof, __smtx_typeof_ite, native_ite, native_Teq,
-      hc, hx, hy] at hX ⊢
+  -- With the then-branch's type `None`, every arm of `__smtx_typeof_ite`
+  -- gives `None`, whatever the condition's and else-branch's types are.
+  rw [typeof_ite_eq, hX]
+  unfold __smtx_typeof_ite
+  split <;> simp
 
 private theorem smtx_apply_arg_non_none_of_non_none
     (f x : SmtTerm)

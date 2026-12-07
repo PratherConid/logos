@@ -44,10 +44,11 @@ private theorem prog_bool_or_de_morgan_eq_of_ne_stuck (x y zs : Term) :
     __eo_prog_bool_or_de_morgan x y zs =
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) (lhsOrDeMorgan x y zs))
         (rhsOrDeMorgan x y zs) := by
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hX`, `hY`, `hZs`.
   intro hX hY hZs
-  cases x <;> cases y <;> cases zs <;>
-    simp [__eo_prog_bool_or_de_morgan, lhsOrDeMorgan, rhsOrDeMorgan,
-      singletonOr, tailOr, mkNot, eoNot] at hX hY hZs ⊢
+  simp [__eo_prog_bool_or_de_morgan, lhsOrDeMorgan, rhsOrDeMorgan,
+    singletonOr, tailOr, mkNot, eoNot]
 
 private theorem typeof_eq_not_left_bool {A B : Term} :
     __eo_typeof_eq (__eo_typeof (eoNot A)) (__eo_typeof B) = Term.Bool ->

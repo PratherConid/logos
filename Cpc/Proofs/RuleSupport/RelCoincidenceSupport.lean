@@ -1768,55 +1768,70 @@ private theorem apply_rel {M N : SmtModel}
       __smtx_model_eval M x = __smtx_model_eval N x) :
     RuleProofs.smt_value_rel (__smtx_model_eval M (SmtTerm.Apply f x))
       (__smtx_model_eval N (SmtTerm.Apply f x)) := by
-  cases f with
-  | DtSel s d i j =>
-      have hInner : __smtx_typeof_apply
-          (SmtType.FunType (SmtType.Datatype s d) (__smtx_ret_typeof_sel s d i j))
-          (__smtx_typeof x) ≠ SmtType.None := by
-        have h1 : __smtx_typeof_guard_wf (__smtx_ret_typeof_sel s d i j)
-            (__smtx_typeof_apply
-              (SmtType.FunType (SmtType.Datatype s d)
-                (__smtx_ret_typeof_sel s d i j))
-              (__smtx_typeof x)) ≠ SmtType.None := hTy
-        unfold __smtx_typeof_guard_wf at h1
-        intro hEq
-        rw [hEq] at h1
-        cases hw : __smtx_type_wf (__smtx_ret_typeof_sel s d i j) <;>
-          rw [hw] at h1 <;> simp [native_ite] at h1
-      have hXTy : __smtx_typeof x = SmtType.Datatype s d := by
-        have h2 := hInner
-        unfold __smtx_typeof_apply at h2
-        obtain ⟨_, hIte⟩ := guard_ne_none_parts h2
-        exact (teq_eq (ite_cond_true_of_ne_none hIte)).symm
-      have e := hXeq (tnn_of_typeof_eq hXTy (by simp)) (by rw [hXTy]; simp)
-      simp only [__smtx_model_eval]
-      rw [e, smtx_model_eval_dt_sel_eq_of_globals hGlobals]
-      exact RuleProofs.smt_value_rel_refl _
-  | DtTester s d i =>
-      have hInner : __smtx_typeof_apply
-          (SmtType.FunType (SmtType.Datatype s d) SmtType.Bool)
-          (__smtx_typeof x) ≠ SmtType.None := by
-        have h1 : __smtx_typeof_guard
-            (__smtx_typeof_dt_cons_rec (SmtType.Datatype s d)
-              (__smtx_dt_resolve (__smtx_dd_lookup s d) d) i)
-            (__smtx_typeof_apply
-              (SmtType.FunType (SmtType.Datatype s d) SmtType.Bool)
-              (__smtx_typeof x)) ≠ SmtType.None := hTy
-        exact guard_inner_ne_none h1
-      have hXTy : __smtx_typeof x = SmtType.Datatype s d := by
-        have h2 := hInner
-        unfold __smtx_typeof_apply at h2
-        obtain ⟨_, hIte⟩ := guard_ne_none_parts h2
-        exact (teq_eq (ite_cond_true_of_ne_none hIte)).symm
-      have e := hXeq (tnn_of_typeof_eq hXTy (by simp)) (by rw [hXTy]; simp)
-      simp only [__smtx_model_eval]
-      rw [e]
-      exact RuleProofs.smt_value_rel_refl _
-  | _ =>
-      obtain ⟨hFN, hXN⟩ := apply_arg_types hTy
-      simp only [__smtx_model_eval]
-      exact CongSupport.smt_value_rel_model_eval_apply_of_rel_across_models
-        M N hM hN hGlobals _ _ _ _ hTy rfl rfl (hF hFN) (hX hXN)
+  -- Only selector and tester heads have their own typing and evaluation arms,
+  -- so split on those two shapes rather than on every constructor of `f`.
+  by_cases hSelWitness : ∃ s d i j, f = SmtTerm.DtSel s d i j
+  · rcases hSelWitness with ⟨s, d, i, j, rfl⟩
+    have hInner : __smtx_typeof_apply
+        (SmtType.FunType (SmtType.Datatype s d) (__smtx_ret_typeof_sel s d i j))
+        (__smtx_typeof x) ≠ SmtType.None := by
+      have h1 : __smtx_typeof_guard_wf (__smtx_ret_typeof_sel s d i j)
+          (__smtx_typeof_apply
+            (SmtType.FunType (SmtType.Datatype s d)
+              (__smtx_ret_typeof_sel s d i j))
+            (__smtx_typeof x)) ≠ SmtType.None := hTy
+      unfold __smtx_typeof_guard_wf at h1
+      intro hEq
+      rw [hEq] at h1
+      cases hw : __smtx_type_wf (__smtx_ret_typeof_sel s d i j) <;>
+        rw [hw] at h1 <;> simp [native_ite] at h1
+    have hXTy : __smtx_typeof x = SmtType.Datatype s d := by
+      have h2 := hInner
+      unfold __smtx_typeof_apply at h2
+      obtain ⟨_, hIte⟩ := guard_ne_none_parts h2
+      exact (teq_eq (ite_cond_true_of_ne_none hIte)).symm
+    have e := hXeq (tnn_of_typeof_eq hXTy (by simp)) (by rw [hXTy]; simp)
+    simp only [__smtx_model_eval]
+    rw [e, smtx_model_eval_dt_sel_eq_of_globals hGlobals]
+    exact RuleProofs.smt_value_rel_refl _
+  by_cases hTesterWitness : ∃ s d i, f = SmtTerm.DtTester s d i
+  · rcases hTesterWitness with ⟨s, d, i, rfl⟩
+    have hInner : __smtx_typeof_apply
+        (SmtType.FunType (SmtType.Datatype s d) SmtType.Bool)
+        (__smtx_typeof x) ≠ SmtType.None := by
+      have h1 : __smtx_typeof_guard
+          (__smtx_typeof_dt_cons_rec (SmtType.Datatype s d)
+            (__smtx_dt_resolve (__smtx_dd_lookup s d) d) i)
+          (__smtx_typeof_apply
+            (SmtType.FunType (SmtType.Datatype s d) SmtType.Bool)
+            (__smtx_typeof x)) ≠ SmtType.None := hTy
+      exact guard_inner_ne_none h1
+    have hXTy : __smtx_typeof x = SmtType.Datatype s d := by
+      have h2 := hInner
+      unfold __smtx_typeof_apply at h2
+      obtain ⟨_, hIte⟩ := guard_ne_none_parts h2
+      exact (teq_eq (ite_cond_true_of_ne_none hIte)).symm
+    have e := hXeq (tnn_of_typeof_eq hXTy (by simp)) (by rw [hXTy]; simp)
+    simp only [__smtx_model_eval]
+    rw [e]
+    exact RuleProofs.smt_value_rel_refl _
+  -- Every other head takes the generic arm.
+  have hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j :=
+    fun s d i j hEq => hSelWitness ⟨s, d, i, j, hEq⟩
+  have hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i :=
+    fun s d i hEq => hTesterWitness ⟨s, d, i, hEq⟩
+  have hTyEq : __smtx_typeof (SmtTerm.Apply f x) =
+      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) :=
+    generic_apply_type_of_non_datatype_head hSel hTester
+  have hAppTy :
+      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
+    rw [← hTyEq]
+    exact hTy
+  obtain ⟨hFN, hXN⟩ := apply_arg_types hAppTy
+  rw [generic_apply_eval_of_non_datatype_head hSel hTester M,
+    generic_apply_eval_of_non_datatype_head hSel hTester N]
+  exact CongSupport.smt_value_rel_model_eval_apply_of_rel_across_models
+    M N hM hN hGlobals _ _ _ _ hAppTy rfl rfl (hF hFN) (hX hXN)
 
 /-- Pushing the (parallel) bindings of a `let`, whose terms evaluate to related
 values, keeps the globals agreeing and the variables related. -/
@@ -1854,7 +1869,9 @@ theorem smt_model_eval_rel_of_var_rel_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: `cases t` would copy each `let` into every branch,
+      -- and the recursion would then be compiled through each copy.
+      have hRec :
           ∀ {u : SmtTerm} {M' N' : SmtModel},
             sizeOf u < sizeOf t ->
               model_wf M' -> model_wf N' ->
@@ -1865,13 +1882,13 @@ theorem smt_model_eval_rel_of_var_rel_lt
         fun {u M' N'} hULt hM' hN' hG' hV' hTy' =>
           smt_model_eval_rel_of_var_rel_lt
             n (t := u) (M := M') (N := N') (by omega) hM' hN' hG' hV' hTy'
-      let ih :
+      have ih :
           ∀ (u : SmtTerm), sizeOf u < sizeOf t ->
             term_has_non_none_type u ->
             RuleProofs.smt_value_rel (__smtx_model_eval M u)
               (__smtx_model_eval N u) :=
         fun u hU hTy' => hRec hU hM hN hGlobals hVars hTy'
-      let ihEq :
+      have ihEq :
           ∀ (u : SmtTerm), sizeOf u < sizeOf t ->
             term_has_non_none_type u ->
             __smtx_typeof u ≠ SmtType.RegLan ->

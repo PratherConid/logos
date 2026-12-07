@@ -3,10 +3,10 @@
 # Typecheck the soundness proof without building the rules.
 #
 # Cpc.Proofs.Checker and Cpc.ApiCorrect import Proofs/RuleLemmas.lean, which
-# imports every rule file, and building them takes hours from scratch.  CI does
-# build them in full (the cpc-proofs jobs); this is the quick check, for working
-# on the two files carrying the soundness theorem and its restatement about file
-# text without building every rule first.
+# imports every rule file, and building them takes around an hour from scratch.
+# CI does build them in full (the cpc-proofs jobs); this is the quick check, for
+# working on the two files carrying the soundness theorem and its restatement
+# about file text without building every rule first.
 #
 # Proofs/RuleLemmas.lean contributes exactly two theorems
 # to Checker.lean -- the bridge from what a rule proves to what the checker

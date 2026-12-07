@@ -57,20 +57,15 @@ theorem eo_typeof_set_union_arg_types_of_ne_stuck
     (h : __eo_typeof_set_union A B ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Set) T ∧
       B = Term.Apply (Term.UOp UserOp.Set) T := by
-  cases A <;> cases B <;> simp [__eo_typeof_set_union] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_set_union] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_set_union] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true)
-              (Term.Apply (Term.UOp UserOp.Set) n) ≠
-            Term.Stuck := by
-        simpa [__eo_typeof_set_union] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  -- Only the `Set n, Set m` arm avoids the catch-all `Stuck` arm, and its
+  -- `__eo_requires` check gives `m = n`.
+  unfold __eo_typeof_set_union at h
+  split at h
+  next n m =>
+    obtain rfl :=
+      support_eq_of_eo_eq_true n m (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_set_union_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -220,19 +215,15 @@ theorem eo_typeof_set_subset_arg_types_of_ne_stuck
     (h : __eo_typeof_set_subset A B ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Set) T ∧
       B = Term.Apply (Term.UOp UserOp.Set) T := by
-  cases A <;> cases B <;> simp [__eo_typeof_set_subset] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_set_subset] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_set_subset] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true) Term.Bool ≠
-            Term.Stuck := by
-        simpa [__eo_typeof_set_subset] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  -- Only the `Set n, Set m` arm avoids the catch-all `Stuck` arm, and its
+  -- `__eo_requires` check gives `m = n`.
+  unfold __eo_typeof_set_subset at h
+  split at h
+  next n m =>
+    obtain rfl :=
+      support_eq_of_eo_eq_true n m (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_set_subset_args_not_stuck_of_ne_stuck
     {A B : Term}

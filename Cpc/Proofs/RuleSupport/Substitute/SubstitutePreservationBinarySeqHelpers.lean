@@ -410,11 +410,11 @@ theorem eo_typeof_str_at_arg_types_of_ne_stuck
     (h : __eo_typeof_str_at A B ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Seq) T ∧
       B = Term.UOp UserOp.Int := by
-  cases A <;> cases B <;> simp [__eo_typeof_str_at] at h ⊢
-  case Apply.UOp f n op =>
-    cases f <;> simp [__eo_typeof_str_at] at h ⊢
-    case UOp opF =>
-      cases opF <;> cases op <;> simp [__eo_typeof_str_at] at h ⊢
+  -- Only the `Seq T, Int` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_str_at at h
+  split at h
+  · exact ⟨_, rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_str_at_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -472,11 +472,11 @@ theorem eo_typeof_seq_nth_arg_types_of_ne_stuck
     (h : __eo_typeof_seq_nth A B ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Seq) T ∧
       B = Term.UOp UserOp.Int := by
-  cases A <;> cases B <;> simp [__eo_typeof_seq_nth] at h ⊢
-  case Apply.UOp f n op =>
-    cases f <;> simp [__eo_typeof_seq_nth] at h ⊢
-    case UOp opF =>
-      cases opF <;> cases op <;> simp [__eo_typeof_seq_nth] at h ⊢
+  -- Only the `Seq T, Int` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_seq_nth at h
+  split at h
+  · exact ⟨_, rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_seq_nth_args_not_stuck_of_ne_stuck
     {A B : Term}

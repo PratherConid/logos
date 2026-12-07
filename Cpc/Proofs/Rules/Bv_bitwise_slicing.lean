@@ -617,7 +617,7 @@ private theorem nil_bound_bvand (W : Nat) (cn : Int) (hi lo : Nat)
     simpa [__eo_nil, __eo_nil_bvand, typeof_extract_slice W cn hi lo hhiW _hlo] using h
   have hToBin :=
     eo_not_arg_ne_stuck_of_ne hNil
-  have hBound := to_bin_zero_bound_of_ne (↑hi - ↑lo + 1) hToBin
+  have hBound := to_bin_zero_bound_of_ne _ hToBin
   rwa [hMeq] at hBound
 
 private theorem nil_bound_bvor (W : Nat) (cn : Int) (hi lo : Nat)
@@ -630,7 +630,7 @@ private theorem nil_bound_bvor (W : Nat) (cn : Int) (hi lo : Nat)
   have hToBin :
       __eo_to_bin (Term.Numeral (↑hi - ↑lo + 1)) (Term.Numeral 0) ≠ Term.Stuck := by
     simpa [__eo_nil, __eo_nil_bvor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
-  have hBound := to_bin_zero_bound_of_ne (↑hi - ↑lo + 1) hToBin
+  have hBound := to_bin_zero_bound_of_ne _ hToBin
   rwa [hMeq] at hBound
 
 private theorem nil_bound_bvxor (W : Nat) (cn : Int) (hi lo : Nat)
@@ -643,7 +643,7 @@ private theorem nil_bound_bvxor (W : Nat) (cn : Int) (hi lo : Nat)
   have hToBin :
       __eo_to_bin (Term.Numeral (↑hi - ↑lo + 1)) (Term.Numeral 0) ≠ Term.Stuck := by
     simpa [__eo_nil, __eo_nil_bvxor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
-  have hBound := to_bin_zero_bound_of_ne (↑hi - ↑lo + 1) hToBin
+  have hBound := to_bin_zero_bound_of_ne _ hToBin
   rwa [hMeq] at hBound
 
 private theorem bvor_nil (m : Nat) (pa : Int) (h0 : 0 ≤ pa) (h1 : pa < 2^m) :

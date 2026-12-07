@@ -282,8 +282,10 @@ private theorem str_indexof_re_eval_match_test_eq_of_bool
       change __smtx_model_eval M (SmtTerm.Boolean true) =
           SmtValue.Boolean (native_str_in_re tail (native_re_concat rv native_re_all))
         at hTestEval
-      rw [__smtx_model_eval.eq_1] at hTestEval
-      injection hTestEval with hNative
+      rw [model_eval_boolean_eq] at hTestEval
+      -- Not `injection`: it then tries `assumption`, and unifying the goal with
+      -- each hypothesis unfolds `str_indexof_re_eval_match_test` deeply.
+      have hNative := SmtValue.Boolean.inj hTestEval
       rw [← hPrefix] at hNative
       rw [hTrue]
       rw [← hNative]
@@ -294,8 +296,8 @@ private theorem str_indexof_re_eval_match_test_eq_of_bool
       change __smtx_model_eval M (SmtTerm.Boolean false) =
           SmtValue.Boolean (native_str_in_re tail (native_re_concat rv native_re_all))
         at hTestEval
-      rw [__smtx_model_eval.eq_1] at hTestEval
-      injection hTestEval with hNative
+      rw [model_eval_boolean_eq] at hTestEval
+      have hNative := SmtValue.Boolean.inj hTestEval
       rw [← hPrefix] at hNative
       rw [hFalse]
       rw [← hNative]
@@ -1468,85 +1470,21 @@ by
               have hA1Trans : RuleProofs.eo_has_smt_translation a1 := by
                 simpa [cmdTranslationOk, cArgListTranslationOk,
                   RuleProofs.eo_has_smt_translation, eoHasSmtTranslation] using hCmdTrans.args.1
-              cases a1 with
-              | Apply eqApp m =>
-                  cases eqApp with
-                  | Apply eqOp lhs =>
-                      cases eqOp with
-                      | UOp eqOpName =>
-                          cases eqOpName with
-                          | eq =>
-                              cases lhs with
-                              | Apply idxApp n =>
-                                  cases idxApp with
-                                  | Apply idxApp2 r =>
-                                      cases idxApp2 with
-                                      | Apply idxOp sArg =>
-                                          cases idxOp with
-                                          | UOp idxOpName =>
-                                              cases idxOpName with
-                                              | str_indexof_re =>
-                                                  have hProps :=
-                                                    RuleProofs.str_indexof_re_eval_valid_properties
-                                                      M hM sArg r n m (by
-                                                        simpa using hA1Trans) (by
-                                                        change
-                                                          __eo_prog_str_indexof_re_eval
-                                                            (Term.Apply
-                                                              (Term.Apply Term.eq
-                                                                (Term.Apply
-                                                                  (Term.Apply
-                                                                    (Term.Apply Term.str_indexof_re
-                                                                      sArg) r) n))
-                                                              m) ≠
-                                                            Term.Stuck at hProg
-                                                        exact hProg) (by
-                                                        change
-                                                          __eo_typeof
-                                                            (__eo_prog_str_indexof_re_eval
-                                                              (Term.Apply
-                                                                (Term.Apply Term.eq
-                                                                  (Term.Apply
-                                                                    (Term.Apply
-                                                                      (Term.Apply Term.str_indexof_re
-                                                                        sArg) r) n))
-                                                                m)) =
-                                                            Term.Bool at hResultTy
-                                                        exact hResultTy)
-                                                  change StepRuleProperties M []
-                                                    (__eo_prog_str_indexof_re_eval
-                                                      (Term.Apply
-                                                        (Term.Apply Term.eq
-                                                          (Term.Apply
-                                                            (Term.Apply
-                                                              (Term.Apply Term.str_indexof_re
-                                                                sArg) r) n))
-                                                        m))
-                                                  simpa [premiseTermList] using hProps
-                                              | _ =>
-                                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                                  exact False.elim (hProg rfl)
-                                          | _ =>
-                                              change Term.Stuck ≠ Term.Stuck at hProg
-                                              exact False.elim (hProg rfl)
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                          exact False.elim (hProg rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
+              change __eo_prog_str_indexof_re_eval a1 ≠ Term.Stuck at hProg
+              change __eo_typeof (__eo_prog_str_indexof_re_eval a1) = Term.Bool at hResultTy
+              change StepRuleProperties M [] (__eo_prog_str_indexof_re_eval a1)
+              -- Only the argument shape of the program's main arm avoids its
+              -- catch-all `Stuck` arm.
+              obtain ⟨sArg, r, n, m, rfl⟩ :
+                  ∃ sArg r n m,
+                    a1 =
+                      Term.Apply
+                        (Term.Apply Term.eq
+                          (Term.Apply (Term.Apply (Term.Apply Term.str_indexof_re sArg) r) n))
+                        m := by
+                unfold __eo_prog_str_indexof_re_eval at hProg
+                split at hProg
+                · exact ⟨_, _, _, _, rfl⟩
+                · contradiction
+              exact RuleProofs.str_indexof_re_eval_valid_properties M hM sArg r n m
+                hA1Trans hProg hResultTy

@@ -4225,6 +4225,23 @@ theorem is_cons_app_apply_head_type_ne_result_of_not_tuple
           apply hNe
           simpa [hTo] using hEq
 
+/-- The base arm of `__mk_dt_cons_eq` avoids `Stuck` only for two equal terms
+that pass the constructor guard, so each is its own constructor root. -/
+private theorem mk_dt_cons_eq_base_root (c c2 : Term) :
+    __eo_requires (__eo_eq c c2) (Term.Boolean true)
+      (__eo_requires
+        (__eo_ite (__eo_is_eq c (Term.UOp UserOp.tuple)) (Term.Boolean true)
+          (__eo_ite (__eo_is_eq c (Term.UOp UserOp.tuple_unit)) (Term.Boolean true)
+            (__eo_is_ok (__eo_dt_selectors c))))
+        (Term.Boolean true) (Term.Boolean true)) ≠ Term.Stuck ->
+    c2 = c ∧ CtorSpineRoot c c := by
+  intro hReq
+  have hGuard : dtConsDistinctBaseGuard c = Term.Boolean true := by
+    rw [eo_requires_result_eq_of_ne_stuck hReq] at hReq
+    exact eo_requires_arg_eq_of_ne_stuck hReq
+  exact ⟨eo_eq_eq_of_true (eo_requires_arg_eq_of_ne_stuck hReq),
+    dtConsDistinct_base_guard_root c hGuard⟩
+
 private theorem mk_dt_cons_eq_same_ctor_spine
     (t s : Term) :
     __mk_dt_cons_eq t s ≠ Term.Stuck ->
@@ -4254,24 +4271,22 @@ private theorem mk_dt_cons_eq_same_ctor_spine
       list_concat_nonstuck_left hConcat
     rcases mk_dt_cons_eq_same_ctor_spine f g hLeft with ⟨root, hf, hg⟩
     exact ⟨root, CtorSpineRoot.app a hf, CtorSpineRoot.app b hg⟩
-  · rename_i c c2
-    have hReq' := h
-    simp_all (maxSteps := 1000000)
-      [__mk_dt_cons_eq, __eo_requires, __eo_eq, __eo_ite, __eo_is_eq,
-      __eo_is_ok, __eo_dt_selectors, __eo_dt_selectors_main, native_ite,
-      native_teq, native_and, native_not, SmtEval.native_and,
-      SmtEval.native_not]
-    rcases hReq'.1 with hTuple | hUnit | hSelectors
-    · subst t
-      exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple⟩
-    · subst t
-      exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit⟩
-    · cases t <;> simp at hSelectors
-      case DtCons =>
-        exact ⟨_, CtorSpineRoot.dtCons _ _ _⟩
+  · rcases mk_dt_cons_eq_base_root t s (by simpa [__mk_dt_cons_eq] using h) with
+      ⟨rfl, hRoot⟩
+    exact ⟨_, hRoot, hRoot⟩
 termination_by sizeOf t + sizeOf s
 decreasing_by
   all_goals subst_vars; simp_wf; omega
+
+/-- A constructor spine is spine-equal to itself, with the same root. -/
+private theorem ctorSpineEq_self_of_root {t root : Term} :
+    CtorSpineRoot t root -> CtorSpineEq t t root := by
+  intro h
+  induction h with
+  | tuple => exact CtorSpineEq.tuple
+  | tupleUnit => exact CtorSpineEq.tupleUnit
+  | dtCons s d i => exact CtorSpineEq.dtCons s d i
+  | app x _ ih => exact CtorSpineEq.app x x ih
 
 private theorem mk_dt_cons_eq_ctor_spine_eq
     (t s : Term) :
@@ -4300,21 +4315,9 @@ private theorem mk_dt_cons_eq_ctor_spine_eq
       list_concat_nonstuck_left hConcat
     rcases mk_dt_cons_eq_ctor_spine_eq f g hLeft with ⟨root, hfg⟩
     exact ⟨root, CtorSpineEq.app a b hfg⟩
-  · rename_i c c2
-    have hReq' := h
-    simp_all (maxSteps := 1000000)
-      [__mk_dt_cons_eq, __eo_requires, __eo_eq, __eo_ite, __eo_is_eq,
-      __eo_is_ok, __eo_dt_selectors, __eo_dt_selectors_main, native_ite,
-      native_teq, native_and, native_not, SmtEval.native_and,
-      SmtEval.native_not]
-    rcases hReq'.1 with hTuple | hUnit | hSelectors
-    · subst t
-      exact ⟨Term.UOp UserOp.tuple, CtorSpineEq.tuple⟩
-    · subst t
-      exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineEq.tupleUnit⟩
-    · cases t <;> simp at hSelectors
-      case DtCons =>
-        exact ⟨_, CtorSpineEq.dtCons _ _ _⟩
+  · rcases mk_dt_cons_eq_base_root t s (by simpa [__mk_dt_cons_eq] using h) with
+      ⟨rfl, hRoot⟩
+    exact ⟨_, ctorSpineEq_self_of_root hRoot⟩
 termination_by sizeOf t + sizeOf s
 decreasing_by
   all_goals subst_vars; simp_wf; omega

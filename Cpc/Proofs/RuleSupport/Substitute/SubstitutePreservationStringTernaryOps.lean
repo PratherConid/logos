@@ -22,8 +22,8 @@ private theorem eo_typeof_str_replace_args_not_stuck_of_ne_stuck
     {A B C : Term}
     (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck ∧ C ≠ Term.Stuck := by
-  cases A <;> cases B <;> cases C <;>
-    simp [__eo_typeof_str_replace] at h ⊢
+  -- A stuck argument matches no pattern of the main arm, so the type is stuck.
+  refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [__eo_typeof_str_replace] at h
 
 private theorem eo_typeof_str_replace_arg_types_of_ne_stuck
     {A B C : Term}
@@ -348,8 +348,8 @@ private theorem eo_typeof_str_indexof_args_not_stuck_of_ne_stuck
     {A B C : Term}
     (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck ∧ C ≠ Term.Stuck := by
-  cases A <;> cases B <;> cases C <;>
-    simp [__eo_typeof_str_indexof] at h ⊢
+  -- A stuck argument matches no pattern of the main arm, so the type is stuck.
+  refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [__eo_typeof_str_indexof] at h
 
 private theorem eo_typeof_str_indexof_arg_types_of_ne_stuck
     {A B C : Term}
@@ -519,8 +519,8 @@ private theorem eo_typeof_str_update_args_not_stuck_of_ne_stuck
     {A B C : Term}
     (h : __eo_typeof_str_update A B C ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck ∧ C ≠ Term.Stuck := by
-  cases A <;> cases B <;> cases C <;>
-    simp [__eo_typeof_str_update] at h ⊢
+  -- A stuck argument matches no pattern of the main arm, so the type is stuck.
+  refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [__eo_typeof_str_update] at h
 
 private theorem eo_typeof_str_update_arg_types_of_ne_stuck
     {A B C : Term}

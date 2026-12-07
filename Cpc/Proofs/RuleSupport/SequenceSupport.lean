@@ -164,11 +164,12 @@ theorem type_result_seq_components_wf_seq_diff
 theorem type_result_seq_components_wf_str_indexof
     (T U V : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_str_indexof T U V) := by
-  cases T <;> cases U <;> cases V <;> simp [__smtx_typeof_str_indexof,
-    type_result_seq_components_wf, native_ite, native_Teq]
-  all_goals
-    apply type_result_seq_components_wf_if <;>
-      simp [type_result_seq_components_wf]
+  -- Both arms give `Int` or `None`, for which the property is `True`, so
+  -- splitting on the arms is enough: no product of `SmtType` cases.
+  unfold __smtx_typeof_str_indexof
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_str_indexof_re
     (T U V : SmtType) :
@@ -742,16 +743,18 @@ theorem smt_term_result_seq_components_wf_of_non_none
     all_goals
       repeat split
       all_goals
+      -- `apply_ite` pushes the property into the branches of the many `if`s
+      -- over constant result types, where it holds by definition. (Left to the
+      -- `exact`s below, each such `if` cost about 0.3 s of failed unifications.)
       simp [type_result_seq_components_wf, __smtx_typeof, native_ite,
-        native_Teq, type_result_seq_components_wf_typeof_eq,
+        native_Teq, apply_ite type_result_seq_components_wf,
+        type_result_seq_components_wf_typeof_eq,
         type_result_seq_components_wf_arith_overload_op_1,
         type_result_seq_components_wf_arith_overload_op_2,
         type_result_seq_components_wf_bv_op_1,
         type_result_seq_components_wf_bv_op_2,
         type_result_seq_components_wf_seq_diff,
         type_result_seq_components_wf_str_indexof,
-        type_result_seq_components_wf_str_indexof_re,
-        type_result_seq_components_wf_str_indexof_re_split,
         type_result_seq_components_wf_re_exp,
         type_result_seq_components_wf_re_loop,
         type_result_seq_components_wf_set_member,
@@ -771,10 +774,6 @@ theorem smt_term_result_seq_components_wf_of_non_none
         | exact type_result_seq_components_wf_seq_op_1_ret _ _ (by trivial)
         | exact type_result_seq_components_wf_seq_op_2_ret _ _ _ (by trivial)
         | exact type_result_seq_components_wf_sets_op_2_ret _ _ _ (by trivial)
-        | (repeat (first
-              | apply type_result_seq_components_wf_if
-              | apply type_result_seq_components_wf_native_ite)
-           all_goals trivial)
   exact go x hxNN
 
 theorem smt_seq_component_wf_of_non_none_type

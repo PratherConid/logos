@@ -95,42 +95,38 @@ private theorem arg_types
         (__eo_typeof_or
           (__eo_typeof_eq (__eo_typeof x) (__eo_typeof_abs (__eo_typeof y)))
           Term.Bool)) = Term.Bool at hResultTy
-  cases hxTy : __eo_typeof x with
-  | UOp opx =>
-      cases opx <;>
-        simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-          __eo_requires, __is_arith_type, __eo_eq, native_ite,
-          native_teq, native_not, SmtEval.native_not, hxTy] at hResultTy ⊢
-      case Int =>
-        cases hyTy : __eo_typeof y with
-        | UOp opy =>
-            cases opy <;>
-              simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-                __eo_requires, __is_arith_type, __eo_eq, native_ite,
-                native_teq, native_not, SmtEval.native_not, hxTy, hyTy]
-                at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-              __eo_requires, __is_arith_type, __eo_eq, native_ite,
-              native_teq, native_not, SmtEval.native_not, hxTy, hyTy]
-              at hResultTy
-      case Real =>
-        cases hyTy : __eo_typeof y with
-        | UOp opy =>
-            cases opy <;>
-              simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-                __eo_requires, __is_arith_type, __eo_eq, native_ite,
-                native_teq, native_not, SmtEval.native_not, hxTy, hyTy]
-                at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-              __eo_requires, __is_arith_type, __eo_eq, native_ite,
-              native_teq, native_not, SmtEval.native_not, hxTy, hyTy]
-              at hResultTy
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_abs,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite,
-        native_teq, native_not, SmtEval.native_not, hxTy] at hResultTy
+  -- The type of `abs x` is not stuck, since the equality `|x| = |y|` is
+  -- well typed.
+  have hLhs : __eo_typeof_eq (__eo_typeof_abs (__eo_typeof x))
+      (__eo_typeof_abs (__eo_typeof y)) ≠ Term.Stuck := by
+    intro h
+    rw [h] at hResultTy
+    simp [__eo_typeof_eq] at hResultTy
+  have hAbsX : __eo_typeof_abs (__eo_typeof x) ≠ Term.Stuck := by
+    intro h
+    rw [h] at hLhs
+    simp [__eo_typeof_eq] at hLhs
+  have hXSt : __eo_typeof x ≠ Term.Stuck := by
+    intro h
+    rw [h] at hAbsX
+    simp [__eo_typeof_abs] at hAbsX
+  -- `abs` accepts only the arithmetic types, `Int` and `Real`.
+  have hX : __eo_typeof x = Term.Int ∨ __eo_typeof x = Term.Real := by
+    have hArith : __is_arith_type (__eo_typeof x) = Term.Boolean true :=
+      support_eo_requires_cond_eq_of_non_stuck
+        (by simpa [__eo_typeof_abs, hXSt] using hAbsX)
+    unfold __is_arith_type at hArith
+    split at hArith
+    · exact Or.inl ‹_›
+    · exact Or.inr ‹_›
+    · cases hArith
+  -- Both sides of the outer equality have the same type, so the disjunct
+  -- `x = y` is well typed, which makes `x` and `y` have the same type.
+  have hRhs := support_eo_typeof_eq_bool_operands_eq _ _ hResultTy ▸ hLhs
+  have hEqXY : __eo_typeof_eq (__eo_typeof x) (__eo_typeof y) = Term.Bool := by
+    by_contra hNe
+    simp [__eo_typeof_or, hNe] at hRhs
+  simpa [← support_eo_typeof_eq_bool_operands_eq _ _ hEqXY] using hX
 
 private theorem smt_of_eo_type
     (t ty : Term) (smtTy : SmtType)

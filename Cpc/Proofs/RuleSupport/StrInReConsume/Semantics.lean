@@ -739,7 +739,7 @@ theorem str_re_consume_union_semantic_from_ih
       ⟨rv1, rv2, hC1Ty, hC2Ty, hC1Eval, hC2Eval, hRv⟩
     subst rv
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS
+      rw [hSide, str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS
         hFuel]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
@@ -858,7 +858,7 @@ theorem str_re_consume_union_semantic_from_ih
       exact reglan_binop_args_of_non_none (op := SmtTerm.re_union)
         (typeof_re_union_eq (__eo_to_smt c1) (__eo_to_smt c2)) hNN
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS
+      rw [hSide, str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS
         hFuel]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -1027,7 +1027,7 @@ theorem str_re_consume_inter_semantic_from_ih
       ⟨rv1, rv2, hC1Ty, hC2Ty, hC1Eval, hC2Eval, hRv⟩
     subst rv
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS
+      rw [hSide, str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS
         hFuel]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
@@ -1137,7 +1137,7 @@ theorem str_re_consume_inter_semantic_from_ih
       exact reglan_binop_args_of_non_none (op := SmtTerm.re_inter)
         (typeof_re_inter_eq (__eo_to_smt c1) (__eo_to_smt c2)) hNN
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS
+      rw [hSide, str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS
         hFuel]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -1773,7 +1773,7 @@ theorem str_re_consume_rec_str_concat_re_allchar_semantic_from_ih
   constructor
   · intro side hSTy hRTy hSide hFalse
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_7 fuel s1 s2 r hFuel]
+      rw [hSide, str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r fuel hFuel]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
       have hSideStuck : side = Term.Stuck := by
@@ -1797,7 +1797,7 @@ theorem str_re_consume_rec_str_concat_re_allchar_semantic_from_ih
           side hSTy hRTy hSide hFalse
   · intro side hSTy hRTy hSide hMemEq
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_7 fuel s1 s2 r hFuel]
+      rw [hSide, str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r fuel hFuel]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
       rw [hBad] at hMemEq
@@ -1851,7 +1851,7 @@ theorem str_re_consume_rec_str_concat_str_to_re_semantic_from_ih
   constructor
   · intro side hSTy hRTy hSide hFalse
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_5 fuel s1 s2 s3 r hS3Ne
+      rw [hSide, str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r fuel hS3Ne
         hFuel]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
@@ -1890,7 +1890,7 @@ theorem str_re_consume_rec_str_concat_str_to_re_semantic_from_ih
             side hSTy hRTy hSide hFalse
   · intro side hSTy hRTy hSide hMemEq
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_5 fuel s1 s2 s3 r hS3Ne
+      rw [hSide, str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r fuel hS3Ne
         hFuel]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
@@ -1964,7 +1964,7 @@ theorem str_re_consume_rec_str_concat_re_range_semantic_from_ih
   constructor
   · intro side hSTy hRTy hSide hFalse
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r hFuel]
+      rw [hSide, str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r fuel hFuel]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
       have hSideStuck : side = Term.Stuck := by
@@ -2002,7 +2002,7 @@ theorem str_re_consume_rec_str_concat_re_range_semantic_from_ih
           side hSTy hRTy hSide hFalse
   · intro side hSTy hRTy hSide hMemEq
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r hFuel]
+      rw [hSide, str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r fuel hFuel]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
       rw [hBad] at hMemEq
@@ -2115,7 +2115,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_semantic_from_ih
         hStarEval
     cases hStarNative
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+      rw [hSide, str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
     have hWholeNe : whole ≠ Term.Stuck := by
       intro hBad
       have hSideStuck : side = Term.Stuck := by
@@ -2299,7 +2299,7 @@ theorem str_re_consume_rec_str_concat_re_mult_concat_fuel_semantic_from_ih
       RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_arg_of_reglan r3
         (by simpa [rStar] using hRConcatArgs.1)
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_8 s1 s2 r3 r2 fc fr]
+      rw [hSide, str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr]
     have hSideNe : side ≠ Term.Stuck := by
       intro hBad
       rw [hBad] at hMemEq
@@ -2561,7 +2561,7 @@ theorem str_re_consume_rec_str_concat_re_concat_semantic_from_ih
       ⟨rv1, rv2, hR1Ty, hR2Ty, hR1Eval, hR2Eval, hRv⟩
     subst rv
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_10 fuel s1 s2 r1 r2
+      rw [hSide, str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel
         hR1Empty hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel
         hFuelMult]
     have hWholeNe : whole ≠ Term.Stuck := by
@@ -2679,7 +2679,7 @@ theorem str_re_consume_rec_str_concat_re_concat_semantic_from_ih
       exact reglan_binop_args_of_non_none (op := SmtTerm.re_concat)
         (typeof_re_concat_eq (__eo_to_smt r1) (__eo_to_smt r2)) hNN
     have hSideWhole : side = whole := by
-      rw [hSide, __str_re_consume_rec.eq_10 fuel s1 s2 r1 r2
+      rw [hSide, str_re_consume_rec_str_concat_re_concat_eq s1 s2 r1 r2 fuel
         hR1Empty hR1StrToRe hR1Range hR1Allchar hR1Mult hFuel
         hFuelMult]
     have hSideNe : side ≠ Term.Stuck := by
@@ -3216,7 +3216,7 @@ theorem str_re_consume_union_model_rel_from_ih
     str_re_consume_side_smt_type s union side (by
       simpa [union] using hEqTrans)
   have hSideWhole : side = whole := by
-    rw [hSide, __str_re_consume_union.eq_4 s fuel c1 c2 hC2Ne hS
+    rw [hSide, str_re_consume_union_re_union_eq s c1 c2 fuel hC2Ne hS
       hFuel]
   have hWholeNe : whole ≠ Term.Stuck := by
     intro hBad
@@ -3585,7 +3585,7 @@ theorem str_re_consume_inter_model_rel_from_ih
     str_re_consume_side_smt_type s inter side (by
       simpa [inter] using hEqTrans)
   have hSideWhole : side = whole := by
-    rw [hSide, __str_re_consume_inter.eq_4 s fuel c1 c2 hC2Ne hS
+    rw [hSide, str_re_consume_inter_re_inter_eq s c1 c2 fuel hC2Ne hS
       hFuel]
   have hWholeNe : whole ≠ Term.Stuck := by
     intro hBad
@@ -3862,7 +3862,7 @@ theorem str_re_consume_rec_str_concat_re_allchar_model_rel_from_ih
   let cond := __eo_is_eq (__eo_len s1) (Term.Numeral 1)
   let whole := __eo_ite cond reduced fallback
   have hSideWhole : side = whole := by
-    rw [hSide, __str_re_consume_rec.eq_7 fuel s1 s2 r2 hFuel]
+    rw [hSide, str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel]
   have hWholeNe : whole ≠ Term.Stuck := by
     intro hBad
     apply hSideNe
@@ -3945,7 +3945,7 @@ theorem str_re_consume_rec_str_concat_str_to_re_model_rel_from_ih
   let lenIte := __eo_ite condLen (Term.Boolean false) fallback
   let whole := __eo_ite condEq reduced lenIte
   have hSideWhole : side = whole := by
-    rw [hSide, __str_re_consume_rec.eq_5 fuel s1 s2 s3 r2 hS3Ne
+    rw [hSide, str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne
       hFuel]
   have hWholeNe : whole ≠ Term.Stuck := by
     intro hBad
@@ -4048,7 +4048,7 @@ theorem str_re_consume_rec_str_concat_re_range_model_rel_from_ih
   let matchIte := __eo_ite condMatch reduced (Term.Boolean false)
   let whole := __eo_ite condLen matchIte fallback
   have hSideWhole : side = whole := by
-    rw [hSide, __str_re_consume_rec.eq_6 fuel s1 s2 s3 s5 r2 hFuel]
+    rw [hSide, str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel]
   have hWholeNe : whole ≠ Term.Stuck := by
     intro hBad
     apply hSideNe

@@ -292,17 +292,6 @@ private theorem rotate_right_decomp_value
   rw [hTracked] at hRotate
   simpa [X, low, high] using congrArg BitVec.toNat hRotate
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ wa wb,
-      A = Term.Apply (Term.UOp UserOp.BitVec) wa ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) wb := by
-  cases A <;> cases B <;> simp [__eo_typeof_concat] at h ⊢
-  case Apply.Apply f a g b =>
-    cases f <;> cases g <;> simp [__eo_typeof_concat] at h ⊢
-    case UOp.UOp op op' =>
-      cases op <;> cases op' <;> simp [__eo_typeof_concat] at h ⊢
-
 private theorem rotate_lhs_type_eq_x_of_ne_stuck
     (k : BvRotateElimKind) (x amount : Term)
     (h : __eo_typeof (bvRotateElimLhs k x amount) ≠ Term.Stuck) :
@@ -368,7 +357,7 @@ theorem bv_rotate_decomp_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x u2 l1)) (Term.Binary 0 0))) ≠
       Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨wa, wb, hExt1Ty, hInnerTy⟩
   have hInnerNe :
       __eo_typeof_concat (__eo_typeof (bvExtractTerm x u2 l1))
@@ -380,7 +369,7 @@ theorem bv_rotate_decomp_context
         rw [hInnerTy]
         intro h
         cases h)
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck hInnerNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerNe with
     ⟨wc, wd, hExt2Ty, _hEmptyTy⟩
   have hExt1Ne : __eo_typeof (bvExtractTerm x u1 (Term.Numeral 0)) ≠
       Term.Stuck := by rw [hExt1Ty]; intro h; cases h
@@ -1300,9 +1289,8 @@ theorem bv_rotate_left_decomp_program_eq_term_of_ne_stuck
     bvRotateLeftUpper1Prem bvRotateUpper2Prem bvRotateLeftLowerPrem
     bvRotateLeftUpper1PremRaw bvRotateLeftLowerPremRaw
     bvRotateWidthMinusOneTerm bvRotateModTerm
-  rw [__eo_prog_bv_rotate_left_eliminate_1.eq_6
-    x amount u1 u2 l1 amount x u1 x amount x u2 x l1 x amount x
-    hX hAmount hU1 hU2 hL1]
+    __eo_prog_bv_rotate_left_eliminate_1
+  -- No argument is stuck, so `simp` takes the program's main arm.
   simp [bvRotateDecompTerm, bvRotateDecompRhs, bvRotateElimLhs,
     bvExtractTerm,
     __eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
@@ -1339,53 +1327,17 @@ theorem bv_rotate_left_decomp_shape_of_ne_stuck
         P3 = bvRotateUpper2Prem px4 pu2 ∧
         P4 = bvRotateLeftLowerPremRaw px5 px6 pa3 pl1 := by
   intro hProg
-  have hX : x ≠ Term.Stuck := by
-    intro h
-    subst x
-    exact hProg (__eo_prog_bv_rotate_left_eliminate_1.eq_1 amount u1 u2 l1
-      (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4))
-  have hAmount : amount ≠ Term.Stuck := by
-    intro h
-    subst amount
-    exact hProg (__eo_prog_bv_rotate_left_eliminate_1.eq_2 x u1 u2 l1
-      (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4) hX)
-  have hU1 : u1 ≠ Term.Stuck := by
-    intro h
-    subst u1
-    exact hProg (__eo_prog_bv_rotate_left_eliminate_1.eq_3 x amount u2 l1
-      (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4) hX hAmount)
-  have hU2 : u2 ≠ Term.Stuck := by
-    intro h
-    subst u2
-    exact hProg (__eo_prog_bv_rotate_left_eliminate_1.eq_4 x amount u1 l1
-      (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
-      hX hAmount hU1)
-  have hL1 : l1 ≠ Term.Stuck := by
-    intro h
-    subst l1
-    exact hProg (__eo_prog_bv_rotate_left_eliminate_1.eq_5 x amount u1 u2
-      (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
-      hX hAmount hU1 hU2)
-  refine ⟨hX, hAmount, hU1, hU2, hL1, ?_⟩
-  by_cases hShape :
-      ∃ pa1 px1 pu1 px2 pa2 px3 pu2 px4 pl1 px5 pa3 px6,
-        P1 = bvRotateNonzeroPrem px1 pa1 ∧
-        P2 = bvRotateLeftUpper1PremRaw px2 px3 pa2 pu1 ∧
-        P3 = bvRotateUpper2Prem px4 pu2 ∧
-        P4 = bvRotateLeftLowerPremRaw px5 px6 pa3 pl1
-  · exact hShape
-  · exact False.elim (hProg
-      (__eo_prog_bv_rotate_left_eliminate_1.eq_7 x amount u1 u2 l1
-        (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
-        hX hAmount hU1 hU2 hL1 (by
-          intro pa1 px1 pu1 px2 pa2 px3 pu2 px4 pl1 px5 pa3 px6
-            hP1 hP2 hP3 hP4
-          cases hP1
-          cases hP2
-          cases hP3
-          cases hP4
-          exact hShape ⟨pa1, px1, pu1, px2, pa2, px3, pu2, px4,
-            pl1, px5, pa3, px6, rfl, rfl, rfl, rfl⟩)))
+  -- Only the premise shapes of the program's main arm avoid the stuck arms,
+  -- and that arm is reached only when no argument is stuck.
+  unfold __eo_prog_bv_rotate_left_eliminate_1 at hProg
+  split at hProg <;> try contradiction
+  next hX hAmount hU1 hU2 hL1 hP1 hP2 hP3 hP4 =>
+    cases hP1
+    cases hP2
+    cases hP3
+    cases hP4
+    exact ⟨hX, hAmount, hU1, hU2, hL1,
+      _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl, rfl, rfl⟩
 
 theorem bv_rotate_right_decomp_shape_of_ne_stuck
     (x amount u1 u2 l1 P1 P2 P3 P4 : Term) :

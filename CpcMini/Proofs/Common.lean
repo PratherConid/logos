@@ -45,11 +45,6 @@ reusable only by accident, so the arms this layer needs are named here and in
 `scripts/check-proof-modularity.sh` keeps it that way.
 -/
 
-/-- The `Boolean` arm of the generated `__smtx_typeof`. -/
-theorem typeof_boolean_eq (b : Bool) :
-    __smtx_typeof (SmtTerm.Boolean b) = SmtType.Bool := by
-  rfl
-
 /-- The `None` arm of the generated `__smtx_typeof`. -/
 theorem typeof_none_eq :
     __smtx_typeof SmtTerm.None = SmtType.None := by

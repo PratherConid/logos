@@ -126,8 +126,9 @@ private theorem eo_prepend_if_true_eq
   __eo_prepend_if (Term.Boolean true) f x res =
     Term.Apply (Term.Apply f x) res :=
 by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- No case split is needed: `simp` discharges the `≠ Stuck` side conditions
+  -- of the equation lemma for the `Boolean true` arm from `hF`, `hX`, `hRes`.
+  simp [__eo_prepend_if]
 
 private theorem eo_prepend_if_false_eq
     {f x res : Term}
@@ -136,8 +137,9 @@ private theorem eo_prepend_if_false_eq
     (hRes : res ≠ Term.Stuck) :
   __eo_prepend_if (Term.Boolean false) f x res = res :=
 by
-  cases f <;> cases x <;> cases res <;>
-    simp [__eo_prepend_if] at hF hX hRes ⊢
+  -- As for `eo_prepend_if_true_eq`, `simp` takes the `≠ Stuck` facts from the
+  -- context.
+  simp [__eo_prepend_if]
 
 private theorem eo_eq_true_of_eq
     {x y : Term}
@@ -1929,32 +1931,39 @@ theorem smtx_model_eval_eo_to_smt_updater_rec_eq_of_eval_eq
   __smtx_model_eval M (__eo_to_smt_updater_rec sel n t u acc) =
     __smtx_model_eval N (__eo_to_smt_updater_rec sel n t u acc) :=
 by
+  -- `__eo_to_smt_updater_rec` builds a term only from a `DtSel` selector; any
+  -- other gives `SmtTerm.None`, so no case split on `sel` is needed.
+  by_cases hSel : ∃ s d i j, sel = SmtTerm.DtSel s d i j
+  case neg =>
+    have hSel' : ∀ s d i j, sel ≠ SmtTerm.DtSel s d i j :=
+      fun s d i j h => hSel ⟨s, d, i, j, h⟩
+    have hNone : __eo_to_smt_updater_rec sel n t u acc = SmtTerm.None := by
+      simp [__eo_to_smt_updater_rec, hSel']
+    rw [hNone, cat_smtx_model_eval_none_eq, cat_smtx_model_eval_none_eq]
+  rcases hSel with ⟨s, d, i, j, rfl⟩
   induction n generalizing acc with
   | zero =>
-      cases sel <;>
-        simp [__eo_to_smt_updater_rec, __smtx_model_eval, hAcc]
+      simpa [__eo_to_smt_updater_rec] using hAcc
   | succ k ih =>
-      cases sel <;>
-        try simp [__eo_to_smt_updater_rec, __smtx_model_eval]
-      case DtSel s d i j =>
-        have hRec :
-            __smtx_model_eval M
-                (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc) =
-              __smtx_model_eval N
-                (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc) :=
-          ih acc hAcc
-        have hArg :
-            __smtx_model_eval M
-                (native_ite (native_nateq j k) u
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) =
-              __smtx_model_eval N
-                (native_ite (native_nateq j k) u
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) := by
-          cases hEq : native_nateq j k <;>
-            simp [native_ite, hu, ht, __smtx_model_eval,
-              smtx_model_eval_dt_sel_eq_of_globals hGlobals]
-        exact
-          smtx_model_eval_apply_term_eq_of_eval_eq hGlobals hRec hArg
+      have hRec :
+          __smtx_model_eval M
+              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc) =
+            __smtx_model_eval N
+              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc) :=
+        ih acc hAcc
+      have hArg :
+          __smtx_model_eval M
+              (native_ite (native_nateq j k) u
+                (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) =
+            __smtx_model_eval N
+              (native_ite (native_nateq j k) u
+                (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) := by
+        cases hEq : native_nateq j k <;>
+          simp [native_ite, hu, ht, __smtx_model_eval,
+            smtx_model_eval_dt_sel_eq_of_globals hGlobals]
+      simp only [__eo_to_smt_updater_rec]
+      exact
+        smtx_model_eval_apply_term_eq_of_eval_eq hGlobals hRec hArg
 
 theorem smtx_model_eval_eo_to_smt_updater_eq_of_eval_eq
     {M N : SmtModel} (hGlobals : model_agrees_on_globals M N)
@@ -1968,53 +1977,59 @@ theorem smtx_model_eval_eo_to_smt_updater_eq_of_eval_eq
   __smtx_model_eval M (__eo_to_smt_updater sel t u) =
     __smtx_model_eval N (__eo_to_smt_updater sel t u) :=
 by
-  cases sel
-  case DtSel s d i j =>
-    cases hGuard :
-        native_zlt (native_nat_to_int j)
-          (native_nat_to_int
-            (__smtx_dt_num_sels (__smtx_dd_lookup s d) i))
-    · have hUpdater :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
-            SmtTerm.None := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      rw [hUpdater]
-      simp [__smtx_model_eval]
-    ·
-      have hUpdater :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
-            SmtTerm.ite
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t u (SmtTerm.DtCons s d i))
-              t := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      rw [hUpdater]
-      have hCond :
-          __smtx_model_eval M
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t) =
-            __smtx_model_eval N
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t) :=
-        smtx_model_eval_apply_term_eq_of_eval_eq hGlobals
-          (by simp [__smtx_model_eval]) ht
-      have hThen :
-          __smtx_model_eval M
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t u (SmtTerm.DtCons s d i)) =
-            __smtx_model_eval N
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t u (SmtTerm.DtCons s d i)) :=
-        smtx_model_eval_eo_to_smt_updater_rec_eq_of_eval_eq
-          hGlobals (SmtTerm.DtSel s d i j)
-          (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-          t u (SmtTerm.DtCons s d i) ht hu
-          (by simp [__smtx_model_eval])
-      exact smtx_model_eval_ite_eq_of_eval_eq hCond hThen ht
-  all_goals
-    simp [__eo_to_smt_updater, __smtx_model_eval]
+  -- As for `__eo_to_smt_updater_rec`, only a `DtSel` selector gives a term.
+  by_cases hSel : ∃ s d i j, sel = SmtTerm.DtSel s d i j
+  case neg =>
+    have hSel' : ∀ s d i j, sel ≠ SmtTerm.DtSel s d i j :=
+      fun s d i j h => hSel ⟨s, d, i, j, h⟩
+    -- `simp` discharges the catch-all arm's side condition with `hSel'`.
+    have hNone : __eo_to_smt_updater sel t u = SmtTerm.None := by
+      simp [__eo_to_smt_updater]
+    rw [hNone, cat_smtx_model_eval_none_eq, cat_smtx_model_eval_none_eq]
+  rcases hSel with ⟨s, d, i, j, rfl⟩
+  cases hGuard :
+      native_zlt (native_nat_to_int j)
+        (native_nat_to_int
+          (__smtx_dt_num_sels (__smtx_dd_lookup s d) i))
+  · have hUpdater :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
+          SmtTerm.None := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    rw [hUpdater]
+    simp [__smtx_model_eval]
+  ·
+    have hUpdater :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
+          SmtTerm.ite
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t u (SmtTerm.DtCons s d i))
+            t := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    rw [hUpdater]
+    have hCond :
+        __smtx_model_eval M
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t) =
+          __smtx_model_eval N
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t) :=
+      smtx_model_eval_apply_term_eq_of_eval_eq hGlobals
+        (by simp [__smtx_model_eval]) ht
+    have hThen :
+        __smtx_model_eval M
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t u (SmtTerm.DtCons s d i)) =
+          __smtx_model_eval N
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t u (SmtTerm.DtCons s d i)) :=
+      smtx_model_eval_eo_to_smt_updater_rec_eq_of_eval_eq
+        hGlobals (SmtTerm.DtSel s d i j)
+        (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+        t u (SmtTerm.DtCons s d i) ht hu
+        (by simp [__smtx_model_eval])
+    exact smtx_model_eval_ite_eq_of_eval_eq hCond hThen ht
 
 /-- Outside the tuple-shaped case `__eo_to_smt_tuple_update` is `SmtTerm.None`,
 which any two models evaluate the same way.  Discharging the fall-through cases
@@ -4147,18 +4162,9 @@ theorem contains_atomic_term_list_free_rec_fallback_eq_of_shape
       (Term.Boolean true) (Term.Boolean false) =
     Term.Boolean false :=
 by
-  cases t
-  case Stuck =>
-    exact False.elim (hNotStuck rfl)
-  case Apply f a =>
-    exact False.elim (hNotApply f a rfl)
-  case Var name T =>
-    exact False.elim (hNotVar name T rfl)
-  all_goals
-    cases except <;> cases bound <;>
-      simp [__contains_atomic_term_list_free_rec] at hNoFree ⊢
-  all_goals
-    exact hNoFree
+  -- No case split is needed: the shape facts rule out every arm before the
+  -- last, so `simp` rewrites `hNoFree` with that arm directly.
+  simpa [__contains_atomic_term_list_free_rec, hNotApply, hNotVar] using hNoFree
 
 theorem smt_model_eval_eq_of_contains_atomic_term_list_free_rec_non_apply_false_mapped
     {t except bound : Term} {exceptVars boundVars : List EoVarKey}
@@ -4844,6 +4850,13 @@ theorem smt_model_eval_apply_apply_uop_any_eq_of_contains_atomic_term_list_free_
     __smtx_model_eval N
       (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) x) y)) :=
 by
+  -- Every binary operator takes the lemma for its arguments' translations
+  -- and its evaluation step; `binary` supplies the rest.
+  have binary := fun hArgsTrans hEval =>
+    smt_model_eval_apply_apply_uop_binary_eq_of_contains_atomic_term_list_free_rec_false_mapped
+      root hXLt hYLt hExcept hBound hTrans hArgsTrans hNoFree hAgree hEval ih
+  -- Route each operator to its own lemmas: trying them all in turn with
+  -- `first` elaborated every failing lemma for each of the 170 operators.
   cases op
   case «forall» =>
     by_cases hCons :
@@ -4882,405 +4895,367 @@ by
           rcases hu with rfl | hu
           · exact ih hYLt
           · cases hu)
-  all_goals
-    first
-    | exact
-        smt_model_eval_apply_apply_strings_deq_diff_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          root hXLt hYLt hExcept hBound hTrans hNoFree hAgree ih
-    | exact
-        smt_model_eval_apply_apply_set_insert_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          root hXLt hYLt hExcept hBound hTrans hNoFree hAgree ih
-    | exact
-        smt_model_eval_apply_apply_uop_binary_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          root hXLt hYLt hExcept hBound hTrans
-          (by
-            intro h
-            exact array_deq_diff_args_have_smt_translation_of_has_smt_translation h)
-          hNoFree hAgree
-          (by
-            intro hx hy
-            dsimp only [__eo_to_smt]
-            simp only [__eo_to_smt_array_deq_diff]
-            cases hXTy : __smtx_typeof (__eo_to_smt x) <;>
-              cases hYTy : __smtx_typeof (__eo_to_smt y) <;>
-              simp [__smtx_model_eval, hx, hy,
-                smtx_model_eval_map_diff_eq_of_usortDom hAgree.globals.usortDom])
-          ih
-    | exact
-        smt_model_eval_apply_apply_uop_binary_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          root hXLt hYLt hExcept hBound hTrans
-          (by
-            intro h
-            exact sets_deq_diff_args_have_smt_translation_of_has_smt_translation h)
-          hNoFree hAgree
-          (by
-            intro hx hy
-            dsimp only [__eo_to_smt]
-            simp only [__eo_to_smt_sets_deq_diff]
-            cases hXTy : __smtx_typeof (__eo_to_smt x) <;>
-              cases hYTy : __smtx_typeof (__eo_to_smt y) <;>
-              simp [__smtx_model_eval, hx, hy,
-                smtx_model_eval_map_diff_eq_of_usortDom hAgree.globals.usortDom])
-          ih
-    | exact
-        smt_model_eval_apply_apply_uop_binary_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          root hXLt hYLt hExcept hBound hTrans
-          (by
-            intro h
-            first
-            | exact and_args_have_smt_translation_of_has_smt_translation h
-            | exact or_args_have_smt_translation_of_has_smt_translation h
-            | exact imp_args_have_smt_translation_of_has_smt_translation h
-            | exact xor_args_have_smt_translation_of_has_smt_translation h
-            | exact eq_args_have_smt_translation_of_has_smt_translation h
-            | exact plus_args_have_smt_translation_of_has_smt_translation h
-            | exact neg_args_have_smt_translation_of_has_smt_translation h
-            | exact mult_args_have_smt_translation_of_has_smt_translation h
-            | exact lt_args_have_smt_translation_of_has_smt_translation h
-            | exact leq_args_have_smt_translation_of_has_smt_translation h
-            | exact gt_args_have_smt_translation_of_has_smt_translation h
-            | exact geq_args_have_smt_translation_of_has_smt_translation h
-            | exact div_args_have_smt_translation_of_has_smt_translation h
-            | exact mod_args_have_smt_translation_of_has_smt_translation h
-            | exact divisible_args_have_smt_translation_of_has_smt_translation h
-            | exact div_total_args_have_smt_translation_of_has_smt_translation h
-            | exact mod_total_args_have_smt_translation_of_has_smt_translation h
-            | exact select_args_have_smt_translation_of_has_smt_translation h
-            | exact array_deq_diff_args_have_smt_translation_of_has_smt_translation h
-            | exact strings_stoi_result_args_have_smt_translation_of_has_smt_translation h
-            | exact strings_itos_result_args_have_smt_translation_of_has_smt_translation h
-            | exact strings_num_occur_args_have_smt_translation_of_has_smt_translation h
-            | exact strings_num_occur_re_args_have_smt_translation_of_has_smt_translation h
-            | exact tuple_args_have_smt_translation_of_has_smt_translation h
-            | exact sets_deq_diff_args_have_smt_translation_of_has_smt_translation h
-            | exact qdiv_args_have_smt_translation_of_has_smt_translation h
-            | exact qdiv_total_args_have_smt_translation_of_has_smt_translation h
-            | exact bvultbv_args_have_smt_translation_of_has_smt_translation h
-            | exact bvsltbv_args_have_smt_translation_of_has_smt_translation h
-            | exact from_bools_args_have_smt_translation_of_has_smt_translation h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (eoOp := UserOp.concat) (smtOp := SmtTerm.concat)
-                  (by rfl) bv_concat_args_have_smt_translation_of_non_none h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvand) (smtOp := SmtTerm.bvand)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvor) (smtOp := SmtTerm.bvor)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvnand) (smtOp := SmtTerm.bvnand)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvnor) (smtOp := SmtTerm.bvnor)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvxor) (smtOp := SmtTerm.bvxor)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvxnor) (smtOp := SmtTerm.bvxnor)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvcomp) (smtOp := SmtTerm.bvcomp)
-                  (ret := SmtType.BitVec Nat.zero.succ)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvadd) (smtOp := SmtTerm.bvadd)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvmul) (smtOp := SmtTerm.bvmul)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvudiv) (smtOp := SmtTerm.bvudiv)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvurem) (smtOp := SmtTerm.bvurem)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvsub) (smtOp := SmtTerm.bvsub)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvsdiv) (smtOp := SmtTerm.bvsdiv)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvsrem) (smtOp := SmtTerm.bvsrem)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvsmod) (smtOp := SmtTerm.bvsmod)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvult) (smtOp := SmtTerm.bvult)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvule) (smtOp := SmtTerm.bvule)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvugt) (smtOp := SmtTerm.bvugt)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvuge) (smtOp := SmtTerm.bvuge)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvslt) (smtOp := SmtTerm.bvslt)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsle) (smtOp := SmtTerm.bvsle)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsgt) (smtOp := SmtTerm.bvsgt)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsge) (smtOp := SmtTerm.bvsge)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvshl) (smtOp := SmtTerm.bvshl)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvlshr) (smtOp := SmtTerm.bvlshr)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_args_have_smt_translation
-                  (eoOp := UserOp.bvashr) (smtOp := SmtTerm.bvashr)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvuaddo) (smtOp := SmtTerm.bvuaddo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsaddo) (smtOp := SmtTerm.bvsaddo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvumulo) (smtOp := SmtTerm.bvumulo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsmulo) (smtOp := SmtTerm.bvsmulo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvusubo) (smtOp := SmtTerm.bvusubo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvssubo) (smtOp := SmtTerm.bvssubo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_bv_binop_ret_args_have_smt_translation
-                  (eoOp := UserOp.bvsdivo) (smtOp := SmtTerm.bvsdivo)
-                  (ret := SmtType.Bool)
-                  (by rfl) (by rw [__smtx_typeof.eq_def]) h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_binop_args_have_smt_translation_of_non_none
-                      (typeof_str_concat_eq (__eo_to_smt x) (__eo_to_smt y))
-                      hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_binop_ret_args_have_smt_translation_of_non_none
-                      (typeof_str_contains_eq (__eo_to_smt x) (__eo_to_smt y))
-                      hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl) str_at_args_have_smt_translation_of_non_none h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_binop_ret_args_have_smt_translation_of_non_none
-                      (typeof_str_prefixof_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_binop_ret_args_have_smt_translation_of_non_none
-                      (typeof_str_suffixof_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_char_binop_args_have_smt_translation_of_non_none
-                      (ret := SmtType.Bool)
-                      (typeof_str_lt_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_char_binop_args_have_smt_translation_of_non_none
-                      (ret := SmtType.Bool)
-                      (typeof_str_leq_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_char_binop_args_have_smt_translation_of_non_none
-                      (ret := SmtType.RegLan)
-                      (typeof_re_range_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    reglan_binop_args_have_smt_translation_of_non_none
-                      (typeof_re_concat_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    reglan_binop_args_have_smt_translation_of_non_none
-                      (typeof_re_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    reglan_binop_args_have_smt_translation_of_non_none
-                      (typeof_re_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    reglan_binop_args_have_smt_translation_of_non_none
-                      (typeof_re_diff_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    seq_char_reglan_args_have_smt_translation_of_non_none
-                      (ret := SmtType.Bool)
-                      (typeof_str_in_re_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl) seq_nth_args_have_smt_translation_of_non_none h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    set_binop_args_have_smt_translation_of_non_none
-                      (typeof_set_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    set_binop_args_have_smt_translation_of_non_none
-                      (typeof_set_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    set_binop_args_have_smt_translation_of_non_none
-                      (typeof_set_minus_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl) set_member_args_have_smt_translation_of_non_none h
-            | exact
-                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                  (by rfl)
-                  (fun hNN =>
-                    set_binop_ret_args_have_smt_translation_of_non_none
-                      (ret := SmtType.Bool)
-                      (typeof_set_subset_eq (__eo_to_smt x) (__eo_to_smt y)) hNN)
-                  h)
-          hNoFree hAgree
-          (by
-            intro hx hy
-            dsimp only [__eo_to_smt]
-            first
-            | exact
-                smt_model_eval_tuple_prepend_eq_of_eval_eq hAgree.globals
-                  (__eo_to_smt x) (__eo_to_smt y)
-                  (__smtx_typeof (__eo_to_smt x)) hx hy
-            | simp [__smtx_model_eval, hx, hy, hAgree.globals.1,
-              smtx_model_eval_apply_eq_of_globals hAgree.globals,
-              smtx_seq_nth_eq_of_globals hAgree.globals])
-          ih
-    | exact
-        smt_model_eval_apply_generic_eq_of_contains_atomic_term_list_free_rec_false_mapped
-          hExcept hBound
-          (by
-            intro q v vs hEq
-            cases hEq
-            exact
-              apply_apply_uop_arg_not_list_of_nonquantifier_has_smt_translation
-                (by decide) (by decide) hTrans v vs rfl)
+  case _at_strings_deq_diff =>
+    exact
+      smt_model_eval_apply_apply_strings_deq_diff_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        root hXLt hYLt hExcept hBound hTrans hNoFree hAgree ih
+  case set_insert =>
+    exact
+      smt_model_eval_apply_apply_set_insert_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        root hXLt hYLt hExcept hBound hTrans hNoFree hAgree ih
+  case _at_array_deq_diff =>
+    exact
+      binary array_deq_diff_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          unfold __eo_to_smt_array_deq_diff
+          split <;>
+            simp [__smtx_model_eval, hx, hy,
+              smtx_model_eval_map_diff_eq_of_usortDom hAgree.globals.usortDom])
+  case _at_sets_deq_diff =>
+    exact
+      binary sets_deq_diff_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          unfold __eo_to_smt_sets_deq_diff
+          split <;>
+            simp [__smtx_model_eval, hx, hy,
+              smtx_model_eval_map_diff_eq_of_usortDom hAgree.globals.usortDom])
+  case and =>
+    exact binary and_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case or =>
+    exact binary or_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case imp =>
+    exact binary imp_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case xor =>
+    exact binary xor_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case eq =>
+    exact binary eq_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case plus =>
+    exact binary plus_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case neg =>
+    exact binary neg_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case mult =>
+    exact binary mult_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case lt =>
+    exact binary lt_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case leq =>
+    exact binary leq_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case gt =>
+    exact binary gt_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case geq =>
+    exact binary geq_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case div =>
+    exact
+      binary div_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          simp [__smtx_model_eval, hx, hy, hAgree.globals.1,
+            smtx_model_eval_apply_eq_of_globals hAgree.globals])
+  case mod =>
+    exact
+      binary mod_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          simp [__smtx_model_eval, hx, hy, hAgree.globals.1,
+            smtx_model_eval_apply_eq_of_globals hAgree.globals])
+  case divisible =>
+    exact binary divisible_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case div_total =>
+    exact binary div_total_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case mod_total =>
+    exact binary mod_total_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case select =>
+    exact binary select_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case _at_strings_stoi_result =>
+    exact binary strings_stoi_result_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case _at_strings_itos_result =>
+    exact binary strings_itos_result_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case _at_strings_num_occur =>
+    exact binary strings_num_occur_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case _at_strings_num_occur_re =>
+    exact binary strings_num_occur_re_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case tuple =>
+    exact
+      binary tuple_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          exact
+            smt_model_eval_tuple_prepend_eq_of_eval_eq hAgree.globals
+              (__eo_to_smt x) (__eo_to_smt y)
+              (__smtx_typeof (__eo_to_smt x)) hx hy)
+  case qdiv =>
+    exact
+      binary qdiv_args_have_smt_translation_of_has_smt_translation
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          simp [__smtx_model_eval, hx, hy, hAgree.globals.1,
+            smtx_model_eval_apply_eq_of_globals hAgree.globals])
+  case qdiv_total =>
+    exact binary qdiv_total_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case bvultbv =>
+    exact binary bvultbv_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case bvsltbv =>
+    exact binary bvsltbv_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case _at_from_bools =>
+    exact binary from_bools_args_have_smt_translation_of_has_smt_translation
+      (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case concat =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.concat) (smtOp := SmtTerm.concat)
+          (by rfl) bv_concat_args_have_smt_translation_of_non_none)
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case bvand | bvor | bvnand | bvnor | bvxor | bvxnor | bvadd | bvmul
+      | bvudiv | bvurem | bvsub | bvsdiv | bvsrem | bvsmod | bvshl | bvlshr
+      | bvashr =>
+    exact
+      binary
+        (apply_apply_uop_bv_binop_args_have_smt_translation
+          (by rfl) (by rw [__smtx_typeof.eq_def]))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case bvcomp | bvult | bvule | bvugt | bvuge | bvslt | bvsle | bvsgt
+      | bvsge | bvuaddo | bvsaddo | bvumulo | bvsmulo | bvusubo | bvssubo
+      | bvsdivo =>
+    exact
+      binary
+        (apply_apply_uop_bv_binop_ret_args_have_smt_translation
+          (by rfl) (by rw [__smtx_typeof.eq_def]))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_concat =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
           (by rfl)
-          (generic_apply_type_of_non_special_head_closed _ _
-            (by
-              intro s d i j hSel
-              exact
-                TranslationProofs.eo_to_smt_apply_ne_dt_sel
-                  _ _ s d i j hSel)
-            (by
-              intro s d i hTester
-              exact
-                TranslationProofs.eo_to_smt_apply_ne_dt_tester
-                  _ x s d i hTester))
-          hTrans hNoFree hAgree
+          (fun hNN =>
+            seq_binop_args_have_smt_translation_of_non_none
+              (typeof_str_concat_eq (__eo_to_smt x) (__eo_to_smt y))
+              hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_contains =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (typeof_str_contains_eq (__eo_to_smt x) (__eo_to_smt y))
+              hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_at =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl) str_at_args_have_smt_translation_of_non_none)
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_prefixof =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (typeof_str_prefixof_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_suffixof =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (typeof_str_suffixof_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_lt =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_lt_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_leq =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_leq_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case re_range =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.RegLan)
+              (typeof_re_range_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case re_concat =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_concat_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case re_inter =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case re_union =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case re_diff =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_diff_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case str_in_re =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            seq_char_reglan_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_in_re_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case seq_nth =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl) seq_nth_args_have_smt_translation_of_non_none)
+        (by
+          intro hx hy
+          dsimp only [__eo_to_smt]
+          simp [__smtx_model_eval, hx, hy,
+            smtx_seq_nth_eq_of_globals hAgree.globals])
+  case set_union =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case set_inter =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case set_minus =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_minus_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case set_member =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl) set_member_args_have_smt_translation_of_non_none)
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  case set_subset =>
+    exact
+      binary
+        (apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (by rfl)
+          (fun hNN =>
+            set_binop_ret_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_set_subset_eq (__eo_to_smt x) (__eo_to_smt y)) hNN))
+        (by intro hx hy; dsimp only [__eo_to_smt]; simp [__smtx_model_eval, hx, hy])
+  all_goals
+    exact
+      smt_model_eval_apply_generic_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        hExcept hBound
+        (by
+          intro q v vs hEq
+          cases hEq
+          exact
+            apply_apply_uop_arg_not_list_of_nonquantifier_has_smt_translation
+              (by decide) (by decide) hTrans v vs rfl)
+        (by rfl)
+        (generic_apply_type_of_non_special_head_closed _ _
           (by
-            intro hHeadTrans hBound' hHeadNoFree M' N' hAgree'
+            intro s d i j hSel
             exact
-              smt_model_eval_apply_uop_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                root hXLt hExcept hBound' hHeadTrans hHeadNoFree hAgree' ih)
+              TranslationProofs.eo_to_smt_apply_ne_dt_sel
+                _ _ s d i j hSel)
           (by
-            intro hYTrans hBound' hYNoFree M' N' hAgree'
-            exact ih hYLt hExcept hBound' hYTrans hYNoFree hAgree')
+            intro s d i hTester
+            exact
+              TranslationProofs.eo_to_smt_apply_ne_dt_tester
+                _ x s d i hTester))
+        hTrans hNoFree hAgree
+        (by
+          intro hHeadTrans hBound' hHeadNoFree M' N' hAgree'
+          exact
+            smt_model_eval_apply_uop_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
+              root hXLt hExcept hBound' hHeadTrans hHeadNoFree hAgree' ih)
+        (by
+          intro hYTrans hBound' hYNoFree M' N' hAgree'
+          exact ih hYLt hExcept hBound' hYTrans hYNoFree hAgree')
 
 theorem smt_model_eval_eq_of_eo_to_smt_nat_is_valid
     {idx : Term} {M N : SmtModel}
@@ -6265,6 +6240,24 @@ by
           intro hYTrans hBound' hYNoFree M' N' hAgree'
           exact ih hYLt hExcept hBound' hYTrans hYNoFree hAgree')
 
+/-- A four-argument application of an operator other than
+`@strings_replace_all_result` and `@strings_replace_re_all_result` translates as
+a generic SMT application. -/
+private theorem eo_to_smt_apply_apply_apply_apply_uop_eq_smt_apply
+    {op : UserOp} {w z y x : Term}
+    (hAll : op ≠ UserOp._at_strings_replace_all_result)
+    (hReAll : op ≠ UserOp._at_strings_replace_re_all_result) :
+  __eo_to_smt
+      (Term.Apply (Term.Apply (Term.Apply (Term.Apply (Term.UOp op) w) z) y) x) =
+    SmtTerm.Apply
+      (__eo_to_smt (Term.Apply (Term.Apply (Term.Apply (Term.UOp op) w) z) y))
+      (__eo_to_smt x) :=
+by
+  cases op
+  case _at_strings_replace_all_result => exact absurd rfl hAll
+  case _at_strings_replace_re_all_result => exact absurd rfl hReAll
+  all_goals rfl
+
 theorem smt_model_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped_lt
     (n : Nat) {t except bound : Term}
     {exceptVars boundVars : List EoVarKey}
@@ -6287,7 +6280,10 @@ by
   | zero =>
       omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: the case splits below would copy a `let` value,
+      -- and with it the recursive call and its termination proof, into every
+      -- branch.
+      have hRec :
           ∀ {u except' bound' : Term}
             {exceptVars' boundVars' : List EoVarKey}
             {M' N' : SmtModel},
@@ -6379,8 +6375,11 @@ by
             case Apply f4 w =>
               cases f4
               case UOp op4 =>
-                cases op4
-                case _at_strings_replace_all_result =>
+                -- Only two operators take four arguments; every other one
+                -- translates as a generic application, so there is no need
+                -- to split on all of them.
+                by_cases hAll : op4 = UserOp._at_strings_replace_all_result
+                · subst hAll
                   exact
                     smt_model_eval_apply_apply_apply_apply_uop_quaternary_eq_of_contains_atomic_term_list_free_rec_false_mapped
                       (Term.Apply
@@ -6412,7 +6411,8 @@ by
                         dsimp only [__eo_to_smt]
                         simp [__smtx_model_eval, hw, hz, hy, hx])
                       hRec
-                case _at_strings_replace_re_all_result =>
+                by_cases hReAll : op4 = UserOp._at_strings_replace_re_all_result
+                · subst hReAll
                   exact
                     smt_model_eval_apply_apply_apply_apply_uop_quaternary_eq_of_contains_atomic_term_list_free_rec_false_mapped
                       (Term.Apply
@@ -6444,44 +6444,43 @@ by
                         dsimp only [__eo_to_smt]
                         simp [__smtx_model_eval, hw, hz, hy, hx])
                       hRec
-                all_goals
-                      refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                        hExcept hBound hTrans hNoFree hAgree hRec ?_
-                      intro hSp
-                      exact
-                        smt_model_eval_apply_generic_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                          hExcept hBound
-                          (by
-                            intro q v vs hEq
-                            cases hEq
-                            rcases
-                              is_closed_rec_list_branch_head_term_quantifier_of_has_smt_translation
-                                hTrans with hForall | hExists
-                            · cases hForall
-                            · cases hExists)
-                          (rfl)
-                          (generic_apply_type_of_non_special_head_closed _ _
-                            (by
-                              intro s d i j hSel
-                              exact
-                                TranslationProofs.eo_to_smt_apply_ne_dt_sel
-                                  _ _ s d i j hSel)
-                            (by
-                              intro s d i hTester
-                              exact
-                                TranslationProofs.eo_to_smt_apply_ne_dt_tester
-                                  _ _ s d i hTester))
-                          hTrans hNoFree hAgree
-                          (by
-                            intro hFTrans hBound' hFNoFree M' N' hAgree'
-                            exact hRec (by
-                              simp <;> omega) hExcept hBound'
-                              hFTrans hFNoFree hAgree')
-                          (by
-                            intro hXTrans hBound' hXNoFree M' N' hAgree'
-                            exact hRec (by
-                              simp <;> omega) hExcept hBound'
-                              hXTrans hXNoFree hAgree')
+                refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
+                  hExcept hBound hTrans hNoFree hAgree hRec ?_
+                intro hSp
+                exact
+                  smt_model_eval_apply_generic_eq_of_contains_atomic_term_list_free_rec_false_mapped
+                    hExcept hBound
+                    (by
+                      intro q v vs hEq
+                      cases hEq
+                      rcases
+                        is_closed_rec_list_branch_head_term_quantifier_of_has_smt_translation
+                          hTrans with hForall | hExists
+                      · cases hForall
+                      · cases hExists)
+                    (eo_to_smt_apply_apply_apply_apply_uop_eq_smt_apply hAll hReAll)
+                    (generic_apply_type_of_non_special_head_closed _ _
+                      (by
+                        intro s d i j hSel
+                        exact
+                          TranslationProofs.eo_to_smt_apply_ne_dt_sel
+                            _ _ s d i j hSel)
+                      (by
+                        intro s d i hTester
+                        exact
+                          TranslationProofs.eo_to_smt_apply_ne_dt_tester
+                            _ _ s d i hTester))
+                    hTrans hNoFree hAgree
+                    (by
+                      intro hFTrans hBound' hFNoFree M' N' hAgree'
+                      exact hRec (by
+                        simp <;> omega) hExcept hBound'
+                        hFTrans hFNoFree hAgree')
+                    (by
+                      intro hXTrans hBound' hXNoFree M' N' hAgree'
+                      exact hRec (by
+                        simp <;> omega) hExcept hBound'
+                        hXTrans hXNoFree hAgree')
               all_goals
                     refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
                       hExcept hBound hTrans hNoFree hAgree hRec ?_

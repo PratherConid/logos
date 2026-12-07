@@ -3461,64 +3461,72 @@ theorem smtx_model_eval_eo_to_smt_updater_rec_cross_eq_of_eval_eq
         __smtx_model_eval N acc) :
     __smtx_model_eval M (__eo_to_smt_updater_rec sel n t u acc) =
       __smtx_model_eval N (__eo_to_smt_updater_rec sel n t' u' acc) := by
+  -- `__eo_to_smt_updater_rec` builds a term only from a `DtSel` selector; any
+  -- other gives `SmtTerm.None`, so no case split on `sel` is needed.
+  by_cases hSel : ∃ s d i j, sel = SmtTerm.DtSel s d i j
+  case neg =>
+    have hSel' : ∀ s d i j, sel ≠ SmtTerm.DtSel s d i j :=
+      fun s d i j h => hSel ⟨s, d, i, j, h⟩
+    have hNone : ∀ v w, __eo_to_smt_updater_rec sel n v w acc = SmtTerm.None := by
+      intro v w
+      simp [__eo_to_smt_updater_rec, hSel']
+    rw [hNone, hNone]
+    rfl
+  rcases hSel with ⟨s, d, i, j, rfl⟩
   induction n generalizing acc with
   | zero =>
-      cases sel <;>
-        simp [__eo_to_smt_updater_rec, __smtx_model_eval, hAcc]
+      simpa [__eo_to_smt_updater_rec] using hAcc
   | succ k ih =>
-      cases sel <;>
-        try simp [__eo_to_smt_updater_rec, __smtx_model_eval]
-      case DtSel s d i j =>
-        have hArg :
-            __smtx_model_eval M
-                (native_ite (native_nateq j k) u
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) =
-              __smtx_model_eval N
-                (native_ite (native_nateq j k) u'
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i k) t')) := by
-          cases hEq : native_nateq j k <;>
-            simp [native_ite, hu, ht, __smtx_model_eval,
-              smtx_model_eval_dt_sel_eq_of_globals hGlobals]
-        cases k with
-        | zero =>
-            simpa [__eo_to_smt_updater_rec] using
-              smtx_model_eval_apply_same_head_cross_eq_of_eval_eq
-                hGlobals acc
-                (native_ite (native_nateq j 0) u
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i 0) t))
-                (native_ite (native_nateq j 0) u'
-                  (SmtTerm.Apply (SmtTerm.DtSel s d i 0) t'))
-                hAcc hArg
-        | succ k' =>
-            have hHead :
-                __smtx_model_eval M
-                    (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                      (Nat.succ k') t u acc) =
-                  __smtx_model_eval N
-                    (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                      (Nat.succ k') t' u' acc) :=
-              ih acc hAcc
-            have hGeneric :
-                generic_apply_eval
+      have hArg :
+          __smtx_model_eval M
+              (native_ite (native_nateq j k) u
+                (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) =
+            __smtx_model_eval N
+              (native_ite (native_nateq j k) u'
+                (SmtTerm.Apply (SmtTerm.DtSel s d i k) t')) := by
+        cases hEq : native_nateq j k <;>
+          simp [native_ite, hu, ht, __smtx_model_eval,
+            smtx_model_eval_dt_sel_eq_of_globals hGlobals]
+      cases k with
+      | zero =>
+          simpa [__eo_to_smt_updater_rec] using
+            smtx_model_eval_apply_same_head_cross_eq_of_eval_eq
+              hGlobals acc
+              (native_ite (native_nateq j 0) u
+                (SmtTerm.Apply (SmtTerm.DtSel s d i 0) t))
+              (native_ite (native_nateq j 0) u'
+                (SmtTerm.Apply (SmtTerm.DtSel s d i 0) t'))
+              hAcc hArg
+      | succ k' =>
+          have hHead :
+              __smtx_model_eval M
                   (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                    (Nat.succ k') t u acc)
-                  (native_ite (native_nateq j (Nat.succ k')) u
-                    (SmtTerm.Apply (SmtTerm.DtSel s d i (Nat.succ k')) t)) :=
-              generic_apply_eval_of_non_datatype_head
-                (by intro s0 d0 i0 j0 h; cases h)
-                (by intro s0 d0 i0 h; cases h)
-            have hGeneric' :
-                generic_apply_eval
+                    (Nat.succ k') t u acc) =
+                __smtx_model_eval N
                   (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                    (Nat.succ k') t' u' acc)
-                  (native_ite (native_nateq j (Nat.succ k')) u'
-                    (SmtTerm.Apply (SmtTerm.DtSel s d i (Nat.succ k')) t')) :=
-              generic_apply_eval_of_non_datatype_head
-                (by intro s0 d0 i0 j0 h; cases h)
-                (by intro s0 d0 i0 h; cases h)
-            exact
-              smtx_model_eval_apply_cross_eq_of_eval_eq hGlobals
-                hGeneric hGeneric' hHead hArg
+                    (Nat.succ k') t' u' acc) :=
+            ih acc hAcc
+          have hGeneric :
+              generic_apply_eval
+                (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+                  (Nat.succ k') t u acc)
+                (native_ite (native_nateq j (Nat.succ k')) u
+                  (SmtTerm.Apply (SmtTerm.DtSel s d i (Nat.succ k')) t)) :=
+            generic_apply_eval_of_non_datatype_head
+              (by intro s0 d0 i0 j0 h; cases h)
+              (by intro s0 d0 i0 h; cases h)
+          have hGeneric' :
+              generic_apply_eval
+                (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+                  (Nat.succ k') t' u' acc)
+                (native_ite (native_nateq j (Nat.succ k')) u'
+                  (SmtTerm.Apply (SmtTerm.DtSel s d i (Nat.succ k')) t')) :=
+            generic_apply_eval_of_non_datatype_head
+              (by intro s0 d0 i0 j0 h; cases h)
+              (by intro s0 d0 i0 h; cases h)
+          exact
+            smtx_model_eval_apply_cross_eq_of_eval_eq hGlobals
+              hGeneric hGeneric' hHead hArg
 
 theorem smtx_model_eval_eo_to_smt_updater_cross_eq_of_eval_eq
     {M N : SmtModel} (hGlobals : model_agrees_on_globals M N)
@@ -3531,63 +3539,71 @@ theorem smtx_model_eval_eo_to_smt_updater_cross_eq_of_eval_eq
         __smtx_model_eval N u') :
     __smtx_model_eval M (__eo_to_smt_updater sel t u) =
       __smtx_model_eval N (__eo_to_smt_updater sel t' u') := by
-  cases sel
-  case DtSel s d i j =>
-    cases hGuard :
-        native_zlt (native_nat_to_int j)
-          (native_nat_to_int (__smtx_dt_num_sels (__smtx_dd_lookup s d) i))
-    · have hUpdaterM :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
-            SmtTerm.None := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      have hUpdaterN :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t' u' =
-            SmtTerm.None := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      rw [hUpdaterM, hUpdaterN]
-      simp [__smtx_model_eval]
-    · have hUpdaterM :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
-            SmtTerm.ite
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t u (SmtTerm.DtCons s d i))
-              t := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      have hUpdaterN :
-          __eo_to_smt_updater (SmtTerm.DtSel s d i j) t' u' =
-            SmtTerm.ite
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t')
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t' u' (SmtTerm.DtCons s d i))
-              t' := by
-        simp [__eo_to_smt_updater, native_ite, hGuard]
-      rw [hUpdaterM, hUpdaterN]
-      have hCond :
-          __smtx_model_eval M
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t) =
-            __smtx_model_eval N
-              (SmtTerm.Apply (SmtTerm.DtTester s d i) t') := by
-        simp [__smtx_model_eval, ht]
-      have hThen :
-          __smtx_model_eval M
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t u (SmtTerm.DtCons s d i)) =
-            __smtx_model_eval N
-              (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-                (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-                t' u' (SmtTerm.DtCons s d i)) :=
-        smtx_model_eval_eo_to_smt_updater_rec_cross_eq_of_eval_eq
-          hGlobals (SmtTerm.DtSel s d i j)
-          (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
-          t t' u u' (SmtTerm.DtCons s d i) ht hu
-          (by simp [__smtx_model_eval])
-      exact smtx_model_eval_ite_cross_eq_of_eval_eq hCond hThen ht
-  all_goals
-    simp [__eo_to_smt_updater, __smtx_model_eval]
+  -- As for `__eo_to_smt_updater_rec`, only a `DtSel` selector gives a term.
+  by_cases hSel : ∃ s d i j, sel = SmtTerm.DtSel s d i j
+  case neg =>
+    have hSel' : ∀ s d i j, sel ≠ SmtTerm.DtSel s d i j :=
+      fun s d i j h => hSel ⟨s, d, i, j, h⟩
+    -- `simp` discharges the catch-all arm's side condition with `hSel'`.
+    have hNone : ∀ v w, __eo_to_smt_updater sel v w = SmtTerm.None := by
+      intro v w
+      simp [__eo_to_smt_updater]
+    rw [hNone, hNone]
+    rfl
+  rcases hSel with ⟨s, d, i, j, rfl⟩
+  cases hGuard :
+      native_zlt (native_nat_to_int j)
+        (native_nat_to_int (__smtx_dt_num_sels (__smtx_dd_lookup s d) i))
+  · have hUpdaterM :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
+          SmtTerm.None := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    have hUpdaterN :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t' u' =
+          SmtTerm.None := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    rw [hUpdaterM, hUpdaterN]
+    simp [__smtx_model_eval]
+  · have hUpdaterM :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t u =
+          SmtTerm.ite
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t u (SmtTerm.DtCons s d i))
+            t := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    have hUpdaterN :
+        __eo_to_smt_updater (SmtTerm.DtSel s d i j) t' u' =
+          SmtTerm.ite
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t')
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t' u' (SmtTerm.DtCons s d i))
+            t' := by
+      simp [__eo_to_smt_updater, native_ite, hGuard]
+    rw [hUpdaterM, hUpdaterN]
+    have hCond :
+        __smtx_model_eval M
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t) =
+          __smtx_model_eval N
+            (SmtTerm.Apply (SmtTerm.DtTester s d i) t') := by
+      simp [__smtx_model_eval, ht]
+    have hThen :
+        __smtx_model_eval M
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t u (SmtTerm.DtCons s d i)) =
+          __smtx_model_eval N
+            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+              t' u' (SmtTerm.DtCons s d i)) :=
+      smtx_model_eval_eo_to_smt_updater_rec_cross_eq_of_eval_eq
+        hGlobals (SmtTerm.DtSel s d i j)
+        (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)
+        t t' u u' (SmtTerm.DtCons s d i) ht hu
+        (by simp [__smtx_model_eval])
+    exact smtx_model_eval_ite_cross_eq_of_eval_eq hCond hThen ht
 
 theorem smtx_model_eval_eo_to_smt_tuple_select_cross_eq_of_eval_eq
     {M N : SmtModel} (hGlobals : model_agrees_on_globals M N)
@@ -8049,6 +8065,1710 @@ theorem substFalse_eval_unary_uop3_any
             (__substitute_simul_rec (Term.Boolean isRename) a xs ss bvs))
       hFTrans hSubstTrans hGlobals hRecHead hRecArg
 
+/-- `__eo_to_smt_array_deq_diff` is `map_diff` whenever its type is not `None`:
+every other pair of argument types falls into its `None` arm. -/
+private theorem eo_to_smt_array_deq_diff_eq_map_diff_of_non_none
+    {a b : SmtTerm} {T U : SmtType}
+    (h : __smtx_typeof (__eo_to_smt_array_deq_diff a T b U) ≠ SmtType.None) :
+    __eo_to_smt_array_deq_diff a T b U = SmtTerm.map_diff a b := by
+  cases T <;> try simp [__eo_to_smt_array_deq_diff] at h
+  cases U <;> simp_all [__eo_to_smt_array_deq_diff]
+
+/-- `__eo_to_smt_sets_deq_diff` is `map_diff` whenever its type is not `None`:
+every other pair of argument types falls into its `None` arm. -/
+private theorem eo_to_smt_sets_deq_diff_eq_map_diff_of_non_none
+    {a b : SmtTerm} {T U : SmtType}
+    (h : __smtx_typeof (__eo_to_smt_sets_deq_diff a T b U) ≠ SmtType.None) :
+    __eo_to_smt_sets_deq_diff a T b U = SmtTerm.map_diff a b := by
+  cases T <;> try simp [__eo_to_smt_sets_deq_diff] at h
+  cases U <;> simp_all [__eo_to_smt_sets_deq_diff]
+
+/-- The binary case of `substitute_simul_eval_nonbinder`: the application
+`(Apply (Apply (UOp op) x1) a)`, dispatched on `op`. -/
+private theorem substitute_simul_eval_nonbinder_binary_uop
+    {isRename : Bool}
+    (op : UserOp) (x1 a xs ss bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    {M N : SmtModel}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hSsTrans : EoListAllHaveSmtTranslation ss)
+    (hBinder : ¬ IsBinderHead (Term.Apply (Term.UOp op) x1))
+    (hFTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) x1) a))
+    (hSubstTrans : RuleProofs.eo_has_smt_translation
+      (__substitute_simul_rec (Term.Boolean isRename)
+        (Term.Apply (Term.Apply (Term.UOp op) x1) a) xs ss bvs))
+    (hM : model_wf M)
+    (hN : model_wf N)
+    (hGlobals : model_agrees_on_globals M N)
+    (hRecArg :
+      ∀ {b : Term},
+        IsNonbinderSubterm b (Term.Apply (Term.Apply (Term.UOp op) x1) a) →
+        sizeOf b < sizeOf (Term.Apply (Term.Apply (Term.UOp op) x1) a) →
+        eoHasSmtTranslation b →
+        eoHasSmtTranslation
+          (__substitute_simul_rec (Term.Boolean isRename) b xs ss bvs) →
+        __smtx_model_eval M
+            (__eo_to_smt
+              (__substitute_simul_rec (Term.Boolean isRename) b xs ss bvs)) =
+          __smtx_model_eval N (__eo_to_smt b)) :
+    __smtx_model_eval M
+        (__eo_to_smt
+          (__substitute_simul_rec (Term.Boolean isRename)
+            (Term.Apply (Term.Apply (Term.UOp op) x1) a) xs ss bvs)) =
+      __smtx_model_eval N
+        (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) x1) a)) := by
+  have hss : ss ≠ Term.Stuck := eoListAllHaveSmtTranslation_ne_stuck hSsTrans
+  have hxs : xs ≠ Term.Stuck := hXsEnv.ne_stuck
+  have hbvs : bvs ≠ Term.Stuck := hBvsEnv.ne_stuck
+  have hisr : (Term.Boolean isRename : Term) ≠ Term.Stuck := by
+    cases isRename <;> decide
+  -- Both arguments are non-binder subterms of the application, so the
+  -- recursion hypothesis covers them once for every operator below.
+  have hRecX1 := hRecArg (b := x1) (by simp [IsNonbinderSubterm, hBinder]) (by simp; omega)
+  have hRecA := hRecArg (b := a) (by simp [IsNonbinderSubterm, hBinder]) (by simp)
+  -- Binary special heads `(Apply (Apply (UOp op) x1) a)`; dispatch on `op`.
+  -- (div/mod and other model-global-dependent ops are left for later.)
+  by_cases h_and : op = UserOp.and
+  · subst op
+    exact substFalse_eval_binary_op UserOp.and x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.and xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => and_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.and (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.and (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_or : op = UserOp.or
+  · subst op
+    exact substFalse_eval_binary_op UserOp.or x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.or xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => or_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.or (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.or (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_imp : op = UserOp.imp
+  · subst op
+    exact substFalse_eval_binary_op UserOp.imp x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.imp xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => imp_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.imp (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.imp (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_xor : op = UserOp.xor
+  · subst op
+    exact substFalse_eval_binary_op UserOp.xor x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.xor xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => xor_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.xor (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.xor (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_eq : op = UserOp.eq
+  · subst op
+    exact substFalse_eval_binary_op UserOp.eq x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.eq xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => eq_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.eq (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.eq (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_plus : op = UserOp.plus
+  · subst op
+    exact substFalse_eval_binary_op UserOp.plus x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.plus xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => plus_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.plus (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.plus (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_neg : op = UserOp.neg
+  · subst op
+    exact substFalse_eval_binary_op UserOp.neg x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.neg xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => neg_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.neg (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.neg (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_mult : op = UserOp.mult
+  · subst op
+    exact substFalse_eval_binary_op UserOp.mult x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.mult xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => mult_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.mult (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.mult (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_lt : op = UserOp.lt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.lt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.lt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => lt_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.lt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.lt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_leq : op = UserOp.leq
+  · subst op
+    exact substFalse_eval_binary_op UserOp.leq x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.leq xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => leq_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.leq (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.leq (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_gt : op = UserOp.gt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.gt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.gt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => gt_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.gt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.gt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_geq : op = UserOp.geq
+  · subst op
+    exact substFalse_eval_binary_op UserOp.geq x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.geq xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => geq_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.geq (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.geq (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_div : op = UserOp.div
+  · subst op
+    exact substFalse_eval_binary_op UserOp.div x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.div xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => div_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.div (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.div (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecX1 hRecA
+  by_cases h_mod : op = UserOp.mod
+  · subst op
+    exact substFalse_eval_binary_op UserOp.mod x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.mod xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => mod_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.mod (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.mod (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecX1 hRecA
+  by_cases h_select : op = UserOp.select
+  · subst op
+    exact substFalse_eval_binary_op UserOp.select x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.select xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => select_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.select (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.select (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_divisible : op = UserOp.divisible
+  · subst op
+    exact substFalse_eval_binary_op UserOp.divisible x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.divisible xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => divisible_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.divisible (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.divisible (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_div_total : op = UserOp.div_total
+  · subst op
+    exact substFalse_eval_binary_op UserOp.div_total x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.div_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => div_total_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.div_total (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.div_total (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_mod_total : op = UserOp.mod_total
+  · subst op
+    exact substFalse_eval_binary_op UserOp.mod_total x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.mod_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => mod_total_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.mod_total (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.mod_total (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]; rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_qdiv_total : op = UserOp.qdiv_total
+  · subst op
+    exact substFalse_eval_binary_op UserOp.qdiv_total x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.qdiv_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => qdiv_total_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.qdiv_total (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.qdiv_total (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_qdiv : op = UserOp.qdiv
+  · subst op
+    exact substFalse_eval_binary_op UserOp.qdiv x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.qdiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => qdiv_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.qdiv (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.qdiv (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecX1 hRecA
+  by_cases h_concat : op = UserOp.concat
+  · subst op
+    exact substFalse_eval_binary_op UserOp.concat x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.concat) (smtOp := SmtTerm.concat)
+          (by rfl) bv_concat_args_have_smt_translation_of_non_none h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.concat (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.concat (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvand : op = UserOp.bvand
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvand x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvand xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvand) (smtOp := SmtTerm.bvand)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvand (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvand (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvor : op = UserOp.bvor
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvor x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvor xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvor) (smtOp := SmtTerm.bvor)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvor (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvor (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvnand : op = UserOp.bvnand
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvnand x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvnand xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvnand) (smtOp := SmtTerm.bvnand)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvnand (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvnand (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvnor : op = UserOp.bvnor
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvnor x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvnor xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvnor) (smtOp := SmtTerm.bvnor)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvnor (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvnor (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvxor : op = UserOp.bvxor
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvxor x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvxor xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvxor) (smtOp := SmtTerm.bvxor)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvxor (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvxor (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvxnor : op = UserOp.bvxnor
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvxnor x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvxnor xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvxnor) (smtOp := SmtTerm.bvxnor)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvxnor (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvxnor (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvcomp : op = UserOp.bvcomp
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvcomp x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvcomp xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvcomp) (smtOp := SmtTerm.bvcomp)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvcomp (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvcomp (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvadd : op = UserOp.bvadd
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvadd x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvadd xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvadd) (smtOp := SmtTerm.bvadd)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvadd (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvadd (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvmul : op = UserOp.bvmul
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvmul x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvmul xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvmul) (smtOp := SmtTerm.bvmul)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvmul (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvmul (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvudiv : op = UserOp.bvudiv
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvudiv x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvudiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvudiv) (smtOp := SmtTerm.bvudiv)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvudiv (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvudiv (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvurem : op = UserOp.bvurem
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvurem x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvurem xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvurem) (smtOp := SmtTerm.bvurem)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvurem (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvurem (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsub : op = UserOp.bvsub
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsub x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsub xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsub) (smtOp := SmtTerm.bvsub)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsub (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsub (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsdiv : op = UserOp.bvsdiv
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsdiv x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsdiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsdiv) (smtOp := SmtTerm.bvsdiv)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsdiv (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsdiv (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsrem : op = UserOp.bvsrem
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsrem x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsrem xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsrem) (smtOp := SmtTerm.bvsrem)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsrem (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsrem (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsmod : op = UserOp.bvsmod
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsmod x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsmod xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsmod) (smtOp := SmtTerm.bvsmod)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsmod (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsmod (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvshl : op = UserOp.bvshl
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvshl x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvshl xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvshl) (smtOp := SmtTerm.bvshl)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvshl (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvshl (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvlshr : op = UserOp.bvlshr
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvlshr x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvlshr xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvlshr) (smtOp := SmtTerm.bvlshr)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvlshr (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvlshr (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvashr : op = UserOp.bvashr
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvashr x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvashr xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvashr) (smtOp := SmtTerm.bvashr)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvashr (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvashr (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvult : op = UserOp.bvult
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvult x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvult xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvult) (smtOp := SmtTerm.bvult)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvult (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvult (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvule : op = UserOp.bvule
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvule x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvule xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvule) (smtOp := SmtTerm.bvule)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvule (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvule (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvugt : op = UserOp.bvugt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvugt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvugt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvugt) (smtOp := SmtTerm.bvugt)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvugt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvugt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvuge : op = UserOp.bvuge
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvuge x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvuge xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvuge) (smtOp := SmtTerm.bvuge)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvuge (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvuge (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvslt : op = UserOp.bvslt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvslt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvslt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvslt) (smtOp := SmtTerm.bvslt)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvslt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvslt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsle : op = UserOp.bvsle
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsle x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsle xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsle) (smtOp := SmtTerm.bvsle)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsle (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsle (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsgt : op = UserOp.bvsgt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsgt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsgt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsgt) (smtOp := SmtTerm.bvsgt)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsgt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsgt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsge : op = UserOp.bvsge
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsge x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsge xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsge) (smtOp := SmtTerm.bvsge)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsge (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsge (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvuaddo : op = UserOp.bvuaddo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvuaddo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvuaddo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvuaddo) (smtOp := SmtTerm.bvuaddo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvuaddo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvuaddo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsaddo : op = UserOp.bvsaddo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsaddo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsaddo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsaddo) (smtOp := SmtTerm.bvsaddo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsaddo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsaddo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvumulo : op = UserOp.bvumulo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvumulo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvumulo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvumulo) (smtOp := SmtTerm.bvumulo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvumulo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvumulo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsmulo : op = UserOp.bvsmulo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsmulo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsmulo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsmulo) (smtOp := SmtTerm.bvsmulo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsmulo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsmulo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvusubo : op = UserOp.bvusubo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvusubo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvusubo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvusubo) (smtOp := SmtTerm.bvusubo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvusubo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvusubo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvssubo : op = UserOp.bvssubo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvssubo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvssubo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvssubo) (smtOp := SmtTerm.bvssubo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvssubo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvssubo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsdivo : op = UserOp.bvsdivo
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsdivo x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsdivo xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.bvsdivo) (smtOp := SmtTerm.bvsdivo)
+          (by rfl)
+          (fun hNN =>
+            bv_binop_ret_args_have_smt_translation_of_non_none
+              (by rw [__smtx_typeof.eq_def]) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.bvsdivo (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.bvsdivo (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvultbv : op = UserOp.bvultbv
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvultbv x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvultbv xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => bvultbv_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.ite (SmtTerm.bvult (__eo_to_smt X1) (__eo_to_smt X2))
+              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)) =
+          __smtx_model_eval N
+            (SmtTerm.ite (SmtTerm.bvult (__eo_to_smt Y1) (__eo_to_smt Y2))
+              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_bvsltbv : op = UserOp.bvsltbv
+  · subst op
+    exact substFalse_eval_binary_op UserOp.bvsltbv x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvsltbv xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => bvsltbv_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.ite (SmtTerm.bvslt (__eo_to_smt X1) (__eo_to_smt X2))
+              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)) =
+          __smtx_model_eval N
+            (SmtTerm.ite (SmtTerm.bvslt (__eo_to_smt Y1) (__eo_to_smt Y2))
+              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_from_bools : op = UserOp._at_from_bools
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_from_bools x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_from_bools xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => from_bools_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.concat
+              (__eo_to_smt X2)
+              (SmtTerm.ite (__eo_to_smt X1)
+                (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))) =
+          __smtx_model_eval N
+            (SmtTerm.concat
+              (__eo_to_smt Y2)
+              (SmtTerm.ite (__eo_to_smt Y1)
+                (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_strings_deq_diff : op = UserOp._at_strings_deq_diff
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_strings_deq_diff x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => strings_deq_diff_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.seq_diff (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.seq_diff (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_strings_stoi_result : op = UserOp._at_strings_stoi_result
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_strings_stoi_result x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_stoi_result xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => strings_stoi_result_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt X2) (SmtTerm.Numeral 0))
+              (SmtTerm.Numeral 0)
+              (SmtTerm.str_to_int
+                (SmtTerm.str_substr (__eo_to_smt X1)
+                  (SmtTerm.Numeral 0) (__eo_to_smt X2)))) =
+          __smtx_model_eval N
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt Y2) (SmtTerm.Numeral 0))
+              (SmtTerm.Numeral 0)
+              (SmtTerm.str_to_int
+                (SmtTerm.str_substr (__eo_to_smt Y1)
+                  (SmtTerm.Numeral 0) (__eo_to_smt Y2))))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_concat : op = UserOp.str_concat
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_concat x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_concat) (smtOp := SmtTerm.str_concat)
+          (by rfl)
+          (fun hNN =>
+            seq_binop_args_have_smt_translation_of_non_none
+              (typeof_str_concat_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_concat (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_contains : op = UserOp.str_contains
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_contains x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_contains xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_contains) (smtOp := SmtTerm.str_contains)
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_contains_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_contains (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_contains (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_at : op = UserOp.str_at
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_at x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_at xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_at) (smtOp := SmtTerm.str_at)
+          (by rfl) str_at_args_have_smt_translation_of_non_none h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_at (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_at (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_prefixof : op = UserOp.str_prefixof
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_prefixof x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_prefixof xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_prefixof) (smtOp := SmtTerm.str_prefixof)
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (typeof_str_prefixof_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_prefixof (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_prefixof (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_suffixof : op = UserOp.str_suffixof
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_suffixof x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_suffixof xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_suffixof) (smtOp := SmtTerm.str_suffixof)
+          (by rfl)
+          (fun hNN =>
+            seq_binop_ret_args_have_smt_translation_of_non_none
+              (typeof_str_suffixof_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_suffixof (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_suffixof (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_lt : op = UserOp.str_lt
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_lt x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_lt xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_lt) (smtOp := SmtTerm.str_lt)
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_lt_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_lt (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_lt (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_leq : op = UserOp.str_leq
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_leq x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_leq xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_leq) (smtOp := SmtTerm.str_leq)
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_leq_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_leq (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_leq (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_re_range : op = UserOp.re_range
+  · subst op
+    exact substFalse_eval_binary_op UserOp.re_range x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_range xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.re_range) (smtOp := SmtTerm.re_range)
+          (by rfl)
+          (fun hNN =>
+            seq_char_binop_args_have_smt_translation_of_non_none
+              (ret := SmtType.RegLan)
+              (typeof_re_range_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.re_range (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.re_range (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_re_concat : op = UserOp.re_concat
+  · subst op
+    exact substFalse_eval_binary_op UserOp.re_concat x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.re_concat) (smtOp := SmtTerm.re_concat)
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_concat_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.re_concat (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.re_concat (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_re_inter : op = UserOp.re_inter
+  · subst op
+    exact substFalse_eval_binary_op UserOp.re_inter x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_inter xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.re_inter) (smtOp := SmtTerm.re_inter)
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_inter_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.re_inter (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.re_inter (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_re_union : op = UserOp.re_union
+  · subst op
+    exact substFalse_eval_binary_op UserOp.re_union x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_union xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.re_union) (smtOp := SmtTerm.re_union)
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_union_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.re_union (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.re_union (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_re_diff : op = UserOp.re_diff
+  · subst op
+    exact substFalse_eval_binary_op UserOp.re_diff x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.re_diff) (smtOp := SmtTerm.re_diff)
+          (by rfl)
+          (fun hNN =>
+            reglan_binop_args_have_smt_translation_of_non_none
+              (typeof_re_diff_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.re_diff (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.re_diff (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_str_in_re : op = UserOp.str_in_re
+  · subst op
+    exact substFalse_eval_binary_op UserOp.str_in_re x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_in_re xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.str_in_re) (smtOp := SmtTerm.str_in_re)
+          (by rfl)
+          (fun hNN =>
+            seq_char_reglan_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_str_in_re_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.str_in_re (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.str_in_re (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_seq_nth : op = UserOp.seq_nth
+  · subst op
+    exact substFalse_eval_binary_op UserOp.seq_nth x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.seq_nth xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.seq_nth) (smtOp := SmtTerm.seq_nth)
+          (by rfl) seq_nth_args_have_smt_translation_of_non_none h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.seq_nth (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.seq_nth (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2, smtx_seq_nth_eq_of_globals hGlobals])
+      hRecX1 hRecA
+  by_cases h_set_union : op = UserOp.set_union
+  · subst op
+    exact substFalse_eval_binary_op UserOp.set_union x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_union xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.set_union) (smtOp := SmtTerm.set_union)
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_union_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.set_union (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.set_union (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_set_inter : op = UserOp.set_inter
+  · subst op
+    exact substFalse_eval_binary_op UserOp.set_inter x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_inter xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.set_inter) (smtOp := SmtTerm.set_inter)
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_inter_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.set_inter (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.set_inter (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_set_minus : op = UserOp.set_minus
+  · subst op
+    exact substFalse_eval_binary_op UserOp.set_minus x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_minus xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.set_minus) (smtOp := SmtTerm.set_minus)
+          (by rfl)
+          (fun hNN =>
+            set_binop_args_have_smt_translation_of_non_none
+              (typeof_set_minus_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.set_minus (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.set_minus (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_set_member : op = UserOp.set_member
+  · subst op
+    exact substFalse_eval_binary_op UserOp.set_member x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_member xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.set_member) (smtOp := SmtTerm.set_member)
+          (by rfl) set_member_args_have_smt_translation_of_non_none h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.set_member (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.set_member (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_set_subset : op = UserOp.set_subset
+  · subst op
+    exact substFalse_eval_binary_op UserOp.set_subset x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_subset xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h =>
+        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
+          (eoOp := UserOp.set_subset) (smtOp := SmtTerm.set_subset)
+          (by rfl)
+          (fun hNN =>
+            set_binop_ret_args_have_smt_translation_of_non_none
+              (ret := SmtType.Bool)
+              (typeof_set_subset_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
+          h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M (SmtTerm.set_subset (__eo_to_smt X1) (__eo_to_smt X2)) =
+          __smtx_model_eval N (SmtTerm.set_subset (__eo_to_smt Y1) (__eo_to_smt Y2))
+        simp only [__smtx_model_eval]
+        rw [h1, h2])
+      hRecX1 hRecA
+  by_cases h_strings_itos_result : op = UserOp._at_strings_itos_result
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_strings_itos_result x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_itos_result xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => strings_itos_result_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt X2) (SmtTerm.Numeral 0))
+              (SmtTerm.Numeral 0)
+              (SmtTerm.str_to_int
+                (SmtTerm.str_substr
+                  (SmtTerm.str_from_int (__eo_to_smt X1))
+                  (SmtTerm.Numeral 0) (__eo_to_smt X2)))) =
+          __smtx_model_eval N
+            (SmtTerm.ite
+              (SmtTerm.eq (__eo_to_smt Y2) (SmtTerm.Numeral 0))
+              (SmtTerm.Numeral 0)
+              (SmtTerm.str_to_int
+                (SmtTerm.str_substr
+                  (SmtTerm.str_from_int (__eo_to_smt Y1))
+                  (SmtTerm.Numeral 0) (__eo_to_smt Y2))))
+        simp [__smtx_model_eval, h1, h2])
+      hRecX1 hRecA
+  by_cases h_strings_num_occur : op = UserOp._at_strings_num_occur
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_strings_num_occur x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_num_occur xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => strings_num_occur_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.neg
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
+                  (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
+                  (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0))))) =
+          __smtx_model_eval N
+            (SmtTerm.neg
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                  (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                  (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0)))))
+        simp [__smtx_model_eval, h1, h2])
+      hRecX1 hRecA
+  by_cases h_strings_num_occur_re : op = UserOp._at_strings_num_occur_re
+  · subst op
+    exact substFalse_eval_binary_op UserOp._at_strings_num_occur_re x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_num_occur_re xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => strings_num_occur_re_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 h1 h2 => by
+        show __smtx_model_eval M
+            (SmtTerm.neg
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
+                  (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
+                  (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0))))) =
+          __smtx_model_eval N
+            (SmtTerm.neg
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                  (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
+              (SmtTerm.str_len
+                (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                  (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0)))))
+        simp [__smtx_model_eval, h1, h2])
+      hRecX1 hRecA
+  by_cases h_array_deq_diff : op = UserOp._at_array_deq_diff
+  · subst op
+    exact substFalse_eval_binary_op_with_app_trans UserOp._at_array_deq_diff x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_array_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => array_deq_diff_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 hSubApp hOrigApp h1 h2 => by
+        unfold eoHasSmtTranslation at hSubApp hOrigApp
+        change
+            __smtx_model_eval M
+                (__eo_to_smt_array_deq_diff (__eo_to_smt X1)
+                  (__smtx_typeof (__eo_to_smt X1))
+                  (__eo_to_smt X2)
+                  (__smtx_typeof (__eo_to_smt X2))) =
+              __smtx_model_eval N
+                (__eo_to_smt_array_deq_diff (__eo_to_smt Y1)
+                  (__smtx_typeof (__eo_to_smt Y1))
+                  (__eo_to_smt Y2)
+                  (__smtx_typeof (__eo_to_smt Y2)))
+        change
+            __smtx_typeof
+                (__eo_to_smt_array_deq_diff (__eo_to_smt X1)
+                  (__smtx_typeof (__eo_to_smt X1))
+                  (__eo_to_smt X2)
+                  (__smtx_typeof (__eo_to_smt X2))) ≠
+              SmtType.None at hSubApp
+        change
+            __smtx_typeof
+                (__eo_to_smt_array_deq_diff (__eo_to_smt Y1)
+                  (__smtx_typeof (__eo_to_smt Y1))
+                  (__eo_to_smt Y2)
+                  (__smtx_typeof (__eo_to_smt Y2))) ≠
+              SmtType.None at hOrigApp
+        -- Both sides are well typed, so both are `map_diff` of the arguments.
+        rw [eo_to_smt_array_deq_diff_eq_map_diff_of_non_none hSubApp,
+          eo_to_smt_array_deq_diff_eq_map_diff_of_non_none hOrigApp]
+        simp [__smtx_model_eval, h1, h2,
+          smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
+      hRecX1 hRecA
+  by_cases h_sets_deq_diff : op = UserOp._at_sets_deq_diff
+  · subst op
+    exact substFalse_eval_binary_op_with_app_trans UserOp._at_sets_deq_diff x1 a xs ss bvs
+      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_sets_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
+      (fun {s t} h => sets_deq_diff_args_have_smt_translation_of_has_smt_translation h)
+      (fun X1 Y1 X2 Y2 hSubApp hOrigApp h1 h2 => by
+        unfold eoHasSmtTranslation at hSubApp hOrigApp
+        change
+            __smtx_model_eval M
+                (__eo_to_smt_sets_deq_diff (__eo_to_smt X1)
+                  (__smtx_typeof (__eo_to_smt X1))
+                  (__eo_to_smt X2)
+                  (__smtx_typeof (__eo_to_smt X2))) =
+              __smtx_model_eval N
+                (__eo_to_smt_sets_deq_diff (__eo_to_smt Y1)
+                  (__smtx_typeof (__eo_to_smt Y1))
+                  (__eo_to_smt Y2)
+                  (__smtx_typeof (__eo_to_smt Y2)))
+        change
+            __smtx_typeof
+                (__eo_to_smt_sets_deq_diff (__eo_to_smt X1)
+                  (__smtx_typeof (__eo_to_smt X1))
+                  (__eo_to_smt X2)
+                  (__smtx_typeof (__eo_to_smt X2))) ≠
+              SmtType.None at hSubApp
+        change
+            __smtx_typeof
+                (__eo_to_smt_sets_deq_diff (__eo_to_smt Y1)
+                  (__smtx_typeof (__eo_to_smt Y1))
+                  (__eo_to_smt Y2)
+                  (__smtx_typeof (__eo_to_smt Y2))) ≠
+              SmtType.None at hOrigApp
+        -- Both sides are well typed, so both are `map_diff` of the arguments.
+        rw [eo_to_smt_sets_deq_diff_eq_map_diff_of_non_none hSubApp,
+          eo_to_smt_sets_deq_diff_eq_map_diff_of_non_none hOrigApp]
+        simp [__smtx_model_eval, h1, h2,
+          smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
+      hRecX1 hRecA
+  by_cases h_forall : op = UserOp.forall
+  · subst op
+    exact
+      false_of_forall_non_list_has_smt_translation
+        (by
+          intro v vs hEq
+          exact hBinder ⟨Term.UOp UserOp.forall, v, vs, by rw [hEq]⟩)
+        hFTrans
+  by_cases h_exists : op = UserOp.exists
+  · subst op
+    exact
+      false_of_exists_non_list_has_smt_translation
+        (by
+          intro v vs hEq
+          exact hBinder ⟨Term.UOp UserOp.exists, v, vs, by rw [hEq]⟩)
+        hFTrans
+  by_cases h_tuple : op = UserOp.tuple
+  · subst op
+    exact substFalse_eval_binary_tuple x1 a xs ss bvs hM hN
+      hisr hxs hss hbvs
+      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.tuple xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      hGlobals
+      hRecX1 hRecA
+  by_cases h_set_insert : op = UserOp.set_insert
+  · subst op
+    exact substFalse_eval_set_insert x1 a xs ss bvs
+      hXsEnv hBvsEnv hSsTrans
+      hisr hxs hss hbvs
+      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+      hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_insert xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      hRecArg
+  by_cases h_lambda : op = UserOp.lambda
+  · subst op
+    exact substFalse_eval_lambda_nonbinder x1 a xs ss bvs hisr hxs hss hbvs
+      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩) hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.lambda xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      hRecArg
+  exact substFalse_eval_binary_uop_generic_apply op x1 a xs ss bvs
+    hisr hxs hss hbvs
+    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+    (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
+      h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
+      h_lt h_leq h_gt h_geq h_div h_mod h_select
+      h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat
+      h_bvand h_bvor h_bvnand h_bvnor h_bvxor h_bvxnor
+      h_bvcomp h_bvadd h_bvmul h_bvudiv h_bvurem h_bvsub
+      h_bvsdiv h_bvsrem h_bvsmod h_bvshl h_bvlshr
+      h_bvashr h_bvult h_bvule h_bvugt h_bvuge h_bvslt
+      h_bvsle h_bvsgt h_bvsge h_bvuaddo h_bvsaddo
+      h_bvumulo h_bvsmulo h_bvusubo h_bvssubo h_bvsdivo
+      h_bvultbv h_bvsltbv h_from_bools h_strings_deq_diff
+      h_strings_stoi_result h_str_concat h_str_contains h_str_at
+      h_str_prefixof h_str_suffixof h_str_lt h_str_leq
+      h_re_range h_re_concat h_re_inter h_re_union h_re_diff
+      h_str_in_re h_seq_nth h_set_union h_set_inter
+      h_set_minus h_set_member h_set_subset h_strings_itos_result
+      h_strings_num_occur h_strings_num_occur_re
+      h_array_deq_diff h_sets_deq_diff
+      h_tuple h_set_insert h_forall h_exists h_lambda)
+    (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
+      h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
+      h_lt h_leq h_gt h_geq h_div h_mod h_select
+      h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat
+      h_bvand h_bvor h_bvnand h_bvnor h_bvxor h_bvxnor
+      h_bvcomp h_bvadd h_bvmul h_bvudiv h_bvurem h_bvsub
+      h_bvsdiv h_bvsrem h_bvsmod h_bvshl h_bvlshr
+      h_bvashr h_bvult h_bvule h_bvugt h_bvuge h_bvslt
+      h_bvsle h_bvsgt h_bvsge h_bvuaddo h_bvsaddo
+      h_bvumulo h_bvsmulo h_bvusubo h_bvssubo h_bvsdivo
+      h_bvultbv h_bvsltbv h_from_bools h_strings_deq_diff
+      h_strings_stoi_result h_str_concat h_str_contains h_str_at
+      h_str_prefixof h_str_suffixof h_str_lt h_str_leq
+      h_re_range h_re_concat h_re_inter h_re_union h_re_diff
+      h_str_in_re h_seq_nth h_set_union h_set_inter
+      h_set_minus h_set_member h_set_subset h_strings_itos_result
+      h_strings_num_occur h_strings_num_occur_re
+      h_array_deq_diff h_sets_deq_diff
+      h_tuple h_set_insert h_forall h_exists h_lambda)
+    hFTrans hSubstTrans
+    (substitute_simul_rec_uop_eq_self op xs ss bvs
+      hXsEnv hBvsEnv hSsTrans)
+    hGlobals
+    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+    hRecA
+
 /--
 Shared application case for simultaneous-substitution evaluation.
 
@@ -8094,6 +9814,9 @@ theorem substitute_simul_eval_nonbinder
   have hbvs : bvs ≠ Term.Stuck := hBvsEnv.ne_stuck
   have hisr : (Term.Boolean isRename : Term) ≠ Term.Stuck := by
     cases isRename <;> decide
+  -- The argument is a non-binder subterm of the application, so the
+  -- recursion hypothesis covers it once for every head below.
+  have hRecA := hRecArg (b := a) (by simp [IsNonbinderSubterm, hBinder]) (by simp)
   by_cases hNot : f = Term.UOp UserOp.not
   · subst f
     exact substFalse_eval_unary_op UserOp.not a xs ss bvs
@@ -8105,3026 +9828,1271 @@ theorem substitute_simul_eval_nonbinder
         show __smtx_model_eval M (SmtTerm.not (__eo_to_smt X)) =
           __smtx_model_eval N (SmtTerm.not (__eo_to_smt Y))
         simp only [__smtx_model_eval]; rw [h])
-      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-  · by_cases hToReal : f = Term.UOp UserOp.to_real
-    · subst f
-      exact substFalse_eval_unary_op UserOp.to_real a xs ss bvs
-        hisr hxs hss hbvs hFTrans hSubstTrans
-        (substitute_simul_rec_uop_eq_self UserOp.to_real xs ss bvs
-          hXsEnv hBvsEnv hSsTrans)
-        (fun {t} h => to_real_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X Y h => by
-          show __smtx_model_eval M (SmtTerm.to_real (__eo_to_smt X)) =
-            __smtx_model_eval N (SmtTerm.to_real (__eo_to_smt Y))
-          simp only [__smtx_model_eval]; rw [h])
-        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-    · by_cases hToInt : f = Term.UOp UserOp.to_int
-      · subst f
-        exact substFalse_eval_unary_op UserOp.to_int a xs ss bvs
-          hisr hxs hss hbvs hFTrans hSubstTrans
-          (substitute_simul_rec_uop_eq_self UserOp.to_int xs ss bvs
-            hXsEnv hBvsEnv hSsTrans)
-          (fun {t} h => to_int_arg_has_smt_translation_of_has_smt_translation h)
-          (fun X Y h => by
-            show __smtx_model_eval M (SmtTerm.to_int (__eo_to_smt X)) =
-              __smtx_model_eval N (SmtTerm.to_int (__eo_to_smt Y))
-            simp only [__smtx_model_eval]; rw [h])
-          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-      · by_cases hIsInt : f = Term.UOp UserOp.is_int
-        · subst f
-          exact substFalse_eval_unary_op UserOp.is_int a xs ss bvs
-            hisr hxs hss hbvs hFTrans hSubstTrans
-            (substitute_simul_rec_uop_eq_self UserOp.is_int xs ss bvs
-              hXsEnv hBvsEnv hSsTrans)
-            (fun {t} h => is_int_arg_has_smt_translation_of_has_smt_translation h)
-            (fun X Y h => by
-              show __smtx_model_eval M (SmtTerm.is_int (__eo_to_smt X)) =
-                __smtx_model_eval N (SmtTerm.is_int (__eo_to_smt Y))
-              simp only [__smtx_model_eval]; rw [h])
-            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-        · by_cases hAbs : f = Term.UOp UserOp.abs
-          · subst f
-            exact substFalse_eval_unary_op UserOp.abs a xs ss bvs
-              hisr hxs hss hbvs hFTrans hSubstTrans
-              (substitute_simul_rec_uop_eq_self UserOp.abs xs ss bvs
-                hXsEnv hBvsEnv hSsTrans)
-              (fun {t} h => abs_arg_has_smt_translation_of_has_smt_translation h)
-              (fun X Y h => by
-                show __smtx_model_eval M (SmtTerm.abs (__eo_to_smt X)) =
-                  __smtx_model_eval N (SmtTerm.abs (__eo_to_smt Y))
-                simp only [__smtx_model_eval]; rw [h])
-              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-          · by_cases hUneg : f = Term.UOp UserOp.__eoo_neg_2
-            · subst f
-              exact substFalse_eval_unary_op UserOp.__eoo_neg_2 a xs ss bvs
-                hisr hxs hss hbvs hFTrans hSubstTrans
-                (substitute_simul_rec_uop_eq_self UserOp.__eoo_neg_2 xs ss bvs
-                  hXsEnv hBvsEnv hSsTrans)
-                (fun {t} h => uneg_arg_has_smt_translation_of_has_smt_translation h)
-                (fun X Y h => by
-                  show __smtx_model_eval M (SmtTerm.uneg (__eo_to_smt X)) =
-                    __smtx_model_eval N (SmtTerm.uneg (__eo_to_smt Y))
-                  simp only [__smtx_model_eval]; rw [h])
-                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-            · by_cases hPow2 : f = Term.UOp UserOp.int_pow2
-              · subst f
-                exact substFalse_eval_unary_op UserOp.int_pow2 a xs ss bvs
-                  hisr hxs hss hbvs hFTrans hSubstTrans
-                  (substitute_simul_rec_uop_eq_self UserOp.int_pow2 xs ss bvs
+      hRecA
+  by_cases hToReal : f = Term.UOp UserOp.to_real
+  · subst f
+    exact substFalse_eval_unary_op UserOp.to_real a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.to_real xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => to_real_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.to_real (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.to_real (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hToInt : f = Term.UOp UserOp.to_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.to_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.to_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => to_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.to_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.to_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hIsInt : f = Term.UOp UserOp.is_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.is_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.is_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => is_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.is_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.is_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hAbs : f = Term.UOp UserOp.abs
+  · subst f
+    exact substFalse_eval_unary_op UserOp.abs a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.abs xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => abs_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.abs (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.abs (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hUneg : f = Term.UOp UserOp.__eoo_neg_2
+  · subst f
+    exact substFalse_eval_unary_op UserOp.__eoo_neg_2 a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.__eoo_neg_2 xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => uneg_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.uneg (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.uneg (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hPow2 : f = Term.UOp UserOp.int_pow2
+  · subst f
+    exact substFalse_eval_unary_op UserOp.int_pow2 a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.int_pow2 xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => int_pow2_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.int_pow2 (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.int_pow2 (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hLog2 : f = Term.UOp UserOp.int_log2
+  · subst f
+    exact substFalse_eval_unary_op UserOp.int_log2 a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.int_log2 xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => int_log2_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.int_log2 (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.int_log2 (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hPurify : f = Term.UOp UserOp._at_purify
+  · subst f
+    exact substFalse_eval_unary_op UserOp._at_purify a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_purify xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => purify_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm._at_purify (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm._at_purify (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hIntIspow2 : f = Term.UOp UserOp.int_ispow2
+  · subst f
+    exact substFalse_eval_unary_op UserOp.int_ispow2 a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.int_ispow2 xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => int_ispow2_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M
+            (SmtTerm.and (SmtTerm.geq (__eo_to_smt X) (SmtTerm.Numeral 0))
+              (SmtTerm.eq (__eo_to_smt X)
+                (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt X))))) =
+          __smtx_model_eval N
+            (SmtTerm.and (SmtTerm.geq (__eo_to_smt Y) (SmtTerm.Numeral 0))
+              (SmtTerm.eq (__eo_to_smt Y)
+                (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt Y)))))
+        simp [__smtx_model_eval, h])
+      hRecA
+  by_cases hBvnot : f = Term.UOp UserOp.bvnot
+  · subst f
+    exact substFalse_eval_unary_op UserOp.bvnot a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvnot xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvnot_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.bvnot (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.bvnot (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hBvneg : f = Term.UOp UserOp.bvneg
+  · subst f
+    exact substFalse_eval_unary_op UserOp.bvneg a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvneg xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvneg_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.bvneg (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.bvneg (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hBvnego : f = Term.UOp UserOp.bvnego
+  · subst f
+    exact substFalse_eval_unary_op UserOp.bvnego a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvnego xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvnego_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.bvnego (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.bvnego (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrLen : f = Term.UOp UserOp.str_len
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_len a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_len xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_len_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_len (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_len (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrRev : f = Term.UOp UserOp.str_rev
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_rev a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_rev xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_rev_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_rev (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrToInt : f = Term.UOp UserOp.str_to_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_to_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_to_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_to_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_to_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_to_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrToRe : f = Term.UOp UserOp.str_to_re
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_to_re a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_to_re xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_to_re_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_to_re (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_to_re (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hReMult : f = Term.UOp UserOp.re_mult
+  · subst f
+    exact substFalse_eval_unary_op UserOp.re_mult a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_mult xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => re_mult_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.re_mult (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.re_mult (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hSeqUnit : f = Term.UOp UserOp.seq_unit
+  · subst f
+    exact substFalse_eval_unary_op UserOp.seq_unit a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.seq_unit xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => seq_unit_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.seq_unit (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.seq_unit (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hSetSingletonOp : f = Term.UOp UserOp.set_singleton
+  · subst f
+    exact substFalse_eval_unary_op UserOp.set_singleton a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_singleton xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => set_singleton_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.set_singleton (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.set_singleton (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrToLower : f = Term.UOp UserOp.str_to_lower
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_to_lower a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_to_lower xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_to_lower_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_to_lower (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_to_lower (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrToUpper : f = Term.UOp UserOp.str_to_upper
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_to_upper a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_to_upper xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_to_upper_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_to_upper (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_to_upper (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrToCode : f = Term.UOp UserOp.str_to_code
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_to_code a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_to_code xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_to_code_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_to_code (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_to_code (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrFromCode : f = Term.UOp UserOp.str_from_code
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_from_code a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_from_code xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_from_code_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_from_code (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_from_code (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrIsDigit : f = Term.UOp UserOp.str_is_digit
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_is_digit a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_is_digit xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_is_digit_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_is_digit (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_is_digit (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStrFromInt : f = Term.UOp UserOp.str_from_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.str_from_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.str_from_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => str_from_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.str_from_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hRePlus : f = Term.UOp UserOp.re_plus
+  · subst f
+    exact substFalse_eval_unary_op UserOp.re_plus a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_plus xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => re_plus_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.re_plus (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.re_plus (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hReOpt : f = Term.UOp UserOp.re_opt
+  · subst f
+    exact substFalse_eval_unary_op UserOp.re_opt a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_opt xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => re_opt_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.re_opt (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.re_opt (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hReComp : f = Term.UOp UserOp.re_comp
+  · subst f
+    exact substFalse_eval_unary_op UserOp.re_comp a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.re_comp xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => re_comp_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.re_comp (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.re_comp (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hUbvToInt : f = Term.UOp UserOp.ubv_to_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.ubv_to_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.ubv_to_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => ubv_to_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.ubv_to_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.ubv_to_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hSbvToInt : f = Term.UOp UserOp.sbv_to_int
+  · subst f
+    exact substFalse_eval_unary_op UserOp.sbv_to_int a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.sbv_to_int xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => sbv_to_int_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.sbv_to_int (__eo_to_smt X)) =
+          __smtx_model_eval N (SmtTerm.sbv_to_int (__eo_to_smt Y))
+        simp only [__smtx_model_eval]; rw [h])
+      hRecA
+  by_cases hStringsStoiNonDigit : f = Term.UOp UserOp._at_strings_stoi_non_digit
+  · subst f
+    exact substFalse_eval_unary_op UserOp._at_strings_stoi_non_digit a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_strings_stoi_non_digit xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => strings_stoi_non_digit_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M
+            (SmtTerm.str_indexof_re (__eo_to_smt X)
+              (SmtTerm.re_inter SmtTerm.re_allchar
+                (SmtTerm.re_comp
+                  (SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
+                    (SmtTerm.String (native_string_lit "9")))))
+              (SmtTerm.Numeral 0)) =
+          __smtx_model_eval N
+            (SmtTerm.str_indexof_re (__eo_to_smt Y)
+              (SmtTerm.re_inter SmtTerm.re_allchar
+                (SmtTerm.re_comp
+                  (SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
+                    (SmtTerm.String (native_string_lit "9")))))
+              (SmtTerm.Numeral 0))
+        simp [__smtx_model_eval, h])
+      hRecA
+  by_cases hIntDivByZero : f = Term.UOp UserOp._at_int_div_by_zero
+  · subst f
+    exact substFalse_eval_unary_op UserOp._at_int_div_by_zero a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_int_div_by_zero xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => int_div_by_zero_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.div (__eo_to_smt X) (SmtTerm.Numeral 0)) =
+          __smtx_model_eval N (SmtTerm.div (__eo_to_smt Y) (SmtTerm.Numeral 0))
+        simp [__smtx_model_eval, h,
+          smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecA
+  by_cases hModByZero : f = Term.UOp UserOp._at_mod_by_zero
+  · subst f
+    exact substFalse_eval_unary_op UserOp._at_mod_by_zero a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_mod_by_zero xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => mod_by_zero_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M (SmtTerm.mod (__eo_to_smt X) (SmtTerm.Numeral 0)) =
+          __smtx_model_eval N (SmtTerm.mod (__eo_to_smt Y) (SmtTerm.Numeral 0))
+        simp [__smtx_model_eval, h,
+          smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecA
+  by_cases hQdivByZero : f = Term.UOp UserOp._at_div_by_zero
+  · subst f
+    exact substFalse_eval_unary_op UserOp._at_div_by_zero a xs ss bvs
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_div_by_zero xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => qdiv_by_zero_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y h => by
+        show __smtx_model_eval M
+            (SmtTerm.qdiv (__eo_to_smt X)
+              (SmtTerm.Rational (native_mk_rational 0 1))) =
+          __smtx_model_eval N
+            (SmtTerm.qdiv (__eo_to_smt Y)
+              (SmtTerm.Rational (native_mk_rational 0 1)))
+        simp [__smtx_model_eval, h,
+          smtx_model_eval_apply_eq_of_globals hGlobals,
+          hGlobals.1])
+      hRecA
+  by_cases hBvsize : f = Term.UOp UserOp._at_bvsize
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp._at_bvsize a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp._at_bvsize xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvsize_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy _hArg => by
+        show __smtx_model_eval M
+            (native_ite
+              (native_zleq 0
+                (__eo_to_smt_bv_size
+                  (__smtx_typeof (__eo_to_smt X))))
+              (SmtTerm._at_purify
+                (SmtTerm.Numeral
+                  (__eo_to_smt_bv_size
+                    (__smtx_typeof (__eo_to_smt X)))))
+              SmtTerm.None) =
+          __smtx_model_eval N
+            (native_ite
+              (native_zleq 0
+                (__eo_to_smt_bv_size
+                  (__smtx_typeof (__eo_to_smt Y))))
+                (SmtTerm._at_purify
+                  (SmtTerm.Numeral
+                    (__eo_to_smt_bv_size
+                      (__smtx_typeof (__eo_to_smt Y)))))
+                  SmtTerm.None)
+        rw [hTy]
+        cases native_zleq 0
+            (__eo_to_smt_bv_size
+              (__smtx_typeof (__eo_to_smt Y))) <;>
+          simp [native_ite, __smtx_model_eval, __smtx_model_eval__at_purify])
+      hRecA
+  by_cases hBvredand : f = Term.UOp UserOp.bvredand
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp.bvredand a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvredand xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvredand_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy hArg => by
+        show __smtx_model_eval M
+            (SmtTerm.bvcomp (__eo_to_smt X)
+              (SmtTerm.bvnot
+                (SmtTerm.Binary
+                  (__eo_to_smt_bv_size
+                    (__smtx_typeof (__eo_to_smt X)))
+                  0))) =
+          __smtx_model_eval N
+            (SmtTerm.bvcomp (__eo_to_smt Y)
+                (SmtTerm.bvnot
+                  (SmtTerm.Binary
+                    (__eo_to_smt_bv_size
+                      (__smtx_typeof (__eo_to_smt Y)))
+                        0)))
+        rw [hTy]
+        simp [__smtx_model_eval, hArg])
+      hRecA
+  by_cases hBvredor : f = Term.UOp UserOp.bvredor
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp.bvredor a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.bvredor xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => bvredor_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy hArg => by
+        show __smtx_model_eval M
+            (SmtTerm.bvnot
+              (SmtTerm.bvcomp (__eo_to_smt X)
+                (SmtTerm.Binary
+                  (__eo_to_smt_bv_size
+                    (__smtx_typeof (__eo_to_smt X)))
+                  0))) =
+          __smtx_model_eval N
+            (SmtTerm.bvnot
+                (SmtTerm.bvcomp (__eo_to_smt Y)
+                  (SmtTerm.Binary
+                    (__eo_to_smt_bv_size
+                      (__smtx_typeof (__eo_to_smt Y)))
+                        0)))
+        rw [hTy]
+        simp [__smtx_model_eval, hArg])
+      hRecA
+  by_cases hSetChoose : f = Term.UOp UserOp.set_choose
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp.set_choose a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_choose xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => set_choose_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy hArg => by
+        show __smtx_model_eval M
+            (SmtTerm.map_diff (__eo_to_smt X)
+              (SmtTerm.set_empty
+                (__eo_to_smt_set_elem_type
+                  (__smtx_typeof (__eo_to_smt X))))) =
+          __smtx_model_eval N
+            (SmtTerm.map_diff (__eo_to_smt Y)
+                (SmtTerm.set_empty
+                    (__eo_to_smt_set_elem_type
+                        (__smtx_typeof (__eo_to_smt Y)))))
+        rw [hTy]
+        simp [__smtx_model_eval, hArg, smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
+      hRecA
+  by_cases hSetEmpty : f = Term.UOp UserOp.set_is_empty
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp.set_is_empty a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_is_empty xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => set_is_empty_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy hArg => by
+        show __smtx_model_eval M
+            (SmtTerm.eq (__eo_to_smt X)
+              (SmtTerm.set_empty
+                (__eo_to_smt_set_elem_type
+                  (__smtx_typeof (__eo_to_smt X))))) =
+          __smtx_model_eval N
+            (SmtTerm.eq (__eo_to_smt Y)
+                (SmtTerm.set_empty
+                    (__eo_to_smt_set_elem_type
+                        (__smtx_typeof (__eo_to_smt Y)))))
+        rw [hTy]
+        simp [__smtx_model_eval, hArg])
+      hRecA
+  by_cases hSetIsSingleton : f = Term.UOp UserOp.set_is_singleton
+  · subst f
+    exact substFalse_eval_unary_op_type_dependent
+      UserOp.set_is_singleton a xs ss bvs hM hN
+      hisr hxs hss hbvs hFTrans hSubstTrans
+      (substitute_simul_rec_uop_eq_self UserOp.set_is_singleton xs ss bvs
+        hXsEnv hBvsEnv hSsTrans)
+      (fun {t} h => set_is_singleton_arg_has_smt_translation_of_has_smt_translation h)
+      (fun X Y hTy hArg => by
+        show __smtx_model_eval M
+            (SmtTerm.eq (__eo_to_smt X)
+              (SmtTerm.set_singleton
+                (SmtTerm.map_diff (__eo_to_smt X)
+                  (SmtTerm.set_empty
+                    (__eo_to_smt_set_elem_type
+                      (__smtx_typeof (__eo_to_smt X))))))) =
+          __smtx_model_eval N
+            (SmtTerm.eq (__eo_to_smt Y)
+              (SmtTerm.set_singleton
+                (SmtTerm.map_diff (__eo_to_smt Y)
+                    (SmtTerm.set_empty
+                        (__eo_to_smt_set_elem_type
+                            (__smtx_typeof (__eo_to_smt Y)))))))
+        rw [hTy]
+        simp [__smtx_model_eval, hArg, smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
+      hRecA
+  -- `f` is not one of the handled unary heads: dispatch on its
+  -- structure for binary heads (`Apply (UOp op) x1`).
+  cases f with
+  | Apply g x1 =>
+      cases g with
+      | UOp op =>
+          exact substitute_simul_eval_nonbinder_binary_uop op x1 a xs ss bvs
+            hXsEnv hBvsEnv hSsTrans hBinder hFTrans hSubstTrans hM hN hGlobals hRecArg
+      | Apply h x0 =>
+          cases h with
+          | UOp op =>
+              by_cases h_ite : op = UserOp.ite
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.ite x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.ite xs ss bvs
                     hXsEnv hBvsEnv hSsTrans)
-                  (fun {t} h => int_pow2_arg_has_smt_translation_of_has_smt_translation h)
-                  (fun X Y h => by
-                    show __smtx_model_eval M (SmtTerm.int_pow2 (__eo_to_smt X)) =
-                      __smtx_model_eval N (SmtTerm.int_pow2 (__eo_to_smt Y))
-                    simp only [__smtx_model_eval]; rw [h])
-                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-              · by_cases hLog2 : f = Term.UOp UserOp.int_log2
-                · subst f
-                  exact substFalse_eval_unary_op UserOp.int_log2 a xs ss bvs
-                    hisr hxs hss hbvs hFTrans hSubstTrans
-                    (substitute_simul_rec_uop_eq_self UserOp.int_log2 xs ss bvs
-                      hXsEnv hBvsEnv hSsTrans)
-                    (fun {t} h => int_log2_arg_has_smt_translation_of_has_smt_translation h)
-                    (fun X Y h => by
-                      show __smtx_model_eval M (SmtTerm.int_log2 (__eo_to_smt X)) =
-                        __smtx_model_eval N (SmtTerm.int_log2 (__eo_to_smt Y))
-                      simp only [__smtx_model_eval]; rw [h])
-                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                · by_cases hPurify : f = Term.UOp UserOp._at_purify
-                  · subst f
-                    exact substFalse_eval_unary_op UserOp._at_purify a xs ss bvs
-                      hisr hxs hss hbvs hFTrans hSubstTrans
-                      (substitute_simul_rec_uop_eq_self UserOp._at_purify xs ss bvs
-                        hXsEnv hBvsEnv hSsTrans)
-                      (fun {t} h => purify_arg_has_smt_translation_of_has_smt_translation h)
-                      (fun X Y h => by
-                        show __smtx_model_eval M (SmtTerm._at_purify (__eo_to_smt X)) =
-                          __smtx_model_eval N (SmtTerm._at_purify (__eo_to_smt Y))
-                        simp only [__smtx_model_eval]; rw [h])
-                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                  · by_cases hIntIspow2 : f = Term.UOp UserOp.int_ispow2
-                    · subst f
-                      exact substFalse_eval_unary_op UserOp.int_ispow2 a xs ss bvs
-                        hisr hxs hss hbvs hFTrans hSubstTrans
-                        (substitute_simul_rec_uop_eq_self UserOp.int_ispow2 xs ss bvs
-                          hXsEnv hBvsEnv hSsTrans)
-                        (fun {t} h => int_ispow2_arg_has_smt_translation_of_has_smt_translation h)
-                        (fun X Y h => by
-                          show __smtx_model_eval M
-                              (SmtTerm.and (SmtTerm.geq (__eo_to_smt X) (SmtTerm.Numeral 0))
-                                (SmtTerm.eq (__eo_to_smt X)
-                                  (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt X))))) =
+                  (fun {c x y} h => ite_args_have_smt_translation_of_has_smt_translation h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.ite (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.ite (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_store : op = UserOp.store
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.store x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.store xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h => store_args_have_smt_translation_of_has_smt_translation h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.store (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.store (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_bvite : op = UserOp.bvite
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.bvite x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.bvite xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h => bvite_args_have_smt_translation_of_has_smt_translation h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.ite
+                          (SmtTerm.eq (__eo_to_smt X1) (SmtTerm.Binary 1 1))
+                          (__eo_to_smt X2) (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.ite
+                          (SmtTerm.eq (__eo_to_smt Y1) (SmtTerm.Binary 1 1))
+                          (__eo_to_smt Y2) (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_substr : op = UserOp.str_substr
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_substr x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_substr xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_substr) (smtOp := SmtTerm.str_substr)
+                      (by rfl) str_substr_args_have_smt_translation_of_non_none h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_substr (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_substr (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_indexof : op = UserOp.str_indexof
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_indexof x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_indexof xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_indexof) (smtOp := SmtTerm.str_indexof)
+                      (by rfl) str_indexof_args_have_smt_translation_of_non_none h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_indexof (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_indexof (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_update : op = UserOp.str_update
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_update x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_update xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_update) (smtOp := SmtTerm.str_update)
+                      (by rfl) str_update_args_have_smt_translation_of_non_none h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_update (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_update (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_replace : op = UserOp.str_replace
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_replace x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_replace xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_replace) (smtOp := SmtTerm.str_replace)
+                      (by rfl)
+                      (fun hNN =>
+                        seq_triop_args_have_smt_translation_of_non_none
+                          (typeof_str_replace_eq (__eo_to_smt x) (__eo_to_smt y)
+                            (__eo_to_smt z)) hNN)
+                      h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_replace (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_replace (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_replace_all : op = UserOp.str_replace_all
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_replace_all x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_replace_all xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_replace_all) (smtOp := SmtTerm.str_replace_all)
+                      (by rfl)
+                      (fun hNN =>
+                        seq_triop_args_have_smt_translation_of_non_none
+                          (typeof_str_replace_all_eq (__eo_to_smt x) (__eo_to_smt y)
+                            (__eo_to_smt z)) hNN)
+                      h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_replace_re : op = UserOp.str_replace_re
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_replace_re x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_replace_re xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_replace_re) (smtOp := SmtTerm.str_replace_re)
+                      (by rfl)
+                      (fun hNN =>
+                        str_replace_re_args_have_smt_translation_of_non_none
+                          (typeof_str_replace_re_eq (__eo_to_smt x) (__eo_to_smt y)
+                            (__eo_to_smt z)) hNN)
+                      h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_replace_re (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_replace_re (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_replace_re_all : op = UserOp.str_replace_re_all
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_replace_re_all x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_replace_re_all xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_replace_re_all) (smtOp := SmtTerm.str_replace_re_all)
+                      (by rfl)
+                      (fun hNN =>
+                        str_replace_re_args_have_smt_translation_of_non_none
+                          (typeof_str_replace_re_all_eq (__eo_to_smt x) (__eo_to_smt y)
+                            (__eo_to_smt z)) hNN)
+                      h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_str_indexof_re : op = UserOp.str_indexof_re
+              · subst op
+                exact substFalse_eval_ternary_op UserOp.str_indexof_re x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp.str_indexof_re xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
+                      (eoOp := UserOp.str_indexof_re) (smtOp := SmtTerm.str_indexof_re)
+                      (by rfl) str_indexof_re_args_have_smt_translation_of_non_none h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm.str_indexof_re (__eo_to_smt X1) (__eo_to_smt X2)
+                          (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm.str_indexof_re (__eo_to_smt Y1) (__eo_to_smt Y2)
+                          (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_strings_occur_index : op = UserOp._at_strings_occur_index
+              · subst op
+                exact substFalse_eval_ternary_op UserOp._at_strings_occur_index x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp._at_strings_occur_index xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    strings_occur_index_args_have_smt_translation_of_has_smt_translation h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm._at_strings_occur_index
+                          (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm._at_strings_occur_index
+                          (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              by_cases h_strings_occur_index_re : op = UserOp._at_strings_occur_index_re
+              · subst op
+                exact substFalse_eval_ternary_op UserOp._at_strings_occur_index_re x0 x1 a xs ss bvs
+                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop_eq_self UserOp._at_strings_occur_index_re xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  (fun {x y z} h =>
+                    strings_occur_index_re_args_have_smt_translation_of_has_smt_translation h)
+                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
+                    show __smtx_model_eval M
+                        (SmtTerm._at_strings_occur_index_re
+                          (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
+                      __smtx_model_eval N
+                        (SmtTerm._at_strings_occur_index_re
+                          (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
+                    simp only [__smtx_model_eval]
+                    rw [h1, h2, h3])
+                  hRecArg
+              exact substFalse_eval_ternary_uop_generic_apply op x0 x1 a xs ss bvs
+                hisr hxs hss hbvs
+                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                (eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
+                  h_ite h_store h_bvite h_str_substr h_str_indexof
+                  h_str_update h_str_replace h_str_replace_all
+                  h_str_replace_re h_str_replace_re_all h_str_indexof_re
+                  h_strings_occur_index
+                  h_strings_occur_index_re)
+                (eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
+                  h_ite h_store h_bvite h_str_substr h_str_indexof
+                  h_str_update h_str_replace h_str_replace_all
+                  h_str_replace_re h_str_replace_re_all h_str_indexof_re
+                  h_strings_occur_index
+                  h_strings_occur_index_re)
+                hFTrans hSubstTrans
+                (substitute_simul_rec_uop_eq_self op xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans)
+                hGlobals
+                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+                hRecA
+          | Var name S =>
+              exact
+                substFalse_eval_ternary_var_head_generic_apply
+                  name S x0 x1 a xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans
+                  hisr hxs hss hbvs
+                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans hGlobals
+                  hRecArg
+          | Stuck =>
+              exact False.elim (by
+                apply hFTrans
+                change
+                  __smtx_typeof
+                      (SmtTerm.Apply
+                        (SmtTerm.Apply
+                          (SmtTerm.Apply SmtTerm.None (__eo_to_smt x0))
+                          (__eo_to_smt x1))
+                        (__eo_to_smt a)) =
+                    SmtType.None
+                simp [__smtx_typeof, __smtx_typeof_apply])
+          | UOp1 op idx =>
+              exact
+                substFalse_eval_ternary_uop1_head_generic_apply
+                  op idx x0 x1 a xs ss bvs
+                  hM hN hisr hxs hss hbvs
+                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
+                    hXsEnv hBvsEnv hSsTrans)
+                  hGlobals
+                  hRecArg
+          | UOp2 op i j =>
+              exact
+                substFalse_eval_ternary_atom_head_generic_apply
+                  (Term.UOp2 op i j) x0 x1 a xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans
+                  hisr hxs hss hbvs
+                  (by intro op' hEq; cases hEq)
+                  (by intro op' idx hEq; cases hEq)
+                  (by intro f a hEq; cases hEq)
+                  (by intro s S hEq; cases hEq)
+                  (by intro hEq; cases hEq)
+                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  hGlobals
+                  hRecArg
+          | UOp3 op i j k =>
+              exact
+                substFalse_eval_ternary_atom_head_generic_apply
+                  (Term.UOp3 op i j k) x0 x1 a xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans
+                  hisr hxs hss hbvs
+                  (by intro op' hEq; cases hEq)
+                  (by intro op' idx hEq; cases hEq)
+                  (by intro f a hEq; cases hEq)
+                  (by intro s S hEq; cases hEq)
+                  (by intro hEq; cases hEq)
+                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  hGlobals
+                  hRecArg
+          | Apply g y =>
+              by_cases h_strings_replace_all_result :
+                  g = Term.UOp UserOp._at_strings_replace_all_result
+              · subst g
+                exact
+                  substFalse_eval_quaternary_op
+                    UserOp._at_strings_replace_all_result
+                    y x0 x1 a xs ss bvs
+                    hisr hxs hss hbvs
+                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                    hFTrans hSubstTrans
+                    (substitute_simul_rec_uop_eq_self
+                      UserOp._at_strings_replace_all_result
+                      xs ss bvs hXsEnv hBvsEnv hSsTrans)
+                    (fun {w z y x} h =>
+                      strings_replace_all_result_args_have_smt_translation_of_has_smt_translation h)
+                    (fun X1 Y1 X2 Y2 X3 Y3 X4 Y4
+                        h1 h2 h3 h4 => by
+                      show
+                        __smtx_model_eval M
+                            (SmtTerm.str_replace_all
+                              (SmtTerm.str_substr
+                                (__eo_to_smt X1)
+                                (SmtTerm._at_strings_occur_index
+                                  (__eo_to_smt X1)
+                                  (__eo_to_smt X2)
+                                  (__eo_to_smt X4))
+                                (SmtTerm.str_len
+                                  (__eo_to_smt X1)))
+                              (__eo_to_smt X2)
+                              (__eo_to_smt X3)) =
+                          __smtx_model_eval N
+                            (SmtTerm.str_replace_all
+                              (SmtTerm.str_substr
+                                (__eo_to_smt Y1)
+                                (SmtTerm._at_strings_occur_index
+                                  (__eo_to_smt Y1)
+                                  (__eo_to_smt Y2)
+                                  (__eo_to_smt Y4))
+                                (SmtTerm.str_len
+                                  (__eo_to_smt Y1)))
+                              (__eo_to_smt Y2)
+                              (__eo_to_smt Y3))
+                      simp [__smtx_model_eval,
+                        h1, h2, h3, h4])
+                    hRecArg
+              · by_cases h_strings_replace_re_all_result :
+                    g = Term.UOp UserOp._at_strings_replace_re_all_result
+                · subst g
+                  exact
+                    substFalse_eval_quaternary_op
+                      UserOp._at_strings_replace_re_all_result
+                      y x0 x1 a xs ss bvs
+                      hisr hxs hss hbvs
+                      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                      hFTrans hSubstTrans
+                      (substitute_simul_rec_uop_eq_self
+                        UserOp._at_strings_replace_re_all_result
+                        xs ss bvs hXsEnv hBvsEnv hSsTrans)
+                      (fun {w z y x} h =>
+                        strings_replace_re_all_result_args_have_smt_translation_of_has_smt_translation h)
+                      (fun X1 Y1 X2 Y2 X3 Y3 X4 Y4
+                          h1 h2 h3 h4 => by
+                        show
+                          __smtx_model_eval M
+                              (SmtTerm.str_replace_re_all
+                                (SmtTerm.str_substr
+                                  (__eo_to_smt X1)
+                                  (SmtTerm._at_strings_occur_index_re
+                                    (__eo_to_smt X1)
+                                    (__eo_to_smt X2)
+                                    (__eo_to_smt X4))
+                                  (SmtTerm.str_len
+                                    (__eo_to_smt X1)))
+                                (__eo_to_smt X2)
+                                (__eo_to_smt X3)) =
                             __smtx_model_eval N
-                              (SmtTerm.and (SmtTerm.geq (__eo_to_smt Y) (SmtTerm.Numeral 0))
-                                (SmtTerm.eq (__eo_to_smt Y)
-                                  (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt Y)))))
-                          simp [__smtx_model_eval, h])
-                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                    · by_cases hBvnot : f = Term.UOp UserOp.bvnot
-                      · subst f
-                        exact substFalse_eval_unary_op UserOp.bvnot a xs ss bvs
-                          hisr hxs hss hbvs hFTrans hSubstTrans
-                          (substitute_simul_rec_uop_eq_self UserOp.bvnot xs ss bvs
-                            hXsEnv hBvsEnv hSsTrans)
-                          (fun {t} h => bvnot_arg_has_smt_translation_of_has_smt_translation h)
-                          (fun X Y h => by
-                            show __smtx_model_eval M (SmtTerm.bvnot (__eo_to_smt X)) =
-                              __smtx_model_eval N (SmtTerm.bvnot (__eo_to_smt Y))
-                            simp only [__smtx_model_eval]; rw [h])
-                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                      · by_cases hBvneg : f = Term.UOp UserOp.bvneg
-                        · subst f
-                          exact substFalse_eval_unary_op UserOp.bvneg a xs ss bvs
-                            hisr hxs hss hbvs hFTrans hSubstTrans
-                            (substitute_simul_rec_uop_eq_self UserOp.bvneg xs ss bvs
-                              hXsEnv hBvsEnv hSsTrans)
-                            (fun {t} h => bvneg_arg_has_smt_translation_of_has_smt_translation h)
-                            (fun X Y h => by
-                              show __smtx_model_eval M (SmtTerm.bvneg (__eo_to_smt X)) =
-                                __smtx_model_eval N (SmtTerm.bvneg (__eo_to_smt Y))
-                              simp only [__smtx_model_eval]; rw [h])
-                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                        · by_cases hBvnego : f = Term.UOp UserOp.bvnego
-                          · subst f
-                            exact substFalse_eval_unary_op UserOp.bvnego a xs ss bvs
-                              hisr hxs hss hbvs hFTrans hSubstTrans
-                              (substitute_simul_rec_uop_eq_self UserOp.bvnego xs ss bvs
-                                hXsEnv hBvsEnv hSsTrans)
-                              (fun {t} h => bvnego_arg_has_smt_translation_of_has_smt_translation h)
-                              (fun X Y h => by
-                                show __smtx_model_eval M (SmtTerm.bvnego (__eo_to_smt X)) =
-                                  __smtx_model_eval N (SmtTerm.bvnego (__eo_to_smt Y))
-                                simp only [__smtx_model_eval]; rw [h])
-                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                          · by_cases hStrLen : f = Term.UOp UserOp.str_len
-                            · subst f
-                              exact substFalse_eval_unary_op UserOp.str_len a xs ss bvs
-                                hisr hxs hss hbvs hFTrans hSubstTrans
-                                (substitute_simul_rec_uop_eq_self UserOp.str_len xs ss bvs
-                                  hXsEnv hBvsEnv hSsTrans)
-                                (fun {t} h => str_len_arg_has_smt_translation_of_has_smt_translation h)
-                                (fun X Y h => by
-                                  show __smtx_model_eval M (SmtTerm.str_len (__eo_to_smt X)) =
-                                    __smtx_model_eval N (SmtTerm.str_len (__eo_to_smt Y))
-                                  simp only [__smtx_model_eval]; rw [h])
-                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                            · by_cases hStrRev : f = Term.UOp UserOp.str_rev
-                              · subst f
-                                exact substFalse_eval_unary_op UserOp.str_rev a xs ss bvs
-                                  hisr hxs hss hbvs hFTrans hSubstTrans
-                                  (substitute_simul_rec_uop_eq_self UserOp.str_rev xs ss bvs
-                                    hXsEnv hBvsEnv hSsTrans)
-                                  (fun {t} h => str_rev_arg_has_smt_translation_of_has_smt_translation h)
-                                  (fun X Y h => by
-                                    show __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt X)) =
-                                      __smtx_model_eval N (SmtTerm.str_rev (__eo_to_smt Y))
-                                    simp only [__smtx_model_eval]; rw [h])
-                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                              · by_cases hStrToInt : f = Term.UOp UserOp.str_to_int
-                                · subst f
-                                  exact substFalse_eval_unary_op UserOp.str_to_int a xs ss bvs
-                                    hisr hxs hss hbvs hFTrans hSubstTrans
-                                    (substitute_simul_rec_uop_eq_self UserOp.str_to_int xs ss bvs
-                                      hXsEnv hBvsEnv hSsTrans)
-                                    (fun {t} h => str_to_int_arg_has_smt_translation_of_has_smt_translation h)
-                                    (fun X Y h => by
-                                      show __smtx_model_eval M (SmtTerm.str_to_int (__eo_to_smt X)) =
-                                        __smtx_model_eval N (SmtTerm.str_to_int (__eo_to_smt Y))
-                                      simp only [__smtx_model_eval]; rw [h])
-                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                · by_cases hStrToRe : f = Term.UOp UserOp.str_to_re
-                                  · subst f
-                                    exact substFalse_eval_unary_op UserOp.str_to_re a xs ss bvs
-                                      hisr hxs hss hbvs hFTrans hSubstTrans
-                                      (substitute_simul_rec_uop_eq_self UserOp.str_to_re xs ss bvs
-                                        hXsEnv hBvsEnv hSsTrans)
-                                      (fun {t} h => str_to_re_arg_has_smt_translation_of_has_smt_translation h)
-                                      (fun X Y h => by
-                                        show __smtx_model_eval M (SmtTerm.str_to_re (__eo_to_smt X)) =
-                                          __smtx_model_eval N (SmtTerm.str_to_re (__eo_to_smt Y))
-                                        simp only [__smtx_model_eval]; rw [h])
-                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                  · by_cases hReMult : f = Term.UOp UserOp.re_mult
-                                    · subst f
-                                      exact substFalse_eval_unary_op UserOp.re_mult a xs ss bvs
-                                        hisr hxs hss hbvs hFTrans hSubstTrans
-                                        (substitute_simul_rec_uop_eq_self UserOp.re_mult xs ss bvs
-                                          hXsEnv hBvsEnv hSsTrans)
-                                        (fun {t} h => re_mult_arg_has_smt_translation_of_has_smt_translation h)
-                                        (fun X Y h => by
-                                          show __smtx_model_eval M (SmtTerm.re_mult (__eo_to_smt X)) =
-                                            __smtx_model_eval N (SmtTerm.re_mult (__eo_to_smt Y))
-                                          simp only [__smtx_model_eval]; rw [h])
-                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                    · by_cases hSeqUnit : f = Term.UOp UserOp.seq_unit
-                                      · subst f
-                                        exact substFalse_eval_unary_op UserOp.seq_unit a xs ss bvs
-                                          hisr hxs hss hbvs hFTrans hSubstTrans
-                                          (substitute_simul_rec_uop_eq_self UserOp.seq_unit xs ss bvs
-                                            hXsEnv hBvsEnv hSsTrans)
-                                          (fun {t} h => seq_unit_arg_has_smt_translation_of_has_smt_translation h)
-                                          (fun X Y h => by
-                                            show __smtx_model_eval M (SmtTerm.seq_unit (__eo_to_smt X)) =
-                                              __smtx_model_eval N (SmtTerm.seq_unit (__eo_to_smt Y))
-                                            simp only [__smtx_model_eval]; rw [h])
-                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                      · by_cases hSetSingletonOp : f = Term.UOp UserOp.set_singleton
-                                        · subst f
-                                          exact substFalse_eval_unary_op UserOp.set_singleton a xs ss bvs
-                                            hisr hxs hss hbvs hFTrans hSubstTrans
-                                            (substitute_simul_rec_uop_eq_self UserOp.set_singleton xs ss bvs
-                                              hXsEnv hBvsEnv hSsTrans)
-                                            (fun {t} h => set_singleton_arg_has_smt_translation_of_has_smt_translation h)
-                                            (fun X Y h => by
-                                              show __smtx_model_eval M (SmtTerm.set_singleton (__eo_to_smt X)) =
-                                                __smtx_model_eval N (SmtTerm.set_singleton (__eo_to_smt Y))
-                                              simp only [__smtx_model_eval]; rw [h])
-                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                        · by_cases hStrToLower : f = Term.UOp UserOp.str_to_lower
-                                          · subst f
-                                            exact substFalse_eval_unary_op UserOp.str_to_lower a xs ss bvs
-                                              hisr hxs hss hbvs hFTrans hSubstTrans
-                                              (substitute_simul_rec_uop_eq_self UserOp.str_to_lower xs ss bvs
-                                                hXsEnv hBvsEnv hSsTrans)
-                                              (fun {t} h => str_to_lower_arg_has_smt_translation_of_has_smt_translation h)
-                                              (fun X Y h => by
-                                                show __smtx_model_eval M (SmtTerm.str_to_lower (__eo_to_smt X)) =
-                                                  __smtx_model_eval N (SmtTerm.str_to_lower (__eo_to_smt Y))
-                                                simp only [__smtx_model_eval]; rw [h])
-                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                          · by_cases hStrToUpper : f = Term.UOp UserOp.str_to_upper
-                                            · subst f
-                                              exact substFalse_eval_unary_op UserOp.str_to_upper a xs ss bvs
-                                                hisr hxs hss hbvs hFTrans hSubstTrans
-                                                (substitute_simul_rec_uop_eq_self UserOp.str_to_upper xs ss bvs
-                                                  hXsEnv hBvsEnv hSsTrans)
-                                                (fun {t} h => str_to_upper_arg_has_smt_translation_of_has_smt_translation h)
-                                                (fun X Y h => by
-                                                  show __smtx_model_eval M (SmtTerm.str_to_upper (__eo_to_smt X)) =
-                                                    __smtx_model_eval N (SmtTerm.str_to_upper (__eo_to_smt Y))
-                                                  simp only [__smtx_model_eval]; rw [h])
-                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                            · by_cases hStrToCode : f = Term.UOp UserOp.str_to_code
-                                              · subst f
-                                                exact substFalse_eval_unary_op UserOp.str_to_code a xs ss bvs
-                                                  hisr hxs hss hbvs hFTrans hSubstTrans
-                                                  (substitute_simul_rec_uop_eq_self UserOp.str_to_code xs ss bvs
-                                                    hXsEnv hBvsEnv hSsTrans)
-                                                  (fun {t} h => str_to_code_arg_has_smt_translation_of_has_smt_translation h)
-                                                  (fun X Y h => by
-                                                    show __smtx_model_eval M (SmtTerm.str_to_code (__eo_to_smt X)) =
-                                                      __smtx_model_eval N (SmtTerm.str_to_code (__eo_to_smt Y))
-                                                    simp only [__smtx_model_eval]; rw [h])
-                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                              · by_cases hStrFromCode : f = Term.UOp UserOp.str_from_code
-                                                · subst f
-                                                  exact substFalse_eval_unary_op UserOp.str_from_code a xs ss bvs
-                                                    hisr hxs hss hbvs hFTrans hSubstTrans
-                                                    (substitute_simul_rec_uop_eq_self UserOp.str_from_code xs ss bvs
-                                                      hXsEnv hBvsEnv hSsTrans)
-                                                    (fun {t} h => str_from_code_arg_has_smt_translation_of_has_smt_translation h)
-                                                    (fun X Y h => by
-                                                      show __smtx_model_eval M (SmtTerm.str_from_code (__eo_to_smt X)) =
-                                                        __smtx_model_eval N (SmtTerm.str_from_code (__eo_to_smt Y))
-                                                      simp only [__smtx_model_eval]; rw [h])
-                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                · by_cases hStrIsDigit : f = Term.UOp UserOp.str_is_digit
-                                                  · subst f
-                                                    exact substFalse_eval_unary_op UserOp.str_is_digit a xs ss bvs
-                                                      hisr hxs hss hbvs hFTrans hSubstTrans
-                                                      (substitute_simul_rec_uop_eq_self UserOp.str_is_digit xs ss bvs
-                                                        hXsEnv hBvsEnv hSsTrans)
-                                                      (fun {t} h => str_is_digit_arg_has_smt_translation_of_has_smt_translation h)
-                                                      (fun X Y h => by
-                                                        show __smtx_model_eval M (SmtTerm.str_is_digit (__eo_to_smt X)) =
-                                                          __smtx_model_eval N (SmtTerm.str_is_digit (__eo_to_smt Y))
-                                                        simp only [__smtx_model_eval]; rw [h])
-                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                  · by_cases hStrFromInt : f = Term.UOp UserOp.str_from_int
-                                                    · subst f
-                                                      exact substFalse_eval_unary_op UserOp.str_from_int a xs ss bvs
-                                                        hisr hxs hss hbvs hFTrans hSubstTrans
-                                                        (substitute_simul_rec_uop_eq_self UserOp.str_from_int xs ss bvs
-                                                          hXsEnv hBvsEnv hSsTrans)
-                                                        (fun {t} h => str_from_int_arg_has_smt_translation_of_has_smt_translation h)
-                                                        (fun X Y h => by
-                                                          show __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt X)) =
-                                                            __smtx_model_eval N (SmtTerm.str_from_int (__eo_to_smt Y))
-                                                          simp only [__smtx_model_eval]; rw [h])
-                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                    · by_cases hRePlus : f = Term.UOp UserOp.re_plus
-                                                      · subst f
-                                                        exact substFalse_eval_unary_op UserOp.re_plus a xs ss bvs
-                                                          hisr hxs hss hbvs hFTrans hSubstTrans
-                                                          (substitute_simul_rec_uop_eq_self UserOp.re_plus xs ss bvs
-                                                            hXsEnv hBvsEnv hSsTrans)
-                                                          (fun {t} h => re_plus_arg_has_smt_translation_of_has_smt_translation h)
-                                                          (fun X Y h => by
-                                                            show __smtx_model_eval M (SmtTerm.re_plus (__eo_to_smt X)) =
-                                                              __smtx_model_eval N (SmtTerm.re_plus (__eo_to_smt Y))
-                                                            simp only [__smtx_model_eval]; rw [h])
-                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                      · by_cases hReOpt : f = Term.UOp UserOp.re_opt
-                                                        · subst f
-                                                          exact substFalse_eval_unary_op UserOp.re_opt a xs ss bvs
-                                                            hisr hxs hss hbvs hFTrans hSubstTrans
-                                                            (substitute_simul_rec_uop_eq_self UserOp.re_opt xs ss bvs
-                                                              hXsEnv hBvsEnv hSsTrans)
-                                                            (fun {t} h => re_opt_arg_has_smt_translation_of_has_smt_translation h)
-                                                            (fun X Y h => by
-                                                              show __smtx_model_eval M (SmtTerm.re_opt (__eo_to_smt X)) =
-                                                                __smtx_model_eval N (SmtTerm.re_opt (__eo_to_smt Y))
-                                                              simp only [__smtx_model_eval]; rw [h])
-                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                        · by_cases hReComp : f = Term.UOp UserOp.re_comp
-                                                          · subst f
-                                                            exact substFalse_eval_unary_op UserOp.re_comp a xs ss bvs
-                                                              hisr hxs hss hbvs hFTrans hSubstTrans
-                                                              (substitute_simul_rec_uop_eq_self UserOp.re_comp xs ss bvs
-                                                                hXsEnv hBvsEnv hSsTrans)
-                                                              (fun {t} h => re_comp_arg_has_smt_translation_of_has_smt_translation h)
-                                                              (fun X Y h => by
-                                                                show __smtx_model_eval M (SmtTerm.re_comp (__eo_to_smt X)) =
-                                                                  __smtx_model_eval N (SmtTerm.re_comp (__eo_to_smt Y))
-                                                                simp only [__smtx_model_eval]; rw [h])
-                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                          · by_cases hUbvToInt : f = Term.UOp UserOp.ubv_to_int
-                                                            · subst f
-                                                              exact substFalse_eval_unary_op UserOp.ubv_to_int a xs ss bvs
-                                                                hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                (substitute_simul_rec_uop_eq_self UserOp.ubv_to_int xs ss bvs
-                                                                  hXsEnv hBvsEnv hSsTrans)
-                                                                (fun {t} h => ubv_to_int_arg_has_smt_translation_of_has_smt_translation h)
-                                                                (fun X Y h => by
-                                                                  show __smtx_model_eval M (SmtTerm.ubv_to_int (__eo_to_smt X)) =
-                                                                    __smtx_model_eval N (SmtTerm.ubv_to_int (__eo_to_smt Y))
-                                                                  simp only [__smtx_model_eval]; rw [h])
-                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                            · by_cases hSbvToInt : f = Term.UOp UserOp.sbv_to_int
-                                                              · subst f
-                                                                exact substFalse_eval_unary_op UserOp.sbv_to_int a xs ss bvs
-                                                                  hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                  (substitute_simul_rec_uop_eq_self UserOp.sbv_to_int xs ss bvs
-                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                  (fun {t} h => sbv_to_int_arg_has_smt_translation_of_has_smt_translation h)
-                                                                  (fun X Y h => by
-                                                                    show __smtx_model_eval M (SmtTerm.sbv_to_int (__eo_to_smt X)) =
-                                                                      __smtx_model_eval N (SmtTerm.sbv_to_int (__eo_to_smt Y))
-                                                                    simp only [__smtx_model_eval]; rw [h])
-                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                              · by_cases hStringsStoiNonDigit : f = Term.UOp UserOp._at_strings_stoi_non_digit
-                                                                · subst f
-                                                                  exact substFalse_eval_unary_op UserOp._at_strings_stoi_non_digit a xs ss bvs
-                                                                    hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                    (substitute_simul_rec_uop_eq_self UserOp._at_strings_stoi_non_digit xs ss bvs
-                                                                      hXsEnv hBvsEnv hSsTrans)
-                                                                    (fun {t} h => strings_stoi_non_digit_arg_has_smt_translation_of_has_smt_translation h)
-                                                                    (fun X Y h => by
-                                                                      show __smtx_model_eval M
-                                                                          (SmtTerm.str_indexof_re (__eo_to_smt X)
-                                                                            (SmtTerm.re_inter SmtTerm.re_allchar
-                                                                              (SmtTerm.re_comp
-                                                                                (SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
-                                                                                  (SmtTerm.String (native_string_lit "9")))))
-                                                                            (SmtTerm.Numeral 0)) =
-                                                                        __smtx_model_eval N
-                                                                          (SmtTerm.str_indexof_re (__eo_to_smt Y)
-                                                                            (SmtTerm.re_inter SmtTerm.re_allchar
-                                                                              (SmtTerm.re_comp
-                                                                                (SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
-                                                                                  (SmtTerm.String (native_string_lit "9")))))
-                                                                            (SmtTerm.Numeral 0))
-                                                                      simp [__smtx_model_eval, h])
-                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                · by_cases hIntDivByZero : f = Term.UOp UserOp._at_int_div_by_zero
-                                                                  · subst f
-                                                                    exact substFalse_eval_unary_op UserOp._at_int_div_by_zero a xs ss bvs
-                                                                      hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                      (substitute_simul_rec_uop_eq_self UserOp._at_int_div_by_zero xs ss bvs
-                                                                        hXsEnv hBvsEnv hSsTrans)
-                                                                      (fun {t} h => int_div_by_zero_arg_has_smt_translation_of_has_smt_translation h)
-                                                                      (fun X Y h => by
-                                                                        show __smtx_model_eval M (SmtTerm.div (__eo_to_smt X) (SmtTerm.Numeral 0)) =
-                                                                          __smtx_model_eval N (SmtTerm.div (__eo_to_smt Y) (SmtTerm.Numeral 0))
-                                                                        simp [__smtx_model_eval, h,
-                                                                          smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                          hGlobals.1])
-                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                  · by_cases hModByZero : f = Term.UOp UserOp._at_mod_by_zero
-                                                                    · subst f
-                                                                      exact substFalse_eval_unary_op UserOp._at_mod_by_zero a xs ss bvs
-                                                                        hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                        (substitute_simul_rec_uop_eq_self UserOp._at_mod_by_zero xs ss bvs
-                                                                          hXsEnv hBvsEnv hSsTrans)
-                                                                        (fun {t} h => mod_by_zero_arg_has_smt_translation_of_has_smt_translation h)
-                                                                        (fun X Y h => by
-                                                                          show __smtx_model_eval M (SmtTerm.mod (__eo_to_smt X) (SmtTerm.Numeral 0)) =
-                                                                            __smtx_model_eval N (SmtTerm.mod (__eo_to_smt Y) (SmtTerm.Numeral 0))
-                                                                          simp [__smtx_model_eval, h,
-                                                                            smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                            hGlobals.1])
-                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                    · by_cases hQdivByZero : f = Term.UOp UserOp._at_div_by_zero
-                                                                      · subst f
-                                                                        exact substFalse_eval_unary_op UserOp._at_div_by_zero a xs ss bvs
-                                                                          hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                          (substitute_simul_rec_uop_eq_self UserOp._at_div_by_zero xs ss bvs
-                                                                            hXsEnv hBvsEnv hSsTrans)
-                                                                          (fun {t} h => qdiv_by_zero_arg_has_smt_translation_of_has_smt_translation h)
-                                                                          (fun X Y h => by
-                                                                            show __smtx_model_eval M
-                                                                                (SmtTerm.qdiv (__eo_to_smt X)
-                                                                                  (SmtTerm.Rational (native_mk_rational 0 1))) =
-                                                                              __smtx_model_eval N
-                                                                                (SmtTerm.qdiv (__eo_to_smt Y)
-                                                                                  (SmtTerm.Rational (native_mk_rational 0 1)))
-                                                                            simp [__smtx_model_eval, h,
-                                                                              smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                              hGlobals.1])
-                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                      · by_cases hBvsize : f = Term.UOp UserOp._at_bvsize
-                                                                        · subst f
-                                                                          exact substFalse_eval_unary_op_type_dependent
-                                                                            UserOp._at_bvsize a xs ss bvs hM hN
-                                                                            hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                            (substitute_simul_rec_uop_eq_self UserOp._at_bvsize xs ss bvs
-                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                            (fun {t} h => bvsize_arg_has_smt_translation_of_has_smt_translation h)
-                                                                            (fun X Y hTy _hArg => by
-                                                                              show __smtx_model_eval M
-                                                                                  (native_ite
-                                                                                    (native_zleq 0
-                                                                                      (__eo_to_smt_bv_size
-                                                                                        (__smtx_typeof (__eo_to_smt X))))
-                                                                                    (SmtTerm._at_purify
-                                                                                      (SmtTerm.Numeral
-                                                                                        (__eo_to_smt_bv_size
-                                                                                          (__smtx_typeof (__eo_to_smt X)))))
-                                                                                    SmtTerm.None) =
-                                                                                __smtx_model_eval N
-                                                                                  (native_ite
-                                                                                    (native_zleq 0
-                                                                                      (__eo_to_smt_bv_size
-                                                                                        (__smtx_typeof (__eo_to_smt Y))))
-                                                                                      (SmtTerm._at_purify
-                                                                                        (SmtTerm.Numeral
-                                                                                          (__eo_to_smt_bv_size
-                                                                                            (__smtx_typeof (__eo_to_smt Y)))))
-                                                                                        SmtTerm.None)
-                                                                              rw [hTy]
-                                                                              cases native_zleq 0
-                                                                                  (__eo_to_smt_bv_size
-                                                                                    (__smtx_typeof (__eo_to_smt Y))) <;>
-                                                                                simp [native_ite, __smtx_model_eval, __smtx_model_eval__at_purify])
-                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                        · by_cases hBvredand : f = Term.UOp UserOp.bvredand
-                                                                          · subst f
-                                                                            exact substFalse_eval_unary_op_type_dependent
-                                                                              UserOp.bvredand a xs ss bvs hM hN
-                                                                              hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvredand xs ss bvs
-                                                                                hXsEnv hBvsEnv hSsTrans)
-                                                                              (fun {t} h => bvredand_arg_has_smt_translation_of_has_smt_translation h)
-                                                                              (fun X Y hTy hArg => by
-                                                                                show __smtx_model_eval M
-                                                                                    (SmtTerm.bvcomp (__eo_to_smt X)
-                                                                                      (SmtTerm.bvnot
-                                                                                        (SmtTerm.Binary
-                                                                                          (__eo_to_smt_bv_size
-                                                                                            (__smtx_typeof (__eo_to_smt X)))
-                                                                                          0))) =
-                                                                                  __smtx_model_eval N
-                                                                                    (SmtTerm.bvcomp (__eo_to_smt Y)
-                                                                                        (SmtTerm.bvnot
-                                                                                          (SmtTerm.Binary
-                                                                                            (__eo_to_smt_bv_size
-                                                                                              (__smtx_typeof (__eo_to_smt Y)))
-                                                                                                0)))
-                                                                                rw [hTy]
-                                                                                simp [__smtx_model_eval, hArg])
-                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                          · by_cases hBvredor : f = Term.UOp UserOp.bvredor
-                                                                            · subst f
-                                                                              exact substFalse_eval_unary_op_type_dependent
-                                                                                UserOp.bvredor a xs ss bvs hM hN
-                                                                                hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvredor xs ss bvs
-                                                                                  hXsEnv hBvsEnv hSsTrans)
-                                                                                (fun {t} h => bvredor_arg_has_smt_translation_of_has_smt_translation h)
-                                                                                (fun X Y hTy hArg => by
-                                                                                  show __smtx_model_eval M
-                                                                                      (SmtTerm.bvnot
-                                                                                        (SmtTerm.bvcomp (__eo_to_smt X)
-                                                                                          (SmtTerm.Binary
-                                                                                            (__eo_to_smt_bv_size
-                                                                                              (__smtx_typeof (__eo_to_smt X)))
-                                                                                            0))) =
-                                                                                    __smtx_model_eval N
-                                                                                      (SmtTerm.bvnot
-                                                                                          (SmtTerm.bvcomp (__eo_to_smt Y)
-                                                                                            (SmtTerm.Binary
-                                                                                              (__eo_to_smt_bv_size
-                                                                                                (__smtx_typeof (__eo_to_smt Y)))
-                                                                                                  0)))
-                                                                                  rw [hTy]
-                                                                                  simp [__smtx_model_eval, hArg])
-                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                            · by_cases hSetChoose : f = Term.UOp UserOp.set_choose
-                                                                              · subst f
-                                                                                exact substFalse_eval_unary_op_type_dependent
-                                                                                  UserOp.set_choose a xs ss bvs hM hN
-                                                                                  hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                  (substitute_simul_rec_uop_eq_self UserOp.set_choose xs ss bvs
-                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                  (fun {t} h => set_choose_arg_has_smt_translation_of_has_smt_translation h)
-                                                                                  (fun X Y hTy hArg => by
-                                                                                    show __smtx_model_eval M
-                                                                                        (SmtTerm.map_diff (__eo_to_smt X)
-                                                                                          (SmtTerm.set_empty
-                                                                                            (__eo_to_smt_set_elem_type
-                                                                                              (__smtx_typeof (__eo_to_smt X))))) =
-                                                                                      __smtx_model_eval N
-                                                                                        (SmtTerm.map_diff (__eo_to_smt Y)
-                                                                                            (SmtTerm.set_empty
-                                                                                                (__eo_to_smt_set_elem_type
-                                                                                                    (__smtx_typeof (__eo_to_smt Y)))))
-                                                                                    rw [hTy]
-                                                                                    simp [__smtx_model_eval, hArg, smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
-                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                              · by_cases hSetEmpty : f = Term.UOp UserOp.set_is_empty
-                                                                                · subst f
-                                                                                  exact substFalse_eval_unary_op_type_dependent
-                                                                                    UserOp.set_is_empty a xs ss bvs hM hN
-                                                                                    hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                    (substitute_simul_rec_uop_eq_self UserOp.set_is_empty xs ss bvs
-                                                                                      hXsEnv hBvsEnv hSsTrans)
-                                                                                    (fun {t} h => set_is_empty_arg_has_smt_translation_of_has_smt_translation h)
-                                                                                    (fun X Y hTy hArg => by
-                                                                                      show __smtx_model_eval M
-                                                                                          (SmtTerm.eq (__eo_to_smt X)
-                                                                                            (SmtTerm.set_empty
-                                                                                              (__eo_to_smt_set_elem_type
-                                                                                                (__smtx_typeof (__eo_to_smt X))))) =
-                                                                                        __smtx_model_eval N
-                                                                                          (SmtTerm.eq (__eo_to_smt Y)
-                                                                                              (SmtTerm.set_empty
-                                                                                                  (__eo_to_smt_set_elem_type
-                                                                                                      (__smtx_typeof (__eo_to_smt Y)))))
-                                                                                      rw [hTy]
-                                                                                      simp [__smtx_model_eval, hArg])
-                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                · by_cases hSetIsSingleton : f = Term.UOp UserOp.set_is_singleton
-                                                                                  · subst f
-                                                                                    exact substFalse_eval_unary_op_type_dependent
-                                                                                      UserOp.set_is_singleton a xs ss bvs hM hN
-                                                                                      hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                      (substitute_simul_rec_uop_eq_self UserOp.set_is_singleton xs ss bvs
-                                                                                        hXsEnv hBvsEnv hSsTrans)
-                                                                                      (fun {t} h => set_is_singleton_arg_has_smt_translation_of_has_smt_translation h)
-                                                                                      (fun X Y hTy hArg => by
-                                                                                        show __smtx_model_eval M
-                                                                                            (SmtTerm.eq (__eo_to_smt X)
-                                                                                              (SmtTerm.set_singleton
-                                                                                                (SmtTerm.map_diff (__eo_to_smt X)
-                                                                                                  (SmtTerm.set_empty
-                                                                                                    (__eo_to_smt_set_elem_type
-                                                                                                      (__smtx_typeof (__eo_to_smt X))))))) =
-                                                                                          __smtx_model_eval N
-                                                                                            (SmtTerm.eq (__eo_to_smt Y)
-                                                                                              (SmtTerm.set_singleton
-                                                                                                (SmtTerm.map_diff (__eo_to_smt Y)
-                                                                                                    (SmtTerm.set_empty
-                                                                                                        (__eo_to_smt_set_elem_type
-                                                                                                            (__smtx_typeof (__eo_to_smt Y)))))))
-                                                                                        rw [hTy]
-                                                                                        simp [__smtx_model_eval, hArg, smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
-                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                  · -- `f` is not one of the handled unary heads: dispatch on its
-                                                                                    -- structure for binary heads (`Apply (UOp op) x1`).
-                                                                                    cases f with
-                                                                                    | Apply g x1 =>
-                                                                                        cases g with
-                                                                                        | UOp op =>
-                                                                                            -- Binary special heads `(Apply (Apply (UOp op) x1) a)`; dispatch on `op`.
-                                                                                            -- (div/mod and other model-global-dependent ops are left for later.)
-                                                                                            by_cases h_and : op = UserOp.and
-                                                                                            · subst op
-                                                                                              exact substFalse_eval_binary_op UserOp.and x1 a xs ss bvs
-                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                hFTrans hSubstTrans
-                                                                                                (substitute_simul_rec_uop_eq_self UserOp.and xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                (fun {s t} h => and_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                  show __smtx_model_eval M (SmtTerm.and (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                    __smtx_model_eval N (SmtTerm.and (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                  simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                            ·
-                                                                                              by_cases h_or : op = UserOp.or
-                                                                                              · subst op
-                                                                                                exact substFalse_eval_binary_op UserOp.or x1 a xs ss bvs
-                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                  hFTrans hSubstTrans
-                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.or xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                  (fun {s t} h => or_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                    show __smtx_model_eval M (SmtTerm.or (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                      __smtx_model_eval N (SmtTerm.or (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                    simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                              ·
-                                                                                                by_cases h_imp : op = UserOp.imp
-                                                                                                · subst op
-                                                                                                  exact substFalse_eval_binary_op UserOp.imp x1 a xs ss bvs
-                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.imp xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                    (fun {s t} h => imp_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                      show __smtx_model_eval M (SmtTerm.imp (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                        __smtx_model_eval N (SmtTerm.imp (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                      simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                ·
-                                                                                                  by_cases h_xor : op = UserOp.xor
-                                                                                                  · subst op
-                                                                                                    exact substFalse_eval_binary_op UserOp.xor x1 a xs ss bvs
-                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                      hFTrans hSubstTrans
-                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.xor xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                      (fun {s t} h => xor_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                        show __smtx_model_eval M (SmtTerm.xor (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                          __smtx_model_eval N (SmtTerm.xor (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                        simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                  ·
-                                                                                                    by_cases h_eq : op = UserOp.eq
-                                                                                                    · subst op
-                                                                                                      exact substFalse_eval_binary_op UserOp.eq x1 a xs ss bvs
-                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                        hFTrans hSubstTrans
-                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.eq xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                        (fun {s t} h => eq_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                          show __smtx_model_eval M (SmtTerm.eq (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                            __smtx_model_eval N (SmtTerm.eq (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                          simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                    ·
-                                                                                                      by_cases h_plus : op = UserOp.plus
-                                                                                                      · subst op
-                                                                                                        exact substFalse_eval_binary_op UserOp.plus x1 a xs ss bvs
-                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                          hFTrans hSubstTrans
-                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.plus xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                          (fun {s t} h => plus_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                            show __smtx_model_eval M (SmtTerm.plus (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                              __smtx_model_eval N (SmtTerm.plus (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                            simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                      ·
-                                                                                                        by_cases h_neg : op = UserOp.neg
-                                                                                                        · subst op
-                                                                                                          exact substFalse_eval_binary_op UserOp.neg x1 a xs ss bvs
-                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                            hFTrans hSubstTrans
-                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.neg xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                            (fun {s t} h => neg_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                              show __smtx_model_eval M (SmtTerm.neg (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                __smtx_model_eval N (SmtTerm.neg (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                              simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                        ·
-                                                                                                          by_cases h_mult : op = UserOp.mult
-                                                                                                          · subst op
-                                                                                                            exact substFalse_eval_binary_op UserOp.mult x1 a xs ss bvs
-                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                              hFTrans hSubstTrans
-                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.mult xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                              (fun {s t} h => mult_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                show __smtx_model_eval M (SmtTerm.mult (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                  __smtx_model_eval N (SmtTerm.mult (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                          ·
-                                                                                                            by_cases h_lt : op = UserOp.lt
-                                                                                                            · subst op
-                                                                                                              exact substFalse_eval_binary_op UserOp.lt x1 a xs ss bvs
-                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                hFTrans hSubstTrans
-                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.lt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                (fun {s t} h => lt_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                  show __smtx_model_eval M (SmtTerm.lt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                    __smtx_model_eval N (SmtTerm.lt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                  simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                            ·
-                                                                                                              by_cases h_leq : op = UserOp.leq
-                                                                                                              · subst op
-                                                                                                                exact substFalse_eval_binary_op UserOp.leq x1 a xs ss bvs
-                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                  hFTrans hSubstTrans
-                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.leq xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                  (fun {s t} h => leq_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                    show __smtx_model_eval M (SmtTerm.leq (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                      __smtx_model_eval N (SmtTerm.leq (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                    simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                              ·
-                                                                                                                by_cases h_gt : op = UserOp.gt
-                                                                                                                · subst op
-                                                                                                                  exact substFalse_eval_binary_op UserOp.gt x1 a xs ss bvs
-                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                    hFTrans hSubstTrans
-                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.gt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                    (fun {s t} h => gt_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                      show __smtx_model_eval M (SmtTerm.gt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                        __smtx_model_eval N (SmtTerm.gt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                      simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                ·
-                                                                                                                  by_cases h_geq : op = UserOp.geq
-                                                                                                                  · subst op
-                                                                                                                    exact substFalse_eval_binary_op UserOp.geq x1 a xs ss bvs
-                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                      hFTrans hSubstTrans
-                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.geq xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                      (fun {s t} h => geq_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                        show __smtx_model_eval M (SmtTerm.geq (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                          __smtx_model_eval N (SmtTerm.geq (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                        simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                  · by_cases h_div : op = UserOp.div
-                                                                                                                    · subst op
-                                                                                                                      exact substFalse_eval_binary_op UserOp.div x1 a xs ss bvs
-                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                        hFTrans hSubstTrans
-                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.div xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                        (fun {s t} h => div_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                          show __smtx_model_eval M (SmtTerm.div (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                            __smtx_model_eval N (SmtTerm.div (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                          rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                                                                            hGlobals.1])
-                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                    · by_cases h_mod : op = UserOp.mod
-                                                                                                                      · subst op
-                                                                                                                        exact substFalse_eval_binary_op UserOp.mod x1 a xs ss bvs
-                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                          hFTrans hSubstTrans
-                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.mod xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                          (fun {s t} h => mod_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                            show __smtx_model_eval M (SmtTerm.mod (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                              __smtx_model_eval N (SmtTerm.mod (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                            rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                                                                              hGlobals.1])
-                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                      ·
-                                                                                                                        by_cases h_select : op = UserOp.select
-                                                                                                                        · subst op
-                                                                                                                          exact substFalse_eval_binary_op UserOp.select x1 a xs ss bvs
-                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                            hFTrans hSubstTrans
-                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.select xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                            (fun {s t} h => select_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                              show __smtx_model_eval M (SmtTerm.select (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                __smtx_model_eval N (SmtTerm.select (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                              simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                        ·
-                                                                                                                          by_cases h_divisible : op = UserOp.divisible
-                                                                                                                          · subst op
-                                                                                                                            exact substFalse_eval_binary_op UserOp.divisible x1 a xs ss bvs
-                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                              hFTrans hSubstTrans
-                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.divisible xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                              (fun {s t} h => divisible_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                show __smtx_model_eval M (SmtTerm.divisible (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                  __smtx_model_eval N (SmtTerm.divisible (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                          ·
-                                                                                                                            by_cases h_div_total : op = UserOp.div_total
-                                                                                                                            · subst op
-                                                                                                                              exact substFalse_eval_binary_op UserOp.div_total x1 a xs ss bvs
-                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.div_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                (fun {s t} h => div_total_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                  show __smtx_model_eval M (SmtTerm.div_total (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                    __smtx_model_eval N (SmtTerm.div_total (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                  simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                            ·
-                                                                                                                              by_cases h_mod_total : op = UserOp.mod_total
-                                                                                                                              · subst op
-                                                                                                                                exact substFalse_eval_binary_op UserOp.mod_total x1 a xs ss bvs
-                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.mod_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                  (fun {s t} h => mod_total_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                    show __smtx_model_eval M (SmtTerm.mod_total (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                      __smtx_model_eval N (SmtTerm.mod_total (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                    simp only [__smtx_model_eval]; rw [h1, h2])
-                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                              ·
-                                                                                                                                first
-                                                                                                                                | first
-                                                                                                                                  | by_cases h_qdiv_total : op = UserOp.qdiv_total
-                                                                                                                                    · subst op
-                                                                                                                                      exact substFalse_eval_binary_op UserOp.qdiv_total x1 a xs ss bvs
-                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.qdiv_total xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                        (fun {s t} h => qdiv_total_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                          show __smtx_model_eval M (SmtTerm.qdiv_total (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                            __smtx_model_eval N (SmtTerm.qdiv_total (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                          rw [h1, h2])
-                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                    · by_cases h_qdiv : op = UserOp.qdiv
-                                                                                                                                      · subst op
-                                                                                                                                        exact substFalse_eval_binary_op UserOp.qdiv x1 a xs ss bvs
-                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.qdiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                          (fun {s t} h => qdiv_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                            show __smtx_model_eval M (SmtTerm.qdiv (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                              __smtx_model_eval N (SmtTerm.qdiv (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                            rw [h1, h2, smtx_model_eval_apply_eq_of_globals hGlobals,
-                                                                                                                                              hGlobals.1])
-                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                      · by_cases h_concat : op = UserOp.concat
-                                                                                                                                        · subst op
-                                                                                                                                          exact substFalse_eval_binary_op UserOp.concat x1 a xs ss bvs
-                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                            (fun {s t} h =>
-                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                (eoOp := UserOp.concat) (smtOp := SmtTerm.concat)
-                                                                                                                                                (by rfl) bv_concat_args_have_smt_translation_of_non_none h)
-                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                              show __smtx_model_eval M (SmtTerm.concat (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                __smtx_model_eval N (SmtTerm.concat (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                              rw [h1, h2])
-                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                        · by_cases h_bvand : op = UserOp.bvand
-                                                                                                                                          · subst op
-                                                                                                                                            exact substFalse_eval_binary_op UserOp.bvand x1 a xs ss bvs
-                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvand xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                  (eoOp := UserOp.bvand) (smtOp := SmtTerm.bvand)
-                                                                                                                                                  (by rfl)
-                                                                                                                                                  (fun hNN =>
-                                                                                                                                                    bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                      (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                  h)
-                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                show __smtx_model_eval M (SmtTerm.bvand (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                  __smtx_model_eval N (SmtTerm.bvand (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                rw [h1, h2])
-                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                          · by_cases h_bvor : op = UserOp.bvor
-                                                                                                                                            · subst op
-                                                                                                                                              exact substFalse_eval_binary_op UserOp.bvor x1 a xs ss bvs
-                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvor xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                    (eoOp := UserOp.bvor) (smtOp := SmtTerm.bvor)
-                                                                                                                                                    (by rfl)
-                                                                                                                                                    (fun hNN =>
-                                                                                                                                                      bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                        (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                    h)
-                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                  show __smtx_model_eval M (SmtTerm.bvor (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                    __smtx_model_eval N (SmtTerm.bvor (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                            · by_cases h_bvnand : op = UserOp.bvnand
-                                                                                                                                              · subst op
-                                                                                                                                                exact substFalse_eval_binary_op UserOp.bvnand x1 a xs ss bvs
-                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.bvnand xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                      (eoOp := UserOp.bvnand) (smtOp := SmtTerm.bvnand)
-                                                                                                                                                      (by rfl)
-                                                                                                                                                      (fun hNN =>
-                                                                                                                                                        bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                          (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                      h)
-                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                    show __smtx_model_eval M (SmtTerm.bvnand (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                      __smtx_model_eval N (SmtTerm.bvnand (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                              · by_cases h_bvnor : op = UserOp.bvnor
-                                                                                                                                                · subst op
-                                                                                                                                                  exact substFalse_eval_binary_op UserOp.bvnor x1 a xs ss bvs
-                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.bvnor xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                        (eoOp := UserOp.bvnor) (smtOp := SmtTerm.bvnor)
-                                                                                                                                                        (by rfl)
-                                                                                                                                                        (fun hNN =>
-                                                                                                                                                          bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                            (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                        h)
-                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                      show __smtx_model_eval M (SmtTerm.bvnor (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                        __smtx_model_eval N (SmtTerm.bvnor (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                · by_cases h_bvxor : op = UserOp.bvxor
-                                                                                                                                                  · subst op
-                                                                                                                                                    exact substFalse_eval_binary_op UserOp.bvxor x1 a xs ss bvs
-                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.bvxor xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                          (eoOp := UserOp.bvxor) (smtOp := SmtTerm.bvxor)
-                                                                                                                                                          (by rfl)
-                                                                                                                                                          (fun hNN =>
-                                                                                                                                                            bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                              (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                          h)
-                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                        show __smtx_model_eval M (SmtTerm.bvxor (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                          __smtx_model_eval N (SmtTerm.bvxor (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                  · by_cases h_bvxnor : op = UserOp.bvxnor
-                                                                                                                                                    · subst op
-                                                                                                                                                      exact substFalse_eval_binary_op UserOp.bvxnor x1 a xs ss bvs
-                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.bvxnor xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                            (eoOp := UserOp.bvxnor) (smtOp := SmtTerm.bvxnor)
-                                                                                                                                                            (by rfl)
-                                                                                                                                                            (fun hNN =>
-                                                                                                                                                              bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                            h)
-                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                          show __smtx_model_eval M (SmtTerm.bvxnor (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                            __smtx_model_eval N (SmtTerm.bvxnor (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                    · by_cases h_bvcomp : op = UserOp.bvcomp
-                                                                                                                                                      · subst op
-                                                                                                                                                        exact substFalse_eval_binary_op UserOp.bvcomp x1 a xs ss bvs
-                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.bvcomp xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                              (eoOp := UserOp.bvcomp) (smtOp := SmtTerm.bvcomp)
-                                                                                                                                                              (by rfl)
-                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                  (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                              h)
-                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                            show __smtx_model_eval M (SmtTerm.bvcomp (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                              __smtx_model_eval N (SmtTerm.bvcomp (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                      · by_cases h_bvadd : op = UserOp.bvadd
-                                                                                                                                                        · subst op
-                                                                                                                                                          exact substFalse_eval_binary_op UserOp.bvadd x1 a xs ss bvs
-                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.bvadd xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                (eoOp := UserOp.bvadd) (smtOp := SmtTerm.bvadd)
-                                                                                                                                                                (by rfl)
-                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                  bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                    (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                h)
-                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                              show __smtx_model_eval M (SmtTerm.bvadd (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                __smtx_model_eval N (SmtTerm.bvadd (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                        · by_cases h_bvmul : op = UserOp.bvmul
-                                                                                                                                                          · subst op
-                                                                                                                                                            exact substFalse_eval_binary_op UserOp.bvmul x1 a xs ss bvs
-                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvmul xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                  (eoOp := UserOp.bvmul) (smtOp := SmtTerm.bvmul)
-                                                                                                                                                                  (by rfl)
-                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                    bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                      (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                  h)
-                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                show __smtx_model_eval M (SmtTerm.bvmul (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                  __smtx_model_eval N (SmtTerm.bvmul (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                          · by_cases h_bvudiv : op = UserOp.bvudiv
-                                                                                                                                                            · subst op
-                                                                                                                                                              exact substFalse_eval_binary_op UserOp.bvudiv x1 a xs ss bvs
-                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvudiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                    (eoOp := UserOp.bvudiv) (smtOp := SmtTerm.bvudiv)
-                                                                                                                                                                    (by rfl)
-                                                                                                                                                                    (fun hNN =>
-                                                                                                                                                                      bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                        (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                    h)
-                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                  show __smtx_model_eval M (SmtTerm.bvudiv (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                    __smtx_model_eval N (SmtTerm.bvudiv (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                            · by_cases h_bvurem : op = UserOp.bvurem
-                                                                                                                                                              · subst op
-                                                                                                                                                                exact substFalse_eval_binary_op UserOp.bvurem x1 a xs ss bvs
-                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.bvurem xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                      (eoOp := UserOp.bvurem) (smtOp := SmtTerm.bvurem)
-                                                                                                                                                                      (by rfl)
-                                                                                                                                                                      (fun hNN =>
-                                                                                                                                                                        bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                          (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                      h)
-                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                    show __smtx_model_eval M (SmtTerm.bvurem (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                      __smtx_model_eval N (SmtTerm.bvurem (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                              · by_cases h_bvsub : op = UserOp.bvsub
-                                                                                                                                                                · subst op
-                                                                                                                                                                  exact substFalse_eval_binary_op UserOp.bvsub x1 a xs ss bvs
-                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.bvsub xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                        (eoOp := UserOp.bvsub) (smtOp := SmtTerm.bvsub)
-                                                                                                                                                                        (by rfl)
-                                                                                                                                                                        (fun hNN =>
-                                                                                                                                                                          bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                            (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                        h)
-                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                      show __smtx_model_eval M (SmtTerm.bvsub (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                        __smtx_model_eval N (SmtTerm.bvsub (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                · by_cases h_bvsdiv : op = UserOp.bvsdiv
-                                                                                                                                                                  · subst op
-                                                                                                                                                                    exact substFalse_eval_binary_op UserOp.bvsdiv x1 a xs ss bvs
-                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.bvsdiv xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                          (eoOp := UserOp.bvsdiv) (smtOp := SmtTerm.bvsdiv)
-                                                                                                                                                                          (by rfl)
-                                                                                                                                                                          (fun hNN =>
-                                                                                                                                                                            bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                              (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                          h)
-                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.bvsdiv (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                          __smtx_model_eval N (SmtTerm.bvsdiv (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                  · by_cases h_bvsrem : op = UserOp.bvsrem
-                                                                                                                                                                    · subst op
-                                                                                                                                                                      exact substFalse_eval_binary_op UserOp.bvsrem x1 a xs ss bvs
-                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.bvsrem xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                            (eoOp := UserOp.bvsrem) (smtOp := SmtTerm.bvsrem)
-                                                                                                                                                                            (by rfl)
-                                                                                                                                                                            (fun hNN =>
-                                                                                                                                                                              bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                            h)
-                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                          show __smtx_model_eval M (SmtTerm.bvsrem (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                            __smtx_model_eval N (SmtTerm.bvsrem (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                    · by_cases h_bvsmod : op = UserOp.bvsmod
-                                                                                                                                                                      · subst op
-                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.bvsmod x1 a xs ss bvs
-                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.bvsmod xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                              (eoOp := UserOp.bvsmod) (smtOp := SmtTerm.bvsmod)
-                                                                                                                                                                              (by rfl)
-                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                  (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                              h)
-                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.bvsmod (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                              __smtx_model_eval N (SmtTerm.bvsmod (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                      · by_cases h_bvshl : op = UserOp.bvshl
-                                                                                                                                                                        · subst op
-                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.bvshl x1 a xs ss bvs
-                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.bvshl xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                (eoOp := UserOp.bvshl) (smtOp := SmtTerm.bvshl)
-                                                                                                                                                                                (by rfl)
-                                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                                  bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                    (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                h)
-                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.bvshl (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                __smtx_model_eval N (SmtTerm.bvshl (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                        · by_cases h_bvlshr : op = UserOp.bvlshr
-                                                                                                                                                                          · subst op
-                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.bvlshr x1 a xs ss bvs
-                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvlshr xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                  (eoOp := UserOp.bvlshr) (smtOp := SmtTerm.bvlshr)
-                                                                                                                                                                                  (by rfl)
-                                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                                    bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                      (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                  h)
-                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.bvlshr (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.bvlshr (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                          · by_cases h_bvashr : op = UserOp.bvashr
-                                                                                                                                                                            · subst op
-                                                                                                                                                                              exact substFalse_eval_binary_op UserOp.bvashr x1 a xs ss bvs
-                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvashr xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                    (eoOp := UserOp.bvashr) (smtOp := SmtTerm.bvashr)
-                                                                                                                                                                                    (by rfl)
-                                                                                                                                                                                    (fun hNN =>
-                                                                                                                                                                                      bv_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                        (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                    h)
-                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                  show __smtx_model_eval M (SmtTerm.bvashr (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                    __smtx_model_eval N (SmtTerm.bvashr (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                            · by_cases h_bvult : op = UserOp.bvult
-                                                                                                                                                                              · subst op
-                                                                                                                                                                                exact substFalse_eval_binary_op UserOp.bvult x1 a xs ss bvs
-                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.bvult xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                      (eoOp := UserOp.bvult) (smtOp := SmtTerm.bvult)
-                                                                                                                                                                                      (by rfl)
-                                                                                                                                                                                      (fun hNN =>
-                                                                                                                                                                                        bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                          (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                      h)
-                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                    show __smtx_model_eval M (SmtTerm.bvult (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                      __smtx_model_eval N (SmtTerm.bvult (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                              · by_cases h_bvule : op = UserOp.bvule
-                                                                                                                                                                                · subst op
-                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp.bvule x1 a xs ss bvs
-                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.bvule xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                        (eoOp := UserOp.bvule) (smtOp := SmtTerm.bvule)
-                                                                                                                                                                                        (by rfl)
-                                                                                                                                                                                        (fun hNN =>
-                                                                                                                                                                                          bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                            (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                        h)
-                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                      show __smtx_model_eval M (SmtTerm.bvule (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                        __smtx_model_eval N (SmtTerm.bvule (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                · by_cases h_bvugt : op = UserOp.bvugt
-                                                                                                                                                                                  · subst op
-                                                                                                                                                                                    exact substFalse_eval_binary_op UserOp.bvugt x1 a xs ss bvs
-                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.bvugt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                          (eoOp := UserOp.bvugt) (smtOp := SmtTerm.bvugt)
-                                                                                                                                                                                          (by rfl)
-                                                                                                                                                                                          (fun hNN =>
-                                                                                                                                                                                            bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                              (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                          h)
-                                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.bvugt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                          __smtx_model_eval N (SmtTerm.bvugt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                  · by_cases h_bvuge : op = UserOp.bvuge
-                                                                                                                                                                                    · subst op
-                                                                                                                                                                                      exact substFalse_eval_binary_op UserOp.bvuge x1 a xs ss bvs
-                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.bvuge xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                            (eoOp := UserOp.bvuge) (smtOp := SmtTerm.bvuge)
-                                                                                                                                                                                            (by rfl)
-                                                                                                                                                                                            (fun hNN =>
-                                                                                                                                                                                              bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                            h)
-                                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                          show __smtx_model_eval M (SmtTerm.bvuge (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                            __smtx_model_eval N (SmtTerm.bvuge (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                    · by_cases h_bvslt : op = UserOp.bvslt
-                                                                                                                                                                                      · subst op
-                                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.bvslt x1 a xs ss bvs
-                                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.bvslt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                              (eoOp := UserOp.bvslt) (smtOp := SmtTerm.bvslt)
-                                                                                                                                                                                              (by rfl)
-                                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                                bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                  (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                              h)
-                                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.bvslt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                              __smtx_model_eval N (SmtTerm.bvslt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                      · by_cases h_bvsle : op = UserOp.bvsle
-                                                                                                                                                                                        · subst op
-                                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.bvsle x1 a xs ss bvs
-                                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.bvsle xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                (eoOp := UserOp.bvsle) (smtOp := SmtTerm.bvsle)
-                                                                                                                                                                                                (by rfl)
-                                                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                                                  bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                    (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                h)
-                                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.bvsle (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                __smtx_model_eval N (SmtTerm.bvsle (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                        · by_cases h_bvsgt : op = UserOp.bvsgt
-                                                                                                                                                                                          · subst op
-                                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.bvsgt x1 a xs ss bvs
-                                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvsgt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                  (eoOp := UserOp.bvsgt) (smtOp := SmtTerm.bvsgt)
-                                                                                                                                                                                                  (by rfl)
-                                                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                                                    bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                      (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                  h)
-                                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.bvsgt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.bvsgt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                          · by_cases h_bvsge : op = UserOp.bvsge
-                                                                                                                                                                                            · subst op
-                                                                                                                                                                                              exact substFalse_eval_binary_op UserOp.bvsge x1 a xs ss bvs
-                                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvsge xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                    (eoOp := UserOp.bvsge) (smtOp := SmtTerm.bvsge)
-                                                                                                                                                                                                    (by rfl)
-                                                                                                                                                                                                    (fun hNN =>
-                                                                                                                                                                                                      bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                        (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                    h)
-                                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                  show __smtx_model_eval M (SmtTerm.bvsge (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                    __smtx_model_eval N (SmtTerm.bvsge (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                            · by_cases h_bvuaddo : op = UserOp.bvuaddo
-                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                exact substFalse_eval_binary_op UserOp.bvuaddo x1 a xs ss bvs
-                                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.bvuaddo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                      (eoOp := UserOp.bvuaddo) (smtOp := SmtTerm.bvuaddo)
-                                                                                                                                                                                                      (by rfl)
-                                                                                                                                                                                                      (fun hNN =>
-                                                                                                                                                                                                        bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                          (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                      h)
-                                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                    show __smtx_model_eval M (SmtTerm.bvuaddo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                      __smtx_model_eval N (SmtTerm.bvuaddo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                              · by_cases h_bvsaddo : op = UserOp.bvsaddo
-                                                                                                                                                                                                · subst op
-                                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp.bvsaddo x1 a xs ss bvs
-                                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.bvsaddo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                        (eoOp := UserOp.bvsaddo) (smtOp := SmtTerm.bvsaddo)
-                                                                                                                                                                                                        (by rfl)
-                                                                                                                                                                                                        (fun hNN =>
-                                                                                                                                                                                                          bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                            (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                        h)
-                                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                      show __smtx_model_eval M (SmtTerm.bvsaddo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                        __smtx_model_eval N (SmtTerm.bvsaddo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                · by_cases h_bvumulo : op = UserOp.bvumulo
-                                                                                                                                                                                                  · subst op
-                                                                                                                                                                                                    exact substFalse_eval_binary_op UserOp.bvumulo x1 a xs ss bvs
-                                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.bvumulo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                          (eoOp := UserOp.bvumulo) (smtOp := SmtTerm.bvumulo)
-                                                                                                                                                                                                          (by rfl)
-                                                                                                                                                                                                          (fun hNN =>
-                                                                                                                                                                                                            bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                              (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                          h)
-                                                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.bvumulo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                          __smtx_model_eval N (SmtTerm.bvumulo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                  · by_cases h_bvsmulo : op = UserOp.bvsmulo
-                                                                                                                                                                                                    · subst op
-                                                                                                                                                                                                      exact substFalse_eval_binary_op UserOp.bvsmulo x1 a xs ss bvs
-                                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.bvsmulo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                            (eoOp := UserOp.bvsmulo) (smtOp := SmtTerm.bvsmulo)
-                                                                                                                                                                                                            (by rfl)
-                                                                                                                                                                                                            (fun hNN =>
-                                                                                                                                                                                                              bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                            h)
-                                                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                          show __smtx_model_eval M (SmtTerm.bvsmulo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                            __smtx_model_eval N (SmtTerm.bvsmulo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                    · by_cases h_bvusubo : op = UserOp.bvusubo
-                                                                                                                                                                                                      · subst op
-                                                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.bvusubo x1 a xs ss bvs
-                                                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.bvusubo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                              (eoOp := UserOp.bvusubo) (smtOp := SmtTerm.bvusubo)
-                                                                                                                                                                                                              (by rfl)
-                                                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                                                bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                  (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                              h)
-                                                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.bvusubo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                              __smtx_model_eval N (SmtTerm.bvusubo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                      · by_cases h_bvssubo : op = UserOp.bvssubo
-                                                                                                                                                                                                        · subst op
-                                                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.bvssubo x1 a xs ss bvs
-                                                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.bvssubo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                (eoOp := UserOp.bvssubo) (smtOp := SmtTerm.bvssubo)
-                                                                                                                                                                                                                (by rfl)
-                                                                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                                                                  bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                    (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                                h)
-                                                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.bvssubo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                __smtx_model_eval N (SmtTerm.bvssubo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                        · by_cases h_bvsdivo : op = UserOp.bvsdivo
-                                                                                                                                                                                                          · subst op
-                                                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.bvsdivo x1 a xs ss bvs
-                                                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.bvsdivo xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                  (eoOp := UserOp.bvsdivo) (smtOp := SmtTerm.bvsdivo)
-                                                                                                                                                                                                                  (by rfl)
-                                                                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                                                                    bv_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                      (by rw [__smtx_typeof.eq_def]) hNN)
-                                                                                                                                                                                                                  h)
-                                                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.bvsdivo (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.bvsdivo (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                          · by_cases h_bvultbv : op = UserOp.bvultbv
-                                                                                                                                                                                                            · subst op
-                                                                                                                                                                                                              exact substFalse_eval_binary_op UserOp.bvultbv x1 a xs ss bvs
-                                                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.bvultbv xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                (fun {s t} h => bvultbv_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                  show __smtx_model_eval M
-                                                                                                                                                                                                                      (SmtTerm.ite (SmtTerm.bvult (__eo_to_smt X1) (__eo_to_smt X2))
-                                                                                                                                                                                                                        (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)) =
-                                                                                                                                                                                                                    __smtx_model_eval N
-                                                                                                                                                                                                                      (SmtTerm.ite (SmtTerm.bvult (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                        (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))
-                                                                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                            · by_cases h_bvsltbv : op = UserOp.bvsltbv
-                                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                                exact substFalse_eval_binary_op UserOp.bvsltbv x1 a xs ss bvs
-                                                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.bvsltbv xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                  (fun {s t} h => bvsltbv_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                    show __smtx_model_eval M
-                                                                                                                                                                                                                        (SmtTerm.ite (SmtTerm.bvslt (__eo_to_smt X1) (__eo_to_smt X2))
-                                                                                                                                                                                                                          (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)) =
-                                                                                                                                                                                                                      __smtx_model_eval N
-                                                                                                                                                                                                                        (SmtTerm.ite (SmtTerm.bvslt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                          (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))
-                                                                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                              · by_cases h_from_bools : op = UserOp._at_from_bools
-                                                                                                                                                                                                                · subst op
-                                                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp._at_from_bools x1 a xs ss bvs
-                                                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp._at_from_bools xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                    (fun {s t} h => from_bools_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                      show __smtx_model_eval M
-                                                                                                                                                                                                                          (SmtTerm.concat
-                                                                                                                                                                                                                            (__eo_to_smt X2)
-                                                                                                                                                                                                                            (SmtTerm.ite (__eo_to_smt X1)
-                                                                                                                                                                                                                              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0))) =
-                                                                                                                                                                                                                        __smtx_model_eval N
-                                                                                                                                                                                                                          (SmtTerm.concat
-                                                                                                                                                                                                                            (__eo_to_smt Y2)
-                                                                                                                                                                                                                            (SmtTerm.ite (__eo_to_smt Y1)
-                                                                                                                                                                                                                              (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0)))
-                                                                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                · by_cases h_strings_deq_diff : op = UserOp._at_strings_deq_diff
-                                                                                                                                                                                                                  · subst op
-                                                                                                                                                                                                                    exact substFalse_eval_binary_op UserOp._at_strings_deq_diff x1 a xs ss bvs
-                                                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp._at_strings_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                      (fun {s t} h => strings_deq_diff_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.seq_diff (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                          __smtx_model_eval N (SmtTerm.seq_diff (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                  · by_cases h_strings_stoi_result : op = UserOp._at_strings_stoi_result
-                                                                                                                                                                                                                    · subst op
-                                                                                                                                                                                                                      exact substFalse_eval_binary_op UserOp._at_strings_stoi_result x1 a xs ss bvs
-                                                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp._at_strings_stoi_result xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                        (fun {s t} h => strings_stoi_result_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                          show __smtx_model_eval M
-                                                                                                                                                                                                                              (SmtTerm.ite
-                                                                                                                                                                                                                                (SmtTerm.eq (__eo_to_smt X2) (SmtTerm.Numeral 0))
-                                                                                                                                                                                                                                (SmtTerm.Numeral 0)
-                                                                                                                                                                                                                                (SmtTerm.str_to_int
-                                                                                                                                                                                                                                  (SmtTerm.str_substr (__eo_to_smt X1)
-                                                                                                                                                                                                                                    (SmtTerm.Numeral 0) (__eo_to_smt X2)))) =
-                                                                                                                                                                                                                            __smtx_model_eval N
-                                                                                                                                                                                                                              (SmtTerm.ite
-                                                                                                                                                                                                                                (SmtTerm.eq (__eo_to_smt Y2) (SmtTerm.Numeral 0))
-                                                                                                                                                                                                                                (SmtTerm.Numeral 0)
-                                                                                                                                                                                                                                (SmtTerm.str_to_int
-                                                                                                                                                                                                                                  (SmtTerm.str_substr (__eo_to_smt Y1)
-                                                                                                                                                                                                                                    (SmtTerm.Numeral 0) (__eo_to_smt Y2))))
-                                                                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                    · by_cases h_str_concat : op = UserOp.str_concat
-                                                                                                                                                                                                                      · subst op
-                                                                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.str_concat x1 a xs ss bvs
-                                                                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.str_concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                              (eoOp := UserOp.str_concat) (smtOp := SmtTerm.str_concat)
-                                                                                                                                                                                                                              (by rfl)
-                                                                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                                                                seq_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                  (typeof_str_concat_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                              h)
-                                                                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                              __smtx_model_eval N (SmtTerm.str_concat (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                      · by_cases h_str_contains : op = UserOp.str_contains
-                                                                                                                                                                                                                        · subst op
-                                                                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.str_contains x1 a xs ss bvs
-                                                                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.str_contains xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                (eoOp := UserOp.str_contains) (smtOp := SmtTerm.str_contains)
-                                                                                                                                                                                                                                (by rfl)
-                                                                                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                                                                                  seq_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                    (ret := SmtType.Bool)
-                                                                                                                                                                                                                                    (typeof_str_contains_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                h)
-                                                                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.str_contains (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                __smtx_model_eval N (SmtTerm.str_contains (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                        · by_cases h_str_at : op = UserOp.str_at
-                                                                                                                                                                                                                          · subst op
-                                                                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.str_at x1 a xs ss bvs
-                                                                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.str_at xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                  (eoOp := UserOp.str_at) (smtOp := SmtTerm.str_at)
-                                                                                                                                                                                                                                  (by rfl) str_at_args_have_smt_translation_of_non_none h)
-                                                                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.str_at (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.str_at (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                          · by_cases h_str_prefixof : op = UserOp.str_prefixof
-                                                                                                                                                                                                                            · subst op
-                                                                                                                                                                                                                              exact substFalse_eval_binary_op UserOp.str_prefixof x1 a xs ss bvs
-                                                                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.str_prefixof xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                    (eoOp := UserOp.str_prefixof) (smtOp := SmtTerm.str_prefixof)
-                                                                                                                                                                                                                                    (by rfl)
-                                                                                                                                                                                                                                    (fun hNN =>
-                                                                                                                                                                                                                                      seq_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                        (typeof_str_prefixof_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                    h)
-                                                                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                  show __smtx_model_eval M (SmtTerm.str_prefixof (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                    __smtx_model_eval N (SmtTerm.str_prefixof (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                            · by_cases h_str_suffixof : op = UserOp.str_suffixof
-                                                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                                                exact substFalse_eval_binary_op UserOp.str_suffixof x1 a xs ss bvs
-                                                                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.str_suffixof xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                      (eoOp := UserOp.str_suffixof) (smtOp := SmtTerm.str_suffixof)
-                                                                                                                                                                                                                                      (by rfl)
-                                                                                                                                                                                                                                      (fun hNN =>
-                                                                                                                                                                                                                                        seq_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                          (typeof_str_suffixof_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                      h)
-                                                                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                    show __smtx_model_eval M (SmtTerm.str_suffixof (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                      __smtx_model_eval N (SmtTerm.str_suffixof (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                              · by_cases h_str_lt : op = UserOp.str_lt
-                                                                                                                                                                                                                                · subst op
-                                                                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp.str_lt x1 a xs ss bvs
-                                                                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.str_lt xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                        (eoOp := UserOp.str_lt) (smtOp := SmtTerm.str_lt)
-                                                                                                                                                                                                                                        (by rfl)
-                                                                                                                                                                                                                                        (fun hNN =>
-                                                                                                                                                                                                                                          seq_char_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                            (ret := SmtType.Bool)
-                                                                                                                                                                                                                                            (typeof_str_lt_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                        h)
-                                                                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                      show __smtx_model_eval M (SmtTerm.str_lt (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                        __smtx_model_eval N (SmtTerm.str_lt (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                      rw [h1, h2])
-                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                · by_cases h_str_leq : op = UserOp.str_leq
-                                                                                                                                                                                                                                  · subst op
-                                                                                                                                                                                                                                    exact substFalse_eval_binary_op UserOp.str_leq x1 a xs ss bvs
-                                                                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.str_leq xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                          (eoOp := UserOp.str_leq) (smtOp := SmtTerm.str_leq)
-                                                                                                                                                                                                                                          (by rfl)
-                                                                                                                                                                                                                                          (fun hNN =>
-                                                                                                                                                                                                                                            seq_char_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                              (ret := SmtType.Bool)
-                                                                                                                                                                                                                                              (typeof_str_leq_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                          h)
-                                                                                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.str_leq (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                          __smtx_model_eval N (SmtTerm.str_leq (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                  · by_cases h_re_range : op = UserOp.re_range
-                                                                                                                                                                                                                                    · subst op
-                                                                                                                                                                                                                                      exact substFalse_eval_binary_op UserOp.re_range x1 a xs ss bvs
-                                                                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.re_range xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                            (eoOp := UserOp.re_range) (smtOp := SmtTerm.re_range)
-                                                                                                                                                                                                                                            (by rfl)
-                                                                                                                                                                                                                                            (fun hNN =>
-                                                                                                                                                                                                                                              seq_char_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                (ret := SmtType.RegLan)
-                                                                                                                                                                                                                                                (typeof_re_range_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                            h)
-                                                                                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                          show __smtx_model_eval M (SmtTerm.re_range (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                            __smtx_model_eval N (SmtTerm.re_range (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                    · by_cases h_re_concat : op = UserOp.re_concat
-                                                                                                                                                                                                                                      · subst op
-                                                                                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.re_concat x1 a xs ss bvs
-                                                                                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.re_concat xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                              (eoOp := UserOp.re_concat) (smtOp := SmtTerm.re_concat)
-                                                                                                                                                                                                                                              (by rfl)
-                                                                                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                                                                                reglan_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                  (typeof_re_concat_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                              h)
-                                                                                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.re_concat (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                              __smtx_model_eval N (SmtTerm.re_concat (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                      · by_cases h_re_inter : op = UserOp.re_inter
-                                                                                                                                                                                                                                        · subst op
-                                                                                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.re_inter x1 a xs ss bvs
-                                                                                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.re_inter xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                (eoOp := UserOp.re_inter) (smtOp := SmtTerm.re_inter)
-                                                                                                                                                                                                                                                (by rfl)
-                                                                                                                                                                                                                                                (fun hNN =>
-                                                                                                                                                                                                                                                  reglan_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                    (typeof_re_inter_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                h)
-                                                                                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.re_inter (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                __smtx_model_eval N (SmtTerm.re_inter (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                        · by_cases h_re_union : op = UserOp.re_union
-                                                                                                                                                                                                                                          · subst op
-                                                                                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.re_union x1 a xs ss bvs
-                                                                                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.re_union xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                  (eoOp := UserOp.re_union) (smtOp := SmtTerm.re_union)
-                                                                                                                                                                                                                                                  (by rfl)
-                                                                                                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                                                                                                    reglan_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                      (typeof_re_union_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                  h)
-                                                                                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.re_union (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.re_union (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                          · by_cases h_re_diff : op = UserOp.re_diff
-                                                                                                                                                                                                                                            · subst op
-                                                                                                                                                                                                                                              exact substFalse_eval_binary_op UserOp.re_diff x1 a xs ss bvs
-                                                                                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.re_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                (fun {s t} h =>
-                                                                                                                                                                                                                                                  apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                    (eoOp := UserOp.re_diff) (smtOp := SmtTerm.re_diff)
-                                                                                                                                                                                                                                                    (by rfl)
-                                                                                                                                                                                                                                                    (fun hNN =>
-                                                                                                                                                                                                                                                      reglan_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                        (typeof_re_diff_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                    h)
-                                                                                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                  show __smtx_model_eval M (SmtTerm.re_diff (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                    __smtx_model_eval N (SmtTerm.re_diff (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                  rw [h1, h2])
-                                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                            · by_cases h_str_in_re : op = UserOp.str_in_re
-                                                                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                                                                exact substFalse_eval_binary_op UserOp.str_in_re x1 a xs ss bvs
-                                                                                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.str_in_re xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                  (fun {s t} h =>
-                                                                                                                                                                                                                                                    apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                      (eoOp := UserOp.str_in_re) (smtOp := SmtTerm.str_in_re)
-                                                                                                                                                                                                                                                      (by rfl)
-                                                                                                                                                                                                                                                      (fun hNN =>
-                                                                                                                                                                                                                                                        seq_char_reglan_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                          (ret := SmtType.Bool)
-                                                                                                                                                                                                                                                          (typeof_str_in_re_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                      h)
-                                                                                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                    show __smtx_model_eval M (SmtTerm.str_in_re (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                      __smtx_model_eval N (SmtTerm.str_in_re (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                    rw [h1, h2])
-                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                              · by_cases h_seq_nth : op = UserOp.seq_nth
-                                                                                                                                                                                                                                                · subst op
-                                                                                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp.seq_nth x1 a xs ss bvs
-                                                                                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.seq_nth xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                    (fun {s t} h =>
-                                                                                                                                                                                                                                                      apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                        (eoOp := UserOp.seq_nth) (smtOp := SmtTerm.seq_nth)
-                                                                                                                                                                                                                                                        (by rfl) seq_nth_args_have_smt_translation_of_non_none h)
-                                                                                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                      show __smtx_model_eval M (SmtTerm.seq_nth (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                        __smtx_model_eval N (SmtTerm.seq_nth (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                      rw [h1, h2, smtx_seq_nth_eq_of_globals hGlobals])
-                                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                · by_cases h_set_union : op = UserOp.set_union
-                                                                                                                                                                                                                                                  · subst op
-                                                                                                                                                                                                                                                    exact substFalse_eval_binary_op UserOp.set_union x1 a xs ss bvs
-                                                                                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.set_union xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                      (fun {s t} h =>
-                                                                                                                                                                                                                                                        apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                          (eoOp := UserOp.set_union) (smtOp := SmtTerm.set_union)
-                                                                                                                                                                                                                                                          (by rfl)
-                                                                                                                                                                                                                                                          (fun hNN =>
-                                                                                                                                                                                                                                                            set_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                              (typeof_set_union_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                          h)
-                                                                                                                                                                                                                                                      (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                        show __smtx_model_eval M (SmtTerm.set_union (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                          __smtx_model_eval N (SmtTerm.set_union (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                        rw [h1, h2])
-                                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                  · by_cases h_set_inter : op = UserOp.set_inter
-                                                                                                                                                                                                                                                    · subst op
-                                                                                                                                                                                                                                                      exact substFalse_eval_binary_op UserOp.set_inter x1 a xs ss bvs
-                                                                                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.set_inter xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                        (fun {s t} h =>
-                                                                                                                                                                                                                                                          apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                            (eoOp := UserOp.set_inter) (smtOp := SmtTerm.set_inter)
-                                                                                                                                                                                                                                                            (by rfl)
-                                                                                                                                                                                                                                                            (fun hNN =>
-                                                                                                                                                                                                                                                              set_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                                (typeof_set_inter_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                            h)
-                                                                                                                                                                                                                                                        (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                          show __smtx_model_eval M (SmtTerm.set_inter (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                            __smtx_model_eval N (SmtTerm.set_inter (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                          rw [h1, h2])
-                                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                    · by_cases h_set_minus : op = UserOp.set_minus
-                                                                                                                                                                                                                                                      · subst op
-                                                                                                                                                                                                                                                        exact substFalse_eval_binary_op UserOp.set_minus x1 a xs ss bvs
-                                                                                                                                                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                          hFTrans hSubstTrans
-                                                                                                                                                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.set_minus xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                          (fun {s t} h =>
-                                                                                                                                                                                                                                                            apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                              (eoOp := UserOp.set_minus) (smtOp := SmtTerm.set_minus)
-                                                                                                                                                                                                                                                              (by rfl)
-                                                                                                                                                                                                                                                              (fun hNN =>
-                                                                                                                                                                                                                                                                set_binop_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                                  (typeof_set_minus_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                              h)
-                                                                                                                                                                                                                                                          (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                            show __smtx_model_eval M (SmtTerm.set_minus (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                              __smtx_model_eval N (SmtTerm.set_minus (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                            rw [h1, h2])
-                                                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                      · by_cases h_set_member : op = UserOp.set_member
-                                                                                                                                                                                                                                                        · subst op
-                                                                                                                                                                                                                                                          exact substFalse_eval_binary_op UserOp.set_member x1 a xs ss bvs
-                                                                                                                                                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                            hFTrans hSubstTrans
-                                                                                                                                                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.set_member xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                            (fun {s t} h =>
-                                                                                                                                                                                                                                                              apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                                (eoOp := UserOp.set_member) (smtOp := SmtTerm.set_member)
-                                                                                                                                                                                                                                                                (by rfl) set_member_args_have_smt_translation_of_non_none h)
-                                                                                                                                                                                                                                                            (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                              show __smtx_model_eval M (SmtTerm.set_member (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                                __smtx_model_eval N (SmtTerm.set_member (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                              rw [h1, h2])
-                                                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                        · by_cases h_set_subset : op = UserOp.set_subset
-                                                                                                                                                                                                                                                          · subst op
-                                                                                                                                                                                                                                                            exact substFalse_eval_binary_op UserOp.set_subset x1 a xs ss bvs
-                                                                                                                                                                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.set_subset xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                              (fun {s t} h =>
-                                                                                                                                                                                                                                                                apply_apply_uop_args_have_smt_translation_of_smt_binop_non_none
-                                                                                                                                                                                                                                                                  (eoOp := UserOp.set_subset) (smtOp := SmtTerm.set_subset)
-                                                                                                                                                                                                                                                                  (by rfl)
-                                                                                                                                                                                                                                                                  (fun hNN =>
-                                                                                                                                                                                                                                                                    set_binop_ret_args_have_smt_translation_of_non_none
-                                                                                                                                                                                                                                                                      (ret := SmtType.Bool)
-                                                                                                                                                                                                                                                                      (typeof_set_subset_eq (__eo_to_smt s) (__eo_to_smt t)) hNN)
-                                                                                                                                                                                                                                                                  h)
-                                                                                                                                                                                                                                                              (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                                show __smtx_model_eval M (SmtTerm.set_subset (__eo_to_smt X1) (__eo_to_smt X2)) =
-                                                                                                                                                                                                                                                                  __smtx_model_eval N (SmtTerm.set_subset (__eo_to_smt Y1) (__eo_to_smt Y2))
-                                                                                                                                                                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                                                                                                                                                                rw [h1, h2])
-                                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                          · by_cases h_strings_itos_result : op = UserOp._at_strings_itos_result
-                                                                                                                                                                                                                                                            · subst op
-                                                                                                                                                                                                                                                              exact substFalse_eval_binary_op UserOp._at_strings_itos_result x1 a xs ss bvs
-                                                                                                                                                                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp._at_strings_itos_result xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                (fun {s t} h => strings_itos_result_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                                                                (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                                  show __smtx_model_eval M
-                                                                                                                                                                                                                                                                      (SmtTerm.ite
-                                                                                                                                                                                                                                                                        (SmtTerm.eq (__eo_to_smt X2) (SmtTerm.Numeral 0))
-                                                                                                                                                                                                                                                                        (SmtTerm.Numeral 0)
-                                                                                                                                                                                                                                                                        (SmtTerm.str_to_int
-                                                                                                                                                                                                                                                                          (SmtTerm.str_substr
-                                                                                                                                                                                                                                                                            (SmtTerm.str_from_int (__eo_to_smt X1))
-                                                                                                                                                                                                                                                                            (SmtTerm.Numeral 0) (__eo_to_smt X2)))) =
-                                                                                                                                                                                                                                                                    __smtx_model_eval N
-                                                                                                                                                                                                                                                                      (SmtTerm.ite
-                                                                                                                                                                                                                                                                        (SmtTerm.eq (__eo_to_smt Y2) (SmtTerm.Numeral 0))
-                                                                                                                                                                                                                                                                        (SmtTerm.Numeral 0)
-                                                                                                                                                                                                                                                                        (SmtTerm.str_to_int
-                                                                                                                                                                                                                                                                          (SmtTerm.str_substr
-                                                                                                                                                                                                                                                                            (SmtTerm.str_from_int (__eo_to_smt Y1))
-                                                                                                                                                                                                                                                                            (SmtTerm.Numeral 0) (__eo_to_smt Y2))))
-                                                                                                                                                                                                                                                                  simp [__smtx_model_eval, h1, h2])
-                                                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                            · by_cases h_strings_num_occur : op = UserOp._at_strings_num_occur
-                                                                                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                                                                                exact substFalse_eval_binary_op UserOp._at_strings_num_occur x1 a xs ss bvs
-                                                                                                                                                                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp._at_strings_num_occur xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                  (fun {s t} h => strings_num_occur_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                                                                  (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                                    show __smtx_model_eval M
-                                                                                                                                                                                                                                                                        (SmtTerm.neg
-                                                                                                                                                                                                                                                                          (SmtTerm.str_len
-                                                                                                                                                                                                                                                                            (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                              (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
-                                                                                                                                                                                                                                                                          (SmtTerm.str_len
-                                                                                                                                                                                                                                                                            (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                              (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0))))) =
-                                                                                                                                                                                                                                                                      __smtx_model_eval N
-                                                                                                                                                                                                                                                                        (SmtTerm.neg
-                                                                                                                                                                                                                                                                          (SmtTerm.str_len
-                                                                                                                                                                                                                                                                            (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                              (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
-                                                                                                                                                                                                                                                                          (SmtTerm.str_len
-                                                                                                                                                                                                                                                                            (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                              (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0)))))
-                                                                                                                                                                                                                                                                    simp [__smtx_model_eval, h1, h2])
-                                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                              · by_cases h_strings_num_occur_re : op = UserOp._at_strings_num_occur_re
-                                                                                                                                                                                                                                                                · subst op
-                                                                                                                                                                                                                                                                  exact substFalse_eval_binary_op UserOp._at_strings_num_occur_re x1 a xs ss bvs
-                                                                                                                                                                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                    hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp._at_strings_num_occur_re xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                    (fun {s t} h => strings_num_occur_re_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                                                                    (fun X1 Y1 X2 Y2 h1 h2 => by
-                                                                                                                                                                                                                                                                      show __smtx_model_eval M
-                                                                                                                                                                                                                                                                          (SmtTerm.neg
-                                                                                                                                                                                                                                                                            (SmtTerm.str_len
-                                                                                                                                                                                                                                                                              (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
-                                                                                                                                                                                                                                                                            (SmtTerm.str_len
-                                                                                                                                                                                                                                                                              (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                (SmtTerm.str_substr (__eo_to_smt X1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0))))) =
-                                                                                                                                                                                                                                                                        __smtx_model_eval N
-                                                                                                                                                                                                                                                                          (SmtTerm.neg
-                                                                                                                                                                                                                                                                            (SmtTerm.str_len
-                                                                                                                                                                                                                                                                              (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 1))))
-                                                                                                                                                                                                                                                                            (SmtTerm.str_len
-                                                                                                                                                                                                                                                                              (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                (SmtTerm.str_substr (__eo_to_smt Y1) (SmtTerm.Numeral 0) (SmtTerm.Numeral 0)))))
-                                                                                                                                                                                                                                                                      simp [__smtx_model_eval, h1, h2])
-                                                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                    (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                · by_cases h_array_deq_diff : op = UserOp._at_array_deq_diff
-                                                                                                                                                                                                                                                                  · subst op
-                                                                                                                                                                                                                                                                    exact substFalse_eval_binary_op_with_app_trans UserOp._at_array_deq_diff x1 a xs ss bvs
-                                                                                                                                                                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                      hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp._at_array_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                      (fun {s t} h => array_deq_diff_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                                                                      (fun X1 Y1 X2 Y2 hSubApp hOrigApp h1 h2 => by
-                                                                                                                                                                                                                                                                        unfold eoHasSmtTranslation at hSubApp hOrigApp
-                                                                                                                                                                                                                                                                        change
-                                                                                                                                                                                                                                                                            __smtx_model_eval M
-                                                                                                                                                                                                                                                                                (__eo_to_smt_array_deq_diff (__eo_to_smt X1)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt X1))
-                                                                                                                                                                                                                                                                                  (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt X2))) =
-                                                                                                                                                                                                                                                                              __smtx_model_eval N
-                                                                                                                                                                                                                                                                                (__eo_to_smt_array_deq_diff (__eo_to_smt Y1)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt Y1))
-                                                                                                                                                                                                                                                                                  (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt Y2)))
-                                                                                                                                                                                                                                                                        change
-                                                                                                                                                                                                                                                                            __smtx_typeof
-                                                                                                                                                                                                                                                                                (__eo_to_smt_array_deq_diff (__eo_to_smt X1)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt X1))
-                                                                                                                                                                                                                                                                                  (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt X2))) ≠
-                                                                                                                                                                                                                                                                              SmtType.None at hSubApp
-                                                                                                                                                                                                                                                                        change
-                                                                                                                                                                                                                                                                            __smtx_typeof
-                                                                                                                                                                                                                                                                                (__eo_to_smt_array_deq_diff (__eo_to_smt Y1)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt Y1))
-                                                                                                                                                                                                                                                                                  (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                  (__smtx_typeof (__eo_to_smt Y2))) ≠
-                                                                                                                                                                                                                                                                              SmtType.None at hOrigApp
-                                                                                                                                                                                                                                                                        cases hX1Ty : __smtx_typeof (__eo_to_smt X1) <;>
-                                                                                                                                                                                                                                                                          cases hX2Ty : __smtx_typeof (__eo_to_smt X2) <;>
-                                                                                                                                                                                                                                                                          simp [__eo_to_smt_array_deq_diff, hX1Ty, hX2Ty,
-                                                                                                                                                                                                                                                                            TranslationProofs.smtx_typeof_none] at hSubApp ⊢
-                                                                                                                                                                                                                                                                        case Map.Map A B C D =>
-                                                                                                                                                                                                                                                                          cases hY1Ty : __smtx_typeof (__eo_to_smt Y1) <;>
-                                                                                                                                                                                                                                                                            cases hY2Ty : __smtx_typeof (__eo_to_smt Y2) <;>
-                                                                                                                                                                                                                                                                            simp [__eo_to_smt_array_deq_diff, hY1Ty, hY2Ty,
-                                                                                                                                                                                                                                                                              TranslationProofs.smtx_typeof_none] at hOrigApp ⊢
-                                                                                                                                                                                                                                                                          case Map.Map A' B' C' D' =>
-                                                                                                                                                                                                                                                                            simp [__smtx_model_eval, h1, h2,
-                                                                                                                                                                                                                                                                              smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
-                                                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                      (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                  · by_cases h_sets_deq_diff : op = UserOp._at_sets_deq_diff
-                                                                                                                                                                                                                                                                    · subst op
-                                                                                                                                                                                                                                                                      exact substFalse_eval_binary_op_with_app_trans UserOp._at_sets_deq_diff x1 a xs ss bvs
-                                                                                                                                                                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                        hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp._at_sets_deq_diff xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                        (fun {s t} h => sets_deq_diff_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                                                                                                                                                                        (fun X1 Y1 X2 Y2 hSubApp hOrigApp h1 h2 => by
-                                                                                                                                                                                                                                                                          unfold eoHasSmtTranslation at hSubApp hOrigApp
-                                                                                                                                                                                                                                                                          change
-                                                                                                                                                                                                                                                                              __smtx_model_eval M
-                                                                                                                                                                                                                                                                                  (__eo_to_smt_sets_deq_diff (__eo_to_smt X1)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt X1))
-                                                                                                                                                                                                                                                                                    (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt X2))) =
-                                                                                                                                                                                                                                                                                __smtx_model_eval N
-                                                                                                                                                                                                                                                                                  (__eo_to_smt_sets_deq_diff (__eo_to_smt Y1)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt Y1))
-                                                                                                                                                                                                                                                                                    (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt Y2)))
-                                                                                                                                                                                                                                                                          change
-                                                                                                                                                                                                                                                                              __smtx_typeof
-                                                                                                                                                                                                                                                                                  (__eo_to_smt_sets_deq_diff (__eo_to_smt X1)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt X1))
-                                                                                                                                                                                                                                                                                    (__eo_to_smt X2)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt X2))) ≠
-                                                                                                                                                                                                                                                                                SmtType.None at hSubApp
-                                                                                                                                                                                                                                                                          change
-                                                                                                                                                                                                                                                                              __smtx_typeof
-                                                                                                                                                                                                                                                                                  (__eo_to_smt_sets_deq_diff (__eo_to_smt Y1)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt Y1))
-                                                                                                                                                                                                                                                                                    (__eo_to_smt Y2)
-                                                                                                                                                                                                                                                                                    (__smtx_typeof (__eo_to_smt Y2))) ≠
-                                                                                                                                                                                                                                                                                SmtType.None at hOrigApp
-                                                                                                                                                                                                                                                                          cases hX1Ty : __smtx_typeof (__eo_to_smt X1) <;>
-                                                                                                                                                                                                                                                                            cases hX2Ty : __smtx_typeof (__eo_to_smt X2) <;>
-                                                                                                                                                                                                                                                                            simp [__eo_to_smt_sets_deq_diff, hX1Ty, hX2Ty,
-                                                                                                                                                                                                                                                                              TranslationProofs.smtx_typeof_none] at hSubApp ⊢
-                                                                                                                                                                                                                                                                          case Set.Set A B =>
-                                                                                                                                                                                                                                                                            cases hY1Ty : __smtx_typeof (__eo_to_smt Y1) <;>
-                                                                                                                                                                                                                                                                              cases hY2Ty : __smtx_typeof (__eo_to_smt Y2) <;>
-                                                                                                                                                                                                                                                                              simp [__eo_to_smt_sets_deq_diff, hY1Ty, hY2Ty,
-                                                                                                                                                                                                                                                                                TranslationProofs.smtx_typeof_none] at hOrigApp ⊢
-                                                                                                                                                                                                                                                                            case Set.Set A' B' =>
-                                                                                                                                                                                                                                                                              simp [__smtx_model_eval, h1, h2,
-                                                                                                                                                                                                                                                                                smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom])
-                                                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                    · by_cases h_forall : op = UserOp.forall
-                                                                                                                                                                                                                                                                      · subst op
-                                                                                                                                                                                                                                                                        exact
-                                                                                                                                                                                                                                                                          false_of_forall_non_list_has_smt_translation
-                                                                                                                                                                                                                                                                            (by
-                                                                                                                                                                                                                                                                              intro v vs hEq
-                                                                                                                                                                                                                                                                              exact hBinder ⟨Term.UOp UserOp.forall, v, vs, by rw [hEq]⟩)
-                                                                                                                                                                                                                                                                            hFTrans
-                                                                                                                                                                                                                                                                      · by_cases h_exists : op = UserOp.exists
-                                                                                                                                                                                                                                                                        · subst op
-                                                                                                                                                                                                                                                                          exact
-                                                                                                                                                                                                                                                                            false_of_exists_non_list_has_smt_translation
-                                                                                                                                                                                                                                                                              (by
-                                                                                                                                                                                                                                                                                intro v vs hEq
-                                                                                                                                                                                                                                                                                exact hBinder ⟨Term.UOp UserOp.exists, v, vs, by rw [hEq]⟩)
-                                                                                                                                                                                                                                                                              hFTrans
-                                                                                                                                                                                                                                                                        · by_cases h_tuple : op = UserOp.tuple
-                                                                                                                                                                                                                                                                          · subst op
-                                                                                                                                                                                                                                                                            exact substFalse_eval_binary_tuple x1 a xs ss bvs hM hN
-                                                                                                                                                                                                                                                                              hisr hxs hss hbvs
-                                                                                                                                                                                                                                                                              (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                              hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.tuple xs ss bvs
-                                                                                                                                                                                                                                                                                hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                              hGlobals
-                                                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                          · by_cases h_set_insert : op = UserOp.set_insert
-                                                                                                                                                                                                                                                                            · subst op
-                                                                                                                                                                                                                                                                              exact substFalse_eval_set_insert x1 a xs ss bvs
-                                                                                                                                                                                                                                                                                hXsEnv hBvsEnv hSsTrans
-                                                                                                                                                                                                                                                                                hisr hxs hss hbvs
-                                                                                                                                                                                                                                                                                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                                hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.set_insert xs ss bvs
-                                                                                                                                                                                                                                                                                  hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                                hRecArg
-                                                                                                                                                                                                                                                                            · by_cases h_lambda : op = UserOp.lambda
-                                                                                                                                                                                                                                                                              · subst op
-                                                                                                                                                                                                                                                                                exact substFalse_eval_lambda_nonbinder x1 a xs ss bvs hisr hxs hss hbvs
-                                                                                                                                                                                                                                                                                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩) hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.lambda xs ss bvs
-                                                                                                                                                                                                                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                                  hRecArg
-                                                                                                                                                                                                                                                                              · exact substFalse_eval_binary_uop_generic_apply op x1 a xs ss bvs
-                                                                                                                                                                                                                                                                                  hisr hxs hss hbvs
-                                                                                                                                                                                                                                                                                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                                                                                                                                                                                  (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
-                                                                                                                                                                                                                                                                                    h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
-                                                                                                                                                                                                                                                                                    h_lt h_leq h_gt h_geq h_div h_mod h_select
-                                                                                                                                                                                                                                                                                    h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat
-                                                                                                                                                                                                                                                                                    h_bvand h_bvor h_bvnand h_bvnor h_bvxor h_bvxnor
-                                                                                                                                                                                                                                                                                    h_bvcomp h_bvadd h_bvmul h_bvudiv h_bvurem h_bvsub
-                                                                                                                                                                                                                                                                                    h_bvsdiv h_bvsrem h_bvsmod h_bvshl h_bvlshr
-                                                                                                                                                                                                                                                                                    h_bvashr h_bvult h_bvule h_bvugt h_bvuge h_bvslt
-                                                                                                                                                                                                                                                                                    h_bvsle h_bvsgt h_bvsge h_bvuaddo h_bvsaddo
-                                                                                                                                                                                                                                                                                    h_bvumulo h_bvsmulo h_bvusubo h_bvssubo h_bvsdivo
-                                                                                                                                                                                                                                                                                    h_bvultbv h_bvsltbv h_from_bools h_strings_deq_diff
-                                                                                                                                                                                                                                                                                    h_strings_stoi_result h_str_concat h_str_contains h_str_at
-                                                                                                                                                                                                                                                                                    h_str_prefixof h_str_suffixof h_str_lt h_str_leq
-                                                                                                                                                                                                                                                                                    h_re_range h_re_concat h_re_inter h_re_union h_re_diff
-                                                                                                                                                                                                                                                                                    h_str_in_re h_seq_nth h_set_union h_set_inter
-                                                                                                                                                                                                                                                                                    h_set_minus h_set_member h_set_subset h_strings_itos_result
-                                                                                                                                                                                                                                                                                    h_strings_num_occur h_strings_num_occur_re
-                                                                                                                                                                                                                                                                                    h_array_deq_diff h_sets_deq_diff
-                                                                                                                                                                                                                                                                                    h_tuple h_set_insert h_forall h_exists h_lambda)
-                                                                                                                                                                                                                                                                                  (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
-                                                                                                                                                                                                                                                                                    h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
-                                                                                                                                                                                                                                                                                    h_lt h_leq h_gt h_geq h_div h_mod h_select
-                                                                                                                                                                                                                                                                                    h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat
-                                                                                                                                                                                                                                                                                    h_bvand h_bvor h_bvnand h_bvnor h_bvxor h_bvxnor
-                                                                                                                                                                                                                                                                                    h_bvcomp h_bvadd h_bvmul h_bvudiv h_bvurem h_bvsub
-                                                                                                                                                                                                                                                                                    h_bvsdiv h_bvsrem h_bvsmod h_bvshl h_bvlshr
-                                                                                                                                                                                                                                                                                    h_bvashr h_bvult h_bvule h_bvugt h_bvuge h_bvslt
-                                                                                                                                                                                                                                                                                    h_bvsle h_bvsgt h_bvsge h_bvuaddo h_bvsaddo
-                                                                                                                                                                                                                                                                                    h_bvumulo h_bvsmulo h_bvusubo h_bvssubo h_bvsdivo
-                                                                                                                                                                                                                                                                                    h_bvultbv h_bvsltbv h_from_bools h_strings_deq_diff
-                                                                                                                                                                                                                                                                                    h_strings_stoi_result h_str_concat h_str_contains h_str_at
-                                                                                                                                                                                                                                                                                    h_str_prefixof h_str_suffixof h_str_lt h_str_leq
-                                                                                                                                                                                                                                                                                    h_re_range h_re_concat h_re_inter h_re_union h_re_diff
-                                                                                                                                                                                                                                                                                    h_str_in_re h_seq_nth h_set_union h_set_inter
-                                                                                                                                                                                                                                                                                    h_set_minus h_set_member h_set_subset h_strings_itos_result
-                                                                                                                                                                                                                                                                                    h_strings_num_occur h_strings_num_occur_re
-                                                                                                                                                                                                                                                                                    h_array_deq_diff h_sets_deq_diff
-                                                                                                                                                                                                                                                                                    h_tuple h_set_insert h_forall h_exists h_lambda)
-                                                                                                                                                                                                                                                                                  hFTrans hSubstTrans
-                                                                                                                                                                                                                                                                                  (substitute_simul_rec_uop_eq_self op xs ss bvs
-                                                                                                                                                                                                                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                                                                                                                                                                                                                  hGlobals
-                                                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                                                                                                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                        | Apply h x0 =>
-                                                                                            cases h with
-                                                                                            | UOp op =>
-                                                                                                by_cases h_ite : op = UserOp.ite
-                                                                                                · subst op
-                                                                                                  exact substFalse_eval_ternary_op UserOp.ite x0 x1 a xs ss bvs
-                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.ite xs ss bvs
-                                                                                                      hXsEnv hBvsEnv hSsTrans)
-                                                                                                    (fun {c x y} h => ite_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                    (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                      show __smtx_model_eval M
-                                                                                                          (SmtTerm.ite (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
-                                                                                                        __smtx_model_eval N
-                                                                                                          (SmtTerm.ite (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
-                                                                                                      simp only [__smtx_model_eval]
-                                                                                                      rw [h1, h2, h3])
-                                                                                                    hRecArg
-                                                                                                · by_cases h_store : op = UserOp.store
-                                                                                                  · subst op
-                                                                                                    exact substFalse_eval_ternary_op UserOp.store x0 x1 a xs ss bvs
-                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                      hFTrans hSubstTrans
-                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.store xs ss bvs
-                                                                                                        hXsEnv hBvsEnv hSsTrans)
-                                                                                                      (fun {x y z} h => store_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                      (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                        show __smtx_model_eval M
-                                                                                                            (SmtTerm.store (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
-                                                                                                          __smtx_model_eval N
-                                                                                                            (SmtTerm.store (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
-                                                                                                        simp only [__smtx_model_eval]
-                                                                                                        rw [h1, h2, h3])
-                                                                                                      hRecArg
-                                                                                                  · by_cases h_bvite : op = UserOp.bvite
-                                                                                                    · subst op
-                                                                                                      exact substFalse_eval_ternary_op UserOp.bvite x0 x1 a xs ss bvs
-                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                        hFTrans hSubstTrans
-                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.bvite xs ss bvs
-                                                                                                          hXsEnv hBvsEnv hSsTrans)
-                                                                                                        (fun {x y z} h => bvite_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                        (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                          show __smtx_model_eval M
-                                                                                                              (SmtTerm.ite
-                                                                                                                (SmtTerm.eq (__eo_to_smt X1) (SmtTerm.Binary 1 1))
-                                                                                                                (__eo_to_smt X2) (__eo_to_smt X3)) =
-                                                                                                            __smtx_model_eval N
-                                                                                                              (SmtTerm.ite
-                                                                                                                (SmtTerm.eq (__eo_to_smt Y1) (SmtTerm.Binary 1 1))
-                                                                                                                (__eo_to_smt Y2) (__eo_to_smt Y3))
-                                                                                                          simp only [__smtx_model_eval]
-                                                                                                          rw [h1, h2, h3])
-                                                                                                        hRecArg
-                                                                                                    · by_cases h_str_substr : op = UserOp.str_substr
-                                                                                                      · subst op
-                                                                                                        exact substFalse_eval_ternary_op UserOp.str_substr x0 x1 a xs ss bvs
-                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                          hFTrans hSubstTrans
-                                                                                                          (substitute_simul_rec_uop_eq_self UserOp.str_substr xs ss bvs
-                                                                                                            hXsEnv hBvsEnv hSsTrans)
-                                                                                                          (fun {x y z} h =>
-                                                                                                            apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                              (eoOp := UserOp.str_substr) (smtOp := SmtTerm.str_substr)
-                                                                                                              (by rfl) str_substr_args_have_smt_translation_of_non_none h)
-                                                                                                          (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                            show __smtx_model_eval M
-                                                                                                                (SmtTerm.str_substr (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                  (__eo_to_smt X3)) =
-                                                                                                              __smtx_model_eval N
-                                                                                                                (SmtTerm.str_substr (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                  (__eo_to_smt Y3))
-                                                                                                            simp only [__smtx_model_eval]
-                                                                                                            rw [h1, h2, h3])
-                                                                                                          hRecArg
-                                                                                                      · by_cases h_str_indexof : op = UserOp.str_indexof
-                                                                                                        · subst op
-                                                                                                          exact substFalse_eval_ternary_op UserOp.str_indexof x0 x1 a xs ss bvs
-                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                            hFTrans hSubstTrans
-                                                                                                            (substitute_simul_rec_uop_eq_self UserOp.str_indexof xs ss bvs
-                                                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                                                            (fun {x y z} h =>
-                                                                                                              apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                (eoOp := UserOp.str_indexof) (smtOp := SmtTerm.str_indexof)
-                                                                                                                (by rfl) str_indexof_args_have_smt_translation_of_non_none h)
-                                                                                                            (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                              show __smtx_model_eval M
-                                                                                                                  (SmtTerm.str_indexof (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                    (__eo_to_smt X3)) =
-                                                                                                                __smtx_model_eval N
-                                                                                                                  (SmtTerm.str_indexof (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                    (__eo_to_smt Y3))
-                                                                                                              simp only [__smtx_model_eval]
-                                                                                                              rw [h1, h2, h3])
-                                                                                                            hRecArg
-                                                                                                        · by_cases h_str_update : op = UserOp.str_update
-                                                                                                          · subst op
-                                                                                                            exact substFalse_eval_ternary_op UserOp.str_update x0 x1 a xs ss bvs
-                                                                                                              hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                              hFTrans hSubstTrans
-                                                                                                              (substitute_simul_rec_uop_eq_self UserOp.str_update xs ss bvs
-                                                                                                                hXsEnv hBvsEnv hSsTrans)
-                                                                                                              (fun {x y z} h =>
-                                                                                                                apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                  (eoOp := UserOp.str_update) (smtOp := SmtTerm.str_update)
-                                                                                                                  (by rfl) str_update_args_have_smt_translation_of_non_none h)
-                                                                                                              (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                show __smtx_model_eval M
-                                                                                                                    (SmtTerm.str_update (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                      (__eo_to_smt X3)) =
-                                                                                                                  __smtx_model_eval N
-                                                                                                                    (SmtTerm.str_update (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                      (__eo_to_smt Y3))
-                                                                                                                simp only [__smtx_model_eval]
-                                                                                                                rw [h1, h2, h3])
-                                                                                                              hRecArg
-                                                                                                          · by_cases h_str_replace : op = UserOp.str_replace
-                                                                                                            · subst op
-                                                                                                              exact substFalse_eval_ternary_op UserOp.str_replace x0 x1 a xs ss bvs
-                                                                                                                hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                hFTrans hSubstTrans
-                                                                                                                (substitute_simul_rec_uop_eq_self UserOp.str_replace xs ss bvs
-                                                                                                                  hXsEnv hBvsEnv hSsTrans)
-                                                                                                                (fun {x y z} h =>
-                                                                                                                  apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                    (eoOp := UserOp.str_replace) (smtOp := SmtTerm.str_replace)
-                                                                                                                    (by rfl)
-                                                                                                                    (fun hNN =>
-                                                                                                                      seq_triop_args_have_smt_translation_of_non_none
-                                                                                                                        (typeof_str_replace_eq (__eo_to_smt x) (__eo_to_smt y)
-                                                                                                                          (__eo_to_smt z)) hNN)
-                                                                                                                    h)
-                                                                                                                (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                  show __smtx_model_eval M
-                                                                                                                      (SmtTerm.str_replace (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                        (__eo_to_smt X3)) =
-                                                                                                                    __smtx_model_eval N
-                                                                                                                      (SmtTerm.str_replace (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                        (__eo_to_smt Y3))
-                                                                                                                  simp only [__smtx_model_eval]
-                                                                                                                  rw [h1, h2, h3])
-                                                                                                                hRecArg
-                                                                                                            · by_cases h_str_replace_all : op = UserOp.str_replace_all
-                                                                                                              · subst op
-                                                                                                                exact substFalse_eval_ternary_op UserOp.str_replace_all x0 x1 a xs ss bvs
-                                                                                                                  hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                  hFTrans hSubstTrans
-                                                                                                                  (substitute_simul_rec_uop_eq_self UserOp.str_replace_all xs ss bvs
-                                                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                                                  (fun {x y z} h =>
-                                                                                                                    apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                      (eoOp := UserOp.str_replace_all) (smtOp := SmtTerm.str_replace_all)
-                                                                                                                      (by rfl)
-                                                                                                                      (fun hNN =>
-                                                                                                                        seq_triop_args_have_smt_translation_of_non_none
-                                                                                                                          (typeof_str_replace_all_eq (__eo_to_smt x) (__eo_to_smt y)
-                                                                                                                            (__eo_to_smt z)) hNN)
-                                                                                                                      h)
-                                                                                                                  (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                    show __smtx_model_eval M
-                                                                                                                        (SmtTerm.str_replace_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                          (__eo_to_smt X3)) =
-                                                                                                                      __smtx_model_eval N
-                                                                                                                        (SmtTerm.str_replace_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                          (__eo_to_smt Y3))
-                                                                                                                    simp only [__smtx_model_eval]
-                                                                                                                    rw [h1, h2, h3])
-                                                                                                                  hRecArg
-                                                                                                              · by_cases h_str_replace_re : op = UserOp.str_replace_re
-                                                                                                                · subst op
-                                                                                                                  exact substFalse_eval_ternary_op UserOp.str_replace_re x0 x1 a xs ss bvs
-                                                                                                                    hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                    hFTrans hSubstTrans
-                                                                                                                    (substitute_simul_rec_uop_eq_self UserOp.str_replace_re xs ss bvs
-                                                                                                                      hXsEnv hBvsEnv hSsTrans)
-                                                                                                                    (fun {x y z} h =>
-                                                                                                                      apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                        (eoOp := UserOp.str_replace_re) (smtOp := SmtTerm.str_replace_re)
-                                                                                                                        (by rfl)
-                                                                                                                        (fun hNN =>
-                                                                                                                          str_replace_re_args_have_smt_translation_of_non_none
-                                                                                                                            (typeof_str_replace_re_eq (__eo_to_smt x) (__eo_to_smt y)
-                                                                                                                              (__eo_to_smt z)) hNN)
-                                                                                                                        h)
-                                                                                                                    (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                      show __smtx_model_eval M
-                                                                                                                          (SmtTerm.str_replace_re (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                            (__eo_to_smt X3)) =
-                                                                                                                        __smtx_model_eval N
-                                                                                                                          (SmtTerm.str_replace_re (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                            (__eo_to_smt Y3))
-                                                                                                                      simp only [__smtx_model_eval]
-                                                                                                                      rw [h1, h2, h3])
-                                                                                                                    hRecArg
-                                                                                                                · by_cases h_str_replace_re_all : op = UserOp.str_replace_re_all
-                                                                                                                  · subst op
-                                                                                                                    exact substFalse_eval_ternary_op UserOp.str_replace_re_all x0 x1 a xs ss bvs
-                                                                                                                      hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                      hFTrans hSubstTrans
-                                                                                                                      (substitute_simul_rec_uop_eq_self UserOp.str_replace_re_all xs ss bvs
-                                                                                                                        hXsEnv hBvsEnv hSsTrans)
-                                                                                                                      (fun {x y z} h =>
-                                                                                                                        apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                          (eoOp := UserOp.str_replace_re_all) (smtOp := SmtTerm.str_replace_re_all)
-                                                                                                                          (by rfl)
-                                                                                                                          (fun hNN =>
-                                                                                                                            str_replace_re_args_have_smt_translation_of_non_none
-                                                                                                                              (typeof_str_replace_re_all_eq (__eo_to_smt x) (__eo_to_smt y)
-                                                                                                                                (__eo_to_smt z)) hNN)
-                                                                                                                          h)
-                                                                                                                      (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                        show __smtx_model_eval M
-                                                                                                                            (SmtTerm.str_replace_re_all (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                              (__eo_to_smt X3)) =
-                                                                                                                          __smtx_model_eval N
-                                                                                                                            (SmtTerm.str_replace_re_all (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                              (__eo_to_smt Y3))
-                                                                                                                        simp only [__smtx_model_eval]
-                                                                                                                        rw [h1, h2, h3])
-                                                                                                                      hRecArg
-                                                                                                                  · by_cases h_str_indexof_re : op = UserOp.str_indexof_re
-                                                                                                                    · subst op
-                                                                                                                      exact substFalse_eval_ternary_op UserOp.str_indexof_re x0 x1 a xs ss bvs
-                                                                                                                        hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                        hFTrans hSubstTrans
-                                                                                                                        (substitute_simul_rec_uop_eq_self UserOp.str_indexof_re xs ss bvs
-                                                                                                                          hXsEnv hBvsEnv hSsTrans)
-                                                                                                                        (fun {x y z} h =>
-                                                                                                                          apply_apply_apply_uop_args_have_smt_translation_of_smt_triop_non_none
-                                                                                                                            (eoOp := UserOp.str_indexof_re) (smtOp := SmtTerm.str_indexof_re)
-                                                                                                                            (by rfl) str_indexof_re_args_have_smt_translation_of_non_none h)
-                                                                                                                        (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                          show __smtx_model_eval M
-                                                                                                                              (SmtTerm.str_indexof_re (__eo_to_smt X1) (__eo_to_smt X2)
-                                                                                                                                (__eo_to_smt X3)) =
-                                                                                                                            __smtx_model_eval N
-                                                                                                                              (SmtTerm.str_indexof_re (__eo_to_smt Y1) (__eo_to_smt Y2)
-                                                                                                                                (__eo_to_smt Y3))
-                                                                                                                          simp only [__smtx_model_eval]
-                                                                                                                          rw [h1, h2, h3])
-                                                                                                                        hRecArg
-                                                                                                                    · by_cases h_strings_occur_index : op = UserOp._at_strings_occur_index
-                                                                                                                      · subst op
-                                                                                                                        exact substFalse_eval_ternary_op UserOp._at_strings_occur_index x0 x1 a xs ss bvs
-                                                                                                                          hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                          hFTrans hSubstTrans
-                                                                                                                          (substitute_simul_rec_uop_eq_self UserOp._at_strings_occur_index xs ss bvs
-                                                                                                                            hXsEnv hBvsEnv hSsTrans)
-                                                                                                                          (fun {x y z} h =>
-                                                                                                                            strings_occur_index_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                          (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                            show __smtx_model_eval M
-                                                                                                                                (SmtTerm._at_strings_occur_index
-                                                                                                                                  (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
-                                                                                                                              __smtx_model_eval N
-                                                                                                                                (SmtTerm._at_strings_occur_index
-                                                                                                                                  (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
-                                                                                                                            simp only [__smtx_model_eval]
-                                                                                                                            rw [h1, h2, h3])
-                                                                                                                          hRecArg
-                                                                                                                      · by_cases h_strings_occur_index_re : op = UserOp._at_strings_occur_index_re
-                                                                                                                        · subst op
-                                                                                                                          exact substFalse_eval_ternary_op UserOp._at_strings_occur_index_re x0 x1 a xs ss bvs
-                                                                                                                            hisr hxs hss hbvs (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                            hFTrans hSubstTrans
-                                                                                                                            (substitute_simul_rec_uop_eq_self UserOp._at_strings_occur_index_re xs ss bvs
-                                                                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                                                                            (fun {x y z} h =>
-                                                                                                                              strings_occur_index_re_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                                            (fun X1 Y1 X2 Y2 X3 Y3 h1 h2 h3 => by
-                                                                                                                              show __smtx_model_eval M
-                                                                                                                                  (SmtTerm._at_strings_occur_index_re
-                                                                                                                                    (__eo_to_smt X1) (__eo_to_smt X2) (__eo_to_smt X3)) =
-                                                                                                                                __smtx_model_eval N
-                                                                                                                                  (SmtTerm._at_strings_occur_index_re
-                                                                                                                                    (__eo_to_smt Y1) (__eo_to_smt Y2) (__eo_to_smt Y3))
-                                                                                                                              simp only [__smtx_model_eval]
-                                                                                                                              rw [h1, h2, h3])
-                                                                                                                            hRecArg
-                                                                                                                        · exact substFalse_eval_ternary_uop_generic_apply op x0 x1 a xs ss bvs
-                                                                                                                            hisr hxs hss hbvs
-                                                                                                                            (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                                            (eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
-                                                                                                                              h_ite h_store h_bvite h_str_substr h_str_indexof
-                                                                                                                              h_str_update h_str_replace h_str_replace_all
-                                                                                                                              h_str_replace_re h_str_replace_re_all h_str_indexof_re
-                                                                                                                              h_strings_occur_index
-                                                                                                                              h_strings_occur_index_re)
-                                                                                                                            (eo_to_smt_apply_apply_apply_uop_generic_of_not_smt_triop
-                                                                                                                              h_ite h_store h_bvite h_str_substr h_str_indexof
-                                                                                                                              h_str_update h_str_replace h_str_replace_all
-                                                                                                                              h_str_replace_re h_str_replace_re_all h_str_indexof_re
-                                                                                                                              h_strings_occur_index
-                                                                                                                              h_strings_occur_index_re)
-                                                                                                                            hFTrans hSubstTrans
-                                                                                                                            (substitute_simul_rec_uop_eq_self op xs ss bvs
-                                                                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                                                                            hGlobals
-                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                            | Var name S =>
-                                                                                                exact
-                                                                                                  substFalse_eval_ternary_var_head_generic_apply
-                                                                                                    name S x0 x1 a xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans
-                                                                                                    hisr hxs hss hbvs
-                                                                                                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans hGlobals
-                                                                                                    hRecArg
-                                                                                            | Stuck =>
-                                                                                                exact False.elim (by
-                                                                                                  apply hFTrans
-                                                                                                  change
-                                                                                                    __smtx_typeof
-                                                                                                        (SmtTerm.Apply
-                                                                                                          (SmtTerm.Apply
-                                                                                                            (SmtTerm.Apply SmtTerm.None (__eo_to_smt x0))
-                                                                                                            (__eo_to_smt x1))
-                                                                                                          (__eo_to_smt a)) =
-                                                                                                      SmtType.None
-                                                                                                  simp [__smtx_typeof, __smtx_typeof_apply])
-                                                                                            | UOp1 op idx =>
-                                                                                                exact
-                                                                                                  substFalse_eval_ternary_uop1_head_generic_apply
-                                                                                                    op idx x0 x1 a xs ss bvs
-                                                                                                    hM hN hisr hxs hss hbvs
-                                                                                                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
-                                                                                                      hXsEnv hBvsEnv hSsTrans)
-                                                                                                    hGlobals
-                                                                                                    hRecArg
-                                                                                            | UOp2 op i j =>
-                                                                                                exact
-                                                                                                  substFalse_eval_ternary_atom_head_generic_apply
-                                                                                                    (Term.UOp2 op i j) x0 x1 a xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans
-                                                                                                    hisr hxs hss hbvs
-                                                                                                    (by intro op' hEq; cases hEq)
-                                                                                                    (by intro op' idx hEq; cases hEq)
-                                                                                                    (by intro f a hEq; cases hEq)
-                                                                                                    (by intro s S hEq; cases hEq)
-                                                                                                    (by intro hEq; cases hEq)
-                                                                                                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    hGlobals
-                                                                                                    hRecArg
-                                                                                            | UOp3 op i j k =>
-                                                                                                exact
-                                                                                                  substFalse_eval_ternary_atom_head_generic_apply
-                                                                                                    (Term.UOp3 op i j k) x0 x1 a xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans
-                                                                                                    hisr hxs hss hbvs
-                                                                                                    (by intro op' hEq; cases hEq)
-                                                                                                    (by intro op' idx hEq; cases hEq)
-                                                                                                    (by intro f a hEq; cases hEq)
-                                                                                                    (by intro s S hEq; cases hEq)
-                                                                                                    (by intro hEq; cases hEq)
-                                                                                                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    hGlobals
-                                                                                                    hRecArg
-                                                                                            | Apply g y =>
-                                                                                                by_cases h_strings_replace_all_result :
-                                                                                                    g = Term.UOp UserOp._at_strings_replace_all_result
-                                                                                                · subst g
-                                                                                                  exact
-                                                                                                    substFalse_eval_quaternary_op
-                                                                                                      UserOp._at_strings_replace_all_result
-                                                                                                      y x0 x1 a xs ss bvs
-                                                                                                      hisr hxs hss hbvs
-                                                                                                      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                      hFTrans hSubstTrans
-                                                                                                      (substitute_simul_rec_uop_eq_self
-                                                                                                        UserOp._at_strings_replace_all_result
-                                                                                                        xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                      (fun {w z y x} h =>
-                                                                                                        strings_replace_all_result_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                      (fun X1 Y1 X2 Y2 X3 Y3 X4 Y4
-                                                                                                          h1 h2 h3 h4 => by
-                                                                                                        show
-                                                                                                          __smtx_model_eval M
-                                                                                                              (SmtTerm.str_replace_all
-                                                                                                                (SmtTerm.str_substr
-                                                                                                                  (__eo_to_smt X1)
-                                                                                                                  (SmtTerm._at_strings_occur_index
-                                                                                                                    (__eo_to_smt X1)
-                                                                                                                    (__eo_to_smt X2)
-                                                                                                                    (__eo_to_smt X4))
-                                                                                                                  (SmtTerm.str_len
-                                                                                                                    (__eo_to_smt X1)))
-                                                                                                                (__eo_to_smt X2)
-                                                                                                                (__eo_to_smt X3)) =
-                                                                                                            __smtx_model_eval N
-                                                                                                              (SmtTerm.str_replace_all
-                                                                                                                (SmtTerm.str_substr
-                                                                                                                  (__eo_to_smt Y1)
-                                                                                                                  (SmtTerm._at_strings_occur_index
-                                                                                                                    (__eo_to_smt Y1)
-                                                                                                                    (__eo_to_smt Y2)
-                                                                                                                    (__eo_to_smt Y4))
-                                                                                                                  (SmtTerm.str_len
-                                                                                                                    (__eo_to_smt Y1)))
-                                                                                                                (__eo_to_smt Y2)
-                                                                                                                (__eo_to_smt Y3))
-                                                                                                        simp [__smtx_model_eval,
-                                                                                                          h1, h2, h3, h4])
-                                                                                                      hRecArg
-                                                                                                · by_cases h_strings_replace_re_all_result :
-                                                                                                      g = Term.UOp UserOp._at_strings_replace_re_all_result
-                                                                                                  · subst g
-                                                                                                    exact
-                                                                                                      substFalse_eval_quaternary_op
-                                                                                                        UserOp._at_strings_replace_re_all_result
-                                                                                                        y x0 x1 a xs ss bvs
-                                                                                                        hisr hxs hss hbvs
-                                                                                                        (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                        hFTrans hSubstTrans
-                                                                                                        (substitute_simul_rec_uop_eq_self
-                                                                                                          UserOp._at_strings_replace_re_all_result
-                                                                                                          xs ss bvs hXsEnv hBvsEnv hSsTrans)
-                                                                                                        (fun {w z y x} h =>
-                                                                                                          strings_replace_re_all_result_args_have_smt_translation_of_has_smt_translation h)
-                                                                                                        (fun X1 Y1 X2 Y2 X3 Y3 X4 Y4
-                                                                                                            h1 h2 h3 h4 => by
-                                                                                                          show
-                                                                                                            __smtx_model_eval M
-                                                                                                                (SmtTerm.str_replace_re_all
-                                                                                                                  (SmtTerm.str_substr
-                                                                                                                    (__eo_to_smt X1)
-                                                                                                                    (SmtTerm._at_strings_occur_index_re
-                                                                                                                      (__eo_to_smt X1)
-                                                                                                                      (__eo_to_smt X2)
-                                                                                                                      (__eo_to_smt X4))
-                                                                                                                    (SmtTerm.str_len
-                                                                                                                      (__eo_to_smt X1)))
-                                                                                                                  (__eo_to_smt X2)
-                                                                                                                  (__eo_to_smt X3)) =
-                                                                                                              __smtx_model_eval N
-                                                                                                                (SmtTerm.str_replace_re_all
-                                                                                                                  (SmtTerm.str_substr
-                                                                                                                    (__eo_to_smt Y1)
-                                                                                                                    (SmtTerm._at_strings_occur_index_re
-                                                                                                                      (__eo_to_smt Y1)
-                                                                                                                      (__eo_to_smt Y2)
-                                                                                                                      (__eo_to_smt Y4))
-                                                                                                                    (SmtTerm.str_len
-                                                                                                                      (__eo_to_smt Y1)))
-                                                                                                                  (__eo_to_smt Y2)
-                                                                                                                  (__eo_to_smt Y3))
-                                                                                                          simp [__smtx_model_eval,
-                                                                                                            h1, h2, h3, h4])
-                                                                                                        hRecArg
-                                                                                                  · exact
-                                                                                                      substFalse_eval_quaternary_apply_head_generic_apply
-                                                                                                        g y x0 x1 a xs ss bvs
-                                                                                                        hXsEnv hBvsEnv hSsTrans
-                                                                                                        hisr hxs hss hbvs
-                                                                                                        h_strings_replace_all_result
-                                                                                                        h_strings_replace_re_all_result
-                                                                                                        (fun h => hNoSpine (isLamSpine_of_head_apply2 _ _ _ (by simpa [TranslationProofs.eoSpineHead] using h)))
-                                                                                                        (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                        hFTrans hSubstTrans
-                                                                                                        hGlobals
-                                                                                                        hRecArg
-                                                                                            | _ =>
-                                                                                                exact
-                                                                                                  substFalse_eval_ternary_atom_head_generic_apply
-                                                                                                    _ x0 x1 a xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans
-                                                                                                    hisr hxs hss hbvs
-                                                                                                    (by intro op hEq; cases hEq)
-                                                                                                    (by intro op idx hEq; cases hEq)
-                                                                                                    (by intro f a hEq; cases hEq)
-                                                                                                    (by intro s S hEq; cases hEq)
-                                                                                                    (by intro hEq; cases hEq)
-                                                                                                    (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                    hFTrans hSubstTrans
-                                                                                                    hGlobals
-                                                                                                    hRecArg
-                                                                                        | UOp1 op idx =>
-                                                                                            -- Indexed binary updater heads are special because
-                                                                                            -- `__eo_to_smt_updater` evaluates datatype selectors
-                                                                                            -- syntactically, not as ordinary applications.
-                                                                                            by_cases hUpdate : op = UserOp1.update
-                                                                                            · subst op
-                                                                                              exact substFalse_eval_binary_uop1_update idx x1 a xs ss bvs
-                                                                                                hisr hxs hss hbvs
-                                                                                                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                hFTrans hSubstTrans
-                                                                                                (substitute_simul_rec_uop1_eq_self
-                                                                                                  UserOp1.update idx xs ss bvs
-                                                                                                  hXsEnv hBvsEnv hSsTrans)
-                                                                                                hGlobals
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                            · by_cases hTupleUpdate : op = UserOp1.tuple_update
-                                                                                              · subst op
-                                                                                                exact substFalse_eval_binary_uop1_tuple_update idx x1 a xs ss bvs
-                                                                                                  hM hN hisr hxs hss hbvs
-                                                                                                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                  hFTrans hSubstTrans
-                                                                                                  (substitute_simul_rec_uop1_eq_self
-                                                                                                    UserOp1.tuple_update idx xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                                  hGlobals
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                              · exact substFalse_eval_binary_uop1_generic_apply
-                                                                                                  op idx x1 a xs ss bvs hM hN
-                                                                                                  hisr hxs hss hbvs hUpdate hTupleUpdate
-                                                                                                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                  hFTrans hSubstTrans
-                                                                                                  (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
-                                                                                                    hXsEnv hBvsEnv hSsTrans)
-                                                                                                  hGlobals
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                  (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                        | Var name S =>
-                                                                                            exact
-                                                                                              substFalse_eval_binary_var_head_generic_apply
-                                                                                                name S x1 a xs ss bvs
-                                                                                                hXsEnv hBvsEnv hSsTrans
-                                                                                                hisr hxs hss hbvs
-                                                                                                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                                hFTrans hSubstTrans hGlobals
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                        | Stuck =>
-                                                                                            exact False.elim (by
-                                                                                              apply hFTrans
-                                                                                              change
-                                                                                                __smtx_typeof
-                                                                                                    (SmtTerm.Apply
-                                                                                                      (SmtTerm.Apply SmtTerm.None (__eo_to_smt x1))
-                                                                                                      (__eo_to_smt a)) =
-                                                                                                  SmtType.None
-                                                                                              simp [__smtx_typeof, __smtx_typeof_apply])
-                                                                                        | _ =>
-                                                                                            exact substFalse_eval_binary_atom_head_generic_apply
-                                                                                              _ x1 a xs ss bvs
-                                                                                              hXsEnv hBvsEnv hSsTrans
-                                                                                              hisr hxs hss hbvs
-                                                                                              (by intro op hEq; cases hEq)
-                                                                                              (by intro op idx hEq; cases hEq)
-                                                                                              (by intro f a hEq; cases hEq)
-                                                                                              (by intro s S hEq; cases hEq)
-                                                                                              (by intro hEq; cases hEq)
-                                                                                              (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-                                                                                              hFTrans hSubstTrans
-                                                                                              hGlobals
-                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                    | UOp1 op idx =>
-                                                                                        by_cases hTupleSelect : op = UserOp1.tuple_select
-                                                                                        · subst op
-                                                                                          exact substFalse_eval_unary_uop1_tuple_select
-                                                                                            idx a xs ss bvs hM hN
-                                                                                            hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                            (substitute_simul_rec_uop1_eq_self
-                                                                                              UserOp1.tuple_select idx xs ss bvs
-                                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                                            hGlobals
-                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                        · exact substFalse_eval_unary_uop1_nontuple_select
-                                                                                            op idx a xs ss bvs
-                                                                                            hisr hxs hss hbvs hTupleSelect hFTrans hSubstTrans
-                                                                                            (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
-                                                                                              hXsEnv hBvsEnv hSsTrans)
-                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                    | UOp2 op i j =>
-                                                                                        exact substFalse_eval_unary_uop2_any op i j a xs ss bvs
-                                                                                          hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                          (substitute_simul_rec_atom_head_eq_self_of_apply_subst_trans
-                                                                                            (Term.UOp2 op i j) a xs ss bvs
-                                                                                            hXsEnv hBvsEnv hSsTrans
-                                                                                            (by intro q v vs hEq; cases hEq)
-                                                                                            (by intro f a hEq; cases hEq)
-                                                                                            (by intro s S hEq; cases hEq)
-                                                                                            (by intro hEq; cases hEq)
-                                                                                            hSubstTrans)
-                                                                                          hGlobals
-                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                    | UOp3 op i j k =>
-                                                                                        exact substFalse_eval_unary_uop3_any op i j k a xs ss bvs
-                                                                                          hisr hxs hss hbvs hFTrans hSubstTrans
-                                                                                          (substitute_simul_rec_atom_head_eq_self_of_apply_subst_trans
-                                                                                            (Term.UOp3 op i j k) a xs ss bvs
-                                                                                            hXsEnv hBvsEnv hSsTrans
-                                                                                            (by intro q v vs hEq; cases hEq)
-                                                                                            (by intro f a hEq; cases hEq)
-                                                                                            (by intro s S hEq; cases hEq)
-                                                                                            (by intro hEq; cases hEq)
-                                                                                            hSubstTrans)
-                                                                                          hGlobals
-                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                    | UOp op =>
-                                                                                        by_cases hDistinctOp : op = UserOp.distinct
-                                                                                        · subst op
-                                                                                          exact
-                                                                                            substFalse_eval_distinct a xs ss bvs
-                                                                                              hXsEnv hBvsEnv hSsTrans
-                                                                                              hisr hxs hss hbvs
-                                                                                              hFTrans hSubstTrans
-                                                                                              (substitute_simul_rec_uop_eq_self
-                                                                                                UserOp.distinct xs ss bvs
-                                                                                                hXsEnv hBvsEnv hSsTrans)
-                                                                                              hRecArg
-                                                                                        · exact False.elim (by
-                                                                                            apply hFTrans
-                                                                                            exact
-                                                                                              instantiate_uop_apply_typeof_none_of_not_unary_special
-                                                                                                op a
-                                                                                                hNot hDistinctOp hToReal hToInt hIsInt
-                                                                                                hAbs hUneg hPow2 hLog2 hPurify
-                                                                                                hIntIspow2 hBvnot hBvneg hBvnego
-                                                                                                hStrLen hStrRev hStrToInt hStrToRe
-                                                                                                hReMult hSeqUnit hSetSingletonOp
-                                                                                                hStrToLower hStrToUpper hStrToCode
-                                                                                                hStrFromCode hStrIsDigit hStrFromInt
-                                                                                                hRePlus hReOpt hReComp hUbvToInt
-                                                                                                hSbvToInt hStringsStoiNonDigit
-                                                                                                hIntDivByZero hModByZero hQdivByZero
-                                                                                                hBvsize hBvredand hBvredor hSetChoose
-                                                                                                hSetEmpty hSetIsSingleton)
-                                                                                    | Var name S =>
-                                                                                        exact
-                                                                                          substFalse_eval_unary_var_head_apply
-                                                                                            name S a xs ss bvs
-                                                                                            hXsEnv hBvsEnv hSsTrans
-                                                                                            hisr hxs hss hbvs
-                                                                                            hFTrans hSubstTrans hGlobals
-                                                                                            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                            (fun ht hst =>
-                                                                                              hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
-                                                                                    | Stuck =>
-                                                                                        exact False.elim (by
-                                                                                          apply hFTrans
-                                                                                          change
-                                                                                            __smtx_typeof
-                                                                                                (SmtTerm.Apply SmtTerm.None
-                                                                                                  (__eo_to_smt a)) =
-                                                                                              SmtType.None
-                                                                                          simp [__smtx_typeof, __smtx_typeof_apply])
-                                                                                    | _ =>
-                                                                                        exact substFalse_eval_unary_atom_head_apply
-                                                                                          _ a xs ss bvs
-                                                                                          hXsEnv hBvsEnv hSsTrans
-                                                                                          hisr hxs hss hbvs
-                                                                                          (by intro op hEq; cases hEq)
-                                                                                          (by intro op idx hEq; cases hEq)
-                                                                                          (by intro op i j hEq; cases hEq)
-                                                                                          (by intro op i j k hEq; cases hEq)
-                                                                                          (by intro f x hEq; cases hEq)
-                                                                                          (by intro s S hEq; cases hEq)
-                                                                                          (by intro hEq; cases hEq)
-                                                                                          hFTrans hSubstTrans
-                                                                                          hGlobals
-                                                                                          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+                              (SmtTerm.str_replace_re_all
+                                (SmtTerm.str_substr
+                                  (__eo_to_smt Y1)
+                                  (SmtTerm._at_strings_occur_index_re
+                                    (__eo_to_smt Y1)
+                                    (__eo_to_smt Y2)
+                                    (__eo_to_smt Y4))
+                                  (SmtTerm.str_len
+                                    (__eo_to_smt Y1)))
+                                (__eo_to_smt Y2)
+                                (__eo_to_smt Y3))
+                        simp [__smtx_model_eval,
+                          h1, h2, h3, h4])
+                      hRecArg
+                · exact
+                    substFalse_eval_quaternary_apply_head_generic_apply
+                      g y x0 x1 a xs ss bvs
+                      hXsEnv hBvsEnv hSsTrans
+                      hisr hxs hss hbvs
+                      h_strings_replace_all_result
+                      h_strings_replace_re_all_result
+                      (fun h => hNoSpine (isLamSpine_of_head_apply2 _ _ _ (by simpa [TranslationProofs.eoSpineHead] using h)))
+                      (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                      hFTrans hSubstTrans
+                      hGlobals
+                      hRecArg
+          | _ =>
+              exact
+                substFalse_eval_ternary_atom_head_generic_apply
+                  _ x0 x1 a xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans
+                  hisr hxs hss hbvs
+                  (by intro op hEq; cases hEq)
+                  (by intro op idx hEq; cases hEq)
+                  (by intro f a hEq; cases hEq)
+                  (by intro s S hEq; cases hEq)
+                  (by intro hEq; cases hEq)
+                  (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                  hFTrans hSubstTrans
+                  hGlobals
+                  hRecArg
+      | UOp1 op idx =>
+          -- Indexed binary updater heads are special because
+          -- `__eo_to_smt_updater` evaluates datatype selectors
+          -- syntactically, not as ordinary applications.
+          by_cases hUpdate : op = UserOp1.update
+          · subst op
+            exact substFalse_eval_binary_uop1_update idx x1 a xs ss bvs
+              hisr hxs hss hbvs
+              (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+              hFTrans hSubstTrans
+              (substitute_simul_rec_uop1_eq_self
+                UserOp1.update idx xs ss bvs
+                hXsEnv hBvsEnv hSsTrans)
+              hGlobals
+              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+              hRecA
+          · by_cases hTupleUpdate : op = UserOp1.tuple_update
+            · subst op
+              exact substFalse_eval_binary_uop1_tuple_update idx x1 a xs ss bvs
+                hM hN hisr hxs hss hbvs
+                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                hFTrans hSubstTrans
+                (substitute_simul_rec_uop1_eq_self
+                  UserOp1.tuple_update idx xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans)
+                hGlobals
+                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+                hRecA
+            · exact substFalse_eval_binary_uop1_generic_apply
+                op idx x1 a xs ss bvs hM hN
+                hisr hxs hss hbvs hUpdate hTupleUpdate
+                (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+                hFTrans hSubstTrans
+                (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
+                  hXsEnv hBvsEnv hSsTrans)
+                hGlobals
+                (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+                hRecA
+      | Var name S =>
+          exact
+            substFalse_eval_binary_var_head_generic_apply
+              name S x1 a xs ss bvs
+              hXsEnv hBvsEnv hSsTrans
+              hisr hxs hss hbvs
+              (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+              hFTrans hSubstTrans hGlobals
+              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+              (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+              hRecA
+      | Stuck =>
+          exact False.elim (by
+            apply hFTrans
+            change
+              __smtx_typeof
+                  (SmtTerm.Apply
+                    (SmtTerm.Apply SmtTerm.None (__eo_to_smt x1))
+                    (__eo_to_smt a)) =
+                SmtType.None
+            simp [__smtx_typeof, __smtx_typeof_apply])
+      | _ =>
+          exact substFalse_eval_binary_atom_head_generic_apply
+            _ x1 a xs ss bvs
+            hXsEnv hBvsEnv hSsTrans
+            hisr hxs hss hbvs
+            (by intro op hEq; cases hEq)
+            (by intro op idx hEq; cases hEq)
+            (by intro f a hEq; cases hEq)
+            (by intro s S hEq; cases hEq)
+            (by intro hEq; cases hEq)
+            (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
+            hFTrans hSubstTrans
+            hGlobals
+            (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+            hRecA
+  | UOp1 op idx =>
+      by_cases hTupleSelect : op = UserOp1.tuple_select
+      · subst op
+        exact substFalse_eval_unary_uop1_tuple_select
+          idx a xs ss bvs hM hN
+          hisr hxs hss hbvs hFTrans hSubstTrans
+          (substitute_simul_rec_uop1_eq_self
+            UserOp1.tuple_select idx xs ss bvs
+            hXsEnv hBvsEnv hSsTrans)
+          hGlobals
+          hRecA
+      · exact substFalse_eval_unary_uop1_nontuple_select
+          op idx a xs ss bvs
+          hisr hxs hss hbvs hTupleSelect hFTrans hSubstTrans
+          (substitute_simul_rec_uop1_eq_self op idx xs ss bvs
+            hXsEnv hBvsEnv hSsTrans)
+          hRecA
+  | UOp2 op i j =>
+      exact substFalse_eval_unary_uop2_any op i j a xs ss bvs
+        hisr hxs hss hbvs hFTrans hSubstTrans
+        (substitute_simul_rec_atom_head_eq_self_of_apply_subst_trans
+          (Term.UOp2 op i j) a xs ss bvs
+          hXsEnv hBvsEnv hSsTrans
+          (by intro q v vs hEq; cases hEq)
+          (by intro f a hEq; cases hEq)
+          (by intro s S hEq; cases hEq)
+          (by intro hEq; cases hEq)
+          hSubstTrans)
+        hGlobals
+        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+        hRecA
+  | UOp3 op i j k =>
+      exact substFalse_eval_unary_uop3_any op i j k a xs ss bvs
+        hisr hxs hss hbvs hFTrans hSubstTrans
+        (substitute_simul_rec_atom_head_eq_self_of_apply_subst_trans
+          (Term.UOp3 op i j k) a xs ss bvs
+          hXsEnv hBvsEnv hSsTrans
+          (by intro q v vs hEq; cases hEq)
+          (by intro f a hEq; cases hEq)
+          (by intro s S hEq; cases hEq)
+          (by intro hEq; cases hEq)
+          hSubstTrans)
+        hGlobals
+        (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+        hRecA
+  | UOp op =>
+      by_cases hDistinctOp : op = UserOp.distinct
+      · subst op
+        exact
+          substFalse_eval_distinct a xs ss bvs
+            hXsEnv hBvsEnv hSsTrans
+            hisr hxs hss hbvs
+            hFTrans hSubstTrans
+            (substitute_simul_rec_uop_eq_self
+              UserOp.distinct xs ss bvs
+              hXsEnv hBvsEnv hSsTrans)
+            hRecArg
+      · exact False.elim (by
+          apply hFTrans
+          exact
+            instantiate_uop_apply_typeof_none_of_not_unary_special
+              op a
+              hNot hDistinctOp hToReal hToInt hIsInt
+              hAbs hUneg hPow2 hLog2 hPurify
+              hIntIspow2 hBvnot hBvneg hBvnego
+              hStrLen hStrRev hStrToInt hStrToRe
+              hReMult hSeqUnit hSetSingletonOp
+              hStrToLower hStrToUpper hStrToCode
+              hStrFromCode hStrIsDigit hStrFromInt
+              hRePlus hReOpt hReComp hUbvToInt
+              hSbvToInt hStringsStoiNonDigit
+              hIntDivByZero hModByZero hQdivByZero
+              hBvsize hBvredand hBvredor hSetChoose
+              hSetEmpty hSetIsSingleton)
+  | Var name S =>
+      exact
+        substFalse_eval_unary_var_head_apply
+          name S a xs ss bvs
+          hXsEnv hBvsEnv hSsTrans
+          hisr hxs hss hbvs
+          hFTrans hSubstTrans hGlobals
+          (fun ht hst => hRecArg (by simp [IsNonbinderSubterm, hBinder]) (by simp; try omega) ht hst)
+          hRecA
+  | Stuck =>
+      exact False.elim (by
+        apply hFTrans
+        change
+          __smtx_typeof
+              (SmtTerm.Apply SmtTerm.None
+                (__eo_to_smt a)) =
+            SmtType.None
+        simp [__smtx_typeof, __smtx_typeof_apply])
+  | _ =>
+      exact substFalse_eval_unary_atom_head_apply
+        _ a xs ss bvs
+        hXsEnv hBvsEnv hSsTrans
+        hisr hxs hss hbvs
+        (by intro op hEq; cases hEq)
+        (by intro op idx hEq; cases hEq)
+        (by intro op i j hEq; cases hEq)
+        (by intro op i j k hEq; cases hEq)
+        (by intro f x hEq; cases hEq)
+        (by intro s S hEq; cases hEq)
+        (by intro hEq; cases hEq)
+        hFTrans hSubstTrans
+        hGlobals
+        hRecA
 
 /-! ### Lambda spines
 
@@ -11440,7 +11408,10 @@ theorem substFalse_eval_gen_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: `cases F` below would copy a `let` and its
+      -- recursive call into every branch, each needing its own termination
+      -- proof.
+      have hRec :
           ∀ {G bvs' : Term} {bvsVars' : List EoVarKey} {M' N' : SmtModel},
             sizeOf G < sizeOf F ->
             EoVarEnvPerm bvs' bvsVars' ->

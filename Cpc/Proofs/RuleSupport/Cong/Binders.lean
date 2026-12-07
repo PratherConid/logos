@@ -82,22 +82,17 @@ private theorem eo_to_smt_exists_eval_true_iff_of_body_true_iff
           SmtValue.Boolean true)
   | Term.__eo_List_nil, N, _hBindersWf, hN, hAgree => hBody N hN hAgree
   | Term.Apply f xs, N, hBindersWf, hN, hAgree => by
+      -- Only a `cons` of a string-named variable translates to an `exists`;
+      -- every other shape translates to `SmtTerm.None` for both bodies.
       cases f
-      all_goals
-        try simp [__eo_to_smt_exists, __smtx_model_eval]
       case Apply f' head =>
         cases f'
-        all_goals
-          try simp [__eo_to_smt_exists, __smtx_model_eval]
         case __eo_List_cons =>
           cases head
-          all_goals
-            try simp [__eo_to_smt_exists, __smtx_model_eval]
           case Var name T =>
             cases name
-            all_goals
-              try simp [__eo_to_smt_exists, __smtx_model_eval]
             case String s =>
+              simp [__eo_to_smt_exists, __smtx_model_eval]
               have hBinderWf :
                   __smtx_type_wf (__eo_to_smt_type T) = true ∧
                     QuantifierBinderTypesWf xs := by
@@ -167,6 +162,10 @@ private theorem eo_to_smt_exists_eval_true_iff_of_body_true_iff
                         hvEval
                   simp [hSat']
                 · simp [hSat] at hEval
+            all_goals exact Iff.rfl
+          all_goals exact Iff.rfl
+        all_goals exact Iff.rfl
+      all_goals exact Iff.rfl
   | Term.UOp _, N, _hBindersWf, hN, hAgree => by
       simp [__eo_to_smt_exists, __smtx_model_eval]
   | Term.UOp1 _ _, N, _hBindersWf, hN, hAgree => by
@@ -2343,14 +2342,15 @@ private theorem uop2_apply_typeof_none_of_arg_none
         (SmtTerm.extract (__eo_to_smt idx₁) (__eo_to_smt idx₂)
           (__eo_to_smt x)) = SmtType.None
     rw [typeof_extract_eq, hx]
-    cases __eo_to_smt idx₁ <;> cases __eo_to_smt idx₂ <;> rfl
+    -- A `None` argument type leaves only the catch-all arm, whatever the indices.
+    simp [__smtx_typeof_extract]
   case re_loop =>
     change
       __smtx_typeof
         (SmtTerm.re_loop (__eo_to_smt idx₁) (__eo_to_smt idx₂)
           (__eo_to_smt x)) = SmtType.None
     rw [typeof_re_loop_eq, hx]
-    cases __eo_to_smt idx₁ <;> cases __eo_to_smt idx₂ <;> rfl
+    simp [__smtx_typeof_re_loop]
   all_goals
     exact eo_apply_generic_type_none_of_arg_none _ _ (by rfl) hx
 

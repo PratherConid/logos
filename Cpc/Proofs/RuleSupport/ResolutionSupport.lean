@@ -2116,40 +2116,10 @@ private theorem chain_m_resolve_final_pair_of_nonstuck
       r = Term.Apply (Term.Apply (Term.UOp UserOp._at__at_pair) C2)
         (Term.Apply (Term.Apply (Term.UOp UserOp.or) L) rl) := by
   intro hFinal
-  cases hR : r with
-  | Apply f a =>
-      cases hF : f with
-      | Apply g x =>
-          cases hG : g with
-          | UOp op =>
-              cases op with
-              | _at__at_pair =>
-                  cases hA : a with
-                  | Apply f' rl =>
-                      cases hF' : f' with
-                      | Apply g' L =>
-                          cases hG' : g' with
-                          | UOp op' =>
-                              cases op' with
-                              | or =>
-                                  refine ⟨x, L, rl, ?_⟩
-                                  simp
-                              | _ =>
-                                  cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG, hA, hF', hG'] at hFinal
-                          | _ =>
-                              cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG, hA, hF', hG'] at hFinal
-                      | _ =>
-                          cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG, hA, hF'] at hFinal
-                  | _ =>
-                      cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG, hA] at hFinal
-              | _ =>
-                  cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG] at hFinal
-          | _ =>
-              cases C1 <;> simp [__chain_m_resolve_final, hR, hF, hG] at hFinal
-      | _ =>
-          cases C1 <;> simp [__chain_m_resolve_final, hR, hF] at hFinal
-  | _ =>
-      cases C1 <;> simp [__chain_m_resolve_final, hR] at hFinal
+  -- Only a pair whose second part is an `or` avoids the stuck arms.
+  unfold __chain_m_resolve_final at hFinal
+  split at hFinal <;> try contradiction
+  exact ⟨_, _, _, rfl⟩
 
 private theorem chain_m_resolve_final_properties_of_nonstuck
     (M : SmtModel) (hM : model_wf M) {C1 C2 L rl : Term} :

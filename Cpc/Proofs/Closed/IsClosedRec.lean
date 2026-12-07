@@ -16597,7 +16597,10 @@ by
   | zero =>
       omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: the case splits below would copy a `let` value,
+      -- and with it the recursive call and its termination proof, into every
+      -- branch.
+      have hRec :
           ∀ {u env' : Term} {vars' : List SmtVarKey},
             sizeOf u < sizeOf t ->
               EoSmtVarEnv env' vars' ->
@@ -16629,6 +16632,10 @@ by
             (fun hXTrans => hRec (by simp; omega) hEnv hXTrans)
             (fun hYTrans => hRec (by simp; omega) hEnv hYTrans)
       case Apply f x =>
+        -- The head and the argument are smaller than the application: every
+        -- generic arm below takes these two induction hypotheses.
+        have ihF := fun hFTrans => hRec (u := f) (by simp; omega) hEnv hFTrans
+        have ihX := fun hXTrans => hRec (u := x) (by simp) hEnv hXTrans
         cases f
         case UOp op =>
           exact
@@ -16715,9 +16722,7 @@ by
                         exact
                           TranslationProofs.eo_to_smt_apply_ne_dt_tester
                             _ _ s d i hTester))
-                    hTrans
-                    (fun hFTrans => hRec (by simp; omega) hEnv hFTrans)
-                    (fun hXTrans => hRec (by simp) hEnv hXTrans))
+                    hTrans ihF ihX)
             all_goals
               exact
                 is_closed_rec_apply_generic_eq_and_bool_of_has_smt_translation
@@ -16744,9 +16749,7 @@ by
                       exact
                         TranslationProofs.eo_to_smt_apply_ne_dt_tester
                           _ _ s d i hTester))
-                  hTrans
-                  (fun hFTrans => hRec (by simp; omega) hEnv hFTrans)
-                  (fun hXTrans => hRec (by simp) hEnv hXTrans)
+                  hTrans ihF ihX
           all_goals
             exact
               is_closed_rec_apply_generic_eq_and_bool_of_has_smt_translation
@@ -16773,9 +16776,7 @@ by
                     exact
                       TranslationProofs.eo_to_smt_apply_ne_dt_tester
                         _ _ s d i hTester))
-                hTrans
-                (fun hFTrans => hRec (by simp; omega) hEnv hFTrans)
-                (fun hXTrans => hRec (by simp) hEnv hXTrans)
+                hTrans ihF ihX
         all_goals
           exact
             is_closed_rec_apply_generic_eq_and_bool_of_has_smt_translation
@@ -16799,9 +16800,7 @@ by
                   exact
                     TranslationProofs.eo_to_smt_ne_dt_tester
                       _ s d i hTester))
-              hTrans
-              (fun hFTrans => hRec (by simp; omega) hEnv hFTrans)
-              (fun hXTrans => hRec (by simp <;> omega) hEnv hXTrans)
+              hTrans ihF ihX
       case Var name T =>
         exact is_closed_rec_var_eq_and_bool_any hEnv name T
       all_goals

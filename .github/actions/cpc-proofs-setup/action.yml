@@ -13,6 +13,9 @@ outputs:
   build-prefix:
     description: "The prefix of this build configuration's proof builds"
     value: ${{ steps.keys.outputs.build }}
+  weak-args-prefix:
+    description: "The prefix of the proof builds made with these weakLeanArgs, of any build configuration"
+    value: ${{ steps.keys.outputs.weak }}
   save-key:
     description: "The key this job saves its proof build under"
     value: ${{ steps.keys.outputs.save }}
@@ -40,13 +43,23 @@ runs:
 
     # The dependencies' key is the one ci.yml's `checks` use, so that the entry
     # is shared.
+    #
+    # The proof build's keys start with a hash of the lakefiles' weakLeanArgs.
+    # Lake does not record them, so it would take a build made with other ones
+    # as up to date and rebuild nothing: a job starts only from a build made
+    # with the same ones (the restore step of cpc-proofs.yml).
     - name: Cache keys
       id: keys
       shell: bash
       run: |
         echo "deps=verification-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json', 'scripts/cache-mathlib.sh') }}" >> "${GITHUB_OUTPUT}"
-        echo "build=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-" >> "${GITHUB_OUTPUT}"
-        echo "save=cpc-proofs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.stage }}" >> "${GITHUB_OUTPUT}"
+        weak_args=$(python3 -c 'import hashlib, json, sys, tomllib; print(hashlib.sha256(json.dumps([tomllib.load(open(f, "rb")).get("weakLeanArgs", []) for f in sys.argv[1:]]).encode()).hexdigest()[:16])' \
+          lakefile.toml verification/lakefile.toml)
+        weak="cpc-proofs-${{ runner.os }}-${weak_args}-"
+        build="${weak}${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification/lean-toolchain', 'verification/lakefile.toml', 'verification/lake-manifest.json') }}-"
+        echo "weak=${weak}" >> "${GITHUB_OUTPUT}"
+        echo "build=${build}" >> "${GITHUB_OUTPUT}"
+        echo "save=${build}${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.stage }}" >> "${GITHUB_OUTPUT}"
 
     - name: Restore verification dependencies
       id: deps

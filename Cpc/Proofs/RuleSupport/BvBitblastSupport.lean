@@ -1693,8 +1693,14 @@ private theorem shift_add_rec_res_ne
   intro hr
   subst res
   apply h
-  cases a1 <;> cases a2 <;> cases k <;>
-    rfl
+  -- A stuck accumulator hits one of the first three (`Stuck`) arms, whatever
+  -- `a1` is: no case split on the arguments is needed. For the third arm,
+  -- `simp` discharges its side conditions with `ha2` and `hk`.
+  by_cases ha2 : a2 = Term.Stuck
+  · simp [__bv_shift_add_multiplier_rec, ha2]
+  by_cases hk : k = Term.Stuck
+  · simp [__bv_shift_add_multiplier_rec, hk]
+  simp [__bv_shift_add_multiplier_rec]
 
 private theorem shift_add_rec_first_syntax
     (a1 a2 k res : Term)
@@ -1790,9 +1796,7 @@ private theorem shift_add_rec_eval {M : SmtModel}
   induction ha1 generalizing k res rs with
   | nil =>
       rw [shiftAddRecBits]
-      rw [__bv_shift_add_multiplier_rec.eq_4 a2
-        (Term.Numeral (k : Int)) res ha2.ne_stuck
-        (by intro h; cases h) hres.ne_stuck]
+      simp [__bv_shift_add_multiplier_rec, ha2.ne_stuck, hres.ne_stuck]
       exact hres
   | cons bit tail b bs hb htail ih =>
       have hk : k ≤ rs.length := by
@@ -1825,9 +1829,7 @@ private theorem shift_add_rec_eval {M : SmtModel}
             simp only [List.length_cons] at hbound
             omega)
       rw [shiftAddRecBits]
-      rw [__bv_shift_add_multiplier_rec.eq_5 a2
-        (Term.Numeral (k : Int)) res bit tail
-        ha2.ne_stuck (by intro h; cases h) hres.ne_stuck]
+      simp [__bv_shift_add_multiplier_rec, ha2.ne_stuck, hres.ne_stuck]
       simp only [__eo_add, native_zplus]
       have hkInt : (↑k : Int) + 1 = ↑(k + 1) := by omega
       rw [hkInt]
@@ -12248,7 +12250,11 @@ theorem eval_bv_mk_bitblast_step
     __smtx_model_eval M (__eo_to_smt (__bv_mk_bitblast_step lhs)) =
       __smtx_model_eval M (__eo_to_smt lhs) := by
   unfold __bv_mk_bitblast_step at hne ⊢
-  split at * <;> simp_all
+  -- Each arm's lemma takes `hne` and `hnn` as the split leaves them. No
+  -- `simp_all` after it: in the catch-all arm it rewrote with all 27
+  -- negated-pattern hypotheses (about 12 s).
+  split at *
+  case h_1 => exact absurd rfl hne
   case h_2 => exact eval_step_bvnot M hM _ hne hnn
   case h_3 => exact eval_step_eq M hM _ _ hne hnn
   case h_4 => exact eval_step_bvult M hM _ _ hne hnn

@@ -167,6 +167,20 @@ private theorem eo_typeof_int_of_to_real_ne_stuck {A : Term}
   case UOp op =>
     cases op <;> simp [__eo_typeof_to_real] at h ⊢
 
+/-- An arithmetic comparison is well typed only between operands of the same
+type. -/
+private theorem eo_typeof_lt_operands_eq {A B : Term}
+    (h : __eo_typeof_lt A B ≠ Term.Stuck) :
+    B = A := by
+  have hA : A ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_lt] at h
+  have hB : B ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_lt, hA] at h
+  simp [__eo_typeof_lt, hA, hB] at h
+  exact support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck h)
+
 /-- Recovers the argument types of the conclusion from its `Bool` type.
 
     `to_real t` forces `t : Int`; the `geq` against `c` then forces `c : Real`,
@@ -185,27 +199,16 @@ private theorem arg_types_of_result_bool
     rw [hSt] at hTy
     simp [__eo_typeof_lt, __eo_typeof_eq] at hTy
   rw [hTInt] at hTy
-  have hCReal : __eo_typeof c = Term.Real := by
-    cases hc : __eo_typeof c with
-    | UOp op =>
-        cases op <;> simp [__eo_typeof_eq, __eo_typeof_lt, __eo_typeof_to_real,
-          __eo_requires, __is_arith_type, __eo_eq, native_ite, native_teq,
-          native_not, SmtEval.native_not, hc] at hTy ⊢
-    | _ =>
-        simp [__eo_typeof_eq, __eo_typeof_lt, __eo_typeof_to_real,
-          __eo_requires, __is_arith_type, __eo_eq, native_ite, native_teq,
-          native_not, SmtEval.native_not, hc] at hTy
-  rw [hCReal] at hTy
-  refine ⟨hTInt, hCReal, ?_⟩
-  cases hcc : __eo_typeof cc with
-  | UOp op =>
-      cases op <;> simp [__eo_typeof_eq, __eo_typeof_lt, __eo_typeof_to_real,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not, hcc] at hTy ⊢
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_lt, __eo_typeof_to_real,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not, hcc] at hTy
+  change __eo_typeof_eq (__eo_typeof_lt Term.Real (__eo_typeof c))
+      (__eo_typeof_lt Term.Int (__eo_typeof cc)) = Term.Bool at hTy
+  -- The left `geq` is well typed since the equality is, and the right one
+  -- has the same type as the left one.
+  have hLhs : __eo_typeof_lt Term.Real (__eo_typeof c) ≠ Term.Stuck := by
+    intro hSt
+    rw [hSt] at hTy
+    simp [__eo_typeof_eq] at hTy
+  have hRhs := support_eo_typeof_eq_bool_operands_eq _ _ hTy ▸ hLhs
+  exact ⟨hTInt, eo_typeof_lt_operands_eq hLhs, eo_typeof_lt_operands_eq hRhs⟩
 
 private theorem geq_to_real_ty
     (t c : Term)

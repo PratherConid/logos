@@ -9,17 +9,10 @@ Usage: scripts/build-all-cpc-rules.sh [options]
 Build every CPC proof rule under Cpc/Proofs/Rules and show Lake's verbose
 build progress.
 
-By default, rules are built one at a time. Lake still caches shared
-dependencies, so rerunning the script resumes from completed work. This avoids
-keeping several memory-hungry Lean compiler processes resident simultaneously.
-
-Use --batch-size to trade memory for speed. --all-at-once restores the old,
-maximum-parallelism behavior and can require a large amount of RAM.
-
-With --jobs N greater than one, Lake runs up to N Lean processes at once. The
-modules known to need the most memory (HEAVY in this script) are then built
-first, one at a time (what each imports before it, N at a time), and the other
-rules after them.
+The rules (or the modules --targets lists) are built in one Lake invocation,
+and with --with-checker the rest of the library in a second. Lake builds in
+parallel across all cores; -jN caps that at N Lean processes. Lake keeps what
+it built, so rerunning the script resumes from completed work.
 
 A step that fails does not stop the build: the remaining steps still run, so
 that one build reports every broken proof. The errors of each failed step are
@@ -27,24 +20,31 @@ printed when it fails (each error once, however many steps run into it), and
 the script exits 1 at the end.
 
 Options:
-  -bN, --batch-size N  Rule targets per Lake invocation (default: 1).
-  -jN, --jobs N        Lake runtime threads per invocation (default: 1).
-  --all-at-once        Build every rule in one Lake invocation (high memory).
+  -jN, --jobs N        Set LEAN_NUM_THREADS=N: at most N Lean processes at
+                       once (default: all cores).
   --with-checker       After the rules, build the rest of the verification
                        library: Cpc.Proofs.Checker, Cpc.ApiCorrect and the few
                        modules that no rule imports. This is the whole proof.
   --package PKG        Cpc (default) or CpcMini.
   --targets FILE       Build the modules FILE lists, one a line, instead of
-                       every rule (the heavy ones among them first, as above).
-                       With --with-checker, FILE may be empty. CI's parallel
-                       build (scripts/cpc-proofs-plan.py) gives each job its
-                       part this way.
+                       every rule. With --with-checker, FILE may be empty.
+                       CI's parallel build (scripts/cpc-proofs-plan.py) gives
+                       each job its part this way.
   --budget MINUTES     Stop after MINUTES: the Lake invocation running then is
                        stopped, none is started after it, and the exit status
                        is 3 unless everything got built. What Lake finished is
                        kept, so a later run continues.
   --check              Build nothing: exit 0 if every target is built and up
-                       to date, 1 if not.
+                       to date, 1 if not. With --check-command-heartbeats, it
+                       also checks their build, and exits 4 if a command used
+                       too many heartbeats.
+  --check-command-heartbeats
+                       After the build, exit 1 if a Lean command used more
+                       heartbeats than scripts/check-command-heartbeats.py
+                       allows (2*10^9, except the commands it lists). Lake
+                       replays what it logged for a module built earlier, so a
+                       build restored from a cache is checked too. CI builds
+                       this way.
   --log FILE           Progress, one line per Lake invocation, and the output
                        of each failed invocation beside it as FILE.<step>.fail
                        (default: .lake/build-all-cpc-rules.log).
@@ -53,18 +53,17 @@ Options:
   --clean-only         Clean verification build artifacts and exit.
   -h, --help           Show this help.
 
-Exit status: 0 when everything is built, 1 when a step failed, 2 for a usage
-error, 3 when the budget ran out first.
+Exit status: 0 when everything is built, 1 when a step failed (or, with
+--check-command-heartbeats, a command used too many), 2 for a usage error, 3 when
+the budget ran out first. With --check: 0, 1 or 4, as above.
 
 Examples:
   scripts/build-all-cpc-rules.sh
   scripts/build-all-cpc-rules.sh --clean
-  scripts/build-all-cpc-rules.sh --batch-size 2
-  scripts/build-all-cpc-rules.sh --batch-size 1 -j1
-  scripts/build-all-cpc-rules.sh --batch-size 4 --dry-run
-  scripts/build-all-cpc-rules.sh --all-at-once
+  scripts/build-all-cpc-rules.sh -j4
+  scripts/build-all-cpc-rules.sh --dry-run
   scripts/build-all-cpc-rules.sh --clean-only
-  scripts/build-all-cpc-rules.sh --with-checker --batch-size 50 -j3 --budget 150
+  scripts/build-all-cpc-rules.sh --with-checker --budget 150
   scripts/build-all-cpc-rules.sh --with-checker --check
 USAGE
 }
@@ -79,14 +78,13 @@ repo_root="$(cd "${script_dir}/.." && pwd)"
 
 do_clean=false
 build=true
-jobs=1
-batch_size=1
-all_at_once=false
+jobs=""
 dry_run=false
 with_checker=false
 package=Cpc
 budget=""
 check=false
+check_heartbeats=false
 log=""
 targets_file=""
 
@@ -94,21 +92,17 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --clean) do_clean=true ;;
     --clean-only) do_clean=true; build=false ;;
-    -b) batch_size="${2:-}"; shift ;;
-    -b*) batch_size="${1#-b}" ;;
-    --batch-size) batch_size="${2:-}"; shift ;;
-    --batch-size=*) batch_size="${1#--batch-size=}" ;;
     -j) jobs="${2:-}"; shift ;;
     -j*) jobs="${1#-j}" ;;
     --jobs) jobs="${2:-}"; shift ;;
     --jobs=*) jobs="${1#--jobs=}" ;;
-    --all-at-once) all_at_once=true ;;
     --with-checker) with_checker=true ;;
     --package) package="${2:-}"; shift ;;
     --package=*) package="${1#--package=}" ;;
     --budget) budget="${2:-}"; shift ;;
     --budget=*) budget="${1#--budget=}" ;;
     --check) check=true ;;
+    --check-command-heartbeats) check_heartbeats=true ;;
     --targets) targets_file="${2:-}"; shift ;;
     --targets=*) targets_file="${1#--targets=}" ;;
     --log) log="${2:-}"; shift ;;
@@ -120,15 +114,14 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-case "${batch_size}" in
-  *[!0-9]*|'') die "invalid batch size: ${batch_size}" ;;
-esac
-[ "${batch_size}" -gt 0 ] || die "batch size must be greater than zero"
-
 case "${jobs}" in
-  *[!0-9]*|'') die "invalid job count: ${jobs}" ;;
+  '') ;;
+  *[!0-9]*) die "invalid job count: ${jobs}" ;;
+  *)
+    [ "${jobs}" -gt 0 ] || die "job count must be greater than zero"
+    export LEAN_NUM_THREADS="${jobs}"
+    ;;
 esac
-[ "${jobs}" -gt 0 ] || die "job count must be greater than zero"
 
 case "${budget}" in
   '') ;;
@@ -153,29 +146,6 @@ if [ "${with_checker}" = true ]; then
 else
   what="${package}'s proof rules"
 fi
-
-# The modules that needed the most memory in a full build: over about 4.5 GB
-# each, for the Lake invocation that built them with what they import (measured
-# on 2026-12-01, at 2db2e487). Translation.Full alone needs 8.74 GiB, more than
-# half of a 16 GB CI runner, so these are built one at a time when --jobs lets
-# Lake run several Lean processes: two of them side by side could exhaust it.
-# A module that needs this much and is missing here is still built, side by
-# side with others; should a Lean process be killed for it, its step is run
-# again with one process. A module that no longer exists is skipped.
-HEAVY=(
-  Cpc.Proofs.Translation.Full
-  Cpc.Proofs.Rules.String_ext
-  Cpc.Proofs.Rules.Arith_mult_abs_comparison
-  Cpc.Proofs.Rules.Bv_bitblast_step
-  Cpc.Proofs.Rules.Str_len_update_inv
-  Cpc.Proofs.Rules.Seq_eval_op
-  Cpc.Proofs.Rules.Re_loop_star
-  Cpc.Proofs.Rules.Re_unfold_pos
-  Cpc.Proofs.Rules.Bv_and_concat_pullup2
-  Cpc.Proofs.Rules.Arith_mod_over_mod_mult
-  Cpc.Proofs.Rules.Arith_mod_over_mod
-  Cpc.Proofs.Rules.Aci_norm
-)
 
 cd "${repo_root}"
 
@@ -236,23 +206,42 @@ else
   targets=("${modules[@]}")
 fi
 
+# With --check-command-heartbeats, the output of every Lake invocation, which
+# check-command-heartbeats.py reads once they are over.
+build_output="${log}.output"
+
 # Whether every target is built and up to date, without building anything.
 # Lake decides by the hashes of the sources and of what they import, not by
-# file times, so a build restored from a cache counts if it matches.
+# file times, so a build restored from a cache counts if it matches. Lake's
+# output goes to $1 (default: nowhere).
 all_built() {
-  lake -d verification build --no-build "${targets[@]}" >/dev/null 2>&1
+  lake -d verification build --no-build "${targets[@]}" > "${1:-/dev/null}" 2>&1
 }
 
 if [ "${check}" = true ]; then
-  if all_built; then
-    echo "Built and up to date: ${what}."
-    exit 0
+  replayed=/dev/null
+  if [ "${check_heartbeats}" = true ]; then
+    mkdir -p "$(dirname "${build_output}")"
+    replayed="${build_output}"
   fi
-  echo "Not built, or not up to date: ${what}."
-  exit 1
+  if ! all_built "${replayed}"; then
+    echo "Not built, or not up to date: ${what}."
+    exit 1
+  fi
+  echo "Built and up to date: ${what}."
+  # Lake replays what each module logged when it was built, profiler lines
+  # included, so a build restored from a cache is checked like a new one.
+  if [ "${check_heartbeats}" = true ] &&
+    ! python3 "${script_dir}/check-command-heartbeats.py" "${build_output}"; then
+    exit 4
+  fi
+  exit 0
 fi
 
-if [ "${dry_run}" != true ] && [ "${do_clean}" != true ] && all_built; then
+# With --check-command-heartbeats, Lake runs even then: it replays what each
+# module logged, which the check reads.
+if [ "${dry_run}" != true ] && [ "${do_clean}" != true ] &&
+  [ "${check_heartbeats}" != true ] && all_built; then
   echo "Built and up to date already: ${what}."
   exit 0
 fi
@@ -263,17 +252,17 @@ else
   echo "Rules directory: ${package}/Proofs/Rules"
   echo "Rule count: ${#modules[@]}"
 fi
-if [ "${all_at_once}" = true ]; then
-  echo "Build mode: all at once (high memory)"
-else
-  echo "Build mode: batches of ${batch_size} rule target(s)"
+if [ -n "${jobs}" ]; then
+  echo "LEAN_NUM_THREADS: ${jobs}"
 fi
-echo "LEAN_NUM_THREADS: ${jobs}"
 if [ "${with_checker}" = true ]; then
   echo "Then: ${library}, the checker's soundness theorem and the rest"
 fi
 if [ -n "${budget}" ]; then
   echo "Budget: ${budget} minutes"
+fi
+if [ "${check_heartbeats}" = true ]; then
+  echo "Then: the command heartbeats (scripts/check-command-heartbeats.py)"
 fi
 echo "Progress log: ${log}"
 echo
@@ -387,18 +376,13 @@ print_errors() {
   ' "$1"
 }
 
-# Whether an invocation's output says that a Lean process was killed (Lake
-# reports `Lean exited with code 137`, as for the kernel's out-of-memory killer)
-# or ran out of memory, in which case the step is run again with one Lean
-# process.
-looks_out_of_memory() {
-  grep -qE 'Lean exited with code 137|out of memory|std::bad_alloc' "$1"
-}
-
 if [ "${dry_run}" != true ]; then
   mkdir -p "$(dirname "${log}")"
   : > "${log}"
   : > "${seen_errors}"
+  if [ "${check_heartbeats}" = true ]; then
+    : > "${build_output}"
+  fi
 fi
 
 start=$(date +%s)
@@ -410,11 +394,11 @@ failed_steps=()
 unfinished=0
 rc=0
 
-# lake_build LABEL THREADS SECONDS TARGET...: one Lake invocation, with THREADS
-# Lean processes at most, stopped after SECONDS if that is not empty. Sets rc.
+# lake_build LABEL SECONDS TARGET...: one Lake invocation, stopped after SECONDS
+# if that is not empty. Sets rc.
 lake_build() {
-  local label="$1" threads="$2" seconds="$3"
-  shift 3
+  local label="$1" seconds="$2"
+  shift 2
   local limit=()
   if [ -n "${seconds}" ]; then
     # timeout signals its whole process group, so Lake's Lean processes stop
@@ -425,8 +409,7 @@ lake_build() {
     echo "::group::${label}"
   fi
   set +e
-  LEAN_NUM_THREADS="${threads}" ${limit[@]+"${limit[@]}"} \
-    lake -d verification --verbose --no-ansi build "$@" 2>&1 \
+  ${limit[@]+"${limit[@]}"} lake -d verification --verbose --no-ansi build "$@" 2>&1 \
     | annotate_progress | tee "${log}.current"
   rc="${PIPESTATUS[0]}"
   set -e
@@ -435,15 +418,15 @@ lake_build() {
   fi
 }
 
-# step LABEL THREADS TARGET...: build TARGETs, record the outcome in the log,
-# and print the errors if the build failed. Past the deadline, the step is
-# skipped and counted as unfinished.
+# step LABEL TARGET...: build TARGETs, record the outcome in the log, and print
+# the errors if the build failed. Past the deadline, the step is skipped and
+# counted as unfinished.
 step() {
-  local label="$1" threads="$2"
-  shift 2
+  local label="$1"
+  shift
 
   if [ "${dry_run}" = true ]; then
-    printf '%s: LEAN_NUM_THREADS=%s lake -d verification --verbose --no-ansi build' "${label}" "${threads}"
+    printf '%s: %slake -d verification --verbose --no-ansi build' "${label}" "${jobs:+LEAN_NUM_THREADS=${jobs} }"
     printf ' %q' "$@"
     echo
     return
@@ -460,19 +443,16 @@ step() {
     fi
   fi
 
-  echo "==> ${label} ($# target(s), up to ${threads} Lean process(es))"
-  lake_build "${label}" "${threads}" "${seconds}" "$@"
+  echo "==> ${label} ($# target(s))"
+  lake_build "${label}" "${seconds}" "$@"
+  if [ "${check_heartbeats}" = true ]; then
+    cat "${log}.current" >> "${build_output}"
+  fi
   if [ "${rc}" -ne 0 ] && [ -n "${deadline}" ] && [ "$(date +%s)" -ge "${deadline}" ]; then
     # Stopped at the deadline, or failed just before it. Either way the next
     # run builds this step again, and finds out.
     unfinished=$((unfinished + 1))
     echo "${label}: stopped (out of time) after $(( $(date +%s) - t0 ))s: $*" >> "${log}"
-    return
-  fi
-  if [ "${rc}" -ne 0 ] && [ "${threads}" -gt 1 ] && looks_out_of_memory "${log}.current"; then
-    echo "==> ${label}: a Lean process was killed, maybe for lack of memory; again with one Lean process"
-    echo "${label}: rc=${rc} after $(( $(date +%s) - t0 ))s, a Lean process killed: $*" >> "${log}"
-    step "${label} (again)" 1 "$@"
     return
   fi
   echo "${label}: rc=${rc} after $(( $(date +%s) - t0 ))s: $*" >> "${log}"
@@ -484,75 +464,47 @@ step() {
   fi
 }
 
-# The modules of this project MODULE imports, from the import lines of its
-# header (Lean's and Mathlib's have no source here).
-project_imports() {
-  local module
-  sed -nE 's/^[[:space:]]*((public|private|meta)[[:space:]]+)*import[[:space:]]+(all[[:space:]]+)?([A-Za-z0-9_.]+).*/\4/p' \
-    "${repo_root}/${1//.//}.lean" | sort -u | while read -r module; do
-      if [ -f "${repo_root}/${module//.//}.lean" ]; then
-        echo "${module}"
-      fi
-    done
-}
-
-rest=("${modules[@]}")
-
-# With several Lean processes at a time, the heavy modules first, one at a time.
-# What a heavy module imports is built before it, several at a time: that is
-# hundreds of modules for some (Translation.Full needs Cpc.Logos and most of
-# the translation proofs), over an hour more with one Lean process at a time.
-# With --targets, only the heavy modules listed.
-if [ "${jobs}" -gt 1 ] && [ "${all_at_once}" != true ] && [ "${package}" = Cpc ]; then
-  listed=" ${modules[*]} "
-  heavy=" "
-  for module in "${HEAVY[@]}"; do
-    [ -f "${repo_root}/${module//.//}.lean" ] || continue
-    if [ -n "${targets_file}" ]; then
-      case "${listed}" in *" ${module} "*) ;; *) continue ;; esac
-    fi
-    heavy+="${module} "
-    mapfile -t deps < <(project_imports "${module}")
-    if [ "${#deps[@]}" -gt 0 ]; then
-      step "Imports of heavy module ${module}" "${jobs}" "${deps[@]}"
-    fi
-    step "Heavy module ${module}" 1 "${module}"
-  done
-  rest=()
-  for module in "${modules[@]}"; do
-    case "${heavy}" in
-      *" ${module} "*) ;;
-      *) rest+=("${module}") ;;
-    esac
-  done
+# With --targets and --with-checker, the list may be empty.
+if [ "${#modules[@]}" -gt 0 ]; then
+  if [ -n "${targets_file}" ]; then
+    step "Listed modules" "${modules[@]}"
+  else
+    step "Rules" "${modules[@]}"
+  fi
 fi
-
-if [ "${all_at_once}" = true ] && [ "${#rest[@]}" -gt 0 ]; then
-  batch_size="${#rest[@]}"
-fi
-batch_count=$(( (${#rest[@]} + batch_size - 1) / batch_size ))
-batch_number=1
-for ((first = 0; first < ${#rest[@]}; first += batch_size)); do
-  batch=("${rest[@]:first:batch_size}")
-  step "Rule batch ${batch_number}/${batch_count}" "${jobs}" "${batch[@]}"
-  batch_number=$((batch_number + 1))
-done
 
 if [ "${with_checker}" = true ]; then
-  step "${library}" "${jobs}" "${library}"
+  step "${library}" "${library}"
 fi
 
 if [ "${dry_run}" = true ]; then
+  if [ "${check_heartbeats}" = true ]; then
+    echo "Then: python3 scripts/check-command-heartbeats.py ${build_output}"
+  fi
   exit 0
 fi
 
-summary="${what}: ${#failed_steps[@]} step(s) failed, ${unfinished} unfinished (out of time), $(( $(date +%s) - start ))s"
+# Once the build is over, so that an expensive command does not cut it short.
+costly_commands=false
+if [ "${check_heartbeats}" = true ]; then
+  echo
+  python3 "${script_dir}/check-command-heartbeats.py" "${build_output}" || costly_commands=true
+fi
+
+summary="${what}: ${#failed_steps[@]} step(s) failed, ${unfinished} unfinished (out of time)"
+if [ "${costly_commands}" = true ]; then
+  summary+=", commands used too many heartbeats"
+fi
+summary+=", $(( $(date +%s) - start ))s"
 echo "${summary}" >> "${log}"
 echo
 echo "${summary}"
 if [ "${#failed_steps[@]}" -gt 0 ]; then
   echo "Failed steps (their errors are above, their output in ${log}.*.fail):" >&2
   printf '  %s\n' "${failed_steps[@]}" >&2
+  exit 1
+fi
+if [ "${costly_commands}" = true ]; then
   exit 1
 fi
 if [ "${unfinished}" -gt 0 ]; then

@@ -450,8 +450,10 @@ theorem EvaluateProofInternal.eo_str_rev_result_arg_typeof_seq
     have hNe := h
     rw [EvaluateProofInternal.str_rev_result_string (by
       intro hStuck
-      rw [hStuck] at hNe
-      simp [__eo_typeof] at hNe)] at h
+      -- `__eo_typeof Term.Stuck` is `Stuck` by definition; `simp [__eo_typeof]`
+      -- would build `__eo_typeof`'s private `eq_def` (about 40 s).
+      rw [hStuck, show __eo_typeof Term.Stuck = Term.Stuck by rfl] at hNe
+      cases hNe)] at h
     exact h
   all_goals
     apply EvaluateProofInternal.eo_typeof_apply_str_rev_eq_seq_arg

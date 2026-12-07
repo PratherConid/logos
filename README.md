@@ -66,7 +66,8 @@ Lean's bundled Clang cannot run against the host's glibc. The header of
 `scripts/lean-toolchain-env.sh` describes that fallback and what to do when it
 is not enough.
 
-The first build takes roughly 3.5 minutes currently. A second executable,
+The first build takes about six minutes on four cores (a GitHub runner,
+2026-12-06). A second executable,
 `logos-native`, reads an internal input format; see
 [docs/lean-native-proofs.md](docs/lean-native-proofs.md).
 
@@ -238,19 +239,15 @@ or, in one go, with the rest of the verification library:
 scripts/build-all-cpc-rules.sh --with-checker
 ```
 
-**Be warned that this takes hours.** The script builds one rule
-target at a time by default to keep peak memory bounded. On machines with more
-RAM, `--batch-size 2` (or a larger value) trades memory for speed, and
-`--jobs N` lets Lake run N Lean processes at once (the modules that need the
-most memory are then built first, one at a time); CI uses `--batch-size 50
---jobs 3` on 16 GB. `--all-at-once` builds every rule in one Lake invocation
-and may exhaust memory. The script is resumable: Lake caches completed
-targets, so an interrupted run picks up where it left off, and `--budget
-MINUTES` stops it on purpose. A failed rule does not stop the build; its errors
-are printed and the script exits 1 at the end. `--check` says whether
-everything is built, without building anything. To work on a single rule, build
-just that one with `scripts/build.sh Cpc.Proofs.Rules.<Rule>`. The build script
-routes proof targets to the verification project; the direct equivalent is
+**Be warned that this takes around an hour.** The script builds every rule in
+one Lake invocation, which runs a Lean process a core; `--jobs N` runs N at
+most. The script is resumable: Lake caches completed targets, so an interrupted
+run picks up where it left off, and `--budget MINUTES` stops it on purpose. A
+failed rule does not stop the build; its errors are printed and the script
+exits 1 at the end. `--check` says whether everything is built, without
+building anything. To work on a single rule, build just that one with
+`scripts/build.sh Cpc.Proofs.Rules.<Rule>`. The build script routes proof
+targets to the verification project; the direct equivalent is
 `lake -d verification build Cpc.Proofs.Rules.<Rule>`.
 
 To typecheck `Cpc.Proofs.Checker` and `Cpc.ApiCorrect` without building the
@@ -263,20 +260,22 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`, defined in
 `.github/workflows/cpc-proofs.yml`; locally, `scripts/run-ci.sh cpc-proofs`):
 
 - Every rule, `Cpc.Proofs.Checker`, `Cpc.ApiCorrect` and the rest of the
-  `CpcVerification` library are built. From scratch this is about 6.7 hours of
-  Lean, five in one job, so it is split: a base job builds what the rules
-  share, six jobs build the rules side by side (they do not import each other),
-  and a final job gathers their builds and builds the checker
-  (`scripts/cpc-proofs-plan.py` makes the split). When little is left to
-  build, the base job does it all.
+  `CpcVerification` library are built. From scratch this would take about 80
+  minutes in one job, so it is split: a base job builds what the rules share,
+  six jobs build the rules side by side (they do not import each other), and a
+  final job gathers their builds and builds the checker
+  (`scripts/cpc-proofs-plan.py` makes the split). That takes 53 minutes cold
+  (2026-12-06). When little is left to build, the base job does it all.
 - A failed batch does not stop the others. What every job built is saved, and
   re-running the failed jobs resumes from it.
 - A pull request's first run starts from main's cached build, and Lake rebuilds
   only what changed. One that changes proofs only takes minutes. One that adds
   a rule or changes a definition many proofs share rebuilds most of the proof,
-  and takes hours: every proof imports the generated `Cpc/Logos.lean`, which
-  lists the rules. Its later pushes start from its own last build, and rebuild
-  only what changed since.
+  and takes around an hour: every proof imports the generated
+  `Cpc/Logos.lean`, which lists the rules. Its later pushes start from its own
+  last build, and rebuild only what changed since. One that changes the
+  lakefiles' `weakLeanArgs` starts from scratch: Lake does not record them, so
+  it would otherwise keep what was built with the old ones.
 - Drafts get the quick checks only; the full proof is built when the pull
   request is marked ready for review, and on every push after that.
 - The repository's cache is limited to 10 GB. Only main saves the dependencies;
@@ -301,6 +300,15 @@ main (the `cpc-proofs` jobs of `.github/workflows/ci.yml`, defined in
 - A failed proof's Lean errors are printed in the job's log (after the
   collapsed output of the Lake invocation that failed) and shown as annotations
   on the run's summary page.
+- A Lean command (a theorem, a definition, an attribute, ...) that uses more
+  than 2*10^9 heartbeats fails the build, once the build is over. A heartbeat is
+  a small memory allocation (`maxHeartbeats` counts them in thousands), so the
+  count does not depend on how fast or busy the machine is. Both lakefiles turn
+  on Lean's profiler, in heartbeats, for commands of 10^9 or more, so the log
+  also shows those getting close, and `scripts/check-command-heartbeats.py`
+  reads the build's output.
+  A command that cannot be made faster yet can be allowed to take longer by
+  listing it there, with a TODO.
 - The `checker-boundary` group builds both executables in a temporary tree
   containing only their source imports, with all semantic and verification
   sources absent. This also excludes caches from earlier proof builds.
@@ -332,10 +340,9 @@ To run the same checks as CI locally, use:
 bash scripts/run-ci.sh
 ```
 
-This includes the full proof build (the `cpc-proofs` group), which takes hours
-from scratch and three Lean processes at a time, so 16 GB of memory; set
-`CPC_PROOFS_JOBS=1` for one at a time, or run the groups you need, e.g.
-`bash scripts/run-ci.sh regressions`.
+This includes the full proof build (the `cpc-proofs` group), which takes around
+an hour from scratch; set `CPC_PROOFS_JOBS=N` for N Lean processes at a time at
+most, or run the groups you need, e.g. `bash scripts/run-ci.sh regressions`.
 
 One of them, the `regeneration` group, recompiles the calculus and is skipped
 until `install/get-eo-compiler.sh` has been run once. See

@@ -101,6 +101,25 @@ theorem stableInAnyVarModel_eqTerm_of_congStableSpine
       (by simpa [eqTerm] using hEqBool)
       (congStableSpine_rebase hAgree hSpine)
 
+/-- `__mk_nary_cong_rhs` gets past its stuck arms on a nonempty premise
+conjunction only when the term is a binary application and the first premise is
+an equation. -/
+private theorem mk_nary_cong_rhs_and_shape_of_ne_stuck {t p rest : Term} :
+    __mk_nary_cong_rhs t (Term.Apply (Term.Apply (Term.UOp UserOp.and) p) rest) ≠
+      Term.Stuck ->
+    ∃ f s₁ argTail lhs rhs,
+      t = Term.Apply (Term.Apply f s₁) argTail ∧ p = mkEq lhs rhs := by
+  intro hProg
+  unfold __mk_nary_cong_rhs at hProg
+  split at hProg <;> try contradiction
+  next heq =>
+    cases heq
+    exact ⟨_, _, _, _, _, rfl, rfl⟩
+  next =>
+    -- The fall-through arm accepts only the empty conjunction `true`.
+    unfold __eo_l_1___mk_nary_cong_rhs at hProg
+    split at hProg <;> contradiction
+
 private theorem mk_nary_cong_rhs_congTypeSpine_of_list :
     ∀ (ps : List Term) (t : Term),
       RuleProofs.eo_has_smt_translation t ->
@@ -117,119 +136,83 @@ private theorem mk_nary_cong_rhs_congTypeSpine_of_list :
       all_goals exact CongTypeSpine.refl _
   | cons p ps ih =>
       intro t hTrans hBool hProg
-      cases p with
-      | Apply pf tail =>
-          cases pf with
-          | Apply pg lhs =>
-              cases pg with
-              | UOp op =>
-                  cases op
-                  case eq =>
-                    cases t with
-                    | Apply fn argTail =>
-                        cases fn with
-                        | Apply f s₁ =>
-                            have hHeadBool :
-                                RuleProofs.eo_has_bool_type (mkEq lhs tail) := by
-                              simpa [premiseAndFormulaList, mkEq] using
-                                hBool (mkEq lhs tail) (by simp [mkEq])
-                            have hRestBool : AllHaveBoolType ps := by
-                              intro q hq
-                              exact hBool q (by simp [hq])
-                            have hCond :
-                                __eo_eq s₁ lhs = Term.Boolean true := by
-                              cases hEq : __eo_eq s₁ lhs <;>
-                                simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                                  __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
-                                  native_teq, native_ite] at hProg
-                              case Boolean b =>
-                                cases b with
-                                | false =>
-                                    simp  at hProg
-                                | true =>
-                                    rfl
-                            have hStepEq :=
-                              mk_nary_cong_rhs_step_eq_of_eo_eq_true
-                                f s₁ argTail lhs tail (premiseAndFormulaList ps)
-                                hCond
-                            have hMkApplyNN :
-                                __eo_mk_apply (Term.Apply f tail)
-                                    (__mk_nary_cong_rhs argTail
-                                      (premiseAndFormulaList ps)) ≠
-                                  Term.Stuck := by
-                              rw [← hStepEq]
-                              exact hProg
-                            have hRecNN :
-                                __mk_nary_cong_rhs argTail
-                                    (premiseAndFormulaList ps) ≠
-                                  Term.Stuck :=
-                              eo_mk_apply_right_ne_stuck_of_ne_stuck
-                                (Term.Apply f tail)
-                                (__mk_nary_cong_rhs argTail
-                                  (premiseAndFormulaList ps))
-                                hMkApplyNN
-                            have hArgTailTrans :
-                                RuleProofs.eo_has_smt_translation argTail :=
-                              eo_apply_apply_arg_has_translation_of_has_translation
-                                f s₁ argTail hTrans
-                            have hRec :=
-                              ih argTail hArgTailTrans hRestBool hRecNN
-                            have hRecBool :
-                                RuleProofs.eo_has_bool_type
-                                  (mkEq argTail
-                                    (__mk_nary_cong_rhs argTail
-                                      (premiseAndFormulaList ps))) :=
-                              congTypeSpine_eq_has_bool_type argTail
-                                (__mk_nary_cong_rhs argTail
-                                  (premiseAndFormulaList ps))
-                                hArgTailTrans hRec
-                            have hLhs : lhs = s₁ :=
-                              eq_of_eo_eq_true s₁ lhs hCond
-                            subst lhs
-                            change CongTypeSpine
-                              (Term.Apply (Term.Apply f s₁) argTail)
-                              (__mk_nary_cong_rhs
-                                (Term.Apply (Term.Apply f s₁) argTail)
-                                (Term.Apply (Term.Apply (Term.UOp UserOp.and)
-                                  (mkEq s₁ tail)) (premiseAndFormulaList ps)))
-                            rw [hStepEq]
-                            rw [eo_mk_apply_eq_of_ne_stuck
-                              (Term.Apply f tail)
-                              (__mk_nary_cong_rhs argTail
-                                (premiseAndFormulaList ps))
-                              (by simp) hRecNN]
-                            exact CongTypeSpine.app
-                              (CongTypeSpine.app (CongTypeSpine.refl f)
-                                hHeadBool)
-                              hRecBool
-                        | _ =>
-                            exact False.elim (hProg (by
-                              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                                __eo_l_1___mk_nary_cong_rhs]))
-                    | _ =>
-                        exact False.elim (hProg (by
-                          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                            __eo_l_1___mk_nary_cong_rhs]))
-                  all_goals
-                    exact False.elim (hProg (by
-                      cases t <;>
-                        simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                          __eo_l_1___mk_nary_cong_rhs]))
-              | _ =>
-                  exact False.elim (hProg (by
-                    cases t <;>
-                      simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                        __eo_l_1___mk_nary_cong_rhs]))
-          | _ =>
-              exact False.elim (hProg (by
-                cases t <;>
-                  simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                    __eo_l_1___mk_nary_cong_rhs]))
-      | _ =>
-          exact False.elim (hProg (by
-            cases t <;>
-              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                __eo_l_1___mk_nary_cong_rhs]))
+      -- No case split on the term and premise: only their main-arm shapes
+      -- avoid the stuck arms.
+      obtain ⟨f, s₁, argTail, lhs, tail, rfl, rfl⟩ :=
+        mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+      have hHeadBool :
+          RuleProofs.eo_has_bool_type (mkEq lhs tail) := by
+        simpa [premiseAndFormulaList, mkEq] using
+          hBool (mkEq lhs tail) (by simp [mkEq])
+      have hRestBool : AllHaveBoolType ps := by
+        intro q hq
+        exact hBool q (by simp [hq])
+      have hCond :
+          __eo_eq s₁ lhs = Term.Boolean true := by
+        cases hEq : __eo_eq s₁ lhs <;>
+          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
+            __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
+            native_teq, native_ite] at hProg
+        case Boolean b =>
+          cases b with
+          | false =>
+              simp  at hProg
+          | true =>
+              rfl
+      have hStepEq :=
+        mk_nary_cong_rhs_step_eq_of_eo_eq_true
+          f s₁ argTail lhs tail (premiseAndFormulaList ps)
+          hCond
+      have hMkApplyNN :
+          __eo_mk_apply (Term.Apply f tail)
+              (__mk_nary_cong_rhs argTail
+                (premiseAndFormulaList ps)) ≠
+            Term.Stuck := by
+        rw [← hStepEq]
+        exact hProg
+      have hRecNN :
+          __mk_nary_cong_rhs argTail
+              (premiseAndFormulaList ps) ≠
+            Term.Stuck :=
+        eo_mk_apply_right_ne_stuck_of_ne_stuck
+          (Term.Apply f tail)
+          (__mk_nary_cong_rhs argTail
+            (premiseAndFormulaList ps))
+          hMkApplyNN
+      have hArgTailTrans :
+          RuleProofs.eo_has_smt_translation argTail :=
+        eo_apply_apply_arg_has_translation_of_has_translation
+          f s₁ argTail hTrans
+      have hRec :=
+        ih argTail hArgTailTrans hRestBool hRecNN
+      have hRecBool :
+          RuleProofs.eo_has_bool_type
+            (mkEq argTail
+              (__mk_nary_cong_rhs argTail
+                (premiseAndFormulaList ps))) :=
+        congTypeSpine_eq_has_bool_type argTail
+          (__mk_nary_cong_rhs argTail
+            (premiseAndFormulaList ps))
+          hArgTailTrans hRec
+      have hLhs : lhs = s₁ :=
+        eq_of_eo_eq_true s₁ lhs hCond
+      subst lhs
+      change CongTypeSpine
+        (Term.Apply (Term.Apply f s₁) argTail)
+        (__mk_nary_cong_rhs
+          (Term.Apply (Term.Apply f s₁) argTail)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.and)
+            (mkEq s₁ tail)) (premiseAndFormulaList ps)))
+      rw [hStepEq]
+      rw [eo_mk_apply_eq_of_ne_stuck
+        (Term.Apply f tail)
+        (__mk_nary_cong_rhs argTail
+          (premiseAndFormulaList ps))
+        (by simp) hRecNN]
+      exact CongTypeSpine.app
+        (CongTypeSpine.app (CongTypeSpine.refl f)
+          hHeadBool)
+        hRecBool
 
 private theorem mk_nary_cong_rhs_congStableSpine_of_list
     (M : SmtModel) (hM : model_wf M) :
@@ -248,142 +231,106 @@ private theorem mk_nary_cong_rhs_congStableSpine_of_list
       all_goals exact CongStableSpine.refl _
   | cons p ps ih =>
       intro t hEvidence hTrans hProg
-      cases p with
-      | Apply pf tail =>
-          cases pf with
-          | Apply pg lhs =>
-              cases pg with
-              | UOp op =>
-                  cases op
-                  case eq =>
-                    cases t with
-                    | Apply fn argTail =>
-                        cases fn with
-                        | Apply f s₁ =>
-                            have hHeadStable :
-                                StableInAnyVarModel M (mkEq lhs tail) := by
-                              intro N hN hAgree
-                              exact hEvidence.true_in_var_model N hN hAgree
-                                (mkEq lhs tail) (by simp [mkEq])
-                            have hRestEvidence :
-                                RulePremiseEvidence M ps := by
-                              refine ⟨?_, ?_⟩
-                              · intro q hq
-                                exact hEvidence q (by simp [hq])
-                              · intro N hN hAgree q hq
-                                exact hEvidence.true_in_var_model N hN hAgree
-                                  q (by simp [hq])
-                            have hRestBool : AllHaveBoolType ps := by
-                              intro q hq
-                              exact RuleProofs.eo_has_bool_type_of_interprets_true
-                                M q (hRestEvidence.true_here q hq)
-                            have hCond :
-                                __eo_eq s₁ lhs = Term.Boolean true := by
-                              cases hEq : __eo_eq s₁ lhs <;>
-                                simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                                  __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
-                                  native_teq, native_ite] at hProg
-                              case Boolean b =>
-                                cases b with
-                                | false =>
-                                    simp at hProg
-                                | true =>
-                                    rfl
-                            have hStepEq :=
-                              mk_nary_cong_rhs_step_eq_of_eo_eq_true
-                                f s₁ argTail lhs tail (premiseAndFormulaList ps)
-                                hCond
-                            have hMkApplyNN :
-                                __eo_mk_apply (Term.Apply f tail)
-                                    (__mk_nary_cong_rhs argTail
-                                      (premiseAndFormulaList ps)) ≠
-                                  Term.Stuck := by
-                              rw [← hStepEq]
-                              exact hProg
-                            have hRecNN :
-                                __mk_nary_cong_rhs argTail
-                                    (premiseAndFormulaList ps) ≠
-                                  Term.Stuck :=
-                              eo_mk_apply_right_ne_stuck_of_ne_stuck
-                                (Term.Apply f tail)
-                                (__mk_nary_cong_rhs argTail
-                                  (premiseAndFormulaList ps))
-                                hMkApplyNN
-                            have hArgTailTrans :
-                                RuleProofs.eo_has_smt_translation argTail :=
-                              eo_apply_apply_arg_has_translation_of_has_translation
-                                f s₁ argTail hTrans
-                            have hRec :=
-                              ih argTail hRestEvidence hArgTailTrans hRecNN
-                            have hRecType :=
-                              mk_nary_cong_rhs_congTypeSpine_of_list ps
-                                argTail hArgTailTrans hRestBool hRecNN
-                            have hRecBool :
-                                RuleProofs.eo_has_bool_type
-                                  (mkEq argTail
-                                    (__mk_nary_cong_rhs argTail
-                                      (premiseAndFormulaList ps))) :=
-                              congTypeSpine_eq_has_bool_type argTail
-                                (__mk_nary_cong_rhs argTail
-                                  (premiseAndFormulaList ps))
-                                hArgTailTrans hRecType
-                            have hRecStable :
-                                StableInAnyVarModel M
-                                  (mkEq argTail
-                                    (__mk_nary_cong_rhs argTail
-                                      (premiseAndFormulaList ps))) := by
-                              intro N hN hAgree
-                              exact congStableSpine_eq_true N hN argTail
-                                (__mk_nary_cong_rhs argTail
-                                  (premiseAndFormulaList ps))
-                                hRecBool (congStableSpine_rebase hAgree hRec)
-                            have hLhs : lhs = s₁ :=
-                              eq_of_eo_eq_true s₁ lhs hCond
-                            subst lhs
-                            change CongStableSpine M
-                              (Term.Apply (Term.Apply f s₁) argTail)
-                              (__mk_nary_cong_rhs
-                                (Term.Apply (Term.Apply f s₁) argTail)
-                                (Term.Apply (Term.Apply (Term.UOp UserOp.and)
-                                  (mkEq s₁ tail)) (premiseAndFormulaList ps)))
-                            rw [hStepEq]
-                            rw [eo_mk_apply_eq_of_ne_stuck
-                              (Term.Apply f tail)
-                              (__mk_nary_cong_rhs argTail
-                                (premiseAndFormulaList ps))
-                              (by simp) hRecNN]
-                            exact CongStableSpine.app
-                              (CongStableSpine.app (CongStableSpine.refl f)
-                                hHeadStable)
-                              hRecStable
-                        | _ =>
-                            exact False.elim (hProg (by
-                              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                                __eo_l_1___mk_nary_cong_rhs]))
-                    | _ =>
-                        exact False.elim (hProg (by
-                          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                            __eo_l_1___mk_nary_cong_rhs]))
-                  all_goals
-                    exact False.elim (hProg (by
-                      cases t <;>
-                        simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                          __eo_l_1___mk_nary_cong_rhs]))
-              | _ =>
-                  exact False.elim (hProg (by
-                    cases t <;>
-                      simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                        __eo_l_1___mk_nary_cong_rhs]))
-          | _ =>
-              exact False.elim (hProg (by
-                cases t <;>
-                  simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                    __eo_l_1___mk_nary_cong_rhs]))
-      | _ =>
-          exact False.elim (hProg (by
-            cases t <;>
-              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                __eo_l_1___mk_nary_cong_rhs]))
+      -- No case split on the term and premise: only their main-arm shapes
+      -- avoid the stuck arms.
+      obtain ⟨f, s₁, argTail, lhs, tail, rfl, rfl⟩ :=
+        mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+      have hHeadStable :
+          StableInAnyVarModel M (mkEq lhs tail) := by
+        intro N hN hAgree
+        exact hEvidence.true_in_var_model N hN hAgree
+          (mkEq lhs tail) (by simp [mkEq])
+      have hRestEvidence :
+          RulePremiseEvidence M ps := by
+        refine ⟨?_, ?_⟩
+        · intro q hq
+          exact hEvidence q (by simp [hq])
+        · intro N hN hAgree q hq
+          exact hEvidence.true_in_var_model N hN hAgree
+            q (by simp [hq])
+      have hRestBool : AllHaveBoolType ps := by
+        intro q hq
+        exact RuleProofs.eo_has_bool_type_of_interprets_true
+          M q (hRestEvidence.true_here q hq)
+      have hCond :
+          __eo_eq s₁ lhs = Term.Boolean true := by
+        cases hEq : __eo_eq s₁ lhs <;>
+          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
+            __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
+            native_teq, native_ite] at hProg
+        case Boolean b =>
+          cases b with
+          | false =>
+              simp at hProg
+          | true =>
+              rfl
+      have hStepEq :=
+        mk_nary_cong_rhs_step_eq_of_eo_eq_true
+          f s₁ argTail lhs tail (premiseAndFormulaList ps)
+          hCond
+      have hMkApplyNN :
+          __eo_mk_apply (Term.Apply f tail)
+              (__mk_nary_cong_rhs argTail
+                (premiseAndFormulaList ps)) ≠
+            Term.Stuck := by
+        rw [← hStepEq]
+        exact hProg
+      have hRecNN :
+          __mk_nary_cong_rhs argTail
+              (premiseAndFormulaList ps) ≠
+            Term.Stuck :=
+        eo_mk_apply_right_ne_stuck_of_ne_stuck
+          (Term.Apply f tail)
+          (__mk_nary_cong_rhs argTail
+            (premiseAndFormulaList ps))
+          hMkApplyNN
+      have hArgTailTrans :
+          RuleProofs.eo_has_smt_translation argTail :=
+        eo_apply_apply_arg_has_translation_of_has_translation
+          f s₁ argTail hTrans
+      have hRec :=
+        ih argTail hRestEvidence hArgTailTrans hRecNN
+      have hRecType :=
+        mk_nary_cong_rhs_congTypeSpine_of_list ps
+          argTail hArgTailTrans hRestBool hRecNN
+      have hRecBool :
+          RuleProofs.eo_has_bool_type
+            (mkEq argTail
+              (__mk_nary_cong_rhs argTail
+                (premiseAndFormulaList ps))) :=
+        congTypeSpine_eq_has_bool_type argTail
+          (__mk_nary_cong_rhs argTail
+            (premiseAndFormulaList ps))
+          hArgTailTrans hRecType
+      have hRecStable :
+          StableInAnyVarModel M
+            (mkEq argTail
+              (__mk_nary_cong_rhs argTail
+                (premiseAndFormulaList ps))) := by
+        intro N hN hAgree
+        exact congStableSpine_eq_true N hN argTail
+          (__mk_nary_cong_rhs argTail
+            (premiseAndFormulaList ps))
+          hRecBool (congStableSpine_rebase hAgree hRec)
+      have hLhs : lhs = s₁ :=
+        eq_of_eo_eq_true s₁ lhs hCond
+      subst lhs
+      change CongStableSpine M
+        (Term.Apply (Term.Apply f s₁) argTail)
+        (__mk_nary_cong_rhs
+          (Term.Apply (Term.Apply f s₁) argTail)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.and)
+            (mkEq s₁ tail)) (premiseAndFormulaList ps)))
+      rw [hStepEq]
+      rw [eo_mk_apply_eq_of_ne_stuck
+        (Term.Apply f tail)
+        (__mk_nary_cong_rhs argTail
+          (premiseAndFormulaList ps))
+        (by simp) hRecNN]
+      exact CongStableSpine.app
+        (CongStableSpine.app (CongStableSpine.refl f)
+          hHeadStable)
+        hRecStable
 
 private inductive TypedListShape : Term -> Prop where
   | nil (T : Term) :
@@ -1010,6 +957,15 @@ private theorem smt_value_rel_model_eval_not_of_rel
   case Boolean b₁ b₂ =>
     cases b₁ <;> cases b₂ <;> simp  at hRel ⊢
 
+/-- Related SMT values are equal, unless both are regular languages. -/
+private theorem smt_value_rel_eq_or_reglan {a c : SmtValue} :
+    RuleProofs.smt_value_rel a c ->
+    a = c ∨ ∃ r₁ r₂, a = SmtValue.RegLan r₁ ∧ c = SmtValue.RegLan r₂ := by
+  intro hRel
+  by_cases hReg : ∃ r₁ r₂, a = SmtValue.RegLan r₁ ∧ c = SmtValue.RegLan r₂
+  · exact Or.inr hReg
+  · exact Or.inl ((RuleProofs.smt_value_rel_iff_eq a c hReg).1 hRel)
+
 private theorem smt_value_rel_model_eval_and_of_rel
     (a b c d : SmtValue) :
     RuleProofs.smt_value_rel a c ->
@@ -1017,12 +973,13 @@ private theorem smt_value_rel_model_eval_and_of_rel
     RuleProofs.smt_value_rel
       (__smtx_model_eval_and a b) (__smtx_model_eval_and c d) := by
   intro hAC hBD
-  unfold RuleProofs.smt_value_rel at hAC hBD ⊢
-  cases a <;> cases b <;> cases c <;> cases d <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_and, native_veq] at hAC hBD ⊢
-  case Boolean.Boolean.Boolean.Boolean a₁ b₁ c₁ d₁ =>
-    cases a₁ <;> cases b₁ <;> cases c₁ <;> cases d₁ <;>
-      simp  at hAC hBD ⊢
+  -- No case split on the four values: related arguments are equal, or both
+  -- regular languages, which `and` maps to `NotValue` on both sides.
+  rcases smt_value_rel_eq_or_reglan hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · rcases smt_value_rel_eq_or_reglan hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
+    · exact RuleProofs.smt_value_rel_refl _
+    · cases a <;> exact RuleProofs.smt_value_rel_refl _
+  · exact RuleProofs.smt_value_rel_refl _
 
 /-- SMT Boolean negation is congruent with respect to `smt_value_rel`. -/
 theorem smt_value_rel_not_congr
@@ -1049,12 +1006,13 @@ theorem smt_value_rel_or_congr
     RuleProofs.smt_value_rel
       (__smtx_model_eval_or a b) (__smtx_model_eval_or c d) := by
   intro hAC hBD
-  unfold RuleProofs.smt_value_rel at hAC hBD ⊢
-  cases a <;> cases b <;> cases c <;> cases d <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_or, native_veq] at hAC hBD ⊢
-  case Boolean.Boolean.Boolean.Boolean a₁ b₁ c₁ d₁ =>
-    cases a₁ <;> cases b₁ <;> cases c₁ <;> cases d₁ <;>
-      simp at hAC hBD ⊢
+  -- As for `and`: related arguments are equal, or both regular languages,
+  -- which `or` maps to `NotValue` on both sides.
+  rcases smt_value_rel_eq_or_reglan hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · rcases smt_value_rel_eq_or_reglan hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
+    · exact RuleProofs.smt_value_rel_refl _
+    · cases a <;> exact RuleProofs.smt_value_rel_refl _
+  · exact RuleProofs.smt_value_rel_refl _
 
 /-- SMT Boolean implication is congruent with respect to `smt_value_rel`. -/
 theorem smt_value_rel_imp_congr

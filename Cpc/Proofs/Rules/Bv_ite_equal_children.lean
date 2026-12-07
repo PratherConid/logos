@@ -31,26 +31,11 @@ private theorem typeof_bvite_same_not_stuck_implies_args (cTy xTy : Term) :
     intro hXTy
     subst xTy
     exact hNotStuck rfl
+  -- Any other condition type falls through to the last, catch-all arm.
   have hCTy :
       cTy = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
-    by_cases hCTy : cTy = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1)
-    · exact hCTy
-    · exfalso
-      apply hNotStuck
-      cases xTy <;> try rfl
-      all_goals
-        cases cTy <;> try rfl
-        rename_i f w
-        cases f <;> try rfl
-        rename_i op
-        cases op <;> try rfl
-        cases w <;> try rfl
-        rename_i n
-        by_cases hn : n = 1
-        · subst n
-          exact False.elim (hCTy rfl)
-        · simp [__eo_typeof_bvite, __eo_requires, __eo_eq, native_ite,
-            native_teq, native_not, hn]
+    by_contra hCTy
+    simp [__eo_typeof_bvite, hXTyNN, hCTy] at hNotStuck
   exact ⟨hCTy, hXTyNN⟩
 
 private theorem typeof_args_of_prog_bv_ite_equal_children_bool (c1 x1 : Term) :

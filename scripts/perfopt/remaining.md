@@ -1,0 +1,129 @@
+# What is still slow
+
+Measured on branch `opt-slow-theorems` (December 2026), single-threaded, with the profiling flags.
+The `StrInReConsume` row was measured again after the follow-ups of branch `proof-opt`, with
+`time_file.py`.
+
+- **The whole proof** (890 modules) builds in 1.7 h (6,055 s).
+- **7 commands** are still at 10 s or more. They are listed below.
+- **The slowest module**, `Closed/Support` (208 s), has none of them: its time is spread over 372
+  theorems.
+
+## Commands of 10 s or more
+
+| Command | Time | Why |
+|---|---|---|
+| `Translation/Base.eo_to_smt_boolean` | 48.7 s | intended: it makes `__eo_to_smt.eq_def` and the arm equations once, for every module below |
+| `ModelEval.model_eval_boolean_eq`, `ModelEval.typeof_boolean_eq` | 21.0 s, 19.6 s | intended: the same for `__smtx_model_eval` and `__smtx_typeof` |
+| `Rules/Bv_extract_mult_leading_bit.facts_bvExtractMultLeadingProgram` | 42.8 s | generator: the program's match splitter (16 discriminants) |
+| `BvConcatPullupSupport.bvConcatPullup3_premise_shape` | 21.4 s | generator: the program's match splitter |
+| `StrInReConsume/Basic.str_re_consume_rec_re_none_eq` | 11.3 s | intended: it makes `__str_re_consume_rec`'s equation lemmas once, for the arm theorems of `Basic` that Semantics, Reverse and Normalization rewrite with |
+| `Rules/Str_in_re_eval.cmd_step_str_in_re_eval_properties` | 10.1 s | borderline: 9.2 s in an earlier build |
+
+Four more measured 9–11 s across builds:
+- `Evaluate/Typeof.run_evaluate_typeof_apply_uop`;
+- `Evaluate/SoundFinal.run_evaluate_sound_active_apply_core`;
+- `TypedListSubstitutionSupport.eo_typeof_typed_list_cons_tail_typed_of_typed`;
+- `Substitute/SubstitutePreservationTernaryBviteOps.eo_typeof_bvite_arg_types_of_ne_stuck`.
+
+The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the support modules.
+
+## Follow-ups
+
+**Generator changes** (ask first):
+- Expose the bodies of `__eo_typeof` and `__run_evaluate`, so that their equation lemmas can be
+  made once and shared.
+- Split the `Stuck` checks out of the large program matches, so that their splitters are small.
+
+**Generated names in proofs** (from before the pass; code quality, not time):
+- **The uses:** 4,589 uses of `f.eq_N` (2,704) and `f.eq_def` (1,885), in 512 proof modules.
+  They break the README's "no generated names" rule: an `eq_N` changes meaning when the
+  generator reorders the arms.
+  - `__smtx_model_eval` (2,242 uses, 397 modules), `__smtx_typeof` (1,384 uses, 259 modules),
+    and 9 other functions of `Cpc/SmtModel.lean` and `Cpc/SmtTyping.lean` (153 uses). Their
+    bodies are exposed, so their lemmas are made once, upstream, and the uses cost no time.
+  - 193 functions of `Cpc/Logos.lean`: 772 uses in 129 modules, such as `__re_rev_map_rev` (42),
+    `__str_flatten` (27) and `__are_distinct_terms_type` (24). Their lemmas are private, so each
+    module that names one makes all of that function's equation lemmas again.
+  - 38 uses of other functions: Lean core (`Nat.toDigitsCore`), proof-local definitions, and
+    `Cpc/SmtTranslate.lean` and `Cpc/SmtEval.lean`.
+- **The most uses:** `Evaluate/SoundBitVec` (256), `Rules/Arith_reduction` (193),
+  `BvBitblastSupport` (120), `Closed/IsClosedRec` (116), `Evaluate/SoundArith` (112),
+  `Evaluate/SoundBoolString` (100).
+- **The fix:**
+  - `rw [f.eq_N]` becomes `simp only [f]`, not `rw [f]` (see `fixes.md`).
+  - `rw [f.eq_def]` becomes `unfold f`. It unfolds every application of `f`, so check the goal.
+  - For a function of `Cpc/Logos.lean`, an `rfl` lemma for the one arm, or a shared arm
+    theorem, also saves making the lemmas.
+- **The list:** `grep -rnE "\.(eq_[0-9]+|eq_def)\b" Cpc/Proofs --include=*.lean` (4,322 lines,
+  comments included).
+
+**Proofs over 1,000 lines** (code quality, not time), then a CI check against them:
+- **The measure:** a theorem's non-blank lines, from `theorem` to the next top-level command.
+- **The proofs:** 17 theorems are over 1,000 lines, all in `Cpc/Proofs`. The longest are case
+  splits with a branch a constructor: `run_evaluate_typeof_apply_binary_uop` is one
+  `cases op with` over 45 binary operators.
+
+  | Theorem | Lines |
+  |---|---|
+  | `Evaluate/Typeof.run_evaluate_typeof_apply_binary_uop` | 3,842 |
+  | `SubstitutePreservationSupport.substitute_simul_special_head_preserves` | 3,577 |
+  | `SubstitutePreservationSupport.substitute_simul_apply_apply_head_preserves` | 3,514 |
+  | `RuleLemmas.cmd_step_proven_facts_of_invariants` (generated) | 3,147 |
+  | `Rules/Aci_norm.smt_value_rel_of_aci_norm_eq_true_normal_forms` | 2,361 |
+  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply` | 1,890 |
+  | `StrInReConsume/Reverse.str_re_consume_rec_unrev_semantic_local` | 1,822 |
+  | `Cong/TrueSpine.congTrueSpine_eq_true` | 1,704 |
+  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder_binary_uop` | 1,683 |
+  | `Cong/TypeSpine.congTypeSpine_eq_has_bool_type` | 1,617 |
+  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder` | 1,317 |
+  | `Evaluate/Typeof.run_evaluate_typeof_apply_uop` | 1,278 |
+  | `Rules/Concat_eq.step_concat_eq_core` | 1,255 |
+  | `StrReplaceReAllCaseSupport.str_replace_re_all_reduction_pred_true` | 1,101 |
+  | `RelCoincidenceSupport.smt_model_eval_rel_of_var_rel_lt` | 1,074 |
+  | `Translation/Full.eo_to_smt_typeof_matches_translation_and_valid` | 1,073 |
+  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply_uop_application_head_obligation` | 1,030 |
+- **The fix:** split each into theorems of at most 1,000 lines, such as one a branch (or a group
+  of similar branches) that the original theorem then cases into. Keep them in the same module:
+  a function of `Cpc/Logos.lean` named in another module has its equation lemmas made again
+  there. Time each module before and after (`time_file.py`), since a split can be slower.
+  `RuleLemmas` is generated: splitting it is a generator change (ask first).
+- **The check:** a textual script, like `scripts/check-rule-style.sh`, run in the
+  `proof-modularity` group of `scripts/run-ci.sh` (no build needed). It fails on a theorem over
+  1,000 lines, except the ones it lists, each with a TODO, as `check-command-heartbeats.py` does. It
+  can go in before the splits, listing the theorems above; each split then removes one.
+
+**The repo-wide `maxHeartbeats` increase** (time and robustness):
+- **The increase:** Lean's default is 200,000 (thousands of heartbeats, i.e. small allocations).
+  The repository raises it almost everywhere, so a proof can get much more expensive without
+  failing.
+  - Both lakefiles pass `-DmaxHeartbeats=10000000` (50x) for `Cpc` and `CpcVerification`.
+    `time_file.py` and `scripts/check-checker-soundness.sh` copy it.
+  - 909 files set it themselves, which overrides the lakefiles: 902 at file level to
+    10,000,000, including 629 of the 630 rule files (`Uf_sbv_to_int_elim` sets 4,000,000). A
+    few go higher: no limit (`0`) in `CheckerCore`,
+    both `CheckerState`s and `Invariants/Stability`, 1,000,000,000 in `QdsCtor`, 40,000,000 in
+    the two `StrReplaceReAll` supports, and 18 declarations with `100000000 in`.
+  - The generator writes it into `Cpc/Logos.lean`, `SmtTranslate`, `SmtTyping`, `RuleLemmas` and
+    `CpcMini/Logos.lean`. It is also in ethos's rule template
+    (`plugins/lean_meta/lean_meta_rule.lean`), which the rule files started from.
+- **What the default would catch** (measured 2026-12-05 with `trace.profiler.useHeartbeats`, in
+  thousands): the largest nodes are the match splitters of `Bv_extract_mult_leading_bit`
+  (1,107,000), `BvConcatPullupSupport` (518,000) and `__eo_to_smt` (317,000), and the equation
+  lemmas of `__smtx_model_eval` and `__smtx_typeof` (208,000). The largest proof is Aci_norm's
+  `smt_value_rel_of_aci_norm_guard_true` (185,000). Only the modules of the commands of 10 s or
+  more above were measured.
+  - Not yet known: whether `maxHeartbeats` limits those on-demand lemmas. The profiler reports
+    them apart from the theorem that needed them.
+- **The fix:**
+  - Remove the file-level `set_option maxHeartbeats` from the proof files, and
+    `-DmaxHeartbeats` from the lakefiles and `time_file.py`, so that the default applies.
+    Removing `0` (no limit) matters most.
+  - Build. A declaration that now fails either gets faster, or gets
+    `set_option maxHeartbeats N in` with N about twice its count and a TODO, as
+    `check-command-heartbeats.py` lists its exceptions.
+  - The generated files and the ethos template are generator changes (ask first; ethos is best
+    left alone). The template affects only new rule files, so the existing ones can change
+    without it.
+- **The check:** `scripts/check-rule-style.sh` (textual) can then fail on a file-level
+  `set_option maxHeartbeats` in a proof file, so it doesn't come back with a new rule file.

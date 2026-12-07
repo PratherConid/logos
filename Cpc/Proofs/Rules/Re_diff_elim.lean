@@ -16,19 +16,6 @@ attribute [-instance] List.instMonad List.instAlternativeMonad_mathlib
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_re_concat_eq_reglan_of_ne_stuck (T U : Term)
-    (h : __eo_typeof_re_concat T U ≠ Term.Stuck) :
-    T = Term.RegLan ∧ U = Term.RegLan := by
-  cases T with
-  | UOp opT =>
-      cases opT <;> cases U with
-      | UOp opU =>
-          cases opU <;> simp [__eo_typeof_re_concat] at h ⊢
-      | _ =>
-          simp [__eo_typeof_re_concat] at h
-  | _ =>
-      cases U <;> simp [__eo_typeof_re_concat] at h
-
 private theorem smt_value_rel_re_diff_elim (r s : SmtRegLan) :
     RuleProofs.smt_value_rel
       (__smtx_model_eval_re_diff (SmtValue.RegLan r) (SmtValue.RegLan s))
@@ -289,10 +276,11 @@ by
                                 (Term.Apply Term.re_inter
                                   (Term.Apply Term.re_comp a2))
                                 Term.re_all)) := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- Neither argument is stuck (`simp` discharges the main
+                      -- arm's side conditions with `hA1NotStuck` and
+                      -- `hA2NotStuck`), so the program takes its main arm.
+                      change __eo_prog_re_diff_elim a1 a2 = _
+                      simp [__eo_prog_re_diff_elim]
                     simpa [lhs, rhs, inner, comp] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =
@@ -304,7 +292,7 @@ by
                       __eo_typeof a1 = Term.RegLan ∧ __eo_typeof a2 = Term.RegLan := by
                     change __eo_typeof_re_concat (__eo_typeof a1) (__eo_typeof a2) ≠
                       Term.Stuck at hLhsNotStuck
-                    exact eo_typeof_re_concat_eq_reglan_of_ne_stuck
+                    exact RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck
                       (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
                   have hProps :
                       StepRuleProperties M (premiseTermList s CIndexList.nil)

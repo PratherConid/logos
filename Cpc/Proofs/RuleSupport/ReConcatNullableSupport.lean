@@ -314,23 +314,12 @@ abbrev tReConcat (p q : Term) : Term :=
 
 /-! ## Typing facts threaded through `re_concat` list operations -/
 
-/-- A non-stuck `__eo_typeof_re_concat` forces both type arguments to be `RegLan`. -/
-theorem typeof_re_concat_args_reglan (T U : Term)
-    (h : __eo_typeof_re_concat T U ≠ Term.Stuck) :
-    T = Term.UOp UserOp.RegLan ∧ U = Term.UOp UserOp.RegLan := by
-  cases T with
-  | UOp opT =>
-      cases opT <;> cases U with
-      | UOp opU => cases opU <;> simp [__eo_typeof_re_concat] at h ⊢
-      | _ => simp [__eo_typeof_re_concat] at h
-  | _ => cases U <;> simp [__eo_typeof_re_concat] at h
-
 /-- Term-level inversion: a non-stuck `re_concat` application has `RegLan` arguments. -/
 theorem eo_typeof_re_concat_term_args (p q : Term)
     (h : __eo_typeof (tReConcat p q) ≠ Term.Stuck) :
     __eo_typeof p = Term.UOp UserOp.RegLan ∧ __eo_typeof q = Term.UOp UserOp.RegLan := by
   have h' : __eo_typeof_re_concat (__eo_typeof p) (__eo_typeof q) ≠ Term.Stuck := h
-  exact typeof_re_concat_args_reglan _ _ h'
+  exact RuleProofs.eo_typeof_re_concat_args_reglan_of_ne_stuck _ _ h'
 
 /-- If the type of a `re_concat` list-concatenation is non-stuck, so is the type of the
 right-hand tail. -/

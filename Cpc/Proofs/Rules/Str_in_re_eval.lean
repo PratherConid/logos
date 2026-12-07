@@ -57,10 +57,13 @@ private theorem str_in_re_eval_valid_properties
     rw [hCheckedResult] at hReqEq
     exact hReqEq
   rcases eo_is_str_eq_true_cases s hStrReq with ⟨str, rfl⟩
-  subst b
+  -- Replace `b` by `side`, not by `checkedSide` (as a bare `subst b` would via
+  -- `hReqEq`): `checkedSide` matches `side` only after unfolding
+  -- `__str_eval_str_in_re_rec`, which made every later step slow.
+  subst hSideEqB
   change StepRuleProperties M []
     (__eo_requires checkedSide side body)
-  rw [hSideEqB, hReqResult]
+  rw [hReqResult]
   have hEqTrans :
       RuleProofs.eo_has_smt_translation
         (Term.Apply (Term.Apply (Term.UOp UserOp.eq) strIn) side) := by

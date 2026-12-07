@@ -387,36 +387,33 @@ private theorem listCanonical_of_smt_type
     __smtx_typeof (__eo_to_smt t) = SmtType.BitVec w ->
     ListCanonical M w t
   | t, hList, hTy => by
-      induction t using __eo_get_elements_rec.induct with
-      | case1 =>
-          simp [__eo_is_list] at hList
-      | case2 f x xs ih =>
-          have hf : f = Term.UOp UserOp.bvand :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.bvand) f x xs hList
-          subst f
-          have hXsList :
-              __eo_is_list (Term.UOp UserOp.bvand) xs =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.bvand) x xs hList
-          have hArgs := bvand_args_of_bitvec_type x xs w (by
-            simpa [band] using hTy)
-          exact ⟨
-            evalCanonical_of_smt_type M hM x w hArgs.1,
-            ih hXsList hArgs.2⟩
-      | case3 t _hNil hNot =>
-          cases t with
-          | Apply f xs =>
-              cases f with
-              | Apply g x =>
-                  exact False.elim (hNot g x xs rfl)
-              | _ =>
-                  simpa [ListCanonical] using
-                    evalCanonical_of_smt_type M hM _ w hTy
+      -- Recursion on the tail, not `__eo_get_elements_rec.induct`: Lean makes that
+      -- lemma in each module that uses it, and two copies clash in an importer.
+      -- Any term but a cons cell, `Stuck` too, is a single canonical value.
+      cases t with
+      | Apply g xs =>
+          cases g with
+          | Apply f x =>
+              have hf : f = Term.UOp UserOp.bvand :=
+                eo_is_list_cons_head_eq_of_true
+                  (Term.UOp UserOp.bvand) f x xs hList
+              subst f
+              have hXsList :
+                  __eo_is_list (Term.UOp UserOp.bvand) xs =
+                    Term.Boolean true :=
+                eo_is_list_tail_true_of_cons_self
+                  (Term.UOp UserOp.bvand) x xs hList
+              have hArgs := bvand_args_of_bitvec_type x xs w (by
+                simpa [band] using hTy)
+              exact ⟨
+                evalCanonical_of_smt_type M hM x w hArgs.1,
+                listCanonical_of_smt_type M hM w xs hXsList hArgs.2⟩
           | _ =>
               simpa [ListCanonical] using
                 evalCanonical_of_smt_type M hM _ w hTy
+      | _ =>
+          simpa [ListCanonical] using
+            evalCanonical_of_smt_type M hM _ w hTy
 
 private theorem is_list_true_ne_stuck {t : Term} :
     __eo_is_list (Term.UOp UserOp.bvand) t = Term.Boolean true ->

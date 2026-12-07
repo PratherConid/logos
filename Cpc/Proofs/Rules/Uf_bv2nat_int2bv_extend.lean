@@ -71,9 +71,10 @@ private theorem prog_uf_bv2nat_int2bv_extend_eq
             (__eo_eq w1 lw3))
           (__eo_eq t1 lt3))
         (Term.Boolean true) (ufBv2natInt2bvExtendConclusion w1 t1 n1) := by
-  cases w1 <;> cases t1 <;> cases n1 <;>
-    simp [__eo_prog_uf_bv2nat_int2bv_extend, ufBv2natInt2bvExtendConclusion,
-      intToBvTerm, ubvToIntTerm, zeroBvTerm, concatTerm] at hW hT hN ⊢
+  -- The `≠ Stuck` facts rule out the three `Stuck` arms, so `simp` takes the
+  -- premise-matching arm without a case split on the arguments.
+  simp [__eo_prog_uf_bv2nat_int2bv_extend, ufBv2natInt2bvExtendConclusion,
+    intToBvTerm, ubvToIntTerm, zeroBvTerm, concatTerm, hW, hT, hN]
 
 private theorem args_ne_stuck_of_prog_not_stuck
     (w1 t1 n1 p1 p2 : Term)

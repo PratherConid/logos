@@ -5344,11 +5344,11 @@ private theorem re_ac_merge_union_l3_eval_rel
   · have hEq :
         __eo_l_3___re_ac_merge (Term.UOp UserOp.re_union) a b =
           __eo_l_4___re_ac_merge (Term.UOp UserOp.re_union) a b := by
-      cases b
-      case Apply bf rr =>
-        cases bf <;> cases a <;> simp_all [__eo_l_3___re_ac_merge]
-      all_goals
-        cases a <;> simp_all [__eo_l_3___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the binary
+      -- application arm by discharging their side conditions with `hANe`,
+      -- `hBNe` and `hBShape`.
+      simp only [not_exists] at hBShape
+      simp [__eo_l_3___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_union_l4_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval hANe hBNe
@@ -5501,11 +5501,11 @@ private theorem re_ac_merge_union_l2_eval_rel
   · have hEq :
         __eo_l_2___re_ac_merge (Term.UOp UserOp.re_union) a b =
           __eo_l_3___re_ac_merge (Term.UOp UserOp.re_union) a b := by
-      cases a
-      case Apply af rr =>
-        cases af <;> cases b <;> simp_all [__eo_l_2___re_ac_merge]
-      all_goals
-        cases b <;> simp_all [__eo_l_2___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the binary
+      -- application arm by discharging their side conditions with `hANe`,
+      -- `hBNe` and `hAShape`.
+      simp only [not_exists] at hAShape
+      simp [__eo_l_2___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_union_l3_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval (by rwa [← hEq])
@@ -5633,19 +5633,11 @@ private theorem re_ac_merge_union_l1_eval_rel
   · have hEq :
         __eo_l_1___re_ac_merge (Term.UOp UserOp.re_union) a b =
           __eo_l_2___re_ac_merge (Term.UOp UserOp.re_union) a b := by
-      cases a
-      case Apply af arr =>
-        cases af
-        case Apply f r =>
-          cases b
-          case Apply bf brr =>
-            cases bf <;> simp_all [__eo_l_1___re_ac_merge]
-          all_goals
-            simp_all [__eo_l_1___re_ac_merge]
-        all_goals
-          cases b <;> simp_all [__eo_l_1___re_ac_merge]
-      all_goals
-        cases b <;> simp_all [__eo_l_1___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the arm for
+      -- two binary applications by discharging their side conditions with
+      -- `hANe`, `hBNe` and `hBothShape`.
+      simp only [not_exists, not_and] at hBothShape
+      simp [__eo_l_1___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_union_l2_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval (by rwa [← hEq])
@@ -5685,11 +5677,9 @@ private theorem re_ac_merge_union_eq_l1
       __re_ac_merge (Term.UOp UserOp.re_union) a b =
         __eo_ite (__eo_eq a b) a
           (__eo_l_1___re_ac_merge (Term.UOp UserOp.re_union) a b) := by
-    cases a <;> try simp_all
-    case UOp op =>
-      cases op <;> cases b <;> simp_all [__re_ac_merge]
-    all_goals
-      cases b <;> simp_all [__re_ac_merge]
+    -- No case split is needed: `simp` passes the stuck arms and the `re_none`
+    -- arms by discharging their side conditions with `hA`, `hB` and `hNone`.
+    simp [__re_ac_merge, hNone]
   rw [hShape, hEqTerm]
   rfl
 
@@ -5948,11 +5938,11 @@ private theorem re_ac_merge_inter_l3_eval_rel
   · have hEq :
         __eo_l_3___re_ac_merge (Term.UOp UserOp.re_inter) a b =
           __eo_l_4___re_ac_merge (Term.UOp UserOp.re_inter) a b := by
-      cases b
-      case Apply bf rr =>
-        cases bf <;> cases a <;> simp_all [__eo_l_3___re_ac_merge]
-      all_goals
-        cases a <;> simp_all [__eo_l_3___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the binary
+      -- application arm by discharging their side conditions with `hANe`,
+      -- `hBNe` and `hBShape`.
+      simp only [not_exists] at hBShape
+      simp [__eo_l_3___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_inter_l4_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval hANe hBNe
@@ -6105,11 +6095,11 @@ private theorem re_ac_merge_inter_l2_eval_rel
   · have hEq :
         __eo_l_2___re_ac_merge (Term.UOp UserOp.re_inter) a b =
           __eo_l_3___re_ac_merge (Term.UOp UserOp.re_inter) a b := by
-      cases a
-      case Apply af rr =>
-        cases af <;> cases b <;> simp_all [__eo_l_2___re_ac_merge]
-      all_goals
-        cases b <;> simp_all [__eo_l_2___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the binary
+      -- application arm by discharging their side conditions with `hANe`,
+      -- `hBNe` and `hAShape`.
+      simp only [not_exists] at hAShape
+      simp [__eo_l_2___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_inter_l3_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval (by rwa [← hEq])
@@ -6237,19 +6227,11 @@ private theorem re_ac_merge_inter_l1_eval_rel
   · have hEq :
         __eo_l_1___re_ac_merge (Term.UOp UserOp.re_inter) a b =
           __eo_l_2___re_ac_merge (Term.UOp UserOp.re_inter) a b := by
-      cases a
-      case Apply af arr =>
-        cases af
-        case Apply f r =>
-          cases b
-          case Apply bf brr =>
-            cases bf <;> simp_all [__eo_l_1___re_ac_merge]
-          all_goals
-            simp_all [__eo_l_1___re_ac_merge]
-        all_goals
-          cases b <;> simp_all [__eo_l_1___re_ac_merge]
-      all_goals
-        cases b <;> simp_all [__eo_l_1___re_ac_merge]
+      -- No case split is needed: `simp` passes the stuck arms and the arm for
+      -- two binary applications by discharging their side conditions with
+      -- `hANe`, `hBNe` and `hBothShape`.
+      simp only [not_exists, not_and] at hBothShape
+      simp [__eo_l_1___re_ac_merge]
     rw [hEq]
     exact re_ac_merge_inter_l2_eval_rel M a b ra rb hATy hBTy hAEval
       hBEval (by rwa [← hEq])
@@ -6289,11 +6271,9 @@ private theorem re_ac_merge_inter_eq_l1
       __re_ac_merge (Term.UOp UserOp.re_inter) a b =
         __eo_ite (__eo_eq a b) a
           (__eo_l_1___re_ac_merge (Term.UOp UserOp.re_inter) a b) := by
-    cases a <;> try simp_all
-    case UOp op =>
-      cases op <;> cases b <;> simp_all [__re_ac_merge]
-    all_goals
-      cases b <;> simp_all [__re_ac_merge]
+    -- No case split is needed: `simp` passes the stuck arms and the `re_none`
+    -- arms by discharging their side conditions with `hA`, `hB` and `hNone`.
+    simp [__re_ac_merge, hNone]
   rw [hShape, hEqTerm]
   rfl
 
@@ -6583,44 +6563,11 @@ private theorem re_concat_merge_eval_rel
                   mkReConcat a
                     (mkReConcat b
                       (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) := by
-              cases b <;>
-                simp [__re_concat_merge, mkReConcat] at hBNe hBConcat hBEps ⊢
-              case Apply bf bx =>
-                cases bf <;>
-                  simp  at hBConcat hBEps ⊢
-                case UOp op =>
-                  cases op <;>
-                    simp  at hBEps ⊢
-                  case str_to_re =>
-                    cases bx <;>
-                      simp  at hBEps ⊢
-                    case String s =>
-                      cases s <;>
-                        simp  at hBEps ⊢
-                case Apply bff br =>
-                  cases bff <;>
-                    simp  at hBConcat ⊢
-                  case UOp op =>
-                    cases op <;>
-                      simp  at hBConcat ⊢
-              all_goals
-                cases a <;>
-                  simp [__re_concat_merge, mkReConcat] at hANe hNone hAEps ⊢
-              all_goals
-                try
-                  rename_i af ax
-                  cases af <;>
-                    simp [__re_concat_merge, mkReConcat] at hAEps ⊢
-              all_goals
-                try
-                  rename_i aff ar
-                  cases aff <;>
-                    simp [__re_concat_merge, mkReConcat] at hAEps ⊢
-              all_goals
-                try
-                  rename_i op
-                  cases op <;>
-                    simp [__re_concat_merge, mkReConcat] at hAEps ⊢
+              -- No case split on `a` and `b` is needed: `simp` passes the
+              -- earlier arms by discharging their side conditions with `hANe`,
+              -- `hBNe`, `hNone`, `hBConcat`, `hAEps` and `hBEps`.
+              simp only [not_exists] at hBConcat
+              simp [__re_concat_merge, hBConcat]
             rw [hMergeEq]
             let eps := Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])
             have hEpsEval :
@@ -7692,10 +7639,12 @@ theorem smtx_model_eval_derivative_single_rel
             change __smtx_model_eval M
                 (SmtTerm.re_union (__eo_to_smt y) (__eo_to_smt x)) =
               SmtValue.RegLan rv at hREval
+            -- Split on the two values one after the other, not as a product:
+            -- only a `RegLan` value of `y` reaches the split on `x`'s value.
             cases hyEval : __smtx_model_eval M (__eo_to_smt y) <;>
-              cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
-                simp [__smtx_model_eval, __smtx_model_eval_re_union,
-                  hyEval, hxEval] at hREval
+              simp [__smtx_model_eval, __smtx_model_eval_re_union, hyEval] at hREval
+            cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
+              simp [hxEval] at hREval
             case RegLan.RegLan ry rx =>
               cases hREval
               have hDerYNe :
@@ -7755,10 +7704,12 @@ theorem smtx_model_eval_derivative_single_rel
             change __smtx_model_eval M
                 (SmtTerm.re_inter (__eo_to_smt y) (__eo_to_smt x)) =
               SmtValue.RegLan rv at hREval
+            -- Split on the two values one after the other, not as a product:
+            -- only a `RegLan` value of `y` reaches the split on `x`'s value.
             cases hyEval : __smtx_model_eval M (__eo_to_smt y) <;>
-              cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
-                simp [__smtx_model_eval, __smtx_model_eval_re_inter,
-                  hyEval, hxEval] at hREval
+              simp [__smtx_model_eval, __smtx_model_eval_re_inter, hyEval] at hREval
+            cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
+              simp [hxEval] at hREval
             case RegLan.RegLan ry rx =>
               cases hREval
               have hDerYNe :
@@ -7818,10 +7769,12 @@ theorem smtx_model_eval_derivative_single_rel
             change __smtx_model_eval M
                 (SmtTerm.re_concat (__eo_to_smt y) (__eo_to_smt x)) =
               SmtValue.RegLan rv at hREval
+            -- Split on the two values one after the other, not as a product:
+            -- only a `RegLan` value of `y` reaches the split on `x`'s value.
             cases hyEval : __smtx_model_eval M (__eo_to_smt y) <;>
-              cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
-                simp [__smtx_model_eval, __smtx_model_eval_re_concat,
-                  hyEval, hxEval] at hREval
+              simp [__smtx_model_eval, __smtx_model_eval_re_concat, hyEval] at hREval
+            cases hxEval : __smtx_model_eval M (__eo_to_smt x) <;>
+              simp [hxEval] at hREval
             case RegLan.RegLan ry rx =>
               cases hREval
               have hNullNe : __re_nullable y ≠ Term.Stuck := by

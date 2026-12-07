@@ -2,6 +2,8 @@ module
 
 public import Cpc.Proofs.RuleSupport.ArithModOverModSupport
 import all Cpc.Proofs.RuleSupport.ArithModOverModSupport
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -96,23 +98,40 @@ private theorem typeof_mod_total_args_int_of_ne_stuck (x c : Term)
     (h : __eo_typeof (modTotalTerm x c) ≠ Term.Stuck) :
     __eo_typeof x = Term.Int ∧ __eo_typeof c = Term.Int := by
   change __eo_typeof_div (__eo_typeof x) (__eo_typeof c) ≠ Term.Stuck at h
-  cases hx : __eo_typeof x <;>
-    cases hc : __eo_typeof c <;>
-    simp [__eo_typeof_div, hx, hc] at h ⊢
-  case UOp.UOp opx opc =>
-    cases opx <;> cases opc <;> simp [__eo_typeof_div] at h ⊢
+  -- Only the `Int, Int` arm avoids `Stuck`: split on the arms rather than on
+  -- both argument types and their operators.
+  unfold __eo_typeof_div at h
+  split at h
+  next hx hc => exact ⟨hx, hc⟩
+  next => contradiction
 
 private theorem typeof_plus_arg_types_of_ne_stuck {A B : Term}
     (h : __eo_typeof_plus A B ≠ Term.Stuck) :
     (A = Term.Int ∧ B = Term.Int) ∨
       (A = Term.Real ∧ B = Term.Real) := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_plus, __eo_requires, __is_arith_type, __eo_eq,
-      native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
-  case UOp.UOp opA opB =>
-    cases opA <;> cases opB <;>
-      simp [__eo_typeof_plus, __eo_requires, __is_arith_type, __eo_eq,
-        native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
+  -- A stuck argument makes the type stuck (the first two arms). In the general
+  -- arm, the two checks give `B = A` and an arithmetic `A`, so no split on
+  -- both arguments and their operators is needed.
+  have hA : A ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_plus] at h
+  have hB : B ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_plus] at h
+  have hReq :
+      __eo_requires (__eo_eq A B) (Term.Boolean true)
+        (__eo_requires (__is_arith_type A) (Term.Boolean true) A) ≠
+        Term.Stuck := by
+    simpa [__eo_typeof_plus, hA, hB] using h
+  obtain rfl : B = A :=
+    support_eq_of_eo_eq_true A B (support_eo_requires_cond_eq_of_non_stuck hReq)
+  have hInner :
+      __eo_requires (__is_arith_type B) (Term.Boolean true) B ≠ Term.Stuck := by
+    simpa [__eo_requires, __eo_eq, hA, native_ite, native_teq, native_not]
+      using hReq
+  rcases RuleProofs.is_arith_type_true_cases B
+      (support_eo_requires_cond_eq_of_non_stuck hInner) with rfl | rfl <;>
+    simp
 
 private theorem typeof_plus_args_int_of_result_int (x y : Term)
     (h : __eo_typeof (plusTerm x y) = Term.Int) :

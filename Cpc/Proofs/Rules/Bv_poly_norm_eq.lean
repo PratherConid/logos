@@ -463,119 +463,13 @@ private theorem prog_bv_poly_norm_eq_eq_arg_of_typeof_bool
   intro hTy
   have hProg : __eo_prog_bv_poly_norm_eq a1 (Proof.pf prem) ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
-  cases a1 with
-  | Apply f right =>
-      cases f with
-      | Apply eqHead left =>
-          cases eqHead with
-          | UOp op =>
-              cases op <;> (try (exfalso; apply hProg; rfl))
-              case eq =>
-                cases left with
-                | Apply lf xb2 =>
-                    cases lf with
-                    | Apply eqHead2 xb1 =>
-                        cases eqHead2 with
-                        | UOp op2 =>
-                            cases op2 <;> (try (exfalso; apply hProg; rfl))
-                            case eq =>
-                              cases right with
-                              | Apply rf yb2 =>
-                                  cases rf with
-                                  | Apply eqHead3 yb1 =>
-                                      cases eqHead3 with
-                                      | UOp op3 =>
-                                          cases op3 <;> (try (exfalso; apply hProg; rfl))
-                                          case eq =>
-                                            cases prem with
-                                            | Apply pf pright =>
-                                                cases pf with
-                                                | Apply peqHead pleft =>
-                                                    cases peqHead with
-                                                    | UOp pop =>
-                                                        cases pop <;> (try (exfalso; apply hProg; rfl))
-                                                        case eq =>
-                                                          cases pleft with
-                                                          | Apply plf plarg =>
-                                                              cases plf with
-                                                              | Apply pmulHead cx =>
-                                                                  cases pmulHead with
-                                                                  | UOp pmulOp =>
-                                                                      cases pmulOp <;> (try (exfalso; apply hProg; rfl))
-                                                                      case bvmul =>
-                                                                        cases plarg with
-                                                                        | Apply pxf one =>
-                                                                            cases pxf with
-                                                                            | Apply pxHead xdiff =>
-                                                                                cases pxHead with
-                                                                                | UOp pxOp =>
-                                                                                    cases pxOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                    case bvmul =>
-                                                                                      cases xdiff with
-                                                                                      | Apply xsf xb2p =>
-                                                                                          cases xsf with
-                                                                                          | Apply xsubHead xb1p =>
-                                                                                              cases xsubHead with
-                                                                                              | UOp xsubOp =>
-                                                                                                  cases xsubOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                  case bvsub =>
-                                                                                                    cases pright with
-                                                                                                    | Apply prf prarg =>
-                                                                                                        cases prf with
-                                                                                                        | Apply prmulHead cy =>
-                                                                                                            cases prmulHead with
-                                                                                                            | UOp prmulOp =>
-                                                                                                                cases prmulOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                case bvmul =>
-                                                                                                                  cases prarg with
-                                                                                                                  | Apply pyf one2 =>
-                                                                                                                      cases pyf with
-                                                                                                                      | Apply pyHead ydiff =>
-                                                                                                                          cases pyHead with
-                                                                                                                          | UOp pyOp =>
-                                                                                                                              cases pyOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                              case bvmul =>
-                                                                                                                                cases ydiff with
-                                                                                                                                | Apply ysf yb2p =>
-                                                                                                                                    cases ysf with
-                                                                                                                                    | Apply ysubHead yb1p =>
-                                                                                                                                        cases ysubHead with
-                                                                                                                                        | UOp ysubOp =>
-                                                                                                                                            cases ysubOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                                            case bvsub =>
-                                                                                                                                              exact
-                                                                                                                                                prog_bv_poly_norm_eq_eq_arg_of_typeof_bool_shape
-                                                                                                                                                  xb1 xb2 yb1 yb2 cx xb1p xb2p one cy yb1p yb2p one2 hTy
-                                                                                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                                                                                    | _ => exact False.elim (hProg (by rfl))
-                                                                                                                                | _ => exact False.elim (hProg (by rfl))
-                                                                                                                          | _ => exact False.elim (hProg (by rfl))
-                                                                                                                      | _ => exact False.elim (hProg (by rfl))
-                                                                                                                  | _ => exact False.elim (hProg (by rfl))
-                                                                                                            | _ => exact False.elim (hProg (by rfl))
-                                                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                                                    | _ => exact False.elim (hProg (by rfl))
-                                                                                              | _ => exact False.elim (hProg (by rfl))
-                                                                                          | _ => exact False.elim (hProg (by rfl))
-                                                                                      | _ => exact False.elim (hProg (by rfl))
-                                                                                | _ => exact False.elim (hProg (by rfl))
-                                                                            | _ => exact False.elim (hProg (by rfl))
-                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                  | _ => exact False.elim (hProg (by rfl))
-                                                              | _ => exact False.elim (hProg (by rfl))
-                                                          | _ => exact False.elim (hProg (by rfl))
-                                                    | _ => exact False.elim (hProg (by rfl))
-                                                | _ => exact False.elim (hProg (by rfl))
-                                            | _ => exact False.elim (hProg (by rfl))
-                                      | _ => exact False.elim (hProg (by rfl))
-                                  | _ => exact False.elim (hProg (by rfl))
-                              | _ => exact False.elim (hProg (by rfl))
-                        | _ => exact False.elim (hProg (by rfl))
-                    | _ => exact False.elim (hProg (by rfl))
-                | _ => exact False.elim (hProg (by rfl))
-          | _ => exact False.elim (hProg (by rfl))
-      | _ => exact False.elim (hProg (by rfl))
-  | _ => exact False.elim (hProg (by rfl))
+  -- Only the argument and premise shapes of the program's main arm avoid its
+  -- stuck arm.
+  unfold __eo_prog_bv_poly_norm_eq at hProg
+  split at hProg <;> try contradiction
+  next heq =>
+    cases heq
+    exact prog_bv_poly_norm_eq_eq_arg_of_typeof_bool_shape _ _ _ _ _ _ _ _ _ _ _ _ hTy
 
 theorem typed___eo_prog_bv_poly_norm_eq_impl
     (a1 prem : Term) :
@@ -980,120 +874,14 @@ private theorem facts___eo_prog_bv_poly_norm_eq_impl
   intro hA1Trans hPremBool hPremTrue hResultTy
   have hProg : __eo_prog_bv_poly_norm_eq a1 (Proof.pf prem) ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hResultTy
-  cases a1 with
-  | Apply f right =>
-      cases f with
-      | Apply eqHead left =>
-          cases eqHead with
-          | UOp op =>
-              cases op <;> (try (exfalso; apply hProg; rfl))
-              case eq =>
-                cases left with
-                | Apply lf xb2 =>
-                    cases lf with
-                    | Apply eqHead2 xb1 =>
-                        cases eqHead2 with
-                        | UOp op2 =>
-                            cases op2 <;> (try (exfalso; apply hProg; rfl))
-                            case eq =>
-                              cases right with
-                              | Apply rf yb2 =>
-                                  cases rf with
-                                  | Apply eqHead3 yb1 =>
-                                      cases eqHead3 with
-                                      | UOp op3 =>
-                                          cases op3 <;> (try (exfalso; apply hProg; rfl))
-                                          case eq =>
-                                            cases prem with
-                                            | Apply pf pright =>
-                                                cases pf with
-                                                | Apply peqHead pleft =>
-                                                    cases peqHead with
-                                                    | UOp pop =>
-                                                        cases pop <;> (try (exfalso; apply hProg; rfl))
-                                                        case eq =>
-                                                          cases pleft with
-                                                          | Apply plf plarg =>
-                                                              cases plf with
-                                                              | Apply pmulHead cx =>
-                                                                  cases pmulHead with
-                                                                  | UOp pmulOp =>
-                                                                      cases pmulOp <;> (try (exfalso; apply hProg; rfl))
-                                                                      case bvmul =>
-                                                                        cases plarg with
-                                                                        | Apply pxf one =>
-                                                                            cases pxf with
-                                                                            | Apply pxHead xdiff =>
-                                                                                cases pxHead with
-                                                                                | UOp pxOp =>
-                                                                                    cases pxOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                    case bvmul =>
-                                                                                      cases xdiff with
-                                                                                      | Apply xsf xb2p =>
-                                                                                          cases xsf with
-                                                                                          | Apply xsubHead xb1p =>
-                                                                                              cases xsubHead with
-                                                                                              | UOp xsubOp =>
-                                                                                                  cases xsubOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                  case bvsub =>
-                                                                                                    cases pright with
-                                                                                                    | Apply prf prarg =>
-                                                                                                        cases prf with
-                                                                                                        | Apply prmulHead cy =>
-                                                                                                            cases prmulHead with
-                                                                                                            | UOp prmulOp =>
-                                                                                                                cases prmulOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                case bvmul =>
-                                                                                                                  cases prarg with
-                                                                                                                  | Apply pyf one2 =>
-                                                                                                                      cases pyf with
-                                                                                                                      | Apply pyHead ydiff =>
-                                                                                                                          cases pyHead with
-                                                                                                                          | UOp pyOp =>
-                                                                                                                              cases pyOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                              case bvmul =>
-                                                                                                                                cases ydiff with
-                                                                                                                                | Apply ysf yb2p =>
-                                                                                                                                    cases ysf with
-                                                                                                                                    | Apply ysubHead yb1p =>
-                                                                                                                                        cases ysubHead with
-                                                                                                                                        | UOp ysubOp =>
-                                                                                                                                            cases ysubOp <;> (try (exfalso; apply hProg; rfl))
-                                                                                                                                            case bvsub =>
-                                                                                                                                              exact
-                                                                                                                                                facts___eo_prog_bv_poly_norm_eq_impl_shape
-                                                                                                                                                  M hM xb1 xb2 yb1 yb2 cx xb1p xb2p one cy yb1p yb2p one2
-                                                                                                                                                  hA1Trans hPremBool hPremTrue hResultTy
-                                                                                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                                                                                    | _ => exact False.elim (hProg (by rfl))
-                                                                                                                                | _ => exact False.elim (hProg (by rfl))
-                                                                                                                          | _ => exact False.elim (hProg (by rfl))
-                                                                                                                      | _ => exact False.elim (hProg (by rfl))
-                                                                                                                  | _ => exact False.elim (hProg (by rfl))
-                                                                                                            | _ => exact False.elim (hProg (by rfl))
-                                                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                                                    | _ => exact False.elim (hProg (by rfl))
-                                                                                              | _ => exact False.elim (hProg (by rfl))
-                                                                                          | _ => exact False.elim (hProg (by rfl))
-                                                                                      | _ => exact False.elim (hProg (by rfl))
-                                                                                | _ => exact False.elim (hProg (by rfl))
-                                                                            | _ => exact False.elim (hProg (by rfl))
-                                                                        | _ => exact False.elim (hProg (by rfl))
-                                                                  | _ => exact False.elim (hProg (by rfl))
-                                                              | _ => exact False.elim (hProg (by rfl))
-                                                          | _ => exact False.elim (hProg (by rfl))
-                                                    | _ => exact False.elim (hProg (by rfl))
-                                                | _ => exact False.elim (hProg (by rfl))
-                                            | _ => exact False.elim (hProg (by rfl))
-                                      | _ => exact False.elim (hProg (by rfl))
-                                  | _ => exact False.elim (hProg (by rfl))
-                              | _ => exact False.elim (hProg (by rfl))
-                        | _ => exact False.elim (hProg (by rfl))
-                    | _ => exact False.elim (hProg (by rfl))
-                | _ => exact False.elim (hProg (by rfl))
-          | _ => exact False.elim (hProg (by rfl))
-      | _ => exact False.elim (hProg (by rfl))
-  | _ => exact False.elim (hProg (by rfl))
+  -- Only the argument and premise shapes of the program's main arm avoid its
+  -- stuck arm.
+  unfold __eo_prog_bv_poly_norm_eq at hProg
+  split at hProg <;> try contradiction
+  next heq =>
+    cases heq
+    exact facts___eo_prog_bv_poly_norm_eq_impl_shape M hM _ _ _ _ _ _ _ _ _ _ _ _
+      hA1Trans hPremBool hPremTrue hResultTy
 
 public theorem cmd_step_bv_poly_norm_eq_properties
     (M : SmtModel) (hM : model_wf M)

@@ -328,28 +328,23 @@ private theorem smt_value_rel_model_eval_str_substr_of_rel
   by_cases hRegA :
       ∃ r1 r2, a = SmtValue.RegLan r1 ∧ d = SmtValue.RegLan r2
   · rcases hRegA with ⟨r1, r2, rfl, rfl⟩
-    unfold RuleProofs.smt_value_rel
-    cases b <;> cases e <;> cases c <;> cases f <;>
-      simp [__smtx_model_eval_str_substr, __smtx_model_eval_eq,
-        native_veq]
+    -- No case split on the other four values: `str_substr` of a regular
+    -- language is `NotValue` on both sides by definition.
+    exact RuleProofs.smt_value_rel_refl _
   · have hAEq := (RuleProofs.smt_value_rel_iff_eq a d hRegA).mp hRelA
     subst d
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ e = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      unfold RuleProofs.smt_value_rel
-      cases a <;> cases c <;> cases f <;>
-        simp [__smtx_model_eval_str_substr, __smtx_model_eval_eq,
-          native_veq]
+      -- A regular-language start makes both sides `NotValue`, once `a` is known.
+      cases a <;> exact RuleProofs.smt_value_rel_refl _
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b e hRegB).mp hRelB
       subst e
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        unfold RuleProofs.smt_value_rel
-        cases a <;> cases b <;>
-          simp [__smtx_model_eval_str_substr, __smtx_model_eval_eq,
-            native_veq]
+        -- Likewise for a regular-language length, once `a` and `b` are known.
+        cases a <;> cases b <;> exact RuleProofs.smt_value_rel_refl _
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -787,37 +782,33 @@ private theorem eo_add_int_args_numerals_of_ne_stuck
 private theorem seq_find_left_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     a ≠ Term.Stuck := by
-  intro ha
-  subst a
-  cases b <;> cases n <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  simp [__seq_find] at h
 
 private theorem seq_find_right_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     b ≠ Term.Stuck := by
-  intro hb
-  subst b
-  cases a <;> cases n <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases ha : a = Term.Stuck <;> simp [__seq_find, ha] at h
 
 private theorem seq_find_index_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
     n ≠ Term.Stuck := by
-  intro hn
-  subst n
-  cases a <;> cases b <;> rw [__seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases ha : a = Term.Stuck <;> by_cases hb : b = Term.Stuck <;>
+    simp [__seq_find, ha, hb] at h
 
 private theorem l1_seq_find_right_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __eo_l_1___seq_find a b n ≠ Term.Stuck) :
     b ≠ Term.Stuck := by
-  intro hb
-  subst b
-  cases a <;> cases n <;> rw [__eo_l_1___seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  simp [__eo_l_1___seq_find] at h
 
 private theorem l1_seq_find_index_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __eo_l_1___seq_find a b n ≠ Term.Stuck) :
     n ≠ Term.Stuck := by
-  intro hn
-  subst n
-  cases a <;> cases b <;> rw [__eo_l_1___seq_find.eq_def] at h <;> simp at h
+  rintro rfl
+  by_cases hb : b = Term.Stuck <;> simp [__eo_l_1___seq_find, hb] at h
 
 private theorem l1_seq_find_empty_eq_of_args_ne_stuck (s n U : Term)
     (hs : s ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -825,13 +816,7 @@ private theorem l1_seq_find_empty_eq_of_args_ne_stuck (s n U : Term)
         (Term.UOp1 UserOp1.seq_empty ((Term.UOp UserOp.Seq).Apply U))
         s n =
       Term.Numeral (-1 : native_Int) := by
-  cases s
-  case Stuck => exact False.elim (hs rfl)
-  all_goals
-    cases n
-    case Stuck => exact False.elim (hn rfl)
-    all_goals
-      rw [__eo_l_1___seq_find.eq_def]
+  simp [__eo_l_1___seq_find]
 
 private theorem l1_seq_find_concat_eq_of_args_ne_stuck (t ts s n : Term)
     (hs : s ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -842,28 +827,15 @@ private theorem l1_seq_find_concat_eq_of_args_ne_stuck (t ts s n : Term)
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts))
         n
         (__seq_find ts s (__eo_add n (Term.Numeral 1))) := by
-  cases s
-  case Stuck => exact False.elim (hs rfl)
-  all_goals
-    cases n
-    case Stuck => exact False.elim (hn rfl)
-    all_goals
-      rw [__eo_l_1___seq_find.eq_def]
+  simp [__eo_l_1___seq_find]
 
 private theorem seq_find_eq_of_args_ne_stuck (a b n : Term)
     (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
     __seq_find a b n =
       __eo_ite (__eo_eq a b) n (__eo_l_1___seq_find a b n) := by
-  cases a
-  case Stuck => exact False.elim (ha rfl)
-  all_goals
-    cases b
-    case Stuck => exact False.elim (hb rfl)
-    all_goals
-      cases n
-      case Stuck => exact False.elim (hn rfl)
-      all_goals
-        rw [__seq_find.eq_def]
+  -- No case split on the arguments: `simp` passes the three `Stuck` arms of
+  -- `__seq_find` by discharging their side conditions with `ha`, `hb`, `hn`.
+  simp [__seq_find]
 
 mutual
 
@@ -5922,7 +5894,3362 @@ private theorem smt_value_rel_elim_rev_str_nary_intro_to_str_rev
         (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) head)))
       hOutToHead hHeadToRev
 
-set_option linter.unusedSimpArgs false in
+/-- What `seq_eval_smt_type_and_value_rel` proves for one term `t`: if `__seq_eval t`
+is not stuck and `t` has an SMT type, evaluating `t` keeps its SMT type, and its value
+in `M` is related to the value of `t`. -/
+private def SeqEvalSound (M : SmtModel) (t : Term) : Prop :=
+  __seq_eval t ≠ Term.Stuck ->
+  __smtx_typeof (__eo_to_smt t) ≠ SmtType.None ->
+  __smtx_typeof (__eo_to_smt (__seq_eval t)) = __smtx_typeof (__eo_to_smt t) ∧
+    RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt (__seq_eval t)))
+      (__smtx_model_eval M (__eo_to_smt t))
+
+/-- Past its head, `nth` of a one-element sequence list is stuck: the tail
+`__seq_empty (Seq T)` is the `str_concat` nil of `Seq T`, which is no list cell. -/
+private theorem list_nth_rec_seq_singleton_stuck_of_ne_zero (x T n : Term)
+    (hn : n ≠ Term.Numeral 0) :
+    __eo_list_nth_rec
+        (mkConcat x (__seq_empty (Term.Apply (Term.UOp UserOp.Seq) T))) n =
+      Term.Stuck := by
+  by_cases hStuck : n = Term.Stuck
+  · subst n
+    simp [__eo_list_nth_rec]
+  · simp [mkConcat, __eo_list_nth_rec]
+    exact list_nth_rec_eo_nil_str_concat_stuck
+      (Term.Apply (Term.UOp UserOp.Seq) T) _
+
+/-- The `seq_nth` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_seq_nth
+    (M : SmtModel) (hM : model_wf M) (t n : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) t) n) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let nth := __eo_list_nth (Term.UOp UserOp.str_concat) a n
+  let guard := __is_seq_const t
+  have hReqNe :
+      __eo_requires guard (Term.Boolean true)
+          (__seq_element_of_unit nth) ≠ Term.Stuck := by
+    simpa [__seq_eval, a, nth, guard] using hEvalNe
+  have hGuardTerm : guard = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guard (Term.Boolean true)
+      (__seq_element_of_unit nth) hReqNe
+  have hSeqEvalResult :
+      __seq_eval (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) t) n) =
+        __seq_element_of_unit nth := by
+    simpa [__seq_eval, a, nth, guard] using
+      eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true)
+        (__seq_element_of_unit nth) hReqNe
+  have hElemNe : __seq_element_of_unit nth ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
+      (__seq_element_of_unit nth) hReqNe
+  rcases seq_element_of_unit_eq_of_ne_stuck nth hElemNe with
+    ⟨e, hNthUnit, hElemEq⟩
+  have hNthNe : nth ≠ Term.Stuck := by
+    intro hStuck
+    rw [hStuck] at hElemNe
+    simp [__seq_element_of_unit] at hElemNe
+  have hSeqNthNN :
+      term_has_non_none_type
+        (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_nth_args_of_non_none hSeqNthNN with
+    ⟨T, htTy, hnTy⟩
+  have hList :
+      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true :=
+    eo_list_nth_is_list_true_of_ne_stuck
+      (Term.UOp UserOp.str_concat) a n hNthNe
+  have hIntroNe : a ≠ Term.Stuck :=
+    term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) a hList
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
+  have hNthRecEq :
+      nth = __eo_list_nth_rec a n :=
+    eo_list_nth_eq_rec_of_ne_stuck
+      (Term.UOp UserOp.str_concat) a n hNthNe
+  have hNthRecNe :
+      __eo_list_nth_rec a n ≠ Term.Stuck :=
+    eo_list_nth_rec_ne_stuck_of_ne_stuck
+      (Term.UOp UserOp.str_concat) a n hNthNe
+  have hNthRecTy :
+      __smtx_typeof (__eo_to_smt (__eo_list_nth_rec a n)) =
+        SmtType.Seq T :=
+    smt_typeof_list_nth_rec_str_concat_of_seq a n T hList hATy
+      hNthRecNe
+  have hSeqUnitTy :
+      __smtx_typeof
+          (__eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) e)) =
+        SmtType.Seq T := by
+    rw [← hNthUnit, hNthRecEq]
+    exact hNthRecTy
+  have hETy : __smtx_typeof (__eo_to_smt e) = T :=
+    (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt e)
+      (A := T) hSeqUnitTy).1
+  have hGuardNN :
+      __smtx_typeof_guard_wf T T ≠ SmtType.None := by
+    have hSeqNthTy :
+        __smtx_typeof
+            (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)) =
+          __smtx_typeof_guard_wf T T := by
+      rw [typeof_seq_nth_eq, htTy, hnTy]
+      rfl
+    unfold term_has_non_none_type at hSeqNthNN
+    rw [hSeqNthTy] at hSeqNthNN
+    exact hSeqNthNN
+  have hGuard :
+      __smtx_typeof_guard_wf T T = T :=
+    smtx_typeof_guard_wf_of_non_none T T hGuardNN
+  have hEvalEq :
+      __seq_eval (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) t) n) =
+        e := by
+    rw [hSeqEvalResult]
+    exact hElemEq
+  constructor
+  · rw [hEvalEq]
+    change __smtx_typeof (__eo_to_smt e) =
+      __smtx_typeof (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n))
+    rw [hETy, typeof_seq_nth_eq, htTy, hnTy]
+    change T = __smtx_typeof_guard_wf T T
+    rw [hGuard]
+  · rw [hEvalEq]
+    change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt e))
+      (__smtx_model_eval M
+        (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)))
+    rw [smtx_model_eval_seq_nth_term]
+    have hNthRecUnit :
+        __eo_list_nth_rec a n =
+          Term.Apply (Term.UOp UserOp.seq_unit) e := by
+      rw [← hNthRecEq]
+      exact hNthUnit
+    have hFinish :
+        __str_value_len a ≠ Term.Stuck ->
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt e))
+            (__smtx_seq_nth M
+              (__smtx_model_eval M (__eo_to_smt t))
+              (__smtx_model_eval M (__eo_to_smt n))) := by
+      intro hLenA
+      have hRelA :=
+        smt_value_rel_seq_nth_list_rec_of_value_len M hM a n e T
+          hList hATy hLenA hNthRecUnit hnTy
+      have hIntroRel :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt t)) :=
+        smt_value_rel_str_nary_intro M hM t T htTy
+          (by simpa [a] using hIntroNe)
+      have hCong :=
+        smt_value_rel_seq_nth_left_congr M hM a t n T hATy htTy
+          hnTy hIntroRel
+      exact RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt e))
+        (__smtx_seq_nth M
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt n)))
+        (__smtx_seq_nth M
+          (__smtx_model_eval M (__eo_to_smt t))
+          (__smtx_model_eval M (__eo_to_smt n))) hRelA hCong
+    rcases str_value_len_numeral_of_is_seq_const_true t
+        (by simpa [guard] using hGuardTerm) with
+      ⟨len, hLenT⟩
+    have hLenTNe : __str_value_len t ≠ Term.Stuck := by
+      rw [hLenT]
+      simp
+    rcases RuleProofs.value_len_numeral_cases t len hLenT with
+        ⟨w, htString⟩ | ⟨head, tail, htCons⟩ |
+        ⟨U, htEmpty⟩ | ⟨head, htUnit⟩
+    · subst t
+      simp [guard, __is_seq_const, __is_seq_const_rec] at hGuardTerm
+    · subst t
+      have hTailTy :
+          __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T :=
+        (strConcat_args_of_seq_type
+          (Term.Apply (Term.UOp UserOp.seq_unit) head) tail T
+          (by simpa using htTy)).2
+      have hTailList :
+          __eo_is_list (Term.UOp UserOp.str_concat) tail =
+            Term.Boolean true :=
+        list_nth_rec_intro_seqUnit_concat_eq_unit_tail_list head tail n e
+          (term_ne_stuck_of_smt_type_seq tail T hTailTy)
+          (by simpa [a] using hNthRecUnit)
+      exact hFinish
+        (by
+          simpa [a, str_nary_intro_concat_eq
+            (Term.Apply (Term.UOp UserOp.seq_unit) head) tail hTailList]
+            using hLenTNe)
+    · subst t
+      have hStuck : __seq_element_of_unit nth = Term.Stuck := by
+        simpa [a, nth] using
+          seq_element_list_nth_intro_seq_empty_stuck U n
+      exact False.elim (hElemNe hStuck)
+    · subst t
+      have hHeadTy :
+          __smtx_typeof
+              (__eo_to_smt
+                (Term.Apply (Term.UOp UserOp.seq_unit) head)) =
+            SmtType.Seq T := by
+        simpa using htTy
+      have hHeadArgTy :=
+        (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt head)
+          (A := T) hHeadTy).1
+      have hHeadEoTyNe : __eo_typeof head ≠ Term.Stuck := by
+        intro hHeadStuck
+        have hHeadNN : __smtx_typeof (__eo_to_smt head) ≠ SmtType.None := by
+          rw [hHeadArgTy]
+          exact (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt head)
+            (A := T) hHeadTy).2
+        have hTypeMatch :=
+          TranslationProofs.eo_to_smt_typeof_matches_translation head hHeadNN
+        rw [hHeadStuck] at hTypeMatch
+        have hNone :
+            __smtx_typeof (__eo_to_smt head) = SmtType.None := by
+          simpa [__eo_to_smt_type, TranslationProofs.smtx_typeof_none]
+            using hTypeMatch
+        exact hHeadNN hNone
+      have hIntroEq :=
+        RuleProofs.str_nary_intro_seqUnit_eq head hHeadEoTyNe
+      have hNthSingleton :
+          __eo_list_nth_rec
+              (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
+                (__seq_empty
+                  (__eo_typeof
+                    (Term.Apply (Term.UOp UserOp.seq_unit) head)))) n =
+            Term.Apply (Term.UOp UserOp.seq_unit) e := by
+        simpa [a, hIntroEq, mkConcat] using hNthRecUnit
+      have hTy :=
+        RuleProofs.seqUnit_typeof_eq_of_arg_ne_stuck head hHeadEoTyNe
+      rw [hTy] at hNthSingleton
+      cases n
+      case Numeral i =>
+        by_cases hi : i = 0
+        · have hUnitEq :
+              Term.Apply (Term.UOp UserOp.seq_unit) head =
+                Term.Apply (Term.UOp UserOp.seq_unit) e := by
+            simpa only [hi, mkConcat, __eo_list_nth_rec] using
+              hNthSingleton
+          have hHeadEq : head = e := by
+            injection hUnitEq
+          have hIndexEval :
+              __smtx_model_eval M (__eo_to_smt (Term.Numeral i)) =
+                SmtValue.Numeral 0 := by
+            calc
+              __smtx_model_eval M (__eo_to_smt (Term.Numeral i))
+                  = SmtValue.Numeral i := by
+                rw [show __eo_to_smt (Term.Numeral i) =
+                  SmtTerm.Numeral i by rfl]
+                exact __smtx_model_eval.eq_2 M i
+              _ = SmtValue.Numeral 0 := congrArg SmtValue.Numeral hi
+          rw [← hHeadEq]
+          rw [smtx_model_eval_seq_unit_term]
+          rw [hIndexEval]
+          exact RuleProofs.smt_value_rel_refl _
+        · rw [list_nth_rec_seq_singleton_stuck_of_ne_zero _ _ _
+            (by simpa using hi)] at hNthSingleton
+          cases hNthSingleton
+      -- Every other index is past the head, where the list is stuck.
+      all_goals
+        rw [list_nth_rec_seq_singleton_stuck_of_ne_zero _ _ _ (by simp)]
+          at hNthSingleton
+        cases hNthSingleton
+
+/-- The `str_len` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_len
+    (M : SmtModel) (hM : model_wf M) (t : Term) :
+    SeqEvalSound M (Term.Apply (Term.UOp UserOp.str_len) t) := by
+  intro hEvalNe hNN
+  have hLenNe : __str_value_len (__str_nary_intro t) ≠ Term.Stuck := by
+    simpa [__seq_eval] using hEvalNe
+  rcases str_value_len_numeral_of_ne_stuck (__str_nary_intro t) hLenNe with
+    ⟨n, hLen⟩
+  have hLenTermNN :
+      term_has_non_none_type (SmtTerm.str_len (__eo_to_smt t)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_arg_of_non_none_ret (op := SmtTerm.str_len)
+      (typeof_str_len_eq (__eo_to_smt t)) hLenTermNN with
+    ⟨T, htTy⟩
+  constructor
+  · change
+      __smtx_typeof (__eo_to_smt (__str_value_len (__str_nary_intro t))) =
+        __smtx_typeof (SmtTerm.str_len (__eo_to_smt t))
+    rw [hLen]
+    change __smtx_typeof (SmtTerm.Numeral n) =
+      __smtx_typeof (SmtTerm.str_len (__eo_to_smt t))
+    have hNumTy : __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int := by
+      rw [__smtx_typeof.eq_2]
+    rw [hNumTy]
+    rw [typeof_str_len_eq]
+    simp [__smtx_typeof_seq_op_1_ret, htTy]
+  · have hIntroNe : __str_nary_intro t ≠ Term.Stuck :=
+      str_value_len_arg_ne_stuck_of_ne_stuck (__str_nary_intro t) hLenNe
+    have hTComponents :
+        type_inhabited T ∧ __smtx_type_wf T = true := by
+      have hSeqWF :
+          __smtx_type_wf (SmtType.Seq T) = true := by
+        have hGood :=
+          smt_term_result_seq_components_wf_of_non_none
+            (__eo_to_smt t)
+            (by
+              unfold term_has_non_none_type
+              rw [htTy]
+              exact seq_ne_none T)
+        simpa [htTy, type_result_seq_components_wf] using hGood
+      exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+    have hIntroNN :
+        __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
+          SmtType.None :=
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 hIntroNe
+    have hIntroTy :
+        __smtx_typeof (__eo_to_smt (__str_nary_intro t)) =
+          SmtType.Seq T :=
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        hIntroNN hIntroNe
+    obtain ⟨sIntro, nIntro, hIntroEval, hIntroLen, hNIntro⟩ :=
+      str_value_len_eval_seq_length M hM (__str_nary_intro t) T
+        hIntroTy hLenNe
+    have hLenIntroRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt (__str_value_len (__str_nary_intro t))))
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply (Term.UOp UserOp.str_len)
+                (__str_nary_intro t)))) := by
+      rw [hIntroLen]
+      have hNumEval :
+          __smtx_model_eval M (__eo_to_smt (Term.Numeral nIntro)) =
+            SmtValue.Numeral nIntro := by
+        change __smtx_model_eval M (SmtTerm.Numeral nIntro) =
+          SmtValue.Numeral nIntro
+        rw [__smtx_model_eval.eq_2]
+      rw [hNumEval]
+      change RuleProofs.smt_value_rel
+        (SmtValue.Numeral nIntro)
+        (__smtx_model_eval M
+          (SmtTerm.str_len (__eo_to_smt (__str_nary_intro t))))
+      rw [smtx_eval_str_len_term_eq, hIntroEval]
+      rw [hNIntro]
+      simp [__smtx_model_eval_str_len, native_seq_len,
+        RuleProofs.smt_value_rel_refl]
+    have hIntroRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt (__str_nary_intro t)))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy hIntroNe
+    have hLenCongRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply (Term.UOp UserOp.str_len)
+                (__str_nary_intro t))))
+          (__smtx_model_eval M
+            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) t))) := by
+      change RuleProofs.smt_value_rel
+        (__smtx_model_eval M
+          (SmtTerm.str_len (__eo_to_smt (__str_nary_intro t))))
+        (__smtx_model_eval M (SmtTerm.str_len (__eo_to_smt t)))
+      rw [smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq]
+      exact smt_value_rel_model_eval_str_len_of_rel
+        (__smtx_model_eval M (__eo_to_smt (__str_nary_intro t)))
+        (__smtx_model_eval M (__eo_to_smt t)) hIntroRel
+    exact RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M
+        (__eo_to_smt (__str_value_len (__str_nary_intro t))))
+      (__smtx_model_eval M
+        (__eo_to_smt
+          (Term.Apply (Term.UOp UserOp.str_len) (__str_nary_intro t))))
+      (__smtx_model_eval M
+        (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) t)))
+      hLenIntroRel hLenCongRel
+
+/-- The `str_concat` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_concat
+    (M : SmtModel) (hM : model_wf M) (t ts : Term)
+    (ih : SeqEvalSound M ts) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts) := by
+  intro hEvalNe hNN
+  have hConcatNN :
+      __smtx_typeof
+          (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts)) ≠
+        SmtType.None := hNN
+  rcases str_concat_args_of_non_none t ts hConcatNN with
+    ⟨T, htTy, htsTy⟩
+  let a := __str_nary_intro t
+  let z := __str_nary_intro (__seq_eval ts)
+  let c := __eo_list_concat (Term.UOp UserOp.str_concat) a z
+  have hCNe : c ≠ Term.Stuck :=
+    str_nary_elim_arg_ne_stuck_of_ne_stuck c
+      (by simpa [__seq_eval, a, z, c] using hEvalNe)
+  have hLists :
+      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ∧
+        __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
+    eo_list_concat_str_concat_lists_of_ne_stuck a z hCNe
+  have hIntroTNe : a ≠ Term.Stuck :=
+    term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) a hLists.1
+  have hIntroEvalTsNe : z ≠ Term.Stuck :=
+    term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) z hLists.2
+  have hSeqEvalTsNe : __seq_eval ts ≠ Term.Stuck := by
+    exact str_nary_intro_arg_ne_stuck_of_ne_stuck (__seq_eval ts)
+      (by simpa [z] using hIntroEvalTsNe)
+  have htsNN : __smtx_typeof (__eo_to_smt ts) ≠ SmtType.None := by
+    rw [htsTy]
+    exact seq_ne_none T
+  rcases ih hSeqEvalTsNe htsNN with
+    ⟨hSeqEvalTsTySame, hSeqEvalTsRel⟩
+  have hSeqEvalTsTy :
+      __smtx_typeof (__eo_to_smt (__seq_eval ts)) = SmtType.Seq T := by
+    rw [hSeqEvalTsTySame, htsTy]
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hATy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T :=
+    smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+      (by
+        simpa [a] using
+          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe))
+      (by simpa [a] using hIntroTNe)
+  have hZTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T :=
+    smt_typeof_str_nary_intro_of_seq_ne_stuck (__seq_eval ts) T
+      hSeqEvalTsTy
+      (by
+        simpa [z] using
+          str_nary_intro_has_smt_translation_of_seq_wf (__seq_eval ts) T
+            hSeqEvalTsTy hTComponents.1 hTComponents.2
+            (by simpa [z] using hIntroEvalTsNe))
+      (by simpa [z] using hIntroEvalTsNe)
+  have hCEqRec :
+      c = __eo_list_concat_rec a z :=
+    eo_list_concat_str_concat_eq_rec_of_ne_stuck a z hCNe
+  have hRecTy :
+      __smtx_typeof (__eo_to_smt (__eo_list_concat_rec a z)) =
+        SmtType.Seq T :=
+    smt_typeof_list_concat_rec_str_concat_of_seq a z T hLists.1 hATy hZTy
+  have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.Seq T := by
+    rw [hCEqRec]
+    exact hRecTy
+  have hElimRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
+        (__smtx_model_eval M (__eo_to_smt c)) :=
+    smt_value_rel_str_nary_elim M hM c T hCTy
+      (by simpa [__seq_eval, a, z, c] using hEvalNe)
+  have hListRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt c))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat a z))) := by
+    rw [hCEqRec]
+    exact strConcat_smt_value_rel_list_concat_rec_eval M hM a z T
+      hLists.1 hATy hZTy
+  have hIntroTRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (__smtx_model_eval M (__eo_to_smt t)) :=
+    smt_value_rel_str_nary_intro M hM t T htTy
+      (by simpa [a] using hIntroTNe)
+  have hIntroEvalTsRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt z))
+        (__smtx_model_eval M (__eo_to_smt (__seq_eval ts))) :=
+    smt_value_rel_str_nary_intro M hM (__seq_eval ts) T
+      hSeqEvalTsTy (by simpa [z] using hIntroEvalTsNe)
+  have hZTsRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt z))
+        (__smtx_model_eval M (__eo_to_smt ts)) :=
+    RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M (__eo_to_smt z))
+      (__smtx_model_eval M (__eo_to_smt (__seq_eval ts)))
+      (__smtx_model_eval M (__eo_to_smt ts))
+      hIntroEvalTsRel hSeqEvalTsRel
+  have hConcatLeftRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t z))) :=
+    strConcat_smt_value_rel_left_congr M hM a t z T
+      hATy htTy hZTy hIntroTRel
+  have hConcatRightRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t z)))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t ts))) :=
+    strConcat_smt_value_rel_right_congr M hM t z ts T
+      htTy hZTy htsTy hZTsRel
+  have hConcatRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt c))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t ts))) :=
+    RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M (__eo_to_smt c))
+      (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
+      (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
+      hListRel
+      (RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t z)))
+        (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
+        hConcatLeftRel hConcatRightRel)
+  constructor
+  · change __smtx_typeof (__eo_to_smt (__str_nary_elim c)) =
+      __smtx_typeof (__eo_to_smt (mkConcat t ts))
+    rw [smt_typeof_str_nary_elim_of_seq_ne_stuck c T hCTy
+      (by simpa [__seq_eval, a, z, c] using hEvalNe)]
+    exact (smt_typeof_str_concat_of_seq t ts T htTy htsTy).symm
+  · change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
+      (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
+    exact RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
+      (__smtx_model_eval M (__eo_to_smt c))
+      (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
+      hElimRel hConcatRel
+
+/-- The `str_substr` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_substr
+    (M : SmtModel) (hM : model_wf M) (t n m : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) t) n) m) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let u := __eo_add n m
+  let body :=
+    __eo_ite (__eo_is_neg u)
+      (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
+      (__seq_subsequence_rec n u a)
+  let out := __str_nary_elim body
+  have hOutNe : out ≠ Term.Stuck := by
+    simpa [__seq_eval, a, u, body, out] using hEvalNe
+  have hBodyNe : body ≠ Term.Stuck :=
+    str_nary_elim_arg_ne_stuck_of_ne_stuck body hOutNe
+  have hSubstrNN :
+      term_has_non_none_type
+        (SmtTerm.str_substr (__eo_to_smt t) (__eo_to_smt n)
+          (__eo_to_smt m)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases str_substr_args_of_non_none hSubstrNN with
+    ⟨T, htTy, hnTy, hmTy⟩
+  have hIntroNe : a ≠ Term.Stuck := by
+    simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
+  have hBodyTy :
+      __smtx_typeof (__eo_to_smt body) = SmtType.Seq T := by
+    simpa [body] using
+      smt_typeof_seq_substr_body_of_seq a n u T hATy
+        (by simpa [body] using hBodyNe)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
+    simpa [out] using
+      smt_typeof_str_nary_elim_of_seq_ne_stuck body T hBodyTy
+        (by simpa [out] using hOutNe)
+  constructor
+  · change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (SmtTerm.str_substr (__eo_to_smt t) (__eo_to_smt n)
+          (__eo_to_smt m))
+    rw [hOutTy, typeof_str_substr_eq, htTy, hnTy, hmTy]
+    simp [__smtx_typeof_str_substr]
+  · have hOutRelBody :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt out))
+          (__smtx_model_eval M (__eo_to_smt body)) := by
+      simpa [out] using
+        smt_value_rel_str_nary_elim M hM body T hBodyTy
+          (by simpa [out] using hOutNe)
+    have hIntroRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroNe)
+    have hSubstrCong :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt n))
+            (__smtx_model_eval M (__eo_to_smt m)))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt n))
+            (__smtx_model_eval M (__eo_to_smt m))) :=
+      smt_value_rel_model_eval_str_substr_of_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (__smtx_model_eval M (__eo_to_smt n))
+        (__smtx_model_eval M (__eo_to_smt m))
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt n))
+        (__smtx_model_eval M (__eo_to_smt m))
+        hIntroRel (RuleProofs.smt_value_rel_refl _)
+        (RuleProofs.smt_value_rel_refl _)
+    have hBodyRelSubstrA :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt body))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt n))
+            (__smtx_model_eval M (__eo_to_smt m))) := by
+      rcases eo_ite_cases_of_ne_stuck (__eo_is_neg u)
+          (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
+          (__seq_subsequence_rec n u a)
+          (by simpa [body] using hBodyNe) with hCond | hCond
+      · have hAddNe : u ≠ Term.Stuck := by
+          intro hu
+          rw [hu] at hCond
+          simp [__eo_is_neg] at hCond
+        rcases eo_add_int_args_numerals_of_ne_stuck n m hnTy hmTy
+            (by simpa [u] using hAddNe) with
+          ⟨i, j, rfl, rfl, hUEq⟩
+        have hNegBool :
+            native_zlt (native_zplus i j) 0 = true := by
+          simpa [u, hUEq, __eo_is_neg] using hCond
+        have hEnd : i + j < 0 := by
+          have hsimpa :=
+            hNegBool
+          try simp [native_zlt, SmtEval.native_zlt, native_zplus] at hsimpa ⊢
+          exact of_decide_eq_true hsimpa
+        have hBodyEq :
+            body = __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a) := by
+          simp [body, u, hUEq, __eo_is_neg, hNegBool, eo_ite_true]
+        rw [hBodyEq]
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (SmtTerm.Numeral i))
+            (__smtx_model_eval M (SmtTerm.Numeral j)))
+        rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
+        exact
+          smt_value_rel_raw_empty_str_substr_of_end_neg
+            M hM a T i j hATy hEnd
+      · have hAddNe : u ≠ Term.Stuck := by
+          intro hu
+          rw [hu] at hCond
+          simp [__eo_is_neg] at hCond
+        rcases eo_add_int_args_numerals_of_ne_stuck n m hnTy hmTy
+            (by simpa [u] using hAddNe) with
+          ⟨i, j, rfl, rfl, hUEq⟩
+        have hNegFalse :
+            native_zlt (native_zplus i j) 0 = false := by
+          simpa [u, hUEq, __eo_is_neg] using hCond
+        have hEndNonneg : 0 <= native_zplus i j := by
+          have hNotLt : ¬ native_zplus i j < 0 := by
+            simpa [native_zlt, SmtEval.native_zlt] using hNegFalse
+          exact Int.le_of_not_gt hNotLt
+        have hBodyEq :
+            body =
+              __seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i j)) a := by
+          simp [body, u, hUEq, __eo_is_neg, hNegFalse, eo_ite_false]
+        have hSubseqNe :
+            __seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i j)) a ≠
+              Term.Stuck := by
+          simpa [hBodyEq] using hBodyNe
+        rw [hBodyEq]
+        have hLenEq : native_zplus i j - i = j := by
+          calc
+            native_zplus i j - i = (i + j) - i := by
+              simp [native_zplus, SmtEval.native_zplus]
+            _ = (j + i) - i := by rw [Int.add_comm i j]
+            _ = j := by simp
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (__seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i j)) a)))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (SmtTerm.Numeral i))
+            (__smtx_model_eval M (SmtTerm.Numeral j))
+          )
+        rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
+        simpa [hLenEq] using
+          smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
+            M hM (Term.Numeral i) (Term.Numeral (native_zplus i j))
+            a T i (native_zplus i j) rfl rfl hEndNonneg hATy
+            hSubseqNe
+    rw [smtx_model_eval_str_substr_term_eq M t n m]
+    exact RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M (__eo_to_smt out))
+      (__smtx_model_eval M (__eo_to_smt body))
+      (__smtx_model_eval_str_substr
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt n))
+        (__smtx_model_eval M (__eo_to_smt m)))
+      hOutRelBody
+      (RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt body))
+        (__smtx_model_eval_str_substr
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt n))
+          (__smtx_model_eval M (__eo_to_smt m)))
+        (__smtx_model_eval_str_substr
+          (__smtx_model_eval M (__eo_to_smt t))
+          (__smtx_model_eval M (__eo_to_smt n))
+          (__smtx_model_eval M (__eo_to_smt m)))
+        hBodyRelSubstrA hSubstrCong)
+
+/-- The `str_contains` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_contains
+    (M : SmtModel) (hM : model_wf M) (t s : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) t) s) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let b := __str_nary_intro s
+  let find := __seq_find a b (Term.Numeral 0)
+  let out := __eo_not (__eo_is_neg find)
+  let guardT := __is_seq_const t
+  let guardS := __is_seq_const s
+  have hReqNe :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true) out) ≠
+        Term.Stuck := by
+    simpa [__seq_eval, a, b, find, out, guardT, guardS] using hEvalNe
+  have hInnerReqNe :
+      __eo_requires guardS (Term.Boolean true) out ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) out) hReqNe
+  have hOutNe : out ≠ Term.Stuck := by
+    exact eo_requires_result_ne_stuck_of_ne_stuck guardS
+      (Term.Boolean true) out hInnerReqNe
+  have hGuardT : guardT = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) out) hReqNe
+  have hGuardS : guardS = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardS (Term.Boolean true) out
+      hInnerReqNe
+  have hReqEq :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true) out) =
+        out := by
+    have hOuter :=
+      eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
+        (__eo_requires guardS (Term.Boolean true) out) hReqNe
+    have hInner :=
+      eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true) out
+        hInnerReqNe
+    rw [hOuter, hInner]
+  have hFindNe : find ≠ Term.Stuck := by
+    intro hStuck
+    apply hOutNe
+    simp [out, hStuck, __eo_is_neg, __eo_not]
+  have hContainsNN :
+      term_has_non_none_type
+        (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_contains)
+      (typeof_str_contains_eq (__eo_to_smt t) (__eo_to_smt s))
+      hContainsNN with
+    ⟨T, htTy, hsTy⟩
+  have hIntroTNe : a ≠ Term.Stuck := by
+    intro hStuck
+    apply hFindNe
+    simp [find, __seq_find, hStuck]
+  have hIntroSNe : b ≠ Term.Stuck := by
+    intro hStuck
+    apply hFindNe
+    cases a <;> simp [find, __seq_find, hStuck]
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
+    simpa [b] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
+  have hBTy :
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
+    simpa [b] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
+  rcases seq_eval_of_seq_type M hM a T hATy with
+    ⟨sa, hAEval⟩
+  rcases seq_eval_of_seq_type M hM b T hBTy with
+    ⟨sb, hBEval⟩
+  rcases seq_eval_of_seq_type M hM t T htTy with
+    ⟨st, hTEval⟩
+  rcases seq_eval_of_seq_type M hM s T hsTy with
+    ⟨ss, hSEval⟩
+  have hIntroTRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (__smtx_model_eval M (__eo_to_smt t)) :=
+    smt_value_rel_str_nary_intro M hM t T htTy
+      (by simpa [a] using hIntroTNe)
+  have hIntroSRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (__smtx_model_eval M (__eo_to_smt s)) :=
+    smt_value_rel_str_nary_intro M hM s T hsTy
+      (by simpa [b] using hIntroSNe)
+  have hAUnpack :
+      native_unpack_seq sa = native_unpack_seq st := by
+    exact smt_value_rel_seq_unpack_eq
+      (by simpa [hAEval, hTEval] using hIntroTRel)
+  have hBUnpack :
+      native_unpack_seq sb = native_unpack_seq ss := by
+    exact smt_value_rel_seq_unpack_eq
+      (by simpa [hBEval, hSEval] using hIntroSRel)
+  have hOutBool : ∃ q, out = Term.Boolean q := by
+    cases hFind : find with
+    | Numeral n =>
+        exact ⟨native_not (native_zlt n 0), by
+          simp [out, hFind, __eo_is_neg, __eo_not]⟩
+    | Rational r =>
+        exact ⟨native_not (native_qlt r (native_mk_rational 0 1)), by
+          simp [out, hFind, __eo_is_neg, __eo_not]⟩
+    | _ =>
+        exfalso
+        apply hOutNe
+        simp [out, hFind, __eo_is_neg, __eo_not]
+  have hEvalEq :
+      __seq_eval
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) t) s) =
+        out := by
+    simpa [__seq_eval, a, b, find, out, guardT, guardS] using hReqEq
+  constructor
+  · rcases hOutBool with ⟨q, hOutEq⟩
+    rw [hEvalEq, hOutEq]
+    change __smtx_typeof (SmtTerm.Boolean q) =
+      __smtx_typeof
+        (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s))
+    rw [__smtx_typeof.eq_1, typeof_str_contains_eq]
+    simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq,
+      native_ite]
+  · have hContainsEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) t) s)) =
+          SmtValue.Boolean
+            (native_seq_contains (native_unpack_seq st)
+              (native_unpack_seq ss)) :=
+      RuleProofs.strContains_eval_eq M t s st ss hTEval hSEval
+    rw [hEvalEq, hContainsEval]
+    have hOutContains :
+        __smtx_model_eval M (__eo_to_smt out) =
+          SmtValue.Boolean
+            (native_seq_contains (native_unpack_seq st)
+              (native_unpack_seq ss)) := by
+      have hFindNative :
+          find =
+            Term.Numeral
+              (native_seq_indexof (native_unpack_seq st)
+                (native_unpack_seq ss) 0) := by
+        have hFindNativeIntro :
+            find =
+              Term.Numeral
+                (native_seq_indexof (native_unpack_seq sa)
+                  (native_unpack_seq sb) 0) := by
+          simpa [find, a, b] using
+            seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
+              sa sb htTy hsTy
+              (by simpa [guardT] using hGuardT)
+              (by simpa [guardS] using hGuardS)
+              (by simpa [a] using hATy)
+              (by simpa [b] using hBTy)
+              (by simpa [a] using hAEval)
+              (by simpa [b] using hBEval)
+              (by simpa [find, a, b] using hFindNe)
+        simpa [hAUnpack, hBUnpack] using hFindNativeIntro
+      simpa [out, hFindNative] using
+        smtx_model_eval_not_is_neg_indexof_contains M
+          (native_unpack_seq st) (native_unpack_seq ss)
+    rw [hOutContains]
+    exact RuleProofs.smt_value_rel_refl _
+
+/-- The `str_replace` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_replace
+    (M : SmtModel) (hM : model_wf M) (t s r : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace) t) s) r) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let len := __str_value_len t
+  let b := __str_nary_intro s
+  let find := __seq_find a b (Term.Numeral 0)
+  let empty := __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a)
+  let isneg := __eo_is_neg find
+  let left :=
+    __eo_ite isneg empty
+      (__seq_subsequence_rec (Term.Numeral 0) find a)
+  let right :=
+    __eo_ite (__eo_is_neg len) empty
+      (__seq_subsequence_rec
+        (__eo_add find (__str_value_len s)) len a)
+  let repl := __str_nary_intro r
+  let tail := __eo_list_concat (Term.UOp UserOp.str_concat) repl right
+  let merged := __eo_list_concat (Term.UOp UserOp.str_concat) left tail
+  let out := __eo_ite isneg t (__str_nary_elim merged)
+  let guardT := __is_seq_const t
+  let guardS := __is_seq_const s
+  have hReqNe :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true) out) ≠
+        Term.Stuck := by
+    simpa [__seq_eval, a, len, b, find, empty, isneg, left, right,
+      repl, tail, merged, out, guardT, guardS] using hEvalNe
+  have hInnerReqNe :
+      __eo_requires guardS (Term.Boolean true) out ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) out) hReqNe
+  have hOutNe : out ≠ Term.Stuck := by
+    exact eo_requires_result_ne_stuck_of_ne_stuck guardS
+      (Term.Boolean true) out hInnerReqNe
+  have hGuardT : guardT = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) out) hReqNe
+  have hGuardS : guardS = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardS (Term.Boolean true) out
+      hInnerReqNe
+  have hReqEq :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true) out) =
+        out := by
+    have hOuter :=
+      eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
+        (__eo_requires guardS (Term.Boolean true) out) hReqNe
+    have hInner :=
+      eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true) out
+        hInnerReqNe
+    rw [hOuter, hInner]
+  have hEvalEq :
+      __seq_eval
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.str_replace) t) s) r) =
+        out := by
+    simpa [__seq_eval, a, len, b, find, empty, isneg, left, right,
+      repl, tail, merged, out, guardT, guardS] using hReqEq
+  have hReplaceNN :
+      term_has_non_none_type
+        (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt r)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace)
+      (typeof_str_replace_eq (__eo_to_smt t) (__eo_to_smt s)
+        (__eo_to_smt r))
+      hReplaceNN with
+    ⟨T, htTy, hsTy, hrTy⟩
+  have hIntroTNe : a ≠ Term.Stuck := by
+    simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
+  have hIntroSNe : b ≠ Term.Stuck := by
+    simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
+  have hIntroRNe : repl ≠ Term.Stuck := by
+    simpa [repl] using str_nary_intro_ne_stuck_of_seq_type r T hrTy
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
+    simpa [b] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
+  have hIntroRNN :
+      __smtx_typeof (__eo_to_smt repl) ≠ SmtType.None := by
+    simpa [repl] using
+      str_nary_intro_has_smt_translation_of_seq_wf r T hrTy
+        hTComponents.1 hTComponents.2 (by simpa [repl] using hIntroRNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
+  have hBTy :
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
+    simpa [b] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
+  have hReplTy :
+      __smtx_typeof (__eo_to_smt repl) = SmtType.Seq T := by
+    simpa [repl] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck r T hrTy
+        (by simpa [repl] using hIntroRNN)
+        (by simpa [repl] using hIntroRNe)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
+    rcases eo_ite_cases_of_ne_stuck isneg t (__str_nary_elim merged)
+        hOutNe with hCond | hCond
+    · simpa [out, hCond, eo_ite_true] using htTy
+    · have hElimNe : __str_nary_elim merged ≠ Term.Stuck := by
+        simpa [out, hCond, eo_ite_false] using hOutNe
+      have hMergedNe : merged ≠ Term.Stuck :=
+        str_nary_elim_arg_ne_stuck_of_ne_stuck merged hElimNe
+      have hMergedLists :=
+        eo_list_concat_str_concat_lists_of_ne_stuck left tail hMergedNe
+      have hLeftNe : left ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          left hMergedLists.1
+      have hTailNe : tail ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          tail hMergedLists.2
+      have hTailLists :=
+        eo_list_concat_str_concat_lists_of_ne_stuck repl right hTailNe
+      have hRightNe : right ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          right hTailLists.2
+      have hLeftTy :
+          __smtx_typeof (__eo_to_smt left) = SmtType.Seq T := by
+        simpa [left, empty] using
+          smt_typeof_seq_substr_body_of_seq a (Term.Numeral 0) find T
+            hATy (by simpa [left, empty] using hLeftNe)
+      have hRightTy :
+          __smtx_typeof (__eo_to_smt right) = SmtType.Seq T := by
+        simpa [right, empty] using
+          smt_typeof_seq_substr_body_of_seq a
+            (__eo_add find (__str_value_len s)) len T hATy
+            (by simpa [right, empty] using hRightNe)
+      have hTailTy :
+          __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T := by
+        simpa [tail] using
+          smt_typeof_list_concat_str_concat_of_seq repl right T
+            hReplTy hRightTy (by simpa [tail] using hTailNe)
+      have hMergedTy :
+          __smtx_typeof (__eo_to_smt merged) = SmtType.Seq T := by
+        simpa [merged] using
+          smt_typeof_list_concat_str_concat_of_seq left tail T
+            hLeftTy hTailTy (by simpa [merged] using hMergedNe)
+      simpa [out, hCond, eo_ite_false] using
+        smt_typeof_str_nary_elim_of_seq_ne_stuck merged T hMergedTy
+          hElimNe
+  constructor
+  · rw [hEvalEq]
+    change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt r))
+    rw [hOutTy, typeof_str_replace_eq, htTy, hsTy, hrTy]
+    simp [__smtx_typeof_seq_op_3, native_Teq, native_ite]
+  · rw [hEvalEq]
+    rcases seq_eval_of_seq_type M hM t T htTy with
+      ⟨st, hTEval⟩
+    rcases seq_eval_of_seq_type M hM s T hsTy with
+      ⟨ss, hSEval⟩
+    rcases seq_eval_of_seq_type M hM r T hrTy with
+      ⟨sr, hREval⟩
+    rcases seq_eval_of_seq_type M hM a T hATy with
+      ⟨sa, hAEval⟩
+    rcases seq_eval_of_seq_type M hM b T hBTy with
+      ⟨sb, hBEval⟩
+    rcases seq_eval_of_seq_type M hM repl T hReplTy with
+      ⟨srepl, hReplEval⟩
+    have hIntroTRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroTNe)
+    have hIntroSRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt b))
+          (__smtx_model_eval M (__eo_to_smt s)) :=
+      smt_value_rel_str_nary_intro M hM s T hsTy
+        (by simpa [b] using hIntroSNe)
+    have hIntroRRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt repl))
+          (__smtx_model_eval M (__eo_to_smt r)) :=
+      smt_value_rel_str_nary_intro M hM r T hrTy
+        (by simpa [repl] using hIntroRNe)
+    have hAUnpack :
+        native_unpack_seq sa = native_unpack_seq st :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hAEval, hTEval] using hIntroTRel)
+    have hBUnpack :
+        native_unpack_seq sb = native_unpack_seq ss :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hBEval, hSEval] using hIntroSRel)
+    have hReplUnpack :
+        native_unpack_seq srepl = native_unpack_seq sr :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hReplEval, hREval] using hIntroRRel)
+    have hOrigEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply
+                (Term.Apply
+                  (Term.Apply (Term.UOp UserOp.str_replace) t) s) r)) =
+          SmtValue.Seq
+            (native_pack_seq (__smtx_elem_typeof_seq_value st)
+              (native_seq_replace (native_unpack_seq st)
+                (native_unpack_seq ss) (native_unpack_seq sr))) :=
+      RuleProofs.strReplace_eval_eq M t s r st ss sr
+        hTEval hSEval hREval
+    have hStTyVal :
+        __smtx_typeof_seq_value st = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM t T st htTy hTEval
+    have hSaTyVal :
+        __smtx_typeof_seq_value sa = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM a T sa hATy hAEval
+    have hSaElem : __smtx_elem_typeof_seq_value sa = T :=
+      elem_typeof_seq_value_of_typeof_seq_value hSaTyVal
+    rcases eo_ite_cases_of_ne_stuck isneg t (__str_nary_elim merged)
+        hOutNe with hCond | hCond
+    · have hFindNe : find ≠ Term.Stuck := by
+        intro hStuck
+        have hBad : isneg = Term.Stuck := by
+          simp [isneg, hStuck, __eo_is_neg]
+        rw [hBad] at hCond
+        cases hCond
+      let idx :=
+        native_seq_indexof (native_unpack_seq sa)
+          (native_unpack_seq sb) 0
+      have hFindNative : find = Term.Numeral idx := by
+        simpa [idx, find, a, b] using
+          seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
+            sa sb htTy hsTy
+            (by simpa [guardT] using hGuardT)
+            (by simpa [guardS] using hGuardS)
+            (by simpa [a] using hATy)
+            (by simpa [b] using hBTy)
+            (by simpa [a] using hAEval)
+            (by simpa [b] using hBEval)
+            (by simpa [find, a, b] using hFindNe)
+      have hIdxNeg : idx < 0 := by
+        have hNegBool : native_zlt idx 0 = true := by
+          simpa [isneg, hFindNative, __eo_is_neg] using hCond
+        exact of_decide_eq_true
+          (by simpa [native_zlt] using hNegBool)
+      have hReplaceSelf :
+          native_seq_replace (native_unpack_seq st)
+              (native_unpack_seq ss) (native_unpack_seq sr) =
+            native_unpack_seq st := by
+        rw [← hAUnpack, ← hBUnpack, ← hReplUnpack]
+        exact native_seq_replace_eq_self_of_indexof_neg
+          (native_unpack_seq sa) (native_unpack_seq sb)
+          (native_unpack_seq srepl) hIdxNeg
+      have hOutEqT : out = t := by
+        simp [out, hCond, eo_ite_true]
+      rw [hOutEqT, hTEval, hOrigEval, hReplaceSelf]
+      exact smt_value_rel_seq_pack_of_unpack_eq st st
+        (native_unpack_seq st) T hStTyVal hStTyVal rfl
+    · have hElimNe : __str_nary_elim merged ≠ Term.Stuck := by
+        simpa [out, hCond, eo_ite_false] using hOutNe
+      have hMergedNe : merged ≠ Term.Stuck :=
+        str_nary_elim_arg_ne_stuck_of_ne_stuck merged hElimNe
+      have hMergedLists :=
+        eo_list_concat_str_concat_lists_of_ne_stuck left tail hMergedNe
+      have hLeftNe : left ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          left hMergedLists.1
+      have hTailNe : tail ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          tail hMergedLists.2
+      have hTailLists :=
+        eo_list_concat_str_concat_lists_of_ne_stuck repl right hTailNe
+      have hRightNe : right ≠ Term.Stuck :=
+        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
+          right hTailLists.2
+      have hFindNe : find ≠ Term.Stuck := by
+        intro hStuck
+        have hBad : isneg = Term.Stuck := by
+          simp [isneg, hStuck, __eo_is_neg]
+        rw [hBad] at hCond
+        cases hCond
+      let idx :=
+        native_seq_indexof (native_unpack_seq sa)
+          (native_unpack_seq sb) 0
+      have hFindNative : find = Term.Numeral idx := by
+        simpa [idx, find, a, b] using
+          seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
+            sa sb htTy hsTy
+            (by simpa [guardT] using hGuardT)
+            (by simpa [guardS] using hGuardS)
+            (by simpa [a] using hATy)
+            (by simpa [b] using hBTy)
+            (by simpa [a] using hAEval)
+            (by simpa [b] using hBEval)
+            (by simpa [find, a, b] using hFindNe)
+      have hIdxNonneg : 0 ≤ idx := by
+        have hNegFalse : native_zlt idx 0 = false := by
+          simpa [isneg, hFindNative, __eo_is_neg] using hCond
+        have hNotLt : ¬ idx < 0 := by
+          intro hLt
+          have hTrue : native_zlt idx 0 = true := by
+            unfold native_zlt
+            exact decide_eq_true hLt
+          rw [hTrue] at hNegFalse
+          cases hNegFalse
+        exact Int.not_lt.mp hNotLt
+      have hLeftEq :
+          left = __seq_subsequence_rec (Term.Numeral 0) find a := by
+        simp [left, hCond, eo_ite_false]
+      have hLeftSubNe :
+          __seq_subsequence_rec (Term.Numeral 0) find a ≠
+            Term.Stuck := by
+        simpa [hLeftEq] using hLeftNe
+      have hLeftTy :
+          __smtx_typeof (__eo_to_smt left) = SmtType.Seq T := by
+        simpa [left, empty] using
+          smt_typeof_seq_substr_body_of_seq a (Term.Numeral 0) find T
+            hATy (by simpa [left, empty] using hLeftNe)
+      rcases seq_eval_of_seq_type M hM left T hLeftTy with
+        ⟨sLeft, hLeftEval⟩
+      have hLeftSubEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__seq_subsequence_rec (Term.Numeral 0) find a)) =
+            SmtValue.Seq sLeft := by
+        rw [← hLeftEq]
+        exact hLeftEval
+      have hLeftRel :=
+        smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
+          M hM (Term.Numeral 0) find a T 0 idx rfl hFindNative
+          hIdxNonneg hATy hLeftSubNe
+      have hLeftPackRel :
+          RuleProofs.smt_value_rel (SmtValue.Seq sLeft)
+            (SmtValue.Seq
+              (native_pack_seq (__smtx_elem_typeof_seq_value sa)
+                (native_seq_extract (native_unpack_seq sa) 0 idx))) := by
+        simpa [hLeftSubEval, hAEval, __smtx_model_eval_str_substr,
+          hSaElem] using hLeftRel
+      have hLeftUnpack :
+          native_unpack_seq sLeft =
+            native_seq_extract (native_unpack_seq sa) 0 idx :=
+        by
+          have hUnpack := smt_value_rel_seq_unpack_eq hLeftPackRel
+          simpa [Smtm.native_unpack_pack_seq] using hUnpack
+      have hLenNe : len ≠ Term.Stuck := by
+        intro hStuck
+        have hRightIteNe :
+            __eo_ite (__eo_is_neg len) empty
+                (__seq_subsequence_rec
+                  (__eo_add find (__str_value_len s)) len a) ≠
+              Term.Stuck := by
+          simpa [right] using hRightNe
+        rcases eo_ite_cases_of_ne_stuck (__eo_is_neg len) empty
+            (__seq_subsequence_rec
+              (__eo_add find (__str_value_len s)) len a)
+            hRightIteNe with hGuard | hGuard
+        · rw [hStuck] at hGuard
+          simp [__eo_is_neg] at hGuard
+        · rw [hStuck] at hGuard
+          simp [__eo_is_neg] at hGuard
+      rcases str_value_len_eval_seq_length M hM t T htTy
+          (by simpa [len] using hLenNe) with
+        ⟨stLen, nLen, hTEvalLen, hLenEq, hNLenEq⟩
+      have hStLen : stLen = st := by
+        rw [hTEval] at hTEvalLen
+        injection hTEvalLen with hSeq
+        exact hSeq.symm
+      have hNLenEqSt :
+          nLen = Int.ofNat (native_unpack_seq st).length := by
+        simpa [hStLen] using hNLenEq
+      have hLenTermSt :
+          len =
+            Term.Numeral
+              (Int.ofNat (native_unpack_seq st).length) := by
+        have hLenTerm : len = Term.Numeral nLen := by
+          simpa [len] using hLenEq
+        rw [hLenTerm, hNLenEqSt]
+      have hLenTermA :
+          len =
+            Term.Numeral
+              (Int.ofNat (native_unpack_seq sa).length) := by
+        rw [hLenTermSt, hAUnpack]
+      have hLenNegFalse :
+          __eo_is_neg len = Term.Boolean false := by
+        rw [hLenTermSt]
+        simp [__eo_is_neg, native_zlt]
+      have hRightEq :
+          right =
+            __seq_subsequence_rec
+              (__eo_add find (__str_value_len s)) len a := by
+        simp [right, hLenNegFalse, eo_ite_false]
+      have hRightSubNe :
+          __seq_subsequence_rec
+              (__eo_add find (__str_value_len s)) len a ≠
+            Term.Stuck := by
+        simpa [hRightEq] using hRightNe
+      rcases str_value_len_eval_seq_length M hM s T hsTy
+          (by
+            rcases str_value_len_numeral_of_is_seq_const_true s
+                (by simpa [guardS] using hGuardS) with ⟨nS, hLenS⟩
+            rw [hLenS]
+            simp) with
+        ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
+      have hSsLen : ssLen = ss := by
+        rw [hSEval] at hSEvalLen
+        injection hSEvalLen with hSeq
+        exact hSeq.symm
+      have hNSLenEqSs :
+          nSLen = Int.ofNat (native_unpack_seq ss).length := by
+        simpa [hSsLen] using hNSLenEq
+      have hLenSTermSb :
+          __str_value_len s =
+            Term.Numeral
+              (Int.ofNat (native_unpack_seq sb).length) := by
+        have hLenSTerm :
+            __str_value_len s =
+              Term.Numeral
+                (Int.ofNat (native_unpack_seq ss).length) := by
+          rw [hLenSEq, hNSLenEqSs]
+        rw [hLenSTerm, hBUnpack]
+      have hAddEq :
+          __eo_add find (__str_value_len s) =
+            Term.Numeral
+              (idx + Int.ofNat (native_unpack_seq sb).length) := by
+        simp [hFindNative, hLenSTermSb, __eo_add, native_zplus]
+      have hRightTy :
+          __smtx_typeof (__eo_to_smt right) = SmtType.Seq T := by
+        simpa [right, empty] using
+          smt_typeof_seq_substr_body_of_seq a
+            (__eo_add find (__str_value_len s)) len T hATy
+            (by simpa [right, empty] using hRightNe)
+      rcases seq_eval_of_seq_type M hM right T hRightTy with
+        ⟨sRight, hRightEval⟩
+      have hRightSubEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__seq_subsequence_rec
+                  (__eo_add find (__str_value_len s)) len a)) =
+            SmtValue.Seq sRight := by
+        rw [← hRightEq]
+        exact hRightEval
+      have hEndNonneg :
+          0 ≤ (Int.ofNat (native_unpack_seq sa).length : Int) :=
+        Int.natCast_nonneg (native_unpack_seq sa).length
+      have hRightRel :=
+        smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
+          M hM (__eo_add find (__str_value_len s)) len a T
+          (idx + Int.ofNat (native_unpack_seq sb).length)
+          (Int.ofNat (native_unpack_seq sa).length) hAddEq
+          hLenTermA hEndNonneg hATy hRightSubNe
+      have hRightPackRel :
+          RuleProofs.smt_value_rel (SmtValue.Seq sRight)
+            (SmtValue.Seq
+              (native_pack_seq (__smtx_elem_typeof_seq_value sa)
+                (native_seq_extract (native_unpack_seq sa)
+                  (idx + Int.ofNat (native_unpack_seq sb).length)
+                  (Int.ofNat (native_unpack_seq sa).length -
+                    (idx + Int.ofNat (native_unpack_seq sb).length))))) := by
+        simpa [hRightSubEval, hAEval, __smtx_model_eval_str_substr,
+          hSaElem] using hRightRel
+      have hRightUnpack :
+          native_unpack_seq sRight =
+            native_seq_extract (native_unpack_seq sa)
+              (idx + Int.ofNat (native_unpack_seq sb).length)
+              (Int.ofNat (native_unpack_seq sa).length -
+                (idx + Int.ofNat (native_unpack_seq sb).length)) := by
+        have hUnpack := smt_value_rel_seq_unpack_eq hRightPackRel
+        simpa [Smtm.native_unpack_pack_seq] using hUnpack
+      have hTailTy :
+          __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T := by
+        simpa [tail] using
+          smt_typeof_list_concat_str_concat_of_seq repl right T
+            hReplTy hRightTy (by simpa [tail] using hTailNe)
+      rcases seq_eval_of_seq_type M hM tail T hTailTy with
+        ⟨sTail, hTailEval⟩
+      have hTailUnpack :
+          native_unpack_seq sTail =
+            native_unpack_seq srepl ++ native_unpack_seq sRight :=
+        by
+          simpa [tail] using
+            eo_list_concat_str_concat_unpack_of_seq_evals M hM
+              repl right T srepl sRight sTail hReplTy hRightTy
+              hReplEval hRightEval (by simpa [tail] using hTailNe)
+              (by simpa [tail] using hTailEval)
+      have hMergedTy :
+          __smtx_typeof (__eo_to_smt merged) = SmtType.Seq T := by
+        simpa [merged] using
+          smt_typeof_list_concat_str_concat_of_seq left tail T
+            hLeftTy hTailTy (by simpa [merged] using hMergedNe)
+      rcases seq_eval_of_seq_type M hM merged T hMergedTy with
+        ⟨sMerged, hMergedEval⟩
+      have hMergedUnpack :
+          native_unpack_seq sMerged =
+            native_unpack_seq sLeft ++ native_unpack_seq sTail :=
+        by
+          simpa [merged] using
+            eo_list_concat_str_concat_unpack_of_seq_evals M hM
+              left tail T sLeft sTail sMerged hLeftTy hTailTy
+              hLeftEval hTailEval (by simpa [merged] using hMergedNe)
+              (by simpa [merged] using hMergedEval)
+      have hOutBranch : out = __str_nary_elim merged := by
+        simp [out, hCond, eo_ite_false]
+      rcases seq_eval_of_seq_type M hM out T hOutTy with
+        ⟨sOut, hOutEval⟩
+      have hElimEval :
+          __smtx_model_eval M
+              (__eo_to_smt (__str_nary_elim merged)) =
+            SmtValue.Seq sOut := by
+        rw [← hOutBranch]
+        exact hOutEval
+      have hElimRel :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M
+              (__eo_to_smt (__str_nary_elim merged)))
+            (__smtx_model_eval M (__eo_to_smt merged)) :=
+        smt_value_rel_str_nary_elim M hM merged T hMergedTy hElimNe
+      have hOutMergedUnpack :
+          native_unpack_seq sOut = native_unpack_seq sMerged := by
+        exact smt_value_rel_seq_unpack_eq
+          (by simpa [hElimEval, hMergedEval] using hElimRel)
+      have hSOutUnpack :
+          native_unpack_seq sOut =
+            native_seq_replace (native_unpack_seq sa)
+              (native_unpack_seq sb) (native_unpack_seq srepl) := by
+        calc
+          native_unpack_seq sOut = native_unpack_seq sMerged :=
+            hOutMergedUnpack
+          _ = native_unpack_seq sLeft ++ native_unpack_seq sTail :=
+            hMergedUnpack
+          _ =
+              native_seq_extract (native_unpack_seq sa) 0 idx ++
+                (native_unpack_seq srepl ++
+                  native_seq_extract (native_unpack_seq sa)
+                    (idx + Int.ofNat (native_unpack_seq sb).length)
+                    (Int.ofNat (native_unpack_seq sa).length -
+                      (idx + Int.ofNat (native_unpack_seq sb).length))) := by
+            rw [hLeftUnpack, hTailUnpack, hRightUnpack]
+          _ =
+              native_seq_extract (native_unpack_seq sa) 0 idx ++
+                native_unpack_seq srepl ++
+                  native_seq_extract (native_unpack_seq sa)
+                    (idx + Int.ofNat (native_unpack_seq sb).length)
+                    (Int.ofNat (native_unpack_seq sa).length -
+                      (idx + Int.ofNat (native_unpack_seq sb).length)) := by
+            simp [List.append_assoc]
+          _ =
+              native_seq_replace (native_unpack_seq sa)
+                (native_unpack_seq sb) (native_unpack_seq srepl) := by
+            exact (native_seq_replace_eq_extracts_of_indexof_nonneg
+              (native_unpack_seq sa) (native_unpack_seq sb)
+              (native_unpack_seq srepl) hIdxNonneg).symm
+      have hSOutUnpackOrig :
+          native_unpack_seq sOut =
+            native_seq_replace (native_unpack_seq st)
+              (native_unpack_seq ss) (native_unpack_seq sr) := by
+        rw [← hAUnpack, ← hBUnpack, ← hReplUnpack]
+        exact hSOutUnpack
+      have hSOutTy :
+          __smtx_typeof_seq_value sOut = SmtType.Seq T :=
+        smt_typeof_seq_value_of_eval_seq M hM out T sOut hOutTy
+          hOutEval
+      rw [hOutEval, hOrigEval]
+      exact smt_value_rel_seq_pack_of_unpack_eq sOut st
+        (native_seq_replace (native_unpack_seq st)
+          (native_unpack_seq ss) (native_unpack_seq sr)) T
+        hSOutTy hStTyVal hSOutUnpackOrig
+
+/-- The `str_replace_all` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_replace_all
+    (M : SmtModel) (hM : model_wf M) (t s r : Term) :
+    SeqEvalSound M
+      (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) t) s) r) := by
+  intro hEvalNe hNN
+  let b := __str_nary_intro s
+  let a := __str_nary_intro t
+  let repl := __str_nary_intro r
+  let lent := __str_value_len s
+  let replaced :=
+    __seq_eval_replace_all_rec a b repl (Term.Numeral 0) lent
+  let emptyPat := __eo_eq lent (Term.Numeral 0)
+  let body := __eo_ite emptyPat t (__str_nary_elim replaced)
+  let guard := __is_seq_const t
+  let out := __eo_requires guard (Term.Boolean true) body
+  have hOutNe : out ≠ Term.Stuck := by
+    have hsimpa := hEvalNe
+    try simp [__seq_eval, b, a, repl, lent, replaced, emptyPat, body, guard, out] at hsimpa ⊢
+    exact hsimpa
+  have hBodyNe : body ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
+      body (by simpa [out] using hOutNe)
+  have hOutEq : out = body := by
+    simpa [out] using
+      eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
+        (by simpa [out] using hOutNe)
+  have hReplaceAllNN :
+      term_has_non_none_type
+        (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt r)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace_all)
+      (typeof_str_replace_all_eq (__eo_to_smt t) (__eo_to_smt s)
+        (__eo_to_smt r))
+      hReplaceAllNN with
+    ⟨T, htTy, hsTy, hrTy⟩
+  have hIntroTNe : a ≠ Term.Stuck := by
+    simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
+  have hIntroSNe : b ≠ Term.Stuck := by
+    simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
+  have hIntroRNe : repl ≠ Term.Stuck := by
+    simpa [repl] using str_nary_intro_ne_stuck_of_seq_type r T hrTy
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
+    simpa [b] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
+  have hIntroRNN :
+      __smtx_typeof (__eo_to_smt repl) ≠ SmtType.None := by
+    simpa [repl] using
+      str_nary_intro_has_smt_translation_of_seq_wf r T hrTy
+        hTComponents.1 hTComponents.2 (by simpa [repl] using hIntroRNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
+  have hBTy :
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
+    simpa [b] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
+  have hReplTy :
+      __smtx_typeof (__eo_to_smt repl) = SmtType.Seq T := by
+    simpa [repl] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck r T hrTy
+        (by simpa [repl] using hIntroRNN)
+        (by simpa [repl] using hIntroRNe)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
+    rw [hOutEq]
+    rcases eo_ite_cases_of_ne_stuck emptyPat t (__str_nary_elim replaced)
+        hBodyNe with hCond | hCond
+    · simpa [body, hCond, eo_ite_true] using htTy
+    · have hElimNe : __str_nary_elim replaced ≠ Term.Stuck := by
+        simpa [body, hCond, eo_ite_false] using hBodyNe
+      have hRecNe : replaced ≠ Term.Stuck :=
+        str_nary_elim_arg_ne_stuck_of_ne_stuck replaced hElimNe
+      have hZeroTy :
+          __smtx_typeof (__eo_to_smt (Term.Numeral 0)) =
+            SmtType.Int := by
+        change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
+          SmtType.Int
+        rw [__smtx_typeof.eq_2]
+      have hLentNe : lent ≠ Term.Stuck :=
+        seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
+          (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
+      have hLentTy :
+          __smtx_typeof (__eo_to_smt lent) = SmtType.Int := by
+        simpa [lent] using
+          smt_typeof_str_value_len_of_ne_stuck s
+            (by simpa [lent] using hLentNe)
+      have hRecTy :
+          __smtx_typeof (__eo_to_smt replaced) = SmtType.Seq T := by
+        simpa [replaced] using
+          smt_typeof_seq_eval_replace_all_rec_of_seq a b repl
+            (Term.Numeral 0) lent T hATy hBTy hReplTy hZeroTy
+            hLentTy (by simpa [replaced] using hRecNe)
+      simpa [body, hCond, eo_ite_false] using
+        smt_typeof_str_nary_elim_of_seq_ne_stuck replaced T hRecTy
+          hElimNe
+  constructor
+  · change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt r))
+    rw [hOutTy, typeof_str_replace_all_eq, htTy, hsTy, hrTy]
+    simp [__smtx_typeof_seq_op_3, native_Teq, native_ite]
+  · change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt out))
+      (__smtx_model_eval M
+        (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt r)))
+    rcases seq_eval_of_seq_type M hM t T htTy with ⟨st, hTEval⟩
+    rcases seq_eval_of_seq_type M hM s T hsTy with ⟨ss, hSEval⟩
+    rcases seq_eval_of_seq_type M hM r T hrTy with ⟨sr, hREval⟩
+    rcases seq_eval_of_seq_type M hM a T hATy with ⟨sa, hAEval⟩
+    rcases seq_eval_of_seq_type M hM b T hBTy with ⟨sb, hBEval⟩
+    rcases seq_eval_of_seq_type M hM repl T hReplTy with
+      ⟨srepl, hReplEval⟩
+    have hIntroTRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroTNe)
+    have hIntroSRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt b))
+          (__smtx_model_eval M (__eo_to_smt s)) :=
+      smt_value_rel_str_nary_intro M hM s T hsTy
+        (by simpa [b] using hIntroSNe)
+    have hIntroRRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt repl))
+          (__smtx_model_eval M (__eo_to_smt r)) :=
+      smt_value_rel_str_nary_intro M hM r T hrTy
+        (by simpa [repl] using hIntroRNe)
+    have hAUnpack :
+        native_unpack_seq sa = native_unpack_seq st :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hAEval, hTEval] using hIntroTRel)
+    have hBUnpack :
+        native_unpack_seq sb = native_unpack_seq ss :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hBEval, hSEval] using hIntroSRel)
+    have hReplUnpack :
+        native_unpack_seq srepl = native_unpack_seq sr :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hReplEval, hREval] using hIntroRRel)
+    have hOrigEval :
+        __smtx_model_eval M
+            (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
+              (__eo_to_smt r)) =
+          SmtValue.Seq
+            (native_pack_seq (__smtx_elem_typeof_seq_value st)
+              (native_seq_replace_all (native_unpack_seq st)
+                (native_unpack_seq ss) (native_unpack_seq sr))) := by
+      rw [smtx_eval_str_replace_all_term_eq, hTEval, hSEval, hREval]
+      rfl
+    have hStTyVal :
+        __smtx_typeof_seq_value st = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM t T st htTy hTEval
+    have hTNN : T ≠ SmtType.None :=
+      smt_seq_component_ne_none_of_typeof_seq t T htTy
+    have hGuardTrue : guard = Term.Boolean true :=
+      eo_requires_eq_of_ne_stuck guard (Term.Boolean true) body
+        (by simpa [out] using hOutNe)
+    rcases eo_ite_cases_of_ne_stuck emptyPat t
+        (__str_nary_elim replaced) hBodyNe with hCond | hCond
+    · have hLentEq0 :
+          lent = Term.Numeral (0 : native_Int) :=
+        (eq_of_eo_eq_true_local lent (Term.Numeral 0) hCond).symm
+      have hLenNe : __str_value_len s ≠ Term.Stuck := by
+        simp [lent, hLentEq0]
+      rcases str_value_len_eval_seq_length M hM s T hsTy hLenNe with
+        ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
+      have hSsLen : ssLen = ss := by
+        rw [hSEval] at hSEvalLen
+        injection hSEvalLen with hSeq
+        exact hSeq.symm
+      have hNZero : nSLen = 0 := by
+        have hTerm :
+            Term.Numeral nSLen =
+              Term.Numeral (0 : native_Int) := by
+          rw [← hLenSEq]
+          simpa [lent] using hLentEq0
+        injection hTerm
+      have hPatNil : native_unpack_seq ss = [] := by
+        have hLenZero :
+            Int.ofNat (native_unpack_seq ss).length = 0 := by
+          simpa [hSsLen, hNZero] using hNSLenEq.symm
+        have hNatZero : (native_unpack_seq ss).length = 0 := by
+          exact Int.ofNat.inj (by simpa using hLenZero)
+        exact List.eq_nil_of_length_eq_zero hNatZero
+      have hReplaceSelf :
+          native_seq_replace_all (native_unpack_seq st)
+              (native_unpack_seq ss) (native_unpack_seq sr) =
+            native_unpack_seq st := by
+        rw [hPatNil, native_seq_replace_all_nil]
+      have hOutEqT : out = t := by
+        rw [hOutEq]
+        simp [body, hCond, eo_ite_true]
+      rw [hOutEqT, hTEval, hOrigEval, hReplaceSelf]
+      exact smt_value_rel_seq_pack_of_unpack_eq st st
+        (native_unpack_seq st) T hStTyVal hStTyVal rfl
+    · have hElimNe : __str_nary_elim replaced ≠ Term.Stuck := by
+        simpa [body, hCond, eo_ite_false] using hBodyNe
+      have hRecNe : replaced ≠ Term.Stuck :=
+        str_nary_elim_arg_ne_stuck_of_ne_stuck replaced hElimNe
+      have hZeroTy :
+          __smtx_typeof (__eo_to_smt (Term.Numeral 0)) =
+            SmtType.Int := by
+        change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
+          SmtType.Int
+        rw [__smtx_typeof.eq_2]
+      have hLentNe : lent ≠ Term.Stuck :=
+        seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
+          (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
+      have hLentTy :
+          __smtx_typeof (__eo_to_smt lent) = SmtType.Int := by
+        simpa [lent] using
+          smt_typeof_str_value_len_of_ne_stuck s
+            (by simpa [lent] using hLentNe)
+      have hRecTy :
+          __smtx_typeof (__eo_to_smt replaced) = SmtType.Seq T := by
+        simpa [replaced] using
+          smt_typeof_seq_eval_replace_all_rec_of_seq a b repl
+            (Term.Numeral 0) lent T hATy hBTy hReplTy hZeroTy
+            hLentTy (by simpa [replaced] using hRecNe)
+      rcases seq_eval_of_seq_type M hM replaced T hRecTy with
+        ⟨sReplaced, hReplacedEval⟩
+      rcases str_value_len_eval_seq_length M hM s T hsTy
+          (by simpa [lent] using hLentNe) with
+        ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
+      have hSsLen : ssLen = ss := by
+        rw [hSEval] at hSEvalLen
+        injection hSEvalLen with hSeq
+        exact hSeq.symm
+      have hNSLenEqSs :
+          nSLen = Int.ofNat (native_unpack_seq ss).length := by
+        simpa [hSsLen] using hNSLenEq
+      have hLenSTermSb :
+          lent =
+            Term.Numeral
+              (Int.ofNat (native_unpack_seq sb).length) := by
+        have hLenSTerm :
+            __str_value_len s =
+              Term.Numeral
+                (Int.ofNat (native_unpack_seq ss).length) := by
+          rw [hLenSEq, hNSLenEqSs]
+        simpa [lent, hBUnpack] using hLenSTerm
+      have hPatNe : native_unpack_seq sb ≠ [] := by
+        intro hNil
+        have hLentZero : lent = Term.Numeral (0 : native_Int) := by
+          rw [hLenSTermSb, hNil]
+          rfl
+        have hEmptyTrue : emptyPat = Term.Boolean true := by
+          simp [emptyPat, hLentZero, __eo_eq, native_teq]
+        rw [hEmptyTrue] at hCond
+        cases hCond
+      have hAConst :
+          __is_seq_const_rec a = Term.Boolean true := by
+        simpa [a, replaced] using
+          str_nary_intro_const_rec_true_of_guard_replace_all_ne
+            t b repl lent T hTNN htTy
+            (by simpa [guard] using hGuardTrue)
+            (by simpa [a, replaced] using hRecNe)
+      have hRecUnpack :
+          native_unpack_seq sReplaced =
+            native_seq_replace_all_chain (native_unpack_seq sb)
+              (native_unpack_seq srepl) 0 (native_unpack_seq sa) :=
+        seq_eval_replace_all_rec_unpack_eq_chain M hM a b repl
+          (Term.Numeral 0) lent T sa sb srepl sReplaced 0 hTNN
+          hAConst hATy hBTy hReplTy hAEval hBEval hReplEval rfl
+          hLenSTermSb hPatNe (by simpa [replaced] using hRecNe)
+          (by simpa [replaced] using hReplacedEval)
+      have hReplaceAllChain :
+          native_seq_replace_all (native_unpack_seq sa)
+              (native_unpack_seq sb) (native_unpack_seq srepl) =
+            native_seq_replace_all_chain (native_unpack_seq sb)
+              (native_unpack_seq srepl) 0 (native_unpack_seq sa) := by
+        cases hPat : native_unpack_seq sb with
+        | nil =>
+            exact False.elim (hPatNe hPat)
+        | cons p ps =>
+            simpa [hPat] using
+              native_seq_replace_all_eq_chain_cons
+                (native_unpack_seq sa) (native_unpack_seq srepl) p ps
+      have hOutBranch : out = __str_nary_elim replaced := by
+        rw [hOutEq]
+        simp [body, hCond, eo_ite_false]
+      rcases seq_eval_of_seq_type M hM out T hOutTy with
+        ⟨sOut, hOutEval⟩
+      have hElimEval :
+          __smtx_model_eval M
+              (__eo_to_smt (__str_nary_elim replaced)) =
+            SmtValue.Seq sOut := by
+        rw [← hOutBranch]
+        exact hOutEval
+      have hElimRel :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M
+              (__eo_to_smt (__str_nary_elim replaced)))
+            (__smtx_model_eval M (__eo_to_smt replaced)) :=
+        smt_value_rel_str_nary_elim M hM replaced T hRecTy hElimNe
+      have hOutReplacedUnpack :
+          native_unpack_seq sOut = native_unpack_seq sReplaced :=
+        smt_value_rel_seq_unpack_eq
+          (by simpa [hElimEval, hReplacedEval] using hElimRel)
+      have hSOutUnpack :
+          native_unpack_seq sOut =
+            native_seq_replace_all (native_unpack_seq st)
+              (native_unpack_seq ss) (native_unpack_seq sr) := by
+        calc
+          native_unpack_seq sOut = native_unpack_seq sReplaced :=
+            hOutReplacedUnpack
+          _ = native_seq_replace_all_chain (native_unpack_seq sb)
+                (native_unpack_seq srepl) 0 (native_unpack_seq sa) :=
+            hRecUnpack
+          _ = native_seq_replace_all (native_unpack_seq sa)
+                (native_unpack_seq sb) (native_unpack_seq srepl) := by
+            rw [← hReplaceAllChain]
+          _ = native_seq_replace_all (native_unpack_seq st)
+                (native_unpack_seq ss) (native_unpack_seq sr) := by
+            rw [hAUnpack, hBUnpack, hReplUnpack]
+      have hSOutTy :
+          __smtx_typeof_seq_value sOut = SmtType.Seq T :=
+        smt_typeof_seq_value_of_eval_seq M hM out T sOut hOutTy
+          hOutEval
+      rw [hOutEval, hOrigEval]
+      exact smt_value_rel_seq_pack_of_unpack_eq sOut st
+        (native_seq_replace_all (native_unpack_seq st)
+          (native_unpack_seq ss) (native_unpack_seq sr)) T
+        hSOutTy hStTyVal hSOutUnpack
+
+/-- The `str_indexof` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_indexof
+    (M : SmtModel) (hM : model_wf M) (t s n : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let len := __str_value_len t
+  let substr :=
+    __eo_ite (__eo_is_neg len)
+      (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
+      (__seq_subsequence_rec n len a)
+  let b := __str_nary_intro s
+  let find := __seq_find substr b n
+  let inRange := __eo_ite (__eo_gt n len) (Term.Numeral (-1 : native_Int))
+    find
+  let body := __eo_ite (__eo_is_neg n) (Term.Numeral (-1 : native_Int))
+    inRange
+  let guardT := __is_seq_const t
+  let guard := __is_seq_const s
+  let inner := __eo_requires guard (Term.Boolean true) body
+  let out := __eo_requires guardT (Term.Boolean true) inner
+  have hOutNe : out ≠ Term.Stuck := by
+    simpa [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
+      guard, inner, out] using hEvalNe
+  have hInnerNe : inner ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
+      inner (by simpa [out] using hOutNe)
+  have hBodyNe : body ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
+      body (by simpa [inner] using hInnerNe)
+  have hOutEq : out = body := by
+    have hOuter :=
+      eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true) inner
+        (by simpa [out] using hOutNe)
+    have hInner :=
+      eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
+        (by simpa [inner] using hInnerNe)
+    try simp [out, inner] at hOuter hInner ⊢
+    exact hOuter.trans hInner
+  have hEvalEq :
+      __seq_eval
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n) =
+        out := by
+    simp [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
+      guard, inner, out]
+  have hIndexNN :
+      term_has_non_none_type
+        (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt n)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases str_indexof_args_of_non_none hIndexNN with
+    ⟨T, htTy, hsTy, hnTy⟩
+  have hIntroTNe : a ≠ Term.Stuck := by
+    simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
+  have hIntroSNe : b ≠ Term.Stuck := by
+    simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
+    simpa [b] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
+  have hBTy :
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
+    simpa [b] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
+  have hSubstrTy :
+      substr ≠ Term.Stuck ->
+        __smtx_typeof (__eo_to_smt substr) = SmtType.Seq T := by
+    intro hSubstrNe
+    simpa [substr] using
+      smt_typeof_seq_substr_body_of_seq a n len T hATy
+        (by have hsimpa := hSubstrNe; (try simp [substr] at hsimpa ⊢); exact hsimpa)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Int := by
+    rw [hOutEq]
+    rcases eo_ite_cases_of_ne_stuck (__eo_is_neg n)
+        (Term.Numeral (-1 : native_Int)) inRange hBodyNe with
+      hNeg | hNeg
+    · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [body, hNeg, eo_ite_true] at hsimpa ⊢); exact hsimpa
+    · have hInRangeNe : inRange ≠ Term.Stuck := by
+        simpa [body, hNeg, eo_ite_false] using hBodyNe
+      have hInRangeTy :
+          __smtx_typeof (__eo_to_smt inRange) = SmtType.Int := by
+        rcases eo_ite_cases_of_ne_stuck (__eo_gt n len)
+            (Term.Numeral (-1 : native_Int)) find hInRangeNe with
+          hGt | hGt
+        · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [inRange, hGt, eo_ite_true] at hsimpa ⊢); exact hsimpa
+        · have hFindNe : find ≠ Term.Stuck := by
+            simpa [inRange, hGt, eo_ite_false] using hInRangeNe
+          have hSubstrNe : substr ≠ Term.Stuck := by
+            simpa [substr, b, find] using
+              seq_find_left_ne_stuck_of_ne_stuck substr b n hFindNe
+          have hFindTy :
+              __smtx_typeof (__eo_to_smt find) = SmtType.Int :=
+            smt_typeof_seq_find_of_seq substr b n T
+              (hSubstrTy hSubstrNe) hBTy hnTy hFindNe
+          simpa [inRange, hGt, eo_ite_false] using hFindTy
+      simpa [body, hNeg, eo_ite_false] using hInRangeTy
+  constructor
+  · change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+          (__eo_to_smt n))
+    rw [hOutTy]
+    rw [typeof_str_indexof_eq, htTy, hsTy, hnTy]
+    simp [__smtx_typeof_str_indexof, native_Teq, native_ite]
+  · rw [hEvalEq, hOutEq]
+    have hGuard : guard = Term.Boolean true :=
+      eo_requires_eq_of_ne_stuck guard (Term.Boolean true) body
+        (by simpa [inner] using hInnerNe)
+    rcases seq_eval_of_seq_type M hM t T htTy with
+      ⟨st, hTEval⟩
+    rcases seq_eval_of_seq_type M hM s T hsTy with
+      ⟨ss, hSEval⟩
+    rcases seq_eval_of_seq_type M hM a T hATy with
+      ⟨sa, hAEval⟩
+    rcases seq_eval_of_seq_type M hM b T hBTy with
+      ⟨sb, hBEval⟩
+    have hIntroTRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroTNe)
+    have hIntroSRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt b))
+          (__smtx_model_eval M (__eo_to_smt s)) :=
+      smt_value_rel_str_nary_intro M hM s T hsTy
+        (by simpa [b] using hIntroSNe)
+    have hAUnpack :
+        native_unpack_seq sa = native_unpack_seq st :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hAEval, hTEval] using hIntroTRel)
+    have hBUnpack :
+        native_unpack_seq sb = native_unpack_seq ss :=
+      smt_value_rel_seq_unpack_eq
+        (by simpa [hBEval, hSEval] using hIntroSRel)
+    rcases eo_ite_cases_of_ne_stuck (__eo_is_neg n)
+        (Term.Numeral (-1 : native_Int)) inRange hBodyNe with
+      hNeg | hNeg
+    · rcases int_arg_numeral_of_eo_is_neg_bool n true hnTy hNeg with
+        ⟨i, hnEq, hiNegBool⟩
+      have hiNeg : i < 0 := by
+        exact of_decide_eq_true
+          (by simpa [native_zlt] using hiNegBool)
+      have hBodyEq :
+          body = Term.Numeral (-1 : native_Int) := by
+        simp [body, hNeg, eo_ite_true]
+      rw [hBodyEq]
+      have hNEval :
+          __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
+        rw [hnEq]
+        change __smtx_model_eval M (SmtTerm.Numeral i) =
+          SmtValue.Numeral i
+        rw [__smtx_model_eval.eq_2]
+      have hOrig :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (Term.Apply
+                  (Term.Apply
+                    (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
+            SmtValue.Numeral (-1 : native_Int) := by
+        change __smtx_model_eval M
+            (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+              (__eo_to_smt n)) =
+          SmtValue.Numeral (-1 : native_Int)
+        rw [show
+            __smtx_model_eval M
+                (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+                  (__eo_to_smt n)) =
+              __smtx_model_eval_str_indexof
+                (__smtx_model_eval M (__eo_to_smt t))
+                (__smtx_model_eval M (__eo_to_smt s))
+                (__smtx_model_eval M (__eo_to_smt n)) by
+          rw [__smtx_model_eval.eq_def] <;> simp only]
+        simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof,
+          native_seq_indexof, hiNeg]
+      rw [hOrig]
+      change RuleProofs.smt_value_rel
+        (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
+        (SmtValue.Numeral (-1 : native_Int))
+      rw [__smtx_model_eval.eq_2]
+      exact RuleProofs.smt_value_rel_refl _
+    · have hInRangeNe : inRange ≠ Term.Stuck := by
+        simpa [body, hNeg, eo_ite_false] using hBodyNe
+      rcases int_arg_numeral_of_eo_is_neg_bool n false hnTy hNeg with
+        ⟨i, hnEq, hiNegBool⟩
+      have hiNonneg : 0 ≤ i := by
+        have hiNot : ¬ i < 0 := by
+          intro hiLt
+          have hTrue : native_zlt i 0 = true := by
+            simp [native_zlt, hiLt]
+          rw [hTrue] at hiNegBool
+          cases hiNegBool
+        exact Int.not_lt.mp hiNot
+      rcases eo_ite_cases_of_ne_stuck (__eo_gt n len)
+          (Term.Numeral (-1 : native_Int)) find hInRangeNe with
+        hGt | hGt
+      · have hLenNe : len ≠ Term.Stuck :=
+          eo_gt_right_ne_stuck_of_bool n len true hGt
+        have hLenTy :
+            __smtx_typeof (__eo_to_smt len) = SmtType.Int := by
+          simpa [len] using
+            smt_typeof_str_value_len_of_ne_stuck t
+              (by simpa [len] using hLenNe)
+        rcases str_value_len_eval_seq_length M hM t T htTy
+            (by simpa [len] using hLenNe) with
+          ⟨stLen, nLen, hTEvalLen, hLenEq, hnLenEq⟩
+        have hStLen : stLen = st := by
+          rw [hTEval] at hTEvalLen
+          injection hTEvalLen with hSeq
+          exact hSeq.symm
+        subst stLen
+        rcases int_args_numerals_of_eo_gt_bool n len true hnTy hLenTy
+            hGt with
+          ⟨i', j, hnEq', hLenEq', hGtBool⟩
+        have hiEq : i' = i := by
+          rw [hnEq] at hnEq'
+          injection hnEq' with h
+          exact h.symm
+        subst i'
+        have hjEq : j = Int.ofNat (native_unpack_seq st).length := by
+          have hLenEqLen : len = Term.Numeral nLen := by
+            simpa [len] using hLenEq
+          rw [hLenEq'] at hLenEqLen
+          injection hLenEqLen with h
+          rw [h]
+          exact hnLenEq
+        subst j
+        have hLenLt : Int.ofNat (native_unpack_seq st).length < i := by
+          exact of_decide_eq_true
+            (by simpa [native_zlt] using hGtBool)
+        have hInRangeEq :
+            inRange = Term.Numeral (-1 : native_Int) := by
+          simp [inRange, hGt, eo_ite_true]
+        have hBodyEq :
+            body = Term.Numeral (-1 : native_Int) := by
+          simp [body, hNeg, eo_ite_false, hInRangeEq]
+        rw [hBodyEq]
+        have hNEval :
+            __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
+          rw [hnEq]
+          change __smtx_model_eval M (SmtTerm.Numeral i) =
+            SmtValue.Numeral i
+          rw [__smtx_model_eval.eq_2]
+        have hOrig :
+            __smtx_model_eval M
+                (__eo_to_smt
+                  (Term.Apply
+                    (Term.Apply
+                      (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
+              SmtValue.Numeral (-1 : native_Int) := by
+          change __smtx_model_eval M
+              (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+                (__eo_to_smt n)) =
+            SmtValue.Numeral (-1 : native_Int)
+          rw [show
+              __smtx_model_eval M
+                  (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+                    (__eo_to_smt n)) =
+                __smtx_model_eval_str_indexof
+                  (__smtx_model_eval M (__eo_to_smt t))
+                  (__smtx_model_eval M (__eo_to_smt s))
+                  (__smtx_model_eval M (__eo_to_smt n)) by
+            rw [__smtx_model_eval.eq_def] <;> simp only]
+          simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof,
+            native_seq_indexof_eq_neg_one_of_gt_len
+              (native_unpack_seq st) (native_unpack_seq ss) i hLenLt]
+        rw [hOrig]
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
+          (SmtValue.Numeral (-1 : native_Int))
+        rw [__smtx_model_eval.eq_2]
+        exact RuleProofs.smt_value_rel_refl _
+      · have hFindNe : find ≠ Term.Stuck := by
+          simpa [inRange, hGt, eo_ite_false] using hInRangeNe
+        have hSubstrNe : substr ≠ Term.Stuck := by
+          simpa [substr, b, find] using
+            seq_find_left_ne_stuck_of_ne_stuck substr b n hFindNe
+        have hLenNe : len ≠ Term.Stuck :=
+          eo_gt_right_ne_stuck_of_bool n len false hGt
+        have hLenTy :
+            __smtx_typeof (__eo_to_smt len) = SmtType.Int := by
+          simpa [len] using
+            smt_typeof_str_value_len_of_ne_stuck t
+              (by simpa [len] using hLenNe)
+        rcases str_value_len_eval_seq_length M hM t T htTy
+            (by simpa [len] using hLenNe) with
+          ⟨stLen, nLen, hTEvalLen, hLenEq, hnLenEq⟩
+        have hStLen : stLen = st := by
+          rw [hTEval] at hTEvalLen
+          injection hTEvalLen with hSeq
+          exact hSeq.symm
+        subst stLen
+        have hLenTerm :
+            len =
+              Term.Numeral
+                (Int.ofNat (native_unpack_seq st).length) := by
+          have hLenEqLen : len = Term.Numeral nLen := by
+            simpa [len] using hLenEq
+          rw [hLenEqLen, hnLenEq]
+        rcases int_args_numerals_of_eo_gt_bool n len false hnTy hLenTy
+            hGt with
+          ⟨i', j, hnEq', hLenEq', hGtBool⟩
+        have hiEq : i' = i := by
+          rw [hnEq] at hnEq'
+          injection hnEq' with h
+          exact h.symm
+        subst i'
+        have hjEq : j = Int.ofNat (native_unpack_seq st).length := by
+          rw [hLenEq'] at hLenTerm
+          injection hLenTerm
+        subst j
+        have hILeLen :
+            i ≤ Int.ofNat (native_unpack_seq st).length := by
+          have hNotLt :
+              ¬ Int.ofNat (native_unpack_seq st).length < i := by
+            intro hLt
+            have hTrue :
+                native_zlt
+                    (Int.ofNat (native_unpack_seq st).length) i =
+                  true := by
+              unfold native_zlt
+              exact decide_eq_true hLt
+            rw [hTrue] at hGtBool
+            cases hGtBool
+          exact Int.not_lt.mp hNotLt
+        let off := Int.toNat i
+        have hOffEq : (Int.ofNat off : Int) = i :=
+          Int.toNat_of_nonneg hiNonneg
+        have hOffLe : off ≤ (native_unpack_seq st).length := by
+          exact Int.ofNat_le.mp (by
+            change (Int.ofNat off : Int) ≤
+              Int.ofNat (native_unpack_seq st).length
+            rw [hOffEq]
+            exact hILeLen)
+        have hLenNegFalse :
+            __eo_is_neg len = Term.Boolean false := by
+          rw [hLenTerm]
+          simp [__eo_is_neg, native_zlt]
+        have hSubstrEq :
+            substr = __seq_subsequence_rec n len a := by
+          simp [substr, hLenNegFalse, eo_ite_false]
+        have hSubseqNe :
+            __seq_subsequence_rec n len a ≠ Term.Stuck := by
+          rw [hSubstrEq] at hSubstrNe
+          exact hSubstrNe
+        rcases seq_eval_of_seq_type M hM substr T
+            (hSubstrTy hSubstrNe) with
+          ⟨sSub, hSubstrEval⟩
+        have hSubseqEval :
+            __smtx_model_eval M
+                (__eo_to_smt (__seq_subsequence_rec n len a)) =
+              SmtValue.Seq sSub := by
+          rw [← hSubstrEq]
+          exact hSubstrEval
+        have hTNN : T ≠ SmtType.None :=
+          smt_seq_component_ne_none_of_typeof_seq t T htTy
+        have hPattern : SeqFindPatternOk b T sb := by
+          simpa [b] using
+            guarded_intro_pattern_ok M hM s T sb hTNN hsTy hGuard
+              (by simpa [b] using hBTy)
+              (by simpa [b] using hBEval)
+        have hSubstrConst :
+            __is_seq_const_rec substr = Term.Boolean true := by
+          rw [hSubstrEq]
+          exact
+            is_seq_const_rec_seq_subsequence_rec_true_of_seq n len a T
+              hATy hSubseqNe
+        have hnOff : n = Term.Numeral (Int.ofNat off) := by
+          rw [hnEq, hOffEq]
+        have hFindEqNative :
+            find =
+              Term.Numeral
+                (native_seq_indexof_offset (native_unpack_seq sSub)
+                  (native_unpack_seq sb) off) := by
+          simpa [find] using
+            seq_find_const_rec_eq_native_indexof_offset M hM substr b n T
+              sSub sb off hTNN hSubstrConst (hSubstrTy hSubstrNe)
+              hBTy hSubstrEval hBEval hPattern hnOff hFindNe
+        have hSaTy :
+            __smtx_typeof_seq_value sa = SmtType.Seq T :=
+          smt_typeof_seq_value_of_eval_seq M hM a T sa hATy hAEval
+        have hSaElem : __smtx_elem_typeof_seq_value sa = T :=
+          elem_typeof_seq_value_of_typeof_seq_value hSaTy
+        have hEndNonneg :
+            0 ≤ (Int.ofNat (native_unpack_seq st).length : Int) :=
+          Int.natCast_nonneg (native_unpack_seq st).length
+        have hSubseqRel :=
+          smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
+            M hM n len a T i
+            (Int.ofNat (native_unpack_seq st).length)
+            hnEq hLenTerm hEndNonneg hATy hSubseqNe
+        have hExtractDrop :
+            native_seq_extract (native_unpack_seq sa) i
+                (Int.ofNat (native_unpack_seq st).length - i) =
+              (native_unpack_seq st).drop off := by
+          rw [hAUnpack]
+          rw [← hOffEq]
+          have hLenSub :
+              Int.ofNat (native_unpack_seq st).length -
+                  Int.ofNat off =
+                Int.ofNat ((native_unpack_seq st).length - off) := by
+            exact (Int.ofNat_sub hOffLe).symm
+          rw [hLenSub]
+          exact native_seq_extract_to_end_nat
+            (native_unpack_seq st) off hOffLe
+        have hSubstrUnpack :
+            native_unpack_seq sSub =
+              (native_unpack_seq st).drop off := by
+          have hPackRel :
+              RuleProofs.smt_value_rel (SmtValue.Seq sSub)
+                (SmtValue.Seq
+                  (native_pack_seq T
+                    (native_seq_extract (native_unpack_seq sa) i
+                      (Int.ofNat (native_unpack_seq st).length - i)))) := by
+            simpa [hSubseqEval, hAEval,
+              __smtx_model_eval_str_substr, hSaElem] using hSubseqRel
+          have hUnpack := smt_value_rel_seq_unpack_eq hPackRel
+          calc
+            native_unpack_seq sSub =
+                native_seq_extract (native_unpack_seq sa) i
+                  (Int.ofNat (native_unpack_seq st).length - i) := by
+              simpa [Smtm.native_unpack_pack_seq] using hUnpack
+            _ = (native_unpack_seq st).drop off := hExtractDrop
+        have hInRangeEq : inRange = find := by
+          simp [inRange, hGt, eo_ite_false]
+        have hBodyEq : body = find := by
+          simp [body, hNeg, eo_ite_false, hInRangeEq]
+        rw [hBodyEq, hFindEqNative]
+        have hNativeEq :
+            native_seq_indexof_offset (native_unpack_seq sSub)
+                (native_unpack_seq sb) off =
+              native_seq_indexof (native_unpack_seq st)
+                (native_unpack_seq ss) i := by
+          rw [hSubstrUnpack, hBUnpack]
+          rw [native_seq_indexof_offset_drop_eq
+            (native_unpack_seq st) (native_unpack_seq ss) off hOffLe]
+          rw [hOffEq]
+        rw [hNativeEq]
+        have hNEval :
+            __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
+          rw [hnEq]
+          change __smtx_model_eval M (SmtTerm.Numeral i) =
+            SmtValue.Numeral i
+          rw [__smtx_model_eval.eq_2]
+        have hOrig :
+            __smtx_model_eval M
+                (__eo_to_smt
+                  (Term.Apply
+                    (Term.Apply
+                      (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
+              SmtValue.Numeral
+                (native_seq_indexof (native_unpack_seq st)
+                  (native_unpack_seq ss) i) := by
+          change __smtx_model_eval M
+              (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+                (__eo_to_smt n)) =
+            SmtValue.Numeral
+              (native_seq_indexof (native_unpack_seq st)
+                (native_unpack_seq ss) i)
+          rw [show
+              __smtx_model_eval M
+                  (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
+                    (__eo_to_smt n)) =
+                __smtx_model_eval_str_indexof
+                  (__smtx_model_eval M (__eo_to_smt t))
+                  (__smtx_model_eval M (__eo_to_smt s))
+                  (__smtx_model_eval M (__eo_to_smt n)) by
+            rw [__smtx_model_eval.eq_def] <;> simp only]
+          simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof]
+        rw [hOrig]
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (SmtTerm.Numeral
+              (native_seq_indexof (native_unpack_seq st)
+                (native_unpack_seq ss) i)))
+          (SmtValue.Numeral
+            (native_seq_indexof (native_unpack_seq st)
+              (native_unpack_seq ss) i))
+        rw [__smtx_model_eval.eq_2]
+        exact RuleProofs.smt_value_rel_refl _
+
+/-- The `str_prefixof` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_prefixof
+    (M : SmtModel) (hM : model_wf M) (t s : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) t) s) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let b := __str_nary_intro s
+  have hPrefixNe : __seq_is_prefix a b ≠ Term.Stuck := by
+    simpa [__seq_eval, a, b] using hEvalNe
+  have hPrefixNN :
+      term_has_non_none_type
+        (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_prefixof)
+      (typeof_str_prefixof_eq (__eo_to_smt t) (__eo_to_smt s))
+      hPrefixNN with
+    ⟨T, htTy, hsTy⟩
+  have hIntroTNe : a ≠ Term.Stuck :=
+    seq_is_prefix_left_ne_stuck_of_ne_stuck a b hPrefixNe
+  have hIntroSNe : b ≠ Term.Stuck :=
+    seq_is_prefix_right_ne_stuck_of_ne_stuck a b hPrefixNe
+  have hTComponents :
+      type_inhabited T ∧
+        __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
+    simpa [b] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
+  have hBTy :
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
+    simpa [b] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
+  rcases seq_eval_of_seq_type M hM a T hATy with
+    ⟨sx, hAEval⟩
+  rcases seq_eval_of_seq_type M hM b T hBTy with
+    ⟨sy, hBEval⟩
+  have hPrefixEq :
+      __seq_is_prefix a b =
+        Term.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy)) :=
+    seq_prefix_eq_bool_native M hM a b T sx sy
+      (type_wf_non_none hTComponents.2) hATy hBTy hAEval hBEval hPrefixNe
+  constructor
+  · change __smtx_typeof (__eo_to_smt (__seq_is_prefix a b)) =
+      __smtx_typeof
+        (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s))
+    rw [hPrefixEq]
+    change __smtx_typeof
+        (SmtTerm.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy))) =
+      __smtx_typeof
+        (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s))
+    rw [__smtx_typeof.eq_1, typeof_str_prefixof_eq]
+    simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
+  · have hSxTy :
+        __smtx_typeof_seq_value sx = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM a T sx
+        hATy hAEval
+    have hSyTy :
+        __smtx_typeof_seq_value sy = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM b T sy
+        hBTy hBEval
+    have hSeqPrefixEval :
+        __smtx_model_eval_str_prefixof
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt b)) =
+          SmtValue.Boolean
+            (native_seq_prefix_eq (native_unpack_seq sx)
+              (native_unpack_seq sy)) := by
+      rw [hAEval, hBEval]
+      exact smtx_model_eval_str_prefixof_seq_eq sx sy T
+        hSxTy hSyTy
+    have hIntroTRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroTNe)
+    have hIntroSRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt b))
+          (__smtx_model_eval M (__eo_to_smt s)) :=
+      smt_value_rel_str_nary_intro M hM s T hsTy
+        (by simpa [b] using hIntroSNe)
+    have hPrefixRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval_str_prefixof
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt b)))
+          (__smtx_model_eval_str_prefixof
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt s))) :=
+      smt_value_rel_model_eval_str_prefixof_of_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (__smtx_model_eval M (__eo_to_smt b))
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt s))
+        hIntroTRel hIntroSRel
+    have hEvalEq :
+        __seq_eval
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) t) s) =
+          __seq_is_prefix a b := by
+      simp [__seq_eval, a, b]
+    have hOrigEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) t) s)) =
+          __smtx_model_eval_str_prefixof
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt s)) := by
+      have hsimpa :=
+        (show
+          __smtx_model_eval M
+              (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s)) =
+            __smtx_model_eval_str_prefixof
+              (__smtx_model_eval M (__eo_to_smt t))
+              (__smtx_model_eval M (__eo_to_smt s)) by
+          rw [__smtx_model_eval.eq_88])
+      try simp at hsimpa ⊢
+      exact hsimpa
+    rw [hEvalEq]
+    rw [hOrigEval]
+    change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt (__seq_is_prefix a b)))
+      (__smtx_model_eval_str_prefixof
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt s)))
+    rw [hPrefixEq]
+    have hBoolEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Boolean
+                (native_seq_prefix_eq (native_unpack_seq sx)
+                  (native_unpack_seq sy)))) =
+          SmtValue.Boolean
+            (native_seq_prefix_eq (native_unpack_seq sx)
+              (native_unpack_seq sy)) := by
+      change __smtx_model_eval M
+          (SmtTerm.Boolean
+            (native_seq_prefix_eq (native_unpack_seq sx)
+              (native_unpack_seq sy))) =
+        SmtValue.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy))
+      rw [__smtx_model_eval.eq_1]
+    rw [hBoolEval]
+    change RuleProofs.smt_value_rel
+      (SmtValue.Boolean
+        (native_seq_prefix_eq (native_unpack_seq sx)
+          (native_unpack_seq sy)))
+      (__smtx_model_eval_str_prefixof
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt s)))
+    rw [← hSeqPrefixEval]
+    exact hPrefixRel
+
+/-- The `str_suffixof` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_suffixof
+    (M : SmtModel) (hM : model_wf M) (t s : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s) := by
+  intro hEvalNe hNN
+  let guardT := __is_seq_const t
+  let guardS := __is_seq_const s
+  let it := __str_nary_intro t
+  let is := __str_nary_intro s
+  let rt := __eo_list_rev (Term.UOp UserOp.str_concat) it
+  let rs := __eo_list_rev (Term.UOp UserOp.str_concat) is
+  have hReqNe :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true)
+            (__seq_is_prefix rt rs)) ≠ Term.Stuck := by
+    simpa [__seq_eval, guardT, guardS, it, is, rt, rs] using hEvalNe
+  have hGuardT : guardT = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
+      hReqNe
+  have hReqSNe :
+      __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) ≠
+        Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
+      hReqNe
+  have hReqTEq :
+      __eo_requires guardT (Term.Boolean true)
+          (__eo_requires guardS (Term.Boolean true)
+            (__seq_is_prefix rt rs)) =
+        __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) :=
+    eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
+      (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
+      hReqNe
+  have hGuardS : guardS = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guardS (Term.Boolean true)
+      (__seq_is_prefix rt rs) hReqSNe
+  have hReqSEq :
+      __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) =
+        __seq_is_prefix rt rs :=
+    eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true)
+      (__seq_is_prefix rt rs) hReqSNe
+  have hPrefixNe : __seq_is_prefix rt rs ≠ Term.Stuck := by
+    exact eo_requires_result_ne_stuck_of_ne_stuck guardS
+      (Term.Boolean true) (__seq_is_prefix rt rs) hReqSNe
+  have hSuffixNN :
+      term_has_non_none_type
+        (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_suffixof)
+      (typeof_str_suffixof_eq (__eo_to_smt t) (__eo_to_smt s))
+      hSuffixNN with
+    ⟨T, htTy, hsTy⟩
+  have hRTNe : rt ≠ Term.Stuck :=
+    seq_is_prefix_left_ne_stuck_of_ne_stuck rt rs hPrefixNe
+  have hRSNe : rs ≠ Term.Stuck :=
+    seq_is_prefix_right_ne_stuck_of_ne_stuck rt rs hPrefixNe
+  have hIntroTNe : it ≠ Term.Stuck :=
+    eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
+      it hRTNe
+  have hIntroSNe : is ≠ Term.Stuck :=
+    eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
+      is hRSNe
+  have hListT :
+      __eo_is_list (Term.UOp UserOp.str_concat) it = Term.Boolean true :=
+    eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
+      it hRTNe
+  have hListS :
+      __eo_is_list (Term.UOp UserOp.str_concat) is = Term.Boolean true :=
+    eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
+      is hRSNe
+  have hTComponents :
+      type_inhabited T ∧
+        __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroTNN :
+      __smtx_typeof (__eo_to_smt it) ≠ SmtType.None := by
+    simpa [it] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [it] using hIntroTNe)
+  have hIntroSNN :
+      __smtx_typeof (__eo_to_smt is) ≠ SmtType.None := by
+    simpa [is] using
+      str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
+        hTComponents.1 hTComponents.2 (by simpa [is] using hIntroSNe)
+  have hIntroTTy :
+      __smtx_typeof (__eo_to_smt it) = SmtType.Seq T := by
+    simpa [it] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [it] using hIntroTNN) (by simpa [it] using hIntroTNe)
+  have hIntroSTy :
+      __smtx_typeof (__eo_to_smt is) = SmtType.Seq T := by
+    simpa [is] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
+        (by simpa [is] using hIntroSNN) (by simpa [is] using hIntroSNe)
+  have hRTTy :
+      __smtx_typeof (__eo_to_smt rt) = SmtType.Seq T := by
+    simpa [it, rt] using
+      smt_typeof_list_rev_str_concat_of_seq it T
+        hListT hIntroTTy hRTNe
+  have hRSTy :
+      __smtx_typeof (__eo_to_smt rs) = SmtType.Seq T := by
+    simpa [is, rs] using
+      smt_typeof_list_rev_str_concat_of_seq is T
+        hListS hIntroSTy hRSNe
+  have hElimRT :
+      __str_nary_elim rt ≠ Term.Stuck := by
+    simpa [it, rt] using
+      str_nary_elim_list_rev_str_nary_intro_ne_stuck_of_seq
+        t T htTy hIntroTNN hIntroTNe hRTNe
+  have hElimRS :
+      __str_nary_elim rs ≠ Term.Stuck := by
+    simpa [is, rs] using
+      str_nary_elim_list_rev_str_nary_intro_ne_stuck_of_seq
+        s T hsTy hIntroSNN hIntroSNe hRSNe
+  have hElimRTTy :
+      __smtx_typeof (__eo_to_smt (__str_nary_elim rt)) =
+        SmtType.Seq T :=
+    smt_typeof_str_nary_elim_of_seq_ne_stuck rt T
+      hRTTy hElimRT
+  have hElimRSTy :
+      __smtx_typeof (__eo_to_smt (__str_nary_elim rs)) =
+        SmtType.Seq T :=
+    smt_typeof_str_nary_elim_of_seq_ne_stuck rs T
+      hRSTy hElimRS
+  have hRTElimRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt rt))
+        (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt))) :=
+    RuleProofs.smt_value_rel_symm
+      (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt)))
+      (__smtx_model_eval M (__eo_to_smt rt))
+      (smt_value_rel_str_nary_elim M hM rt T hRTTy
+        hElimRT)
+  have hRSElimRel :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt rs))
+        (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs))) :=
+    RuleProofs.smt_value_rel_symm
+      (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs)))
+      (__smtx_model_eval M (__eo_to_smt rs))
+      (smt_value_rel_str_nary_elim M hM rs T hRSTy
+        hElimRS)
+  rcases seq_eval_of_seq_type M hM rt T hRTTy with
+    ⟨sx, hRTEval⟩
+  rcases seq_eval_of_seq_type M hM rs T hRSTy with
+    ⟨sy, hRSEval⟩
+  have hPrefixEq :
+      __seq_is_prefix rt rs =
+        Term.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy)) :=
+    seq_prefix_eq_bool_native M hM rt rs T sx sy
+      (type_wf_non_none hTComponents.2) hRTTy hRSTy hRTEval hRSEval hPrefixNe
+  have hEvalEq :
+      __seq_eval
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s) =
+        __seq_is_prefix rt rs := by
+    rw [show __seq_eval
+            (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s) =
+          __eo_requires guardT (Term.Boolean true)
+            (__eo_requires guardS (Term.Boolean true)
+              (__seq_is_prefix rt rs)) by
+        simp [__seq_eval, guardT, guardS, it, is, rt, rs]]
+    rw [hReqTEq, hReqSEq]
+  constructor
+  · rw [hEvalEq]
+    change __smtx_typeof (__eo_to_smt (__seq_is_prefix rt rs)) =
+      __smtx_typeof
+        (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s))
+    rw [hPrefixEq]
+    change __smtx_typeof
+        (SmtTerm.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy))) =
+      __smtx_typeof
+        (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s))
+    rw [__smtx_typeof.eq_1, typeof_str_suffixof_eq]
+    simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
+  · rcases seq_eval_of_seq_type M hM t T htTy with
+      ⟨st, hTEval⟩
+    rcases seq_eval_of_seq_type M hM s T hsTy with
+      ⟨ss, hSEval⟩
+    have hStTy :
+        __smtx_typeof_seq_value st = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM t T st
+        htTy hTEval
+    have hSsTy :
+        __smtx_typeof_seq_value ss = SmtType.Seq T :=
+      smt_typeof_seq_value_of_eval_seq M hM s T ss
+        hsTy hSEval
+    have hSuffixEval :
+        __smtx_model_eval_str_suffixof
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt s)) =
+          SmtValue.Boolean
+            (native_seq_prefix_eq
+              (native_seq_rev (native_unpack_seq st))
+              (native_seq_rev (native_unpack_seq ss))) := by
+      rw [hTEval, hSEval]
+      exact smtx_model_eval_str_suffixof_seq_eq st ss T
+        hStTy hSsTy
+    have hOrigEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s)) =
+          __smtx_model_eval_str_suffixof
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt s)) := by
+      have hsimpa :=
+        (show
+          __smtx_model_eval M
+              (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s)) =
+            __smtx_model_eval_str_suffixof
+              (__smtx_model_eval M (__eo_to_smt t))
+              (__smtx_model_eval M (__eo_to_smt s)) by
+          rw [__smtx_model_eval.eq_89])
+      try simp at hsimpa ⊢
+      exact hsimpa
+    rw [hEvalEq]
+    rw [hOrigEval]
+    change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt (__seq_is_prefix rt rs)))
+      (__smtx_model_eval_str_suffixof
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt s)))
+    rw [hPrefixEq]
+    have hBoolEval :
+        __smtx_model_eval M
+            (__eo_to_smt
+              (Term.Boolean
+                (native_seq_prefix_eq (native_unpack_seq sx)
+                  (native_unpack_seq sy)))) =
+          SmtValue.Boolean
+            (native_seq_prefix_eq (native_unpack_seq sx)
+              (native_unpack_seq sy)) := by
+      change __smtx_model_eval M
+          (SmtTerm.Boolean
+            (native_seq_prefix_eq (native_unpack_seq sx)
+              (native_unpack_seq sy))) =
+        SmtValue.Boolean
+          (native_seq_prefix_eq (native_unpack_seq sx)
+            (native_unpack_seq sy))
+      rw [__smtx_model_eval.eq_1]
+    rw [hBoolEval, hSuffixEval]
+    have hNativeSuffix :
+        native_seq_prefix_eq (native_unpack_seq sx) (native_unpack_seq sy) =
+          native_seq_prefix_eq
+            (native_seq_rev (native_unpack_seq st))
+            (native_seq_rev (native_unpack_seq ss)) := by
+      have hRTToRevT :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt rt))
+            (__smtx_model_eval M
+              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t))) :=
+        RuleProofs.smt_value_rel_trans
+          (__smtx_model_eval M (__eo_to_smt rt))
+          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt)))
+          (__smtx_model_eval M
+            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)))
+          hRTElimRel
+          (by
+            simpa [it, rt] using
+              smt_value_rel_elim_rev_str_nary_intro_to_str_rev M hM
+                t T htTy (by simpa [guardT] using hGuardT)
+                hIntroTNN hIntroTNe hRTNe hElimRT)
+      have hRSToRevS :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt rs))
+            (__smtx_model_eval M
+              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s))) :=
+        RuleProofs.smt_value_rel_trans
+          (__smtx_model_eval M (__eo_to_smt rs))
+          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs)))
+          (__smtx_model_eval M
+            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s)))
+          hRSElimRel
+          (by
+            simpa [is, rs] using
+              smt_value_rel_elim_rev_str_nary_intro_to_str_rev M hM
+                s T hsTy (by simpa [guardS] using hGuardS)
+                hIntroSNN hIntroSNe hRSNe hElimRS)
+      have hRevTEval :
+          __smtx_model_eval M
+              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)) =
+            SmtValue.Seq
+              (native_pack_seq (__smtx_elem_typeof_seq_value st)
+                (native_seq_rev (native_unpack_seq st))) := by
+        change __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt t)) =
+          SmtValue.Seq
+            (native_pack_seq (__smtx_elem_typeof_seq_value st)
+              (native_seq_rev (native_unpack_seq st)))
+        rw [__smtx_model_eval.eq_90, hTEval]
+        rfl
+      have hRevSEval :
+          __smtx_model_eval M
+              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s)) =
+            SmtValue.Seq
+              (native_pack_seq (__smtx_elem_typeof_seq_value ss)
+                (native_seq_rev (native_unpack_seq ss))) := by
+        change __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt s)) =
+          SmtValue.Seq
+            (native_pack_seq (__smtx_elem_typeof_seq_value ss)
+              (native_seq_rev (native_unpack_seq ss)))
+        rw [__smtx_model_eval.eq_90, hSEval]
+        rfl
+      have hRTUnpack :
+          native_unpack_seq sx =
+            native_seq_rev (native_unpack_seq st) := by
+        have hRel :
+            RuleProofs.smt_value_rel
+              (SmtValue.Seq sx)
+              (SmtValue.Seq
+                (native_pack_seq (__smtx_elem_typeof_seq_value st)
+                  (native_seq_rev (native_unpack_seq st)))) := by
+          simpa [hRTEval, hRevTEval] using hRTToRevT
+        have hUnpack := smt_value_rel_seq_unpack_eq hRel
+        simpa [Smtm.native_unpack_pack_seq] using hUnpack
+      have hRSUnpack :
+          native_unpack_seq sy =
+            native_seq_rev (native_unpack_seq ss) := by
+        have hRel :
+            RuleProofs.smt_value_rel
+              (SmtValue.Seq sy)
+              (SmtValue.Seq
+                (native_pack_seq (__smtx_elem_typeof_seq_value ss)
+                  (native_seq_rev (native_unpack_seq ss)))) := by
+          simpa [hRSEval, hRevSEval] using hRSToRevS
+        have hUnpack := smt_value_rel_seq_unpack_eq hRel
+        simpa [Smtm.native_unpack_pack_seq] using hUnpack
+      rw [hRTUnpack, hRSUnpack]
+    rw [hNativeSuffix]
+    exact RuleProofs.smt_value_rel_refl _
+
+/-- The `str_at` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_at
+    (M : SmtModel) (hM : model_wf M) (t n : Term) :
+    SeqEvalSound M (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) t) n) := by
+  intro hEvalNe hNN
+  let a := __str_nary_intro t
+  let u := __eo_add n (Term.Numeral 1)
+  let body :=
+    __eo_ite (__eo_is_neg u)
+      (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
+      (__seq_subsequence_rec n u a)
+  let out := __str_nary_elim body
+  have hOutNe : out ≠ Term.Stuck := by
+    simpa [__seq_eval, a, u, body, out] using hEvalNe
+  have hBodyNe : body ≠ Term.Stuck :=
+    str_nary_elim_arg_ne_stuck_of_ne_stuck body hOutNe
+  have hAtNN :
+      term_has_non_none_type
+        (SmtTerm.str_at (__eo_to_smt t) (__eo_to_smt n)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases str_at_args_of_non_none hAtNN with ⟨T, htTy, hnTy⟩
+  have hIntroNe : a ≠ Term.Stuck := by
+    simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF :
+        __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
+  have hATy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
+  have hBodyTy :
+      __smtx_typeof (__eo_to_smt body) = SmtType.Seq T := by
+    simpa [body] using
+      smt_typeof_seq_substr_body_of_seq a n u T hATy
+        (by simpa [body] using hBodyNe)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
+    simpa [out] using
+      smt_typeof_str_nary_elim_of_seq_ne_stuck body T hBodyTy
+        (by simpa [out] using hOutNe)
+  constructor
+  · change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (SmtTerm.str_at (__eo_to_smt t) (__eo_to_smt n))
+    rw [hOutTy, typeof_str_at_eq, htTy, hnTy]
+    simp [__smtx_typeof_str_at]
+  · have hOutRelBody :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt out))
+          (__smtx_model_eval M (__eo_to_smt body)) := by
+      simpa [out] using
+        smt_value_rel_str_nary_elim M hM body T hBodyTy
+          (by simpa [out] using hOutNe)
+    have hIntroRel :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt t)) :=
+      smt_value_rel_str_nary_intro M hM t T htTy
+        (by simpa [a] using hIntroNe)
+    have hAtCong :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval_str_at
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt n)))
+          (__smtx_model_eval_str_at
+            (__smtx_model_eval M (__eo_to_smt t))
+            (__smtx_model_eval M (__eo_to_smt n))) :=
+      smt_value_rel_model_eval_str_at_of_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (__smtx_model_eval M (__eo_to_smt n))
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt n))
+        hIntroRel (RuleProofs.smt_value_rel_refl _)
+    have hBodyRelAtA :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt body))
+          (__smtx_model_eval_str_at
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt n))) := by
+      unfold __smtx_model_eval_str_at
+      rcases eo_ite_cases_of_ne_stuck (__eo_is_neg u)
+          (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
+          (__seq_subsequence_rec n u a)
+          (by simpa [body] using hBodyNe) with hCond | hCond
+      · have hAddNe : u ≠ Term.Stuck := by
+          intro hu
+          rw [hu] at hCond
+          simp [__eo_is_neg] at hCond
+        have hOneTy :
+            __smtx_typeof
+                (__eo_to_smt (Term.Numeral (1 : native_Int))) =
+              SmtType.Int := by
+          change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
+            SmtType.Int
+          rw [__smtx_typeof.eq_2]
+        rcases eo_add_int_args_numerals_of_ne_stuck n
+            (Term.Numeral (1 : native_Int)) hnTy hOneTy
+            (by simpa [u] using hAddNe) with
+          ⟨i, j, rfl, hOneEq, hUEq⟩
+        cases hOneEq
+        have hNegBool :
+            native_zlt (native_zplus i 1) 0 = true := by
+          simpa [u, hUEq, __eo_is_neg] using hCond
+        have hEnd : i + 1 < 0 := by
+          have hsimpa :=
+            hNegBool
+          try simp [native_zlt, SmtEval.native_zlt, native_zplus] at hsimpa ⊢
+          exact of_decide_eq_true hsimpa
+        have hBodyEq :
+            body = __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a) := by
+          simp [body, u, hUEq, __eo_is_neg, hNegBool, eo_ite_true]
+        rw [hBodyEq]
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (SmtTerm.Numeral i))
+            (SmtValue.Numeral 1))
+        rw [__smtx_model_eval.eq_2]
+        exact
+          smt_value_rel_raw_empty_str_substr_of_end_neg
+            M hM a T i 1 hATy hEnd
+      · have hAddNe : u ≠ Term.Stuck := by
+          intro hu
+          rw [hu] at hCond
+          simp [__eo_is_neg] at hCond
+        have hOneTy :
+            __smtx_typeof
+                (__eo_to_smt (Term.Numeral (1 : native_Int))) =
+              SmtType.Int := by
+          change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
+            SmtType.Int
+          rw [__smtx_typeof.eq_2]
+        rcases eo_add_int_args_numerals_of_ne_stuck n
+            (Term.Numeral (1 : native_Int)) hnTy hOneTy
+            (by simpa [u] using hAddNe) with
+          ⟨i, j, rfl, hOneEq, hUEq⟩
+        cases hOneEq
+        have hNegFalse :
+            native_zlt (native_zplus i 1) 0 = false := by
+          simpa [u, hUEq, __eo_is_neg] using hCond
+        have hEndNonneg : 0 <= native_zplus i 1 := by
+          have hNotLt : ¬ native_zplus i 1 < 0 := by
+            simpa [native_zlt, SmtEval.native_zlt] using hNegFalse
+          exact Int.le_of_not_gt hNotLt
+        have hBodyEq :
+            body =
+              __seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i 1)) a := by
+          simp [body, u, hUEq, __eo_is_neg, hNegFalse, eo_ite_false]
+        have hSubseqNe :
+            __seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i 1)) a ≠
+              Term.Stuck := by
+          simpa [hBodyEq] using hBodyNe
+        rw [hBodyEq]
+        have hLenEq : native_zplus i 1 - i = 1 := by
+          calc
+            native_zplus i 1 - i = (i + 1) - i := by
+              simp [native_zplus, SmtEval.native_zplus]
+            _ = (1 + i) - i := by rw [Int.add_comm i 1]
+            _ = 1 := by simp
+        change RuleProofs.smt_value_rel
+          (__smtx_model_eval M
+            (__eo_to_smt
+              (__seq_subsequence_rec (Term.Numeral i)
+                (Term.Numeral (native_zplus i 1)) a)))
+          (__smtx_model_eval_str_substr
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (SmtTerm.Numeral i))
+            (SmtValue.Numeral 1))
+        rw [__smtx_model_eval.eq_2]
+        simpa [hLenEq] using
+          smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
+            M hM (Term.Numeral i) (Term.Numeral (native_zplus i 1))
+            a T i (native_zplus i 1) rfl rfl hEndNonneg hATy
+            hSubseqNe
+    rw [smtx_model_eval_str_at_term_eq M t n]
+    exact RuleProofs.smt_value_rel_trans
+      (__smtx_model_eval M (__eo_to_smt out))
+      (__smtx_model_eval M (__eo_to_smt body))
+      (__smtx_model_eval_str_at
+        (__smtx_model_eval M (__eo_to_smt t))
+        (__smtx_model_eval M (__eo_to_smt n)))
+      hOutRelBody
+      (RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt body))
+        (__smtx_model_eval_str_at
+          (__smtx_model_eval M (__eo_to_smt a))
+          (__smtx_model_eval M (__eo_to_smt n)))
+        (__smtx_model_eval_str_at
+          (__smtx_model_eval M (__eo_to_smt t))
+          (__smtx_model_eval M (__eo_to_smt n)))
+        hBodyRelAtA hAtCong)
+
+/-- The `str_rev` case of `seq_eval_smt_type_and_value_rel`. -/
+private theorem seq_eval_sound_str_rev
+    (M : SmtModel) (hM : model_wf M) (t : Term) :
+    SeqEvalSound M (Term.Apply (Term.UOp UserOp.str_rev) t) := by
+  intro hEvalNe hNN
+  let guard := __is_seq_const t
+  let a := __str_nary_intro t
+  let r := __eo_list_rev (Term.UOp UserOp.str_concat) a
+  let out := __str_nary_elim r
+  have hReqNe : __eo_requires guard (Term.Boolean true) out ≠
+      Term.Stuck := by
+    simpa [__seq_eval, guard, a, r, out] using hEvalNe
+  have hGuard : guard = Term.Boolean true :=
+    eo_requires_eq_of_ne_stuck guard (Term.Boolean true) out hReqNe
+  have hSeqEq :
+      __seq_eval (Term.Apply (Term.UOp UserOp.str_rev) t) = out := by
+    simpa [__seq_eval, guard, a, r, out] using
+      eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) out
+        hReqNe
+  have hOutNe : out ≠ Term.Stuck :=
+    eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
+      out hReqNe
+  have hRevNe : r ≠ Term.Stuck :=
+    str_nary_elim_arg_ne_stuck_of_ne_stuck r hOutNe
+  have hList :
+      __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true :=
+    eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
+      a hRevNe
+  have hIntroNe : a ≠ Term.Stuck :=
+    eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
+      a hRevNe
+  have hRevNN :
+      term_has_non_none_type (SmtTerm.str_rev (__eo_to_smt t)) := by
+    unfold term_has_non_none_type
+    have hsimpa := hNN
+    try simp at hsimpa ⊢
+    exact hsimpa
+  rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
+      (typeof_str_rev_eq (__eo_to_smt t)) hRevNN with
+    ⟨T, htTy⟩
+  have hTComponents :
+      type_inhabited T ∧ __smtx_type_wf T = true := by
+    have hSeqWF : __smtx_type_wf (SmtType.Seq T) = true := by
+      have hGood :=
+        smt_term_result_seq_components_wf_of_non_none
+          (__eo_to_smt t)
+          (by
+            unfold term_has_non_none_type
+            rw [htTy]
+            exact seq_ne_none T)
+      simpa [htTy, type_result_seq_components_wf] using hGood
+    exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
+  have hIntroNN :
+      __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
+    simpa [a] using
+      str_nary_intro_has_smt_translation_of_seq_wf t T htTy
+        hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
+  have hIntroTy :
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
+    simpa [a] using
+      smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
+        (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
+  have hOutTy :
+      __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
+    simpa [r, out] using
+      smt_typeof_str_nary_elim_list_rev_of_seq a T hList hIntroTy
+        (by simpa [r] using hRevNe) (by simpa [r, out] using hOutNe)
+  have hStrRevTy :
+      __smtx_typeof
+          (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)) =
+        SmtType.Seq T :=
+    smt_typeof_str_rev_of_seq t T htTy
+  constructor
+  · rw [hSeqEq]
+    change __smtx_typeof (__eo_to_smt out) =
+      __smtx_typeof
+        (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t))
+    rw [hOutTy, hStrRevTy]
+  · rw [hSeqEq]
+    change RuleProofs.smt_value_rel
+      (__smtx_model_eval M (__eo_to_smt out))
+      (__smtx_model_eval M
+        (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)))
+    rcases str_value_len_numeral_of_is_seq_const_true t
+        (by simpa [guard] using hGuard) with
+      ⟨n, hLen⟩
+    rcases RuleProofs.value_len_numeral_cases t n hLen with
+      ⟨w, ht⟩ | ⟨e, ss, ht⟩ | ⟨U, ht⟩ | ⟨e, ht⟩
+    · subst t
+      simp [guard, __is_seq_const, __is_seq_const_rec] at hGuard
+    · subst t
+      let head := Term.Apply (Term.UOp UserOp.seq_unit) e
+      have hTailSeq :=
+        RuleProofs.seq_const_rec_tail_true_of_concat_seqUnit_value_len_numeral
+          e ss n (by simpa [head] using hLen)
+      have hRawSeq :
+          __is_seq_const_rec (mkConcat head ss) = Term.Boolean true := by
+        simp [head, __is_seq_const_rec, hTailSeq]
+      have hRawList :
+          __eo_is_list (Term.UOp UserOp.str_concat) (mkConcat head ss) =
+            Term.Boolean true :=
+        RuleProofs.is_seq_const_rec_true_is_str_concat_list
+          (mkConcat head ss) hRawSeq
+      have hIntroEq : a = mkConcat head ss := by
+        simp [a, head, __eo_list_singleton_intro, hRawList, eo_ite_true]
+      simpa [out, r, a, head, hIntroEq, mkConcat] using
+        (smt_value_rel_elim_rev_seq_unit_list M hM ss e T
+        hRawList
+        (by simpa [head] using htTy)
+        ⟨n, by simpa [head] using hLen⟩).2
+    · subst t
+      let nil :=
+        Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)
+      have hNil :
+          __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
+            Term.Boolean true := by
+        simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat]
+      have hNotConcat : ¬ ∃ head tail : Term, nil = mkConcat head tail := by
+        intro hConcat
+        rcases hConcat with ⟨head, tail, hEq⟩
+        change
+          Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U) =
+            Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail
+          at hEq
+        cases hEq
+      have hRevEq :
+          __eo_list_rev (Term.UOp UserOp.str_concat)
+              (__str_nary_intro nil) =
+            __str_nary_intro nil :=
+        eo_list_rev_str_nary_intro_eq_of_not_str_concat nil hNotConcat
+          (by simpa [nil, a] using hIntroNe)
+          (by simpa [nil, a, r] using hRevNe)
+      have hElimIntroNe :
+          __str_nary_elim (__str_nary_intro nil) ≠ Term.Stuck := by
+        simpa [nil, a, r, out, hRevEq] using hOutNe
+      have hInterp :=
+        eo_interprets_str_nary_elim_intro_eq_of_seq M hM nil T
+          (by simpa [nil] using htTy)
+          (by simpa [nil, a] using hIntroNN)
+          (by simpa [nil, a] using hIntroNe)
+          hElimIntroNe
+      have hOutToNil : RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt out))
+          (__smtx_model_eval M (__eo_to_smt nil)) := by
+        have hRel :=
+          RuleProofs.eo_interprets_eq_rel M
+            (__str_nary_elim (__str_nary_intro nil)) nil hInterp
+        simpa [nil, a, r, out, hRevEq] using hRel
+      have hNilToRev :=
+        smt_value_rel_seq_nil_to_str_rev M nil T hNil
+          (by simpa [nil] using htTy)
+      exact RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt out))
+        (__smtx_model_eval M (__eo_to_smt nil))
+        (__smtx_model_eval M
+          (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) nil)))
+        hOutToNil hNilToRev
+    · subst t
+      let head := Term.Apply (Term.UOp UserOp.seq_unit) e
+      have hNotConcat : ¬ ∃ x y : Term, head = mkConcat x y := by
+        intro hConcat
+        rcases hConcat with ⟨x, y, hEq⟩
+        change Term.Apply (Term.UOp UserOp.seq_unit) e =
+          Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) x) y at hEq
+        injection hEq with hFun _hArg
+        cases hFun
+      have hRevEq :
+          __eo_list_rev (Term.UOp UserOp.str_concat)
+              (__str_nary_intro head) =
+            __str_nary_intro head :=
+        eo_list_rev_str_nary_intro_eq_of_not_str_concat head hNotConcat
+          (by simpa [head, a] using hIntroNe)
+          (by simpa [head, a, r] using hRevNe)
+      have hElimIntroNe :
+          __str_nary_elim (__str_nary_intro head) ≠ Term.Stuck := by
+        simpa [head, a, r, out, hRevEq] using hOutNe
+      have hInterp :=
+        eo_interprets_str_nary_elim_intro_eq_of_seq M hM head T
+          (by simpa [head] using htTy)
+          (by simpa [head, a] using hIntroNN)
+          (by simpa [head, a] using hIntroNe)
+          hElimIntroNe
+      have hOutToHead : RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt out))
+          (__smtx_model_eval M (__eo_to_smt head)) := by
+        have hRel :=
+          RuleProofs.eo_interprets_eq_rel M
+            (__str_nary_elim (__str_nary_intro head)) head hInterp
+        simpa [head, a, r, out, hRevEq] using hRel
+      have hHeadToRev :=
+        smt_value_rel_seq_unit_to_str_rev M hM e T
+          (by simpa [head] using htTy)
+      exact RuleProofs.smt_value_rel_trans
+        (__smtx_model_eval M (__eo_to_smt out))
+        (__smtx_model_eval M (__eo_to_smt head))
+        (__smtx_model_eval M
+          (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) head)))
+        hOutToHead hHeadToRev
+
 private theorem seq_eval_smt_type_and_value_rel
     (M : SmtModel) (hM : model_wf M) :
     ∀ t,
@@ -5937,3290 +9264,18 @@ private theorem seq_eval_smt_type_and_value_rel
   induction t using __seq_eval.induct with
   | case1 =>
       simp [__seq_eval] at hEvalNe
-  | case2 t n =>
-      let a := __str_nary_intro t
-      let nth := __eo_list_nth (Term.UOp UserOp.str_concat) a n
-      let guard := __is_seq_const t
-      have hReqNe :
-          __eo_requires guard (Term.Boolean true)
-              (__seq_element_of_unit nth) ≠ Term.Stuck := by
-        simpa [__seq_eval, a, nth, guard] using hEvalNe
-      have hGuardTerm : guard = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guard (Term.Boolean true)
-          (__seq_element_of_unit nth) hReqNe
-      have hSeqEvalResult :
-          __seq_eval (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) t) n) =
-            __seq_element_of_unit nth := by
-        simpa [__seq_eval, a, nth, guard] using
-          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true)
-            (__seq_element_of_unit nth) hReqNe
-      have hElemNe : __seq_element_of_unit nth ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
-          (__seq_element_of_unit nth) hReqNe
-      rcases seq_element_of_unit_eq_of_ne_stuck nth hElemNe with
-        ⟨e, hNthUnit, hElemEq⟩
-      have hNthNe : nth ≠ Term.Stuck := by
-        intro hStuck
-        rw [hStuck] at hElemNe
-        simp [__seq_element_of_unit] at hElemNe
-      have hSeqNthNN :
-          term_has_non_none_type
-            (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_nth_args_of_non_none hSeqNthNN with
-        ⟨T, htTy, hnTy⟩
-      have hList :
-          __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true :=
-        eo_list_nth_is_list_true_of_ne_stuck
-          (Term.UOp UserOp.str_concat) a n hNthNe
-      have hIntroNe : a ≠ Term.Stuck :=
-        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) a hList
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
-      have hNthRecEq :
-          nth = __eo_list_nth_rec a n :=
-        eo_list_nth_eq_rec_of_ne_stuck
-          (Term.UOp UserOp.str_concat) a n hNthNe
-      have hNthRecNe :
-          __eo_list_nth_rec a n ≠ Term.Stuck :=
-        eo_list_nth_rec_ne_stuck_of_ne_stuck
-          (Term.UOp UserOp.str_concat) a n hNthNe
-      have hNthRecTy :
-          __smtx_typeof (__eo_to_smt (__eo_list_nth_rec a n)) =
-            SmtType.Seq T :=
-        smt_typeof_list_nth_rec_str_concat_of_seq a n T hList hATy
-          hNthRecNe
-      have hSeqUnitTy :
-          __smtx_typeof
-              (__eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) e)) =
-            SmtType.Seq T := by
-        rw [← hNthUnit, hNthRecEq]
-        exact hNthRecTy
-      have hETy : __smtx_typeof (__eo_to_smt e) = T :=
-        (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt e)
-          (A := T) hSeqUnitTy).1
-      have hGuardNN :
-          __smtx_typeof_guard_wf T T ≠ SmtType.None := by
-        have hSeqNthTy :
-            __smtx_typeof
-                (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)) =
-              __smtx_typeof_guard_wf T T := by
-          rw [typeof_seq_nth_eq, htTy, hnTy]
-          rfl
-        unfold term_has_non_none_type at hSeqNthNN
-        rw [hSeqNthTy] at hSeqNthNN
-        exact hSeqNthNN
-      have hGuard :
-          __smtx_typeof_guard_wf T T = T :=
-        smtx_typeof_guard_wf_of_non_none T T hGuardNN
-      have hEvalEq :
-          __seq_eval (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) t) n) =
-            e := by
-        rw [hSeqEvalResult]
-        exact hElemEq
-      constructor
-      · rw [hEvalEq]
-        change __smtx_typeof (__eo_to_smt e) =
-          __smtx_typeof (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n))
-        rw [hETy, typeof_seq_nth_eq, htTy, hnTy]
-        change T = __smtx_typeof_guard_wf T T
-        rw [hGuard]
-      · rw [hEvalEq]
-        change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt e))
-          (__smtx_model_eval M
-            (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)))
-        rw [smtx_model_eval_seq_nth_term]
-        have hNthRecUnit :
-            __eo_list_nth_rec a n =
-              Term.Apply (Term.UOp UserOp.seq_unit) e := by
-          rw [← hNthRecEq]
-          exact hNthUnit
-        have hFinish :
-            __str_value_len a ≠ Term.Stuck ->
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt e))
-                (__smtx_seq_nth M
-                  (__smtx_model_eval M (__eo_to_smt t))
-                  (__smtx_model_eval M (__eo_to_smt n))) := by
-          intro hLenA
-          have hRelA :=
-            smt_value_rel_seq_nth_list_rec_of_value_len M hM a n e T
-              hList hATy hLenA hNthRecUnit hnTy
-          have hIntroRel :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt t)) :=
-            smt_value_rel_str_nary_intro M hM t T htTy
-              (by simpa [a] using hIntroNe)
-          have hCong :=
-            smt_value_rel_seq_nth_left_congr M hM a t n T hATy htTy
-              hnTy hIntroRel
-          exact RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt e))
-            (__smtx_seq_nth M
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt n)))
-            (__smtx_seq_nth M
-              (__smtx_model_eval M (__eo_to_smt t))
-              (__smtx_model_eval M (__eo_to_smt n))) hRelA hCong
-        rcases str_value_len_numeral_of_is_seq_const_true t
-            (by simpa [guard] using hGuardTerm) with
-          ⟨len, hLenT⟩
-        have hLenTNe : __str_value_len t ≠ Term.Stuck := by
-          rw [hLenT]
-          simp
-        rcases RuleProofs.value_len_numeral_cases t len hLenT with
-            ⟨w, htString⟩ | ⟨head, tail, htCons⟩ |
-            ⟨U, htEmpty⟩ | ⟨head, htUnit⟩
-        · subst t
-          simp [guard, __is_seq_const, __is_seq_const_rec] at hGuardTerm
-        · subst t
-          have hTailTy :
-              __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T :=
-            (strConcat_args_of_seq_type
-              (Term.Apply (Term.UOp UserOp.seq_unit) head) tail T
-              (by simpa using htTy)).2
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.str_concat) tail =
-                Term.Boolean true :=
-            list_nth_rec_intro_seqUnit_concat_eq_unit_tail_list head tail n e
-              (term_ne_stuck_of_smt_type_seq tail T hTailTy)
-              (by simpa [a] using hNthRecUnit)
-          exact hFinish
-            (by
-              simpa [a, str_nary_intro_concat_eq
-                (Term.Apply (Term.UOp UserOp.seq_unit) head) tail hTailList]
-                using hLenTNe)
-        · subst t
-          have hStuck : __seq_element_of_unit nth = Term.Stuck := by
-            simpa [a, nth] using
-              seq_element_list_nth_intro_seq_empty_stuck U n
-          exact False.elim (hElemNe hStuck)
-        · subst t
-          have hHeadTy :
-              __smtx_typeof
-                  (__eo_to_smt
-                    (Term.Apply (Term.UOp UserOp.seq_unit) head)) =
-                SmtType.Seq T := by
-            simpa using htTy
-          have hHeadArgTy :=
-            (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt head)
-              (A := T) hHeadTy).1
-          have hHeadEoTyNe : __eo_typeof head ≠ Term.Stuck := by
-            intro hHeadStuck
-            have hHeadNN : __smtx_typeof (__eo_to_smt head) ≠ SmtType.None := by
-              rw [hHeadArgTy]
-              exact (seq_unit_type_eq_arg_of_eq (t := __eo_to_smt head)
-                (A := T) hHeadTy).2
-            have hTypeMatch :=
-              TranslationProofs.eo_to_smt_typeof_matches_translation head hHeadNN
-            rw [hHeadStuck] at hTypeMatch
-            have hNone :
-                __smtx_typeof (__eo_to_smt head) = SmtType.None := by
-              simpa [__eo_to_smt_type, TranslationProofs.smtx_typeof_none]
-                using hTypeMatch
-            exact hHeadNN hNone
-          have hIntroEq :=
-            RuleProofs.str_nary_intro_seqUnit_eq head hHeadEoTyNe
-          have hNthSingleton :
-              __eo_list_nth_rec
-                  (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
-                    (__seq_empty
-                      (__eo_typeof
-                        (Term.Apply (Term.UOp UserOp.seq_unit) head)))) n =
-                Term.Apply (Term.UOp UserOp.seq_unit) e := by
-            simpa [a, hIntroEq, mkConcat] using hNthRecUnit
-          have hTy :=
-            RuleProofs.seqUnit_typeof_eq_of_arg_ne_stuck head hHeadEoTyNe
-          rw [hTy] at hNthSingleton
-          cases n
-          case Numeral i =>
-            by_cases hi : i = 0
-            · have hUnitEq :
-                  Term.Apply (Term.UOp UserOp.seq_unit) head =
-                    Term.Apply (Term.UOp UserOp.seq_unit) e := by
-                simpa only [hi, mkConcat, __eo_list_nth_rec] using
-                  hNthSingleton
-              have hHeadEq : head = e := by
-                injection hUnitEq
-              have hIndexEval :
-                  __smtx_model_eval M (__eo_to_smt (Term.Numeral i)) =
-                    SmtValue.Numeral 0 := by
-                calc
-                  __smtx_model_eval M (__eo_to_smt (Term.Numeral i))
-                      = SmtValue.Numeral i := by
-                    rw [show __eo_to_smt (Term.Numeral i) =
-                      SmtTerm.Numeral i by rfl]
-                    exact __smtx_model_eval.eq_2 M i
-                  _ = SmtValue.Numeral 0 := congrArg SmtValue.Numeral hi
-              rw [← hHeadEq]
-              rw [smtx_model_eval_seq_unit_term]
-              rw [hIndexEval]
-              exact RuleProofs.smt_value_rel_refl _
-            · exfalso
-              cases hHeadTyCase : __eo_typeof head <;>
-                simp [mkConcat, __seq_empty, __eo_list_nth_rec, __eo_add,
-                  hHeadTyCase, hi] at hNthSingleton
-              all_goals
-                try
-                  rename_i op
-                  cases op <;>
-                    simp [mkConcat, __seq_empty, __eo_list_nth_rec, __eo_add,
-                      hHeadTyCase, hi] at hNthSingleton
-          all_goals
-            exfalso
-            cases hHeadTyCase : __eo_typeof head <;>
-              simp [mkConcat, __seq_empty, __eo_list_nth_rec, __eo_add,
-                hHeadTyCase] at hNthSingleton
-            all_goals
-              try
-                rename_i op
-                cases op <;>
-                  simp [mkConcat, __seq_empty, __eo_list_nth_rec, __eo_add,
-                    hHeadTyCase] at hNthSingleton
-  | case3 t =>
-      have hLenNe : __str_value_len (__str_nary_intro t) ≠ Term.Stuck := by
-        simpa [__seq_eval] using hEvalNe
-      rcases str_value_len_numeral_of_ne_stuck (__str_nary_intro t) hLenNe with
-        ⟨n, hLen⟩
-      have hLenTermNN :
-          term_has_non_none_type (SmtTerm.str_len (__eo_to_smt t)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_arg_of_non_none_ret (op := SmtTerm.str_len)
-          (typeof_str_len_eq (__eo_to_smt t)) hLenTermNN with
-        ⟨T, htTy⟩
-      constructor
-      · change
-          __smtx_typeof (__eo_to_smt (__str_value_len (__str_nary_intro t))) =
-            __smtx_typeof (SmtTerm.str_len (__eo_to_smt t))
-        rw [hLen]
-        change __smtx_typeof (SmtTerm.Numeral n) =
-          __smtx_typeof (SmtTerm.str_len (__eo_to_smt t))
-        have hNumTy : __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int := by
-          rw [__smtx_typeof.eq_2]
-        rw [hNumTy]
-        rw [typeof_str_len_eq]
-        simp [__smtx_typeof_seq_op_1_ret, htTy]
-      · have hIntroNe : __str_nary_intro t ≠ Term.Stuck :=
-          str_value_len_arg_ne_stuck_of_ne_stuck (__str_nary_intro t) hLenNe
-        have hTComponents :
-            type_inhabited T ∧ __smtx_type_wf T = true := by
-          have hSeqWF :
-              __smtx_type_wf (SmtType.Seq T) = true := by
-            have hGood :=
-              smt_term_result_seq_components_wf_of_non_none
-                (__eo_to_smt t)
-                (by
-                  unfold term_has_non_none_type
-                  rw [htTy]
-                  exact seq_ne_none T)
-            simpa [htTy, type_result_seq_components_wf] using hGood
-          exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-        have hIntroNN :
-            __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
-              SmtType.None :=
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 hIntroNe
-        have hIntroTy :
-            __smtx_typeof (__eo_to_smt (__str_nary_intro t)) =
-              SmtType.Seq T :=
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            hIntroNN hIntroNe
-        obtain ⟨sIntro, nIntro, hIntroEval, hIntroLen, hNIntro⟩ :=
-          str_value_len_eval_seq_length M hM (__str_nary_intro t) T
-            hIntroTy hLenNe
-        have hLenIntroRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M
-                (__eo_to_smt (__str_value_len (__str_nary_intro t))))
-              (__smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.UOp UserOp.str_len)
-                    (__str_nary_intro t)))) := by
-          rw [hIntroLen]
-          have hNumEval :
-              __smtx_model_eval M (__eo_to_smt (Term.Numeral nIntro)) =
-                SmtValue.Numeral nIntro := by
-            change __smtx_model_eval M (SmtTerm.Numeral nIntro) =
-              SmtValue.Numeral nIntro
-            rw [__smtx_model_eval.eq_2]
-          rw [hNumEval]
-          change RuleProofs.smt_value_rel
-            (SmtValue.Numeral nIntro)
-            (__smtx_model_eval M
-              (SmtTerm.str_len (__eo_to_smt (__str_nary_intro t))))
-          rw [smtx_eval_str_len_term_eq, hIntroEval]
-          rw [hNIntro]
-          simp [__smtx_model_eval_str_len, native_seq_len,
-            RuleProofs.smt_value_rel_refl]
-        have hIntroRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt (__str_nary_intro t)))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy hIntroNe
-        have hLenCongRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.UOp UserOp.str_len)
-                    (__str_nary_intro t))))
-              (__smtx_model_eval M
-                (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) t))) := by
-          change RuleProofs.smt_value_rel
-            (__smtx_model_eval M
-              (SmtTerm.str_len (__eo_to_smt (__str_nary_intro t))))
-            (__smtx_model_eval M (SmtTerm.str_len (__eo_to_smt t)))
-          rw [smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq]
-          exact smt_value_rel_model_eval_str_len_of_rel
-            (__smtx_model_eval M (__eo_to_smt (__str_nary_intro t)))
-            (__smtx_model_eval M (__eo_to_smt t)) hIntroRel
-        exact RuleProofs.smt_value_rel_trans
-          (__smtx_model_eval M
-            (__eo_to_smt (__str_value_len (__str_nary_intro t))))
-          (__smtx_model_eval M
-            (__eo_to_smt
-              (Term.Apply (Term.UOp UserOp.str_len) (__str_nary_intro t))))
-          (__smtx_model_eval M
-            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) t)))
-          hLenIntroRel hLenCongRel
-  | case4 t ts ih =>
-      have hConcatNN :
-          __smtx_typeof
-              (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts)) ≠
-            SmtType.None := hNN
-      rcases str_concat_args_of_non_none t ts hConcatNN with
-        ⟨T, htTy, htsTy⟩
-      let a := __str_nary_intro t
-      let z := __str_nary_intro (__seq_eval ts)
-      let c := __eo_list_concat (Term.UOp UserOp.str_concat) a z
-      have hCNe : c ≠ Term.Stuck :=
-        str_nary_elim_arg_ne_stuck_of_ne_stuck c
-          (by simpa [__seq_eval, a, z, c] using hEvalNe)
-      have hLists :
-          __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true ∧
-            __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
-        eo_list_concat_str_concat_lists_of_ne_stuck a z hCNe
-      have hIntroTNe : a ≠ Term.Stuck :=
-        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) a hLists.1
-      have hIntroEvalTsNe : z ≠ Term.Stuck :=
-        term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat) z hLists.2
-      have hSeqEvalTsNe : __seq_eval ts ≠ Term.Stuck := by
-        exact str_nary_intro_arg_ne_stuck_of_ne_stuck (__seq_eval ts)
-          (by simpa [z] using hIntroEvalTsNe)
-      have htsNN : __smtx_typeof (__eo_to_smt ts) ≠ SmtType.None := by
-        rw [htsTy]
-        exact seq_ne_none T
-      rcases ih hSeqEvalTsNe htsNN with
-        ⟨hSeqEvalTsTySame, hSeqEvalTsRel⟩
-      have hSeqEvalTsTy :
-          __smtx_typeof (__eo_to_smt (__seq_eval ts)) = SmtType.Seq T := by
-        rw [hSeqEvalTsTySame, htsTy]
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hATy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T :=
-        smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-          (by
-            simpa [a] using
-              str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-                hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe))
-          (by simpa [a] using hIntroTNe)
-      have hZTy : __smtx_typeof (__eo_to_smt z) = SmtType.Seq T :=
-        smt_typeof_str_nary_intro_of_seq_ne_stuck (__seq_eval ts) T
-          hSeqEvalTsTy
-          (by
-            simpa [z] using
-              str_nary_intro_has_smt_translation_of_seq_wf (__seq_eval ts) T
-                hSeqEvalTsTy hTComponents.1 hTComponents.2
-                (by simpa [z] using hIntroEvalTsNe))
-          (by simpa [z] using hIntroEvalTsNe)
-      have hCEqRec :
-          c = __eo_list_concat_rec a z :=
-        eo_list_concat_str_concat_eq_rec_of_ne_stuck a z hCNe
-      have hRecTy :
-          __smtx_typeof (__eo_to_smt (__eo_list_concat_rec a z)) =
-            SmtType.Seq T :=
-        smt_typeof_list_concat_rec_str_concat_of_seq a z T hLists.1 hATy hZTy
-      have hCTy : __smtx_typeof (__eo_to_smt c) = SmtType.Seq T := by
-        rw [hCEqRec]
-        exact hRecTy
-      have hElimRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
-            (__smtx_model_eval M (__eo_to_smt c)) :=
-        smt_value_rel_str_nary_elim M hM c T hCTy
-          (by simpa [__seq_eval, a, z, c] using hEvalNe)
-      have hListRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt c))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat a z))) := by
-        rw [hCEqRec]
-        exact strConcat_smt_value_rel_list_concat_rec_eval M hM a z T
-          hLists.1 hATy hZTy
-      have hIntroTRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (__smtx_model_eval M (__eo_to_smt t)) :=
-        smt_value_rel_str_nary_intro M hM t T htTy
-          (by simpa [a] using hIntroTNe)
-      have hIntroEvalTsRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt z))
-            (__smtx_model_eval M (__eo_to_smt (__seq_eval ts))) :=
-        smt_value_rel_str_nary_intro M hM (__seq_eval ts) T
-          hSeqEvalTsTy (by simpa [z] using hIntroEvalTsNe)
-      have hZTsRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt z))
-            (__smtx_model_eval M (__eo_to_smt ts)) :=
-        RuleProofs.smt_value_rel_trans
-          (__smtx_model_eval M (__eo_to_smt z))
-          (__smtx_model_eval M (__eo_to_smt (__seq_eval ts)))
-          (__smtx_model_eval M (__eo_to_smt ts))
-          hIntroEvalTsRel hSeqEvalTsRel
-      have hConcatLeftRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t z))) :=
-        strConcat_smt_value_rel_left_congr M hM a t z T
-          hATy htTy hZTy hIntroTRel
-      have hConcatRightRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t z)))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t ts))) :=
-        strConcat_smt_value_rel_right_congr M hM t z ts T
-          htTy hZTy htsTy hZTsRel
-      have hConcatRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt c))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t ts))) :=
-        RuleProofs.smt_value_rel_trans
-          (__smtx_model_eval M (__eo_to_smt c))
-          (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
-          (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
-          hListRel
-          (RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt (mkConcat a z)))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t z)))
-            (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
-            hConcatLeftRel hConcatRightRel)
-      constructor
-      · change __smtx_typeof (__eo_to_smt (__str_nary_elim c)) =
-          __smtx_typeof (__eo_to_smt (mkConcat t ts))
-        rw [smt_typeof_str_nary_elim_of_seq_ne_stuck c T hCTy
-          (by simpa [__seq_eval, a, z, c] using hEvalNe)]
-        exact (smt_typeof_str_concat_of_seq t ts T htTy htsTy).symm
-      · change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
-          (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
-        exact RuleProofs.smt_value_rel_trans
-          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim c)))
-          (__smtx_model_eval M (__eo_to_smt c))
-          (__smtx_model_eval M (__eo_to_smt (mkConcat t ts)))
-          hElimRel hConcatRel
-    | case5 t n m =>
-        let a := __str_nary_intro t
-        let u := __eo_add n m
-        let body :=
-          __eo_ite (__eo_is_neg u)
-            (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
-            (__seq_subsequence_rec n u a)
-        let out := __str_nary_elim body
-        have hOutNe : out ≠ Term.Stuck := by
-          simpa [__seq_eval, a, u, body, out] using hEvalNe
-        have hBodyNe : body ≠ Term.Stuck :=
-          str_nary_elim_arg_ne_stuck_of_ne_stuck body hOutNe
-        have hSubstrNN :
-            term_has_non_none_type
-              (SmtTerm.str_substr (__eo_to_smt t) (__eo_to_smt n)
-                (__eo_to_smt m)) := by
-          unfold term_has_non_none_type
-          have hsimpa := hNN
-          try simp at hsimpa ⊢
-          exact hsimpa
-        rcases str_substr_args_of_non_none hSubstrNN with
-          ⟨T, htTy, hnTy, hmTy⟩
-        have hIntroNe : a ≠ Term.Stuck := by
-          simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
-        have hTComponents :
-            type_inhabited T ∧ __smtx_type_wf T = true := by
-          have hSeqWF :
-              __smtx_type_wf (SmtType.Seq T) = true := by
-            have hGood :=
-              smt_term_result_seq_components_wf_of_non_none
-                (__eo_to_smt t)
-                (by
-                  unfold term_has_non_none_type
-                  rw [htTy]
-                  exact seq_ne_none T)
-            simpa [htTy, type_result_seq_components_wf] using hGood
-          exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-        have hIntroNN :
-            __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-          simpa [a] using
-            str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-              hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
-        have hATy :
-            __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-          simpa [a] using
-            smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-              (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
-        have hBodyTy :
-            __smtx_typeof (__eo_to_smt body) = SmtType.Seq T := by
-          simpa [body] using
-            smt_typeof_seq_substr_body_of_seq a n u T hATy
-              (by simpa [body] using hBodyNe)
-        have hOutTy :
-            __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
-          simpa [out] using
-            smt_typeof_str_nary_elim_of_seq_ne_stuck body T hBodyTy
-              (by simpa [out] using hOutNe)
-        constructor
-        · change __smtx_typeof (__eo_to_smt out) =
-            __smtx_typeof
-              (SmtTerm.str_substr (__eo_to_smt t) (__eo_to_smt n)
-                (__eo_to_smt m))
-          rw [hOutTy, typeof_str_substr_eq, htTy, hnTy, hmTy]
-          simp [__smtx_typeof_str_substr]
-        · have hOutRelBody :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt out))
-                (__smtx_model_eval M (__eo_to_smt body)) := by
-            simpa [out] using
-              smt_value_rel_str_nary_elim M hM body T hBodyTy
-                (by simpa [out] using hOutNe)
-          have hIntroRel :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt t)) :=
-            smt_value_rel_str_nary_intro M hM t T htTy
-              (by simpa [a] using hIntroNe)
-          have hSubstrCong :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval_str_substr
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (__eo_to_smt n))
-                  (__smtx_model_eval M (__eo_to_smt m)))
-                (__smtx_model_eval_str_substr
-                  (__smtx_model_eval M (__eo_to_smt t))
-                  (__smtx_model_eval M (__eo_to_smt n))
-                  (__smtx_model_eval M (__eo_to_smt m))) :=
-            smt_value_rel_model_eval_str_substr_of_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt n))
-              (__smtx_model_eval M (__eo_to_smt m))
-              (__smtx_model_eval M (__eo_to_smt t))
-              (__smtx_model_eval M (__eo_to_smt n))
-              (__smtx_model_eval M (__eo_to_smt m))
-              hIntroRel (RuleProofs.smt_value_rel_refl _)
-              (RuleProofs.smt_value_rel_refl _)
-          have hBodyRelSubstrA :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt body))
-                (__smtx_model_eval_str_substr
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (__eo_to_smt n))
-                  (__smtx_model_eval M (__eo_to_smt m))) := by
-            rcases eo_ite_cases_of_ne_stuck (__eo_is_neg u)
-                (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
-                (__seq_subsequence_rec n u a)
-                (by simpa [body] using hBodyNe) with hCond | hCond
-            · have hAddNe : u ≠ Term.Stuck := by
-                intro hu
-                rw [hu] at hCond
-                simp [__eo_is_neg] at hCond
-              rcases eo_add_int_args_numerals_of_ne_stuck n m hnTy hmTy
-                  (by simpa [u] using hAddNe) with
-                ⟨i, j, rfl, rfl, hUEq⟩
-              have hNegBool :
-                  native_zlt (native_zplus i j) 0 = true := by
-                simpa [u, hUEq, __eo_is_neg] using hCond
-              have hEnd : i + j < 0 := by
-                have hsimpa :=
-                  hNegBool
-                try simp [native_zlt, SmtEval.native_zlt, native_zplus] at hsimpa ⊢
-                exact of_decide_eq_true hsimpa
-              have hBodyEq :
-                  body = __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a) := by
-                simp [body, u, hUEq, __eo_is_neg, hNegBool, eo_ite_true]
-              rw [hBodyEq]
-              change RuleProofs.smt_value_rel
-                (__smtx_model_eval M
-                  (__eo_to_smt
-                    (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))))
-                (__smtx_model_eval_str_substr
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (SmtTerm.Numeral i))
-                  (__smtx_model_eval M (SmtTerm.Numeral j)))
-              rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
-              exact
-                smt_value_rel_raw_empty_str_substr_of_end_neg
-                  M hM a T i j hATy hEnd
-            · have hAddNe : u ≠ Term.Stuck := by
-                intro hu
-                rw [hu] at hCond
-                simp [__eo_is_neg] at hCond
-              rcases eo_add_int_args_numerals_of_ne_stuck n m hnTy hmTy
-                  (by simpa [u] using hAddNe) with
-                ⟨i, j, rfl, rfl, hUEq⟩
-              have hNegFalse :
-                  native_zlt (native_zplus i j) 0 = false := by
-                simpa [u, hUEq, __eo_is_neg] using hCond
-              have hEndNonneg : 0 <= native_zplus i j := by
-                have hNotLt : ¬ native_zplus i j < 0 := by
-                  simpa [native_zlt, SmtEval.native_zlt] using hNegFalse
-                exact Int.le_of_not_gt hNotLt
-              have hBodyEq :
-                  body =
-                    __seq_subsequence_rec (Term.Numeral i)
-                      (Term.Numeral (native_zplus i j)) a := by
-                simp [body, u, hUEq, __eo_is_neg, hNegFalse, eo_ite_false]
-              have hSubseqNe :
-                  __seq_subsequence_rec (Term.Numeral i)
-                      (Term.Numeral (native_zplus i j)) a ≠
-                    Term.Stuck := by
-                simpa [hBodyEq] using hBodyNe
-              rw [hBodyEq]
-              have hLenEq : native_zplus i j - i = j := by
-                calc
-                  native_zplus i j - i = (i + j) - i := by
-                    simp [native_zplus, SmtEval.native_zplus]
-                  _ = (j + i) - i := by rw [Int.add_comm i j]
-                  _ = j := by simp
-              change RuleProofs.smt_value_rel
-                (__smtx_model_eval M
-                  (__eo_to_smt
-                    (__seq_subsequence_rec (Term.Numeral i)
-                      (Term.Numeral (native_zplus i j)) a)))
-                (__smtx_model_eval_str_substr
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (SmtTerm.Numeral i))
-                  (__smtx_model_eval M (SmtTerm.Numeral j))
-                )
-              rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
-              simpa [hLenEq] using
-                smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
-                  M hM (Term.Numeral i) (Term.Numeral (native_zplus i j))
-                  a T i (native_zplus i j) rfl rfl hEndNonneg hATy
-                  hSubseqNe
-          rw [smtx_model_eval_str_substr_term_eq M t n m]
-          exact RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt out))
-            (__smtx_model_eval M (__eo_to_smt body))
-            (__smtx_model_eval_str_substr
-              (__smtx_model_eval M (__eo_to_smt t))
-              (__smtx_model_eval M (__eo_to_smt n))
-              (__smtx_model_eval M (__eo_to_smt m)))
-            hOutRelBody
-            (RuleProofs.smt_value_rel_trans
-              (__smtx_model_eval M (__eo_to_smt body))
-              (__smtx_model_eval_str_substr
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt n))
-                (__smtx_model_eval M (__eo_to_smt m)))
-              (__smtx_model_eval_str_substr
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt n))
-                (__smtx_model_eval M (__eo_to_smt m)))
-              hBodyRelSubstrA hSubstrCong)
-  | case6 t s =>
-      let a := __str_nary_intro t
-      let b := __str_nary_intro s
-      let find := __seq_find a b (Term.Numeral 0)
-      let out := __eo_not (__eo_is_neg find)
-      let guardT := __is_seq_const t
-      let guardS := __is_seq_const s
-      have hReqNe :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true) out) ≠
-            Term.Stuck := by
-        simpa [__seq_eval, a, b, find, out, guardT, guardS] using hEvalNe
-      have hInnerReqNe :
-          __eo_requires guardS (Term.Boolean true) out ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) out) hReqNe
-      have hOutNe : out ≠ Term.Stuck := by
-        exact eo_requires_result_ne_stuck_of_ne_stuck guardS
-          (Term.Boolean true) out hInnerReqNe
-      have hGuardT : guardT = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) out) hReqNe
-      have hGuardS : guardS = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardS (Term.Boolean true) out
-          hInnerReqNe
-      have hReqEq :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true) out) =
-            out := by
-        have hOuter :=
-          eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
-            (__eo_requires guardS (Term.Boolean true) out) hReqNe
-        have hInner :=
-          eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true) out
-            hInnerReqNe
-        rw [hOuter, hInner]
-      have hFindNe : find ≠ Term.Stuck := by
-        intro hStuck
-        apply hOutNe
-        simp [out, hStuck, __eo_is_neg, __eo_not]
-      have hContainsNN :
-          term_has_non_none_type
-            (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_contains)
-          (typeof_str_contains_eq (__eo_to_smt t) (__eo_to_smt s))
-          hContainsNN with
-        ⟨T, htTy, hsTy⟩
-      have hIntroTNe : a ≠ Term.Stuck := by
-        intro hStuck
-        apply hFindNe
-        simp [find, __seq_find, hStuck]
-      have hIntroSNe : b ≠ Term.Stuck := by
-        intro hStuck
-        apply hFindNe
-        cases a <;> simp [find, __seq_find, hStuck]
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
-        simpa [b] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
-      have hBTy :
-          __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
-        simpa [b] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
-      rcases seq_eval_of_seq_type M hM a T hATy with
-        ⟨sa, hAEval⟩
-      rcases seq_eval_of_seq_type M hM b T hBTy with
-        ⟨sb, hBEval⟩
-      rcases seq_eval_of_seq_type M hM t T htTy with
-        ⟨st, hTEval⟩
-      rcases seq_eval_of_seq_type M hM s T hsTy with
-        ⟨ss, hSEval⟩
-      have hIntroTRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (__smtx_model_eval M (__eo_to_smt t)) :=
-        smt_value_rel_str_nary_intro M hM t T htTy
-          (by simpa [a] using hIntroTNe)
-      have hIntroSRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (__smtx_model_eval M (__eo_to_smt s)) :=
-        smt_value_rel_str_nary_intro M hM s T hsTy
-          (by simpa [b] using hIntroSNe)
-      have hAUnpack :
-          native_unpack_seq sa = native_unpack_seq st := by
-        exact smt_value_rel_seq_unpack_eq
-          (by simpa [hAEval, hTEval] using hIntroTRel)
-      have hBUnpack :
-          native_unpack_seq sb = native_unpack_seq ss := by
-        exact smt_value_rel_seq_unpack_eq
-          (by simpa [hBEval, hSEval] using hIntroSRel)
-      have hOutBool : ∃ q, out = Term.Boolean q := by
-        cases hFind : find with
-        | Numeral n =>
-            exact ⟨native_not (native_zlt n 0), by
-              simp [out, hFind, __eo_is_neg, __eo_not]⟩
-        | Rational r =>
-            exact ⟨native_not (native_qlt r (native_mk_rational 0 1)), by
-              simp [out, hFind, __eo_is_neg, __eo_not]⟩
-        | _ =>
-            exfalso
-            apply hOutNe
-            simp [out, hFind, __eo_is_neg, __eo_not]
-      have hEvalEq :
-          __seq_eval
-              (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) t) s) =
-            out := by
-        simpa [__seq_eval, a, b, find, out, guardT, guardS] using hReqEq
-      constructor
-      · rcases hOutBool with ⟨q, hOutEq⟩
-        rw [hEvalEq, hOutEq]
-        change __smtx_typeof (SmtTerm.Boolean q) =
-          __smtx_typeof
-            (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s))
-        rw [__smtx_typeof.eq_1, typeof_str_contains_eq]
-        simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq,
-          native_ite]
-      · have hContainsEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_contains) t) s)) =
-              SmtValue.Boolean
-                (native_seq_contains (native_unpack_seq st)
-                  (native_unpack_seq ss)) :=
-          RuleProofs.strContains_eval_eq M t s st ss hTEval hSEval
-        rw [hEvalEq, hContainsEval]
-        have hOutContains :
-            __smtx_model_eval M (__eo_to_smt out) =
-              SmtValue.Boolean
-                (native_seq_contains (native_unpack_seq st)
-                  (native_unpack_seq ss)) := by
-          have hFindNative :
-              find =
-                Term.Numeral
-                  (native_seq_indexof (native_unpack_seq st)
-                    (native_unpack_seq ss) 0) := by
-            have hFindNativeIntro :
-                find =
-                  Term.Numeral
-                    (native_seq_indexof (native_unpack_seq sa)
-                      (native_unpack_seq sb) 0) := by
-              simpa [find, a, b] using
-                seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
-                  sa sb htTy hsTy
-                  (by simpa [guardT] using hGuardT)
-                  (by simpa [guardS] using hGuardS)
-                  (by simpa [a] using hATy)
-                  (by simpa [b] using hBTy)
-                  (by simpa [a] using hAEval)
-                  (by simpa [b] using hBEval)
-                  (by simpa [find, a, b] using hFindNe)
-            simpa [hAUnpack, hBUnpack] using hFindNativeIntro
-          simpa [out, hFindNative] using
-            smtx_model_eval_not_is_neg_indexof_contains M
-              (native_unpack_seq st) (native_unpack_seq ss)
-        rw [hOutContains]
-        exact RuleProofs.smt_value_rel_refl _
-  | case7 t s r =>
-      let a := __str_nary_intro t
-      let len := __str_value_len t
-      let b := __str_nary_intro s
-      let find := __seq_find a b (Term.Numeral 0)
-      let empty := __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a)
-      let isneg := __eo_is_neg find
-      let left :=
-        __eo_ite isneg empty
-          (__seq_subsequence_rec (Term.Numeral 0) find a)
-      let right :=
-        __eo_ite (__eo_is_neg len) empty
-          (__seq_subsequence_rec
-            (__eo_add find (__str_value_len s)) len a)
-      let repl := __str_nary_intro r
-      let tail := __eo_list_concat (Term.UOp UserOp.str_concat) repl right
-      let merged := __eo_list_concat (Term.UOp UserOp.str_concat) left tail
-      let out := __eo_ite isneg t (__str_nary_elim merged)
-      let guardT := __is_seq_const t
-      let guardS := __is_seq_const s
-      have hReqNe :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true) out) ≠
-            Term.Stuck := by
-        simpa [__seq_eval, a, len, b, find, empty, isneg, left, right,
-          repl, tail, merged, out, guardT, guardS] using hEvalNe
-      have hInnerReqNe :
-          __eo_requires guardS (Term.Boolean true) out ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) out) hReqNe
-      have hOutNe : out ≠ Term.Stuck := by
-        exact eo_requires_result_ne_stuck_of_ne_stuck guardS
-          (Term.Boolean true) out hInnerReqNe
-      have hGuardT : guardT = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) out) hReqNe
-      have hGuardS : guardS = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardS (Term.Boolean true) out
-          hInnerReqNe
-      have hReqEq :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true) out) =
-            out := by
-        have hOuter :=
-          eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
-            (__eo_requires guardS (Term.Boolean true) out) hReqNe
-        have hInner :=
-          eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true) out
-            hInnerReqNe
-        rw [hOuter, hInner]
-      have hEvalEq :
-          __seq_eval
-              (Term.Apply
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.str_replace) t) s) r) =
-            out := by
-        simpa [__seq_eval, a, len, b, find, empty, isneg, left, right,
-          repl, tail, merged, out, guardT, guardS] using hReqEq
-      have hReplaceNN :
-          term_has_non_none_type
-            (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt r)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace)
-          (typeof_str_replace_eq (__eo_to_smt t) (__eo_to_smt s)
-            (__eo_to_smt r))
-          hReplaceNN with
-        ⟨T, htTy, hsTy, hrTy⟩
-      have hIntroTNe : a ≠ Term.Stuck := by
-        simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
-      have hIntroSNe : b ≠ Term.Stuck := by
-        simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
-      have hIntroRNe : repl ≠ Term.Stuck := by
-        simpa [repl] using str_nary_intro_ne_stuck_of_seq_type r T hrTy
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
-        simpa [b] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
-      have hIntroRNN :
-          __smtx_typeof (__eo_to_smt repl) ≠ SmtType.None := by
-        simpa [repl] using
-          str_nary_intro_has_smt_translation_of_seq_wf r T hrTy
-            hTComponents.1 hTComponents.2 (by simpa [repl] using hIntroRNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
-      have hBTy :
-          __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
-        simpa [b] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
-      have hReplTy :
-          __smtx_typeof (__eo_to_smt repl) = SmtType.Seq T := by
-        simpa [repl] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck r T hrTy
-            (by simpa [repl] using hIntroRNN)
-            (by simpa [repl] using hIntroRNe)
-      have hOutTy :
-          __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
-        rcases eo_ite_cases_of_ne_stuck isneg t (__str_nary_elim merged)
-            hOutNe with hCond | hCond
-        · simpa [out, hCond, eo_ite_true] using htTy
-        · have hElimNe : __str_nary_elim merged ≠ Term.Stuck := by
-            simpa [out, hCond, eo_ite_false] using hOutNe
-          have hMergedNe : merged ≠ Term.Stuck :=
-            str_nary_elim_arg_ne_stuck_of_ne_stuck merged hElimNe
-          have hMergedLists :=
-            eo_list_concat_str_concat_lists_of_ne_stuck left tail hMergedNe
-          have hLeftNe : left ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              left hMergedLists.1
-          have hTailNe : tail ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              tail hMergedLists.2
-          have hTailLists :=
-            eo_list_concat_str_concat_lists_of_ne_stuck repl right hTailNe
-          have hRightNe : right ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              right hTailLists.2
-          have hLeftTy :
-              __smtx_typeof (__eo_to_smt left) = SmtType.Seq T := by
-            simpa [left, empty] using
-              smt_typeof_seq_substr_body_of_seq a (Term.Numeral 0) find T
-                hATy (by simpa [left, empty] using hLeftNe)
-          have hRightTy :
-              __smtx_typeof (__eo_to_smt right) = SmtType.Seq T := by
-            simpa [right, empty] using
-              smt_typeof_seq_substr_body_of_seq a
-                (__eo_add find (__str_value_len s)) len T hATy
-                (by simpa [right, empty] using hRightNe)
-          have hTailTy :
-              __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T := by
-            simpa [tail] using
-              smt_typeof_list_concat_str_concat_of_seq repl right T
-                hReplTy hRightTy (by simpa [tail] using hTailNe)
-          have hMergedTy :
-              __smtx_typeof (__eo_to_smt merged) = SmtType.Seq T := by
-            simpa [merged] using
-              smt_typeof_list_concat_str_concat_of_seq left tail T
-                hLeftTy hTailTy (by simpa [merged] using hMergedNe)
-          simpa [out, hCond, eo_ite_false] using
-            smt_typeof_str_nary_elim_of_seq_ne_stuck merged T hMergedTy
-              hElimNe
-      constructor
-      · rw [hEvalEq]
-        change __smtx_typeof (__eo_to_smt out) =
-          __smtx_typeof
-            (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt r))
-        rw [hOutTy, typeof_str_replace_eq, htTy, hsTy, hrTy]
-        simp [__smtx_typeof_seq_op_3, native_Teq, native_ite]
-      · rw [hEvalEq]
-        rcases seq_eval_of_seq_type M hM t T htTy with
-          ⟨st, hTEval⟩
-        rcases seq_eval_of_seq_type M hM s T hsTy with
-          ⟨ss, hSEval⟩
-        rcases seq_eval_of_seq_type M hM r T hrTy with
-          ⟨sr, hREval⟩
-        rcases seq_eval_of_seq_type M hM a T hATy with
-          ⟨sa, hAEval⟩
-        rcases seq_eval_of_seq_type M hM b T hBTy with
-          ⟨sb, hBEval⟩
-        rcases seq_eval_of_seq_type M hM repl T hReplTy with
-          ⟨srepl, hReplEval⟩
-        have hIntroTRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy
-            (by simpa [a] using hIntroTNe)
-        have hIntroSRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt b))
-              (__smtx_model_eval M (__eo_to_smt s)) :=
-          smt_value_rel_str_nary_intro M hM s T hsTy
-            (by simpa [b] using hIntroSNe)
-        have hIntroRRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt repl))
-              (__smtx_model_eval M (__eo_to_smt r)) :=
-          smt_value_rel_str_nary_intro M hM r T hrTy
-            (by simpa [repl] using hIntroRNe)
-        have hAUnpack :
-            native_unpack_seq sa = native_unpack_seq st :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hAEval, hTEval] using hIntroTRel)
-        have hBUnpack :
-            native_unpack_seq sb = native_unpack_seq ss :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hBEval, hSEval] using hIntroSRel)
-        have hReplUnpack :
-            native_unpack_seq srepl = native_unpack_seq sr :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hReplEval, hREval] using hIntroRRel)
-        have hOrigEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.str_replace) t) s) r)) =
-              SmtValue.Seq
-                (native_pack_seq (__smtx_elem_typeof_seq_value st)
-                  (native_seq_replace (native_unpack_seq st)
-                    (native_unpack_seq ss) (native_unpack_seq sr))) :=
-          RuleProofs.strReplace_eval_eq M t s r st ss sr
-            hTEval hSEval hREval
-        have hStTyVal :
-            __smtx_typeof_seq_value st = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM t T st htTy hTEval
-        have hSaTyVal :
-            __smtx_typeof_seq_value sa = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM a T sa hATy hAEval
-        have hSaElem : __smtx_elem_typeof_seq_value sa = T :=
-          elem_typeof_seq_value_of_typeof_seq_value hSaTyVal
-        rcases eo_ite_cases_of_ne_stuck isneg t (__str_nary_elim merged)
-            hOutNe with hCond | hCond
-        · have hFindNe : find ≠ Term.Stuck := by
-            intro hStuck
-            have hBad : isneg = Term.Stuck := by
-              simp [isneg, hStuck, __eo_is_neg]
-            rw [hBad] at hCond
-            cases hCond
-          let idx :=
-            native_seq_indexof (native_unpack_seq sa)
-              (native_unpack_seq sb) 0
-          have hFindNative : find = Term.Numeral idx := by
-            simpa [idx, find, a, b] using
-              seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
-                sa sb htTy hsTy
-                (by simpa [guardT] using hGuardT)
-                (by simpa [guardS] using hGuardS)
-                (by simpa [a] using hATy)
-                (by simpa [b] using hBTy)
-                (by simpa [a] using hAEval)
-                (by simpa [b] using hBEval)
-                (by simpa [find, a, b] using hFindNe)
-          have hIdxNeg : idx < 0 := by
-            have hNegBool : native_zlt idx 0 = true := by
-              simpa [isneg, hFindNative, __eo_is_neg] using hCond
-            exact of_decide_eq_true
-              (by simpa [native_zlt] using hNegBool)
-          have hReplaceSelf :
-              native_seq_replace (native_unpack_seq st)
-                  (native_unpack_seq ss) (native_unpack_seq sr) =
-                native_unpack_seq st := by
-            rw [← hAUnpack, ← hBUnpack, ← hReplUnpack]
-            exact native_seq_replace_eq_self_of_indexof_neg
-              (native_unpack_seq sa) (native_unpack_seq sb)
-              (native_unpack_seq srepl) hIdxNeg
-          have hOutEqT : out = t := by
-            simp [out, hCond, eo_ite_true]
-          rw [hOutEqT, hTEval, hOrigEval, hReplaceSelf]
-          exact smt_value_rel_seq_pack_of_unpack_eq st st
-            (native_unpack_seq st) T hStTyVal hStTyVal rfl
-        · have hElimNe : __str_nary_elim merged ≠ Term.Stuck := by
-            simpa [out, hCond, eo_ite_false] using hOutNe
-          have hMergedNe : merged ≠ Term.Stuck :=
-            str_nary_elim_arg_ne_stuck_of_ne_stuck merged hElimNe
-          have hMergedLists :=
-            eo_list_concat_str_concat_lists_of_ne_stuck left tail hMergedNe
-          have hLeftNe : left ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              left hMergedLists.1
-          have hTailNe : tail ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              tail hMergedLists.2
-          have hTailLists :=
-            eo_list_concat_str_concat_lists_of_ne_stuck repl right hTailNe
-          have hRightNe : right ≠ Term.Stuck :=
-            term_ne_stuck_of_eo_is_list_true (Term.UOp UserOp.str_concat)
-              right hTailLists.2
-          have hFindNe : find ≠ Term.Stuck := by
-            intro hStuck
-            have hBad : isneg = Term.Stuck := by
-              simp [isneg, hStuck, __eo_is_neg]
-            rw [hBad] at hCond
-            cases hCond
-          let idx :=
-            native_seq_indexof (native_unpack_seq sa)
-              (native_unpack_seq sb) 0
-          have hFindNative : find = Term.Numeral idx := by
-            simpa [idx, find, a, b] using
-              seq_find_str_nary_intro_guarded_eq_native_indexof M hM t s T
-                sa sb htTy hsTy
-                (by simpa [guardT] using hGuardT)
-                (by simpa [guardS] using hGuardS)
-                (by simpa [a] using hATy)
-                (by simpa [b] using hBTy)
-                (by simpa [a] using hAEval)
-                (by simpa [b] using hBEval)
-                (by simpa [find, a, b] using hFindNe)
-          have hIdxNonneg : 0 ≤ idx := by
-            have hNegFalse : native_zlt idx 0 = false := by
-              simpa [isneg, hFindNative, __eo_is_neg] using hCond
-            have hNotLt : ¬ idx < 0 := by
-              intro hLt
-              have hTrue : native_zlt idx 0 = true := by
-                unfold native_zlt
-                exact decide_eq_true hLt
-              rw [hTrue] at hNegFalse
-              cases hNegFalse
-            exact Int.not_lt.mp hNotLt
-          have hLeftEq :
-              left = __seq_subsequence_rec (Term.Numeral 0) find a := by
-            simp [left, hCond, eo_ite_false]
-          have hLeftSubNe :
-              __seq_subsequence_rec (Term.Numeral 0) find a ≠
-                Term.Stuck := by
-            simpa [hLeftEq] using hLeftNe
-          have hLeftTy :
-              __smtx_typeof (__eo_to_smt left) = SmtType.Seq T := by
-            simpa [left, empty] using
-              smt_typeof_seq_substr_body_of_seq a (Term.Numeral 0) find T
-                hATy (by simpa [left, empty] using hLeftNe)
-          rcases seq_eval_of_seq_type M hM left T hLeftTy with
-            ⟨sLeft, hLeftEval⟩
-          have hLeftSubEval :
-              __smtx_model_eval M
-                  (__eo_to_smt
-                    (__seq_subsequence_rec (Term.Numeral 0) find a)) =
-                SmtValue.Seq sLeft := by
-            rw [← hLeftEq]
-            exact hLeftEval
-          have hLeftRel :=
-            smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
-              M hM (Term.Numeral 0) find a T 0 idx rfl hFindNative
-              hIdxNonneg hATy hLeftSubNe
-          have hLeftPackRel :
-              RuleProofs.smt_value_rel (SmtValue.Seq sLeft)
-                (SmtValue.Seq
-                  (native_pack_seq (__smtx_elem_typeof_seq_value sa)
-                    (native_seq_extract (native_unpack_seq sa) 0 idx))) := by
-            simpa [hLeftSubEval, hAEval, __smtx_model_eval_str_substr,
-              hSaElem] using hLeftRel
-          have hLeftUnpack :
-              native_unpack_seq sLeft =
-                native_seq_extract (native_unpack_seq sa) 0 idx :=
-            by
-              have hUnpack := smt_value_rel_seq_unpack_eq hLeftPackRel
-              simpa [Smtm.native_unpack_pack_seq] using hUnpack
-          have hLenNe : len ≠ Term.Stuck := by
-            intro hStuck
-            have hRightIteNe :
-                __eo_ite (__eo_is_neg len) empty
-                    (__seq_subsequence_rec
-                      (__eo_add find (__str_value_len s)) len a) ≠
-                  Term.Stuck := by
-              simpa [right] using hRightNe
-            rcases eo_ite_cases_of_ne_stuck (__eo_is_neg len) empty
-                (__seq_subsequence_rec
-                  (__eo_add find (__str_value_len s)) len a)
-                hRightIteNe with hGuard | hGuard
-            · rw [hStuck] at hGuard
-              simp [__eo_is_neg] at hGuard
-            · rw [hStuck] at hGuard
-              simp [__eo_is_neg] at hGuard
-          rcases str_value_len_eval_seq_length M hM t T htTy
-              (by simpa [len] using hLenNe) with
-            ⟨stLen, nLen, hTEvalLen, hLenEq, hNLenEq⟩
-          have hStLen : stLen = st := by
-            rw [hTEval] at hTEvalLen
-            injection hTEvalLen with hSeq
-            exact hSeq.symm
-          have hNLenEqSt :
-              nLen = Int.ofNat (native_unpack_seq st).length := by
-            simpa [hStLen] using hNLenEq
-          have hLenTermSt :
-              len =
-                Term.Numeral
-                  (Int.ofNat (native_unpack_seq st).length) := by
-            have hLenTerm : len = Term.Numeral nLen := by
-              simpa [len] using hLenEq
-            rw [hLenTerm, hNLenEqSt]
-          have hLenTermA :
-              len =
-                Term.Numeral
-                  (Int.ofNat (native_unpack_seq sa).length) := by
-            rw [hLenTermSt, hAUnpack]
-          have hLenNegFalse :
-              __eo_is_neg len = Term.Boolean false := by
-            rw [hLenTermSt]
-            simp [__eo_is_neg, native_zlt]
-          have hRightEq :
-              right =
-                __seq_subsequence_rec
-                  (__eo_add find (__str_value_len s)) len a := by
-            simp [right, hLenNegFalse, eo_ite_false]
-          have hRightSubNe :
-              __seq_subsequence_rec
-                  (__eo_add find (__str_value_len s)) len a ≠
-                Term.Stuck := by
-            simpa [hRightEq] using hRightNe
-          rcases str_value_len_eval_seq_length M hM s T hsTy
-              (by
-                rcases str_value_len_numeral_of_is_seq_const_true s
-                    (by simpa [guardS] using hGuardS) with ⟨nS, hLenS⟩
-                rw [hLenS]
-                simp) with
-            ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
-          have hSsLen : ssLen = ss := by
-            rw [hSEval] at hSEvalLen
-            injection hSEvalLen with hSeq
-            exact hSeq.symm
-          have hNSLenEqSs :
-              nSLen = Int.ofNat (native_unpack_seq ss).length := by
-            simpa [hSsLen] using hNSLenEq
-          have hLenSTermSb :
-              __str_value_len s =
-                Term.Numeral
-                  (Int.ofNat (native_unpack_seq sb).length) := by
-            have hLenSTerm :
-                __str_value_len s =
-                  Term.Numeral
-                    (Int.ofNat (native_unpack_seq ss).length) := by
-              rw [hLenSEq, hNSLenEqSs]
-            rw [hLenSTerm, hBUnpack]
-          have hAddEq :
-              __eo_add find (__str_value_len s) =
-                Term.Numeral
-                  (idx + Int.ofNat (native_unpack_seq sb).length) := by
-            simp [hFindNative, hLenSTermSb, __eo_add, native_zplus]
-          have hRightTy :
-              __smtx_typeof (__eo_to_smt right) = SmtType.Seq T := by
-            simpa [right, empty] using
-              smt_typeof_seq_substr_body_of_seq a
-                (__eo_add find (__str_value_len s)) len T hATy
-                (by simpa [right, empty] using hRightNe)
-          rcases seq_eval_of_seq_type M hM right T hRightTy with
-            ⟨sRight, hRightEval⟩
-          have hRightSubEval :
-              __smtx_model_eval M
-                  (__eo_to_smt
-                    (__seq_subsequence_rec
-                      (__eo_add find (__str_value_len s)) len a)) =
-                SmtValue.Seq sRight := by
-            rw [← hRightEq]
-            exact hRightEval
-          have hEndNonneg :
-              0 ≤ (Int.ofNat (native_unpack_seq sa).length : Int) :=
-            Int.natCast_nonneg (native_unpack_seq sa).length
-          have hRightRel :=
-            smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
-              M hM (__eo_add find (__str_value_len s)) len a T
-              (idx + Int.ofNat (native_unpack_seq sb).length)
-              (Int.ofNat (native_unpack_seq sa).length) hAddEq
-              hLenTermA hEndNonneg hATy hRightSubNe
-          have hRightPackRel :
-              RuleProofs.smt_value_rel (SmtValue.Seq sRight)
-                (SmtValue.Seq
-                  (native_pack_seq (__smtx_elem_typeof_seq_value sa)
-                    (native_seq_extract (native_unpack_seq sa)
-                      (idx + Int.ofNat (native_unpack_seq sb).length)
-                      (Int.ofNat (native_unpack_seq sa).length -
-                        (idx + Int.ofNat (native_unpack_seq sb).length))))) := by
-            simpa [hRightSubEval, hAEval, __smtx_model_eval_str_substr,
-              hSaElem] using hRightRel
-          have hRightUnpack :
-              native_unpack_seq sRight =
-                native_seq_extract (native_unpack_seq sa)
-                  (idx + Int.ofNat (native_unpack_seq sb).length)
-                  (Int.ofNat (native_unpack_seq sa).length -
-                    (idx + Int.ofNat (native_unpack_seq sb).length)) := by
-            have hUnpack := smt_value_rel_seq_unpack_eq hRightPackRel
-            simpa [Smtm.native_unpack_pack_seq] using hUnpack
-          have hTailTy :
-              __smtx_typeof (__eo_to_smt tail) = SmtType.Seq T := by
-            simpa [tail] using
-              smt_typeof_list_concat_str_concat_of_seq repl right T
-                hReplTy hRightTy (by simpa [tail] using hTailNe)
-          rcases seq_eval_of_seq_type M hM tail T hTailTy with
-            ⟨sTail, hTailEval⟩
-          have hTailUnpack :
-              native_unpack_seq sTail =
-                native_unpack_seq srepl ++ native_unpack_seq sRight :=
-            by
-              simpa [tail] using
-                eo_list_concat_str_concat_unpack_of_seq_evals M hM
-                  repl right T srepl sRight sTail hReplTy hRightTy
-                  hReplEval hRightEval (by simpa [tail] using hTailNe)
-                  (by simpa [tail] using hTailEval)
-          have hMergedTy :
-              __smtx_typeof (__eo_to_smt merged) = SmtType.Seq T := by
-            simpa [merged] using
-              smt_typeof_list_concat_str_concat_of_seq left tail T
-                hLeftTy hTailTy (by simpa [merged] using hMergedNe)
-          rcases seq_eval_of_seq_type M hM merged T hMergedTy with
-            ⟨sMerged, hMergedEval⟩
-          have hMergedUnpack :
-              native_unpack_seq sMerged =
-                native_unpack_seq sLeft ++ native_unpack_seq sTail :=
-            by
-              simpa [merged] using
-                eo_list_concat_str_concat_unpack_of_seq_evals M hM
-                  left tail T sLeft sTail sMerged hLeftTy hTailTy
-                  hLeftEval hTailEval (by simpa [merged] using hMergedNe)
-                  (by simpa [merged] using hMergedEval)
-          have hOutBranch : out = __str_nary_elim merged := by
-            simp [out, hCond, eo_ite_false]
-          rcases seq_eval_of_seq_type M hM out T hOutTy with
-            ⟨sOut, hOutEval⟩
-          have hElimEval :
-              __smtx_model_eval M
-                  (__eo_to_smt (__str_nary_elim merged)) =
-                SmtValue.Seq sOut := by
-            rw [← hOutBranch]
-            exact hOutEval
-          have hElimRel :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M
-                  (__eo_to_smt (__str_nary_elim merged)))
-                (__smtx_model_eval M (__eo_to_smt merged)) :=
-            smt_value_rel_str_nary_elim M hM merged T hMergedTy hElimNe
-          have hOutMergedUnpack :
-              native_unpack_seq sOut = native_unpack_seq sMerged := by
-            exact smt_value_rel_seq_unpack_eq
-              (by simpa [hElimEval, hMergedEval] using hElimRel)
-          have hSOutUnpack :
-              native_unpack_seq sOut =
-                native_seq_replace (native_unpack_seq sa)
-                  (native_unpack_seq sb) (native_unpack_seq srepl) := by
-            calc
-              native_unpack_seq sOut = native_unpack_seq sMerged :=
-                hOutMergedUnpack
-              _ = native_unpack_seq sLeft ++ native_unpack_seq sTail :=
-                hMergedUnpack
-              _ =
-                  native_seq_extract (native_unpack_seq sa) 0 idx ++
-                    (native_unpack_seq srepl ++
-                      native_seq_extract (native_unpack_seq sa)
-                        (idx + Int.ofNat (native_unpack_seq sb).length)
-                        (Int.ofNat (native_unpack_seq sa).length -
-                          (idx + Int.ofNat (native_unpack_seq sb).length))) := by
-                rw [hLeftUnpack, hTailUnpack, hRightUnpack]
-              _ =
-                  native_seq_extract (native_unpack_seq sa) 0 idx ++
-                    native_unpack_seq srepl ++
-                      native_seq_extract (native_unpack_seq sa)
-                        (idx + Int.ofNat (native_unpack_seq sb).length)
-                        (Int.ofNat (native_unpack_seq sa).length -
-                          (idx + Int.ofNat (native_unpack_seq sb).length)) := by
-                simp [List.append_assoc]
-              _ =
-                  native_seq_replace (native_unpack_seq sa)
-                    (native_unpack_seq sb) (native_unpack_seq srepl) := by
-                exact (native_seq_replace_eq_extracts_of_indexof_nonneg
-                  (native_unpack_seq sa) (native_unpack_seq sb)
-                  (native_unpack_seq srepl) hIdxNonneg).symm
-          have hSOutUnpackOrig :
-              native_unpack_seq sOut =
-                native_seq_replace (native_unpack_seq st)
-                  (native_unpack_seq ss) (native_unpack_seq sr) := by
-            rw [← hAUnpack, ← hBUnpack, ← hReplUnpack]
-            exact hSOutUnpack
-          have hSOutTy :
-              __smtx_typeof_seq_value sOut = SmtType.Seq T :=
-            smt_typeof_seq_value_of_eval_seq M hM out T sOut hOutTy
-              hOutEval
-          rw [hOutEval, hOrigEval]
-          exact smt_value_rel_seq_pack_of_unpack_eq sOut st
-            (native_seq_replace (native_unpack_seq st)
-              (native_unpack_seq ss) (native_unpack_seq sr)) T
-            hSOutTy hStTyVal hSOutUnpackOrig
-  | case8 t s r =>
-      let b := __str_nary_intro s
-      let a := __str_nary_intro t
-      let repl := __str_nary_intro r
-      let lent := __str_value_len s
-      let replaced :=
-        __seq_eval_replace_all_rec a b repl (Term.Numeral 0) lent
-      let emptyPat := __eo_eq lent (Term.Numeral 0)
-      let body := __eo_ite emptyPat t (__str_nary_elim replaced)
-      let guard := __is_seq_const t
-      let out := __eo_requires guard (Term.Boolean true) body
-      have hOutNe : out ≠ Term.Stuck := by
-        have hsimpa := hEvalNe
-        try simp [__seq_eval, b, a, repl, lent, replaced, emptyPat, body, guard, out] at hsimpa ⊢
-        exact hsimpa
-      have hBodyNe : body ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
-          body (by simpa [out] using hOutNe)
-      have hOutEq : out = body := by
-        simpa [out] using
-          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
-            (by simpa [out] using hOutNe)
-      have hReplaceAllNN :
-          term_has_non_none_type
-            (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt r)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace_all)
-          (typeof_str_replace_all_eq (__eo_to_smt t) (__eo_to_smt s)
-            (__eo_to_smt r))
-          hReplaceAllNN with
-        ⟨T, htTy, hsTy, hrTy⟩
-      have hIntroTNe : a ≠ Term.Stuck := by
-        simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
-      have hIntroSNe : b ≠ Term.Stuck := by
-        simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
-      have hIntroRNe : repl ≠ Term.Stuck := by
-        simpa [repl] using str_nary_intro_ne_stuck_of_seq_type r T hrTy
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
-        simpa [b] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
-      have hIntroRNN :
-          __smtx_typeof (__eo_to_smt repl) ≠ SmtType.None := by
-        simpa [repl] using
-          str_nary_intro_has_smt_translation_of_seq_wf r T hrTy
-            hTComponents.1 hTComponents.2 (by simpa [repl] using hIntroRNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
-      have hBTy :
-          __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
-        simpa [b] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
-      have hReplTy :
-          __smtx_typeof (__eo_to_smt repl) = SmtType.Seq T := by
-        simpa [repl] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck r T hrTy
-            (by simpa [repl] using hIntroRNN)
-            (by simpa [repl] using hIntroRNe)
-      have hOutTy :
-          __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
-        rw [hOutEq]
-        rcases eo_ite_cases_of_ne_stuck emptyPat t (__str_nary_elim replaced)
-            hBodyNe with hCond | hCond
-        · simpa [body, hCond, eo_ite_true] using htTy
-        · have hElimNe : __str_nary_elim replaced ≠ Term.Stuck := by
-            simpa [body, hCond, eo_ite_false] using hBodyNe
-          have hRecNe : replaced ≠ Term.Stuck :=
-            str_nary_elim_arg_ne_stuck_of_ne_stuck replaced hElimNe
-          have hZeroTy :
-              __smtx_typeof (__eo_to_smt (Term.Numeral 0)) =
-                SmtType.Int := by
-            change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
-              SmtType.Int
-            rw [__smtx_typeof.eq_2]
-          have hLentNe : lent ≠ Term.Stuck :=
-            seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
-              (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
-          have hLentTy :
-              __smtx_typeof (__eo_to_smt lent) = SmtType.Int := by
-            simpa [lent] using
-              smt_typeof_str_value_len_of_ne_stuck s
-                (by simpa [lent] using hLentNe)
-          have hRecTy :
-              __smtx_typeof (__eo_to_smt replaced) = SmtType.Seq T := by
-            simpa [replaced] using
-              smt_typeof_seq_eval_replace_all_rec_of_seq a b repl
-                (Term.Numeral 0) lent T hATy hBTy hReplTy hZeroTy
-                hLentTy (by simpa [replaced] using hRecNe)
-          simpa [body, hCond, eo_ite_false] using
-            smt_typeof_str_nary_elim_of_seq_ne_stuck replaced T hRecTy
-              hElimNe
-      constructor
-      · change __smtx_typeof (__eo_to_smt out) =
-          __smtx_typeof
-            (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt r))
-        rw [hOutTy, typeof_str_replace_all_eq, htTy, hsTy, hrTy]
-        simp [__smtx_typeof_seq_op_3, native_Teq, native_ite]
-      · change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt out))
-          (__smtx_model_eval M
-            (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt r)))
-        rcases seq_eval_of_seq_type M hM t T htTy with ⟨st, hTEval⟩
-        rcases seq_eval_of_seq_type M hM s T hsTy with ⟨ss, hSEval⟩
-        rcases seq_eval_of_seq_type M hM r T hrTy with ⟨sr, hREval⟩
-        rcases seq_eval_of_seq_type M hM a T hATy with ⟨sa, hAEval⟩
-        rcases seq_eval_of_seq_type M hM b T hBTy with ⟨sb, hBEval⟩
-        rcases seq_eval_of_seq_type M hM repl T hReplTy with
-          ⟨srepl, hReplEval⟩
-        have hIntroTRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy
-            (by simpa [a] using hIntroTNe)
-        have hIntroSRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt b))
-              (__smtx_model_eval M (__eo_to_smt s)) :=
-          smt_value_rel_str_nary_intro M hM s T hsTy
-            (by simpa [b] using hIntroSNe)
-        have hIntroRRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt repl))
-              (__smtx_model_eval M (__eo_to_smt r)) :=
-          smt_value_rel_str_nary_intro M hM r T hrTy
-            (by simpa [repl] using hIntroRNe)
-        have hAUnpack :
-            native_unpack_seq sa = native_unpack_seq st :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hAEval, hTEval] using hIntroTRel)
-        have hBUnpack :
-            native_unpack_seq sb = native_unpack_seq ss :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hBEval, hSEval] using hIntroSRel)
-        have hReplUnpack :
-            native_unpack_seq srepl = native_unpack_seq sr :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hReplEval, hREval] using hIntroRRel)
-        have hOrigEval :
-            __smtx_model_eval M
-                (SmtTerm.str_replace_all (__eo_to_smt t) (__eo_to_smt s)
-                  (__eo_to_smt r)) =
-              SmtValue.Seq
-                (native_pack_seq (__smtx_elem_typeof_seq_value st)
-                  (native_seq_replace_all (native_unpack_seq st)
-                    (native_unpack_seq ss) (native_unpack_seq sr))) := by
-          rw [smtx_eval_str_replace_all_term_eq, hTEval, hSEval, hREval]
-          rfl
-        have hStTyVal :
-            __smtx_typeof_seq_value st = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM t T st htTy hTEval
-        have hTNN : T ≠ SmtType.None :=
-          smt_seq_component_ne_none_of_typeof_seq t T htTy
-        have hGuardTrue : guard = Term.Boolean true :=
-          eo_requires_eq_of_ne_stuck guard (Term.Boolean true) body
-            (by simpa [out] using hOutNe)
-        rcases eo_ite_cases_of_ne_stuck emptyPat t
-            (__str_nary_elim replaced) hBodyNe with hCond | hCond
-        · have hLentEq0 :
-              lent = Term.Numeral (0 : native_Int) :=
-            (eq_of_eo_eq_true_local lent (Term.Numeral 0) hCond).symm
-          have hLenNe : __str_value_len s ≠ Term.Stuck := by
-            simp [lent, hLentEq0]
-          rcases str_value_len_eval_seq_length M hM s T hsTy hLenNe with
-            ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
-          have hSsLen : ssLen = ss := by
-            rw [hSEval] at hSEvalLen
-            injection hSEvalLen with hSeq
-            exact hSeq.symm
-          have hNZero : nSLen = 0 := by
-            have hTerm :
-                Term.Numeral nSLen =
-                  Term.Numeral (0 : native_Int) := by
-              rw [← hLenSEq]
-              simpa [lent] using hLentEq0
-            injection hTerm
-          have hPatNil : native_unpack_seq ss = [] := by
-            have hLenZero :
-                Int.ofNat (native_unpack_seq ss).length = 0 := by
-              simpa [hSsLen, hNZero] using hNSLenEq.symm
-            have hNatZero : (native_unpack_seq ss).length = 0 := by
-              exact Int.ofNat.inj (by simpa using hLenZero)
-            exact List.eq_nil_of_length_eq_zero hNatZero
-          have hReplaceSelf :
-              native_seq_replace_all (native_unpack_seq st)
-                  (native_unpack_seq ss) (native_unpack_seq sr) =
-                native_unpack_seq st := by
-            rw [hPatNil, native_seq_replace_all_nil]
-          have hOutEqT : out = t := by
-            rw [hOutEq]
-            simp [body, hCond, eo_ite_true]
-          rw [hOutEqT, hTEval, hOrigEval, hReplaceSelf]
-          exact smt_value_rel_seq_pack_of_unpack_eq st st
-            (native_unpack_seq st) T hStTyVal hStTyVal rfl
-        · have hElimNe : __str_nary_elim replaced ≠ Term.Stuck := by
-            simpa [body, hCond, eo_ite_false] using hBodyNe
-          have hRecNe : replaced ≠ Term.Stuck :=
-            str_nary_elim_arg_ne_stuck_of_ne_stuck replaced hElimNe
-          have hZeroTy :
-              __smtx_typeof (__eo_to_smt (Term.Numeral 0)) =
-                SmtType.Int := by
-            change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
-              SmtType.Int
-            rw [__smtx_typeof.eq_2]
-          have hLentNe : lent ≠ Term.Stuck :=
-            seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
-              (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
-          have hLentTy :
-              __smtx_typeof (__eo_to_smt lent) = SmtType.Int := by
-            simpa [lent] using
-              smt_typeof_str_value_len_of_ne_stuck s
-                (by simpa [lent] using hLentNe)
-          have hRecTy :
-              __smtx_typeof (__eo_to_smt replaced) = SmtType.Seq T := by
-            simpa [replaced] using
-              smt_typeof_seq_eval_replace_all_rec_of_seq a b repl
-                (Term.Numeral 0) lent T hATy hBTy hReplTy hZeroTy
-                hLentTy (by simpa [replaced] using hRecNe)
-          rcases seq_eval_of_seq_type M hM replaced T hRecTy with
-            ⟨sReplaced, hReplacedEval⟩
-          rcases str_value_len_eval_seq_length M hM s T hsTy
-              (by simpa [lent] using hLentNe) with
-            ⟨ssLen, nSLen, hSEvalLen, hLenSEq, hNSLenEq⟩
-          have hSsLen : ssLen = ss := by
-            rw [hSEval] at hSEvalLen
-            injection hSEvalLen with hSeq
-            exact hSeq.symm
-          have hNSLenEqSs :
-              nSLen = Int.ofNat (native_unpack_seq ss).length := by
-            simpa [hSsLen] using hNSLenEq
-          have hLenSTermSb :
-              lent =
-                Term.Numeral
-                  (Int.ofNat (native_unpack_seq sb).length) := by
-            have hLenSTerm :
-                __str_value_len s =
-                  Term.Numeral
-                    (Int.ofNat (native_unpack_seq ss).length) := by
-              rw [hLenSEq, hNSLenEqSs]
-            simpa [lent, hBUnpack] using hLenSTerm
-          have hPatNe : native_unpack_seq sb ≠ [] := by
-            intro hNil
-            have hLentZero : lent = Term.Numeral (0 : native_Int) := by
-              rw [hLenSTermSb, hNil]
-              rfl
-            have hEmptyTrue : emptyPat = Term.Boolean true := by
-              simp [emptyPat, hLentZero, __eo_eq, native_teq,
-                SmtEval.native_ite, SmtEval.native_not]
-            rw [hEmptyTrue] at hCond
-            cases hCond
-          have hAConst :
-              __is_seq_const_rec a = Term.Boolean true := by
-            simpa [a, replaced] using
-              str_nary_intro_const_rec_true_of_guard_replace_all_ne
-                t b repl lent T hTNN htTy
-                (by simpa [guard] using hGuardTrue)
-                (by simpa [a, replaced] using hRecNe)
-          have hRecUnpack :
-              native_unpack_seq sReplaced =
-                native_seq_replace_all_chain (native_unpack_seq sb)
-                  (native_unpack_seq srepl) 0 (native_unpack_seq sa) :=
-            seq_eval_replace_all_rec_unpack_eq_chain M hM a b repl
-              (Term.Numeral 0) lent T sa sb srepl sReplaced 0 hTNN
-              hAConst hATy hBTy hReplTy hAEval hBEval hReplEval rfl
-              hLenSTermSb hPatNe (by simpa [replaced] using hRecNe)
-              (by simpa [replaced] using hReplacedEval)
-          have hReplaceAllChain :
-              native_seq_replace_all (native_unpack_seq sa)
-                  (native_unpack_seq sb) (native_unpack_seq srepl) =
-                native_seq_replace_all_chain (native_unpack_seq sb)
-                  (native_unpack_seq srepl) 0 (native_unpack_seq sa) := by
-            cases hPat : native_unpack_seq sb with
-            | nil =>
-                exact False.elim (hPatNe hPat)
-            | cons p ps =>
-                simpa [hPat] using
-                  native_seq_replace_all_eq_chain_cons
-                    (native_unpack_seq sa) (native_unpack_seq srepl) p ps
-          have hOutBranch : out = __str_nary_elim replaced := by
-            rw [hOutEq]
-            simp [body, hCond, eo_ite_false]
-          rcases seq_eval_of_seq_type M hM out T hOutTy with
-            ⟨sOut, hOutEval⟩
-          have hElimEval :
-              __smtx_model_eval M
-                  (__eo_to_smt (__str_nary_elim replaced)) =
-                SmtValue.Seq sOut := by
-            rw [← hOutBranch]
-            exact hOutEval
-          have hElimRel :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M
-                  (__eo_to_smt (__str_nary_elim replaced)))
-                (__smtx_model_eval M (__eo_to_smt replaced)) :=
-            smt_value_rel_str_nary_elim M hM replaced T hRecTy hElimNe
-          have hOutReplacedUnpack :
-              native_unpack_seq sOut = native_unpack_seq sReplaced :=
-            smt_value_rel_seq_unpack_eq
-              (by simpa [hElimEval, hReplacedEval] using hElimRel)
-          have hSOutUnpack :
-              native_unpack_seq sOut =
-                native_seq_replace_all (native_unpack_seq st)
-                  (native_unpack_seq ss) (native_unpack_seq sr) := by
-            calc
-              native_unpack_seq sOut = native_unpack_seq sReplaced :=
-                hOutReplacedUnpack
-              _ = native_seq_replace_all_chain (native_unpack_seq sb)
-                    (native_unpack_seq srepl) 0 (native_unpack_seq sa) :=
-                hRecUnpack
-              _ = native_seq_replace_all (native_unpack_seq sa)
-                    (native_unpack_seq sb) (native_unpack_seq srepl) := by
-                rw [← hReplaceAllChain]
-              _ = native_seq_replace_all (native_unpack_seq st)
-                    (native_unpack_seq ss) (native_unpack_seq sr) := by
-                rw [hAUnpack, hBUnpack, hReplUnpack]
-          have hSOutTy :
-              __smtx_typeof_seq_value sOut = SmtType.Seq T :=
-            smt_typeof_seq_value_of_eval_seq M hM out T sOut hOutTy
-              hOutEval
-          rw [hOutEval, hOrigEval]
-          exact smt_value_rel_seq_pack_of_unpack_eq sOut st
-            (native_seq_replace_all (native_unpack_seq st)
-              (native_unpack_seq ss) (native_unpack_seq sr)) T
-            hSOutTy hStTyVal hSOutUnpack
-  | case9 t s n =>
-      let a := __str_nary_intro t
-      let len := __str_value_len t
-      let substr :=
-        __eo_ite (__eo_is_neg len)
-          (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
-          (__seq_subsequence_rec n len a)
-      let b := __str_nary_intro s
-      let find := __seq_find substr b n
-      let inRange := __eo_ite (__eo_gt n len) (Term.Numeral (-1 : native_Int))
-        find
-      let body := __eo_ite (__eo_is_neg n) (Term.Numeral (-1 : native_Int))
-        inRange
-      let guardT := __is_seq_const t
-      let guard := __is_seq_const s
-      let inner := __eo_requires guard (Term.Boolean true) body
-      let out := __eo_requires guardT (Term.Boolean true) inner
-      have hOutNe : out ≠ Term.Stuck := by
-        simpa [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
-          guard, inner, out] using hEvalNe
-      have hInnerNe : inner ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
-          inner (by simpa [out] using hOutNe)
-      have hBodyNe : body ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
-          body (by simpa [inner] using hInnerNe)
-      have hOutEq : out = body := by
-        have hOuter :=
-          eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true) inner
-            (by simpa [out] using hOutNe)
-        have hInner :=
-          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) body
-            (by simpa [inner] using hInnerNe)
-        try simp [out, inner] at hOuter hInner ⊢
-        exact hOuter.trans hInner
-      have hEvalEq :
-          __seq_eval
-              (Term.Apply
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n) =
-            out := by
-        simp [__seq_eval, a, len, substr, b, find, inRange, body, guardT,
-          guard, inner, out]
-      have hIndexNN :
-          term_has_non_none_type
-            (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt n)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases str_indexof_args_of_non_none hIndexNN with
-        ⟨T, htTy, hsTy, hnTy⟩
-      have hIntroTNe : a ≠ Term.Stuck := by
-        simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
-      have hIntroSNe : b ≠ Term.Stuck := by
-        simpa [b] using str_nary_intro_ne_stuck_of_seq_type s T hsTy
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
-        simpa [b] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
-      have hBTy :
-          __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
-        simpa [b] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
-      have hSubstrTy :
-          substr ≠ Term.Stuck ->
-            __smtx_typeof (__eo_to_smt substr) = SmtType.Seq T := by
-        intro hSubstrNe
-        simpa [substr] using
-          smt_typeof_seq_substr_body_of_seq a n len T hATy
-            (by have hsimpa := hSubstrNe; (try simp [substr] at hsimpa ⊢); exact hsimpa)
-      have hOutTy :
-          __smtx_typeof (__eo_to_smt out) = SmtType.Int := by
-        rw [hOutEq]
-        rcases eo_ite_cases_of_ne_stuck (__eo_is_neg n)
-            (Term.Numeral (-1 : native_Int)) inRange hBodyNe with
-          hNeg | hNeg
-        · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [body, hNeg, eo_ite_true] at hsimpa ⊢); exact hsimpa
-        · have hInRangeNe : inRange ≠ Term.Stuck := by
-            simpa [body, hNeg, eo_ite_false] using hBodyNe
-          have hInRangeTy :
-              __smtx_typeof (__eo_to_smt inRange) = SmtType.Int := by
-            rcases eo_ite_cases_of_ne_stuck (__eo_gt n len)
-                (Term.Numeral (-1 : native_Int)) find hInRangeNe with
-              hGt | hGt
-            · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [inRange, hGt, eo_ite_true] at hsimpa ⊢); exact hsimpa
-            · have hFindNe : find ≠ Term.Stuck := by
-                simpa [inRange, hGt, eo_ite_false] using hInRangeNe
-              have hSubstrNe : substr ≠ Term.Stuck := by
-                simpa [substr, b, find] using
-                  seq_find_left_ne_stuck_of_ne_stuck substr b n hFindNe
-              have hFindTy :
-                  __smtx_typeof (__eo_to_smt find) = SmtType.Int :=
-                smt_typeof_seq_find_of_seq substr b n T
-                  (hSubstrTy hSubstrNe) hBTy hnTy hFindNe
-              simpa [inRange, hGt, eo_ite_false] using hFindTy
-          simpa [body, hNeg, eo_ite_false] using hInRangeTy
-      constructor
-      · change __smtx_typeof (__eo_to_smt out) =
-          __smtx_typeof
-            (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-              (__eo_to_smt n))
-        rw [hOutTy]
-        rw [typeof_str_indexof_eq, htTy, hsTy, hnTy]
-        simp [__smtx_typeof_str_indexof, native_Teq, native_ite]
-      · rw [hEvalEq, hOutEq]
-        have hGuard : guard = Term.Boolean true :=
-          eo_requires_eq_of_ne_stuck guard (Term.Boolean true) body
-            (by simpa [inner] using hInnerNe)
-        rcases seq_eval_of_seq_type M hM t T htTy with
-          ⟨st, hTEval⟩
-        rcases seq_eval_of_seq_type M hM s T hsTy with
-          ⟨ss, hSEval⟩
-        rcases seq_eval_of_seq_type M hM a T hATy with
-          ⟨sa, hAEval⟩
-        rcases seq_eval_of_seq_type M hM b T hBTy with
-          ⟨sb, hBEval⟩
-        have hIntroTRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy
-            (by simpa [a] using hIntroTNe)
-        have hIntroSRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt b))
-              (__smtx_model_eval M (__eo_to_smt s)) :=
-          smt_value_rel_str_nary_intro M hM s T hsTy
-            (by simpa [b] using hIntroSNe)
-        have hAUnpack :
-            native_unpack_seq sa = native_unpack_seq st :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hAEval, hTEval] using hIntroTRel)
-        have hBUnpack :
-            native_unpack_seq sb = native_unpack_seq ss :=
-          smt_value_rel_seq_unpack_eq
-            (by simpa [hBEval, hSEval] using hIntroSRel)
-        rcases eo_ite_cases_of_ne_stuck (__eo_is_neg n)
-            (Term.Numeral (-1 : native_Int)) inRange hBodyNe with
-          hNeg | hNeg
-        · rcases int_arg_numeral_of_eo_is_neg_bool n true hnTy hNeg with
-            ⟨i, hnEq, hiNegBool⟩
-          have hiNeg : i < 0 := by
-            exact of_decide_eq_true
-              (by simpa [native_zlt] using hiNegBool)
-          have hBodyEq :
-              body = Term.Numeral (-1 : native_Int) := by
-            simp [body, hNeg, eo_ite_true]
-          rw [hBodyEq]
-          have hNEval :
-              __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
-            rw [hnEq]
-            change __smtx_model_eval M (SmtTerm.Numeral i) =
-              SmtValue.Numeral i
-            rw [__smtx_model_eval.eq_2]
-          have hOrig :
-              __smtx_model_eval M
-                  (__eo_to_smt
-                    (Term.Apply
-                      (Term.Apply
-                        (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
-                SmtValue.Numeral (-1 : native_Int) := by
-            change __smtx_model_eval M
-                (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                  (__eo_to_smt n)) =
-              SmtValue.Numeral (-1 : native_Int)
-            rw [show
-                __smtx_model_eval M
-                    (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                      (__eo_to_smt n)) =
-                  __smtx_model_eval_str_indexof
-                    (__smtx_model_eval M (__eo_to_smt t))
-                    (__smtx_model_eval M (__eo_to_smt s))
-                    (__smtx_model_eval M (__eo_to_smt n)) by
-              rw [__smtx_model_eval.eq_def] <;> simp only]
-            simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof,
-              native_seq_indexof, hiNeg]
-          rw [hOrig]
-          change RuleProofs.smt_value_rel
-            (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
-            (SmtValue.Numeral (-1 : native_Int))
-          rw [__smtx_model_eval.eq_2]
-          exact RuleProofs.smt_value_rel_refl _
-        · have hInRangeNe : inRange ≠ Term.Stuck := by
-            simpa [body, hNeg, eo_ite_false] using hBodyNe
-          rcases int_arg_numeral_of_eo_is_neg_bool n false hnTy hNeg with
-            ⟨i, hnEq, hiNegBool⟩
-          have hiNonneg : 0 ≤ i := by
-            have hiNot : ¬ i < 0 := by
-              intro hiLt
-              have hTrue : native_zlt i 0 = true := by
-                simp [native_zlt, hiLt]
-              rw [hTrue] at hiNegBool
-              cases hiNegBool
-            exact Int.not_lt.mp hiNot
-          rcases eo_ite_cases_of_ne_stuck (__eo_gt n len)
-              (Term.Numeral (-1 : native_Int)) find hInRangeNe with
-            hGt | hGt
-          · have hLenNe : len ≠ Term.Stuck :=
-              eo_gt_right_ne_stuck_of_bool n len true hGt
-            have hLenTy :
-                __smtx_typeof (__eo_to_smt len) = SmtType.Int := by
-              simpa [len] using
-                smt_typeof_str_value_len_of_ne_stuck t
-                  (by simpa [len] using hLenNe)
-            rcases str_value_len_eval_seq_length M hM t T htTy
-                (by simpa [len] using hLenNe) with
-              ⟨stLen, nLen, hTEvalLen, hLenEq, hnLenEq⟩
-            have hStLen : stLen = st := by
-              rw [hTEval] at hTEvalLen
-              injection hTEvalLen with hSeq
-              exact hSeq.symm
-            subst stLen
-            rcases int_args_numerals_of_eo_gt_bool n len true hnTy hLenTy
-                hGt with
-              ⟨i', j, hnEq', hLenEq', hGtBool⟩
-            have hiEq : i' = i := by
-              rw [hnEq] at hnEq'
-              injection hnEq' with h
-              exact h.symm
-            subst i'
-            have hjEq : j = Int.ofNat (native_unpack_seq st).length := by
-              have hLenEqLen : len = Term.Numeral nLen := by
-                simpa [len] using hLenEq
-              rw [hLenEq'] at hLenEqLen
-              injection hLenEqLen with h
-              rw [h]
-              exact hnLenEq
-            subst j
-            have hLenLt : Int.ofNat (native_unpack_seq st).length < i := by
-              exact of_decide_eq_true
-                (by simpa [native_zlt] using hGtBool)
-            have hInRangeEq :
-                inRange = Term.Numeral (-1 : native_Int) := by
-              simp [inRange, hGt, eo_ite_true]
-            have hBodyEq :
-                body = Term.Numeral (-1 : native_Int) := by
-              simp [body, hNeg, eo_ite_false, hInRangeEq]
-            rw [hBodyEq]
-            have hNEval :
-                __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
-              rw [hnEq]
-              change __smtx_model_eval M (SmtTerm.Numeral i) =
-                SmtValue.Numeral i
-              rw [__smtx_model_eval.eq_2]
-            have hOrig :
-                __smtx_model_eval M
-                    (__eo_to_smt
-                      (Term.Apply
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
-                  SmtValue.Numeral (-1 : native_Int) := by
-              change __smtx_model_eval M
-                  (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                    (__eo_to_smt n)) =
-                SmtValue.Numeral (-1 : native_Int)
-              rw [show
-                  __smtx_model_eval M
-                      (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                        (__eo_to_smt n)) =
-                    __smtx_model_eval_str_indexof
-                      (__smtx_model_eval M (__eo_to_smt t))
-                      (__smtx_model_eval M (__eo_to_smt s))
-                      (__smtx_model_eval M (__eo_to_smt n)) by
-                rw [__smtx_model_eval.eq_def] <;> simp only]
-              simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof,
-                native_seq_indexof_eq_neg_one_of_gt_len
-                  (native_unpack_seq st) (native_unpack_seq ss) i hLenLt]
-            rw [hOrig]
-            change RuleProofs.smt_value_rel
-              (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
-              (SmtValue.Numeral (-1 : native_Int))
-            rw [__smtx_model_eval.eq_2]
-            exact RuleProofs.smt_value_rel_refl _
-          · have hFindNe : find ≠ Term.Stuck := by
-              simpa [inRange, hGt, eo_ite_false] using hInRangeNe
-            have hSubstrNe : substr ≠ Term.Stuck := by
-              simpa [substr, b, find] using
-                seq_find_left_ne_stuck_of_ne_stuck substr b n hFindNe
-            have hLenNe : len ≠ Term.Stuck :=
-              eo_gt_right_ne_stuck_of_bool n len false hGt
-            have hLenTy :
-                __smtx_typeof (__eo_to_smt len) = SmtType.Int := by
-              simpa [len] using
-                smt_typeof_str_value_len_of_ne_stuck t
-                  (by simpa [len] using hLenNe)
-            rcases str_value_len_eval_seq_length M hM t T htTy
-                (by simpa [len] using hLenNe) with
-              ⟨stLen, nLen, hTEvalLen, hLenEq, hnLenEq⟩
-            have hStLen : stLen = st := by
-              rw [hTEval] at hTEvalLen
-              injection hTEvalLen with hSeq
-              exact hSeq.symm
-            subst stLen
-            have hLenTerm :
-                len =
-                  Term.Numeral
-                    (Int.ofNat (native_unpack_seq st).length) := by
-              have hLenEqLen : len = Term.Numeral nLen := by
-                simpa [len] using hLenEq
-              rw [hLenEqLen, hnLenEq]
-            rcases int_args_numerals_of_eo_gt_bool n len false hnTy hLenTy
-                hGt with
-              ⟨i', j, hnEq', hLenEq', hGtBool⟩
-            have hiEq : i' = i := by
-              rw [hnEq] at hnEq'
-              injection hnEq' with h
-              exact h.symm
-            subst i'
-            have hjEq : j = Int.ofNat (native_unpack_seq st).length := by
-              rw [hLenEq'] at hLenTerm
-              injection hLenTerm
-            subst j
-            have hILeLen :
-                i ≤ Int.ofNat (native_unpack_seq st).length := by
-              have hNotLt :
-                  ¬ Int.ofNat (native_unpack_seq st).length < i := by
-                intro hLt
-                have hTrue :
-                    native_zlt
-                        (Int.ofNat (native_unpack_seq st).length) i =
-                      true := by
-                  unfold native_zlt
-                  exact decide_eq_true hLt
-                rw [hTrue] at hGtBool
-                cases hGtBool
-              exact Int.not_lt.mp hNotLt
-            let off := Int.toNat i
-            have hOffEq : (Int.ofNat off : Int) = i :=
-              Int.toNat_of_nonneg hiNonneg
-            have hOffLe : off ≤ (native_unpack_seq st).length := by
-              exact Int.ofNat_le.mp (by
-                change (Int.ofNat off : Int) ≤
-                  Int.ofNat (native_unpack_seq st).length
-                rw [hOffEq]
-                exact hILeLen)
-            have hLenNegFalse :
-                __eo_is_neg len = Term.Boolean false := by
-              rw [hLenTerm]
-              simp [__eo_is_neg, native_zlt]
-            have hSubstrEq :
-                substr = __seq_subsequence_rec n len a := by
-              simp [substr, hLenNegFalse, eo_ite_false]
-            have hSubseqNe :
-                __seq_subsequence_rec n len a ≠ Term.Stuck := by
-              rw [hSubstrEq] at hSubstrNe
-              exact hSubstrNe
-            rcases seq_eval_of_seq_type M hM substr T
-                (hSubstrTy hSubstrNe) with
-              ⟨sSub, hSubstrEval⟩
-            have hSubseqEval :
-                __smtx_model_eval M
-                    (__eo_to_smt (__seq_subsequence_rec n len a)) =
-                  SmtValue.Seq sSub := by
-              rw [← hSubstrEq]
-              exact hSubstrEval
-            have hTNN : T ≠ SmtType.None :=
-              smt_seq_component_ne_none_of_typeof_seq t T htTy
-            have hPattern : SeqFindPatternOk b T sb := by
-              simpa [b] using
-                guarded_intro_pattern_ok M hM s T sb hTNN hsTy hGuard
-                  (by simpa [b] using hBTy)
-                  (by simpa [b] using hBEval)
-            have hSubstrConst :
-                __is_seq_const_rec substr = Term.Boolean true := by
-              rw [hSubstrEq]
-              exact
-                is_seq_const_rec_seq_subsequence_rec_true_of_seq n len a T
-                  hATy hSubseqNe
-            have hnOff : n = Term.Numeral (Int.ofNat off) := by
-              rw [hnEq, hOffEq]
-            have hFindEqNative :
-                find =
-                  Term.Numeral
-                    (native_seq_indexof_offset (native_unpack_seq sSub)
-                      (native_unpack_seq sb) off) := by
-              simpa [find] using
-                seq_find_const_rec_eq_native_indexof_offset M hM substr b n T
-                  sSub sb off hTNN hSubstrConst (hSubstrTy hSubstrNe)
-                  hBTy hSubstrEval hBEval hPattern hnOff hFindNe
-            have hSaTy :
-                __smtx_typeof_seq_value sa = SmtType.Seq T :=
-              smt_typeof_seq_value_of_eval_seq M hM a T sa hATy hAEval
-            have hSaElem : __smtx_elem_typeof_seq_value sa = T :=
-              elem_typeof_seq_value_of_typeof_seq_value hSaTy
-            have hEndNonneg :
-                0 ≤ (Int.ofNat (native_unpack_seq st).length : Int) :=
-              Int.natCast_nonneg (native_unpack_seq st).length
-            have hSubseqRel :=
-              smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
-                M hM n len a T i
-                (Int.ofNat (native_unpack_seq st).length)
-                hnEq hLenTerm hEndNonneg hATy hSubseqNe
-            have hExtractDrop :
-                native_seq_extract (native_unpack_seq sa) i
-                    (Int.ofNat (native_unpack_seq st).length - i) =
-                  (native_unpack_seq st).drop off := by
-              rw [hAUnpack]
-              rw [← hOffEq]
-              have hLenSub :
-                  Int.ofNat (native_unpack_seq st).length -
-                      Int.ofNat off =
-                    Int.ofNat ((native_unpack_seq st).length - off) := by
-                exact (Int.ofNat_sub hOffLe).symm
-              rw [hLenSub]
-              exact native_seq_extract_to_end_nat
-                (native_unpack_seq st) off hOffLe
-            have hSubstrUnpack :
-                native_unpack_seq sSub =
-                  (native_unpack_seq st).drop off := by
-              have hPackRel :
-                  RuleProofs.smt_value_rel (SmtValue.Seq sSub)
-                    (SmtValue.Seq
-                      (native_pack_seq T
-                        (native_seq_extract (native_unpack_seq sa) i
-                          (Int.ofNat (native_unpack_seq st).length - i)))) := by
-                simpa [hSubseqEval, hAEval,
-                  __smtx_model_eval_str_substr, hSaElem] using hSubseqRel
-              have hUnpack := smt_value_rel_seq_unpack_eq hPackRel
-              calc
-                native_unpack_seq sSub =
-                    native_seq_extract (native_unpack_seq sa) i
-                      (Int.ofNat (native_unpack_seq st).length - i) := by
-                  simpa [Smtm.native_unpack_pack_seq] using hUnpack
-                _ = (native_unpack_seq st).drop off := hExtractDrop
-            have hInRangeEq : inRange = find := by
-              simp [inRange, hGt, eo_ite_false]
-            have hBodyEq : body = find := by
-              simp [body, hNeg, eo_ite_false, hInRangeEq]
-            rw [hBodyEq, hFindEqNative]
-            have hNativeEq :
-                native_seq_indexof_offset (native_unpack_seq sSub)
-                    (native_unpack_seq sb) off =
-                  native_seq_indexof (native_unpack_seq st)
-                    (native_unpack_seq ss) i := by
-              rw [hSubstrUnpack, hBUnpack]
-              rw [native_seq_indexof_offset_drop_eq
-                (native_unpack_seq st) (native_unpack_seq ss) off hOffLe]
-              rw [hOffEq]
-            rw [hNativeEq]
-            have hNEval :
-                __smtx_model_eval M (__eo_to_smt n) = SmtValue.Numeral i := by
-              rw [hnEq]
-              change __smtx_model_eval M (SmtTerm.Numeral i) =
-                SmtValue.Numeral i
-              rw [__smtx_model_eval.eq_2]
-            have hOrig :
-                __smtx_model_eval M
-                    (__eo_to_smt
-                      (Term.Apply
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_indexof) t) s) n)) =
-                  SmtValue.Numeral
-                    (native_seq_indexof (native_unpack_seq st)
-                      (native_unpack_seq ss) i) := by
-              change __smtx_model_eval M
-                  (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                    (__eo_to_smt n)) =
-                SmtValue.Numeral
-                  (native_seq_indexof (native_unpack_seq st)
-                    (native_unpack_seq ss) i)
-              rw [show
-                  __smtx_model_eval M
-                      (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt s)
-                        (__eo_to_smt n)) =
-                    __smtx_model_eval_str_indexof
-                      (__smtx_model_eval M (__eo_to_smt t))
-                      (__smtx_model_eval M (__eo_to_smt s))
-                      (__smtx_model_eval M (__eo_to_smt n)) by
-                rw [__smtx_model_eval.eq_def] <;> simp only]
-              simp [hTEval, hSEval, hNEval, __smtx_model_eval_str_indexof]
-            rw [hOrig]
-            change RuleProofs.smt_value_rel
-              (__smtx_model_eval M
-                (SmtTerm.Numeral
-                  (native_seq_indexof (native_unpack_seq st)
-                    (native_unpack_seq ss) i)))
-              (SmtValue.Numeral
-                (native_seq_indexof (native_unpack_seq st)
-                  (native_unpack_seq ss) i))
-            rw [__smtx_model_eval.eq_2]
-            exact RuleProofs.smt_value_rel_refl _
-  | case10 t s =>
-      let a := __str_nary_intro t
-      let b := __str_nary_intro s
-      have hPrefixNe : __seq_is_prefix a b ≠ Term.Stuck := by
-        simpa [__seq_eval, a, b] using hEvalNe
-      have hPrefixNN :
-          term_has_non_none_type
-            (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_prefixof)
-          (typeof_str_prefixof_eq (__eo_to_smt t) (__eo_to_smt s))
-          hPrefixNN with
-        ⟨T, htTy, hsTy⟩
-      have hIntroTNe : a ≠ Term.Stuck :=
-        seq_is_prefix_left_ne_stuck_of_ne_stuck a b hPrefixNe
-      have hIntroSNe : b ≠ Term.Stuck :=
-        seq_is_prefix_right_ne_stuck_of_ne_stuck a b hPrefixNe
-      have hTComponents :
-          type_inhabited T ∧
-            __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt b) ≠ SmtType.None := by
-        simpa [b] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [b] using hIntroSNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroTNN) (by simpa [a] using hIntroTNe)
-      have hBTy :
-          __smtx_typeof (__eo_to_smt b) = SmtType.Seq T := by
-        simpa [b] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [b] using hIntroSNN) (by simpa [b] using hIntroSNe)
-      rcases seq_eval_of_seq_type M hM a T hATy with
-        ⟨sx, hAEval⟩
-      rcases seq_eval_of_seq_type M hM b T hBTy with
-        ⟨sy, hBEval⟩
-      have hPrefixEq :
-          __seq_is_prefix a b =
-            Term.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy)) :=
-        seq_prefix_eq_bool_native M hM a b T sx sy
-          (type_wf_non_none hTComponents.2) hATy hBTy hAEval hBEval hPrefixNe
-      constructor
-      · change __smtx_typeof (__eo_to_smt (__seq_is_prefix a b)) =
-          __smtx_typeof
-            (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s))
-        rw [hPrefixEq]
-        change __smtx_typeof
-            (SmtTerm.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy))) =
-          __smtx_typeof
-            (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s))
-        rw [__smtx_typeof.eq_1, typeof_str_prefixof_eq]
-        simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
-      · have hSxTy :
-            __smtx_typeof_seq_value sx = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM a T sx
-            hATy hAEval
-        have hSyTy :
-            __smtx_typeof_seq_value sy = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM b T sy
-            hBTy hBEval
-        have hSeqPrefixEval :
-            __smtx_model_eval_str_prefixof
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) =
-              SmtValue.Boolean
-                (native_seq_prefix_eq (native_unpack_seq sx)
-                  (native_unpack_seq sy)) := by
-          rw [hAEval, hBEval]
-          exact smtx_model_eval_str_prefixof_seq_eq sx sy T
-            hSxTy hSyTy
-        have hIntroTRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy
-            (by simpa [a] using hIntroTNe)
-        have hIntroSRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt b))
-              (__smtx_model_eval M (__eo_to_smt s)) :=
-          smt_value_rel_str_nary_intro M hM s T hsTy
-            (by simpa [b] using hIntroSNe)
-        have hPrefixRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval_str_prefixof
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)))
-              (__smtx_model_eval_str_prefixof
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt s))) :=
-          smt_value_rel_model_eval_str_prefixof_of_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (__smtx_model_eval M (__eo_to_smt b))
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt s))
-            hIntroTRel hIntroSRel
-        have hEvalEq :
-            __seq_eval
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) t) s) =
-              __seq_is_prefix a b := by
-          simp [__seq_eval, a, b]
-        have hOrigEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_prefixof) t) s)) =
-              __smtx_model_eval_str_prefixof
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt s)) := by
-          have hsimpa :=
-            (show
-              __smtx_model_eval M
-                  (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s)) =
-                __smtx_model_eval_str_prefixof
-                  (__smtx_model_eval M (__eo_to_smt t))
-                  (__smtx_model_eval M (__eo_to_smt s)) by
-              rw [__smtx_model_eval.eq_88])
-          try simp at hsimpa ⊢
-          exact hsimpa
-        rw [hEvalEq]
-        rw [hOrigEval]
-        change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt (__seq_is_prefix a b)))
-          (__smtx_model_eval_str_prefixof
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt s)))
-        rw [hPrefixEq]
-        have hBoolEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Boolean
-                    (native_seq_prefix_eq (native_unpack_seq sx)
-                      (native_unpack_seq sy)))) =
-              SmtValue.Boolean
-                (native_seq_prefix_eq (native_unpack_seq sx)
-                  (native_unpack_seq sy)) := by
-          change __smtx_model_eval M
-              (SmtTerm.Boolean
-                (native_seq_prefix_eq (native_unpack_seq sx)
-                  (native_unpack_seq sy))) =
-            SmtValue.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy))
-          rw [__smtx_model_eval.eq_1]
-        rw [hBoolEval]
-        change RuleProofs.smt_value_rel
-          (SmtValue.Boolean
-            (native_seq_prefix_eq (native_unpack_seq sx)
-              (native_unpack_seq sy)))
-          (__smtx_model_eval_str_prefixof
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt s)))
-        rw [← hSeqPrefixEval]
-        exact hPrefixRel
-  | case11 t s =>
-      let guardT := __is_seq_const t
-      let guardS := __is_seq_const s
-      let it := __str_nary_intro t
-      let is := __str_nary_intro s
-      let rt := __eo_list_rev (Term.UOp UserOp.str_concat) it
-      let rs := __eo_list_rev (Term.UOp UserOp.str_concat) is
-      have hReqNe :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true)
-                (__seq_is_prefix rt rs)) ≠ Term.Stuck := by
-        simpa [__seq_eval, guardT, guardS, it, is, rt, rs] using hEvalNe
-      have hGuardT : guardT = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
-          hReqNe
-      have hReqSNe :
-          __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) ≠
-            Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
-          hReqNe
-      have hReqTEq :
-          __eo_requires guardT (Term.Boolean true)
-              (__eo_requires guardS (Term.Boolean true)
-                (__seq_is_prefix rt rs)) =
-            __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) :=
-        eo_requires_eq_result_of_ne_stuck guardT (Term.Boolean true)
-          (__eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs))
-          hReqNe
-      have hGuardS : guardS = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guardS (Term.Boolean true)
-          (__seq_is_prefix rt rs) hReqSNe
-      have hReqSEq :
-          __eo_requires guardS (Term.Boolean true) (__seq_is_prefix rt rs) =
-            __seq_is_prefix rt rs :=
-        eo_requires_eq_result_of_ne_stuck guardS (Term.Boolean true)
-          (__seq_is_prefix rt rs) hReqSNe
-      have hPrefixNe : __seq_is_prefix rt rs ≠ Term.Stuck := by
-        exact eo_requires_result_ne_stuck_of_ne_stuck guardS
-          (Term.Boolean true) (__seq_is_prefix rt rs) hReqSNe
-      have hSuffixNN :
-          term_has_non_none_type
-            (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_binop_args_of_non_none_ret (op := SmtTerm.str_suffixof)
-          (typeof_str_suffixof_eq (__eo_to_smt t) (__eo_to_smt s))
-          hSuffixNN with
-        ⟨T, htTy, hsTy⟩
-      have hRTNe : rt ≠ Term.Stuck :=
-        seq_is_prefix_left_ne_stuck_of_ne_stuck rt rs hPrefixNe
-      have hRSNe : rs ≠ Term.Stuck :=
-        seq_is_prefix_right_ne_stuck_of_ne_stuck rt rs hPrefixNe
-      have hIntroTNe : it ≠ Term.Stuck :=
-        eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
-          it hRTNe
-      have hIntroSNe : is ≠ Term.Stuck :=
-        eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
-          is hRSNe
-      have hListT :
-          __eo_is_list (Term.UOp UserOp.str_concat) it = Term.Boolean true :=
-        eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
-          it hRTNe
-      have hListS :
-          __eo_is_list (Term.UOp UserOp.str_concat) is = Term.Boolean true :=
-        eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
-          is hRSNe
-      have hTComponents :
-          type_inhabited T ∧
-            __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroTNN :
-          __smtx_typeof (__eo_to_smt it) ≠ SmtType.None := by
-        simpa [it] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [it] using hIntroTNe)
-      have hIntroSNN :
-          __smtx_typeof (__eo_to_smt is) ≠ SmtType.None := by
-        simpa [is] using
-          str_nary_intro_has_smt_translation_of_seq_wf s T hsTy
-            hTComponents.1 hTComponents.2 (by simpa [is] using hIntroSNe)
-      have hIntroTTy :
-          __smtx_typeof (__eo_to_smt it) = SmtType.Seq T := by
-        simpa [it] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [it] using hIntroTNN) (by simpa [it] using hIntroTNe)
-      have hIntroSTy :
-          __smtx_typeof (__eo_to_smt is) = SmtType.Seq T := by
-        simpa [is] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck s T hsTy
-            (by simpa [is] using hIntroSNN) (by simpa [is] using hIntroSNe)
-      have hRTTy :
-          __smtx_typeof (__eo_to_smt rt) = SmtType.Seq T := by
-        simpa [it, rt] using
-          smt_typeof_list_rev_str_concat_of_seq it T
-            hListT hIntroTTy hRTNe
-      have hRSTy :
-          __smtx_typeof (__eo_to_smt rs) = SmtType.Seq T := by
-        simpa [is, rs] using
-          smt_typeof_list_rev_str_concat_of_seq is T
-            hListS hIntroSTy hRSNe
-      have hElimRT :
-          __str_nary_elim rt ≠ Term.Stuck := by
-        simpa [it, rt] using
-          str_nary_elim_list_rev_str_nary_intro_ne_stuck_of_seq
-            t T htTy hIntroTNN hIntroTNe hRTNe
-      have hElimRS :
-          __str_nary_elim rs ≠ Term.Stuck := by
-        simpa [is, rs] using
-          str_nary_elim_list_rev_str_nary_intro_ne_stuck_of_seq
-            s T hsTy hIntroSNN hIntroSNe hRSNe
-      have hElimRTTy :
-          __smtx_typeof (__eo_to_smt (__str_nary_elim rt)) =
-            SmtType.Seq T :=
-        smt_typeof_str_nary_elim_of_seq_ne_stuck rt T
-          hRTTy hElimRT
-      have hElimRSTy :
-          __smtx_typeof (__eo_to_smt (__str_nary_elim rs)) =
-            SmtType.Seq T :=
-        smt_typeof_str_nary_elim_of_seq_ne_stuck rs T
-          hRSTy hElimRS
-      have hRTElimRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt rt))
-            (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt))) :=
-        RuleProofs.smt_value_rel_symm
-          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt)))
-          (__smtx_model_eval M (__eo_to_smt rt))
-          (smt_value_rel_str_nary_elim M hM rt T hRTTy
-            hElimRT)
-      have hRSElimRel :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt rs))
-            (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs))) :=
-        RuleProofs.smt_value_rel_symm
-          (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs)))
-          (__smtx_model_eval M (__eo_to_smt rs))
-          (smt_value_rel_str_nary_elim M hM rs T hRSTy
-            hElimRS)
-      rcases seq_eval_of_seq_type M hM rt T hRTTy with
-        ⟨sx, hRTEval⟩
-      rcases seq_eval_of_seq_type M hM rs T hRSTy with
-        ⟨sy, hRSEval⟩
-      have hPrefixEq :
-          __seq_is_prefix rt rs =
-            Term.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy)) :=
-        seq_prefix_eq_bool_native M hM rt rs T sx sy
-          (type_wf_non_none hTComponents.2) hRTTy hRSTy hRTEval hRSEval hPrefixNe
-      have hEvalEq :
-          __seq_eval
-              (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s) =
-            __seq_is_prefix rt rs := by
-        rw [show __seq_eval
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s) =
-              __eo_requires guardT (Term.Boolean true)
-                (__eo_requires guardS (Term.Boolean true)
-                  (__seq_is_prefix rt rs)) by
-            simp [__seq_eval, guardT, guardS, it, is, rt, rs]]
-        rw [hReqTEq, hReqSEq]
-      constructor
-      · rw [hEvalEq]
-        change __smtx_typeof (__eo_to_smt (__seq_is_prefix rt rs)) =
-          __smtx_typeof
-            (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s))
-        rw [hPrefixEq]
-        change __smtx_typeof
-            (SmtTerm.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy))) =
-          __smtx_typeof
-            (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s))
-        rw [__smtx_typeof.eq_1, typeof_str_suffixof_eq]
-        simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
-      · rcases seq_eval_of_seq_type M hM t T htTy with
-          ⟨st, hTEval⟩
-        rcases seq_eval_of_seq_type M hM s T hsTy with
-          ⟨ss, hSEval⟩
-        have hStTy :
-            __smtx_typeof_seq_value st = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM t T st
-            htTy hTEval
-        have hSsTy :
-            __smtx_typeof_seq_value ss = SmtType.Seq T :=
-          smt_typeof_seq_value_of_eval_seq M hM s T ss
-            hsTy hSEval
-        have hSuffixEval :
-            __smtx_model_eval_str_suffixof
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt s)) =
-              SmtValue.Boolean
-                (native_seq_prefix_eq
-                  (native_seq_rev (native_unpack_seq st))
-                  (native_seq_rev (native_unpack_seq ss))) := by
-          rw [hTEval, hSEval]
-          exact smtx_model_eval_str_suffixof_seq_eq st ss T
-            hStTy hSsTy
-        have hOrigEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_suffixof) t) s)) =
-              __smtx_model_eval_str_suffixof
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt s)) := by
-          have hsimpa :=
-            (show
-              __smtx_model_eval M
-                  (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s)) =
-                __smtx_model_eval_str_suffixof
-                  (__smtx_model_eval M (__eo_to_smt t))
-                  (__smtx_model_eval M (__eo_to_smt s)) by
-              rw [__smtx_model_eval.eq_89])
-          try simp at hsimpa ⊢
-          exact hsimpa
-        rw [hEvalEq]
-        rw [hOrigEval]
-        change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt (__seq_is_prefix rt rs)))
-          (__smtx_model_eval_str_suffixof
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt s)))
-        rw [hPrefixEq]
-        have hBoolEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Boolean
-                    (native_seq_prefix_eq (native_unpack_seq sx)
-                      (native_unpack_seq sy)))) =
-              SmtValue.Boolean
-                (native_seq_prefix_eq (native_unpack_seq sx)
-                  (native_unpack_seq sy)) := by
-          change __smtx_model_eval M
-              (SmtTerm.Boolean
-                (native_seq_prefix_eq (native_unpack_seq sx)
-                  (native_unpack_seq sy))) =
-            SmtValue.Boolean
-              (native_seq_prefix_eq (native_unpack_seq sx)
-                (native_unpack_seq sy))
-          rw [__smtx_model_eval.eq_1]
-        rw [hBoolEval, hSuffixEval]
-        have hNativeSuffix :
-            native_seq_prefix_eq (native_unpack_seq sx) (native_unpack_seq sy) =
-              native_seq_prefix_eq
-                (native_seq_rev (native_unpack_seq st))
-                (native_seq_rev (native_unpack_seq ss)) := by
-          have hRTToRevT :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt rt))
-                (__smtx_model_eval M
-                  (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t))) :=
-            RuleProofs.smt_value_rel_trans
-              (__smtx_model_eval M (__eo_to_smt rt))
-              (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rt)))
-              (__smtx_model_eval M
-                (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)))
-              hRTElimRel
-              (by
-                simpa [it, rt] using
-                  smt_value_rel_elim_rev_str_nary_intro_to_str_rev M hM
-                    t T htTy (by simpa [guardT] using hGuardT)
-                    hIntroTNN hIntroTNe hRTNe hElimRT)
-          have hRSToRevS :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt rs))
-                (__smtx_model_eval M
-                  (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s))) :=
-            RuleProofs.smt_value_rel_trans
-              (__smtx_model_eval M (__eo_to_smt rs))
-              (__smtx_model_eval M (__eo_to_smt (__str_nary_elim rs)))
-              (__smtx_model_eval M
-                (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s)))
-              hRSElimRel
-              (by
-                simpa [is, rs] using
-                  smt_value_rel_elim_rev_str_nary_intro_to_str_rev M hM
-                    s T hsTy (by simpa [guardS] using hGuardS)
-                    hIntroSNN hIntroSNe hRSNe hElimRS)
-          have hRevTEval :
-              __smtx_model_eval M
-                  (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)) =
-                SmtValue.Seq
-                  (native_pack_seq (__smtx_elem_typeof_seq_value st)
-                    (native_seq_rev (native_unpack_seq st))) := by
-            change __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt t)) =
-              SmtValue.Seq
-                (native_pack_seq (__smtx_elem_typeof_seq_value st)
-                  (native_seq_rev (native_unpack_seq st)))
-            rw [__smtx_model_eval.eq_90, hTEval]
-            rfl
-          have hRevSEval :
-              __smtx_model_eval M
-                  (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) s)) =
-                SmtValue.Seq
-                  (native_pack_seq (__smtx_elem_typeof_seq_value ss)
-                    (native_seq_rev (native_unpack_seq ss))) := by
-            change __smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt s)) =
-              SmtValue.Seq
-                (native_pack_seq (__smtx_elem_typeof_seq_value ss)
-                  (native_seq_rev (native_unpack_seq ss)))
-            rw [__smtx_model_eval.eq_90, hSEval]
-            rfl
-          have hRTUnpack :
-              native_unpack_seq sx =
-                native_seq_rev (native_unpack_seq st) := by
-            have hRel :
-                RuleProofs.smt_value_rel
-                  (SmtValue.Seq sx)
-                  (SmtValue.Seq
-                    (native_pack_seq (__smtx_elem_typeof_seq_value st)
-                      (native_seq_rev (native_unpack_seq st)))) := by
-              simpa [hRTEval, hRevTEval] using hRTToRevT
-            have hUnpack := smt_value_rel_seq_unpack_eq hRel
-            simpa [Smtm.native_unpack_pack_seq] using hUnpack
-          have hRSUnpack :
-              native_unpack_seq sy =
-                native_seq_rev (native_unpack_seq ss) := by
-            have hRel :
-                RuleProofs.smt_value_rel
-                  (SmtValue.Seq sy)
-                  (SmtValue.Seq
-                    (native_pack_seq (__smtx_elem_typeof_seq_value ss)
-                      (native_seq_rev (native_unpack_seq ss)))) := by
-              simpa [hRSEval, hRevSEval] using hRSToRevS
-            have hUnpack := smt_value_rel_seq_unpack_eq hRel
-            simpa [Smtm.native_unpack_pack_seq] using hUnpack
-          rw [hRTUnpack, hRSUnpack]
-        rw [hNativeSuffix]
-        exact RuleProofs.smt_value_rel_refl _
-  | case12 t n =>
-      let a := __str_nary_intro t
-      let u := __eo_add n (Term.Numeral 1)
-      let body :=
-        __eo_ite (__eo_is_neg u)
-          (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
-          (__seq_subsequence_rec n u a)
-      let out := __str_nary_elim body
-      have hOutNe : out ≠ Term.Stuck := by
-        simpa [__seq_eval, a, u, body, out] using hEvalNe
-      have hBodyNe : body ≠ Term.Stuck :=
-        str_nary_elim_arg_ne_stuck_of_ne_stuck body hOutNe
-      have hAtNN :
-          term_has_non_none_type
-            (SmtTerm.str_at (__eo_to_smt t) (__eo_to_smt n)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases str_at_args_of_non_none hAtNN with ⟨T, htTy, hnTy⟩
-      have hIntroNe : a ≠ Term.Stuck := by
-        simpa [a] using str_nary_intro_ne_stuck_of_seq_type t T htTy
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF :
-            __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
-      have hATy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
-      have hBodyTy :
-          __smtx_typeof (__eo_to_smt body) = SmtType.Seq T := by
-        simpa [body] using
-          smt_typeof_seq_substr_body_of_seq a n u T hATy
-            (by simpa [body] using hBodyNe)
-      have hOutTy :
-          __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
-        simpa [out] using
-          smt_typeof_str_nary_elim_of_seq_ne_stuck body T hBodyTy
-            (by simpa [out] using hOutNe)
-      constructor
-      · change __smtx_typeof (__eo_to_smt out) =
-          __smtx_typeof
-            (SmtTerm.str_at (__eo_to_smt t) (__eo_to_smt n))
-        rw [hOutTy, typeof_str_at_eq, htTy, hnTy]
-        simp [__smtx_typeof_str_at]
-      · have hOutRelBody :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt out))
-              (__smtx_model_eval M (__eo_to_smt body)) := by
-          simpa [out] using
-            smt_value_rel_str_nary_elim M hM body T hBodyTy
-              (by simpa [out] using hOutNe)
-        have hIntroRel :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt t)) :=
-          smt_value_rel_str_nary_intro M hM t T htTy
-            (by simpa [a] using hIntroNe)
-        have hAtCong :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval_str_at
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt n)))
-              (__smtx_model_eval_str_at
-                (__smtx_model_eval M (__eo_to_smt t))
-                (__smtx_model_eval M (__eo_to_smt n))) :=
-          smt_value_rel_model_eval_str_at_of_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (__smtx_model_eval M (__eo_to_smt n))
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt n))
-            hIntroRel (RuleProofs.smt_value_rel_refl _)
-        have hBodyRelAtA :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt body))
-              (__smtx_model_eval_str_at
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt n))) := by
-          unfold __smtx_model_eval_str_at
-          rcases eo_ite_cases_of_ne_stuck (__eo_is_neg u)
-              (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))
-              (__seq_subsequence_rec n u a)
-              (by simpa [body] using hBodyNe) with hCond | hCond
-          · have hAddNe : u ≠ Term.Stuck := by
-              intro hu
-              rw [hu] at hCond
-              simp [__eo_is_neg] at hCond
-            have hOneTy :
-                __smtx_typeof
-                    (__eo_to_smt (Term.Numeral (1 : native_Int))) =
-                  SmtType.Int := by
-              change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
-                SmtType.Int
-              rw [__smtx_typeof.eq_2]
-            rcases eo_add_int_args_numerals_of_ne_stuck n
-                (Term.Numeral (1 : native_Int)) hnTy hOneTy
-                (by simpa [u] using hAddNe) with
-              ⟨i, j, rfl, hOneEq, hUEq⟩
-            cases hOneEq
-            have hNegBool :
-                native_zlt (native_zplus i 1) 0 = true := by
-              simpa [u, hUEq, __eo_is_neg] using hCond
-            have hEnd : i + 1 < 0 := by
-              have hsimpa :=
-                hNegBool
-              try simp [native_zlt, SmtEval.native_zlt, native_zplus] at hsimpa ⊢
-              exact of_decide_eq_true hsimpa
-            have hBodyEq :
-                body = __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a) := by
-              simp [body, u, hUEq, __eo_is_neg, hNegBool, eo_ite_true]
-            rw [hBodyEq]
-            change RuleProofs.smt_value_rel
-              (__smtx_model_eval M
-                (__eo_to_smt
-                  (__eo_mk_uop1 UserOp1.seq_empty (__eo_typeof a))))
-              (__smtx_model_eval_str_substr
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (SmtTerm.Numeral i))
-                (SmtValue.Numeral 1))
-            rw [__smtx_model_eval.eq_2]
-            exact
-              smt_value_rel_raw_empty_str_substr_of_end_neg
-                M hM a T i 1 hATy hEnd
-          · have hAddNe : u ≠ Term.Stuck := by
-              intro hu
-              rw [hu] at hCond
-              simp [__eo_is_neg] at hCond
-            have hOneTy :
-                __smtx_typeof
-                    (__eo_to_smt (Term.Numeral (1 : native_Int))) =
-                  SmtType.Int := by
-              change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
-                SmtType.Int
-              rw [__smtx_typeof.eq_2]
-            rcases eo_add_int_args_numerals_of_ne_stuck n
-                (Term.Numeral (1 : native_Int)) hnTy hOneTy
-                (by simpa [u] using hAddNe) with
-              ⟨i, j, rfl, hOneEq, hUEq⟩
-            cases hOneEq
-            have hNegFalse :
-                native_zlt (native_zplus i 1) 0 = false := by
-              simpa [u, hUEq, __eo_is_neg] using hCond
-            have hEndNonneg : 0 <= native_zplus i 1 := by
-              have hNotLt : ¬ native_zplus i 1 < 0 := by
-                simpa [native_zlt, SmtEval.native_zlt] using hNegFalse
-              exact Int.le_of_not_gt hNotLt
-            have hBodyEq :
-                body =
-                  __seq_subsequence_rec (Term.Numeral i)
-                    (Term.Numeral (native_zplus i 1)) a := by
-              simp [body, u, hUEq, __eo_is_neg, hNegFalse, eo_ite_false]
-            have hSubseqNe :
-                __seq_subsequence_rec (Term.Numeral i)
-                    (Term.Numeral (native_zplus i 1)) a ≠
-                  Term.Stuck := by
-              simpa [hBodyEq] using hBodyNe
-            rw [hBodyEq]
-            have hLenEq : native_zplus i 1 - i = 1 := by
-              calc
-                native_zplus i 1 - i = (i + 1) - i := by
-                  simp [native_zplus, SmtEval.native_zplus]
-                _ = (1 + i) - i := by rw [Int.add_comm i 1]
-                _ = 1 := by simp
-            change RuleProofs.smt_value_rel
-              (__smtx_model_eval M
-                (__eo_to_smt
-                  (__seq_subsequence_rec (Term.Numeral i)
-                    (Term.Numeral (native_zplus i 1)) a)))
-              (__smtx_model_eval_str_substr
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (SmtTerm.Numeral i))
-                (SmtValue.Numeral 1))
-            rw [__smtx_model_eval.eq_2]
-            simpa [hLenEq] using
-              smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
-                M hM (Term.Numeral i) (Term.Numeral (native_zplus i 1))
-                a T i (native_zplus i 1) rfl rfl hEndNonneg hATy
-                hSubseqNe
-        rw [smtx_model_eval_str_at_term_eq M t n]
-        exact RuleProofs.smt_value_rel_trans
-          (__smtx_model_eval M (__eo_to_smt out))
-          (__smtx_model_eval M (__eo_to_smt body))
-          (__smtx_model_eval_str_at
-            (__smtx_model_eval M (__eo_to_smt t))
-            (__smtx_model_eval M (__eo_to_smt n)))
-          hOutRelBody
-          (RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt body))
-            (__smtx_model_eval_str_at
-              (__smtx_model_eval M (__eo_to_smt a))
-              (__smtx_model_eval M (__eo_to_smt n)))
-            (__smtx_model_eval_str_at
-              (__smtx_model_eval M (__eo_to_smt t))
-              (__smtx_model_eval M (__eo_to_smt n)))
-            hBodyRelAtA hAtCong)
-  | case13 t =>
-      let guard := __is_seq_const t
-      let a := __str_nary_intro t
-      let r := __eo_list_rev (Term.UOp UserOp.str_concat) a
-      let out := __str_nary_elim r
-      have hReqNe : __eo_requires guard (Term.Boolean true) out ≠
-          Term.Stuck := by
-        simpa [__seq_eval, guard, a, r, out] using hEvalNe
-      have hGuard : guard = Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck guard (Term.Boolean true) out hReqNe
-      have hSeqEq :
-          __seq_eval (Term.Apply (Term.UOp UserOp.str_rev) t) = out := by
-        simpa [__seq_eval, guard, a, r, out] using
-          eo_requires_eq_result_of_ne_stuck guard (Term.Boolean true) out
-            hReqNe
-      have hOutNe : out ≠ Term.Stuck :=
-        eo_requires_result_ne_stuck_of_ne_stuck guard (Term.Boolean true)
-          out hReqNe
-      have hRevNe : r ≠ Term.Stuck :=
-        str_nary_elim_arg_ne_stuck_of_ne_stuck r hOutNe
-      have hList :
-          __eo_is_list (Term.UOp UserOp.str_concat) a = Term.Boolean true :=
-        eo_list_rev_is_list_true_of_ne_stuck (Term.UOp UserOp.str_concat)
-          a hRevNe
-      have hIntroNe : a ≠ Term.Stuck :=
-        eo_list_rev_arg_ne_stuck_of_ne_stuck (Term.UOp UserOp.str_concat)
-          a hRevNe
-      have hRevNN :
-          term_has_non_none_type (SmtTerm.str_rev (__eo_to_smt t)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hNN
-        try simp at hsimpa ⊢
-        exact hsimpa
-      rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
-          (typeof_str_rev_eq (__eo_to_smt t)) hRevNN with
-        ⟨T, htTy⟩
-      have hTComponents :
-          type_inhabited T ∧ __smtx_type_wf T = true := by
-        have hSeqWF : __smtx_type_wf (SmtType.Seq T) = true := by
-          have hGood :=
-            smt_term_result_seq_components_wf_of_non_none
-              (__eo_to_smt t)
-              (by
-                unfold term_has_non_none_type
-                rw [htTy]
-                exact seq_ne_none T)
-          simpa [htTy, type_result_seq_components_wf] using hGood
-        exact seq_component_inhabited_wf_of_seq_wf T hSeqWF
-      have hIntroNN :
-          __smtx_typeof (__eo_to_smt a) ≠ SmtType.None := by
-        simpa [a] using
-          str_nary_intro_has_smt_translation_of_seq_wf t T htTy
-            hTComponents.1 hTComponents.2 (by simpa [a] using hIntroNe)
-      have hIntroTy :
-          __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
-        simpa [a] using
-          smt_typeof_str_nary_intro_of_seq_ne_stuck t T htTy
-            (by simpa [a] using hIntroNN) (by simpa [a] using hIntroNe)
-      have hOutTy :
-          __smtx_typeof (__eo_to_smt out) = SmtType.Seq T := by
-        simpa [r, out] using
-          smt_typeof_str_nary_elim_list_rev_of_seq a T hList hIntroTy
-            (by simpa [r] using hRevNe) (by simpa [r, out] using hOutNe)
-      have hStrRevTy :
-          __smtx_typeof
-              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)) =
-            SmtType.Seq T :=
-        smt_typeof_str_rev_of_seq t T htTy
-      constructor
-      · rw [hSeqEq]
-        change __smtx_typeof (__eo_to_smt out) =
-          __smtx_typeof
-            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t))
-        rw [hOutTy, hStrRevTy]
-      · rw [hSeqEq]
-        change RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt out))
-          (__smtx_model_eval M
-            (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) t)))
-        rcases str_value_len_numeral_of_is_seq_const_true t
-            (by simpa [guard] using hGuard) with
-          ⟨n, hLen⟩
-        rcases RuleProofs.value_len_numeral_cases t n hLen with
-          ⟨w, ht⟩ | ⟨e, ss, ht⟩ | ⟨U, ht⟩ | ⟨e, ht⟩
-        · subst t
-          simp [guard, __is_seq_const, __is_seq_const_rec] at hGuard
-        · subst t
-          let head := Term.Apply (Term.UOp UserOp.seq_unit) e
-          have hTailSeq :=
-            RuleProofs.seq_const_rec_tail_true_of_concat_seqUnit_value_len_numeral
-              e ss n (by simpa [head] using hLen)
-          have hRawSeq :
-              __is_seq_const_rec (mkConcat head ss) = Term.Boolean true := by
-            simp [mkConcat, head, __is_seq_const_rec, hTailSeq]
-          have hRawList :
-              __eo_is_list (Term.UOp UserOp.str_concat) (mkConcat head ss) =
-                Term.Boolean true :=
-            RuleProofs.is_seq_const_rec_true_is_str_concat_list
-              (mkConcat head ss) hRawSeq
-          have hIntroEq : a = mkConcat head ss := by
-            simp [a, head, __str_nary_intro, __eo_list_singleton_intro,
-              hRawList, eo_ite_true]
-          simpa [out, r, a, head, hIntroEq, mkConcat] using
-            (smt_value_rel_elim_rev_seq_unit_list M hM ss e T
-            hRawList
-            (by simpa [head] using htTy)
-            ⟨n, by simpa [head] using hLen⟩).2
-        · subst t
-          let nil :=
-            Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)
-          have hNil :
-              __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
-                Term.Boolean true := by
-            simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat]
-          have hNotConcat : ¬ ∃ head tail : Term, nil = mkConcat head tail := by
-            intro hConcat
-            rcases hConcat with ⟨head, tail, hEq⟩
-            change
-              Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U) =
-                Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail
-              at hEq
-            cases hEq
-          have hRevEq :
-              __eo_list_rev (Term.UOp UserOp.str_concat)
-                  (__str_nary_intro nil) =
-                __str_nary_intro nil :=
-            eo_list_rev_str_nary_intro_eq_of_not_str_concat nil hNotConcat
-              (by simpa [nil, a] using hIntroNe)
-              (by simpa [nil, a, r] using hRevNe)
-          have hElimIntroNe :
-              __str_nary_elim (__str_nary_intro nil) ≠ Term.Stuck := by
-            simpa [nil, a, r, out, hRevEq] using hOutNe
-          have hInterp :=
-            eo_interprets_str_nary_elim_intro_eq_of_seq M hM nil T
-              (by simpa [nil] using htTy)
-              (by simpa [nil, a] using hIntroNN)
-              (by simpa [nil, a] using hIntroNe)
-              hElimIntroNe
-          have hOutToNil : RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt out))
-              (__smtx_model_eval M (__eo_to_smt nil)) := by
-            have hRel :=
-              RuleProofs.eo_interprets_eq_rel M
-                (__str_nary_elim (__str_nary_intro nil)) nil hInterp
-            simpa [nil, a, r, out, hRevEq] using hRel
-          have hNilToRev :=
-            smt_value_rel_seq_nil_to_str_rev M nil T hNil
-              (by simpa [nil] using htTy)
-          exact RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt out))
-            (__smtx_model_eval M (__eo_to_smt nil))
-            (__smtx_model_eval M
-              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) nil)))
-            hOutToNil hNilToRev
-        · subst t
-          let head := Term.Apply (Term.UOp UserOp.seq_unit) e
-          have hNotConcat : ¬ ∃ x y : Term, head = mkConcat x y := by
-            intro hConcat
-            rcases hConcat with ⟨x, y, hEq⟩
-            change Term.Apply (Term.UOp UserOp.seq_unit) e =
-              Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) x) y at hEq
-            injection hEq with hFun _hArg
-            cases hFun
-          have hRevEq :
-              __eo_list_rev (Term.UOp UserOp.str_concat)
-                  (__str_nary_intro head) =
-                __str_nary_intro head :=
-            eo_list_rev_str_nary_intro_eq_of_not_str_concat head hNotConcat
-              (by simpa [head, a] using hIntroNe)
-              (by simpa [head, a, r] using hRevNe)
-          have hElimIntroNe :
-              __str_nary_elim (__str_nary_intro head) ≠ Term.Stuck := by
-            simpa [head, a, r, out, hRevEq] using hOutNe
-          have hInterp :=
-            eo_interprets_str_nary_elim_intro_eq_of_seq M hM head T
-              (by simpa [head] using htTy)
-              (by simpa [head, a] using hIntroNN)
-              (by simpa [head, a] using hIntroNe)
-              hElimIntroNe
-          have hOutToHead : RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt out))
-              (__smtx_model_eval M (__eo_to_smt head)) := by
-            have hRel :=
-              RuleProofs.eo_interprets_eq_rel M
-                (__str_nary_elim (__str_nary_intro head)) head hInterp
-            simpa [head, a, r, out, hRevEq] using hRel
-          have hHeadToRev :=
-            smt_value_rel_seq_unit_to_str_rev M hM e T
-              (by simpa [head] using htTy)
-          exact RuleProofs.smt_value_rel_trans
-            (__smtx_model_eval M (__eo_to_smt out))
-            (__smtx_model_eval M (__eo_to_smt head))
-            (__smtx_model_eval M
-              (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) head)))
-            hOutToHead hHeadToRev
+  | case2 t n => exact seq_eval_sound_seq_nth M hM t n hEvalNe hNN
+  | case3 t => exact seq_eval_sound_str_len M hM t hEvalNe hNN
+  | case4 t ts ih => exact seq_eval_sound_str_concat M hM t ts ih hEvalNe hNN
+  | case5 t n m => exact seq_eval_sound_str_substr M hM t n m hEvalNe hNN
+  | case6 t s => exact seq_eval_sound_str_contains M hM t s hEvalNe hNN
+  | case7 t s r => exact seq_eval_sound_str_replace M hM t s r hEvalNe hNN
+  | case8 t s r => exact seq_eval_sound_str_replace_all M hM t s r hEvalNe hNN
+  | case9 t s n => exact seq_eval_sound_str_indexof M hM t s n hEvalNe hNN
+  | case10 t s => exact seq_eval_sound_str_prefixof M hM t s hEvalNe hNN
+  | case11 t s => exact seq_eval_sound_str_suffixof M hM t s hEvalNe hNN
+  | case12 t n => exact seq_eval_sound_str_at M hM t n hEvalNe hNN
+  | case13 t => exact seq_eval_sound_str_rev M hM t hEvalNe hNN
   | case14 t _ _ _ _ _ _ _ _ _ _ _ _ _ =>
       constructor
       · simp [__seq_eval]

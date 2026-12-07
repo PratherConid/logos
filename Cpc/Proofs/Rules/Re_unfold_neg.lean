@@ -1988,6 +1988,11 @@ by
                 intro hStuck
                 apply hProgLocal
                 rw [hProgEq, hStuck]
+              -- A stuck `t` takes the first, `Stuck` arm of `__mk_re_unfold_neg`. With
+              -- `ht` in the context, `simp` passes that arm below without a split on `t`.
+              have ht : t ≠ Term.Stuck := by
+                rintro rfl
+                exact hMkNe rfl
               cases r with
               | Apply f rArg =>
                   cases f with
@@ -2044,10 +2049,8 @@ by
                           simpa [hProgEq, hFormulaEq, r1] using hInterp
                         · exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
                             (by simpa [hProgEq, hFormulaEq, r1] using hResultBool)
-                      · cases t <;> cases op <;>
-                          first
-                          | exact False.elim (hop rfl)
-                          | simp [__mk_re_unfold_neg] at hMkNe
+                      · -- `hop` rules out the `re_mult` arm without a split on `op`.
+                        simp [__mk_re_unfold_neg, hop] at hMkNe
                   | Apply fHead r1 =>
                       cases fHead with
                       | UOp op =>
@@ -2126,14 +2129,12 @@ by
                               simpa [hProgEq, hFormulaEq, r2] using hInterp
                             · exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
                                 (by simpa [hProgEq, hFormulaEq, r2] using hResultBool)
-                          · cases t <;> cases op <;>
-                              first
-                              | exact False.elim (hop rfl)
-                              | simp [__mk_re_unfold_neg] at hMkNe
-                      | _ => cases t <;> simp [__mk_re_unfold_neg] at hMkNe
-                  | _ => cases t <;> simp [__mk_re_unfold_neg] at hMkNe
+                          · -- `hop` rules out the `re_concat` arm without a split on `op`.
+                            simp [__mk_re_unfold_neg, hop] at hMkNe
+                      | _ => simp [__mk_re_unfold_neg] at hMkNe
+                  | _ => simp [__mk_re_unfold_neg] at hMkNe
               | _ =>
-                  cases t <;> simp [__mk_re_unfold_neg] at hMkNe
+                  simp [__mk_re_unfold_neg] at hMkNe
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

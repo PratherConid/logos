@@ -68,20 +68,8 @@ private theorem typeof_bvand_arg_types_of_ne_stuck_local1
     exists width,
       A = Term.Apply (Term.UOp UserOp.BitVec) width /\
         B = Term.Apply (Term.UOp UserOp.BitVec) width := by
-  cases A <;> cases B <;> simp [__eo_typeof_bvand] at h ⊢
-  case Apply.Apply f n g m =>
-    cases f <;> cases g <;> simp [__eo_typeof_bvand] at h ⊢
-    case UOp.UOp opA opB =>
-      cases opA <;> cases opB <;> simp [__eo_typeof_bvand] at h ⊢
-      have hReq :
-          __eo_requires (__eo_eq n m) (Term.Boolean true)
-              (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-            Term.Stuck := by
-        simpa [__eo_typeof_bvand] using h
-      have hm : m = n :=
-        support_eq_of_eo_eq_true n m
-          (support_eo_requires_cond_eq_of_non_stuck hReq)
-      exact hm.symm
+  obtain ⟨width, hA, hB, -⟩ := RuleProofs.eo_typeof_bvand_args_of_ne_stuck A B h
+  exact ⟨width, hA, hB⟩
 
 private theorem shift_operand_context1
     (x amount sz : Term) :
@@ -126,17 +114,6 @@ private theorem shift_operand_context1
       hAmountTrans hAmountTy
   exact ⟨W, hSz, hW0, hXTy, hAmountTy, hConstTy,
     hXSmtTy, hAmountSmtTy⟩
-
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck_local
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    exists wa wb,
-      A = Term.Apply (Term.UOp UserOp.BitVec) wa /\
-      B = Term.Apply (Term.UOp UserOp.BitVec) wb := by
-  cases A <;> cases B <;> simp [__eo_typeof_concat] at h ⊢
-  case Apply.Apply f a g b =>
-    cases f <;> cases g <;> simp [__eo_typeof_concat] at h ⊢
-    case UOp.UOp op op' =>
-      cases op <;> cases op' <;> simp [__eo_typeof_concat] at h ⊢
 
 private theorem smt_typeof_concat_bitvec
     (a b : Term) (wa wb : native_Nat) :
@@ -266,7 +243,7 @@ private theorem bv_lshr_by_const_1_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x nm amount)) (Term.Binary 0 0))) ≠
       Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨wz, wi, hZeroTy, hInnerTy⟩
   have hAmountNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation amount hAmountTrans
@@ -291,7 +268,7 @@ private theorem bv_lshr_by_const_1_context
       cases h)
     try simp at hsimpa ⊢
     exact hsimpa
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hInnerNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerNe with
     ⟨we, w0, hExtractTy, _hEmptyTy⟩
   have hExtractNe :
       __eo_typeof (bvExtractTerm x nm (Term.Numeral A)) ≠ Term.Stuck := by
@@ -382,7 +359,7 @@ private theorem bv_shl_by_const_1_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvShiftByConst1Zero amount)) (Term.Binary 0 0))) ≠
       Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨we, wi, hExtractTy, hInnerTy⟩
   have hInnerNe :
       __eo_typeof_concat (__eo_typeof (bvShiftByConst1Zero amount))
@@ -397,7 +374,7 @@ private theorem bv_shl_by_const_1_context
       cases h)
     try simp at hsimpa ⊢
     exact hsimpa
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hInnerNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerNe with
     ⟨wz, w0, hZeroTy, _hEmptyTy⟩
   have hAmountNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation amount hAmountTrans
@@ -1634,7 +1611,7 @@ private theorem bv_ashr_by_const_1_context
         (Term.Apply (Term.Apply (Term.UOp UserOp.concat)
           (bvExtractTerm x nm amount)) (Term.Binary 0 0))) ≠
       Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨_wFill, wInner, _hFillTy, hInnerTy⟩
   have hInnerNe :
       __eo_typeof_concat (__eo_typeof (bvExtractTerm x nm amount))
@@ -1649,7 +1626,7 @@ private theorem bv_ashr_by_const_1_context
       cases h)
     try simp at hsimpa ⊢
     exact hsimpa
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_local hInnerNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hInnerNe with
     ⟨_wExtract, _wEmpty, hExtractTy, _hEmptyTy⟩
   have hExtractNe : __eo_typeof (bvExtractTerm x nm amount) ≠
       Term.Stuck := by

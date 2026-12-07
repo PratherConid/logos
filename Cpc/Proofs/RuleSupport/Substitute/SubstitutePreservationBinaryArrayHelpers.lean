@@ -23,32 +23,16 @@ theorem eo_typeof_array_deq_diff_arg_types_of_ne_stuck
     (h : __eo_typeof__at_array_deq_diff A B ≠ Term.Stuck) :
     ∃ I E, A = Term.Apply (Term.Apply (Term.UOp UserOp.Array) I) E ∧
       B = Term.Apply (Term.Apply (Term.UOp UserOp.Array) I) E := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof__at_array_deq_diff] at h ⊢
-  case Apply.Apply f E g F =>
-    cases f <;> cases g <;>
-      simp [__eo_typeof__at_array_deq_diff] at h ⊢
-    case Apply.Apply f I g J =>
-      cases f <;> cases g <;>
-        simp [__eo_typeof__at_array_deq_diff] at h ⊢
-      case UOp.UOp opA opB =>
-        cases opA <;> cases opB <;>
-          simp [__eo_typeof__at_array_deq_diff] at h ⊢
-        have hReq :
-            __eo_requires (__eo_and (__eo_eq I J) (__eo_eq E F))
-                (Term.Boolean true) I ≠
-              Term.Stuck := by
-          simpa [__eo_typeof__at_array_deq_diff] using h
-        have hAnd :
-            __eo_and (__eo_eq I J) (__eo_eq E F) = Term.Boolean true :=
-          support_eo_requires_cond_eq_of_non_stuck hReq
-        have hI : J = I :=
-          support_eq_of_eo_eq_true I J
-            (eo_and_eq_true_cases hAnd).1
-        have hE : F = E :=
-          support_eq_of_eo_eq_true E F
-            (eo_and_eq_true_cases hAnd).2
-        exact ⟨hI.symm, hE.symm⟩
+  -- Only the `Array I E, Array J F` arm avoids the catch-all `Stuck` arm, and
+  -- its `__eo_requires` check gives `J = I` and `F = E`.
+  unfold __eo_typeof__at_array_deq_diff at h
+  split at h
+  next I E J F =>
+    have hAnd := support_eo_requires_cond_eq_of_non_stuck h
+    obtain rfl := support_eq_of_eo_eq_true I J (eo_and_eq_true_cases hAnd).1
+    obtain rfl := support_eq_of_eo_eq_true E F (eo_and_eq_true_cases hAnd).2
+    exact ⟨_, _, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_array_deq_diff_args_not_stuck_of_ne_stuck
     {A B : Term}

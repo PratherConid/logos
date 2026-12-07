@@ -117,17 +117,23 @@ theorem eo_typeof_div_arg_types_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof_div A B ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int ∧ B = Term.UOp UserOp.Int := by
-  cases A <;> cases B <;> simp [__eo_typeof_div] at h ⊢
-  case UOp.UOp opA opB =>
-    cases opA <;> cases opB <;> simp at h ⊢
+  -- Only the `Int, Int` arm avoids `Stuck`: split on the arms rather than on
+  -- both arguments and their operators.
+  unfold __eo_typeof_div at h
+  split at h
+  next => exact ⟨rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_divisible_arg_types_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof_divisible A B ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int ∧ B = Term.UOp UserOp.Int := by
-  cases A <;> cases B <;> simp [__eo_typeof_divisible] at h ⊢
-  case UOp.UOp opA opB =>
-    cases opA <;> cases opB <;> simp at h ⊢
+  -- Only the `Int, Int` arm avoids `Stuck`: split on the arms rather than on
+  -- both arguments and their operators.
+  unfold __eo_typeof_divisible at h
+  split at h
+  next => exact ⟨rfl, rfl⟩
+  next => contradiction
 
 theorem eo_int_binop_args_not_stuck
     {A B : Term}
