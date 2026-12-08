@@ -93,26 +93,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y n) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -218,7 +198,7 @@ private theorem facts___eo_prog_str_update_fit_impl
     | intro_true _ hEval =>
       change __smtx_model_eval M (SmtTerm.eq (__eo_to_smt n) (SmtTerm.Numeral 0)) =
         SmtValue.Boolean true at hEval
-      rw [smtx_eval_eq_term_eq, hNEval, smtx_eval_numeral_term_eq] at hEval
+      rw [smtx_eval_eq_term_eq, hNEval, model_eval_numeral_eq] at hEval
       simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hLen : (native_unpack_seq ts).length = (native_unpack_seq ss).length := by
     rw [RuleProofs.eo_interprets_iff_smt_interprets] at hLength
@@ -257,7 +237,7 @@ private theorem facts___eo_prog_str_update_fit_impl
     change __smtx_model_eval M
         (SmtTerm.str_update (__eo_to_smt t) (__eo_to_smt n) (__eo_to_smt r)) =
       __smtx_model_eval M (__eo_to_smt r)
-    rw [smtx_eval_str_update_term_eq, hTEval, hNEval, hREval]
+    rw [model_eval_str_update_eq, hTEval, hNEval, hREval]
     simp [__smtx_model_eval_str_update, hUpdate, hElem,
       native_pack_unpack_seq]
 

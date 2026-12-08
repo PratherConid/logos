@@ -12,6 +12,33 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
+/-- `__eo_prog_bv_ult_ones` is stuck when `x` is stuck. -/
+private theorem prog_bv_ult_ones_x_stuck_eq (n w : Term) (pf : Proof) :
+    __eo_prog_bv_ult_ones Term.Stuck n w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_ones]
+
+/-- `__eo_prog_bv_ult_ones` is stuck when `n` is stuck. -/
+private theorem prog_bv_ult_ones_n_stuck_eq (x w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_ult_ones x Term.Stuck w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_ones]
+
+/-- `__eo_prog_bv_ult_ones` is stuck when `w` is stuck. -/
+private theorem prog_bv_ult_ones_w_stuck_eq
+    (x n : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck) :
+    __eo_prog_bv_ult_ones x n Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_ones]
+
+/-- `__eo_prog_bv_ult_ones` is stuck when no earlier arm matches. -/
+private theorem prog_bv_ult_ones_other_eq
+    (x n w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck) (hW : w ≠ Term.Stuck)
+    (hPf : ∀ (n2 w2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) n2)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp.int_pow2) w2))
+            (Term.Numeral 1)))) :
+    __eo_prog_bv_ult_ones x n w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_ones]
+
 private theorem prog_bv_ult_ones_eq_of_ne_stuck
     (x n w : Term) :
     x ≠ Term.Stuck -> n ≠ Term.Stuck -> w ≠ Term.Stuck ->
@@ -21,7 +48,7 @@ private theorem prog_bv_ult_ones_eq_of_ne_stuck
       bvUltOnesTerm x n w := by
   intro hX hN hW hXTy
   unfold bvAllOnesValuePrem
-  rw [__eo_prog_bv_ult_ones.eq_4 x n w n w hX hN hW]
+  simp only [__eo_prog_bv_ult_ones]
   simp [bvUltOnesTerm, bvUltOnesDistinct, bvUltOnesList,
     bvAllOnesConst, __eo_requires, __eo_and, __eo_eq,
     __eo_mk_apply, __eo_nil, __eo_nil__at__at_TypedList_cons,
@@ -37,21 +64,21 @@ private theorem bv_ult_ones_shape_of_ne_stuck
   have hX : x ≠ Term.Stuck := by
     intro h
     subst x
-    exact hProg (__eo_prog_bv_ult_ones.eq_1 n w (Proof.pf P))
+    exact hProg (prog_bv_ult_ones_x_stuck_eq n w (Proof.pf P))
   have hN : n ≠ Term.Stuck := by
     intro h
     subst n
-    exact hProg (__eo_prog_bv_ult_ones.eq_2 x w (Proof.pf P) hX)
+    exact hProg (prog_bv_ult_ones_n_stuck_eq x w (Proof.pf P) hX)
   have hW : w ≠ Term.Stuck := by
     intro h
     subst w
-    exact hProg (__eo_prog_bv_ult_ones.eq_3 x n (Proof.pf P) hX hN)
+    exact hProg (prog_bv_ult_ones_w_stuck_eq x n (Proof.pf P) hX hN)
   by_cases hShape : ∃ pn pw, P = bvAllOnesValuePrem pn pw
   · rcases hShape with ⟨pn, pw, hP⟩
     exact ⟨hX, hN, hW, pn, pw, hP⟩
   · have hStuck :
         __eo_prog_bv_ult_ones x n w (Proof.pf P) = Term.Stuck := by
-      exact __eo_prog_bv_ult_ones.eq_5 x n w (Proof.pf P)
+      exact prog_bv_ult_ones_other_eq x n w (Proof.pf P)
         hX hN hW (by
           intro pn pw hp
           cases hp
@@ -133,8 +160,7 @@ by
                           have hReqNe := hProgLocal
                           rw [hP1] at hReqNe
                           unfold bvAllOnesValuePrem at hReqNe
-                          rw [__eo_prog_bv_ult_ones.eq_4
-                            a1 a2 a3 pn pw hA1Ne hA2Ne hA3Ne] at hReqNe
+                          simp only [__eo_prog_bv_ult_ones] at hReqNe
                           rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck
                               a2 a3 pn pw _ hReqNe with
                             ⟨hPn, hPw⟩

@@ -114,13 +114,6 @@ private theorem typed_program
   rw [hProgEq]
   exact hBool
 
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem facts_program
     (M : SmtModel) (hM : model_wf M)
     (y z w P1 P2 : Term)
@@ -216,7 +209,7 @@ private theorem facts_program
                 (SmtTerm.str_len (__eo_to_smt z)))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
           hWEval, hZEval,
           StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
@@ -241,10 +234,10 @@ private theorem facts_program
           (SmtTerm.str_replace (__eo_to_smt y) (__eo_to_smt w)
             (__eo_to_smt z))
           (__eo_to_smt y) (__eo_to_smt z))
-    rw [StrEqReplSupport.smtx_eval_str_replace_term_eq,
-      StrEqReplSupport.smtx_eval_str_replace_term_eq,
-      StrEqReplSupport.smtx_eval_str_replace_term_eq,
-      StrEqReplSupport.smtx_eval_str_replace_term_eq,
+    rw [model_eval_str_replace_eq,
+      model_eval_str_replace_eq,
+      model_eval_str_replace_eq,
+      model_eval_str_replace_eq,
       hYEval, hZEval, hWEval]
     simp only [__smtx_model_eval_str_replace,
       Smtm.native_unpack_pack_seq, elem_typeof_pack_seq]

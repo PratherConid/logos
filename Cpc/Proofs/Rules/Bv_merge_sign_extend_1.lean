@@ -77,9 +77,7 @@ by
                               have hReqNe := hProgLocal
                               rw [hP1] at hReqNe
                               unfold bvMergeSignExtend1Prem at hReqNe
-                              rw [__eo_prog_bv_merge_sign_extend_1.eq_5
-                                a1 a2 a3 a4 pk pi pj
-                                hA1Ne hA2Ne hA3Ne hA4Ne] at hReqNe
+                              simp only [__eo_prog_bv_merge_sign_extend_1] at hReqNe
                               rcases bv_merge_sign_extend_1_guard_eqs
                                   a1 a2 a3 a4 pk pi pj _ hReqNe with
                                 ⟨hPk, hPi, hPj⟩

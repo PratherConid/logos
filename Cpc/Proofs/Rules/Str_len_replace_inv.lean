@@ -95,14 +95,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_indexof_zero_decomp_take_drop
     (xs pat : List SmtValue)
     (hIdxNonneg : 0 ≤ native_seq_indexof xs pat 0) :
@@ -312,7 +304,7 @@ private theorem facts___eo_prog_str_len_replace_inv_impl
           (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
             (__eo_to_smt r))) =
       __smtx_model_eval M (SmtTerm.str_len (__eo_to_smt t))
-    rw [smtx_eval_str_len_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_str_len_term_eq, model_eval_str_replace_eq,
       smtx_eval_str_len_term_eq]
     rw [hTEval, hSEval, hREval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_str_len,

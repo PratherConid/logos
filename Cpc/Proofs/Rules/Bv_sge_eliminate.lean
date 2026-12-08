@@ -202,7 +202,7 @@ private theorem eo_has_bool_type_bvsge_same
   cases hM
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.bvsge (__eo_to_smt x1) (__eo_to_smt y1)) = SmtType.Bool
-  rw [__smtx_typeof.eq_63]
+  rw [typeof_bvsge_eq]
   simp [__smtx_typeof_bv_op_2_ret, hX1SmtTy, hY1SmtTy, native_nateq, native_ite]
 
 private theorem eo_has_bool_type_bvsle_swap
@@ -224,7 +224,7 @@ private theorem eo_has_bool_type_bvsle_swap
   cases hM
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.bvsle (__eo_to_smt y1) (__eo_to_smt x1)) = SmtType.Bool
-  rw [__smtx_typeof.eq_61]
+  rw [typeof_bvsle_eq]
   simp [__smtx_typeof_bv_op_2_ret, hX1SmtTy, hY1SmtTy, native_nateq, native_ite]
 
 private theorem typed___eo_prog_bv_sge_eliminate_impl (x1 y1 : Term) :
@@ -268,7 +268,7 @@ private theorem eval_bvsge_matches_bvsle_swap
   intro _hX1Trans _hY1Trans _hResultTy
   change __smtx_model_eval M (SmtTerm.bvsge (__eo_to_smt x1) (__eo_to_smt y1)) =
     __smtx_model_eval M (SmtTerm.bvsle (__eo_to_smt y1) (__eo_to_smt x1))
-  rw [__smtx_model_eval.eq_64, __smtx_model_eval.eq_62]
+  rw [model_eval_bvsge_eq, model_eval_bvsle_eq]
   rfl
 
 private theorem facts___eo_prog_bv_sge_eliminate_impl

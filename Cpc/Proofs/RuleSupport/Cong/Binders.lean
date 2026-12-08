@@ -56,7 +56,7 @@ private theorem eo_eq_true_not_eval_true_iff
     (__smtx_model_eval M (SmtTerm.not (__eo_to_smt body)) = SmtValue.Boolean true ↔
       __smtx_model_eval M (SmtTerm.not (__eo_to_smt body')) = SmtValue.Boolean true) := by
   intro hEq
-  rw [__smtx_model_eval.eq_7, __smtx_model_eval.eq_7]
+  rw [RuleProofs.model_eval_not_eq, RuleProofs.model_eval_not_eq]
   exact smtx_model_eval_eq_true_not_true_iff
       (__smtx_model_eval M (__eo_to_smt body))
       (__smtx_model_eval M (__eo_to_smt body'))
@@ -377,7 +377,7 @@ private theorem premiseEvidence_lifts_congruence_over_binders
                 (Term.Apply (Term.Apply Term.__eo_List_cons head) tail)
                 (SmtTerm.not (__eo_to_smt body'))))) =
             SmtValue.Boolean true
-        rw [__smtx_model_eval.eq_7, __smtx_model_eval.eq_7]
+        rw [RuleProofs.model_eval_not_eq, RuleProofs.model_eval_not_eq]
         rw [hInner]
         exact RuleProofs.smtx_model_eval_eq_refl
           (__smtx_model_eval_not
@@ -986,177 +986,177 @@ theorem eo_apply_apply_arg_has_translation_of_has_translation
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvand (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvand
-            (by intro a b; rw [__smtx_typeof.eq_40])) hx)
+            (by intro a b; rw [typeof_bvand_eq])) hx)
       case bvor =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvor (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvor
-            (by intro a b; rw [__smtx_typeof.eq_41])) hx)
+            (by intro a b; rw [typeof_bvor_eq])) hx)
       case bvnand =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvnand (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvnand
-            (by intro a b; rw [__smtx_typeof.eq_42])) hx)
+            (by intro a b; rw [typeof_bvnand_eq])) hx)
       case bvnor =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvnor (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvnor
-            (by intro a b; rw [__smtx_typeof.eq_43])) hx)
+            (by intro a b; rw [typeof_bvnor_eq])) hx)
       case bvxor =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvxor (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvxor
-            (by intro a b; rw [__smtx_typeof.eq_44])) hx)
+            (by intro a b; rw [typeof_bvxor_eq])) hx)
       case bvxnor =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvxnor (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvxnor
-            (by intro a b; rw [__smtx_typeof.eq_45])) hx)
+            (by intro a b; rw [typeof_bvxnor_eq])) hx)
       case bvcomp =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvcomp (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvcomp
-            (SmtType.BitVec 1) (by intro a b; rw [__smtx_typeof.eq_46])) hx)
+            (SmtType.BitVec 1) (by intro a b; rw [typeof_bvcomp_eq])) hx)
       case bvadd =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvadd (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvadd
-            (by intro a b; rw [__smtx_typeof.eq_48])) hx)
+            (by intro a b; rw [typeof_bvadd_eq])) hx)
       case bvmul =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvmul (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvmul
-            (by intro a b; rw [__smtx_typeof.eq_49])) hx)
+            (by intro a b; rw [typeof_bvmul_eq])) hx)
       case bvudiv =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvudiv (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvudiv
-            (by intro a b; rw [__smtx_typeof.eq_50])) hx)
+            (by intro a b; rw [typeof_bvudiv_eq])) hx)
       case bvurem =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvurem (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvurem
-            (by intro a b; rw [__smtx_typeof.eq_51])) hx)
+            (by intro a b; rw [typeof_bvurem_eq])) hx)
       case bvsub =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsub (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvsub
-            (by intro a b; rw [__smtx_typeof.eq_52])) hx)
+            (by intro a b; rw [typeof_bvsub_eq])) hx)
       case bvsdiv =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsdiv (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvsdiv
-            (by intro a b; rw [__smtx_typeof.eq_53])) hx)
+            (by intro a b; rw [typeof_bvsdiv_eq])) hx)
       case bvsrem =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsrem (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvsrem
-            (by intro a b; rw [__smtx_typeof.eq_54])) hx)
+            (by intro a b; rw [typeof_bvsrem_eq])) hx)
       case bvsmod =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsmod (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvsmod
-            (by intro a b; rw [__smtx_typeof.eq_55])) hx)
+            (by intro a b; rw [typeof_bvsmod_eq])) hx)
       case bvult =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvult (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvult
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_56])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvult_eq])) hx)
       case bvule =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvule (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvule
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_57])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvule_eq])) hx)
       case bvugt =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvugt (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvugt
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_58])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvugt_eq])) hx)
       case bvuge =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvuge (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvuge
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_59])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvuge_eq])) hx)
       case bvslt =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvslt (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvslt
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_60])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvslt_eq])) hx)
       case bvsle =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsle (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsle
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_61])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsle_eq])) hx)
       case bvsgt =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsgt (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsgt
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_62])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsgt_eq])) hx)
       case bvsge =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsge (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsge
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_63])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsge_eq])) hx)
       case bvshl =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvshl (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvshl
-            (by intro a b; rw [__smtx_typeof.eq_64])) hx)
+            (by intro a b; rw [typeof_bvshl_eq])) hx)
       case bvlshr =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvlshr (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvlshr
-            (by intro a b; rw [__smtx_typeof.eq_65])) hx)
+            (by intro a b; rw [typeof_bvlshr_eq])) hx)
       case bvashr =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvashr (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_args_non_reg_of_non_none SmtTerm.bvashr
-            (by intro a b; rw [__smtx_typeof.eq_66])) hx)
+            (by intro a b; rw [typeof_bvashr_eq])) hx)
       case bvuaddo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvuaddo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvuaddo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_71])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvuaddo_eq])) hx)
       case bvsaddo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsaddo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsaddo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_73])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsaddo_eq])) hx)
       case bvumulo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvumulo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvumulo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_74])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvumulo_eq])) hx)
       case bvsmulo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsmulo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsmulo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_75])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsmulo_eq])) hx)
       case bvusubo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvusubo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvusubo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_76])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvusubo_eq])) hx)
       case bvssubo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvssubo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvssubo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_77])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvssubo_eq])) hx)
       case bvsdivo =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           SmtTerm.bvsdivo (__eo_to_smt z) (__eo_to_smt x)
           (bv_binop_ret_args_non_reg_of_non_none SmtTerm.bvsdivo
-            SmtType.Bool (by intro a b; rw [__smtx_typeof.eq_78])) hx)
+            SmtType.Bool (by intro a b; rw [typeof_bvsdivo_eq])) hx)
       case bvultbv =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           (bvPredToBv SmtTerm.bvult) (__eo_to_smt z) (__eo_to_smt x)
           (bv_pred_to_bv_args_non_reg_of_non_none SmtTerm.bvult
-            (by intro a b; rw [__smtx_typeof.eq_56])) hx)
+            (by intro a b; rw [typeof_bvult_eq])) hx)
       case bvsltbv =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           (bvPredToBv SmtTerm.bvslt) (__eo_to_smt z) (__eo_to_smt x)
           (bv_pred_to_bv_args_non_reg_of_non_none SmtTerm.bvslt
-            (by intro a b; rw [__smtx_typeof.eq_60])) hx)
+            (by intro a b; rw [typeof_bvslt_eq])) hx)
       case _at_from_bools =>
         exact hTrans (smt_binop_type_none_of_second_arg_none
           bvFromBoolsTerm (__eo_to_smt z) (__eo_to_smt x)

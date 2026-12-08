@@ -89,13 +89,13 @@ private theorem facts___eo_prog_bool_impl_false1_impl
         __smtx_model_eval M (__eo_to_smt (Term.Boolean false)) =
           SmtValue.Boolean false := by
       change __smtx_model_eval M (SmtTerm.Boolean false) = SmtValue.Boolean false
-      rw [__smtx_model_eval.eq_1]
+      rw [RuleProofs.model_eval_boolean_eq]
     rw [show __eo_to_smt (Term.Apply (Term.Apply Term.imp t1) (Term.Boolean false)) =
       SmtTerm.imp (__eo_to_smt t1) (__eo_to_smt (Term.Boolean false)) by
       rfl]
     rw [show __eo_to_smt (Term.Apply Term.not t1) = SmtTerm.not (__eo_to_smt t1) by
       rfl]
-    rw [__smtx_model_eval.eq_10, __smtx_model_eval.eq_7, hEvalT1, hFalseEval]
+    rw [RuleProofs.model_eval_imp_eq, RuleProofs.model_eval_not_eq, hEvalT1, hFalseEval]
     cases b <;> simp [RuleProofs.smt_value_rel, __smtx_model_eval_eq,
       __smtx_model_eval_imp, __smtx_model_eval_or, __smtx_model_eval_not,
       native_veq, SmtEval.native_or, SmtEval.native_not]

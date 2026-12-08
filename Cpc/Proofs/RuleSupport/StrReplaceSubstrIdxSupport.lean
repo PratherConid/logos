@@ -221,10 +221,6 @@ theorem smt_typeof_uneg_int (a : SmtTerm)
   rw [typeof_uneg_eq, ha]
   rfl
 
-theorem smt_typeof_numeral (n : native_Int) :
-    __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int := by
-  rw [__smtx_typeof.eq_def]
-
 theorem smt_typeof_substr (a b c : SmtTerm) (T : SmtType)
     (ha : __smtx_typeof a = SmtType.Seq T)
     (hb : __smtx_typeof b = SmtType.Int) (hc : __smtx_typeof c = SmtType.Int) :
@@ -248,46 +244,10 @@ theorem smt_typeof_concat (a b : SmtTerm) (T : SmtType)
 
 /-! Evaluation helpers. -/
 
-theorem eval_replace (M : SmtModel) (a b c : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace a b c) =
-      __smtx_model_eval_str_replace (__smtx_model_eval M a)
-        (__smtx_model_eval M b) (__smtx_model_eval M c) := by
-  rw [__smtx_model_eval.eq_def]
-
-theorem eval_substr (M : SmtModel) (a b c : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr a b c) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M a)
-        (__smtx_model_eval M b) (__smtx_model_eval M c) := by
-  rw [__smtx_model_eval.eq_def]
-
-theorem eval_concat (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat a b) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 theorem eval_len (M : SmtModel) (a : SmtTerm) :
     __smtx_model_eval M (SmtTerm.str_len a) =
       __smtx_model_eval_str_len (__smtx_model_eval M a) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem eval_plus (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.plus a b) =
-      __smtx_model_eval_plus (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem eval_uneg (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.uneg a) =
-      __smtx_model_eval_uneg (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem eval_gt (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt a b) =
-      __smtx_model_eval_gt (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem eval_numeral (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
 
 theorem eval_boolean (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by

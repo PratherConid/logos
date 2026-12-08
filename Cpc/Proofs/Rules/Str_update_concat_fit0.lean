@@ -84,26 +84,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y n) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -114,13 +94,6 @@ private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtTyp
   apply seq_value_canonical
   simpa [h] using smt_model_eval_preserves_type_of_non_none M hM (__eo_to_smt a)
     (term_has_non_none_of_type_eq h (by simp))
-
-
-private theorem eval_concat (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat a b) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 
 private abbrev source (r qs : Term) := mkConcat r qs
 private abbrev rhs (x qs : Term) := __eo_list_singleton_elim Term.str_concat (source x qs)
@@ -195,7 +168,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     cases hIndex with
     | intro_true _ he =>
       change __smtx_model_eval M (SmtTerm.eq (__eo_to_smt n) (SmtTerm.Numeral 0)) = SmtValue.Boolean true at he
-      simp only [smtx_eval_eq_term_eq, smtx_eval_numeral_term_eq, hne] at he
+      simp only [smtx_eval_eq_term_eq, model_eval_numeral_eq, hne] at he
       simpa [__smtx_model_eval_eq, native_veq] using he
   have hLen : (native_unpack_seq rs).length = (native_unpack_seq xs).length := by
     rw [RuleProofs.eo_interprets_iff_smt_interprets] at hLength
@@ -221,7 +194,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       SmtValue.Seq (native_pack_seq (__smtx_elem_typeof_seq_value xs)
         (native_unpack_seq xs ++ native_unpack_seq qss)) := by
     change __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt x) (__eo_to_smt qs)) = _
-    rw [eval_concat, hxe, hqse]; rfl
+    rw [model_eval_str_concat_eq, hxe, hqse]; rfl
   have hright := StringRewriteSupport.singleton_elim_eval M hM (source x qs) T _ hList
     (source_type x qs T hx hqs) hraw
   have heq : __smtx_model_eval M (__eo_to_smt (lhs r qs n x)) =
@@ -230,7 +203,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     change __smtx_model_eval M (SmtTerm.str_update
       (SmtTerm.str_concat (__eo_to_smt r) (__eo_to_smt qs))
       (__eo_to_smt n) (__eo_to_smt x)) = _
-    simp only [smtx_eval_str_update_term_eq, eval_concat, hre, hqse, hxe, hne, hi]
+    simp only [model_eval_str_update_eq, model_eval_str_concat_eq, hre, hqse, hxe, hne, hi]
     simp [__smtx_model_eval_str_update, __smtx_model_eval_str_concat, native_seq_concat,
       Smtm.native_unpack_pack_seq, elem_typeof_pack_seq, helem]
     exact congrArg (native_pack_seq (__smtx_elem_typeof_seq_value xs)) (by simpa using hu)

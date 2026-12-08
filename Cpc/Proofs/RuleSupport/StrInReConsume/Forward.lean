@@ -145,7 +145,7 @@ theorem StrInReConsumeInternal.smt_typeof_eo_requires_of_result_local
 theorem StrInReConsumeInternal.smt_typeof_boolean_false_local :
     __smtx_typeof (__eo_to_smt (Term.Boolean false)) = SmtType.Bool := by
   change __smtx_typeof (SmtTerm.Boolean false) = SmtType.Bool
-  rw [__smtx_typeof.eq_1]
+  rw [typeof_boolean_eq]
 
 theorem StrInReConsumeInternal.smt_typeof_str_in_re_of_types_local
     (s r : Term)
@@ -1478,6 +1478,81 @@ def StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local
   __re_rev_comp c ≠ Term.Stuck ->
     __re_rev_comp (__re_rev_comp c) = c
 
+/-- `__re_rev_comp` is stuck when `c` is stuck. -/
+private theorem re_rev_comp_c_stuck_eq :
+    __re_rev_comp Term.Stuck = Term.Stuck := by
+  simp only [__re_rev_comp]
+
+/-- The arm of `__re_rev_comp` for `re_all`. -/
+private theorem re_rev_comp_re_all_eq :
+    __re_rev_comp (Term.UOp UserOp.re_all) = Term.UOp UserOp.re_all := by
+  simp only [__re_rev_comp]
+
+/-- The arm of `__re_rev_comp` for `re_none`. -/
+private theorem re_rev_comp_re_none_eq :
+    __re_rev_comp (Term.UOp UserOp.re_none) = Term.UOp UserOp.re_none := by
+  simp only [__re_rev_comp]
+
+/-- The arm of `__re_rev_comp` for `re_mult body`. -/
+private theorem re_rev_comp_re_mult_eq (body : Term) :
+    __re_rev_comp (Term.Apply (Term.UOp UserOp.re_mult) body) =
+      __eo_mk_apply (Term.UOp UserOp.re_mult)
+        (__re_rev_map_rev body (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) := by
+  simp only [__re_rev_comp]
+
+/-- The arm of `__re_rev_comp` for `re_inter c c2`. -/
+private theorem re_rev_comp_re_inter_eq (c c2 : Term) :
+    __re_rev_comp (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c) c2) =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.re_inter)
+          (__re_rev_map_rev c (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))))
+        (__re_rev_comp c2) := by
+  simp only [__re_rev_comp]
+
+/-- The arm of `__re_rev_comp` for `re_union c c2`. -/
+private theorem re_rev_comp_re_union_eq (c c2 : Term) :
+    __re_rev_comp (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c) c2) =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.re_union)
+          (__re_rev_map_rev c (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))))
+        (__re_rev_comp c2) := by
+  simp only [__re_rev_comp]
+
+/-- The last arm of `__re_rev_comp`, when no earlier arm matches. -/
+private theorem re_rev_comp_other_eq
+    (c : Term) (hC : c ≠ Term.Stuck) (hCReAll : c ≠ Term.UOp UserOp.re_all)
+    (hCReNone : c ≠ Term.UOp UserOp.re_none)
+    (hCReMult : ∀ (body : Term), c ≠ Term.Apply (Term.UOp UserOp.re_mult) body)
+    (hCReInter : ∀ (c3 c2 : Term), c ≠ Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c3) c2)
+    (hCReUnion : ∀ (c3 c2 : Term), c ≠ Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c3) c2) :
+    __re_rev_comp c = c := by
+  simp only [__re_rev_comp]
+
+/-- `__re_rev_map_rev` is stuck when `acc` is stuck. -/
+theorem re_rev_map_rev_acc_stuck_eq (x : Term) :
+    __re_rev_map_rev x Term.Stuck = Term.Stuck := by
+  simp only [__re_rev_map_rev]
+
+/-- The arm of `__re_rev_map_rev` for `str_to_re (string [])`. -/
+theorem re_rev_map_rev_str_to_re_eq (acc : Term) (hAcc : acc ≠ Term.Stuck) :
+    __re_rev_map_rev (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])) acc = acc := by
+  simp only [__re_rev_map_rev]
+
+/-- The arm of `__re_rev_map_rev` for `re_concat a b`. -/
+theorem re_rev_map_rev_re_concat_eq (acc a b : Term) (hAcc : acc ≠ Term.Stuck) :
+    __re_rev_map_rev (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a) b) acc =
+      __re_rev_map_rev b
+        (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.re_concat) (__re_rev_comp a)) acc) := by
+  simp only [__re_rev_map_rev]
+
+/-- `__re_rev_map_rev` is stuck when no earlier arm matches. -/
+theorem re_rev_map_rev_other_eq
+    (x acc : Term) (hXStrToRe : x ≠ Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
+    (hXReConcat : ∀ (a b : Term), x ≠ Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a) b)
+    (hAcc : acc ≠ Term.Stuck) :
+    __re_rev_map_rev x acc = Term.Stuck := by
+  simp only [__re_rev_map_rev]
+
 theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
     (∀ a acc, StrInReConsumeInternal.re_rev_map_rev_action_involutive_motive_local a acc) ∧
       (∀ c, StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local c) := by
@@ -1486,13 +1561,14 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
       ∀ t, StrInReConsumeInternal.re_rev_map_rev_action_involutive_motive_local t Term.Stuck := by
     intro t h
     exfalso
-    exact h (__re_rev_map_rev.eq_1 t)
+    exact h (re_rev_map_rev_acc_stuck_eq t)
   have case2 :
       ∀ acc, (acc = Term.Stuck -> False) ->
         StrInReConsumeInternal.re_rev_map_rev_action_involutive_motive_local eps acc := by
     intro acc hAccNe _hRev
     simpa [StrInReConsumeInternal.re_rev_map_rev_action_involutive_motive_local, eps,
-      StrInReConsumeInternal.re_empty_string_re_consume_local, __re_rev_map_rev.eq_2 acc hAccNe]
+      StrInReConsumeInternal.re_empty_string_re_consume_local,
+      re_rev_map_rev_str_to_re_eq acc hAccNe]
   have case3 :
       ∀ a b acc,
         (acc = Term.Stuck -> False) ->
@@ -1515,7 +1591,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
             acc =
           __re_rev_map_rev b newAcc := by
       simpa [compA, newAcc] using
-        __re_rev_map_rev.eq_3 acc a b hAccNe
+        re_rev_map_rev_re_concat_eq acc a b hAccNe
     have hTailRev : __re_rev_map_rev b newAcc ≠ Term.Stuck := by
       intro hBad
       exact hRev (by simpa [hEq] using hBad)
@@ -1565,7 +1641,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
               (__eo_mk_apply
                 (__eo_mk_apply (Term.UOp UserOp.re_concat)
                   (__re_rev_comp compA)) b) := by
-        simpa using __re_rev_map_rev.eq_3 b compA acc hBNe
+        simpa using re_rev_map_rev_re_concat_eq b compA acc hBNe
       have hMkInnerA :
           __eo_mk_apply (Term.UOp UserOp.re_concat) a =
             Term.Apply (Term.UOp UserOp.re_concat) a :=
@@ -1609,14 +1685,14 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
     exfalso
     exact hRev (by
       simpa [eps, StrInReConsumeInternal.re_empty_string_re_consume_local] using
-        __re_rev_map_rev.eq_4 t x
+        re_rev_map_rev_other_eq t x
           (by simpa [eps, StrInReConsumeInternal.re_empty_string_re_consume_local] using hNotEps)
           hNotConcat hX)
   have case5 :
       StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local Term.Stuck := by
     intro h
     exfalso
-    exact h __re_rev_comp.eq_1
+    exact h re_rev_comp_c_stuck_eq
   have case6 :
       StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local
         (Term.UOp UserOp.re_all) := by
@@ -1636,7 +1712,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
     have hEq :
         __re_rev_comp (Term.Apply (Term.UOp UserOp.re_mult) body) =
           __eo_mk_apply (Term.UOp UserOp.re_mult) mapped := by
-      simpa [eps, mapped] using __re_rev_comp.eq_4 body
+      simpa [eps, mapped] using re_rev_comp_re_mult_eq body
     have hMkNe :
         __eo_mk_apply (Term.UOp UserOp.re_mult) mapped ≠ Term.Stuck := by
       intro hBad
@@ -1650,7 +1726,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
         (by simpa [mapped] using hMappedNe)
     have hMapEpsBody : __re_rev_map_rev eps body = body := by
       simpa [eps, StrInReConsumeInternal.re_empty_string_re_consume_local] using
-        __re_rev_map_rev.eq_2 body hBodyNe
+        re_rev_map_rev_str_to_re_eq body hBodyNe
     have hMkEqMapped :
         __eo_mk_apply (Term.UOp UserOp.re_mult) mapped =
           Term.Apply (Term.UOp UserOp.re_mult) mapped :=
@@ -1693,7 +1769,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
                   c2) =
               outer := by
           simpa [eps, left, right, inner, outer] using
-            __re_rev_comp.eq_5 c1 c2
+            re_rev_comp_re_inter_eq c1 c2
         have hOuterNe : outer ≠ Term.Stuck := by
           intro hBad
           exact hRev (by simpa [hEq] using hBad)
@@ -1714,7 +1790,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
             (by simpa [right] using hRightNe)
         have hMapEpsC1 : __re_rev_map_rev eps c1 = c1 := by
           simpa [eps, StrInReConsumeInternal.re_empty_string_re_consume_local] using
-            __re_rev_map_rev.eq_2 c1 hC1Ne
+            re_rev_map_rev_str_to_re_eq c1 hC1Ne
         have hInnerEq :
             inner = Term.Apply (Term.UOp UserOp.re_inter) left :=
           eo_mk_apply_eq_apply_of_ne_stuck
@@ -1761,7 +1837,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
                   c2) =
               outer := by
           simpa [eps, left, right, inner, outer] using
-            __re_rev_comp.eq_6 c1 c2
+            re_rev_comp_re_union_eq c1 c2
         have hOuterNe : outer ≠ Term.Stuck := by
           intro hBad
           exact hRev (by simpa [hEq] using hBad)
@@ -1782,7 +1858,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
             (by simpa [right] using hRightNe)
         have hMapEpsC1 : __re_rev_map_rev eps c1 = c1 := by
           simpa [eps, StrInReConsumeInternal.re_empty_string_re_consume_local] using
-            __re_rev_map_rev.eq_2 c1 hC1Ne
+            re_rev_map_rev_str_to_re_eq c1 hC1Ne
         have hInnerEq :
             inner = Term.Apply (Term.UOp UserOp.re_union) left :=
           eo_mk_apply_eq_apply_of_ne_stuck
@@ -1851,7 +1927,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_action_involutive_local :
         StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local c := by
     intro c hSt hAll hNone hMult hInter hUnion hRev
     simpa [StrInReConsumeInternal.re_rev_comp_action_involutive_motive_local,
-      __re_rev_comp.eq_7 c hSt hAll hNone hMult hInter hUnion]
+      re_rev_comp_other_eq c hSt hAll hNone hMult hInter hUnion]
   constructor
   · intro a acc
     exact __re_rev_map_rev.induct
@@ -1883,7 +1959,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_action_double_eps_local
       a StrInReConsumeInternal.re_empty_string_re_consume_local hRev
   have hEpsA : __re_rev_map_rev StrInReConsumeInternal.re_empty_string_re_consume_local a = a := by
     simpa [StrInReConsumeInternal.re_empty_string_re_consume_local] using
-      __re_rev_map_rev.eq_2 a hANe
+      re_rev_map_rev_str_to_re_eq a hANe
   simpa [hEpsA] using hMain
 
 theorem StrInReConsumeInternal.re_rev_map_rev_action_double_eps_reglan_rel_local
@@ -2091,7 +2167,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_mk_concat_eq_local
     rw [eo_mk_apply_eq_apply_of_ne_stuck inner b
       (by simpa [inner] using hMk), hInnerEq]
   rw [hMkEq]
-  exact __re_rev_map_rev.eq_3 acc a b hAcc
+  exact re_rev_map_rev_re_concat_eq acc a b hAcc
 
 theorem StrInReConsumeInternal.re_split_str_to_re_rev_map_ne_stuck_local
     (parts tail : Term)
@@ -2241,7 +2317,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_list_concat_rec_ne_stuck_local
               (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) head)
                 tail) acc =
             __re_rev_map_rev tail newAcc := by
-        simpa [newAcc] using __re_rev_map_rev.eq_3 acc head tail hAcc
+        simpa [newAcc] using re_rev_map_rev_re_concat_eq acc head tail hAcc
       have hTailRev :
           __re_rev_map_rev tail newAcc ≠ Term.Stuck := by
         simpa [hOrigEq] using hXRev
@@ -2266,7 +2342,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_list_concat_rec_ne_stuck_local
                 (__eo_list_concat_rec tail z)) acc =
             __re_rev_map_rev (__eo_list_concat_rec tail z) newAcc := by
         simpa [newAcc] using
-          __re_rev_map_rev.eq_3 acc head (__eo_list_concat_rec tail z)
+          re_rev_map_rev_re_concat_eq acc head (__eo_list_concat_rec tail z)
             hAcc
       simpa [hConcatEq, hRevEq] using hTailConcatRev
   | case4 nil z hNilNe hZNe hNotCons =>
@@ -2856,7 +2932,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
       ∀ t, StrInReConsumeInternal.re_rev_map_rev_type_motive_local t Term.Stuck := by
     intro t _hTy _hAccList _hAccTy hRev
     exfalso
-    exact hRev (__re_rev_map_rev.eq_1 t)
+    exact hRev (re_rev_map_rev_acc_stuck_eq t)
   have case2 :
       ∀ acc, (acc = Term.Stuck -> False) ->
         StrInReConsumeInternal.re_rev_map_rev_type_motive_local eps acc := by
@@ -2864,8 +2940,8 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
     constructor
     · simpa [eps] using StrInReConsumeInternal.re_empty_string_is_re_concat_list_true_consume_local
     · constructor
-      · simpa [eps, __re_rev_map_rev.eq_2 acc hAccNe] using hAccTy
-      · simpa [eps, __re_rev_map_rev.eq_2 acc hAccNe] using hAccList
+      · simpa [eps, re_rev_map_rev_str_to_re_eq acc hAccNe] using hAccTy
+      · simpa [eps, re_rev_map_rev_str_to_re_eq acc hAccNe] using hAccList
   have case3 :
       ∀ a b acc,
         (acc = Term.Stuck -> False) ->
@@ -2888,7 +2964,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
             acc =
           __re_rev_map_rev b newAcc := by
       simpa [compA, newAcc] using
-        __re_rev_map_rev.eq_3 acc a b hAccNe
+        re_rev_map_rev_re_concat_eq acc a b hAccNe
     have hTailRev : __re_rev_map_rev b newAcc ≠ Term.Stuck := by
       intro hBad
       exact hRev (by simpa [hRevEq] using hBad)
@@ -2929,18 +3005,18 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
     exfalso
     exact hRev (by
       simpa [eps] using
-        __re_rev_map_rev.eq_4 t x (by simpa [eps] using hNotEps)
+        re_rev_map_rev_other_eq t x (by simpa [eps] using hNotEps)
           hNotConcat hXNe)
   have case5 : StrInReConsumeInternal.re_rev_comp_type_motive_local Term.Stuck := by
     intro _hTy hRev
     exfalso
-    exact hRev __re_rev_comp.eq_1
+    exact hRev re_rev_comp_c_stuck_eq
   have case6 : StrInReConsumeInternal.re_rev_comp_type_motive_local (Term.UOp UserOp.re_all) := by
     intro hTy _hRev
-    simpa [__re_rev_comp.eq_2] using hTy
+    simpa [re_rev_comp_re_all_eq] using hTy
   have case7 : StrInReConsumeInternal.re_rev_comp_type_motive_local (Term.UOp UserOp.re_none) := by
     intro hTy _hRev
-    simpa [__re_rev_comp.eq_3] using hTy
+    simpa [re_rev_comp_re_none_eq] using hTy
   have case8 :
       ∀ body,
         StrInReConsumeInternal.re_rev_map_rev_type_motive_local body eps ->
@@ -2953,7 +3029,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
     have hCompEq :
         __re_rev_comp (Term.Apply (Term.UOp UserOp.re_mult) body) =
           __eo_mk_apply (Term.UOp UserOp.re_mult) mapped := by
-      simpa [eps, mapped] using __re_rev_comp.eq_4 body
+      simpa [eps, mapped] using re_rev_comp_re_mult_eq body
     have hMkNe :
         __eo_mk_apply (Term.UOp UserOp.re_mult) mapped ≠ Term.Stuck := by
       intro hBad
@@ -2988,7 +3064,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
             (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) c1) c2) =
           outer := by
       simpa [eps, left, right, inner, outer] using
-        __re_rev_comp.eq_5 c1 c2
+        re_rev_comp_re_inter_eq c1 c2
     have hOuterNe : outer ≠ Term.Stuck := by
       intro hBad
       exact hRev (by simpa [hCompEq] using hBad)
@@ -3030,7 +3106,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
             (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2) =
           outer := by
       simpa [eps, left, right, inner, outer] using
-        __re_rev_comp.eq_6 c1 c2
+        re_rev_comp_re_union_eq c1 c2
     have hOuterNe : outer ≠ Term.Stuck := by
       intro hBad
       exact hRev (by simpa [hCompEq] using hBad)
@@ -3071,7 +3147,7 @@ theorem StrInReConsumeInternal.re_rev_map_rev_comp_type_facts_local :
         StrInReConsumeInternal.re_rev_comp_type_motive_local c := by
     intro c hNe hNotAll hNotNone hNotMult hNotInter hNotUnion hTy _hRev
     have hCompEq : __re_rev_comp c = c :=
-      __re_rev_comp.eq_7 c hNe hNotAll hNotNone hNotMult hNotInter
+      re_rev_comp_other_eq c hNe hNotAll hNotNone hNotMult hNotInter
         hNotUnion
     simpa [hCompEq] using hTy
   constructor
@@ -3145,7 +3221,7 @@ theorem StrInReConsumeInternal.re_flatten_true_str_to_re_eval_rel_consume_local
             SmtValue.Seq (native_pack_string []) := by
         change __smtx_model_eval M (SmtTerm.String []) =
           SmtValue.Seq (native_pack_string [])
-        rw [__smtx_model_eval.eq_4]
+        rw [model_eval_string_eq]
       rw [hEval] at hSEval
       cases hSEval
       rfl
@@ -4310,7 +4386,7 @@ theorem StrInReConsumeInternal.str_re_consume_non_mult_eq_local
       __eo_ite (__eo_eq first (Term.Boolean false)) (Term.Boolean false)
         (__eo_ite (__eo_eq second (Term.Boolean false))
           (Term.Boolean false) final) := by
-  simpa using __str_re_consume.eq_4 s r hS hR hNotMult
+  simp only [__str_re_consume]
 
 theorem StrInReConsumeInternal.str_re_consume_non_mult_false_rec_cases_local
     (s r side : Term)
@@ -4662,7 +4738,7 @@ theorem StrInReConsumeInternal.str_re_consume_mult_eq_local
             (__eo_mk_apply (Term.UOp UserOp.str_in_re)
               (__str_membership_str candidate))
             (Term.Apply (Term.UOp UserOp.re_mult) r))) := by
-  simpa using __str_re_consume.eq_3 s r hS
+  simp only [__str_re_consume]
 
 theorem StrInReConsumeInternal.eo_requires_ne_boolean_false_of_result_ne_false_local
     (a b result : Term)

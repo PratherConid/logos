@@ -302,25 +302,6 @@ private theorem typed_bv_zero_extend_elim_term
       rw [typeof_concat_eq, hZeroTy, hInnerTySmt]
       simp [__smtx_typeof_concat, hRoundI, hRoundW])
 
-private theorem smtx_eval_concat_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.concat x y) =
-      __smtx_model_eval_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_zero_extend_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.zero_extend x y) =
-      __smtx_model_eval_zero_extend
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem concat_empty_right_value
     (w payload : native_Int) :
     native_zeq payload
@@ -440,7 +421,7 @@ private theorem eval_zero_extend_matches_concat
         __smtx_model_eval M (SmtTerm.Binary 0 0) =
           SmtValue.Binary 0 0 := by
       exact hEmptyEval
-    rw [smtx_eval_concat_term_eq, hEvalX, hEmptyEvalSmt]
+    rw [model_eval_concat_eq, hEvalX, hEmptyEvalSmt]
     exact concat_empty_right_value w payload hPayloadCanon
   have hInnerEvalSmt :
       __smtx_model_eval M
@@ -457,7 +438,7 @@ private theorem eval_zero_extend_matches_concat
             (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) (Term.Numeral 0)))
           (SmtTerm.concat (__eo_to_smt x) (SmtTerm.Binary 0 0))) =
       SmtValue.Binary (native_zplus i w) payload
-    rw [smtx_eval_concat_term_eq, hZeroEval, hInnerEvalSmt, hZeroMod]
+    rw [model_eval_concat_eq, hZeroEval, hInnerEvalSmt, hZeroMod]
     exact concat_zeros_left_value i w payload hPayloadCanonExt
   have hLhsEval :
       __smtx_model_eval M
@@ -467,7 +448,7 @@ private theorem eval_zero_extend_matches_concat
     change __smtx_model_eval M
         (SmtTerm.zero_extend (SmtTerm.Numeral i) (__eo_to_smt x)) =
       SmtValue.Binary (native_zplus i w) payload
-    rw [smtx_eval_zero_extend_term_eq, smtx_eval_numeral_term_eq, hEvalX]
+    rw [model_eval_zero_extend_eq, model_eval_numeral_eq, hEvalX]
     rfl
   rw [hLhsEval, hRhsEval]
 

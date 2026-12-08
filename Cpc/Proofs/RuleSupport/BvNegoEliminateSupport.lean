@@ -37,6 +37,32 @@ def bvNegoTerm (x n : Term) : Term :=
       (Term.Apply (Term.UOp UserOp.bvnego) x))
     (Term.Apply (Term.Apply (Term.UOp UserOp.eq) x) (bvNegoMin n))
 
+/-! The arms of `__eo_prog_bv_nego_eliminate` that this module and its importers rewrite with. Lean
+makes the equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and
+numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_prog_bv_nego_eliminate` is stuck when `x` is stuck. -/
+theorem prog_bv_nego_eliminate_x_stuck_eq (n : Term) (pf : Proof) :
+    __eo_prog_bv_nego_eliminate Term.Stuck n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_nego_eliminate]
+
+/-- `__eo_prog_bv_nego_eliminate` is stuck when `n` is stuck. -/
+theorem prog_bv_nego_eliminate_n_stuck_eq (x : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_nego_eliminate x Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_nego_eliminate]
+
+/-- `__eo_prog_bv_nego_eliminate` is stuck when no earlier arm matches. -/
+theorem prog_bv_nego_eliminate_other_eq
+    (x n : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck)
+    (hPf : ∀ (n2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) n2)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp._at_bvsize) x2))
+            (Term.Numeral 1)))) :
+    __eo_prog_bv_nego_eliminate x n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_nego_eliminate]
+
 theorem prog_bv_nego_eliminate_eq_of_ne_stuck (x n : Term) :
     x ≠ Term.Stuck ->
     n ≠ Term.Stuck ->
@@ -44,7 +70,7 @@ theorem prog_bv_nego_eliminate_eq_of_ne_stuck (x n : Term) :
       bvNegoTerm x n := by
   intro hX hN
   unfold bvNegoPrem
-  rw [__eo_prog_bv_nego_eliminate.eq_3 x n n x hX hN]
+  simp only [__eo_prog_bv_nego_eliminate]
   unfold bvNegoTerm bvNegoMin
   cases x <;> cases n <;>
     simp [__eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
@@ -58,16 +84,16 @@ theorem bv_nego_shape_of_ne_stuck (x n P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_nego_eliminate.eq_1 n (Proof.pf P))
+    exact hProg (prog_bv_nego_eliminate_x_stuck_eq n (Proof.pf P))
   have hNNe : n ≠ Term.Stuck := by
     intro hN
     subst n
-    exact hProg (__eo_prog_bv_nego_eliminate.eq_2 x (Proof.pf P) hXNe)
+    exact hProg (prog_bv_nego_eliminate_n_stuck_eq x (Proof.pf P) hXNe)
   refine ⟨hXNe, hNNe, ?_⟩
   by_cases hShape : ∃ px pn, P = bvNegoPrem px pn
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_nego_eliminate.eq_4 x n (Proof.pf P) hXNe hNNe (by
+      (prog_bv_nego_eliminate_other_eq x n (Proof.pf P) hXNe hNNe (by
         intro pn px hP
         cases hP
         exact hShape ⟨px, pn, rfl⟩)))
@@ -319,13 +345,6 @@ theorem smt_typeof_bv_nego_min (i : native_Int) :
   simp [__smtx_typeof_concat, hRoundI, hRound0, hRound1, hWidth,
     SmtEval.native_zplus]
 
-private theorem smtx_eval_concat_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.concat x y) =
-      __smtx_model_eval_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_int_pow2_succ_pred
     {w : native_Int} (hwpos : 0 < w) :
     native_int_pow2 w = 2 * native_int_pow2 (w - 1) := by
@@ -404,7 +423,7 @@ theorem eval_bv_nego_min
           (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) (Term.Numeral 0)))
           (SmtTerm.Binary 0 0))) =
     SmtValue.Binary (native_zplus 1 i) (native_int_pow2 i)
-  rw [smtx_eval_concat_term_eq, smtx_eval_concat_term_eq]
+  rw [model_eval_concat_eq, model_eval_concat_eq]
   have hOne := eval_bv_const M 1 1 (by decide)
   have hZero := eval_bv_const M 0 i hi
   have hEmpty : __smtx_model_eval M (SmtTerm.Binary 0 0) =
@@ -433,7 +452,7 @@ theorem smt_typeof_bvnego (a : SmtTerm) (n : native_Int) :
     __smtx_typeof a = SmtType.BitVec (native_int_to_nat n) ->
     __smtx_typeof (SmtTerm.bvnego a) = SmtType.Bool := by
   intro h
-  rw [__smtx_typeof.eq_72]
+  rw [typeof_bvnego_eq]
   simp [__smtx_typeof_bv_op_1_ret, h]
 
 theorem typeof_args_of_bv_nego_term_bool (x n : Term) :

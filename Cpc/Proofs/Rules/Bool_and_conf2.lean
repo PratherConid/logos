@@ -26,6 +26,20 @@ private abbrev andConf2Tail (w ys zs : Term) : Term :=
 private abbrev andConf2Outer (xs w ys zs : Term) : Term :=
   __eo_list_concat (Term.UOp UserOp.and) xs (andConf2Tail w ys zs)
 
+/-- The last arm of `__eo_prog_bool_and_conf2`, when no earlier arm matches. -/
+private theorem prog_bool_and_conf2_other_eq
+    (xs w ys zs : Term) (hXs : xs ≠ Term.Stuck) (hW : w ≠ Term.Stuck) (hYs : ys ≠ Term.Stuck)
+    (hZs : zs ≠ Term.Stuck) :
+    __eo_prog_bool_and_conf2 xs w ys zs =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.eq)
+          (__eo_list_concat (Term.UOp UserOp.and) xs
+            (__eo_mk_apply (Term.Apply (Term.UOp UserOp.and) (Term.Apply (Term.UOp UserOp.not) w))
+              (__eo_list_concat (Term.UOp UserOp.and) ys
+                (Term.Apply (Term.Apply (Term.UOp UserOp.and) w) zs)))))
+        (Term.Boolean false) := by
+  simp only [__eo_prog_bool_and_conf2]
+
 private theorem prog_bool_and_conf2_eq_of_ne_stuck
     (xs w ys zs : Term) :
     xs ≠ Term.Stuck ->
@@ -37,7 +51,7 @@ private theorem prog_bool_and_conf2_eq_of_ne_stuck
         (andConf2Outer xs w ys zs)) (Term.Boolean false) := by
   intro hXs hW hYs hZs
   simpa [andConf2Outer, andConf2Tail, andConf2Inner, eoAnd, eoNot] using
-    __eo_prog_bool_and_conf2.eq_5 xs w ys zs hXs hW hYs hZs
+    prog_bool_and_conf2_other_eq xs w ys zs hXs hW hYs hZs
 
 private theorem facts___eo_prog_bool_and_conf2_impl
     (M : SmtModel) (hM : model_wf M) (xs w ys zs : Term) :

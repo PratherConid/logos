@@ -152,21 +152,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_indexof_nonneg_of_drop_contains
     (xs pat : List SmtValue) (i : native_Int)
     (hINonneg : 0 ≤ i) (hPat : pat ≠ [])
@@ -370,9 +355,9 @@ private theorem facts___eo_prog_str_indexof_contains_pre_impl
                   (SmtTerm.Numeral 0))
                 (SmtTerm.Boolean true)) =
             SmtValue.Boolean true at hEval
-          rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq,
+          rw [smtx_eval_eq_term_eq, model_eval_gt_eq,
             smtx_eval_str_len_term_eq, hSEval,
-            StrEqReplSupport.smtx_eval_numeral_term_eq,
+            model_eval_numeral_eq,
             StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
           simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
             __smtx_model_eval_str_len, __smtx_model_eval_eq,
@@ -400,7 +385,7 @@ private theorem facts___eo_prog_str_indexof_contains_pre_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq,
           StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-          StrSubstrContainsSupport.smtx_eval_str_substr_term_eq,
+          model_eval_str_substr_eq,
           hT₁Eval, hNEval, smtx_eval_str_len_term_eq, hT₁Eval,
           hSEval, StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
         simpa [__smtx_model_eval_str_substr, __smtx_model_eval_str_len,
@@ -472,10 +457,10 @@ private theorem facts___eo_prog_str_indexof_contains_pre_impl
       __smtx_model_eval M
         (SmtTerm.str_indexof (__eo_to_smt t₁) (__eo_to_smt s)
           (__eo_to_smt n))
-    rw [smtx_eval_str_indexof_term_eq,
-      StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+    rw [model_eval_str_indexof_eq,
+      model_eval_str_concat_eq,
       hT₁Eval, hT₂Eval, hSEval, hNEval,
-      smtx_eval_str_indexof_term_eq, hT₁Eval, hSEval, hNEval]
+      model_eval_str_indexof_eq, hT₁Eval, hSEval, hNEval]
     simpa [__smtx_model_eval_str_concat, native_seq_concat,
       __smtx_model_eval_str_indexof, Smtm.native_unpack_pack_seq]
       using congrArg SmtValue.Numeral hIndexEq

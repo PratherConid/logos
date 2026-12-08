@@ -93,18 +93,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem native_seq_replace_self_eq_nil_iff
     (xs pat : List SmtValue) :
     native_seq_replace xs pat xs = [] ↔ xs = [] := by
@@ -265,7 +253,7 @@ private theorem facts___eo_prog_str_eq_repl_self_emp_impl
                 (SmtTerm.Numeral 0)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hEmpEval,
-            smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     exact list_eq_nil_of_native_seq_len_zero _ hLenZero
@@ -318,7 +306,7 @@ private theorem facts___eo_prog_str_eq_repl_self_emp_impl
             (__eo_to_smt x))
           (__eo_to_smt emp)) =
       __smtx_model_eval M (SmtTerm.eq (__eo_to_smt x) (__eo_to_smt emp))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
       smtx_eval_eq_term_eq, hXEval, hPatEval, hEmpEval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_eq, native_veq,
       hSeqEqIff]

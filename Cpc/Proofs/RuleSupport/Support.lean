@@ -29,8 +29,8 @@ records the step explicitly, so the kernel never has to reduce the comparison.
 The non-`rfl` proof is deliberate: an `rfl` proof would make `simp` treat this
 as a definitional unfolding again. -/
 theorem SmtEval.native_zlt_eq (x y : native_Int) :
-    native_zlt x y = decide (x < y) :=
-  (native_zlt.eq_1 x y).trans rfl
+    native_zlt x y = decide (x < y) := by
+  rw [native_zlt]
 
 /-- The checker-facing and rule-proof-facing translation predicates are the
 same property; expose that fact to `simp` at their interface boundary. -/
@@ -117,27 +117,6 @@ theorem smtx_eval_int_to_bv_term_eq
     __smtx_model_eval M (SmtTerm.int_to_bv w x) =
       __smtx_model_eval_int_to_bv
         (__smtx_model_eval M w) (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT bit-vector negation terms. -/
-theorem smtx_eval_bvnot_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvnot x) =
-      __smtx_model_eval_bvnot (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT bit-vector comparison terms. -/
-theorem smtx_eval_bvcomp_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvcomp x y) =
-      __smtx_model_eval_bvcomp
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT bit-vector literals. -/
-theorem smtx_eval_binary_term_eq
-    (M : SmtModel) (w k : native_Int) :
-    __smtx_model_eval M (SmtTerm.Binary w k) = SmtValue.Binary w k := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
 @[simp] theorem smtx_eval_int_to_bv_numerals
@@ -676,39 +655,11 @@ theorem smtx_eval_extract_term_eq
         (__smtx_model_eval M x) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-/-- Stable rewrite for evaluating SMT arithmetic `to_real` terms. -/
-theorem smtx_eval_to_real_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.to_real x) =
-      __smtx_model_eval_to_real (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT arithmetic `to_int` terms. -/
-theorem smtx_eval_to_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.to_int x) =
-      __smtx_model_eval_to_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT arithmetic `is_int` terms. -/
-theorem smtx_eval_is_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.is_int x) =
-      __smtx_model_eval_is_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-- Stable rewrite for evaluating SMT string/sequence length terms. -/
 theorem smtx_eval_str_len_term_eq
     (M : SmtModel) (x : SmtTerm) :
     __smtx_model_eval M (SmtTerm.str_len x) =
       __smtx_model_eval_str_len (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT empty sequence terms. -/
-theorem smtx_eval_seq_empty_term_eq
-    (M : SmtModel) (T : SmtType) :
-    __smtx_model_eval M (SmtTerm.seq_empty T) =
-      SmtValue.Seq (SmtSeq.empty T) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
 /-- Stable rewrite for evaluating SMT sequence singleton terms. -/
@@ -747,30 +698,6 @@ theorem smtx_eval_set_union_term_eq
     __smtx_model_eval M (SmtTerm.set_union x y) =
       __smtx_model_eval_set_union
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT total rational division terms. -/
-theorem smtx_eval_qdiv_total_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.qdiv_total x y) =
-      __smtx_model_eval_qdiv_total
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-/-- Stable rewrite for evaluating SMT rational division terms. -/
-theorem smtx_eval_qdiv_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.qdiv x y) =
-      (let yr := __smtx_to_real_coerce (__smtx_model_eval M y)
-       let xr := __smtx_to_real_coerce (__smtx_model_eval M x)
-       __smtx_model_eval_ite
-        (__smtx_model_eval_eq yr
-          (SmtValue.Real (native_mk_real 0 1)))
-        (__smtx_model_eval_apply M
-          (native_model_lookup M native_qdiv_by_zero_id
-            (SmtType.FunType SmtType.Real SmtType.Real))
-          xr)
-        (__smtx_model_eval_qdiv_total xr yr)) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
 /-- Stable rewrite for evaluating SMT choice witnesses. -/
@@ -877,21 +804,6 @@ theorem smtx_typeof_int_to_bv_term_eq
       __smtx_typeof_int_to_bv w (__smtx_typeof x) := by
   rw [__smtx_typeof.eq_def] <;> simp only
 
-/-- Stable rewrite for typing SMT bit-vector negation terms. -/
-theorem smtx_typeof_bvnot_term_eq
-    (x : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvnot x) =
-      __smtx_typeof_bv_op_1 (__smtx_typeof x) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-/-- Stable rewrite for typing SMT bit-vector comparison terms. -/
-theorem smtx_typeof_bvcomp_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvcomp x y) =
-      __smtx_typeof_bv_op_2_ret
-        (__smtx_typeof x) (__smtx_typeof y) (SmtType.BitVec 1) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
 @[simp] theorem smtx_typeof_int_to_bv_numerals
     (w k : native_Int)
     (hNonneg : native_zleq 0 w = true) :
@@ -943,6 +855,15 @@ by
       · apply ih
         intro t ht
         exact hPremises t (by simp [ht])
+
+/-! The arms of `__eo_is_list` that this module and its importers rewrite with. Lean makes the
+equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and numbers them
+by arm (`eq_N`), so the arms are named here once. -/
+
+/-- The last arm of `__eo_is_list`, when no earlier arm matches. -/
+theorem eo_is_list_other_eq (f a : Term) (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __eo_is_list f a = __eo_is_ok (__eo_get_nil_rec f a) := by
+  simp only [__eo_is_list]
 
 /-- Shows that `premiseAndFormulaList` is recognized as an `and`-list by `__eo_is_list`. -/
 theorem premiseAndFormulaList_is_and_list :

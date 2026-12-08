@@ -175,7 +175,7 @@ private theorem facts___eo_prog_str_repl_repl_tgt_no_ctn_impl
           (SmtTerm.str_replace (__eo_to_smt y) (__eo_to_smt z)
             (__eo_to_smt w))) =
       __smtx_model_eval M (__eo_to_smt x)
-    rw [smtx_eval_str_replace_term_eq, smtx_eval_str_replace_term_eq,
+    rw [model_eval_str_replace_eq, model_eval_str_replace_eq,
       hXEval, hYEval, hZEval, hWEval]
     simp [__smtx_model_eval_str_replace, Smtm.native_unpack_pack_seq,
       native_seq_replace_tgt_no_contains _ _ _ _ hAbsent,

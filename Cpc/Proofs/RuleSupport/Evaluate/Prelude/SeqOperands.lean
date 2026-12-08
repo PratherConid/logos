@@ -144,7 +144,7 @@ theorem EvaluateProofInternal.smt_string_seq_type_inv
       SmtType.Seq T) :
     native_string_valid str = true ∧ T = SmtType.Char := by
   change __smtx_typeof (SmtTerm.String str) = SmtType.Seq T at hTy
-  rw [__smtx_typeof.eq_4] at hTy
+  rw [typeof_string_eq] at hTy
   cases hValid : native_string_valid str
   · simp [native_ite, hValid] at hTy
   · simp [native_ite, hValid] at hTy
@@ -166,7 +166,7 @@ theorem EvaluateProofInternal.eo_len_seq_arg_of_nonstuck
     exact ⟨str, rfl, hValid, hT⟩
   case Binary w n =>
     change __smtx_typeof (SmtTerm.Binary w n) = SmtType.Seq T at hTy
-    rw [__smtx_typeof.eq_5] at hTy
+    rw [typeof_binary_eq] at hTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq n (native_mod_total n (native_int_pow2 w))) <;>
@@ -188,7 +188,7 @@ theorem EvaluateProofInternal.eo_extract_same_seq_int_args_of_nonstuck
       exact ⟨str, i, rfl, rfl, hValid, hT⟩
   case Binary w nval =>
     change __smtx_typeof (SmtTerm.Binary w nval) = SmtType.Seq T at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq nval (native_mod_total nval (native_int_pow2 w))) <;>
@@ -214,7 +214,7 @@ theorem EvaluateProofInternal.eo_extract_seq_args_of_nonstuck
         exact ⟨str, start, stop, rfl, rfl, rfl, hValid, hT⟩
   case Binary w nval =>
     change __smtx_typeof (SmtTerm.Binary w nval) = SmtType.Seq T at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq nval (native_mod_total nval (native_int_pow2 w))) <;>
@@ -234,7 +234,7 @@ theorem EvaluateProofInternal.eo_extract_seq_char_numeral_args_of_nonstuck
   case Binary w nval =>
     change __smtx_typeof (SmtTerm.Binary w nval) =
       SmtType.Seq SmtType.Char at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq nval (native_mod_total nval (native_int_pow2 w))) <;>
@@ -277,11 +277,11 @@ theorem EvaluateProofInternal.eo_find_to_str_seq_args_of_nonstuck
         EvaluateProofInternal.native_string_valid_of_string_type hyTy, rfl⟩
     case Numeral n =>
       change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Seq T at hyTy
-      rw [__smtx_typeof.eq_2] at hyTy
+      rw [typeof_numeral_eq] at hyTy
       cases hyTy
   case Numeral n =>
     change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Seq T at hxTy
-    rw [__smtx_typeof.eq_2] at hxTy
+    rw [typeof_numeral_eq] at hxTy
     cases hxTy
 
 theorem EvaluateProofInternal.str_replace_run_repl_string_of_nonneg

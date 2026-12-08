@@ -79,26 +79,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y n) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -167,22 +147,6 @@ private theorem conclusion_typed (t n r : Term) (T : SmtType)
   exact RuleProofs.eo_has_bool_type_eq_of_same_smt_type _ _
     (hl.trans hright.symm) (by rw [hl]; simp)
 
-private theorem eval_rev (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_rev a) = __smtx_model_eval_str_rev (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def]
-private theorem eval_plus (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.plus a b) =
-      __smtx_model_eval_plus (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-private theorem eval_neg (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg a b) =
-      __smtx_model_eval__ (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-private theorem eval_leq (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq a b) =
-      __smtx_model_eval_leq (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem elem_pack (T : SmtType) (xs : List SmtValue) :
     __smtx_elem_typeof_seq_value (native_pack_seq T xs) = T := by
   induction xs with
@@ -207,8 +171,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t n r : Term)
     | intro_true _ he =>
       change __smtx_model_eval M (SmtTerm.eq (SmtTerm.leq (SmtTerm.str_len (__eo_to_smt r))
         (SmtTerm.Numeral 1)) (SmtTerm.Boolean true)) = SmtValue.Boolean true at he
-      simp only [smtx_eval_eq_term_eq, eval_leq, smtx_eval_str_len_term_eq,
-        smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq, hre] at he
+      simp only [smtx_eval_eq_term_eq, model_eval_leq_eq, smtx_eval_str_len_term_eq,
+        model_eval_numeral_eq, smtx_eval_boolean_term_eq, hre] at he
       have hi : ((native_unpack_seq rs).length : Int) ≤ 1 := by
         simpa [__smtx_model_eval_eq, __smtx_model_eval_leq, __smtx_model_eval_str_len,
           native_seq_len, native_veq, native_zleq] using he
@@ -221,8 +185,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t n r : Term)
         (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt t))
           (SmtTerm.plus (__eo_to_smt n) (SmtTerm.plus (SmtTerm.Numeral 1) (SmtTerm.Numeral 0))))
         (__eo_to_smt r)))
-    simp only [smtx_eval_str_update_term_eq, eval_rev, eval_neg, eval_plus,
-      smtx_eval_str_len_term_eq, smtx_eval_numeral_term_eq, hte, hre, hne]
+    simp only [model_eval_str_update_eq, model_eval_str_rev_eq, model_eval_neg_eq,
+      model_eval_plus_eq, smtx_eval_str_len_term_eq, model_eval_numeral_eq, hte, hre, hne]
     simp [__smtx_model_eval_str_update, __smtx_model_eval_str_rev, __smtx_model_eval_str_len,
       __smtx_model_eval__, __smtx_model_eval_plus, native_zplus, native_zneg,
       native_seq_len, native_seq_rev, Smtm.native_unpack_pack_seq, elem_pack,

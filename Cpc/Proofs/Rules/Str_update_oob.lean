@@ -89,26 +89,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y n) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (t n len : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr t n len) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M t)
-        (__smtx_model_eval M n) (__smtx_model_eval M len) := by
-  rw [__smtx_model_eval.eq_def]
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem prog_str_update_oob_info
     (t n r P : Term)
     (hProg : __eo_prog_str_update_oob t n r (Proof.pf P) ≠
@@ -224,8 +204,8 @@ private theorem facts___eo_prog_str_update_oob_impl
               (SmtTerm.str_substr (__eo_to_smt t) (__eo_to_smt n) (SmtTerm.Numeral 1)))
               (SmtTerm.Numeral 0)) = SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq,
-          smtx_eval_str_substr_term_eq, hTEval, hNEval,
-          smtx_eval_numeral_term_eq, smtx_eval_numeral_term_eq] at hEval
+          model_eval_str_substr_eq, hTEval, hNEval,
+          model_eval_numeral_eq, model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_str_substr, __smtx_model_eval_str_len,
           __smtx_model_eval_eq, native_seq_len, Smtm.native_unpack_pack_seq,
           native_veq, native_nat_to_int] using hEval
@@ -248,7 +228,7 @@ private theorem facts___eo_prog_str_update_oob_impl
     change __smtx_model_eval M
         (SmtTerm.str_update (__eo_to_smt t) (__eo_to_smt n) (__eo_to_smt r)) =
       __smtx_model_eval M (__eo_to_smt t)
-    rw [smtx_eval_str_update_term_eq, hTEval, hNEval, hREval]
+    rw [model_eval_str_update_eq, hTEval, hNEval, hREval]
     rcases hOutOfBounds with hOut | hOut <;>
       simp [__smtx_model_eval_str_update, native_seq_update, native_seq_len,
         hOut, native_pack_unpack_seq]

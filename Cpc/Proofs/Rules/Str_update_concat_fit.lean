@@ -83,27 +83,12 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y n) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtType)
     (h : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T) :
     ∃ xs, __smtx_model_eval M (__eo_to_smt a) = SmtValue.Seq xs := by
   apply seq_value_canonical
   simpa [h] using smt_model_eval_preserves_type_of_non_none M hM (__eo_to_smt a)
     (term_has_non_none_of_type_eq h (by simp))
-
-
-private theorem eval_concat (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat a b) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 
 private abbrev tail (ps r qs : Term) :=
   __eo_list_concat Term.str_concat ps (mkConcat r qs)
@@ -226,11 +211,6 @@ private theorem eval_tail (M : SmtModel) (hM : model_wf M)
   rw [hv] at hRel ⊢
   exact (RuleProofs.smt_value_rel_iff_eq _ _ (by rintro ⟨r1, r2, _, h⟩; cases h)).mp hRel
 
-private theorem eval_plus (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.plus a b) =
-      __smtx_model_eval_plus (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
     (p ps r qs n x : Term) (T : SmtType)
     (hp : __smtx_typeof (__eo_to_smt p) = SmtType.Seq T)
@@ -263,8 +243,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
           (SmtTerm.plus (__eo_to_smt n) (SmtTerm.Numeral 0)))) = SmtValue.Boolean true at he
       have hZero : __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 := by
         rw [__smtx_model_eval.eq_def]
-      simp only [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, eval_concat,
-        eval_plus, hpe, hpse, hne, hZero] at he
+      simp only [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, model_eval_str_concat_eq,
+        model_eval_plus_eq, hpe, hpse, hne, hZero] at he
       simp [__smtx_model_eval_eq, __smtx_model_eval_str_len, __smtx_model_eval_str_concat,
         __smtx_model_eval_plus, native_seq_concat, native_seq_len,
         Smtm.native_unpack_pack_seq, native_veq, native_zplus, native_nat_to_int,
@@ -289,7 +269,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       (SmtTerm.str_concat (__eo_to_smt p) (__eo_to_smt (tail ps r qs)))
       (__eo_to_smt n) (__eo_to_smt x)) =
       __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt p) (__eo_to_smt (tail ps x qs)))
-    simp only [smtx_eval_str_update_term_eq, eval_concat, hFlatR, hFlatX]
+    simp only [model_eval_str_update_eq, model_eval_str_concat_eq, hFlatR, hFlatX]
     change __smtx_model_eval_str_update
       (__smtx_model_eval_str_concat (__smtx_model_eval M (__eo_to_smt p))
         (__smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt ps)
@@ -298,7 +278,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       __smtx_model_eval_str_concat (__smtx_model_eval M (__eo_to_smt p))
         (__smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt ps)
           (SmtTerm.str_concat (__eo_to_smt x) (__eo_to_smt qs))))
-    simp only [eval_concat, hpe, hpse, hre, hqse, hxe, hne, hi]
+    simp only [model_eval_str_concat_eq, hpe, hpse, hre, hqse, hxe, hne, hi]
     simp [__smtx_model_eval_str_update, __smtx_model_eval_str_concat, native_seq_concat,
       Smtm.native_unpack_pack_seq, elem_typeof_pack_seq, ← List.append_assoc]
     simpa only [List.length_append, Int.ofNat_eq_natCast, Int.natCast_add] using

@@ -11,6 +11,18 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
+/-- The last arm of `__eo_prog_bv_ite_equal_cond_2`, when no earlier arm matches. -/
+private theorem prog_bv_ite_equal_cond_2_other_eq
+    (c t t2 e : Term) (hC : c ≠ Term.Stuck) (hT : t ≠ Term.Stuck) (hT2 : t2 ≠ Term.Stuck)
+    (hE : e ≠ Term.Stuck) :
+    __eo_prog_bv_ite_equal_cond_2 c t t2 e =
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t)
+            (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t2) e)))
+        (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t) e) := by
+  simp only [__eo_prog_bv_ite_equal_cond_2]
+
 private theorem prog_bv_ite_equal_cond_2_eq_of_ne_stuck
     (c1 t1 t2 e1 : Term) :
     c1 ≠ Term.Stuck ->
@@ -22,7 +34,7 @@ private theorem prog_bv_ite_equal_cond_2_eq_of_ne_stuck
         (bvIte c1 t1 (bvIte c1 t2 e1)))
         (bvIte c1 t1 e1) := by
   intro hC1 hT1 hT2 hE1
-  rw [__eo_prog_bv_ite_equal_cond_2.eq_5 c1 t1 t2 e1 hC1 hT1 hT2 hE1]
+  rw [prog_bv_ite_equal_cond_2_other_eq c1 t1 t2 e1 hC1 hT1 hT2 hE1]
   rfl
 
 private theorem typeof_args_of_prog_bv_ite_equal_cond_2_bool

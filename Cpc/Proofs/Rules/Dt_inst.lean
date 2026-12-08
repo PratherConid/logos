@@ -13,6 +13,8 @@ import all Cpc.Proofs.Translation.EoTypeofCore
 public import Cpc.Proofs.Translation.Inversions
 import all Cpc.Proofs.Translation.Inversions
 public import Cpc.Proofs.RuleSupport.TupleSpineSupport
+public import Cpc.Proofs.RuleSupport.DtCollapseSelectorSupport
+import all Cpc.Proofs.RuleSupport.DtCollapseSelectorSupport
 
 open Eo
 open SmtEval
@@ -367,8 +369,8 @@ private theorem assoc_nil_nth_cons_succ
     __assoc_nil_nth Term.__eo_List_cons xs (Term.Numeral rel) := by
   have hRelNe : ((Nat.succ rel : Nat) : Int) ≠ 0 :=
     Int.ofNat_ne_zero.mpr (Nat.succ_ne_zero rel)
-  rw [__assoc_nil_nth.eq_5]
-  · rw [__eo_l_1___assoc_nil_nth.eq_3]
+  rw [assoc_nil_nth_other_eq]
+  · rw [assoc_nil_nth_l1_apply_eq]
     · simp [__eo_requires, __eo_eq, __eo_add, native_zplus, native_ite,
         native_teq, native_not, SmtEval.native_not]
     · intro h

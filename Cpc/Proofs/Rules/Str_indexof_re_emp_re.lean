@@ -23,15 +23,15 @@ private theorem native_re_prefix_match_len?_empty_of_nullable
     (r : SmtRegLan) (xs : native_String)
     (h : native_re_nullable r = true) :
   native_re_prefix_match_len? r xs = some 0 := by
-  rw [native_re_prefix_match_len?.eq_1]
+  rw [native_re_prefix_match_len?]
   cases xs with
   | nil =>
       simp only [impl_native_string_to_values, List.map]
-      rw [impl_native_re_prefix_match_len_go.eq_1]
+      rw [impl_native_re_prefix_match_len_go_nil_eq]
       simp [h]
   | cons c cs =>
       simp only [impl_native_string_to_values, List.map]
-      rw [impl_native_re_prefix_match_len_go.eq_2]
+      rw [impl_native_re_prefix_match_len_go_cons_eq]
       simp [h]
 
 private theorem native_re_find_idx_from_empty_of_nullable

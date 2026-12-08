@@ -145,14 +145,6 @@ theorem eo_typeof_str_indexof_args_of_ne_stuck
                   subst aB
                   simp
 
-theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem smt_typeof_str_indexof_of_seq
     (x y n : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T)

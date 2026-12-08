@@ -31,20 +31,29 @@ private abbrev concl (xs ys : Term) : Term :=
 private abbrev mkConcl (xs ys : Term) : Term :=
   __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (lhs xs ys)) sigma
 
-private theorem prog_mk_form (xs ys : Term)
-    (hxs : xs ≠ Term.Stuck) (hys : ys ≠ Term.Stuck) :
-    __eo_prog_re_union_all xs ys = mkConcl xs ys := by
-  change __eo_prog_re_union_all xs ys =
-    __eo_mk_apply
-      (__eo_mk_apply (Term.UOp UserOp.eq)
-        (__eo_list_concat (Term.UOp UserOp.re_union) xs
-          (Term.Apply
-            (Term.Apply (Term.UOp UserOp.re_union)
-              (Term.Apply (Term.UOp UserOp.re_mult)
-                (Term.UOp UserOp.re_allchar)))
-            ys)))
-      (Term.Apply (Term.UOp UserOp.re_mult) (Term.UOp UserOp.re_allchar))
-  exact __eo_prog_re_union_all.eq_3 xs ys hxs hys
+/-- `__eo_prog_re_union_all` is stuck when `xs` is stuck. -/
+private theorem prog_re_union_all_xs_stuck_eq (ys : Term) :
+    __eo_prog_re_union_all Term.Stuck ys = Term.Stuck := by
+  simp only [__eo_prog_re_union_all]
+
+/-- `__eo_prog_re_union_all` is stuck when `ys` is stuck. -/
+private theorem prog_re_union_all_ys_stuck_eq (xs : Term) (hXs : xs ≠ Term.Stuck) :
+    __eo_prog_re_union_all xs Term.Stuck = Term.Stuck := by
+  simp only [__eo_prog_re_union_all]
+
+/-- The last arm of `__eo_prog_re_union_all`, when no earlier arm matches. -/
+private theorem prog_re_union_all_other_eq
+    (xs ys : Term) (hXs : xs ≠ Term.Stuck) (hYs : ys ≠ Term.Stuck) :
+    __eo_prog_re_union_all xs ys =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.eq)
+          (__eo_list_concat (Term.UOp UserOp.re_union) xs
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.re_union)
+                (Term.Apply (Term.UOp UserOp.re_mult) (Term.UOp UserOp.re_allchar)))
+              ys)))
+        (Term.Apply (Term.UOp UserOp.re_mult) (Term.UOp UserOp.re_allchar)) := by
+  simp only [__eo_prog_re_union_all]
 
 private theorem list_concat_lists_of_ne_stuck (f a b : Term) :
     __eo_list_concat f a b ≠ Term.Stuck ->
@@ -88,7 +97,7 @@ private theorem smtx_typeof_sigma :
     __smtx_typeof (__eo_to_smt sigma) = SmtType.RegLan := by
   change __smtx_typeof (SmtTerm.re_mult SmtTerm.re_allchar) =
     SmtType.RegLan
-  rw [typeof_re_mult_eq, __smtx_typeof.eq_104]
+  rw [typeof_re_mult_eq, typeof_re_allchar_eq]
   decide +kernel
 
 private theorem smtx_model_eval_sigma (M : SmtModel) :
@@ -237,18 +246,18 @@ by
                   have hA1Ne : a1 ≠ Term.Stuck := by
                     intro h
                     subst a1
-                    exact hProgLocal (__eo_prog_re_union_all.eq_1 a2)
+                    exact hProgLocal (ReUnionAllProof.prog_re_union_all_xs_stuck_eq a2)
                   have hA2Ne : a2 ≠ Term.Stuck := by
                     intro h
                     subst a2
                     exact hProgLocal
-                      (__eo_prog_re_union_all.eq_2 a1 hA1Ne)
+                      (ReUnionAllProof.prog_re_union_all_ys_stuck_eq a1 hA1Ne)
                   have hProgMk :
                       __eo_cmd_step_proven s CRule.re_union_all
                           (CArgList.cons a1 (CArgList.cons a2 CArgList.nil))
                           CIndexList.nil =
                         ReUnionAllProof.mkConcl a1 a2 :=
-                    ReUnionAllProof.prog_mk_form a1 a2 hA1Ne hA2Ne
+                    ReUnionAllProof.prog_re_union_all_other_eq a1 a2 hA1Ne hA2Ne
                   have hMkNe :
                       ReUnionAllProof.mkConcl a1 a2 ≠ Term.Stuck := by
                     simpa [hProgMk] using hProg

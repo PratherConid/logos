@@ -194,13 +194,6 @@ private theorem prog_str_substr_len_include_pre_info
       substrLenIncludePreSuffixList, substrLenIncludePreNil,
       __eo_mk_apply, __eo_list_singleton_elim]
 
-private theorem smtx_eval_neg_term_eq_local
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg x y) =
-      __smtx_model_eval__
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem typed___eo_prog_str_substr_len_include_pre_impl
     (s1 s2 s3 n P : Term)
     (hS1Trans : RuleProofs.eo_has_smt_translation s1)
@@ -437,7 +430,7 @@ private theorem facts___eo_prog_str_substr_len_include_pre_impl
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt s2) (__eo_to_smt s3)) =
       SmtValue.Seq tailSeq
-    rw [smtx_eval_str_concat_term_eq, hS2Eval, hS3Eval]
+    rw [model_eval_str_concat_eq, hS2Eval, hS3Eval]
     simp [tailSeq, __smtx_model_eval_str_concat, native_seq_concat]
   have hElimTy :
       __smtx_typeof (__eo_to_smt (__str_nary_elim tail)) =
@@ -486,7 +479,7 @@ private theorem facts___eo_prog_str_substr_len_include_pre_impl
                 (SmtTerm.str_len (__eo_to_smt s1)))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq, hNEval,
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hNEval,
           smtx_eval_str_len_term_eq, hS1Eval,
           smtx_eval_boolean_term_eq] at hEval
         have hLeBool :
@@ -512,11 +505,11 @@ private theorem facts___eo_prog_str_substr_len_include_pre_impl
               (SmtTerm.neg (__eo_to_smt n)
                 (SmtTerm.str_len (__eo_to_smt s1))))
             (__eo_to_smt (substrLenIncludePreNil s1))))
-    rw [smtx_eval_str_substr_term_eq, smtx_eval_str_concat_term_eq,
-      smtx_eval_str_concat_term_eq, smtx_eval_str_concat_term_eq,
-      smtx_eval_str_substr_term_eq, smtx_eval_neg_term_eq_local,
+    rw [model_eval_str_substr_eq, model_eval_str_concat_eq,
+      model_eval_str_concat_eq, model_eval_str_concat_eq,
+      model_eval_str_substr_eq, model_eval_neg_eq,
       smtx_eval_str_len_term_eq, hS1Eval, hTailEval, hElimEval,
-      hNilEval, hNEval, smtx_eval_numeral_term_eq]
+      hNilEval, hNEval, model_eval_numeral_eq]
     rw [hElimSeqEq]
     simp [__smtx_model_eval_str_substr, __smtx_model_eval_str_concat,
       __smtx_model_eval_str_len, __smtx_model_eval__,

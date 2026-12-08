@@ -4,7 +4,7 @@
 #
 # These hold today and each one has drifted at least once, so they are checked
 # rather than documented.  Nothing here builds anything: it is a grep pass over
-# a dozen files and runs in well under a second.
+# a dozen files (and, for check 6, every Lean source) and runs in about a second.
 #
 # Each check below says what it is for and what went wrong when it was absent.
 
@@ -153,26 +153,35 @@ for pkg in Cpc CpcMini; do
   fi
 done
 
-# 6. The checker layer names no arm of a generated definition by number.
+# 6. No Lean source names an arm of a definition by number.
 #
-# `__smtx_typeof.eq_<n>` and `__smtx_model_eval.eq_<n>` are the arm numbering
-# the compiler happened to emit for one signature, and it moves when the
-# operator set does: the `and` arm of `__smtx_model_eval` is `eq_9` in Cpc and
-# `eq_7` in CpcMini.  A checker-layer proof that names a number typechecks
-# against one signature and silently means something else against another --
-# which is exactly how CheckerState.lean and Common.lean forked.  The arms this
-# layer needs are named in Proofs/Common.lean instead.
-echo "Checking that the checker layer names no generated arm by number..."
-for pkg in Cpc CpcMini; do
-  hits=$(grep -Hn '\.eq_[0-9]' $(core_files "${pkg}") 2>/dev/null || true)
-  if [ -n "${hits}" ]; then
-    bad "${pkg} checker layer names generated equation lemmas by arm number:"
-    printf '%s\n' "${hits}" | sed 's/^/    /' >&2
-    bad "  Add a named lemma in ${pkg}/Proofs/Common.lean and use that instead."
-  else
-    note "${pkg}: no arm numbers"
-  fi
-done
+# `f.eq_<n>` is the arm numbering the compiler happened to emit for one
+# definition, and it moves when the arms do: the `and` arm of
+# `__smtx_model_eval` is `eq_9` in Cpc and `eq_7` in CpcMini, and the arms of a
+# generated `__eo_prog_<rule>` move whenever the generator reorders them.  A
+# proof that names a number typechecks against one numbering and silently means
+# something else against another -- which is exactly how CheckerState.lean and
+# Common.lean forked.  Proofs name the arm instead: the checker layer's arms
+# are in Proofs/ModelEval.lean and Proofs/Common.lean, the other arms of the
+# SMT model in Proofs/SmtArms.lean, and the arms of other definitions in the
+# module that uses them (or one all their users import).  `f.eq_def` does not
+# depend on the order of the arms, so it is fine.
+#
+# The files are git's: tracked ones, and new ones not yet added, but not those
+# .gitignore excludes (the build trees and scratch/).
+echo "Checking that no Lean source names a generated arm by number..."
+n_sources=$(git ls-files -co --exclude-standard -- '*.lean' | wc -l | tr -d ' ')
+hits=$(git ls-files -z -co --exclude-standard -- '*.lean' \
+         | xargs -0 grep -Hn '\.eq_[0-9]' 2>/dev/null || true)
+if [ "${n_sources}" = "0" ]; then
+  bad "found no Lean sources (git ls-files): is this a git checkout?"
+elif [ -n "${hits}" ]; then
+  bad "Lean sources name generated equation lemmas by arm number:"
+  printf '%s\n' "${hits}" | sed 's/^/    /' >&2
+  bad "  Name the arm with a lemma instead (see check 6 in this script) and use that."
+else
+  note "${n_sources} Lean sources: no arm numbers"
+fi
 
 echo
 if [ "${fail}" = "0" ]; then

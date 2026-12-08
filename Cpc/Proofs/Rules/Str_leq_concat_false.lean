@@ -620,8 +620,8 @@ by
                                                   (__eo_to_smt sTail))) =
                                             SmtValue.Boolean false
                                           rw [smtx_eval_str_leq_term_eq,
-                                            smtx_eval_str_concat_term_eq,
-                                            smtx_eval_str_concat_term_eq,
+                                            model_eval_str_concat_eq,
+                                            model_eval_str_concat_eq,
                                             hTEval, hTTailEval, hSEval,
                                             hSTailEval]
                                           change __smtx_model_eval_str_leq

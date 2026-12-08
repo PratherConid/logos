@@ -39,12 +39,6 @@ private abbrev mkConcl (xs r ys : Term) : Term :=
   __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (lhs xs r ys))
     (rhs xs r ys)
 
-private theorem prog_mk_form (xs r ys : Term)
-    (hxs : xs ≠ Term.Stuck) (hr : r ≠ Term.Stuck)
-    (hys : ys ≠ Term.Stuck) :
-    __eo_prog_re_concat_star_swap xs r ys = mkConcl xs r ys := by
-  exact __eo_prog_re_concat_star_swap.eq_4 xs r ys hxs hr hys
-
 private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
     (h : __eo_typeof_re_mult T ≠ Term.Stuck) : T = Term.RegLan := by
   cases T with
@@ -226,8 +220,9 @@ by
                 __eo_cmd_step_proven s CRule.re_concat_star_swap
                     (CArgList.cons a1
                       (CArgList.cons a2 (CArgList.cons a3 CArgList.nil)))
-                    CIndexList.nil = ReConcatStarSwapProof.mkConcl a1 a2 a3 :=
-              ReConcatStarSwapProof.prog_mk_form a1 a2 a3 hA1Ne hA2Ne hA3Ne
+                    CIndexList.nil = ReConcatStarSwapProof.mkConcl a1 a2 a3 := by
+              change __eo_prog_re_concat_star_swap a1 a2 a3 = _
+              simp only [__eo_prog_re_concat_star_swap]
             have hMkNe : ReConcatStarSwapProof.mkConcl a1 a2 a3 ≠
                 Term.Stuck := by simpa [hProgMk] using hProg
             have hEqFunNe : __eo_mk_apply (Term.UOp UserOp.eq)

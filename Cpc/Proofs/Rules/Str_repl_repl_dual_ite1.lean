@@ -220,7 +220,7 @@ private theorem facts___eo_prog_str_repl_repl_dual_ite1_impl
         (SmtTerm.ite
           (SmtTerm.str_contains (__eo_to_smt x) (__eo_to_smt y))
           (__eo_to_smt x) (__eo_to_smt w))
-    rw [smtx_eval_str_replace_term_eq, smtx_eval_str_replace_term_eq,
+    rw [model_eval_str_replace_eq, model_eval_str_replace_eq,
       smtx_eval_ite_term_eq, smtx_eval_str_contains_term_eq,
       hXEval, hYEval, hZEval, hWEval]
     cases hContains :

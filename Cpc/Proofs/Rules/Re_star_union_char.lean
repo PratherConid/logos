@@ -38,10 +38,27 @@ private abbrev mkConcl (xs ys : Term) : Term :=
     (__eo_mk_apply (Term.UOp UserOp.eq)
       (__eo_mk_apply (Term.UOp UserOp.re_mult) (body xs ys))) sigma
 
-private theorem prog_mk_form (xs ys : Term)
-    (hxs : xs ≠ Term.Stuck) (hys : ys ≠ Term.Stuck) :
-    __eo_prog_re_star_union_char xs ys = mkConcl xs ys := by
-  exact __eo_prog_re_star_union_char.eq_3 xs ys hxs hys
+/-- `__eo_prog_re_star_union_char` is stuck when `x` is stuck. -/
+private theorem prog_re_star_union_char_x_stuck_eq (y : Term) :
+    __eo_prog_re_star_union_char Term.Stuck y = Term.Stuck := by
+  simp only [__eo_prog_re_star_union_char]
+
+/-- `__eo_prog_re_star_union_char` is stuck when `y` is stuck. -/
+private theorem prog_re_star_union_char_y_stuck_eq (x : Term) (hX : x ≠ Term.Stuck) :
+    __eo_prog_re_star_union_char x Term.Stuck = Term.Stuck := by
+  simp only [__eo_prog_re_star_union_char]
+
+/-- The last arm of `__eo_prog_re_star_union_char`, when no earlier arm matches. -/
+private theorem prog_re_star_union_char_other_eq
+    (x y : Term) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
+    __eo_prog_re_star_union_char x y =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.eq)
+          (__eo_mk_apply (Term.UOp UserOp.re_mult)
+            (__eo_list_concat (Term.UOp UserOp.re_union) x
+              (Term.Apply (Term.Apply (Term.UOp UserOp.re_union) (Term.UOp UserOp.re_allchar)) y))))
+        (Term.Apply (Term.UOp UserOp.re_mult) (Term.UOp UserOp.re_allchar)) := by
+  simp only [__eo_prog_re_star_union_char]
 
 private theorem smtx_typeof_allchar :
     __smtx_typeof (__eo_to_smt allchar) = SmtType.RegLan := by
@@ -51,7 +68,7 @@ private theorem smtx_typeof_sigma :
     __smtx_typeof (__eo_to_smt sigma) = SmtType.RegLan := by
   change __smtx_typeof (SmtTerm.re_mult SmtTerm.re_allchar) =
     SmtType.RegLan
-  rw [typeof_re_mult_eq, __smtx_typeof.eq_104]
+  rw [typeof_re_mult_eq, typeof_re_allchar_eq]
   decide +kernel
 
 private theorem smtx_model_eval_allchar (M : SmtModel) :
@@ -193,18 +210,18 @@ by
                   have hA1Ne : a1 ≠ Term.Stuck := by
                     intro h
                     subst a1
-                    exact hProgLocal (__eo_prog_re_star_union_char.eq_1 a2)
+                    exact hProgLocal (ReStarUnionCharProof.prog_re_star_union_char_x_stuck_eq a2)
                   have hA2Ne : a2 ≠ Term.Stuck := by
                     intro h
                     subst a2
                     exact hProgLocal
-                      (__eo_prog_re_star_union_char.eq_2 a1 hA1Ne)
+                      (ReStarUnionCharProof.prog_re_star_union_char_y_stuck_eq a1 hA1Ne)
                   have hProgMk :
                       __eo_cmd_step_proven s CRule.re_star_union_char
                           (CArgList.cons a1 (CArgList.cons a2 CArgList.nil))
                           CIndexList.nil =
                         ReStarUnionCharProof.mkConcl a1 a2 :=
-                    ReStarUnionCharProof.prog_mk_form a1 a2 hA1Ne hA2Ne
+                    ReStarUnionCharProof.prog_re_star_union_char_other_eq a1 a2 hA1Ne hA2Ne
                   have hMkNe : ReStarUnionCharProof.mkConcl a1 a2 ≠
                       Term.Stuck := by
                     simpa [hProgMk] using hProg

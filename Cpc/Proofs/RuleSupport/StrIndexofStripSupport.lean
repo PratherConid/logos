@@ -103,14 +103,6 @@ theorem seq_empty_seq_ne_stuck (T : Term) :
   case UOp op =>
     cases op <;> simp [__seq_empty, Term.Seq]
 
-theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem native_seq_indexof_nonneg_of_drop_contains
     (xs pat : List SmtValue) (i : native_Int)
     (hINonneg : 0 ≤ i) (hILe : Int.toNat i ≤ xs.length)

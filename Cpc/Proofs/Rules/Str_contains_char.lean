@@ -256,10 +256,6 @@ private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
 
-private theorem smtx_eval_numeral_term_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem native_seq_indexof_rec_nil
     (xs : List SmtValue) (i fuel : Nat)
     (hFuel : fuel ≠ 0) :
@@ -494,7 +490,7 @@ private theorem facts___eo_prog_str_contains_char_impl
                 (SmtTerm.Numeral 1)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hXEval,
-            smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     have hLenInt : ((native_unpack_seq sx).length : Int) = 1 := by

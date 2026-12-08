@@ -90,7 +90,7 @@ private theorem typed___eo_prog_arith_int_div_total_over_mod_impl
     simp [native_ite, native_Teq, hSmtT, hSmtS]
   have hRhsTy : __smtx_typeof (__eo_to_smt (Term.Numeral 0)) = SmtType.Int := by
     change __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int
-    rw [__smtx_typeof.eq_2]
+    rw [typeof_numeral_eq]
   rw [prog_arith_int_div_total_over_mod_eq t s ht hs]
   exact RuleProofs.eo_has_bool_type_eq_of_same_smt_type _ _
     (by rw [hLhsTy, hRhsTy]) (by rw [hLhsTy]; simp)
@@ -119,14 +119,14 @@ private theorem facts___eo_prog_arith_int_div_total_over_mod_impl
     change __smtx_model_eval M (SmtTerm.div_total
       (SmtTerm.mod_total (__eo_to_smt t) (__eo_to_smt s)) (__eo_to_smt s)) =
         SmtValue.Numeral 0
-    rw [__smtx_model_eval.eq_32, __smtx_model_eval.eq_33, hEvalT, hEvalS]
+    rw [model_eval_div_total_eq, model_eval_mod_total_eq, hEvalT, hEvalS]
     change SmtValue.Numeral (native_div_total (native_mod_total a b) b) =
       SmtValue.Numeral 0
     simp only [SmtEval.native_div_total, SmtEval.native_mod_total, int_emod_ediv_self]
   have hEvalRhs :
       __smtx_model_eval M (__eo_to_smt (Term.Numeral 0)) = SmtValue.Numeral 0 := by
     change __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0
-    rw [__smtx_model_eval.eq_2]
+    rw [model_eval_numeral_eq]
   exact RuleProofs.eo_interprets_eq_of_rel M _ _ hProgBool <| by
     rw [hEvalLhs, hEvalRhs]
     exact RuleProofs.smt_value_rel_refl _

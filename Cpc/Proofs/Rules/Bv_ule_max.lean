@@ -24,6 +24,39 @@ private theorem eo_and_eq_true_right_local {x y : Term} :
   intro h
   exact (RuleProofs.eo_and_eq_true_args x y h).2
 
+/-- `__eo_prog_bv_ule_max` is stuck when `x` is stuck. -/
+private theorem prog_bv_ule_max_x_stuck_eq (n w : Term) (pf pf2 : Proof) :
+    __eo_prog_bv_ule_max Term.Stuck n w pf pf2 = Term.Stuck := by
+  simp only [__eo_prog_bv_ule_max]
+
+/-- `__eo_prog_bv_ule_max` is stuck when `n` is stuck. -/
+private theorem prog_bv_ule_max_n_stuck_eq (x w : Term) (pf pf2 : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_ule_max x Term.Stuck w pf pf2 = Term.Stuck := by
+  simp only [__eo_prog_bv_ule_max]
+
+/-- `__eo_prog_bv_ule_max` is stuck when `w` is stuck. -/
+private theorem prog_bv_ule_max_w_stuck_eq
+    (x n : Term) (pf pf2 : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck) :
+    __eo_prog_bv_ule_max x n Term.Stuck pf pf2 = Term.Stuck := by
+  simp only [__eo_prog_bv_ule_max]
+
+/-- `__eo_prog_bv_ule_max` is stuck when no earlier arm matches. -/
+private theorem prog_bv_ule_max_other_eq
+    (x n w : Term) (pf pf2 : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck)
+    (hW : w ≠ Term.Stuck)
+    (hPf : ∀ (w2 x2 n2 x3 : Term),
+      pf = Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2)) →
+      pf2 ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) n2)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.neg)
+              (Term.Apply (Term.UOp UserOp.int_pow2) (Term.Apply (Term.UOp UserOp._at_bvsize) x3)))
+            (Term.Numeral 1)))) :
+    __eo_prog_bv_ule_max x n w pf pf2 = Term.Stuck := by
+  simp only [__eo_prog_bv_ule_max]
+
 private theorem prog_bv_ule_max_eq_of_ne_stuck
     (x n w : Term) :
     x ≠ Term.Stuck -> n ≠ Term.Stuck -> w ≠ Term.Stuck ->
@@ -33,7 +66,7 @@ private theorem prog_bv_ule_max_eq_of_ne_stuck
       bvUleMaxTerm x n w := by
   intro hX hN hW
   unfold bvAllOnesWidthPrem bvUleMaxValuePrem
-  rw [__eo_prog_bv_ule_max.eq_4 x n w w x n x hX hN hW]
+  simp only [__eo_prog_bv_ule_max]
   simp [bvUleMaxTerm, bvAllOnesConst, __eo_requires, __eo_and,
     __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not,
     SmtEval.native_and, hX, hN, hW]
@@ -50,17 +83,17 @@ private theorem bv_ule_max_shape_of_ne_stuck
   have hX : x ≠ Term.Stuck := by
     intro h
     subst x
-    exact hProg (__eo_prog_bv_ule_max.eq_1 n w (Proof.pf P1) (Proof.pf P2))
+    exact hProg (prog_bv_ule_max_x_stuck_eq n w (Proof.pf P1) (Proof.pf P2))
   have hN : n ≠ Term.Stuck := by
     intro h
     subst n
     exact hProg
-      (__eo_prog_bv_ule_max.eq_2 x w (Proof.pf P1) (Proof.pf P2) hX)
+      (prog_bv_ule_max_n_stuck_eq x w (Proof.pf P1) (Proof.pf P2) hX)
   have hW : w ≠ Term.Stuck := by
     intro h
     subst w
     exact hProg
-      (__eo_prog_bv_ule_max.eq_3 x n (Proof.pf P1) (Proof.pf P2) hX hN)
+      (prog_bv_ule_max_w_stuck_eq x n (Proof.pf P1) (Proof.pf P2) hX hN)
   by_cases hShape :
       ∃ pw px pn px',
         P1 = bvAllOnesWidthPrem px pw ∧
@@ -70,7 +103,7 @@ private theorem bv_ule_max_shape_of_ne_stuck
   · have hStuck :
         __eo_prog_bv_ule_max x n w (Proof.pf P1) (Proof.pf P2) =
           Term.Stuck := by
-      exact __eo_prog_bv_ule_max.eq_5 x n w (Proof.pf P1) (Proof.pf P2)
+      exact prog_bv_ule_max_other_eq x n w (Proof.pf P1) (Proof.pf P2)
         hX hN hW (by
           intro pw px pn px' hp1 hp2
           cases hp1
@@ -179,9 +212,7 @@ by
                                 have h := hProgLocal
                                 rw [hP1, hP2] at h
                                 unfold bvAllOnesWidthPrem bvUleMaxValuePrem at h
-                                rw [__eo_prog_bv_ule_max.eq_4
-                                  a1 a2 a3 pw px pn px'
-                                  hA1Ne hA2Ne hA3Ne] at h
+                                simp only [__eo_prog_bv_ule_max] at h
                                 simpa [bvUleMaxTerm, bvAllOnesConst] using h
                               rcases bv_ule_max_bound_vars
                                   a1 a2 a3 px pw px' pn hReqNe with

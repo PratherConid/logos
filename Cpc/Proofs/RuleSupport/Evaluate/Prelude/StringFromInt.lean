@@ -240,6 +240,24 @@ theorem EvaluateProofInternal.eo_str_from_int_digit_term_nat (n : Nat) :
       Term.String [Char.toNat (Nat.digitChar (n % 10))]
   rw [hDigitRaw]
 
+/-- The arm of `__str_from_int_eval_rec` for `numeral 0`. -/
+private theorem str_from_int_eval_rec_zero_eq
+    (js s : Term) (hJs : js ≠ Term.Stuck) (hS : s ≠ Term.Stuck) :
+    __str_from_int_eval_rec js (Term.Numeral 0) s =
+      __eo_ite (__eo_eq s (Term.String [])) (Term.String (native_string_lit "0")) s := by
+  simp only [__str_from_int_eval_rec]
+
+/-- The arm of `__str_from_int_eval_rec` for `typed_list_cons i js`. -/
+private theorem str_from_int_eval_rec_typed_list_cons_eq
+    (n s i js : Term) (hN : n ≠ Term.Stuck) (hNZero : n ≠ Term.Numeral 0) (hS : s ≠ Term.Stuck) :
+    __str_from_int_eval_rec (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) i) js)
+      n
+      s =
+      __str_from_int_eval_rec js (__eo_zdiv n (Term.Numeral 10))
+        (__eo_concat (__eo_to_str (__eo_add (Term.Numeral 48) (__eo_zmod n (Term.Numeral 10))))
+          s) := by
+  simp only [__str_from_int_eval_rec]
+
 theorem EvaluateProofInternal.eo_str_from_int_eval_rec_iota_toDigits :
     ∀ (fuel : native_Nat) (i : native_Int) (n : Nat) (acc : native_String),
       0 < n ->
@@ -265,7 +283,7 @@ theorem EvaluateProofInternal.eo_str_from_int_eval_rec_iota_toDigits :
               (Term.Numeral (Int.ofNat (n + 1))) (Term.String acc) =
             Term.String
               (List.map Char.toNat (Nat.toDigits 10 (n + 1)) ++ acc)
-          rw [__str_from_int_eval_rec.eq_5]
+          rw [str_from_int_eval_rec_typed_list_cons_eq]
           · have hDivTerm :
                 __eo_zdiv (Term.Numeral (Int.ofNat (n + 1)))
                     (Term.Numeral 10) =
@@ -307,7 +325,7 @@ theorem EvaluateProofInternal.eo_str_from_int_eval_rec_iota_toDigits :
                       (Char.toNat (Nat.digitChar ((n + 1) % 10)) :: acc)) =
                   Term.String
                     (Char.toNat (Nat.digitChar ((n + 1) % 10)) :: acc)
-              rw [__str_from_int_eval_rec.eq_4]
+              rw [str_from_int_eval_rec_zero_eq]
               · simp [__eo_eq, __eo_ite, native_ite, native_teq]
               · exact EvaluateProofInternal.eo_iota_int_list_ne_stuck fuel (native_zplus i 1)
               · intro h

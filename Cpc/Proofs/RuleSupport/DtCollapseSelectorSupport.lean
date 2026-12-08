@@ -950,6 +950,25 @@ private theorem term_num_ne_zero_of_int_ne {z : native_Int} (hz : z ≠ 0) :
   injection hEq with hInt
   exact hz hInt
 
+/-! The arms of `__assoc_nil_nth`, `__eo_l_1___assoc_nil_nth` that this module and its importers
+rewrite with. Lean makes the equation lemmas of a `Cpc/Logos.lean` function again in each module
+that uses them, and numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- The last arm of `__assoc_nil_nth`, when no earlier arm matches. -/
+theorem assoc_nil_nth_other_eq
+    (f a b : Term) (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) (hB : b ≠ Term.Stuck)
+    (hAApply : ∀ (f2 x x2 : Term), a = Term.Apply (Term.Apply f2 x) x2 → b ≠ Term.Numeral 0) :
+    __assoc_nil_nth f a b = __eo_l_1___assoc_nil_nth f a b := by
+  simp only [__assoc_nil_nth]
+
+/-- The arm of `__eo_l_1___assoc_nil_nth` for `apply (apply f2 x3) x2`. -/
+theorem assoc_nil_nth_l1_apply_eq
+    (f n f2 x3 x2 : Term) (hF : f ≠ Term.Stuck) (hN : n ≠ Term.Stuck) :
+    __eo_l_1___assoc_nil_nth f (Term.Apply (Term.Apply f2 x3) x2) n =
+      __eo_requires (__eo_eq f f2) (Term.Boolean true)
+        (__assoc_nil_nth f x2 (__eo_add n (Term.Numeral (-1)))) := by
+  simp only [__eo_l_1___assoc_nil_nth]
+
 private theorem assoc_nil_nth_eoTermList_cons_numeral_ne_zero
     (x : Term) (xs : List Term) (z : native_Int) (hz : z ≠ 0) :
     __assoc_nil_nth Term.__eo_List_cons (eoTermList (x :: xs))
@@ -961,7 +980,7 @@ private theorem assoc_nil_nth_eoTermList_cons_numeral_ne_zero
           (Term.Numeral z) =
         __eo_l_1___assoc_nil_nth Term.__eo_List_cons (eoTermList (x :: xs))
           (Term.Numeral z) := by
-    apply __assoc_nil_nth.eq_5
+    apply assoc_nil_nth_other_eq
     · intro h
       cases h
     · intro h
@@ -978,7 +997,7 @@ private theorem assoc_nil_nth_eoTermList_cons_numeral_ne_zero
           (__assoc_nil_nth Term.__eo_List_cons (eoTermList xs)
             (__eo_add (Term.Numeral z) (Term.Numeral (-1 : native_Int)))) := by
     simpa [eoTermList] using
-      (__eo_l_1___assoc_nil_nth.eq_3 Term.__eo_List_cons
+      (assoc_nil_nth_l1_apply_eq Term.__eo_List_cons
         (Term.Numeral z) Term.__eo_List_cons x (eoTermList xs)
         (by intro h; cases h) (by intro h; cases h))
   calc
@@ -1031,7 +1050,7 @@ private theorem assoc_nil_nth_cons_succ_any
         __eo_l_1___assoc_nil_nth Term.__eo_List_cons
           (Term.Apply (Term.Apply Term.__eo_List_cons x) tailArgs)
           (Term.Numeral (Nat.succ n)) := by
-      apply __assoc_nil_nth.eq_5
+      apply assoc_nil_nth_other_eq
       · intro h
         cases h
       · intro h
@@ -1047,7 +1066,7 @@ private theorem assoc_nil_nth_cons_succ_any
             (__eo_add (Term.Numeral (Nat.succ n))
               (Term.Numeral (-1 : native_Int)))) := by
       simpa using
-        (__eo_l_1___assoc_nil_nth.eq_3 Term.__eo_List_cons
+        (assoc_nil_nth_l1_apply_eq Term.__eo_List_cons
           (Term.Numeral (Nat.succ n)) Term.__eo_List_cons x tailArgs
           (by intro h; cases h) (by intro h; cases h))
     _ =

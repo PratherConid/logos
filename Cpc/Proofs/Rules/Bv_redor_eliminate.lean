@@ -21,6 +21,40 @@ private def bvRedorElimBody (x w : Term) : Term :=
       (Term.Apply (Term.Apply (Term.UOp UserOp.bvcomp) x)
         (Term.Apply (Term.UOp1 UserOp1.int_to_bv w) (Term.Numeral 0))))
 
+/-- `__eo_prog_bv_redor_eliminate` is stuck when `x` is stuck. -/
+private theorem prog_bv_redor_eliminate_x_stuck_eq (w : Term) (pf : Proof) :
+    __eo_prog_bv_redor_eliminate Term.Stuck w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_redor_eliminate]
+
+/-- `__eo_prog_bv_redor_eliminate` is stuck when `w` is stuck. -/
+private theorem prog_bv_redor_eliminate_w_stuck_eq (x : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_redor_eliminate x Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_redor_eliminate]
+
+/-- The arm of `__eo_prog_bv_redor_eliminate` that applies the rule. -/
+private theorem prog_bv_redor_eliminate_main_eq
+    (x w w2 x2 : Term) (hX : x ≠ Term.Stuck) (hW : w ≠ Term.Stuck) :
+    __eo_prog_bv_redor_eliminate x w
+      (Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2))) =
+      __eo_requires (__eo_and (__eo_eq w w2) (__eo_eq x x2)) (Term.Boolean true)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.bvredor) x))
+          (Term.Apply (Term.UOp UserOp.bvnot)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.bvcomp) x)
+              (Term.Apply (Term.UOp1 UserOp1.int_to_bv w) (Term.Numeral 0))))) := by
+  simp only [__eo_prog_bv_redor_eliminate]
+
+/-- `__eo_prog_bv_redor_eliminate` is stuck when no earlier arm matches. -/
+private theorem prog_bv_redor_eliminate_other_eq
+    (x w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hW : w ≠ Term.Stuck)
+    (hPf : ∀ (w2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2))) :
+    __eo_prog_bv_redor_eliminate x w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_redor_eliminate]
+
 private theorem bv_redor_eliminate_shape_of_ne_stuck (x w P : Term) :
     __eo_prog_bv_redor_eliminate x w (Proof.pf P) ≠ Term.Stuck ->
     x ≠ Term.Stuck ∧ w ≠ Term.Stuck ∧
@@ -31,18 +65,18 @@ private theorem bv_redor_eliminate_shape_of_ne_stuck (x w P : Term) :
   have hx : x ≠ Term.Stuck := by
     intro hx
     subst x
-    exact hProg (__eo_prog_bv_redor_eliminate.eq_1 w (Proof.pf P))
+    exact hProg (prog_bv_redor_eliminate_x_stuck_eq w (Proof.pf P))
   have hw : w ≠ Term.Stuck := by
     intro hw
     subst w
-    exact hProg (__eo_prog_bv_redor_eliminate.eq_2 x (Proof.pf P) hx)
+    exact hProg (prog_bv_redor_eliminate_w_stuck_eq x (Proof.pf P) hx)
   refine ⟨hx, hw, ?_⟩
   by_cases hShape : ∃ pw px,
       P = Term.Apply (Term.Apply (Term.UOp UserOp.eq) pw)
             (Term.Apply (Term.UOp UserOp._at_bvsize) px)
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_redor_eliminate.eq_4 x w (Proof.pf P) hx hw (by
+      (prog_bv_redor_eliminate_other_eq x w (Proof.pf P) hx hw (by
         intro pw px hP
         cases hP
         exact hShape ⟨pw, px, rfl⟩)))
@@ -62,7 +96,7 @@ private theorem prog_bv_redor_eliminate_canonical_eq_of_ne_stuck (x w : Term) :
           (Term.Apply (Term.UOp UserOp._at_bvsize) x))) =
       bvRedorElimBody x w := by
   intro hx hw
-  rw [__eo_prog_bv_redor_eliminate.eq_3 x w w x hx hw]
+  rw [prog_bv_redor_eliminate_main_eq x w w x hx hw]
   rw [RuleProofs.eo_eq_self_of_ne_stuck w hw,
     RuleProofs.eo_eq_self_of_ne_stuck x hx]
   simp [bvRedorElimBody, __eo_and, __eo_requires, native_ite, native_teq,
@@ -230,8 +264,8 @@ private theorem smt_typeof_redor_rhs
         (SmtTerm.bvcomp (__eo_to_smt x)
           (SmtTerm.int_to_bv (SmtTerm.Numeral n) (SmtTerm.Numeral 0)))) =
     SmtType.BitVec 1
-  rw [smtx_typeof_bvnot_term_eq]
-  rw [smtx_typeof_bvcomp_term_eq, hXSmtTy]
+  rw [typeof_bvnot_eq]
+  rw [typeof_bvcomp_eq, hXSmtTy]
   rw [smtx_typeof_int_to_bv_numerals n 0 hNonneg]
   simp [__smtx_typeof_bv_op_1, __smtx_typeof_bv_op_2_ret,
     SmtEval.native_nateq, native_ite]
@@ -265,11 +299,11 @@ private theorem smt_eval_redor_rhs_eq_lhs
   have hMod0 :
       native_mod_total 0 (native_int_pow2 n) = 0 :=
     native_mod_total_zero_pow2_of_nonneg n hNonneg
-  rw [smtx_eval_bvnot_term_eq, smtx_eval_bvnot_term_eq]
-  rw [smtx_eval_bvcomp_term_eq, smtx_eval_bvcomp_term_eq]
+  rw [model_eval_bvnot_eq, model_eval_bvnot_eq]
+  rw [model_eval_bvcomp_eq, model_eval_bvcomp_eq]
   rw [smtx_eval_int_to_bv_numerals]
   rw [hSize, hMod0]
-  rw [smtx_eval_binary_term_eq]
+  rw [model_eval_binary_eq]
 
 private theorem smt_typeof_redor_lhs
     (x : Term) (n : native_Int) :
@@ -436,7 +470,7 @@ by
                       have hReqNe := by
                         have h := hProgLocal
                         rw [hP1] at h
-                        rw [__eo_prog_bv_redor_eliminate.eq_3 a1 a2 pw px ha1 ha2] at h
+                        rw [prog_bv_redor_eliminate_main_eq a1 a2 pw px ha1 ha2] at h
                         exact h
                       rcases bv_redor_eliminate_guard_eqs_of_ne_stuck hReqNe with
                         ⟨hpw, hpx⟩

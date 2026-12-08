@@ -65,6 +65,28 @@ private noncomputable def impl_native_re_replace_all_nonempty_list_aux :
       | _ =>
           c :: impl_native_re_replace_all_nonempty_list_aux fuel r replacement cs
 
+/-- The arm of the string view `impl_native_re_replace_all_nonempty_list_aux` for `fuel + 1`
+and `[]`. -/
+private theorem native_re_replace_all_nonempty_list_aux_succ_nil_eq
+    (fuel : Nat) (r : SmtRegLan) (replacement : native_String) :
+    impl_native_re_replace_all_nonempty_list_aux (fuel + 1) r replacement [] = [] := by
+  simp only [impl_native_re_replace_all_nonempty_list_aux]
+
+/-- The arm of the string view `impl_native_re_replace_all_nonempty_list_aux` for `fuel + 1`
+and `c :: cs`. -/
+private theorem native_re_replace_all_nonempty_list_aux_succ_cons_eq
+    (fuel : Nat) (r : SmtRegLan) (replacement : native_String) (c : native_Char)
+    (cs : List native_Char) :
+    impl_native_re_replace_all_nonempty_list_aux (fuel + 1) r replacement (c :: cs) =
+      match Smtm.native_re_positive_prefix_match_len? r
+          (impl_native_string_to_values (c :: cs)) with
+      | some (n + 1) =>
+          replacement ++
+            impl_native_re_replace_all_nonempty_list_aux fuel r replacement
+              (List.drop (n + 1) (c :: cs))
+      | _ => c :: impl_native_re_replace_all_nonempty_list_aux fuel r replacement cs := by
+  simp only [impl_native_re_replace_all_nonempty_list_aux]
+
 private noncomputable def impl_native_re_replace_all_nonempty_list
     (r : SmtRegLan) (replacement xs : native_String) : native_String :=
   impl_native_re_replace_all_nonempty_list_aux (xs.length + 1) r replacement xs
@@ -86,7 +108,7 @@ private theorem native_string_to_values_replace_all_aux :
         Smtm.impl_native_re_replace_all_nonempty_list_aux,
         Smtm.native_re_positive_prefix_match_len?, impl_native_string_to_values]
   | fuel + 1, r, replacement, c :: cs => by
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_3]
+      rw [native_re_replace_all_nonempty_list_aux_succ_cons_eq]
       simp only [Smtm.impl_native_re_replace_all_nonempty_list_aux,
         impl_native_string_to_values, List.map_cons]
       cases hPref : Smtm.native_re_positive_prefix_match_len? r
@@ -185,15 +207,15 @@ private theorem native_re_prefix_match_len_go_shift :
         (native_re_prefix_match_len? r xs).map (fun m => m + n)
   | [], r, n => by
       simp only [impl_native_string_to_values, List.map]
-      rw [Smtm.impl_native_re_prefix_match_len_go.eq_1,
-        Smtm.native_re_prefix_match_len?.eq_1,
-        Smtm.impl_native_re_prefix_match_len_go.eq_1]
+      rw [impl_native_re_prefix_match_len_go_nil_eq,
+        Smtm.native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_nil_eq]
       cases native_re_nullable r <;> simp
   | c :: cs, r, n => by
       simp only [impl_native_string_to_values, List.map]
-      rw [Smtm.impl_native_re_prefix_match_len_go.eq_2,
-        Smtm.native_re_prefix_match_len?.eq_1,
-        Smtm.impl_native_re_prefix_match_len_go.eq_2]
+      rw [impl_native_re_prefix_match_len_go_cons_eq,
+        Smtm.native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_cons_eq]
       cases hNull : native_re_nullable r <;> simp
       have hShiftN :=
         native_re_prefix_match_len_go_shift cs (native_re_deriv c r) (n + 1)
@@ -214,13 +236,13 @@ private theorem native_re_prefix_match_len_eq_positive_of_not_nullable
   cases xs with
   | nil =>
       simp only [impl_native_string_to_values, List.map]
-      rw [Smtm.native_re_prefix_match_len?.eq_1,
-        Smtm.impl_native_re_prefix_match_len_go.eq_1]
+      rw [Smtm.native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_nil_eq]
       simp [native_re_positive_prefix_match_len?, hNull]
   | cons c cs =>
       simp only [impl_native_string_to_values, List.map]
-      rw [Smtm.native_re_prefix_match_len?.eq_1,
-        Smtm.impl_native_re_prefix_match_len_go.eq_2]
+      rw [Smtm.native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_cons_eq]
       simp [hNull]
       have hShift :=
         native_re_prefix_match_len_go_shift cs (native_re_deriv c r) 1
@@ -262,8 +284,8 @@ private theorem native_re_positive_prefix_match_len_congr_nonempty
       simp only [impl_native_string_to_values] at hGo
       simp only [impl_native_string_to_values, List.map,
         Smtm.native_re_positive_prefix_match_len?]
-      rw [Smtm.native_re_prefix_match_len?.eq_1,
-        Smtm.native_re_prefix_match_len?.eq_1, hGo]
+      rw [Smtm.native_re_prefix_match_len?,
+        Smtm.native_re_prefix_match_len?, hGo]
 
 private theorem native_re_replace_all_nonempty_list_aux_congr_nonempty :
     ∀ (fuel : Nat) (xs replacement : native_String) (r r' : SmtRegLan),
@@ -276,15 +298,15 @@ private theorem native_re_replace_all_nonempty_list_aux_congr_nonempty :
         impl_native_re_replace_all_nonempty_list_aux fuel r' replacement xs
   | 0, _xs, _replacement, _r, _r', _hValid, _hExt => rfl
   | fuel + 1, [], replacement, r, r', _hValid, _hExt => by
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_2,
-        impl_native_re_replace_all_nonempty_list_aux.eq_2]
+      rw [native_re_replace_all_nonempty_list_aux_succ_nil_eq,
+        native_re_replace_all_nonempty_list_aux_succ_nil_eq]
   | fuel + 1, c :: cs, replacement, r, r', hValid, hExt => by
       rcases native_string_valid_cons_parts hValid with ⟨_hc, hcs⟩
       have hPref :=
         native_re_positive_prefix_match_len_congr_nonempty r r' (c :: cs)
           hValid hExt
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
-        impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+      rw [native_re_replace_all_nonempty_list_aux_succ_cons_eq,
+        native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
       cases hMatch : native_re_positive_prefix_match_len? r'
           (impl_native_string_to_values (c :: cs)) with
       | none =>
@@ -348,7 +370,7 @@ private theorem native_re_replace_all_nonempty_list_aux_nil
   cases fuel with
   | zero => rfl
   | succ fuel =>
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_2]
+      rw [native_re_replace_all_nonempty_list_aux_succ_nil_eq]
 
 private theorem str_concat_string_eval
     (M : SmtModel) (x y : native_String) :
@@ -400,6 +422,25 @@ private theorem str_concat_eval_replacement_left
     native_seq_concat, native_pack_string, Smtm.native_unpack_pack_seq, hElem]
   simpa [native_pack_string, List.append_assoc] using
     native_pack_seq_char_append_unpack_string [] sy repl hReplTy
+
+/-- The arm of `__str_eval_replace_re_all_rec` for `string []`. -/
+private theorem str_eval_replace_re_all_rec_string_eq
+    (acc r t skip : Term) (hAcc : acc ≠ Term.Stuck) (hR : r ≠ Term.Stuck) (hT : t ≠ Term.Stuck)
+    (hSkip : skip ≠ Term.Stuck) :
+    __str_eval_replace_re_all_rec (Term.String []) acc r t skip =
+      __eo_ite (__eo_eq acc (Term.String [])) (Term.String [])
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) acc) (Term.String [])) := by
+  simp only [__str_eval_replace_re_all_rec]
+
+/-- The arm of `__str_eval_replace_re_all_rec` for `str_concat s s2`. -/
+private theorem str_eval_replace_re_all_rec_str_concat_eq
+    (acc r t skip s s2 : Term) (hAcc : acc ≠ Term.Stuck) (hR : r ≠ Term.Stuck)
+    (hT : t ≠ Term.Stuck) (hSkip : skip ≠ Term.Stuck) (hSkipZero : skip ≠ Term.Numeral 0) :
+    __str_eval_replace_re_all_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2) acc r
+      t
+      skip =
+      __str_eval_replace_re_all_rec s2 acc r t (__eo_add skip (Term.Numeral (-1))) := by
+  simp only [__str_eval_replace_re_all_rec]
 
 private theorem str_eval_replace_re_all_rec_properties
     (M : SmtModel) (hM : model_wf M) :
@@ -458,7 +499,7 @@ private theorem str_eval_replace_re_all_rec_properties
           change __str_eval_replace_re_all_rec (Term.String [])
               (Term.String []) r t (Term.Numeral (Int.ofNat skip)) =
             Term.String []
-          rw [Eo.__str_eval_replace_re_all_rec.eq_5
+          rw [str_eval_replace_re_all_rec_string_eq
             (Term.String []) r t (Term.Numeral (Int.ofNat skip))
             (by simp) hRNe hTNe (by simp)]
           simp [__eo_eq, __eo_ite, native_ite, native_teq]
@@ -488,7 +529,7 @@ private theorem str_eval_replace_re_all_rec_properties
               (Term.String acc) r t (Term.Numeral (Int.ofNat skip)) =
             Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) (Term.String acc))
               (Term.String [])
-          rw [Eo.__str_eval_replace_re_all_rec.eq_5
+          rw [str_eval_replace_re_all_rec_string_eq
             (Term.String acc) r t (Term.Numeral (Int.ofNat skip))
             (by simp) hRNe hTNe (by simp)]
           simp [hEqFalse, __eo_ite, native_ite, native_teq]
@@ -546,7 +587,7 @@ private theorem str_eval_replace_re_all_rec_properties
               simp [substrWord, extractString_zero_cons]
               rw [substrWord_cons_tail c cs]
             rw [hSub]
-            rw [Eo.__str_eval_replace_re_all_rec.eq_7
+            rw [str_eval_replace_re_all_rec_str_concat_eq
               (Term.String acc) r t (Term.Numeral (Int.ofNat (k + 1)))
               (Term.String [c]) (substrWord cs 0 cs.length)
               (by simp) hRNe hTNe (by simp) (by
@@ -602,10 +643,7 @@ private theorem str_eval_replace_re_all_rec_properties
                       (Term.Numeral 0) =
                     __eo_ite (__eo_eq v1 (Term.Numeral (-1 : native_Int)))
                       noMatch matchBranch := by
-                rw [Eo.__str_eval_replace_re_all_rec.eq_6
-                  (Term.String acc) r t (Term.String [c])
-                  (substrWord cs 0 cs.length)
-                  (by simp) hRNe hTNe]
+                simp only [word, __str_eval_replace_re_all_rec]
                 rfl
               have hRawNeWord :
                   __str_eval_replace_re_all_rec word (Term.String acc) r t
@@ -683,7 +721,7 @@ private theorem str_eval_replace_re_all_rec_properties
                         native_re_positive_prefix_match_len? rv
                             (impl_native_string_to_values (c :: cs)) = none := by
                       simpa [impl_native_string_to_values] using hPref
-                    rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref']
+                    rw [native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref']
                   rw [hRawNo, hNoMatchTerm]
                   constructor
                   · exact hIH.1
@@ -740,7 +778,7 @@ private theorem str_eval_replace_re_all_rec_properties
                               native_re_prefix_match_len? rv (c :: cs) =
                                 some (n + 1) := by
                             rw [hPrefixPositive, hPref]
-                          simpa [Smtm.native_re_prefix_match_len?.eq_1]
+                          simpa [Smtm.native_re_prefix_match_len?]
                             using hPrefixSome
                         simpa [small, word, substrWord, extractString_zero_cons,
                           substrWord_cons_tail, hGo] using hSmallEval
@@ -848,7 +886,7 @@ private theorem str_eval_replace_re_all_rec_properties
                                 (impl_native_string_to_values (c :: cs)) =
                               some (n + 1) := by
                           simpa [impl_native_string_to_values] using hPref
-                        rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref']
+                        rw [native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref']
                         rfl
                       rw [hRawMatch, hMatchBranchEq]
                       constructor
@@ -1082,7 +1120,7 @@ private theorem str_replace_re_all_eval_valid_properties
         (native_pack_string
           (native_str_replace_re_all (native_unpack_string src) rv
             (native_unpack_string repl)))
-    rw [__smtx_model_eval.eq_103, hSEval, hREval, hTEval]
+    rw [model_eval_str_replace_re_all_eq, hSEval, hREval, hTEval]
     simp only [__smtx_model_eval_str_replace_re_all]
     have hSrcElem : __smtx_elem_typeof_seq_value src = SmtType.Char :=
       elem_typeof_seq_value_of_typeof_seq_value hSrcTy

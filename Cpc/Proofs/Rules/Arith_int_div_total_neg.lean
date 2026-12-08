@@ -36,18 +36,6 @@ private theorem eo_to_smt_div_total_eq (x y : Term) :
       SmtTerm.div_total (__eo_to_smt x) (__eo_to_smt y) := by
   rfl
 
-private theorem eval_uneg (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.uneg a) =
-      __smtx_model_eval_uneg (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_div_total_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.div_total x y) =
-      __smtx_model_eval_div_total
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_typeof_of_eo_int
     (a : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -214,25 +202,25 @@ private theorem facts___eo_prog_arith_int_div_total_neg_impl
   have hEvalNegS :
       __smtx_model_eval M (__eo_to_smt (negTerm s)) =
         SmtValue.Numeral (-si) := by
-    rw [eo_to_smt_uneg_eq, eval_uneg, hSEval]
+    rw [eo_to_smt_uneg_eq, model_eval_uneg_eq, hSEval]
     simp [__smtx_model_eval_uneg, native_zneg]
   have hEvalDivTotal :
       __smtx_model_eval M (__eo_to_smt (divTotalTerm t s)) =
         SmtValue.Numeral (native_div_total ti si) := by
-    rw [eo_to_smt_div_total_eq, smtx_eval_div_total_term_eq]
+    rw [eo_to_smt_div_total_eq, model_eval_div_total_eq]
     rw [hTEval, hSEval]
     simp [__smtx_model_eval_div_total]
   have hEvalDivTotalNegS :
       __smtx_model_eval M (__eo_to_smt (divTotalTerm t (negTerm s))) =
         SmtValue.Numeral (native_div_total ti (-si)) := by
-    rw [eo_to_smt_div_total_eq, smtx_eval_div_total_term_eq]
+    rw [eo_to_smt_div_total_eq, model_eval_div_total_eq]
     rw [hTEval, hEvalNegS]
     simp [__smtx_model_eval_div_total]
   have hEvalRhs :
       __smtx_model_eval M
           (__eo_to_smt (negTerm (divTotalTerm t (negTerm s)))) =
         SmtValue.Numeral (-(native_div_total ti (-si))) := by
-    rw [eo_to_smt_uneg_eq, eval_uneg, hEvalDivTotalNegS]
+    rw [eo_to_smt_uneg_eq, model_eval_uneg_eq, hEvalDivTotalNegS]
     simp [__smtx_model_eval_uneg, native_zneg]
   have hDivIdentity :
       native_div_total ti si = -(native_div_total ti (-si)) := by

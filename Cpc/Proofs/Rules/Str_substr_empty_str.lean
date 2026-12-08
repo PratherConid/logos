@@ -72,13 +72,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem list_eq_nil_of_native_seq_len_zero (xs : List SmtValue)
     (h : native_seq_len xs = 0) :
     xs = [] := by
@@ -225,7 +218,7 @@ private theorem facts___eo_prog_str_substr_empty_str_impl
     change __smtx_model_eval M
         (SmtTerm.str_substr (__eo_to_smt x) (__eo_to_smt n) (__eo_to_smt m)) =
       __smtx_model_eval M (__eo_to_smt x)
-    rw [smtx_eval_str_substr_term_eq, hXEval, hNEval, hMEval]
+    rw [model_eval_str_substr_eq, hXEval, hNEval, hMEval]
     rw [← hXPack]
     simp [__smtx_model_eval_str_substr, hXNil, hXElem,
       native_seq_extract_nil, native_pack_seq, native_unpack_seq,

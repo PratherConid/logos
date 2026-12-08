@@ -213,13 +213,6 @@ private theorem typed_arith_geq_ite_lift
   exact CnfSupport.eo_has_bool_type_eq_of_bool_args
     (geqLiftLhs C t s r) (geqLiftRhs C t s r) hLhsBool hRhsBool
 
-/-- Stable rewrite for evaluating SMT `leq` terms. -/
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-- `eo_to_smt` of the LHS of the lift. -/
 private theorem eo_to_smt_lhs (C t s r : Term) :
     __eo_to_smt (geqLiftLhs C t s r) =
@@ -253,8 +246,8 @@ private theorem eval_geq_ite_lift_rel
         (by simp [term_has_non_none_type, hCSmt])
   obtain ⟨b, hCEval⟩ := bool_value_canonical hCPres
   rw [eo_to_smt_lhs, eo_to_smt_rhs]
-  rw [smtx_eval_geq_term_eq, smtx_eval_ite_term_eq, smtx_eval_ite_term_eq,
-    smtx_eval_geq_term_eq, smtx_eval_geq_term_eq]
+  rw [model_eval_geq_eq, smtx_eval_ite_term_eq, smtx_eval_ite_term_eq,
+    model_eval_geq_eq, model_eval_geq_eq]
   rw [hCEval]
   cases b <;>
     simp [__smtx_model_eval_ite] <;>

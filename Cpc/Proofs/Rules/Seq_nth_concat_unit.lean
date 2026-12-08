@@ -100,11 +100,6 @@ private theorem nthConcatEvalNth (M : SmtModel) (x i : SmtTerm) :
       __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M i) := by
   rw [__smtx_model_eval.eq_def]
 
-private theorem nthConcatEvalConcat (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat x y) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem nthConcatEvalUnit (M : SmtModel) (x : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_unit x) =
       SmtValue.Seq (SmtSeq.cons (__smtx_model_eval M x)
@@ -125,7 +120,7 @@ private theorem nthConcatFacts (M : SmtModel) (hM : model_wf M) (x ys : Term)
     change __smtx_model_eval M (SmtTerm.seq_nth
       (SmtTerm.str_concat (SmtTerm.seq_unit (__eo_to_smt x)) (__eo_to_smt ys))
       (SmtTerm.Numeral 0)) = _
-    rw [nthConcatEvalNth, nthConcatEvalConcat, nthConcatEvalUnit, hs]
+    rw [nthConcatEvalNth, model_eval_str_concat_eq, nthConcatEvalUnit, hs]
     have hn : __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 := by
       rw [__smtx_model_eval.eq_def]
     rw [hn]

@@ -115,7 +115,7 @@ private theorem typed___eo_prog_str_eq_repl_nemp_src_emp_impl
         (SmtTerm.and (__eo_to_smt eqYZ) (SmtTerm.Boolean true)) =
       SmtType.Bool
     rw [typeof_and_eq]
-    simp [hEqYZTy, __smtx_typeof.eq_1, native_ite, native_Teq]
+    simp [hEqYZTy, RuleProofs.typeof_boolean_eq, native_ite, native_Teq]
   have hRhsTy : __smtx_typeof (__eo_to_smt rhs) = SmtType.Bool := by
     change __smtx_typeof
         (SmtTerm.and (__eo_to_smt eqXEmp) (__eo_to_smt innerAnd)) =
@@ -206,7 +206,7 @@ private theorem facts___eo_prog_str_eq_repl_nemp_src_emp_impl
                 (SmtTerm.Numeral 0)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hEmpEval,
-            smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     exact list_eq_nil_of_native_seq_len_zero _ hLenZero
@@ -291,7 +291,7 @@ private theorem facts___eo_prog_str_eq_repl_nemp_src_emp_impl
         (SmtTerm.and (SmtTerm.eq (__eo_to_smt x) (__eo_to_smt emp))
           (SmtTerm.and (SmtTerm.eq (__eo_to_smt y) (__eo_to_smt z))
             (SmtTerm.Boolean true)))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
       smtx_eval_and_term_eq, smtx_eval_eq_term_eq, smtx_eval_and_term_eq,
       smtx_eval_eq_term_eq, hEmpEval, hXEval, hYEval, hZEval,
       smtx_eval_boolean_term_eq]

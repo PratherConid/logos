@@ -317,7 +317,7 @@ theorem EvaluateProofInternal.native_re_replace_all_nonempty_list_aux_map_char
             EvaluateProofInternal.native_str_replace_all_chain]
       | cons c cs =>
           simp only [List.map_cons]
-          rw [impl_native_re_replace_all_nonempty_list_aux.eq_3]
+          rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq]
           rw [StrReplaceAllSupport.positive_prefix_str_to_re_cons]
           rw [show
               native_seq_prefix_eq

@@ -142,21 +142,6 @@ private theorem native_seq_replace_prefix
       rw [hIdx]
       simp
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_concat_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat x y) =
-      __smtx_model_eval_str_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem prog_str_replace_prefix_eq
     (t1 t2 r s : Term)
     (hT1 : t1 ≠ Term.Stuck) (hT2 : t2 ≠ Term.Stuck)
@@ -363,13 +348,13 @@ private theorem facts___eo_prog_str_replace_prefix_impl
       __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt s)
           (SmtTerm.str_concat (__eo_to_smt t2) (__eo_to_smt r)))
-    rw [smtx_eval_str_replace_term_eq]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt t1)
+    rw [model_eval_str_replace_eq]
+    rw [model_eval_str_concat_eq M (__eo_to_smt t1)
       (SmtTerm.str_concat (__eo_to_smt t2) (__eo_to_smt r))]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt t2) (__eo_to_smt r)]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt s)
+    rw [model_eval_str_concat_eq M (__eo_to_smt t2) (__eo_to_smt r)]
+    rw [model_eval_str_concat_eq M (__eo_to_smt s)
       (SmtTerm.str_concat (__eo_to_smt t2) (__eo_to_smt r))]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt t2) (__eo_to_smt r)]
+    rw [model_eval_str_concat_eq M (__eo_to_smt t2) (__eo_to_smt r)]
     rw [hT1Eval, hT2Eval, hREval, hSEval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_str_concat,
       native_seq_concat, native_seq_replace_prefix, Smtm.native_unpack_pack_seq,

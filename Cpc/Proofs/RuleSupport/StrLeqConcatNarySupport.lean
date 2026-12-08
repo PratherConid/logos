@@ -297,7 +297,7 @@ theorem smtx_eval_str_leq_list_concat_rec_common
               (__eo_to_smt (__eo_list_concat_rec y z1))
               (__eo_to_smt (__eo_list_concat_rec y z2)))
         rw [smtx_eval_str_leq_term_eq,
-          smtx_eval_str_concat_term_eq, smtx_eval_str_concat_term_eq,
+          model_eval_str_concat_eq, model_eval_str_concat_eq,
           smtx_eval_str_leq_term_eq, hXEval, hTail1Eval, hTail2Eval]
         change __smtx_model_eval_str_leq
             (SmtValue.Seq

@@ -662,42 +662,6 @@ private theorem bitwise_context
   exact ⟨native_int_to_nat n, hXSmtTy, hYSmtTy, hXTypeSmt,
     bv_bitwise_elim_nil_ne k x y hResultTy⟩
 
-private theorem smtx_typeof_bvand_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvand x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvor_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvor x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvxor_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvxor x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvnand_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvnand x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvnor_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvnor x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvxnor_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvxnor x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
 private theorem smt_typeof_lhs
     (k : BvBitwiseElimKind) (x y : Term) (w : Nat) :
     __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w ->
@@ -709,17 +673,17 @@ private theorem smt_typeof_lhs
   | nand =>
     change __smtx_typeof (SmtTerm.bvnand (__eo_to_smt x) (__eo_to_smt y)) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvnand_term_eq]
+    rw [typeof_bvnand_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hYTy, native_ite, native_nateq]
   | nor =>
     change __smtx_typeof (SmtTerm.bvnor (__eo_to_smt x) (__eo_to_smt y)) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvnor_term_eq]
+    rw [typeof_bvnor_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hYTy, native_ite, native_nateq]
   | xnor =>
     change __smtx_typeof (SmtTerm.bvxnor (__eo_to_smt x) (__eo_to_smt y)) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvxnor_term_eq]
+    rw [typeof_bvxnor_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hYTy, native_ite, native_nateq]
 
 private theorem smt_typeof_rhs
@@ -745,8 +709,8 @@ private theorem smt_typeof_rhs
             (SmtTerm.bvand (__eo_to_smt y)
               (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvand) (__eo_typeof x)))))) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvnot_term_eq, smtx_typeof_bvand_term_eq,
-      smtx_typeof_bvand_term_eq]
+    rw [typeof_bvnot_eq, typeof_bvand_eq,
+      typeof_bvand_eq]
     simp [__smtx_typeof_bv_op_1, __smtx_typeof_bv_op_2, hXTy, hYTy,
       hNilTy', native_ite, native_nateq]
   | nor =>
@@ -761,8 +725,8 @@ private theorem smt_typeof_rhs
             (SmtTerm.bvor (__eo_to_smt y)
               (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvor) (__eo_typeof x)))))) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvnot_term_eq, smtx_typeof_bvor_term_eq,
-      smtx_typeof_bvor_term_eq]
+    rw [typeof_bvnot_eq, typeof_bvor_eq,
+      typeof_bvor_eq]
     simp [__smtx_typeof_bv_op_1, __smtx_typeof_bv_op_2, hXTy, hYTy,
       hNilTy', native_ite, native_nateq]
   | xnor =>
@@ -777,8 +741,8 @@ private theorem smt_typeof_rhs
             (SmtTerm.bvxor (__eo_to_smt y)
               (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))))) =
       SmtType.BitVec w
-    rw [smtx_typeof_bvnot_term_eq, smtx_typeof_bvxor_term_eq,
-      smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvnot_eq, typeof_bvxor_eq,
+      typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_1, __smtx_typeof_bv_op_2, hXTy, hYTy,
       hNilTy', native_ite, native_nateq]
 
@@ -928,7 +892,7 @@ private theorem eval_bv_bitwise_elim
               (SmtTerm.bvand (__eo_to_smt y)
                 (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvand) (__eo_typeof x)))))
           )
-      rw [smtx_eval_bvnand_term_eq, smtx_eval_bvnot_term_eq,
+      rw [smtx_eval_bvnand_term_eq, model_eval_bvnot_eq,
         smtx_eval_bvand_term_eq, smtx_eval_bvand_term_eq]
       simp [__smtx_model_eval_bvnand, hXEval, hYEval, hNilEval']
       have hInner := smt_eval_inner_identity BvBitwiseElimKind.nand w ny hYCan
@@ -951,7 +915,7 @@ private theorem eval_bv_bitwise_elim
               (SmtTerm.bvor (__eo_to_smt y)
                 (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvor) (__eo_typeof x)))))
           )
-      rw [smtx_eval_bvnor_term_eq, smtx_eval_bvnot_term_eq,
+      rw [smtx_eval_bvnor_term_eq, model_eval_bvnot_eq,
         smtx_eval_bvor_term_eq, smtx_eval_bvor_term_eq]
       simp [__smtx_model_eval_bvnor, hXEval, hYEval, hNilEval']
       have hInner := smt_eval_inner_identity BvBitwiseElimKind.nor w ny hYCan
@@ -973,7 +937,7 @@ private theorem eval_bv_bitwise_elim
               (SmtTerm.bvxor (__eo_to_smt y)
                 (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))))
           )
-      rw [smtx_eval_bvxnor_term_eq, smtx_eval_bvnot_term_eq,
+      rw [smtx_eval_bvxnor_term_eq, model_eval_bvnot_eq,
         smtx_eval_bvxor_term_eq, smtx_eval_bvxor_term_eq]
       simp [__smtx_model_eval_bvxnor, hXEval, hYEval, hNilEval']
       have hInner := smt_eval_inner_identity BvBitwiseElimKind.xnor w ny hYCan

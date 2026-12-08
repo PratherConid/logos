@@ -112,10 +112,6 @@ theorem smtx_eval_str_is_digit_term_eq
       __smtx_model_eval_str_is_digit (__smtx_model_eval M x) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-theorem smtx_eval_numeral (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 theorem smtx_eval_boolean (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]

@@ -26,12 +26,6 @@ private abbrev ubvLeqTerm (t s : Term) : Term :=
 private abbrev ufInt2bvBvuleConclusion (t s : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (bvuleTerm t s)) (ubvLeqTerm t s)
 
-private theorem smtx_eval_leq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq x y) =
-      __smtx_model_eval_leq (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem prog_uf_int2bv_bvule_equiv_eq_of_ne_stuck (t1 s1 : Term) :
     t1 ≠ Term.Stuck ->
     s1 ≠ Term.Stuck ->
@@ -238,7 +232,7 @@ private theorem smt_typeof_bvule_term_eq
   cases hM
   change __smtx_typeof (SmtTerm.bvule (__eo_to_smt t1) (__eo_to_smt s1)) =
     SmtType.Bool
-  rw [__smtx_typeof.eq_57]
+  rw [typeof_bvule_eq]
   simp [__smtx_typeof_bv_op_2_ret, hT1SmtTy, hS1SmtTy, native_nateq,
     native_ite]
 
@@ -325,7 +319,7 @@ private theorem eval_bvule_matches_ubv_leq
     __smtx_model_eval M
       (SmtTerm.leq (SmtTerm.ubv_to_int (__eo_to_smt t1))
         (SmtTerm.ubv_to_int (__eo_to_smt s1)))
-  rw [__smtx_model_eval.eq_58, smtx_eval_leq_term_eq,
+  rw [model_eval_bvule_eq, model_eval_leq_eq,
     smtx_eval_ubv_to_int_term_eq, smtx_eval_ubv_to_int_term_eq, hEvalT,
     hEvalS]
   by_cases hLe : tPayload <= sPayload

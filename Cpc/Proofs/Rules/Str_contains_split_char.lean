@@ -345,7 +345,7 @@ private theorem facts___eo_prog_str_contains_split_char_impl
       SmtValue.Seq stail := by
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt y) (__eo_to_smt z)) = _
-    rw [StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+    rw [model_eval_str_concat_eq,
       hYEval, hZEval]
     rfl
   have hFlatTailRel := smt_value_rel_str_nary_elim M hM tail
@@ -368,7 +368,7 @@ private theorem facts___eo_prog_str_contains_split_char_impl
                 (SmtTerm.Numeral 1)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hWEval,
-            StrEqReplSupport.smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     have hCast : ((native_unpack_seq sw).length : Int) = 1 := by
@@ -388,8 +388,8 @@ private theorem facts___eo_prog_str_contains_split_char_impl
             (SmtTerm.str_contains (__eo_to_smt flat) (__eo_to_smt w))
             (SmtTerm.Boolean false)))
     rw [StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-      StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
-      hXEval, StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+      model_eval_str_concat_eq,
+      hXEval, model_eval_str_concat_eq,
       hYEval, hZEval, hWEval, smtx_eval_or_term_eq,
       StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
       hXEval, hWEval, smtx_eval_or_term_eq,

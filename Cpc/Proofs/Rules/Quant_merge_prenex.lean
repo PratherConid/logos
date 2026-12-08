@@ -743,7 +743,7 @@ private theorem qforall_concat_step
     rw [eo_to_smt_forall_eq
       (__eo_list_concat Term.__eo_List_cons acc xs) F hConcatNonNil]
     rw [eo_to_smt_forall_eq xs F hXsNonNil]
-    rw [__smtx_model_eval.eq_7, __smtx_model_eval.eq_7]
+    rw [RuleProofs.model_eval_not_eq, RuleProofs.model_eval_not_eq]
     have hDouble :
         __smtx_model_eval M
             (__eo_to_smt_exists acc

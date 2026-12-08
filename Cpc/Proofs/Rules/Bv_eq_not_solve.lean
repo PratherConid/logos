@@ -32,26 +32,32 @@ private theorem eo_eq_true_eq {x y : Term} :
   cases x <;> cases y <;> simp [__eo_eq, native_teq] at h ⊢
   all_goals simpa using h
 
-private theorem prog_bv_eq_not_solve_eq_of_ne_stuck (x y : Term) :
-    x ≠ Term.Stuck ->
-    y ≠ Term.Stuck ->
+/-- The last arm of `__eo_prog_bv_eq_not_solve`, when no earlier arm matches. -/
+private theorem prog_bv_eq_not_solve_other_eq
+    (x y : Term) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
     __eo_prog_bv_eq_not_solve x y =
-      Term.Apply (Term.Apply (Term.UOp UserOp.eq)
-        (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
-          (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
-            (Term.Apply (Term.UOp UserOp.bvnot) x)) y))
-          (Term.Apply (Term.Apply (Term.UOp UserOp.eq) x)
-            (Term.Apply (Term.UOp UserOp.bvnot) y))))
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.eq)
+              (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp UserOp.bvnot) x))
+                y))
+            (Term.Apply (Term.Apply (Term.UOp UserOp.eq) x)
+              (Term.Apply (Term.UOp UserOp.bvnot) y))))
         (Term.Boolean true) := by
-  intro hx hy
-  exact __eo_prog_bv_eq_not_solve.eq_3 x y hx hy
+  simp only [__eo_prog_bv_eq_not_solve]
+
+/-- The last arm of `__eo_typeof_eq`, when no earlier arm matches. -/
+private theorem eo_typeof_eq_other_eq (x a : Term) (hX : x ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __eo_typeof_eq x a = __eo_requires (__eo_eq x a) (Term.Boolean true) Term.Bool := by
+  simp only [__eo_typeof_eq]
 
 private theorem typeof_eq_operands_eq_of_ne_stuck {P Q : Term}
     (hP : P ≠ Term.Stuck) (hQ : Q ≠ Term.Stuck) :
     __eo_typeof_eq P Q ≠ Term.Stuck ->
     Q = P := by
   intro hNe
-  rw [__eo_typeof_eq.eq_3 P Q hP hQ] at hNe
+  rw [eo_typeof_eq_other_eq P Q hP hQ] at hNe
   exact eo_eq_true_eq (eo_requires_arg_eq_of_ne_stuck hNe)
 
 private theorem typeof_bvnot_ne_stuck_inv :
@@ -204,11 +210,6 @@ private theorem eval_smt_eq (M : SmtModel) (a b : SmtTerm) :
       __smtx_model_eval_eq (__smtx_model_eval M a) (__smtx_model_eval M b) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem eval_smt_bvnot (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvnot a) =
-      __smtx_model_eval_bvnot (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem eval_smt_boolean (M : SmtModel) (b : Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def] <;> simp only
@@ -310,8 +311,8 @@ private theorem eval_bv_eq_not_solve_lhs
     simpa [SmtEval.native_mod_total] using Int.emod_eq_of_lt hLo hHi
   rw [eo_to_smt_eq_term, eo_to_smt_eq_term, eo_to_smt_eq_term,
     eo_to_smt_bvnot_term, eo_to_smt_bvnot_term]
-  rw [eval_smt_eq, eval_smt_eq, eval_smt_eq, eval_smt_bvnot,
-    eval_smt_bvnot, hEvalX, hEvalY]
+  rw [eval_smt_eq, eval_smt_eq, eval_smt_eq, model_eval_bvnot_eq,
+    model_eval_bvnot_eq, hEvalX, hEvalY]
   simp only [__smtx_model_eval_bvnot]
   rw [hNotPx, hNotPy]
   by_cases hp : native_int_pow2 n - 1 - px = py
@@ -447,7 +448,7 @@ by
                     RuleProofs.term_ne_stuck_of_has_smt_translation a1 hA1Trans
                   have hA2Ne : a2 ≠ Term.Stuck :=
                     RuleProofs.term_ne_stuck_of_has_smt_translation a2 hA2Trans
-                  have hProgEq := prog_bv_eq_not_solve_eq_of_ne_stuck a1 a2 hA1Ne hA2Ne
+                  have hProgEq := prog_bv_eq_not_solve_other_eq a1 a2 hA1Ne hA2Ne
                   change __eo_typeof (__eo_prog_bv_eq_not_solve a1 a2) = Term.Bool
                     at hResultTy
                   have hBodyTy :

@@ -347,15 +347,6 @@ private theorem eo_eq_eq_of_ne_stuck {a b : Term}
   · exact absurd rfl (by assumption)
   · rfl
 
-private theorem eo_is_list_eq_of_ne_stuck {f a : Term}
-    (hf : f ≠ Term.Stuck) (ha : a ≠ Term.Stuck) :
-    __eo_is_list f a = __eo_is_ok (__eo_get_nil_rec f a) := by
-  unfold __eo_is_list
-  split
-  · exact absurd rfl (by assumption)
-  · exact absurd rfl (by assumption)
-  · rfl
-
 /-! ### Or-list (`is_list`/`singleton_elim`) structure -/
 
 private theorem is_list_or_cases (tail : Term)
@@ -400,7 +391,7 @@ private theorem is_list_or_cases (tail : Term)
             rw [hEq] at hTailRec
             exact hTailRec rfl
           refine Or.inr ⟨b, rest, by rw [← hg]; rfl, ?_⟩
-          rw [eo_is_list_eq_of_ne_stuck (f := Term.UOp UserOp.or)
+          rw [eo_is_list_other_eq (f := Term.UOp UserOp.or)
             (a := rest) (by simp) hRestNe]
           simp [__eo_is_ok, native_teq, SmtEval.native_not, hTailRec]
       | _ =>

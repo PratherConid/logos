@@ -40,12 +40,6 @@ private theorem smtx_eval_str_contains_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_str_to_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_int x) =
-      __smtx_model_eval_str_to_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_string_empty
     (M : SmtModel) :
     __smtx_model_eval M (SmtTerm.String []) =
@@ -54,10 +48,6 @@ private theorem smtx_eval_string_empty
 
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
-private theorem smtx_eval_numeral_term_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
   rw [__smtx_model_eval.eq_def]
 
 private theorem eo_typeof_str_contains_args_of_ne_stuck
@@ -359,8 +349,8 @@ private theorem premise_to_int_neg_one
           (SmtTerm.eq (SmtTerm.str_to_int (__eo_to_smt s))
             (SmtTerm.Numeral (-1 : native_Int))) =
         SmtValue.Boolean true at hEval
-      rw [smtx_eval_eq_term_eq, smtx_eval_str_to_int_term_eq, hSEval,
-        smtx_eval_numeral_term_eq] at hEval
+      rw [smtx_eval_eq_term_eq, model_eval_str_to_int_eq, hSEval,
+        model_eval_numeral_eq] at hEval
       simpa [__smtx_model_eval_str_to_int, __smtx_model_eval_eq,
         native_veq] using hEval
 
@@ -409,7 +399,7 @@ private theorem facts
   have hFromEval :
       __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n)) =
         SmtValue.Seq (native_pack_string (native_str_from_int z)) := by
-    rw [StrInReFromIntDigRangeProof.smtx_eval_str_from_int_term_eq, hNEval]
+    rw [model_eval_str_from_int_eq, hNEval]
     rfl
   have hNoContains :
       native_seq_contains

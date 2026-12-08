@@ -290,12 +290,6 @@ private theorem bv_commutative_xor_context
     bv_commutative_xor_nil_x_ne x y hResultTy,
     bv_commutative_xor_nil_y_ne x y hResultTy⟩
 
-private theorem smtx_typeof_bvxor_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvxor x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
 private theorem smt_typeof_bv_comm_xor_lhs
     (x y : Term) (w : Nat) :
     __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w ->
@@ -311,14 +305,14 @@ private theorem smt_typeof_bv_comm_xor_lhs
           (SmtTerm.bvxor (__eo_to_smt y)
             (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hYTy, hNilTy, native_nateq, native_ite]
   change __smtx_typeof
       (SmtTerm.bvxor (__eo_to_smt x)
         (SmtTerm.bvxor (__eo_to_smt y)
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x))))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hXTy, hInnerTy, native_nateq, native_ite]
 
 private theorem smt_typeof_bv_comm_xor_rhs
@@ -336,14 +330,14 @@ private theorem smt_typeof_bv_comm_xor_rhs
           (SmtTerm.bvxor (__eo_to_smt x)
             (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof y)))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hNilTy, native_nateq, native_ite]
   change __smtx_typeof
       (SmtTerm.bvxor (__eo_to_smt y)
         (SmtTerm.bvxor (__eo_to_smt x)
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof y))))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hYTy, hInnerTy, native_nateq, native_ite]
 
 theorem typed_bv_commutative_xor_term (x y : Term) :
@@ -767,11 +761,11 @@ private theorem smt_typeof_bv_xor_not_lhs
   intro hXTy hYTy hNotXTypeSmt hNilNotXNe
   have hNotXTy :
       __smtx_typeof (SmtTerm.bvnot (__eo_to_smt x)) = SmtType.BitVec w := by
-    rw [smtx_typeof_bvnot_term_eq]
+    rw [typeof_bvnot_eq]
     simp [__smtx_typeof_bv_op_1, hXTy]
   have hNotYTy :
       __smtx_typeof (SmtTerm.bvnot (__eo_to_smt y)) = SmtType.BitVec w := by
-    rw [smtx_typeof_bvnot_term_eq]
+    rw [typeof_bvnot_eq]
     simp [__smtx_typeof_bv_op_1, hYTy]
   have hNilTy :=
     smt_typeof_bvxor_nil (Term.Apply (Term.UOp UserOp.bvnot) x) w
@@ -782,7 +776,7 @@ private theorem smt_typeof_bv_xor_not_lhs
             (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor)
               (__eo_typeof (Term.Apply (Term.UOp UserOp.bvnot) x))))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hNotYTy, hNilTy, native_nateq, native_ite]
   change __smtx_typeof
       (SmtTerm.bvxor (SmtTerm.bvnot (__eo_to_smt x))
@@ -790,7 +784,7 @@ private theorem smt_typeof_bv_xor_not_lhs
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor)
             (__eo_typeof (Term.Apply (Term.UOp UserOp.bvnot) x)))))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hNotXTy, hInnerTy, native_nateq, native_ite]
 
 private theorem smt_typeof_bv_xor_not_rhs
@@ -807,14 +801,14 @@ private theorem smt_typeof_bv_xor_not_rhs
           (SmtTerm.bvxor (__eo_to_smt y)
             (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hYTy, hNilTy, native_nateq, native_ite]
   change __smtx_typeof
       (SmtTerm.bvxor (__eo_to_smt x)
         (SmtTerm.bvxor (__eo_to_smt y)
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x))))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hXTy, hInnerTy, native_nateq, native_ite]
 
 theorem typed_bv_xor_not_term (x y : Term) :
@@ -1043,7 +1037,7 @@ private theorem eval_bv_xor_not
         (SmtTerm.bvxor (__eo_to_smt y)
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))))
   repeat rw [smtx_eval_bvxor_term_eq]
-  repeat rw [smtx_eval_bvnot_term_eq]
+  repeat rw [model_eval_bvnot_eq]
   rw [hXEval, hYEval, hNilNotXEval, hNilXEval]
   rw [hLeftInner, hRightInner]
   exact bvxor_eval_bvnot_bvnot_of_canonical w nx ny hXCan hYCan
@@ -1388,7 +1382,7 @@ private theorem smt_typeof_bv_xor_duplicate_lhs
           (SmtTerm.bvxor (__eo_to_smt x)
             (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hNilTy, native_nateq,
       native_ite]
   change __smtx_typeof
@@ -1396,7 +1390,7 @@ private theorem smt_typeof_bv_xor_duplicate_lhs
         (SmtTerm.bvxor (__eo_to_smt x)
           (__eo_to_smt (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x))))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hXTy, hInnerTy, native_nateq,
     native_ite]
 
@@ -1494,6 +1488,30 @@ private def bvXorDuplicateProgramSkeleton (x w : Term) : Term :=
           (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof x)))))
     (Term.Apply (Term.UOp1 UserOp1.int_to_bv w) (Term.Numeral 0))
 
+/-! The arms of `__eo_prog_bv_xor_duplicate` that this module and its importers rewrite with. Lean
+makes the equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and
+numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_prog_bv_xor_duplicate` is stuck when `x` is stuck. -/
+theorem prog_bv_xor_duplicate_x_stuck_eq (w : Term) (pf : Proof) :
+    __eo_prog_bv_xor_duplicate Term.Stuck w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_xor_duplicate]
+
+/-- `__eo_prog_bv_xor_duplicate` is stuck when `w` is stuck. -/
+theorem prog_bv_xor_duplicate_w_stuck_eq (x : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_xor_duplicate x Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_xor_duplicate]
+
+/-- `__eo_prog_bv_xor_duplicate` is stuck when no earlier arm matches. -/
+theorem prog_bv_xor_duplicate_other_eq
+    (x w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hW : w ≠ Term.Stuck)
+    (hPf : ∀ (w2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2))) :
+    __eo_prog_bv_xor_duplicate x w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_xor_duplicate]
+
 private theorem bvXorDuplicateProgram_eq_skeleton_of_ne_stuck
     (x w : Term) :
     x ≠ Term.Stuck ->
@@ -1501,7 +1519,7 @@ private theorem bvXorDuplicateProgram_eq_skeleton_of_ne_stuck
     bvXorDuplicateProgram x w = bvXorDuplicateProgramSkeleton x w := by
   intro hXNe hWNe
   unfold bvXorDuplicateProgram bvXorDuplicateProgramSkeleton
-  rw [__eo_prog_bv_xor_duplicate.eq_3 x w w x hXNe hWNe]
+  simp only [__eo_prog_bv_xor_duplicate]
   simp [__eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
     native_not, native_and, hXNe, hWNe]
 
@@ -1570,11 +1588,11 @@ theorem bv_xor_duplicate_shape_of_ne_stuck (x w P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_xor_duplicate.eq_1 w (Proof.pf P))
+    exact hProg (prog_bv_xor_duplicate_x_stuck_eq w (Proof.pf P))
   have hWNe : w ≠ Term.Stuck := by
     intro hW
     subst w
-    exact hProg (__eo_prog_bv_xor_duplicate.eq_2 x (Proof.pf P) hXNe)
+    exact hProg (prog_bv_xor_duplicate_w_stuck_eq x (Proof.pf P) hXNe)
   refine ⟨hXNe, hWNe, ?_⟩
   by_cases hShape : ∃ pw px,
       P =
@@ -1582,7 +1600,7 @@ theorem bv_xor_duplicate_shape_of_ne_stuck (x w P : Term) :
           (Term.Apply (Term.UOp UserOp._at_bvsize) px)
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_xor_duplicate.eq_4 x w (Proof.pf P) hXNe hWNe (by
+      (prog_bv_xor_duplicate_other_eq x w (Proof.pf P) hXNe hWNe (by
         intro pw px hP
         cases hP
         exact hShape ⟨pw, px, rfl⟩)))
@@ -1680,7 +1698,7 @@ private theorem smt_typeof_bv_not_xor_tail
   intro hYTy hZTy
   change __smtx_typeof (SmtTerm.bvxor (__eo_to_smt y) (__eo_to_smt z)) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hYTy, hZTy, native_nateq, native_ite]
 
 private theorem smt_typeof_bv_not_xor_lhs
@@ -1696,13 +1714,13 @@ private theorem smt_typeof_bv_not_xor_lhs
       __smtx_typeof
           (SmtTerm.bvxor (__eo_to_smt x) (__eo_to_smt (bvNotXorTail y z))) =
         SmtType.BitVec w := by
-    rw [smtx_typeof_bvxor_term_eq]
+    rw [typeof_bvxor_eq]
     simp [__smtx_typeof_bv_op_2, hXTy, hTailTy, native_nateq, native_ite]
   change __smtx_typeof
       (SmtTerm.bvnot
         (SmtTerm.bvxor (__eo_to_smt x) (__eo_to_smt (bvNotXorTail y z)))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvnot_term_eq]
+  rw [typeof_bvnot_eq]
   simp [__smtx_typeof_bv_op_1, hInnerTy]
 
 private theorem smt_typeof_bv_not_xor_rhs
@@ -1715,14 +1733,14 @@ private theorem smt_typeof_bv_not_xor_rhs
   intro hXTy hYTy hZTy
   have hNotXTy :
       __smtx_typeof (SmtTerm.bvnot (__eo_to_smt x)) = SmtType.BitVec w := by
-    rw [smtx_typeof_bvnot_term_eq]
+    rw [typeof_bvnot_eq]
     simp [__smtx_typeof_bv_op_1, hXTy]
   have hTailTy := smt_typeof_bv_not_xor_tail y z w hYTy hZTy
   change __smtx_typeof
       (SmtTerm.bvxor (SmtTerm.bvnot (__eo_to_smt x))
         (__eo_to_smt (bvNotXorTail y z))) =
     SmtType.BitVec w
-  rw [smtx_typeof_bvxor_term_eq]
+  rw [typeof_bvxor_eq]
   simp [__smtx_typeof_bv_op_2, hNotXTy, hTailTy, native_nateq,
     native_ite]
 
@@ -2010,10 +2028,10 @@ private theorem eval_bv_not_xor
     __smtx_model_eval M
       (SmtTerm.bvxor (SmtTerm.bvnot (__eo_to_smt x))
         (__eo_to_smt (bvNotXorTail y z)))
-  rw [smtx_eval_bvnot_term_eq]
+  rw [model_eval_bvnot_eq]
   rw [smtx_eval_bvxor_term_eq]
   rw [smtx_eval_bvxor_term_eq]
-  rw [smtx_eval_bvnot_term_eq]
+  rw [model_eval_bvnot_eq]
   rw [hXEval, hTailEval]
   exact bvnot_bvxor_eval_eq_bvxor_bvnot_of_canonical w nx nt hXCan hTailCan
 

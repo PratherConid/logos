@@ -103,12 +103,6 @@ private theorem eo_typeof_str_to_int_arg_char_of_ne_stuck
         case UOp elem =>
           cases elem <;> simp [__eo_typeof_str_to_code] at h ⊢
 
-private theorem smtx_eval_str_to_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_int x) =
-      __smtx_model_eval_str_to_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem prog_str_to_int_concat_neg_one_info
     (s₁ s₂ s₃ P₁ P₂ : Term)
     (hProg :
@@ -277,8 +271,8 @@ private theorem facts___eo_prog_str_to_int_concat_neg_one_impl
             (SmtTerm.eq (SmtTerm.str_to_int (__eo_to_smt s₂))
               (SmtTerm.Numeral (-1 : native_Int))) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_str_to_int_term_eq,
-          hS₂Eval, StrEqReplSupport.smtx_eval_numeral_term_eq] at hEval
+        rw [smtx_eval_eq_term_eq, model_eval_str_to_int_eq,
+          hS₂Eval, model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_str_to_int, __smtx_model_eval_eq,
           native_veq] using hEval
   have hS₂NonemptySeq : native_unpack_seq ss₂ ≠ [] := by
@@ -294,7 +288,7 @@ private theorem facts___eo_prog_str_to_int_concat_neg_one_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq,
           smtx_eval_str_len_term_eq, hS₂Eval,
-          StrEqReplSupport.smtx_eval_numeral_term_eq,
+          model_eval_numeral_eq,
           StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
         simp [__smtx_model_eval_str_len, __smtx_model_eval_eq,
           native_seq_len, native_veq, hEmpty] at hEval
@@ -329,8 +323,8 @@ private theorem facts___eo_prog_str_to_int_concat_neg_one_impl
     change __smtx_model_eval M
         (SmtTerm.str_to_int (__eo_to_smt whole)) =
       __smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int))
-    rw [smtx_eval_str_to_int_term_eq, hWholeEval,
-      StrEqReplSupport.smtx_eval_numeral_term_eq]
+    rw [model_eval_str_to_int_eq, hWholeEval,
+      model_eval_numeral_eq]
     simp [__smtx_model_eval_str_to_int, hWholeToInt]
   rw [hProgEq]
   exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBool <| by

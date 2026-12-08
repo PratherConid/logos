@@ -63,7 +63,7 @@ private theorem bound_typed (x : Term) (T : SmtType)
   change __smtx_typeof (SmtTerm.plus (SmtTerm.str_len (__eo_to_smt x))
     (SmtTerm.plus (SmtTerm.Numeral 1) (SmtTerm.Numeral 0))) = _
   exact smt_typeof_plus_int _ _ (smt_typeof_len _ T hx)
-    (smt_typeof_plus_int _ _ (smt_typeof_numeral 1) (smt_typeof_numeral 0))
+    (smt_typeof_plus_int _ _ (typeof_numeral_eq 1) (typeof_numeral_eq 0))
 
 private theorem conclusion_typed (x y i j z : Term) (T : SmtType)
     (hx : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T)
@@ -105,7 +105,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
         SmtValue.Numeral ((native_unpack_seq xv).length + 1) := by
     change __smtx_model_eval M (SmtTerm.plus (SmtTerm.str_len (__eo_to_smt x))
       (SmtTerm.plus (SmtTerm.Numeral 1) (SmtTerm.Numeral 0))) = _
-    rw [eval_plus, eval_plus, eval_len, eval_numeral, eval_numeral, hxe]
+    rw [model_eval_plus_eq, model_eval_plus_eq, eval_len, model_eval_numeral_eq,
+      model_eval_numeral_eq, hxe]
     simp [__smtx_model_eval_plus, __smtx_model_eval_str_len, native_zplus,
       native_seq_len]
   have hGt : (native_unpack_seq xv).length + 1 < jv := by
@@ -116,7 +117,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
             (SmtTerm.eq (SmtTerm.gt (__eo_to_smt j) (__eo_to_smt (bound x)))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, eval_gt, hje, hBoundEval, eval_boolean] at hEval
+        rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hje, hBoundEval, eval_boolean] at hEval
         simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_eq, native_veq, native_zlt] using hEval
   have hCore := native_seq_replace_extract_trunc (native_unpack_seq xv) []
@@ -131,8 +132,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       __smtx_model_eval M (SmtTerm.str_replace (__eo_to_smt x)
         (SmtTerm.str_substr (__eo_to_smt y) (__eo_to_smt i) (__eo_to_smt (bound x)))
         (__eo_to_smt z))
-    rw [eval_replace, eval_replace, eval_substr, eval_substr, hxe, hye, hze,
-      hie, hje, hBoundEval]
+    rw [model_eval_str_replace_eq, model_eval_str_replace_eq, model_eval_str_substr_eq,
+      model_eval_str_substr_eq, hxe, hye, hze, hie, hje, hBoundEval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_str_substr,
       Smtm.native_unpack_pack_seq, hCore]
   exact RuleProofs.eo_interprets_eq_of_rel M _ _

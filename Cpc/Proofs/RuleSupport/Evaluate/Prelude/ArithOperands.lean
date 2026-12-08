@@ -178,11 +178,11 @@ theorem EvaluateProofInternal.eo_add_int_args_numeral_of_nonstuck
     exact ⟨nx, ny, rfl, rfl⟩
   case Rational.Rational rx _ry =>
     change __smtx_typeof (SmtTerm.Rational rx) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_3] at hxTy
+    rw [typeof_rational_eq] at hxTy
     cases hxTy
   case Binary.Binary wx nx _wy _ny =>
     change __smtx_typeof (SmtTerm.Binary wx nx) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 wx)
           (native_zeq nx (native_mod_total nx (native_int_pow2 wx))) <;>
@@ -625,7 +625,7 @@ theorem EvaluateProofInternal.eo_is_neg_int_arg_numeral_of_nonstuck
   · exact ⟨n, hn⟩
   · subst x
     change __smtx_typeof (SmtTerm.Rational q) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_3] at hxTy
+    rw [typeof_rational_eq] at hxTy
     cases hxTy
 
 theorem EvaluateProofInternal.eo_gt_int_args_numeral_of_nonstuck
@@ -640,11 +640,11 @@ theorem EvaluateProofInternal.eo_gt_int_args_numeral_of_nonstuck
     exact ⟨nx, ny, rfl, rfl⟩
   case Rational.Rational qx qy =>
     change __smtx_typeof (SmtTerm.Rational qx) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_3] at hxTy
+    rw [typeof_rational_eq] at hxTy
     cases hxTy
   case Binary.Binary wx nx wy ny =>
     change __smtx_typeof (SmtTerm.Binary wx nx) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 wx)
           (native_zeq nx (native_mod_total nx (native_int_pow2 wx))) <;>

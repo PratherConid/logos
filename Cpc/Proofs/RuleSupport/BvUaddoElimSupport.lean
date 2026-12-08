@@ -475,13 +475,6 @@ theorem eval_bvadd_extended (w A B : Nat)
         (native_int_pow2 (native_nat_to_int (w + 1)))) = _
   simp [SmtEval.native_zplus, hBMod, hSumMod', extendedAddPayload]
 
-theorem smtx_eval_bvadd_term_eq_uaddo
-    (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvadd a b) =
-      __smtx_model_eval_bvadd
-        (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
-
 theorem eval_uaddo_sum
     (M : SmtModel) (x y : Term) (w A B : Nat)
     (hx : __smtx_model_eval M (__eo_to_smt x) =
@@ -497,8 +490,8 @@ theorem eval_uaddo_sum
       (SmtTerm.bvadd (__eo_to_smt (uaddoExt x))
         (SmtTerm.bvadd (__eo_to_smt (uaddoExt y))
           (__eo_to_smt (uaddoNil x)))) = _
-  rw [smtx_eval_bvadd_term_eq_uaddo,
-    smtx_eval_bvadd_term_eq_uaddo]
+  rw [model_eval_bvadd_eq,
+    model_eval_bvadd_eq]
   rw [eval_uaddo_ext M x w A hx ha, eval_uaddo_ext M y w B hy hb,
     eval_uaddo_nil M x w hNilEq]
   exact eval_bvadd_extended w A B ha hb
@@ -640,12 +633,42 @@ private def uaddoProgramSkeleton (x y n : Term) : Term :=
               (uaddoNil x)))))
       uaddoOneBit)
 
+/-! The arms of `__eo_prog_bv_uaddo_eliminate` that this module and its importers rewrite with. Lean
+makes the equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and
+numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_prog_bv_uaddo_eliminate` is stuck when `x` is stuck. -/
+theorem prog_bv_uaddo_eliminate_x_stuck_eq (y w : Term) (pf : Proof) :
+    __eo_prog_bv_uaddo_eliminate Term.Stuck y w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_uaddo_eliminate]
+
+/-- `__eo_prog_bv_uaddo_eliminate` is stuck when `y` is stuck. -/
+theorem prog_bv_uaddo_eliminate_y_stuck_eq (x w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_uaddo_eliminate x Term.Stuck w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_uaddo_eliminate]
+
+/-- `__eo_prog_bv_uaddo_eliminate` is stuck when `w` is stuck. -/
+theorem prog_bv_uaddo_eliminate_w_stuck_eq
+    (x y : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
+    __eo_prog_bv_uaddo_eliminate x y Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_uaddo_eliminate]
+
+/-- `__eo_prog_bv_uaddo_eliminate` is stuck when no earlier arm matches. -/
+theorem prog_bv_uaddo_eliminate_other_eq
+    (x y w : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) (hW : w ≠ Term.Stuck)
+    (hPf : ∀ (w2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2))) :
+    __eo_prog_bv_uaddo_eliminate x y w pf = Term.Stuck := by
+  simp only [__eo_prog_bv_uaddo_eliminate]
+
 private theorem uaddo_program_eq_skeleton_of_ne_stuck (x y n : Term) :
     x ≠ Term.Stuck -> y ≠ Term.Stuck -> n ≠ Term.Stuck ->
     uaddoProgram x y n = uaddoProgramSkeleton x y n := by
   intro hXNe hYNe hNNe
   unfold uaddoProgram uaddoPrem
-  rw [__eo_prog_bv_uaddo_eliminate.eq_4 x y n n x hXNe hYNe hNNe]
+  simp only [__eo_prog_bv_uaddo_eliminate]
   simp [uaddoProgramSkeleton, uaddoLhs, uaddoExt, uaddoNil,
     uaddoZeroBit, uaddoOneBit, __eo_requires, __eo_and, __eo_eq,
     native_ite, native_teq, native_not, SmtEval.native_not,
@@ -682,22 +705,22 @@ theorem uaddo_shape_of_ne_stuck (x y n P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_uaddo_eliminate.eq_1 y n (Proof.pf P))
+    exact hProg (prog_bv_uaddo_eliminate_x_stuck_eq y n (Proof.pf P))
   have hYNe : y ≠ Term.Stuck := by
     intro hY
     subst y
     exact hProg
-      (__eo_prog_bv_uaddo_eliminate.eq_2 x n (Proof.pf P) hXNe)
+      (prog_bv_uaddo_eliminate_y_stuck_eq x n (Proof.pf P) hXNe)
   have hNNe : n ≠ Term.Stuck := by
     intro hN
     subst n
     exact hProg
-      (__eo_prog_bv_uaddo_eliminate.eq_3 x y (Proof.pf P) hXNe hYNe)
+      (prog_bv_uaddo_eliminate_w_stuck_eq x y (Proof.pf P) hXNe hYNe)
   refine ⟨hXNe, hYNe, hNNe, ?_⟩
   by_cases hShape : ∃ pn px, P = uaddoPrem px pn
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_uaddo_eliminate.eq_5 x y n (Proof.pf P)
+      (prog_bv_uaddo_eliminate_other_eq x y n (Proof.pf P)
         hXNe hYNe hNNe (by
           intro pn px hP
           cases hP

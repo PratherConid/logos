@@ -131,11 +131,14 @@ rewrite or, in the bad case, rewrites with the *wrong* arm. That is what made
 package wrote the proof against its own numbering, and the two texts stopped
 being one text.
 
-The arms this layer needs are given names: `model_eval_boolean_eq` in
-`Proofs/ModelEval.lean`, and `typeof_boolean_eq`, `typeof_none_eq`, and
-`model_eval_and_eq` in `Proofs/Common.lean`. The numbers are used nowhere in
-the layer. A new checker should adopt the same rule
-before its first proof, not after its second package.
+The arms this layer needs are given names: `model_eval_boolean_eq` and
+`typeof_boolean_eq` in `Proofs/ModelEval.lean`, and `typeof_none_eq` and
+`model_eval_and_eq` in `Proofs/Common.lean`. The rule proofs follow the same
+rule: the other arms of these two functions are named in `Proofs/SmtArms.lean`,
+and the arms of other definitions in the module that uses them, or in one all
+their users import. No Lean source in the repository names an arm by number,
+and `scripts/check-proof-modularity.sh` checks that. A new checker should adopt
+the same rule before its first proof, not after its second package.
 
 ## What a new checker supplies
 

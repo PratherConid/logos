@@ -519,6 +519,47 @@ private theorem eo_ite_true_true_cases
     · left
       rfl
 
+/-- `__dt_find_cycle` is stuck when `arg2` is stuck. -/
+private theorem dt_find_cycle_arg2_stuck_eq (c isC rec : Term) (hC : c ≠ Term.Stuck) :
+    __dt_find_cycle c Term.Stuck isC rec = Term.Stuck := by
+  simp only [__dt_find_cycle]
+
+/-- `__dt_find_cycle` is stuck when `isC` is stuck. -/
+private theorem dt_find_cycle_isC_stuck_eq
+    (c a rec : Term) (hC : c ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __dt_find_cycle c a Term.Stuck rec = Term.Stuck := by
+  simp only [__dt_find_cycle]
+
+/-- `__dt_find_cycle` is stuck when `rec` is stuck. -/
+private theorem dt_find_cycle_rec_stuck_eq
+    (c a isC : Term) (hC : c ≠ Term.Stuck) (hA : a ≠ Term.Stuck) (hIsC : isC ≠ Term.Stuck) :
+    __dt_find_cycle c a isC Term.Stuck = Term.Stuck := by
+  simp only [__dt_find_cycle]
+
+/-- The last arm of `__dt_find_cycle`, when no earlier arm matches. -/
+private theorem dt_find_cycle_other_eq
+    (c a isC rec : Term) (hC : c ≠ Term.Stuck) (hA : a ≠ Term.Stuck) (hIsC : isC ≠ Term.Stuck)
+    (hRec : rec ≠ Term.Stuck) :
+    __dt_find_cycle c a isC rec =
+      __eo_ite (__eo_eq c a) rec (__eo_l_1___dt_find_cycle c a isC rec) := by
+  simp only [__dt_find_cycle]
+
+/-- The arm of `__eo_l_1___dt_find_cycle` for `apply f a` and `true`. -/
+private theorem dt_find_cycle_l1_apply_true_eq
+    (s rec f a : Term) (hS : s ≠ Term.Stuck) (hRec : rec ≠ Term.Stuck) :
+    __eo_l_1___dt_find_cycle (Term.Apply f a) s (Term.Boolean true) rec =
+      __eo_ite (__dt_find_cycle a s (__is_cons_app a) (Term.Boolean true)) (Term.Boolean true)
+        (__dt_find_cycle f s (Term.Boolean true) rec) := by
+  simp only [__eo_l_1___dt_find_cycle]
+
+/-- The last arm of `__eo_l_1___dt_find_cycle`, when no earlier arm matches. -/
+private theorem dt_find_cycle_l1_other_eq
+    (c s isC rec : Term) (hC : c ≠ Term.Stuck) (hS : s ≠ Term.Stuck) (hIsC : isC ≠ Term.Stuck)
+    (hCApply : ∀ (f a : Term), c = Term.Apply f a → isC ≠ Term.Boolean true)
+    (hRec : rec ≠ Term.Stuck) :
+    __eo_l_1___dt_find_cycle c s isC rec = Term.Boolean false := by
+  simp only [__eo_l_1___dt_find_cycle]
+
 private theorem dt_find_cycle_nonapply_eq_of_true
     (c s isC rec : Term)
     (hC : c ≠ Term.Stuck)
@@ -529,19 +570,19 @@ private theorem dt_find_cycle_nonapply_eq_of_true
   have hS : s ≠ Term.Stuck := by
     intro hStuck
     subst s
-    rw [__dt_find_cycle.eq_2 c isC rec hC] at h
+    rw [dt_find_cycle_arg2_stuck_eq c isC rec hC] at h
     simp at h
   have hIsC : isC ≠ Term.Stuck := by
     intro hStuck
     subst isC
-    rw [__dt_find_cycle.eq_3 c s rec hC hS] at h
+    rw [dt_find_cycle_isC_stuck_eq c s rec hC hS] at h
     simp at h
   have hRec : rec ≠ Term.Stuck := by
     intro hStuck
     subst rec
-    rw [__dt_find_cycle.eq_4 c s isC hC hS hIsC] at h
+    rw [dt_find_cycle_rec_stuck_eq c s isC hC hS hIsC] at h
     simp at h
-  rw [__dt_find_cycle.eq_5 c s isC rec hC hS hIsC hRec] at h
+  rw [dt_find_cycle_other_eq c s isC rec hC hS hIsC hRec] at h
   by_cases hEq : c = s
   · constructor
     · exact hEq
@@ -553,7 +594,7 @@ private theorem dt_find_cycle_nonapply_eq_of_true
         ∀ f a, c = Term.Apply f a -> isC = Term.Boolean true -> False := by
       intro f a hApp _hTrue
       exact hNotApply f a hApp
-    rw [__eo_l_1___dt_find_cycle.eq_6 c s isC rec hC hS hIsC hNoApp hRec] at h
+    rw [dt_find_cycle_l1_other_eq c s isC rec hC hS hIsC hNoApp hRec] at h
     exfalso
     simp [__eo_ite, native_ite, native_teq] at h
 
@@ -572,19 +613,19 @@ private theorem dt_find_cycle_path_or_eq_of_true
       have hS : s ≠ Term.Stuck := by
         intro hStuck
         subst s
-        rw [__dt_find_cycle.eq_2 (Term.Apply f a) isC rec hC] at h
+        rw [dt_find_cycle_arg2_stuck_eq (Term.Apply f a) isC rec hC] at h
         simp at h
       have hIsC : isC ≠ Term.Stuck := by
         intro hStuck
         subst isC
-        rw [__dt_find_cycle.eq_3 (Term.Apply f a) s rec hC hS] at h
+        rw [dt_find_cycle_isC_stuck_eq (Term.Apply f a) s rec hC hS] at h
         simp at h
       have hRec : rec ≠ Term.Stuck := by
         intro hStuck
         subst rec
-        rw [__dt_find_cycle.eq_4 (Term.Apply f a) s isC hC hS hIsC] at h
+        rw [dt_find_cycle_rec_stuck_eq (Term.Apply f a) s isC hC hS hIsC] at h
         simp at h
-      rw [__dt_find_cycle.eq_5 (Term.Apply f a) s isC rec hC hS hIsC hRec] at h
+      rw [dt_find_cycle_other_eq (Term.Apply f a) s isC rec hC hS hIsC hRec] at h
       by_cases hEq : Term.Apply f a = s
       · left
         constructor
@@ -596,7 +637,7 @@ private theorem dt_find_cycle_path_or_eq_of_true
         simp [__eo_ite, native_ite, native_teq] at h
         by_cases hIsTrue : isC = Term.Boolean true
         · subst isC
-          rw [__eo_l_1___dt_find_cycle.eq_5 s rec f a hS hRec] at h
+          rw [dt_find_cycle_l1_apply_true_eq s rec f a hS hRec] at h
           right
           constructor
           · rfl
@@ -620,7 +661,7 @@ private theorem dt_find_cycle_path_or_eq_of_true
                   isC = Term.Boolean true -> False := by
             intro _ _ _ hTrue
             exact hIsTrue hTrue
-          rw [__eo_l_1___dt_find_cycle.eq_6
+          rw [dt_find_cycle_l1_other_eq
               (Term.Apply f a) s isC rec hC hS hIsC hNoApp hRec] at h
           exfalso
           simp at h

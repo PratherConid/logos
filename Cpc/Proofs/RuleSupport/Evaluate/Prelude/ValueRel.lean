@@ -404,7 +404,7 @@ theorem EvaluateProofInternal.smt_typeof_int_ispow2_formula_eq_bool
       SmtType.Bool := by
   intro hTy
   rw [typeof_and_eq, typeof_geq_eq, typeof_eq_eq,
-    typeof_int_pow2_eq, typeof_int_log2_eq, hTy, __smtx_typeof.eq_2]
+    typeof_int_pow2_eq, typeof_int_log2_eq, hTy, typeof_numeral_eq]
   simp [__smtx_typeof_arith_overload_op_2_ret, __smtx_typeof_eq,
     __smtx_typeof_guard, native_ite, native_Teq]
 

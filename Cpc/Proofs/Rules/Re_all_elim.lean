@@ -20,11 +20,11 @@ private theorem typed___eo_prog_re_all_elim :
     (by
       change __smtx_typeof SmtTerm.re_all =
         __smtx_typeof (SmtTerm.re_mult SmtTerm.re_allchar)
-      rw [__smtx_typeof.eq_106, typeof_re_mult_eq, __smtx_typeof.eq_104]
+      rw [typeof_re_all_eq, typeof_re_mult_eq, typeof_re_allchar_eq]
       decide +kernel)
     (by
       change __smtx_typeof SmtTerm.re_all ≠ SmtType.None
-      rw [__smtx_typeof.eq_106]
+      rw [typeof_re_all_eq]
       decide +kernel)
 
 private theorem facts___eo_prog_re_all_elim (M : SmtModel) :
@@ -40,7 +40,7 @@ private theorem facts___eo_prog_re_all_elim (M : SmtModel) :
           __smtx_model_eval M (__eo_to_smt (Term.Apply Term.re_mult Term.re_allchar)) := by
       change __smtx_model_eval M SmtTerm.re_all =
         __smtx_model_eval M (SmtTerm.re_mult SmtTerm.re_allchar)
-      rw [__smtx_model_eval.eq_107, __smtx_model_eval.eq_109, __smtx_model_eval.eq_105]
+      rw [model_eval_re_all_eq, model_eval_re_mult_eq, model_eval_re_allchar_eq]
       rfl
     rw [hEvalEq]
     exact RuleProofs.smt_value_rel_refl

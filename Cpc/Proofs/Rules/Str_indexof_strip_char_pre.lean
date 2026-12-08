@@ -393,7 +393,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
       SmtValue.Seq stail := by
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt t) (__eo_to_smt ts)) = _
-    rw [StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+    rw [model_eval_str_concat_eq,
       hTEval, hTsEval]
     rfl
   have hFlatTailRel := smt_value_rel_str_nary_elim M hM tail U hTailTy
@@ -415,7 +415,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
         (native_unpack_seq sc ++ native_unpack_seq stail)) := by
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt c) (__eo_to_smt tail)) = _
-    rw [StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+    rw [model_eval_str_concat_eq,
       hCEval, hTailEval]
     rfl
   have hWUnpack : native_unpack_seq sw =
@@ -433,7 +433,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
                 (SmtTerm.Numeral 1)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hCEval,
-            StrEqReplSupport.smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     have hCast : ((native_unpack_seq sc).length : Int) = 1 := by
@@ -450,7 +450,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
               (SmtTerm.str_prefixof (__eo_to_smt s) (__eo_to_smt whole))
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, StrEqReplSupport.smtx_eval_str_prefixof_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_str_prefixof_eq,
           hSEval, hWholeEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
           at hEval
         generalize hV : __smtx_model_eval_str_prefixof (SmtValue.Seq ss)
@@ -497,13 +497,13 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
             (SmtTerm.str_indexof (__eo_to_smt flat) (__eo_to_smt s)
               (SmtTerm.Numeral 0))
             (SmtTerm.Numeral 0)))
-    rw [StringRewriteSupport.smtx_eval_str_indexof_term_eq,
-      StrSubstrContainsSupport.smtx_eval_plus_term_eq,
-      StrSubstrContainsSupport.smtx_eval_plus_term_eq,
-      StringRewriteSupport.smtx_eval_str_indexof_term_eq,
+    rw [model_eval_str_indexof_eq,
+      model_eval_plus_eq,
+      model_eval_plus_eq,
+      model_eval_str_indexof_eq,
       hWholeEval, hFlatEval, hSEval,
-      StrEqReplSupport.smtx_eval_numeral_term_eq,
-      StrEqReplSupport.smtx_eval_numeral_term_eq]
+      model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp only [__smtx_model_eval_str_indexof, __smtx_model_eval_plus]
     rw [hWUnpack, hC0, List.singleton_append, hIdx]
   exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBool <| by

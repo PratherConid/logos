@@ -249,7 +249,7 @@ private theorem facts___eo_prog_str_substr_replace_impl
               (SmtTerm.Numeral 1)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hTEval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq ts).length : Int) = 1 := by
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
@@ -277,9 +277,9 @@ private theorem facts___eo_prog_str_substr_replace_impl
           (SmtTerm.str_substr (__eo_to_smt s) (SmtTerm.Numeral 0)
             (__eo_to_smt n))
           (__eo_to_smt t) (__eo_to_smt r))
-    rw [smtx_eval_str_substr_term_eq, smtx_eval_str_replace_term_eq,
-      smtx_eval_str_replace_term_eq, smtx_eval_str_substr_term_eq,
-      hSEval, hTEval, hREval, hNEval, smtx_eval_numeral_term_eq]
+    rw [model_eval_str_substr_eq, model_eval_str_replace_eq,
+      model_eval_str_replace_eq, model_eval_str_substr_eq,
+      hSEval, hTEval, hREval, hNEval, model_eval_numeral_eq]
     simp [__smtx_model_eval_str_substr, __smtx_model_eval_str_replace,
       Smtm.native_unpack_pack_seq, elem_typeof_pack_seq, hSElem,
       native_seq_extract_replace_of_length_one _ _ _ _ hTLen hRLen]

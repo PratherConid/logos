@@ -22,7 +22,7 @@ theorem eo_has_bool_type_false :
     eo_has_bool_type (Term.Boolean false) := by
   unfold eo_has_bool_type
   rw [show __eo_to_smt (Term.Boolean false) = SmtTerm.Boolean false by rfl]
-  rw [__smtx_typeof.eq_1]
+  rw [typeof_boolean_eq]
 
 /-- Derives `eo_has_bool_type_or` from `bool_args`. -/
 theorem eo_has_bool_type_or_of_bool_args (A B : Term) :
@@ -80,7 +80,7 @@ theorem eo_interprets_or_left_intro
       refine smt_interprets.intro_true M _ ?_ ?_
       · simpa [eo_has_bool_type, eo_to_smt_or_eq] using
           eo_has_bool_type_or_of_bool_args A B hABool hBBool
-      · rw [__smtx_model_eval.eq_8]
+      · rw [model_eval_or_eq]
         rcases eo_eval_is_boolean_of_has_bool_type M hM B hBBool with ⟨b, hEvalB⟩
         rw [hEvalA, hEvalB]
         cases b <;> simp [__smtx_model_eval_or, SmtEval.native_or]
@@ -101,7 +101,7 @@ theorem eo_interprets_or_right_intro
       refine smt_interprets.intro_true M _ ?_ ?_
       · simpa [eo_has_bool_type, eo_to_smt_or_eq] using
           eo_has_bool_type_or_of_bool_args A B hABool hBBool
-      · rw [__smtx_model_eval.eq_8]
+      · rw [model_eval_or_eq]
         rcases eo_eval_is_boolean_of_has_bool_type M hM A hABool with ⟨a, hEvalA⟩
         rw [hEvalA, hEvalB]
         cases a <;> simp [__smtx_model_eval_or, SmtEval.native_or]

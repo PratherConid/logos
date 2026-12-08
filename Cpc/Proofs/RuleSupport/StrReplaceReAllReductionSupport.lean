@@ -191,7 +191,7 @@ private theorem prefix_go_some_minimal (r : SmtRegLan) :
           RuleProofs.native_str_in_re (xs.take k) r = false
   | [], n, found, hValid, hFind => by
       simp only [impl_native_string_to_values, List.map_nil] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_1] at hFind
+      rw [impl_native_re_prefix_match_len_go_nil_eq] at hFind
       split at hFind
       · cases hFind
         simp [RuleProofs.native_str_in_re, RuleProofs.nativeListInRe,
@@ -202,7 +202,7 @@ private theorem prefix_go_some_minimal (r : SmtRegLan) :
           native_string_valid cs = true := by
         simpa [native_string_valid] using hValid
       simp only [impl_native_string_to_values, List.map_cons] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_2] at hFind
+      rw [impl_native_re_prefix_match_len_go_cons_eq] at hFind
       split at hFind
       · cases hFind
         refine ⟨by simp, by simp, ?_, ?_⟩
@@ -295,14 +295,14 @@ private theorem prefix_go_shift (r : SmtRegLan) :
       impl_native_re_prefix_match_len_go r xs n =
         (native_re_prefix_match_len? r xs).map (n + ·)
   | [], n => by
-      rw [native_re_prefix_match_len?.eq_1,
-        impl_native_re_prefix_match_len_go.eq_1,
-        impl_native_re_prefix_match_len_go.eq_1]
+      rw [native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_nil_eq,
+        impl_native_re_prefix_match_len_go_nil_eq]
       split <;> simp
   | c :: cs, n => by
-      rw [native_re_prefix_match_len?.eq_1,
-        impl_native_re_prefix_match_len_go.eq_2,
-        impl_native_re_prefix_match_len_go.eq_2]
+      rw [native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_cons_eq,
+        impl_native_re_prefix_match_len_go_cons_eq]
       split
       · simp
       · rw [prefix_go_shift (native_re_deriv c r) cs (n + 1),
@@ -320,9 +320,9 @@ private theorem prefix_match_eq_positive_of_not_nullable
       simp [native_re_prefix_match_len?, impl_native_re_prefix_match_len_go,
         native_re_positive_prefix_match_len?, hNull]
   | cons c cs =>
-      rw [native_re_prefix_match_len?.eq_1,
-        impl_native_re_prefix_match_len_go.eq_2,
-        native_re_positive_prefix_match_len?.eq_2]
+      rw [native_re_prefix_match_len?,
+        impl_native_re_prefix_match_len_go_cons_eq,
+        native_re_positive_prefix_match_len_cons_eq]
       simp only [hNull, Bool.false_eq_true, ite_false, Nat.zero_add]
       rw [prefix_go_shift (native_re_deriv c r) cs 1]
       cases native_re_prefix_match_len? (native_re_deriv c r) cs <;>
@@ -549,8 +549,8 @@ theorem replace_aux_fuel_irrel
           | cons c cs =>
               have hn' : cs.length + 1 = outerN := by
                 simpa using hn
-              rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
-                impl_native_re_replace_all_nonempty_list_aux.eq_3]
+              rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
+                impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq]
               cases hPref :
                   native_re_positive_prefix_match_len? r (c :: cs) with
               | none =>
@@ -620,7 +620,7 @@ theorem replace_all_eq_of_find_nonempty_idx_aux
               · change
                   impl_native_re_replace_all_nonempty_list_aux
                       ((c :: cs).length + 1) r replacement (c :: cs) = _
-                rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+                rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
                 change c :: impl_native_re_replace_all_nonempty_list r replacement cs = _
                 have hTake :
                     (c :: cs).take (1 + gap) = c :: cs.take gap := by
@@ -640,7 +640,7 @@ theorem replace_all_eq_of_find_nonempty_idx_aux
                   · change
                       impl_native_re_replace_all_nonempty_list_aux
                           ((c :: cs).length + 1) r replacement (c :: cs) = _
-                    rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+                    rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
                     change c :: impl_native_re_replace_all_nonempty_list r replacement cs = _
                     have hTake :
                         (c :: cs).take (1 + gap) = c :: cs.take gap := by
@@ -657,7 +657,7 @@ theorem replace_all_eq_of_find_nonempty_idx_aux
                   subst len
                   refine ⟨0, by simp, ?_⟩
                   unfold impl_native_re_replace_all_nonempty_list
-                  rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+                  rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
                   simp only [List.take_zero, List.nil_append, Nat.zero_add]
                   apply congrArg (List.append replacement)
                   exact replace_aux_fuel_irrel r replacement
@@ -722,7 +722,7 @@ theorem replace_all_eq_self_of_find_nonempty_idx_aux_none
             impl_native_re_replace_all_nonempty_list_aux
                 ((c :: cs).length + 1) r replacement (c :: cs) =
               c :: cs
-          rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+          rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
           change c :: impl_native_re_replace_all_nonempty_list r replacement cs =
             c :: cs
           rw [hTail]
@@ -735,7 +735,7 @@ theorem replace_all_eq_self_of_find_nonempty_idx_aux_none
                 impl_native_re_replace_all_nonempty_list_aux
                     ((c :: cs).length + 1) r replacement (c :: cs) =
                   c :: cs
-              rw [impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+              rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
               change c :: impl_native_re_replace_all_nonempty_list r replacement cs =
                 c :: cs
               rw [hTail]

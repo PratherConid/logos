@@ -330,10 +330,10 @@ private theorem intToBvBit_eval
           (SmtTerm.mod_total (__eo_to_smt n) (SmtTerm.Numeral p))
           (SmtTerm.Numeral half))
         (SmtTerm.Binary 1 1) (SmtTerm.Binary 1 0) by rfl]
-  rw [smtx_eval_ite_term_eq, __smtx_model_eval.eq_21,
-    __smtx_model_eval.eq_33, __smtx_model_eval.eq_2,
-    __smtx_model_eval.eq_2, __smtx_model_eval.eq_5,
-    __smtx_model_eval.eq_5]
+  rw [smtx_eval_ite_term_eq, model_eval_geq_eq,
+    model_eval_mod_total_eq, model_eval_numeral_eq,
+    model_eval_numeral_eq, model_eval_binary_eq,
+    model_eval_binary_eq]
   rw [hnEval]
   cases hCond : native_zleq half (native_mod_total z p) <;>
     simp [__smtx_model_eval_mod_total, __smtx_model_eval_geq,
@@ -352,7 +352,7 @@ private theorem intToBvAbconv_eval
   | zero =>
       rw [intToBvAbconv_zero_eq n hn]
       rw [show __eo_to_smt (Term.Binary 0 0) = SmtTerm.Binary 0 0 by rfl,
-        __smtx_model_eval.eq_5]
+        model_eval_binary_eq]
       simp [native_nat_to_int, native_int_pow2, native_zexp_total,
         native_mod_total]
   | succ k ih =>
@@ -371,7 +371,7 @@ private theorem intToBvAbconv_eval
                 (native_int_pow2 (native_nat_to_int (k + 1)))
                 (native_int_pow2 (native_nat_to_int k))))
             (__eo_to_smt (intToBvAbconv n k)) by rfl]
-      rw [__smtx_model_eval.eq_37]
+      rw [model_eval_concat_eq]
       rw [intToBvBit_eval M n z
         (native_int_pow2 (native_nat_to_int (k + 1)))
         (native_int_pow2 (native_nat_to_int k)) hnEval, ih]
@@ -449,7 +449,7 @@ private theorem intToBvExpanded_eval
         native_nat_to_int, native_int_pow2, native_zexp_total,
         native_mod_total]
       rw [show __eo_to_smt (Term.Binary 0 0) = SmtTerm.Binary 0 0 by rfl,
-        __smtx_model_eval.eq_5]
+        model_eval_binary_eq]
   | succ k =>
       cases k with
       | zero =>
@@ -512,7 +512,7 @@ private theorem intToBvExpanded_eval
           simp [__eo_list_singleton_elim, hList, __eo_requires,
             __eo_list_singleton_elim_2, hTailNotNil, __eo_ite, native_ite,
             native_teq, native_not, SmtEval.native_not] at hBit ⊢
-          rw [__smtx_model_eval.eq_37]
+          rw [model_eval_concat_eq]
           rw [hBit, intToBvAbconv_eval M n z hn hnEval (k + 1)]
           simp [__smtx_model_eval_concat, native_binary_concat]
           have hWidth :
@@ -527,6 +527,16 @@ private theorem intToBvExpanded_eval
           refine ⟨rfl, ?_⟩
           rw [hPayload]
           simp [native_mod_total]
+
+/-- `__eo_prog_int_to_bv_elim` is stuck when no earlier arm matches. -/
+private theorem prog_int_to_bv_elim_other_eq
+    (x : Term)
+    (hXEq : ∀ (w n b : Term),
+      x ≠ Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.int_to_bv w) n))
+        b) :
+    __eo_prog_int_to_bv_elim x = Term.Stuck := by
+  simp only [__eo_prog_int_to_bv_elim]
 
 private theorem intToBvElim_shape_of_ne_stuck (A : Term) :
     __eo_prog_int_to_bv_elim A ≠ Term.Stuck ->
@@ -544,7 +554,7 @@ private theorem intToBvElim_shape_of_ne_stuck (A : Term) :
               (Term.Apply (Term.UOp1 UserOp1.int_to_bv w) n)) b
   · exact hShape
   · have hStuck : __eo_prog_int_to_bv_elim A = Term.Stuck := by
-      rw [__eo_prog_int_to_bv_elim.eq_2]
+      rw [prog_int_to_bv_elim_other_eq]
       intro w n b hEq
       exact hShape ⟨w, n, b, hEq⟩
     exact False.elim (h hStuck)
@@ -670,7 +680,7 @@ private theorem intToBvExpanded_eval_rel
       __eo_to_smt
           (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) n) =
         SmtTerm.int_to_bv (SmtTerm.Numeral i) (__eo_to_smt n) by rfl]
-    rw [smtx_eval_int_to_bv_term_eq, __smtx_model_eval.eq_2]
+    rw [smtx_eval_int_to_bv_term_eq, model_eval_numeral_eq]
     rw [hnEval]
     rfl
   rw [hExpandedEval, hIntToBvEval]
@@ -744,7 +754,7 @@ by
                       (Term.Apply
                         (Term.Apply (Term.UOp UserOp.eq) intToBv) rhs) =
                     orig := by
-                rw [__eo_prog_int_to_bv_elim.eq_1]
+                simp only [__eo_prog_int_to_bv_elim]
                 change __eo_requires expanded rhs orig = orig
                 simp [__eo_requires, hExpandedEq, hRhsNe, native_ite,
                   native_teq, native_not, SmtEval.native_not]

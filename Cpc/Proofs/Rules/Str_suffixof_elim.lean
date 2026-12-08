@@ -52,27 +52,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_suffixof_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_suffixof x y) =
-      __smtx_model_eval_str_suffixof
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_neg_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg x y) =
-      __smtx_model_eval__
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem typed___eo_prog_str_suffixof_elim_impl
     (s t : Term)
     (hSTrans : RuleProofs.eo_has_smt_translation s)
@@ -212,8 +191,8 @@ private theorem facts___eo_prog_str_suffixof_elim_impl
             (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt t))
               (SmtTerm.str_len (__eo_to_smt s)))
             (SmtTerm.str_len (__eo_to_smt s))))
-    rw [smtx_eval_str_suffixof_term_eq, smtx_eval_eq_term_eq,
-      smtx_eval_str_substr_term_eq, smtx_eval_neg_term_eq,
+    rw [model_eval_str_suffixof_eq, smtx_eval_eq_term_eq,
+      model_eval_str_substr_eq, model_eval_neg_eq,
       smtx_eval_str_len_term_eq]
     repeat rw [smtx_eval_str_len_term_eq]
     simp [__smtx_model_eval_str_suffixof]

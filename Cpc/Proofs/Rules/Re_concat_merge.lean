@@ -59,11 +59,27 @@ private abbrev mkConcl (xs s t ys : Term) : Term :=
   __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (lhs xs s t ys))
     (rhs xs s t ys)
 
-private theorem prog_mk_form (xs s t ys : Term)
-    (hxs : xs ≠ Term.Stuck) (hs : s ≠ Term.Stuck)
-    (ht : t ≠ Term.Stuck) (hys : ys ≠ Term.Stuck) :
-    __eo_prog_re_concat_merge xs s t ys = mkConcl xs s t ys := by
-  exact __eo_prog_re_concat_merge.eq_5 xs s t ys hxs hs ht hys
+/-- `__eo_prog_re_concat_merge` is stuck when `xs` is stuck. -/
+private theorem prog_re_concat_merge_xs_stuck_eq (s t ys : Term) :
+    __eo_prog_re_concat_merge Term.Stuck s t ys = Term.Stuck := by
+  simp only [__eo_prog_re_concat_merge]
+
+/-- `__eo_prog_re_concat_merge` is stuck when `s` is stuck. -/
+private theorem prog_re_concat_merge_s_stuck_eq (xs t ys : Term) (hXs : xs ≠ Term.Stuck) :
+    __eo_prog_re_concat_merge xs Term.Stuck t ys = Term.Stuck := by
+  simp only [__eo_prog_re_concat_merge]
+
+/-- `__eo_prog_re_concat_merge` is stuck when `t` is stuck. -/
+private theorem prog_re_concat_merge_t_stuck_eq
+    (xs s ys : Term) (hXs : xs ≠ Term.Stuck) (hS : s ≠ Term.Stuck) :
+    __eo_prog_re_concat_merge xs s Term.Stuck ys = Term.Stuck := by
+  simp only [__eo_prog_re_concat_merge]
+
+/-- `__eo_prog_re_concat_merge` is stuck when `ys` is stuck. -/
+private theorem prog_re_concat_merge_ys_stuck_eq
+    (xs s t : Term) (hXs : xs ≠ Term.Stuck) (hS : s ≠ Term.Stuck) (hT : t ≠ Term.Stuck) :
+    __eo_prog_re_concat_merge xs s t Term.Stuck = Term.Stuck := by
+  simp only [__eo_prog_re_concat_merge]
 
 private theorem eo_typeof_str_to_re_arg_seq_char_of_ne_stuck (T : Term)
     (h : __eo_typeof_str_to_re T ≠ Term.Stuck) :
@@ -411,26 +427,26 @@ by
                   __eo_prog_re_concat_merge a1 a2 a3 a4 ≠ Term.Stuck := hProg
               have hA1Ne : a1 ≠ Term.Stuck := by
                 intro h; subst a1
-                exact hProgLocal (__eo_prog_re_concat_merge.eq_1 a2 a3 a4)
+                exact hProgLocal (ReConcatMergeProof.prog_re_concat_merge_xs_stuck_eq a2 a3 a4)
               have hA2Ne : a2 ≠ Term.Stuck := by
                 intro h; subst a2
-                exact hProgLocal (__eo_prog_re_concat_merge.eq_2 a1 a3 a4 hA1Ne)
+                exact hProgLocal (ReConcatMergeProof.prog_re_concat_merge_s_stuck_eq a1 a3 a4 hA1Ne)
               have hA3Ne : a3 ≠ Term.Stuck := by
                 intro h; subst a3
                 exact hProgLocal
-                  (__eo_prog_re_concat_merge.eq_3 a1 a2 a4 hA1Ne hA2Ne)
+                  (ReConcatMergeProof.prog_re_concat_merge_t_stuck_eq a1 a2 a4 hA1Ne hA2Ne)
               have hA4Ne : a4 ≠ Term.Stuck := by
                 intro h; subst a4
                 exact hProgLocal
-                  (__eo_prog_re_concat_merge.eq_4 a1 a2 a3 hA1Ne hA2Ne hA3Ne)
+                  (ReConcatMergeProof.prog_re_concat_merge_ys_stuck_eq a1 a2 a3 hA1Ne hA2Ne hA3Ne)
               have hProgMk :
                   __eo_cmd_step_proven s CRule.re_concat_merge
                       (CArgList.cons a1 (CArgList.cons a2
                         (CArgList.cons a3 (CArgList.cons a4 CArgList.nil))))
                       CIndexList.nil =
-                    ReConcatMergeProof.mkConcl a1 a2 a3 a4 :=
-                ReConcatMergeProof.prog_mk_form a1 a2 a3 a4
-                  hA1Ne hA2Ne hA3Ne hA4Ne
+                    ReConcatMergeProof.mkConcl a1 a2 a3 a4 := by
+                change __eo_prog_re_concat_merge a1 a2 a3 a4 = _
+                simp only [__eo_prog_re_concat_merge]
               have hMkNe : ReConcatMergeProof.mkConcl a1 a2 a3 a4 ≠
                   Term.Stuck := by simpa [hProgMk] using hProg
               have hEqFunNe :

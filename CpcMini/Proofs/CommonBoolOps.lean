@@ -23,6 +23,20 @@ open Smtm
 
 namespace RuleProofs
 
+/-! ## Evaluation arms of the core operators -/
+
+/-- The `not` arm of the generated `__smtx_model_eval`. -/
+theorem model_eval_not_eq (M : SmtModel) (a : SmtTerm) :
+    __smtx_model_eval M (SmtTerm.not a) =
+      __smtx_model_eval_not (__smtx_model_eval M a) := by
+  rw [__smtx_model_eval.eq_def]
+
+/-- The `=` arm of the generated `__smtx_model_eval`. -/
+theorem model_eval_eq_eq (M : SmtModel) (a b : SmtTerm) :
+    __smtx_model_eval M (SmtTerm.eq a b) =
+      __smtx_model_eval_eq (__smtx_model_eval M a) (__smtx_model_eval M b) := by
+  rw [__smtx_model_eval.eq_def]
+
 /-- Simplifies EO-to-SMT translation for `not`. -/
 private theorem eo_to_smt_not_eq (t : Term) :
     __eo_to_smt (Term.Apply (Term.UOp UserOp.not) t) =
@@ -42,7 +56,7 @@ theorem eo_has_bool_type_not_of_bool_arg (t : Term) :
   intro hTy
   unfold eo_has_bool_type at hTy ⊢
   rw [eo_to_smt_not_eq t]
-  simp [Smtm.__smtx_typeof.eq_6, hTy, native_ite, native_Teq]
+  simp [Smtm.typeof_not_eq, hTy, native_ite, native_Teq]
 
 /-- Lemma about `eo_has_bool_type_not_arg`. -/
 theorem eo_has_bool_type_not_arg (t : Term) :
@@ -54,7 +68,7 @@ theorem eo_has_bool_type_not_arg (t : Term) :
   · have : False := by
       unfold eo_has_bool_type at hTy
       rw [eo_to_smt_not_eq t] at hTy
-      rw [Smtm.__smtx_typeof.eq_6] at hTy
+      rw [Smtm.typeof_not_eq] at hTy
       simp [hT, native_ite, native_Teq] at hTy
     exact False.elim this
 
@@ -78,7 +92,7 @@ theorem eo_eq_operands_same_smt_type_of_has_bool_type (x y : Term) :
   intro hTy
   unfold eo_has_bool_type at hTy
   rw [eo_to_smt_eq_eq x y] at hTy
-  rw [Smtm.__smtx_typeof.eq_10] at hTy
+  rw [Smtm.typeof_eq_eq] at hTy
   exact (smtx_typeof_eq_bool_iff (__smtx_typeof (__eo_to_smt x))
     (__smtx_typeof (__eo_to_smt y))).mp hTy
 
@@ -96,7 +110,7 @@ theorem eo_has_bool_type_eq_of_same_smt_type (x y : Term) :
       (__smtx_typeof (__eo_to_smt x))
       (__smtx_typeof (__eo_to_smt y))).mpr ⟨hTy, hNonNone⟩
   rw [eo_to_smt_eq_eq x y]
-  rw [Smtm.__smtx_typeof.eq_10]
+  rw [Smtm.typeof_eq_eq]
   exact hEqTy
 
 /-- Symmetry lemma for `eo_has_bool_type_eq`. -/
@@ -131,7 +145,7 @@ theorem eo_eq_operands_same_smt_type (M : SmtModel) (x y : Term) :
   rw [eo_to_smt_eq_eq x y] at hEq
   cases hEq with
   | intro_true hTy _ =>
-      rw [Smtm.__smtx_typeof.eq_10] at hTy
+      rw [Smtm.typeof_eq_eq] at hTy
       exact (smtx_typeof_eq_bool_iff (__smtx_typeof (__eo_to_smt x))
         (__smtx_typeof (__eo_to_smt y))).mp hTy
 
@@ -145,7 +159,7 @@ theorem eo_eq_operands_same_smt_type_of_false (M : SmtModel) (x y : Term) :
   rw [eo_to_smt_eq_eq x y] at hEq
   cases hEq with
   | intro_false hTy _ =>
-      rw [Smtm.__smtx_typeof.eq_10] at hTy
+      rw [Smtm.typeof_eq_eq] at hTy
       exact (smtx_typeof_eq_bool_iff (__smtx_typeof (__eo_to_smt x))
         (__smtx_typeof (__eo_to_smt y))).mp hTy
 
@@ -165,7 +179,7 @@ theorem eo_has_bool_type_eq_of_true_chain (M : SmtModel) (x y z : Term) :
     exact (smtx_typeof_eq_bool_iff
       (__smtx_typeof (__eo_to_smt x)) (__smtx_typeof (__eo_to_smt z))).mpr ⟨hTyXZ, hNonNone⟩
   rw [eo_to_smt_eq_eq x z]
-  rw [Smtm.__smtx_typeof.eq_10]
+  rw [Smtm.typeof_eq_eq]
   exact hEqTy
 
 /-- Derives `eo_has_bool_type_eq` from `true`. -/
@@ -180,7 +194,7 @@ theorem eo_has_bool_type_eq_of_true (M : SmtModel) (x y : Term) :
       (__smtx_typeof (__eo_to_smt x)) (__smtx_typeof (__eo_to_smt y))).mpr ⟨hTyXY, hNonNone⟩
   unfold eo_has_bool_type
   rw [eo_to_smt_eq_eq x y]
-  rw [Smtm.__smtx_typeof.eq_10]
+  rw [Smtm.typeof_eq_eq]
   exact hEqTy
 
 /-- Establishes an equality relating `eo_interprets` and `rel`. -/
@@ -194,7 +208,7 @@ theorem eo_interprets_eq_rel (M : SmtModel) (x y : Term) :
   rw [eo_to_smt_eq_eq x y] at hEq
   cases hEq with
   | intro_true _ hEval =>
-      rw [Smtm.__smtx_model_eval.eq_10] at hEval
+      rw [model_eval_eq_eq] at hEval
       exact hEval
 
 /-- Derives `eo_interprets_eq` from `rel`. -/
@@ -214,7 +228,7 @@ theorem eo_interprets_eq_of_rel (M : SmtModel) (x y : Term) :
       (smt_value_rel_iff_model_eval_eq_true M
         (__smtx_model_eval M (__eo_to_smt x))
         (__smtx_model_eval M (__eo_to_smt y))).mp hRel
-    simpa [Smtm.__smtx_model_eval.eq_10] using hEvalEq
+    simpa [model_eval_eq_eq] using hEvalEq
 
 /-- Transitivity lemma for `eo_interprets_eq`. -/
 theorem eo_interprets_eq_trans (M : SmtModel) (x y z : Term) :
@@ -241,8 +255,8 @@ theorem eo_interprets_not_of_false (M : SmtModel) (t : Term) :
   | intro_false hTy hEval =>
       refine smt_interprets.intro_true M
           (SmtTerm.not (__eo_to_smt t)) ?_ ?_
-      · simp [Smtm.__smtx_typeof.eq_6, hTy, native_Teq, native_ite]
-      · simp [Smtm.__smtx_model_eval.eq_6, __smtx_model_eval_not, SmtEval.native_not, hEval]
+      · simp [Smtm.typeof_not_eq, hTy, native_Teq, native_ite]
+      · simp [model_eval_not_eq, __smtx_model_eval_not, SmtEval.native_not, hEval]
 
 set_option linter.unusedSimpArgs false in
 /-- Shows that `eo_interprets_not_true` implies `false`. -/
@@ -254,9 +268,9 @@ theorem eo_interprets_not_true_implies_false (M : SmtModel) (t : Term) :
   cases h with
   | intro_true hty hEval =>
       have htyt : __smtx_typeof (__eo_to_smt t) = SmtType.Bool := by
-        rw [Smtm.__smtx_typeof.eq_6] at hty
+        rw [Smtm.typeof_not_eq] at hty
         simpa [native_Teq, native_ite] using hty
-      rw [Smtm.__smtx_model_eval.eq_6] at hEval
+      rw [model_eval_not_eq] at hEval
       cases ht : __smtx_model_eval M (__eo_to_smt t) with
       | NotValue =>
           exfalso

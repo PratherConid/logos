@@ -241,7 +241,7 @@ private theorem facts___eo_prog_str_contains_repl_char_impl
               (SmtTerm.Numeral 1)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hWEval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq sw).length : Int) = 1 := by
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
@@ -281,7 +281,7 @@ private theorem facts___eo_prog_str_contains_repl_char_impl
                 (SmtTerm.str_contains (__eo_to_smt z) (__eo_to_smt w))
                 (SmtTerm.Boolean true)))
             (SmtTerm.Boolean false)))
-    rw [smtx_eval_str_contains_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_str_contains_term_eq, model_eval_str_replace_eq,
       smtx_eval_or_term_eq, smtx_eval_str_contains_term_eq,
       smtx_eval_or_term_eq, smtx_eval_and_term_eq,
       smtx_eval_str_contains_term_eq, smtx_eval_and_term_eq,

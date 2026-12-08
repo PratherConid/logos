@@ -102,25 +102,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq
     (M : SmtModel) (b : Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
@@ -375,7 +356,7 @@ private theorem facts___eo_prog_str_substr_eq_empty_impl
         change __smtx_model_eval M
             (SmtTerm.eq (__eo_to_smt n) (SmtTerm.Numeral 0)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, hNEval, smtx_eval_numeral_term_eq] at hEval
+        rw [smtx_eval_eq_term_eq, hNEval, model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hMPos : 0 < mi := by
     rw [RuleProofs.eo_interprets_iff_smt_interprets] at hPremM
@@ -386,7 +367,7 @@ private theorem facts___eo_prog_str_substr_eq_empty_impl
               (SmtTerm.gt (__eo_to_smt m) (__eo_to_smt n))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq, hMEval, hNEval,
+        rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hMEval, hNEval,
           smtx_eval_boolean_term_eq] at hEval
         have hGtBool : native_zlt ni mi = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_gt,
@@ -401,7 +382,7 @@ private theorem facts___eo_prog_str_substr_eq_empty_impl
               (SmtTerm.Numeral 0)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hREval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_eq, __smtx_model_eval_str_len,
           native_veq, SmtEval.native_zeq] using hEval
   have hRNil : native_unpack_seq rs = [] := by
@@ -438,7 +419,7 @@ private theorem facts___eo_prog_str_substr_eq_empty_impl
             (__eo_to_smt m))
           (__eo_to_smt r)) =
       __smtx_model_eval M (SmtTerm.eq (__eo_to_smt s) (__eo_to_smt r))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_substr_term_eq, hSEval,
+    rw [smtx_eval_eq_term_eq, model_eval_str_substr_eq, hSEval,
       hNEval, hMEval, hREval]
     rw [smtx_eval_eq_term_eq, hSEval, hREval]
     simp [__smtx_model_eval_eq, __smtx_model_eval_str_substr, hSElem,

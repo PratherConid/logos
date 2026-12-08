@@ -20,13 +20,6 @@ private abbrev containsReplSelfLeqOnePremise (w : Term) : Term :=
         (Term.Numeral 1)))
     (Term.Boolean true)
 
-private theorem smtx_eval_leq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq x y) =
-      __smtx_model_eval_leq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_contains_replace_self_of_target_len_le_one
     (xs pat target : List SmtValue) (hLen : target.length ≤ 1) :
     native_seq_contains (native_seq_replace xs pat xs) target =
@@ -187,8 +180,8 @@ private theorem facts___eo_prog_str_contains_repl_self_tgt_leq_one_impl
                 (SmtTerm.Numeral 1))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_leq_term_eq,
-          smtx_eval_str_len_term_eq, hWEval, smtx_eval_numeral_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
+          smtx_eval_str_len_term_eq, hWEval, model_eval_numeral_eq,
           smtx_eval_boolean_term_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq sw).length : Int) ≤ 1 := by
@@ -206,7 +199,7 @@ private theorem facts___eo_prog_str_contains_repl_self_tgt_leq_one_impl
           (__eo_to_smt w)) =
       __smtx_model_eval M
         (SmtTerm.str_contains (__eo_to_smt x) (__eo_to_smt w))
-    rw [smtx_eval_str_contains_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_str_contains_term_eq, model_eval_str_replace_eq,
       smtx_eval_str_contains_term_eq, hXEval, hYEval, hWEval]
     simp [__smtx_model_eval_str_contains, __smtx_model_eval_str_replace,
       Smtm.native_unpack_pack_seq,

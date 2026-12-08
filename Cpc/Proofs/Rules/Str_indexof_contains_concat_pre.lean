@@ -81,14 +81,6 @@ private abbrev mkConcl (t1 t2 t3 s1 : Term) : Term :=
 private abbrev concl (t1 t2 t3 s1 : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (lhs t1 t2 t3 s1)) (rhs t1 t2)
 
-private theorem prog_mk_form (t1 t2 t3 s1 : Term)
-    (h1 : t1 ≠ Term.Stuck) (h2 : t2 ≠ Term.Stuck)
-    (h3 : t3 ≠ Term.Stuck) (hs : s1 ≠ Term.Stuck) :
-    __eo_prog_str_indexof_contains_concat_pre t1 t2 t3 s1 =
-      mkConcl t1 t2 t3 s1 := by
-  exact __eo_prog_str_indexof_contains_concat_pre.eq_5
-    t1 t2 t3 s1 h1 h2 h3 hs
-
 private theorem seq_eval_of_type
     (M : SmtModel) (hM : model_wf M) (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
@@ -407,8 +399,8 @@ private theorem type_and_facts
         (SmtTerm.str_indexof
           (__eo_to_smt (rightSource t1 t2)) (__eo_to_smt t2)
           (SmtTerm.Numeral 0)))
-    rw [StringRewriteSupport.smtx_eval_str_indexof_term_eq,
-      StringRewriteSupport.smtx_eval_str_indexof_term_eq,
+    rw [model_eval_str_indexof_eq,
+      model_eval_str_indexof_eq,
       hLeftEval, hRightEval, hT2Eval]
     simp [__smtx_model_eval, __smtx_model_eval_str_indexof, hIdxEq]
     exact RuleProofs.smt_value_rel_refl _
@@ -475,9 +467,9 @@ by
                           (CArgList.cons a4 CArgList.nil))))
                       CIndexList.nil =
                     StrIndexofContainsConcatPreProof.mkConcl
-                      a1 a2 a3 a4 :=
-                StrIndexofContainsConcatPreProof.prog_mk_form
-                  a1 a2 a3 a4 hA1Ne hA2Ne hA3Ne hA4Ne
+                      a1 a2 a3 a4 := by
+                change __eo_prog_str_indexof_contains_concat_pre a1 a2 a3 a4 = _
+                simp only [__eo_prog_str_indexof_contains_concat_pre]
               have hMkNe :
                   StrIndexofContainsConcatPreProof.mkConcl
                       a1 a2 a3 a4 ≠ Term.Stuck := by

@@ -51,18 +51,6 @@ private theorem eo_to_smt_to_int_eq (x : Term) :
     __eo_to_smt (toIntTerm x) = SmtTerm.to_int (__eo_to_smt x) := by
   rfl
 
-private theorem smtx_eval_plus_term_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.plus x y) =
-      __smtx_model_eval_plus
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_geq_term_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_typeof_of_eo_type
     (a T : Term) (S : SmtType)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -324,8 +312,8 @@ private theorem facts___eo_prog_arith_int_geq_tighten_impl
       __smtx_model_eval_eq
         (SmtValue.Real (native_int_to_real (native_real_to_int cq)))
         (SmtValue.Real cq) = SmtValue.Boolean false := by
-    rw [eo_to_smt_to_real_eq, smtx_eval_to_real_term_eq,
-      eo_to_smt_to_int_eq, smtx_eval_to_int_term_eq, hCEval] at hPremFalse
+    rw [eo_to_smt_to_real_eq, model_eval_to_real_eq,
+      eo_to_smt_to_int_eq, model_eval_to_int_eq, hCEval] at hPremFalse
     simpa [__smtx_model_eval_to_int, __smtx_model_eval_to_real] using hPremFalse
   have hCNonInt : native_int_to_real (native_real_to_int cq) ≠ cq := by
     intro hEq
@@ -338,10 +326,10 @@ private theorem facts___eo_prog_arith_int_geq_tighten_impl
         (SmtTerm.plus (SmtTerm.to_int (__eo_to_smt c))
           (SmtTerm.plus (SmtTerm.Numeral 1) (SmtTerm.Numeral 0))) =
       SmtValue.Numeral (native_real_to_int cq + 1)
-    rw [smtx_eval_plus_term_eq, smtx_eval_to_int_term_eq,
-      smtx_eval_plus_term_eq, hCEval]
+    rw [model_eval_plus_eq, model_eval_to_int_eq,
+      model_eval_plus_eq, hCEval]
     simp [__smtx_model_eval_to_int, __smtx_model_eval_plus,
-      __smtx_model_eval.eq_2, native_zplus]
+      model_eval_numeral_eq, native_zplus]
   have hRelCc := RuleProofs.eo_interprets_eq_rel M cc (ccRhs c) hPremCc
   have hCcEq : cci = native_real_to_int cq + 1 := by
     unfold RuleProofs.smt_value_rel at hRelCc
@@ -353,7 +341,7 @@ private theorem facts___eo_prog_arith_int_geq_tighten_impl
     change __smtx_model_eval M
         (SmtTerm.geq (SmtTerm.to_real (__eo_to_smt t)) (__eo_to_smt c)) =
       SmtValue.Boolean (native_rleq cq (native_int_to_real ti))
-    rw [smtx_eval_geq_term_eq, smtx_eval_to_real_term_eq, hTEval, hCEval]
+    rw [model_eval_geq_eq, model_eval_to_real_eq, hTEval, hCEval]
     simp [__smtx_model_eval_to_real, __smtx_model_eval_geq,
       __smtx_model_eval_leq]
   have hEvalRhs :
@@ -362,7 +350,7 @@ private theorem facts___eo_prog_arith_int_geq_tighten_impl
     change __smtx_model_eval M
         (SmtTerm.geq (__eo_to_smt t) (__eo_to_smt cc)) =
       SmtValue.Boolean (native_zleq cci ti)
-    rw [smtx_eval_geq_term_eq, hTEval, hCCEval]
+    rw [model_eval_geq_eq, hTEval, hCCEval]
     simp [__smtx_model_eval_geq, __smtx_model_eval_leq]
   have hBoolEq :
       native_rleq cq (native_int_to_real ti) = native_zleq cci ti := by

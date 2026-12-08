@@ -78,13 +78,6 @@ private theorem smtx_eval_str_contains_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -285,7 +278,7 @@ private theorem facts___eo_prog_str_contains_leq_len_eq_impl
                 (SmtTerm.str_len (__eo_to_smt x)))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
           hYEval, hXEval, smtx_eval_boolean_term_eq] at hEval
         have hLeBool :

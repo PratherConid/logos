@@ -62,7 +62,7 @@ private theorem str_value_len_numeral_of_ne_stuck (x : Term)
         __eo_ite (__eo_is_str x) (__eo_len x)
           (__eo_requires (__is_seq_const x) (Term.Boolean true)
             (__eo_list_len (Term.UOp UserOp.str_concat) x)) := by
-    rw [__str_value_len.eq_3 x hx hNotUnit]
+    rw [RuleProofs.str_value_len_other_eq x hx hNotUnit]
   obtain ⟨isStr, hStr⟩ := RuleProofs.eo_is_str_boolean_of_ne_stuck x hx
   cases isStr
   · have hReqNe :
@@ -101,7 +101,7 @@ private theorem str_value_len_numeral_of_is_seq_const_true (x : Term)
     intro e he
     exact hUnit ⟨e, he⟩
   have hRec : __is_seq_const_rec x = Term.Boolean true := by
-    rw [__is_seq_const.eq_3 x hx hNotUnit] at hSeq
+    rw [RuleProofs.is_seq_const_other_eq x hx hNotUnit] at hSeq
     exact hSeq
   exact RuleProofs.str_value_len_numeral_of_seq_const_rec_true x hRec
 
@@ -118,7 +118,7 @@ private theorem smt_typeof_str_value_len_of_ne_stuck (x : Term)
   rcases str_value_len_numeral_of_ne_stuck x h with ⟨n, hLen⟩
   rw [hLen]
   change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int
-  rw [__smtx_typeof.eq_2]
+  rw [typeof_numeral_eq]
 
 private theorem seq_eval_of_seq_type
     (M : SmtModel) (hM : model_wf M) (t : Term) (T : SmtType) :
@@ -142,7 +142,7 @@ private theorem int_arg_numeral_of_eo_is_neg_bool (n : Term)
     exact ⟨i, rfl, by simpa using hNeg⟩
   case Rational r =>
     change __smtx_typeof (SmtTerm.Rational r) = SmtType.Int at hnTy
-    rw [__smtx_typeof.eq_3] at hnTy
+    rw [typeof_rational_eq] at hnTy
     cases hnTy
 
 private theorem int_args_numerals_of_eo_gt_bool (n m : Term)
@@ -157,7 +157,7 @@ private theorem int_args_numerals_of_eo_gt_bool (n m : Term)
     exact ⟨i, j, rfl, rfl, by simpa using hGt⟩
   case Rational.Rational r q =>
     change __smtx_typeof (SmtTerm.Rational r) = SmtType.Int at hnTy
-    rw [__smtx_typeof.eq_3] at hnTy
+    rw [typeof_rational_eq] at hnTy
     cases hnTy
   case Binary.Binary w1 n1 w2 n2 =>
     change __smtx_typeof (SmtTerm.Binary w1 n1) = SmtType.Int at hnTy
@@ -379,7 +379,7 @@ private theorem smtx_model_eval_str_substr_term_eq
         (__smtx_model_eval M (__eo_to_smt s))
         (__smtx_model_eval M (__eo_to_smt i))
         (__smtx_model_eval M (__eo_to_smt n))
-  rw [__smtx_model_eval.eq_83]
+  rw [model_eval_str_substr_eq]
 
 private theorem smtx_model_eval_str_at_term_eq
     (M : SmtModel) (s i : Term) :
@@ -477,7 +477,7 @@ private theorem smtx_model_eval_raw_seq_empty_typeof
   rw [hA]
   change __smtx_model_eval M (SmtTerm.seq_empty T) =
     SmtValue.Seq (SmtSeq.empty T)
-  rw [__smtx_model_eval.eq_80]
+  rw [model_eval_seq_empty_eq]
 
 private theorem smtx_model_eval_seq_empty_term_of_type
     (M : SmtModel) (A : Term) (T : SmtType)
@@ -509,7 +509,7 @@ private theorem smtx_model_eval_seq_empty_term_of_type
       rw [hGuard] at hTy
       injection hTy with hU
       subst U
-      rw [smtx_eval_seq_empty_term_eq]
+      rw [model_eval_seq_empty_eq]
   | _ =>
       simp [__eo_to_smt_seq_empty, hA, TranslationProofs.smtx_typeof_none]
         at hTy
@@ -769,11 +769,11 @@ private theorem eo_add_int_args_numerals_of_ne_stuck
     simp [__eo_add] at hAddNe ⊢
   case Rational.Rational r _ =>
     change __smtx_typeof (SmtTerm.Rational r) = SmtType.Int at hnTy
-    rw [__smtx_typeof.eq_3] at hnTy
+    rw [typeof_rational_eq] at hnTy
     cases hnTy
   case Binary.Binary w n _ _ =>
     change __smtx_typeof (SmtTerm.Binary w n) = SmtType.Int at hnTy
-    rw [__smtx_typeof.eq_5] at hnTy
+    rw [typeof_binary_eq] at hnTy
     cases hValid :
         (native_and (native_zleq 0 w)
           (native_zeq n (native_mod_total n (native_int_pow2 w)))) <;>
@@ -867,7 +867,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
           s n _hNe
       rw [l1_seq_find_empty_eq_of_args_ne_stuck s n U hRightNe hIndexNe]
       change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int
-      rw [__smtx_typeof.eq_2]
+      rw [typeof_numeral_eq]
   | Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts,
       s, n', T, ha, hb, hn, hNe => by
     let whole := mkConcat t ts
@@ -906,7 +906,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
           __smtx_typeof (__eo_to_smt (Term.Numeral 1)) = SmtType.Int := by
         change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       rcases eo_add_int_args_numerals_of_ne_stuck n' (Term.Numeral 1)
           hn hOneTy hAddNe with ⟨i, j, hnEq, hOneEq, hAddEq⟩
       have hAddTy :
@@ -915,7 +915,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
         rw [hAddEq]
         change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       obtain ⟨_hHeadTy, hTailTy⟩ :=
         strConcat_args_of_seq_type t ts T (by simpa [whole, mkConcat] using ha)
       rw [hCond, eo_ite_false]
@@ -930,7 +930,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
         rw [l1_seq_find_empty_eq_of_args_ne_stuck b n U hRightNe hIndexNe]
         change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       · rename_i _ _ _ t ts hRightNe hIndexNe
         let whole := mkConcat t ts
         let next := __seq_find ts b (__eo_add n (Term.Numeral 1))
@@ -958,7 +958,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
               __smtx_typeof (__eo_to_smt (Term.Numeral 1)) = SmtType.Int := by
             change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
               SmtType.Int
-            rw [__smtx_typeof.eq_2]
+            rw [typeof_numeral_eq]
           rcases eo_add_int_args_numerals_of_ne_stuck n (Term.Numeral 1)
               hn hOneTy hAddNe with ⟨i, j, hnEq, hOneEq, hAddEq⟩
           have hAddTy :
@@ -967,7 +967,7 @@ private theorem smt_typeof_l1_seq_find_of_seq :
             rw [hAddEq]
             change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
               SmtType.Int
-            rw [__smtx_typeof.eq_2]
+            rw [typeof_numeral_eq]
           obtain ⟨_hHeadTy, hTailTy⟩ :=
             strConcat_args_of_seq_type t ts T
               (by simpa [whole, mkConcat] using ha)
@@ -1423,7 +1423,7 @@ private theorem smt_typeof_seq_eval_replace_all_rec_of_seq :
               SmtType.Int := by
           change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) =
             SmtType.Int
-          rw [__smtx_typeof.eq_2]
+          rw [typeof_numeral_eq]
         have hAddNe :
             __eo_add lent (Term.Numeral (-1 : native_Int)) ≠
               Term.Stuck :=
@@ -1441,7 +1441,7 @@ private theorem smt_typeof_seq_eval_replace_all_rec_of_seq :
           rw [hAddEq]
           change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
             SmtType.Int
-          rw [__smtx_typeof.eq_2]
+          rw [typeof_numeral_eq]
         have hNextTy :
             __smtx_typeof (__eo_to_smt nextMatch) = SmtType.Seq T := by
           simpa [nextMatch] using
@@ -1482,7 +1482,7 @@ private theorem smt_typeof_seq_eval_replace_all_rec_of_seq :
             __smtx_typeof (__eo_to_smt (Term.Numeral 0)) = SmtType.Int := by
           change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
             SmtType.Int
-          rw [__smtx_typeof.eq_2]
+          rw [typeof_numeral_eq]
         have hNextTy :
             __smtx_typeof (__eo_to_smt nextNo) = SmtType.Seq T := by
           simpa [nextNo] using
@@ -1516,7 +1516,7 @@ private theorem smt_typeof_seq_eval_replace_all_rec_of_seq :
             SmtType.Int := by
         change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       have hAddNe :
           __eo_add skip (Term.Numeral (-1 : native_Int)) ≠ Term.Stuck :=
         seq_eval_replace_all_rec_skip_ne_stuck_of_ne_stuck s2 b u
@@ -1533,7 +1533,7 @@ private theorem smt_typeof_seq_eval_replace_all_rec_of_seq :
         rw [hAddEq]
         change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       simpa [__seq_eval_replace_all_rec, next] using
         ih T hTailTy hBTy hUTy hAddTy hLentTy
           (by simpa [next] using hNextNe)
@@ -1989,8 +1989,8 @@ private theorem list_nth_rec_non_cons_stuck (x i : Term)
     __eo_list_nth_rec x i = Term.Stuck := by
   by_cases hi : i = Term.Stuck
   · subst i
-    exact __eo_list_nth_rec.eq_1 x
-  · exact __eo_list_nth_rec.eq_4 x i hNonCons hi
+    exact TranslationProofs.eo_list_nth_rec_n_stuck_eq x
+  · exact TranslationProofs.eo_list_nth_rec_other_eq x i hNonCons hi
       (by
         intro f a b hx _hi0
         exact hNonCons f a b hx)
@@ -2312,7 +2312,7 @@ private theorem smt_value_rel_list_nth_rec_ssm_of_value_len
         exact hEvalA.symm
       change __smtx_model_eval M (SmtTerm.Numeral 0) =
         SmtValue.Numeral i at hEvalN
-      rw [__smtx_model_eval.eq_2] at hEvalN
+      rw [model_eval_numeral_eq] at hEvalN
       injection hEvalN with hi
       subst i
       rw [hsx]
@@ -2392,7 +2392,7 @@ private theorem smt_value_rel_list_nth_rec_ssm_of_value_len
       case Numeral j =>
         change __smtx_model_eval M (SmtTerm.Numeral j) =
           SmtValue.Numeral i at hEvalN
-        rw [__smtx_model_eval.eq_2] at hEvalN
+        rw [model_eval_numeral_eq] at hEvalN
         injection hEvalN with hji
         subst i
         have hj0 : j ≠ 0 := by
@@ -2408,7 +2408,7 @@ private theorem smt_value_rel_list_nth_rec_ssm_of_value_len
           change __smtx_model_eval M
               (SmtTerm.Numeral (native_zplus j (-1 : native_Int))) =
             SmtValue.Numeral (native_zplus j (native_zneg 1))
-          rw [__smtx_model_eval.eq_2]
+          rw [model_eval_numeral_eq]
           rfl
         have hTailRel :=
           ih e T sy (native_zplus j (native_zneg 1)) d hTailList hTailTy
@@ -2519,7 +2519,7 @@ private theorem seq_empty_uop1_unpack_nil_of_seq
       rw [hGuard] at hTy
       injection hTy with hU
       subst U
-      rw [smtx_eval_seq_empty_term_eq] at hEval
+      rw [model_eval_seq_empty_eq] at hEval
       injection hEval with hSx
       subst sx
       rfl
@@ -3862,6 +3862,55 @@ private theorem smtx_eval_str_replace_all_term_eq
         (__smtx_model_eval M z) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
+/-- The last arm of `__is_seq_const_rec`, when no earlier arm matches. -/
+private theorem is_seq_const_rec_other_eq
+    (x : Term) (hX : x ≠ Term.Stuck)
+    (hXStrConcat : ∀ (e ss : Term),
+      x ≠ Term.Apply
+        (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.seq_unit) e))
+        ss)
+    (hXSeqEmpty : ∀ (T : Term),
+      x ≠ Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) T)) :
+    __is_seq_const_rec x = Term.Boolean false := by
+  simp only [__is_seq_const_rec]
+
+/-- The arm of `__seq_eval_replace_all_rec` for `str_concat s s2` and `numeral 0`. -/
+private theorem seq_eval_replace_all_rec_str_concat_zero_eq
+    (t u lent s s2 : Term) (hT : t ≠ Term.Stuck) (hU : u ≠ Term.Stuck)
+    (hLent : lent ≠ Term.Stuck) :
+    __seq_eval_replace_all_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2) t u
+      (Term.Numeral 0)
+      lent =
+      __eo_ite (__seq_is_prefix t (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2))
+        (__eo_list_concat (Term.UOp UserOp.str_concat) u
+          (__seq_eval_replace_all_rec s2 t u (__eo_add lent (Term.Numeral (-1))) lent))
+        (__eo_cons (Term.UOp UserOp.str_concat) s
+          (__seq_eval_replace_all_rec s2 t u (Term.Numeral 0) lent)) := by
+  simp only [__seq_eval_replace_all_rec]
+
+/-- The arm of `__seq_eval_replace_all_rec` for `str_concat s s2`. -/
+private theorem seq_eval_replace_all_rec_str_concat_eq
+    (t u skip lent s s2 : Term) (hT : t ≠ Term.Stuck) (hU : u ≠ Term.Stuck)
+    (hSkip : skip ≠ Term.Stuck) (hSkipZero : skip ≠ Term.Numeral 0) (hLent : lent ≠ Term.Stuck) :
+    __seq_eval_replace_all_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2) t u skip
+      lent =
+      __seq_eval_replace_all_rec s2 t u (__eo_add skip (Term.Numeral (-1))) lent := by
+  simp only [__seq_eval_replace_all_rec]
+
+/-- `__seq_eval_replace_all_rec` is stuck when no earlier arm matches. -/
+private theorem seq_eval_replace_all_rec_other_eq
+    (x t u skip lent : Term)
+    (hXSeqEmpty : ∀ (T : Term),
+      x ≠ Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) T))
+    (hXStrConcat : ∀ (s s2 : Term), x ≠ Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2)
+    (hT : t ≠ Term.Stuck) (hU : u ≠ Term.Stuck) (hSkip : skip ≠ Term.Stuck)
+    (hXStrConcat2 : ∀ (s s2 : Term),
+      x = Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) s2 →
+      skip ≠ Term.Numeral 0)
+    (hLent : lent ≠ Term.Stuck) :
+    __seq_eval_replace_all_rec x t u skip lent = Term.Stuck := by
+  simp only [__seq_eval_replace_all_rec]
+
 private theorem seq_eval_replace_all_rec_unpack_eq_chain
     (M : SmtModel) (hM : model_wf M) :
     ∀ a b u skip lent T sa sb su sout skipNat,
@@ -4011,7 +4060,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
                   SmtType.Int := by
               change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) =
                 SmtType.Int
-              rw [__smtx_typeof.eq_2]
+              rw [typeof_numeral_eq]
             have hAddNe :
                 __eo_add lent (Term.Numeral (-1 : native_Int)) ≠
                   Term.Stuck :=
@@ -4025,7 +4074,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
                   (SmtTerm.Numeral
                     (Int.ofNat (native_unpack_seq sb).length)) =
                 SmtType.Int
-              rw [__smtx_typeof.eq_2]
+              rw [typeof_numeral_eq]
             have hAddTy :
                 __smtx_typeof
                     (__eo_to_smt
@@ -4038,7 +4087,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
               rw [hAddEq]
               change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
                 SmtType.Int
-              rw [__smtx_typeof.eq_2]
+              rw [typeof_numeral_eq]
             have hNextTy :
                 __smtx_typeof (__eo_to_smt nextMatch) = SmtType.Seq T := by
               simpa [nextMatch] using
@@ -4140,7 +4189,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
                   SmtType.Int := by
               change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
                 SmtType.Int
-              rw [__smtx_typeof.eq_2]
+              rw [typeof_numeral_eq]
             have hLentTy :
                 __smtx_typeof (__eo_to_smt lent) = SmtType.Int := by
               rw [hLent]
@@ -4148,7 +4197,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
                   (SmtTerm.Numeral
                     (Int.ofNat (native_unpack_seq sb).length)) =
                 SmtType.Int
-              rw [__smtx_typeof.eq_2]
+              rw [typeof_numeral_eq]
             have hNextTy :
                 __smtx_typeof (__eo_to_smt nextNo) = SmtType.Seq T := by
               simpa [nextNo] using
@@ -4213,7 +4262,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
             change __seq_eval_replace_all_rec (mkConcat head tail) b u
                   (Term.Numeral (Int.ofNat (skipNat + 1))) lent =
                 next
-            rw [Eo.__seq_eval_replace_all_rec.eq_7 b u
+            rw [seq_eval_replace_all_rec_str_concat_eq b u
               (Term.Numeral (Int.ofNat (skipNat + 1))) lent head tail
               hBNe hUNe (by simp) hSkipTermNe hLentNe]
           have hRecNeWhole :
@@ -4286,7 +4335,7 @@ private theorem seq_eval_replace_all_rec_unpack_eq_chain
       intro b u skip lent T sa sb su sout skipNat _hTNN hConst _hATy
         _hBTy _hUTy _hAEval _hBEval _hUEval _hSkip _hLent _hPatNe
         _hRecNe _hRecEval
-      rw [__is_seq_const_rec.eq_4 ss hStuck hNotConcat hNotEmpty] at hConst
+      rw [is_seq_const_rec_other_eq ss hStuck hNotConcat hNotEmpty] at hConst
       cases hConst
 
 private theorem seq_eval_replace_all_rec_string_nil_stuck
@@ -4305,7 +4354,7 @@ private theorem seq_eval_replace_all_rec_string_nil_stuck
   by_cases hLent : lent = Term.Stuck
   · subst lent
     simp [__seq_eval_replace_all_rec]
-  exact Eo.__seq_eval_replace_all_rec.eq_8
+  exact seq_eval_replace_all_rec_other_eq
     (Term.String []) b u skip lent
     (by
       intro T h
@@ -4411,7 +4460,7 @@ private theorem str_nary_intro_const_rec_true_of_guard_replace_all_ne
         by_cases hLent : lent = Term.Stuck
         · subst lent
           simp [__seq_eval_replace_all_rec]
-        rw [Eo.__seq_eval_replace_all_rec.eq_6 b u lent head
+        rw [seq_eval_replace_all_rec_str_concat_zero_eq b u lent head
           (Term.String []) hB hU hLent]
         rw [seq_eval_replace_all_rec_string_nil_stuck]
         rw [seq_eval_replace_all_rec_string_nil_stuck]
@@ -4427,7 +4476,7 @@ private theorem str_nary_intro_const_rec_true_of_guard_replace_all_ne
           ∀ e, t = Term.Apply (Term.UOp UserOp.seq_unit) e → False := by
         intro e he
         exact hUnit ⟨e, he⟩
-      rw [__is_seq_const.eq_3 t htStuck hNotUnit] at hGuard
+      rw [RuleProofs.is_seq_const_other_eq t htStuck hNotUnit] at hGuard
       exact hGuard
     have hList :=
       RuleProofs.is_seq_const_rec_true_is_str_concat_list t hRec
@@ -4650,7 +4699,7 @@ private theorem guarded_intro_pattern_ok
           ∀ e, s = Term.Apply (Term.UOp UserOp.seq_unit) e → False := by
         intro e he
         exact hUnit ⟨e, he⟩
-      rw [__is_seq_const.eq_3 s hsStuck hNotUnit] at hGuard
+      rw [RuleProofs.is_seq_const_other_eq s hsStuck hNotUnit] at hGuard
       exact hGuard
     have hList :=
       RuleProofs.is_seq_const_rec_true_is_str_concat_list s hRec
@@ -4826,7 +4875,7 @@ private theorem seq_find_const_rec_eq_native_indexof_offset
   | case4 ss hStuck hNotConcat hNotEmpty =>
       intro b n T sx sy off hTNN hConst hATy hBTy hAEval hBEval
         hPattern hn hFindNe
-      rw [__is_seq_const_rec.eq_4 ss hStuck hNotConcat hNotEmpty] at hConst
+      rw [is_seq_const_rec_other_eq ss hStuck hNotConcat hNotEmpty] at hConst
       cases hConst
 
 private theorem smt_seq_component_ne_none_of_typeof_seq
@@ -4873,7 +4922,7 @@ private theorem seq_find_empty_string_tail_contra
           SmtType.Seq SmtType.Char := by
       change __smtx_typeof (SmtTerm.String []) =
         SmtType.Seq SmtType.Char
-      rw [__smtx_typeof.eq_4]
+      rw [typeof_string_eq]
       simp [native_string_valid, native_ite]
     rw [hStringTy] at hTailTy
     injection hTailTy with hT
@@ -4883,7 +4932,7 @@ private theorem seq_find_empty_string_tail_contra
           SmtValue.Seq (native_pack_string []) := by
       change __smtx_model_eval M (SmtTerm.String []) =
         SmtValue.Seq (native_pack_string [])
-      rw [__smtx_model_eval.eq_4]
+      rw [model_eval_string_eq]
     have hSyNil : native_unpack_seq sy = [] := by
       rw [hBString, hStringEval] at hBEval
       injection hBEval with hSy
@@ -5107,7 +5156,7 @@ private theorem seq_find_str_nary_intro_guarded_eq_native_indexof_offset
           ∀ e, t = Term.Apply (Term.UOp UserOp.seq_unit) e → False := by
         intro e he
         exact hUnit ⟨e, he⟩
-      rw [__is_seq_const.eq_3 t htStuck hNotUnit] at hGuardT
+      rw [RuleProofs.is_seq_const_other_eq t htStuck hNotUnit] at hGuardT
       exact hGuardT
     have hList :=
       RuleProofs.is_seq_const_rec_true_is_str_concat_list t hRec
@@ -5191,7 +5240,7 @@ private theorem str_value_len_eval_seq_length
     refine ⟨native_pack_string w, Int.ofNat w.length, ?_, ?_, ?_⟩
     · change __smtx_model_eval M (SmtTerm.String w) =
         SmtValue.Seq (native_pack_string w)
-      rw [__smtx_model_eval.eq_4]
+      rw [model_eval_string_eq]
     · exact RuleProofs.str_value_len_string w
     · rw [RuleProofs.unpack_pack_string_map]
       simp
@@ -5247,7 +5296,7 @@ private theorem str_value_len_eval_seq_length
           rw [hGuard] at hxTy
           injection hxTy with hA
           subst A
-          rw [smtx_eval_seq_empty_term_eq]
+          rw [model_eval_seq_empty_eq]
       | _ =>
           simp [__eo_to_smt_seq_empty, hTy,
             TranslationProofs.smtx_typeof_none] at hxTy
@@ -5353,7 +5402,7 @@ private theorem smt_value_rel_str_rev_seq_unit_snoc
     (__smtx_model_eval M
       (SmtTerm.str_rev (__eo_to_smt (mkConcat head tail)))) =
       SmtValue.Boolean true
-  rw [__smtx_model_eval.eq_90, __smtx_model_eval.eq_90]
+  rw [model_eval_str_rev_eq, model_eval_str_rev_eq]
   rw [smtx_model_eval_str_concat_term_eq, hTailEval, hHeadEval]
   simp [__smtx_model_eval_str_rev, __smtx_model_eval_str_concat,
     native_seq_rev, native_seq_concat, hTailElem, hHeadElem, hHeadUnp,
@@ -5397,7 +5446,7 @@ private theorem smt_value_rel_str_rev_list_nil_empty_term
   change RuleProofs.smt_value_rel
     (__smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt nil)))
     (SmtValue.Seq (SmtSeq.empty T))
-  rw [__smtx_model_eval.eq_90]
+  rw [model_eval_str_rev_eq]
   exact smt_value_rel_str_rev_list_nil_empty M nil T hNil hNilTy
 
 private theorem smt_value_rel_seq_nil_to_str_rev
@@ -5448,7 +5497,7 @@ private theorem smt_value_rel_seq_unit_to_str_rev
     (__smtx_model_eval M (__eo_to_smt head))
     (__smtx_model_eval M (SmtTerm.str_rev (__eo_to_smt head))) =
       SmtValue.Boolean true
-  rw [__smtx_model_eval.eq_90, hHeadEval]
+  rw [model_eval_str_rev_eq, hHeadEval]
   simp only [__smtx_model_eval_str_rev, native_seq_rev, hHeadElem]
   rw [hHeadUnp]
   simp [List.reverse_cons, List.reverse_nil]
@@ -6162,7 +6211,7 @@ private theorem seq_eval_sound_seq_nth
                   = SmtValue.Numeral i := by
                 rw [show __eo_to_smt (Term.Numeral i) =
                   SmtTerm.Numeral i by rfl]
-                exact __smtx_model_eval.eq_2 M i
+                exact model_eval_numeral_eq M i
               _ = SmtValue.Numeral 0 := congrArg SmtValue.Numeral hi
           rw [← hHeadEq]
           rw [smtx_model_eval_seq_unit_term]
@@ -6203,7 +6252,7 @@ private theorem seq_eval_sound_str_len
     change __smtx_typeof (SmtTerm.Numeral n) =
       __smtx_typeof (SmtTerm.str_len (__eo_to_smt t))
     have hNumTy : __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int := by
-      rw [__smtx_typeof.eq_2]
+      rw [typeof_numeral_eq]
     rw [hNumTy]
     rw [typeof_str_len_eq]
     simp [__smtx_typeof_seq_op_1_ret, htTy]
@@ -6249,7 +6298,7 @@ private theorem seq_eval_sound_str_len
             SmtValue.Numeral nIntro := by
         change __smtx_model_eval M (SmtTerm.Numeral nIntro) =
           SmtValue.Numeral nIntro
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
       rw [hNumEval]
       change RuleProofs.smt_value_rel
         (SmtValue.Numeral nIntro)
@@ -6579,7 +6628,7 @@ private theorem seq_eval_sound_str_substr
             (__smtx_model_eval M (__eo_to_smt a))
             (__smtx_model_eval M (SmtTerm.Numeral i))
             (__smtx_model_eval M (SmtTerm.Numeral j)))
-        rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq, model_eval_numeral_eq]
         exact
           smt_value_rel_raw_empty_str_substr_of_end_neg
             M hM a T i j hATy hEnd
@@ -6624,7 +6673,7 @@ private theorem seq_eval_sound_str_substr
             (__smtx_model_eval M (SmtTerm.Numeral i))
             (__smtx_model_eval M (SmtTerm.Numeral j))
           )
-        rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq, model_eval_numeral_eq]
         simpa [hLenEq] using
           smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
             M hM (Term.Numeral i) (Term.Numeral (native_zplus i j))
@@ -6798,7 +6847,7 @@ private theorem seq_eval_sound_str_contains
     change __smtx_typeof (SmtTerm.Boolean q) =
       __smtx_typeof
         (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s))
-    rw [__smtx_typeof.eq_1, typeof_str_contains_eq]
+    rw [RuleProofs.typeof_boolean_eq, typeof_str_contains_eq]
     simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq,
       native_ite]
   · have hContainsEval :
@@ -7538,7 +7587,7 @@ private theorem seq_eval_sound_str_replace_all
             SmtType.Int := by
         change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       have hLentNe : lent ≠ Term.Stuck :=
         seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
           (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
@@ -7670,7 +7719,7 @@ private theorem seq_eval_sound_str_replace_all
             SmtType.Int := by
         change __smtx_typeof (SmtTerm.Numeral (0 : native_Int)) =
           SmtType.Int
-        rw [__smtx_typeof.eq_2]
+        rw [typeof_numeral_eq]
       have hLentNe : lent ≠ Term.Stuck :=
         seq_eval_replace_all_rec_lent_ne_stuck_of_ne_stuck a b repl
           (Term.Numeral 0) lent (by simpa [replaced] using hRecNe)
@@ -7898,7 +7947,7 @@ private theorem seq_eval_sound_str_indexof
     rcases eo_ite_cases_of_ne_stuck (__eo_is_neg n)
         (Term.Numeral (-1 : native_Int)) inRange hBodyNe with
       hNeg | hNeg
-    · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [body, hNeg, eo_ite_true] at hsimpa ⊢); exact hsimpa
+    · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [typeof_numeral_eq]); (try simp [body, hNeg, eo_ite_true] at hsimpa ⊢); exact hsimpa
     · have hInRangeNe : inRange ≠ Term.Stuck := by
         simpa [body, hNeg, eo_ite_false] using hBodyNe
       have hInRangeTy :
@@ -7906,7 +7955,7 @@ private theorem seq_eval_sound_str_indexof
         rcases eo_ite_cases_of_ne_stuck (__eo_gt n len)
             (Term.Numeral (-1 : native_Int)) find hInRangeNe with
           hGt | hGt
-        · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [__smtx_typeof.eq_2]); (try simp [inRange, hGt, eo_ite_true] at hsimpa ⊢); exact hsimpa
+        · have hsimpa := (show __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int by rw [typeof_numeral_eq]); (try simp [inRange, hGt, eo_ite_true] at hsimpa ⊢); exact hsimpa
         · have hFindNe : find ≠ Term.Stuck := by
             simpa [inRange, hGt, eo_ite_false] using hInRangeNe
           have hSubstrNe : substr ≠ Term.Stuck := by
@@ -7975,7 +8024,7 @@ private theorem seq_eval_sound_str_indexof
         rw [hnEq]
         change __smtx_model_eval M (SmtTerm.Numeral i) =
           SmtValue.Numeral i
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
       have hOrig :
           __smtx_model_eval M
               (__eo_to_smt
@@ -8002,7 +8051,7 @@ private theorem seq_eval_sound_str_indexof
       change RuleProofs.smt_value_rel
         (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
         (SmtValue.Numeral (-1 : native_Int))
-      rw [__smtx_model_eval.eq_2]
+      rw [model_eval_numeral_eq]
       exact RuleProofs.smt_value_rel_refl _
     · have hInRangeNe : inRange ≠ Term.Stuck := by
         simpa [body, hNeg, eo_ite_false] using hBodyNe
@@ -8065,7 +8114,7 @@ private theorem seq_eval_sound_str_indexof
           rw [hnEq]
           change __smtx_model_eval M (SmtTerm.Numeral i) =
             SmtValue.Numeral i
-          rw [__smtx_model_eval.eq_2]
+          rw [model_eval_numeral_eq]
         have hOrig :
             __smtx_model_eval M
                 (__eo_to_smt
@@ -8093,7 +8142,7 @@ private theorem seq_eval_sound_str_indexof
         change RuleProofs.smt_value_rel
           (__smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int)))
           (SmtValue.Numeral (-1 : native_Int))
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
         exact RuleProofs.smt_value_rel_refl _
       · have hFindNe : find ≠ Term.Stuck := by
           simpa [inRange, hGt, eo_ite_false] using hInRangeNe
@@ -8266,7 +8315,7 @@ private theorem seq_eval_sound_str_indexof
           rw [hnEq]
           change __smtx_model_eval M (SmtTerm.Numeral i) =
             SmtValue.Numeral i
-          rw [__smtx_model_eval.eq_2]
+          rw [model_eval_numeral_eq]
         have hOrig :
             __smtx_model_eval M
                 (__eo_to_smt
@@ -8301,7 +8350,7 @@ private theorem seq_eval_sound_str_indexof
           (SmtValue.Numeral
             (native_seq_indexof (native_unpack_seq st)
               (native_unpack_seq ss) i))
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
         exact RuleProofs.smt_value_rel_refl _
 
 /-- The `str_prefixof` case of `seq_eval_smt_type_and_value_rel`. -/
@@ -8384,7 +8433,7 @@ private theorem seq_eval_sound_str_prefixof
             (native_unpack_seq sy))) =
       __smtx_typeof
         (SmtTerm.str_prefixof (__eo_to_smt t) (__eo_to_smt s))
-    rw [__smtx_typeof.eq_1, typeof_str_prefixof_eq]
+    rw [RuleProofs.typeof_boolean_eq, typeof_str_prefixof_eq]
     simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
   · have hSxTy :
         __smtx_typeof_seq_value sx = SmtType.Seq T :=
@@ -8449,7 +8498,7 @@ private theorem seq_eval_sound_str_prefixof
             __smtx_model_eval_str_prefixof
               (__smtx_model_eval M (__eo_to_smt t))
               (__smtx_model_eval M (__eo_to_smt s)) by
-          rw [__smtx_model_eval.eq_88])
+          rw [model_eval_str_prefixof_eq])
       try simp at hsimpa ⊢
       exact hsimpa
     rw [hEvalEq]
@@ -8476,7 +8525,7 @@ private theorem seq_eval_sound_str_prefixof
         SmtValue.Boolean
           (native_seq_prefix_eq (native_unpack_seq sx)
             (native_unpack_seq sy))
-      rw [__smtx_model_eval.eq_1]
+      rw [RuleProofs.model_eval_boolean_eq]
     rw [hBoolEval]
     change RuleProofs.smt_value_rel
       (SmtValue.Boolean
@@ -8678,7 +8727,7 @@ private theorem seq_eval_sound_str_suffixof
             (native_unpack_seq sy))) =
       __smtx_typeof
         (SmtTerm.str_suffixof (__eo_to_smt t) (__eo_to_smt s))
-    rw [__smtx_typeof.eq_1, typeof_str_suffixof_eq]
+    rw [RuleProofs.typeof_boolean_eq, typeof_str_suffixof_eq]
     simp [__smtx_typeof_seq_op_2_ret, htTy, hsTy, native_Teq, native_ite]
   · rcases seq_eval_of_seq_type M hM t T htTy with
       ⟨st, hTEval⟩
@@ -8717,7 +8766,7 @@ private theorem seq_eval_sound_str_suffixof
             __smtx_model_eval_str_suffixof
               (__smtx_model_eval M (__eo_to_smt t))
               (__smtx_model_eval M (__eo_to_smt s)) by
-          rw [__smtx_model_eval.eq_89])
+          rw [model_eval_str_suffixof_eq])
       try simp at hsimpa ⊢
       exact hsimpa
     rw [hEvalEq]
@@ -8744,7 +8793,7 @@ private theorem seq_eval_sound_str_suffixof
         SmtValue.Boolean
           (native_seq_prefix_eq (native_unpack_seq sx)
             (native_unpack_seq sy))
-      rw [__smtx_model_eval.eq_1]
+      rw [RuleProofs.model_eval_boolean_eq]
     rw [hBoolEval, hSuffixEval]
     have hNativeSuffix :
         native_seq_prefix_eq (native_unpack_seq sx) (native_unpack_seq sy) =
@@ -8793,7 +8842,7 @@ private theorem seq_eval_sound_str_suffixof
           SmtValue.Seq
             (native_pack_seq (__smtx_elem_typeof_seq_value st)
               (native_seq_rev (native_unpack_seq st)))
-        rw [__smtx_model_eval.eq_90, hTEval]
+        rw [model_eval_str_rev_eq, hTEval]
         rfl
       have hRevSEval :
           __smtx_model_eval M
@@ -8805,7 +8854,7 @@ private theorem seq_eval_sound_str_suffixof
           SmtValue.Seq
             (native_pack_seq (__smtx_elem_typeof_seq_value ss)
               (native_seq_rev (native_unpack_seq ss)))
-        rw [__smtx_model_eval.eq_90, hSEval]
+        rw [model_eval_str_rev_eq, hSEval]
         rfl
       have hRTUnpack :
           native_unpack_seq sx =
@@ -8948,7 +8997,7 @@ private theorem seq_eval_sound_str_at
               SmtType.Int := by
           change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
             SmtType.Int
-          rw [__smtx_typeof.eq_2]
+          rw [typeof_numeral_eq]
         rcases eo_add_int_args_numerals_of_ne_stuck n
             (Term.Numeral (1 : native_Int)) hnTy hOneTy
             (by simpa [u] using hAddNe) with
@@ -8974,7 +9023,7 @@ private theorem seq_eval_sound_str_at
             (__smtx_model_eval M (__eo_to_smt a))
             (__smtx_model_eval M (SmtTerm.Numeral i))
             (SmtValue.Numeral 1))
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
         exact
           smt_value_rel_raw_empty_str_substr_of_end_neg
             M hM a T i 1 hATy hEnd
@@ -8988,7 +9037,7 @@ private theorem seq_eval_sound_str_at
               SmtType.Int := by
           change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
             SmtType.Int
-          rw [__smtx_typeof.eq_2]
+          rw [typeof_numeral_eq]
         rcases eo_add_int_args_numerals_of_ne_stuck n
             (Term.Numeral (1 : native_Int)) hnTy hOneTy
             (by simpa [u] using hAddNe) with
@@ -9027,7 +9076,7 @@ private theorem seq_eval_sound_str_at
             (__smtx_model_eval M (__eo_to_smt a))
             (__smtx_model_eval M (SmtTerm.Numeral i))
             (SmtValue.Numeral 1))
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
         simpa [hLenEq] using
           smt_value_rel_seq_subsequence_rec_str_substr_of_numerals
             M hM (Term.Numeral i) (Term.Numeral (native_zplus i 1))

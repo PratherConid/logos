@@ -77,14 +77,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_update_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_update x y z) =
-      __smtx_model_eval_str_update
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_update_slice_length
     (xs ys : List SmtValue) (idx : Nat) (hIdxLe : idx ≤ xs.length) :
     (xs.take idx ++ ys.take (xs.length - idx) ++
@@ -283,7 +275,7 @@ private theorem facts___eo_prog_str_len_update_inv_impl
         (SmtTerm.str_len
           (SmtTerm.str_update (__eo_to_smt t) (__eo_to_smt n) (__eo_to_smt r))) =
       __smtx_model_eval M (SmtTerm.str_len (__eo_to_smt t))
-    rw [smtx_eval_str_len_term_eq, smtx_eval_str_update_term_eq,
+    rw [smtx_eval_str_len_term_eq, model_eval_str_update_eq,
       smtx_eval_str_len_term_eq]
     rw [hTEval, hNEval, hREval]
     simp [__smtx_model_eval_str_update, __smtx_model_eval_str_len,

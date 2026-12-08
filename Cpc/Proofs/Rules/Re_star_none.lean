@@ -20,11 +20,11 @@ private theorem typed___eo_prog_re_star_none :
     (by
       change __smtx_typeof (SmtTerm.re_mult SmtTerm.re_none) =
         __smtx_typeof (SmtTerm.str_to_re (SmtTerm.String (native_string_lit "")))
-      rw [typeof_re_mult_eq, __smtx_typeof.eq_105, typeof_str_to_re_eq, __smtx_typeof.eq_4]
+      rw [typeof_re_mult_eq, typeof_re_none_eq, typeof_str_to_re_eq, typeof_string_eq]
       decide +kernel)
     (by
       change __smtx_typeof (SmtTerm.re_mult SmtTerm.re_none) ≠ SmtType.None
-      rw [typeof_re_mult_eq, __smtx_typeof.eq_105]
+      rw [typeof_re_mult_eq, typeof_re_none_eq]
       decide +kernel)
 
 private theorem facts___eo_prog_re_star_none (M : SmtModel) :
@@ -40,8 +40,8 @@ private theorem facts___eo_prog_re_star_none (M : SmtModel) :
           __smtx_model_eval M (__eo_to_smt (Term.Apply Term.str_to_re (Term.String (native_string_lit "")))) := by
       change __smtx_model_eval M (SmtTerm.re_mult SmtTerm.re_none) =
         __smtx_model_eval M (SmtTerm.str_to_re (SmtTerm.String (native_string_lit "")))
-      rw [__smtx_model_eval.eq_109, __smtx_model_eval.eq_106, __smtx_model_eval.eq_108,
-        __smtx_model_eval.eq_4]
+      rw [model_eval_re_mult_eq, model_eval_re_none_eq, model_eval_str_to_re_eq,
+        model_eval_string_eq]
       rfl
     rw [hEvalEq]
     exact RuleProofs.smt_value_rel_refl

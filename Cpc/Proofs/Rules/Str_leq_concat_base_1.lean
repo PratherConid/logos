@@ -235,7 +235,7 @@ private theorem facts___eo_prog_str_leq_concat_base_1_impl
           (__eo_to_smt s)) =
       __smtx_model_eval M
         (SmtTerm.str_leq (__eo_to_smt t) (__eo_to_smt s))
-    rw [smtx_eval_str_leq_term_eq, smtx_eval_str_concat_term_eq,
+    rw [smtx_eval_str_leq_term_eq, model_eval_str_concat_eq,
       smtx_eval_str_leq_term_eq, hTEval, hTailEval, hSEval]
     change __smtx_model_eval_str_leq
         (SmtValue.Seq

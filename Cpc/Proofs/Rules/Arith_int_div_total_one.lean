@@ -51,7 +51,7 @@ private theorem typeof_arg_of_prog_arith_int_div_total_one_bool
 private theorem eval_numeral (M : SmtModel) (n : Int) :
     __smtx_model_eval M (__eo_to_smt (Term.Numeral n)) = SmtValue.Numeral n := by
   change __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n
-  rw [__smtx_model_eval.eq_2]
+  rw [model_eval_numeral_eq]
 
 private theorem typed___eo_prog_arith_int_div_total_one_impl
     (t1 : Term) :
@@ -72,7 +72,7 @@ private theorem typed___eo_prog_arith_int_div_total_one_impl
         SmtType.Int := by
     have hNumTy : __smtx_typeof (__eo_to_smt (Term.Numeral 1)) = SmtType.Int := by
       change __smtx_typeof (SmtTerm.Numeral 1) = SmtType.Int
-      rw [__smtx_typeof.eq_2]
+      rw [typeof_numeral_eq]
     rw [eo_to_smt_div_total_eq]
     rw [typeof_div_total_eq]
     simp [native_ite, native_Teq, hSmtT1, hNumTy]
@@ -121,7 +121,7 @@ private theorem facts___eo_prog_arith_int_div_total_one_impl
           (__eo_to_smt (Term.Apply (Term.Apply Term.div_total t1) (Term.Numeral 1))) =
         SmtValue.Numeral n := by
     rw [eo_to_smt_div_total_eq]
-    rw [__smtx_model_eval.eq_32]
+    rw [model_eval_div_total_eq]
     rw [hEvalT1, hEval1]
     simp [__smtx_model_eval_div_total]
     simp [SmtEval.native_div_total]

@@ -196,7 +196,7 @@ theorem EvaluateProofInternal.bv_eval_concat_list_repeat_binary_eval
           (native_zmult (native_nat_to_int (native_int_to_nat i)) w) m) =
       SmtValue.Binary
         (native_zmult (native_nat_to_int (native_int_to_nat i)) w) m
-  rw [__smtx_model_eval.eq_5]
+  rw [model_eval_binary_eq]
 
 theorem EvaluateProofInternal.bv_eval_concat_list_repeat_rec_binary_stuck_of_neg
     (w n : native_Int)

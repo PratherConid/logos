@@ -66,6 +66,25 @@ private theorem eo_typeof_eq_right_stuck (T : Term) :
     __eo_typeof_eq T Term.Stuck = Term.Stuck := by
   cases T <;> rfl
 
+/-- `__eo_prog_bv_not_neq` is stuck when `x` is stuck. -/
+private theorem prog_bv_not_neq_x_stuck_eq (pf : Proof) :
+    __eo_prog_bv_not_neq Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_not_neq]
+
+/-- `__eo_prog_bv_not_neq` is stuck when no earlier arm matches. -/
+private theorem prog_bv_not_neq_other_eq
+    (x : Term) (pf : Proof) (hX : x ≠ Term.Stuck)
+    (hPf : ∀ (x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq)
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.gt) (Term.Apply (Term.UOp UserOp._at_bvsize) x2))
+              (Term.Numeral 0)))
+          (Term.Boolean true))) :
+    __eo_prog_bv_not_neq x pf = Term.Stuck := by
+  simp only [__eo_prog_bv_not_neq]
+
 private theorem bv_not_neq_shape_of_ne_stuck (x P : Term) :
     __eo_prog_bv_not_neq x (Proof.pf P) ≠ Term.Stuck ->
     x ≠ Term.Stuck ∧ ∃ px, P = bvNotNeqPrem px := by
@@ -73,12 +92,12 @@ private theorem bv_not_neq_shape_of_ne_stuck (x P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_not_neq.eq_1 (Proof.pf P))
+    exact hProg (prog_bv_not_neq_x_stuck_eq (Proof.pf P))
   refine ⟨hXNe, ?_⟩
   by_cases hShape : ∃ px, P = bvNotNeqPrem px
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_not_neq.eq_3 x (Proof.pf P) hXNe (by
+      (prog_bv_not_neq_other_eq x (Proof.pf P) hXNe (by
         intro px hP
         cases hP
         exact hShape ⟨px, rfl⟩)))
@@ -207,18 +226,6 @@ private theorem typed_bv_not_neq_term
       rw [hInnerBool]
       decide)
 
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -283,8 +290,8 @@ private theorem bv_not_neq_prem_width_pos
             (SmtTerm.Numeral 0))
           (SmtTerm.Boolean true)) =
       SmtValue.Boolean (native_zlt 0 n)
-    rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq, hEvalSize,
-      smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq]
+    rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hEvalSize,
+      model_eval_numeral_eq, smtx_eval_boolean_term_eq]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt,
       __smtx_model_eval_eq, native_zlt, SmtEval.native_zlt, native_veq,
       hWidthEq]
@@ -426,7 +433,7 @@ private theorem eval_eq_self_bvnot_false
   change __smtx_model_eval M
       (SmtTerm.eq (__eo_to_smt x) (SmtTerm.bvnot (__eo_to_smt x))) =
     SmtValue.Boolean false
-  rw [smtx_eval_eq_term_eq, smtx_eval_bvnot_term_eq, hEvalX]
+  rw [smtx_eval_eq_term_eq, model_eval_bvnot_eq, hEvalX]
   simp [__smtx_model_eval_bvnot, __smtx_model_eval_eq, native_veq,
     hNotMod, hNoEq]
 
@@ -500,7 +507,7 @@ by
                     have h := hProgLocal
                     rw [hP1] at h
                     unfold bvNotNeqPrem at h
-                    rw [__eo_prog_bv_not_neq.eq_2 a1 px hA1Ne] at h
+                    simp only [__eo_prog_bv_not_neq] at h
                     simpa [bvNotNeqPrem, bvNotNeqTerm] using h
                   have hPx : px = a1 :=
                     eq_of_requires_eq_true_not_stuck a1 px (bvNotNeqTerm a1) hReqNe

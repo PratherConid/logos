@@ -633,13 +633,13 @@ theorem EvaluateProofInternal.int_ispow2_numeral_to_smt_type_bool
   by_cases hNeg : n < 0
   · simp [__eo_is_z, __eo_is_z_internal, __eo_is_neg, __eo_ite,
       native_ite, native_teq, native_and, native_not, native_zlt, hNeg]
-    rw [__smtx_typeof.eq_1]
+    rw [RuleProofs.typeof_boolean_eq]
   · have hLog := ispow2_log_lt_of_ne n hNeg hNe
     have hLog0 : 0 ≤ native_int_log2 n := by
       simp [native_int_log2]
     rw [ispow2_body_nonneg_eq n hNeg, ispow2_pow_two_of_range _ hLog0 hLog]
     simp [__eo_eq, native_teq, eq_comm]
-    rw [__smtx_typeof.eq_1]
+    rw [RuleProofs.typeof_boolean_eq]
 
 theorem EvaluateProofInternal.int_ispow2_numeral_eval_rel
     (M : SmtModel) (n : native_Int)

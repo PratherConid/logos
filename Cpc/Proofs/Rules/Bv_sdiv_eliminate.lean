@@ -70,8 +70,7 @@ by
                           have hReqNe := hProgLocal
                           rw [hP1] at hReqNe
                           unfold bvSdivPrem at hReqNe
-                          rw [__eo_prog_bv_sdiv_eliminate.eq_4
-                            a1 a2 a3 pnm px hA1Ne hA2Ne hA3Ne] at hReqNe
+                          simp only [__eo_prog_bv_sdiv_eliminate] at hReqNe
                           rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck
                               a3 a1 pnm px _ hReqNe with
                             ⟨hPnm, hPx⟩

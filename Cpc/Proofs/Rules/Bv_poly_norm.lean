@@ -1150,12 +1150,12 @@ private theorem bvneg_arg_of_bitvec_type (x : Term) (w : native_Nat) :
   rcases bv_unop_arg_of_non_none (op := SmtTerm.bvneg)
       (show __smtx_typeof (SmtTerm.bvneg (__eo_to_smt x)) =
         __smtx_typeof_bv_op_1 (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_47]) hNN with ⟨w', hx⟩
+        rw [typeof_bvneg_eq]) hNN with ⟨w', hx⟩
   have hWidth : w' = w := by
     have hResult : SmtType.BitVec w' = SmtType.BitVec w := by
       rw [show __smtx_typeof (SmtTerm.bvneg (__eo_to_smt x)) =
         __smtx_typeof_bv_op_1 (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_47]] at hTy'
+        rw [typeof_bvneg_eq]] at hTy'
       simpa [__smtx_typeof_bv_op_1, hx] using hTy'
     cases hResult
     rfl
@@ -1183,13 +1183,13 @@ private theorem bvadd_args_of_bitvec_type (y x : Term) (w : native_Nat) :
       (show __smtx_typeof (SmtTerm.bvadd (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_48]) hNN with ⟨w', hy, hx⟩
+        rw [typeof_bvadd_eq]) hNN with ⟨w', hy, hx⟩
   have hWidth : w' = w := by
     have hResult : SmtType.BitVec w' = SmtType.BitVec w := by
       rw [show __smtx_typeof (SmtTerm.bvadd (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_48]] at hTy'
+        rw [typeof_bvadd_eq]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hy, hx, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -1218,13 +1218,13 @@ private theorem bvmul_args_of_bitvec_type (y x : Term) (w : native_Nat) :
       (show __smtx_typeof (SmtTerm.bvmul (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_49]) hNN with ⟨w', hy, hx⟩
+        rw [typeof_bvmul_eq]) hNN with ⟨w', hy, hx⟩
   have hWidth : w' = w := by
     have hResult : SmtType.BitVec w' = SmtType.BitVec w := by
       rw [show __smtx_typeof (SmtTerm.bvmul (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_49]] at hTy'
+        rw [typeof_bvmul_eq]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hy, hx, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -1253,13 +1253,13 @@ private theorem bvsub_args_of_bitvec_type (y x : Term) (w : native_Nat) :
       (show __smtx_typeof (SmtTerm.bvsub (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_52]) hNN with ⟨w', hy, hx⟩
+        rw [typeof_bvsub_eq]) hNN with ⟨w', hy, hx⟩
   have hWidth : w' = w := by
     have hResult : SmtType.BitVec w' = SmtType.BitVec w := by
       rw [show __smtx_typeof (SmtTerm.bvsub (__eo_to_smt y) (__eo_to_smt x)) =
         __smtx_typeof_bv_op_2
           (__smtx_typeof (__eo_to_smt y)) (__smtx_typeof (__eo_to_smt x)) by
-        rw [__smtx_typeof.eq_52]] at hTy'
+        rw [typeof_bvsub_eq]] at hTy'
       simpa [__smtx_typeof_bv_op_2, hy, hx, native_ite, native_nateq,
         SmtEval.native_nateq] using hTy'
     cases hResult
@@ -1279,7 +1279,7 @@ private theorem bv_atom_denote_bvneg_mod
   simp [bv_atom_denote]
   rw [show __eo_to_smt (Term.Apply (Term.UOp UserOp.bvneg) x) =
       SmtTerm.bvneg (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_48, hxEval]
+  rw [model_eval_bvneg_eq, hxEval]
   simp [__smtx_model_eval_bvneg, SmtEval.native_zneg,
     SmtEval.native_mod_total]
 
@@ -1296,7 +1296,7 @@ private theorem bv_atom_denote_bvadd_mod
   simp [bv_atom_denote]
   rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) =
       SmtTerm.bvadd (__eo_to_smt y) (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_49, hyEval, hxEval]
+  rw [model_eval_bvadd_eq, hyEval, hxEval]
   simp [__smtx_model_eval_bvadd, SmtEval.native_zplus,
     SmtEval.native_mod_total]
 
@@ -1313,7 +1313,7 @@ private theorem bv_atom_denote_bvmul_mod
   simp [bv_atom_denote]
   rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvmul) y) x) =
       SmtTerm.bvmul (__eo_to_smt y) (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_50, hyEval, hxEval]
+  rw [model_eval_bvmul_eq, hyEval, hxEval]
   simp [__smtx_model_eval_bvmul, SmtEval.native_zmult,
     SmtEval.native_mod_total]
 
@@ -1331,7 +1331,7 @@ private theorem bv_atom_denote_bvsub_mod
   simp [bv_atom_denote]
   rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvsub) y) x) =
       SmtTerm.bvsub (__eo_to_smt y) (__eo_to_smt x) by rfl]
-  rw [__smtx_model_eval.eq_53, hyEval, hxEval]
+  rw [model_eval_bvsub_eq, hyEval, hxEval]
   simp [__smtx_model_eval_bvsub, __smtx_model_eval_bvadd, __smtx_model_eval_bvneg,
     SmtEval.native_zplus, SmtEval.native_zneg,
     SmtEval.native_mod_total]
@@ -1455,7 +1455,7 @@ private theorem bv_poly_norm_rec_sound
             have hAtom : bv_atom_denote M (Term.Binary bw 0) = 0 := by
               unfold bv_atom_denote
               rw [show __eo_to_smt (Term.Binary bw 0) = SmtTerm.Binary bw 0 by rfl]
-              rw [__smtx_model_eval.eq_5]
+              rw [model_eval_binary_eq]
             change 0 % native_int_pow2 (native_nat_to_int w) =
               bv_atom_denote M (Term.Binary bw 0) % native_int_pow2 (native_nat_to_int w)
             rw [hAtom]
@@ -1487,7 +1487,7 @@ private theorem bv_poly_norm_rec_sound
             have hAtom : bv_atom_denote M (Term.Binary bw n) = n := by
               unfold bv_atom_denote
               rw [show __eo_to_smt (Term.Binary bw n) = SmtTerm.Binary bw n by rfl]
-              rw [__smtx_model_eval.eq_5]
+              rw [model_eval_binary_eq]
             rw [hDenP, hAtom]
     | «Type» =>
         simpa [hEq] using fallback (by

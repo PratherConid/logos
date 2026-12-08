@@ -93,7 +93,7 @@ theorem eo_and_eq_true {x y : Term}
 theorem eval_numeral (M : SmtModel) (n : Int) :
     __smtx_model_eval M (__eo_to_smt (Term.Numeral n)) = SmtValue.Numeral n := by
   change __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n
-  rw [__smtx_model_eval.eq_2]
+  rw [model_eval_numeral_eq]
 
 /-! ## Structural extraction of the program result -/
 
@@ -140,10 +140,6 @@ theorem one_le_of_zleq_one {b : Int} (h : native_zleq 1 b = true) : 1 ≤ b :=
   le_of_zleq h
 
 /-! ## Evaluation helpers -/
-
-theorem eval_smt_numeral (M : SmtModel) (n : Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_2]
 
 /-- Typing constraints imposed by the `re.loop` head in the conclusion. -/
 theorem loop_star_types (a1 a2 a3 : Term)
@@ -214,7 +210,7 @@ theorem zleq_of_geq_premise (M : SmtModel) (x y : Term) (a b : Int)
   have hEvalTrue :
       __smtx_model_eval M (__eo_to_smt (Term.Boolean true)) = SmtValue.Boolean true := by
     change __smtx_model_eval M (SmtTerm.Boolean true) = _
-    rw [__smtx_model_eval.eq_1]
+    rw [RuleProofs.model_eval_boolean_eq]
   rw [hEvalGeq, hEvalTrue] at hRel
   have hEq :
       SmtValue.Boolean (native_zleq b a) = SmtValue.Boolean true :=

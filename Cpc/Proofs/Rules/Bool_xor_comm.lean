@@ -113,7 +113,7 @@ private theorem facts___eo_prog_bool_xor_comm_impl
     rw [show __eo_to_smt (Term.Apply (Term.Apply Term.xor y1) x1) =
       SmtTerm.xor (__eo_to_smt y1) (__eo_to_smt x1) by
       rfl]
-    rw [__smtx_model_eval.eq_11, __smtx_model_eval.eq_11, hEvalX1, hEvalY1]
+    rw [RuleProofs.model_eval_xor_eq, RuleProofs.model_eval_xor_eq, hEvalX1, hEvalY1]
     cases bx <;> cases bY <;> simp [RuleProofs.smt_value_rel, __smtx_model_eval_eq,
       __smtx_model_eval_xor, __smtx_model_eval_not, native_veq,
       SmtEval.native_not]

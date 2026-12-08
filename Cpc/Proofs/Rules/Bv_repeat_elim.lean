@@ -226,7 +226,7 @@ private theorem bv_list_repeat_rec_eval_eq_repeat_rec
         simp [__eo_nil]
         change __smtx_model_eval M (SmtTerm.Binary 0 0) =
           SmtValue.Binary 0 0
-        rw [__smtx_model_eval.eq_5]
+        rw [model_eval_binary_eq]
   | succ n ih =>
       have hTailNe := bv_list_repeat_rec_ne_stuck a w haTy n
       rw [bv_list_repeat_rec_succ_eq a hANe n]
@@ -239,7 +239,7 @@ private theorem bv_list_repeat_rec_eval_eq_repeat_rec
           SmtTerm.concat (__eo_to_smt a)
             (__eo_to_smt
               (__eo_list_repeat_rec (Term.UOp UserOp.concat) a n)) by rfl]
-      rw [__smtx_model_eval.eq_37, __smtx_repeat_rec]
+      rw [model_eval_concat_eq, __smtx_repeat_rec]
       rw [ih]
 
 private theorem bv_list_repeat_singleton_eval_eq_repeat_rec
@@ -267,7 +267,7 @@ private theorem bv_list_repeat_singleton_eval_eq_repeat_rec
           native_teq, native_not, SmtEval.native_not]
         change __smtx_model_eval M (SmtTerm.Binary 0 0) =
           SmtValue.Binary 0 0
-        rw [__smtx_model_eval.eq_5]
+        rw [model_eval_binary_eq]
   | succ n =>
       cases n with
       | zero =>
@@ -320,7 +320,7 @@ private theorem bv_list_repeat_singleton_eval_eq_repeat_rec
           -- v4.33 `simp` already leaves the concat translated, so the explicit
           -- `rw` is redundant; only the `succ`/`+ 1` spelling has to be aligned.
           simp only [Nat.succ_eq_add_one] at hTailEval
-          rw [__smtx_model_eval.eq_37, __smtx_repeat_rec]
+          rw [model_eval_concat_eq, __smtx_repeat_rec]
           rw [hTailEval]
 
 /-- Past the maximum repeat count the generated list is stuck, and so is the
@@ -419,9 +419,32 @@ private theorem bv_repeat_elim_eval_rel
     type_preservation M hM (__eo_to_smt a) hANN
   rw [haTy] at hEvalTy
   rcases bitvec_value_canonical hEvalTy with ⟨payload, hEvalA⟩
-  rw [__smtx_model_eval.eq_39, __smtx_model_eval.eq_2, hEvalA]
+  rw [model_eval_repeat_eq, model_eval_numeral_eq, hEvalA]
   simp [__smtx_model_eval_repeat]
   exact RuleProofs.smt_value_rel_refl _
+
+/-- The arm of `__eo_prog_bv_repeat_elim` that applies the rule. -/
+private theorem prog_bv_repeat_elim_main_eq (n a b : Term) :
+    __eo_prog_bv_repeat_elim
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.repeat n) a)) b) =
+      __eo_requires
+        (__eo_list_singleton_elim (Term.UOp UserOp.concat)
+          (__eo_ite (__eo_and (__eo_is_z n) (__eo_not (__eo_is_neg n)))
+            (__eo_list_repeat (Term.UOp UserOp.concat) a n)
+            (Term.Apply (Term.UOp1 UserOp1.repeat n) a)))
+        b
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.repeat n) a))
+          b) := by
+  simp only [__eo_prog_bv_repeat_elim]
+
+/-- `__eo_prog_bv_repeat_elim` is stuck when no earlier arm matches. -/
+private theorem prog_bv_repeat_elim_other_eq
+    (x : Term)
+    (hXEq : ∀ (n a b : Term),
+      x ≠ Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.UOp1 UserOp1.repeat n) a))
+        b) :
+    __eo_prog_bv_repeat_elim x = Term.Stuck := by
+  simp only [__eo_prog_bv_repeat_elim]
 
 private theorem bv_repeat_elim_shape_of_ne_stuck (A : Term) :
     __eo_prog_bv_repeat_elim A ≠ Term.Stuck ->
@@ -439,7 +462,7 @@ private theorem bv_repeat_elim_shape_of_ne_stuck (A : Term) :
               (Term.Apply (Term.UOp1 UserOp1.repeat n) a)) b
   · exact hShape
   · have hStuck : __eo_prog_bv_repeat_elim A = Term.Stuck := by
-      rw [__eo_prog_bv_repeat_elim.eq_2]
+      rw [prog_bv_repeat_elim_other_eq]
       intro n a b hEq
       exact hShape ⟨n, a, b, hEq⟩
     exact False.elim (h hStuck)
@@ -506,7 +529,7 @@ by
                   __eo_prog_bv_repeat_elim
                       (Term.Apply (Term.Apply (Term.UOp UserOp.eq) rep) rhs) =
                     orig := by
-                rw [__eo_prog_bv_repeat_elim.eq_1]
+                rw [prog_bv_repeat_elim_main_eq]
                 change __eo_requires expanded rhs orig = orig
                 simp [__eo_requires, hExpandedEq, hRhsNe, native_ite,
                   native_teq, native_not, SmtEval.native_not]

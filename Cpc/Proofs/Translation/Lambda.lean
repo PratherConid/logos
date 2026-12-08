@@ -426,10 +426,20 @@ theorem eo_to_smt_pending_spine (t : Term) (hp : SmtPendingLam (__eo_to_smt t)) 
 
 /-! ## Variable lists -/
 
+/-- The last arm of `lamVars`: `lamVars us n` is `false` unless `us` is `[]` and
+`n` is `0`, or `us` starts with a variable and `n` is a successor. -/
+private theorem lamVars_other_eq (us : Term) (n : Nat)
+    (hNil : us = Term.__eo_List_nil → n ≠ 0)
+    (hCons : ∀ (s : native_String) (T vs : Term) (m : Nat),
+      us = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) vs →
+        n ≠ m + 1) :
+    lamVars us n = false := by
+  simp only [lamVars]
+
 theorem lambda_vars_zero_inv {us : Term}
     (h : lamVars us 0 = true) : us = Term.__eo_List_nil := by
   by_contra hne
-  rw [lamVars.eq_3 us 0 (fun h1 _ => hne h1)
+  rw [lamVars_other_eq us 0 (fun h1 _ => hne h1)
     (fun _ _ _ _ _ h2 => Nat.noConfusion h2)] at h
   cases h
 
@@ -439,7 +449,7 @@ theorem lambda_vars_succ_inv {us : Term} {n : Nat}
       us = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) vs ∧
         lamVars vs n = true := by
   by_contra hne
-  rw [lamVars.eq_3 us (n + 1) (fun _ h2 => Nat.noConfusion h2)
+  rw [lamVars_other_eq us (n + 1) (fun _ h2 => Nat.noConfusion h2)
     (fun s T vs n' h1 h2 => hne ⟨s, T, vs, h1, by
       subst h1
       have hn := Nat.succ.inj h2
@@ -650,11 +660,16 @@ theorem eo_typeof_lambda_vars :
       rw [eo_typeof_lambda_vars m hvs]
       exact eo_typeof_apply_fun_self (by decide)
 
+/-! The arms of `__get_lambda_type` that this module and its importers rewrite with. Lean makes the
+equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and numbers them
+by arm (`eq_N`), so the arms are named here once. -/
+
+/-- The arm of `__get_lambda_type` for `cons (var s T) vs`. -/
 theorem get_lambda_type_cons {s T vs B : Term} (hB : B ≠ Term.Stuck) :
     __get_lambda_type
         (Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var s T)) vs) B =
-      __eo_mk_apply (__eo_mk_apply Term.FunType T) (__get_lambda_type vs B) :=
-  __get_lambda_type.eq_2 B s T vs hB
+      __eo_mk_apply (__eo_mk_apply Term.FunType T) (__get_lambda_type vs B) := by
+  simp only [__get_lambda_type]
 
 /-- The function type `__get_lambda_type` builds with `__eo_mk_apply` is the
 plain one when neither component is stuck. -/

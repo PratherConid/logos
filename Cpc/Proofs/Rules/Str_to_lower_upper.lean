@@ -47,18 +47,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_to_lower_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_lower x) =
-      __smtx_model_eval_str_to_lower (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_to_upper_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_upper x) =
-      __smtx_model_eval_str_to_upper (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_char_to_lower_upper (c : native_Char) :
     impl_native_char_to_lower (impl_native_char_to_upper c) = impl_native_char_to_lower c := by
   unfold impl_native_char_to_lower impl_native_char_to_upper
@@ -201,8 +189,8 @@ private theorem facts___eo_prog_str_to_lower_upper_impl
     change __smtx_model_eval M
         (SmtTerm.str_to_lower (SmtTerm.str_to_upper (__eo_to_smt x))) =
       __smtx_model_eval M (SmtTerm.str_to_lower (__eo_to_smt x))
-    rw [smtx_eval_str_to_lower_term_eq, smtx_eval_str_to_upper_term_eq,
-      smtx_eval_str_to_lower_term_eq]
+    rw [model_eval_str_to_lower_eq, model_eval_str_to_upper_eq,
+      model_eval_str_to_lower_eq]
     rw [hXEval]
     simp [__smtx_model_eval_str_to_lower, __smtx_model_eval_str_to_upper,
       native_unpack_string_pack_string, native_str_to_lower_upper]

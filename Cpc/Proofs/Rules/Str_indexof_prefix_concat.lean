@@ -81,26 +81,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -112,11 +92,6 @@ private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtTyp
   apply seq_value_canonical
   simpa [h] using smt_model_eval_preserves_type_of_non_none M hM (__eo_to_smt a)
     (term_has_non_none_of_type_eq h (by simp))
-
-private theorem eval_concat (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat a b) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
 
 
 private abbrev joined (ts rs : Term) := __eo_list_concat Term.str_concat ts rs
@@ -132,7 +107,7 @@ private theorem program_info (t ts rs : Term)
     __eo_is_list Term.str_concat rs = Term.Boolean true ∧
     joined ts rs ≠ Term.Stuck ∧
     __eo_prog_str_indexof_prefix_concat t ts rs = conclusion t ts rs := by
-  rw [__eo_prog_str_indexof_prefix_concat.eq_4 t ts rs ht hts hrs] at h ⊢
+  simp only [__eo_prog_str_indexof_prefix_concat] at h ⊢
   have h1 := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
   have h2 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h1
   have h3 := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h2
@@ -208,7 +183,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       (SmtTerm.str_concat (__eo_to_smt t) (__eo_to_smt (joined ts rs)))
       (SmtTerm.str_concat (__eo_to_smt t) (__eo_to_smt ts)) (SmtTerm.Numeral 0)) =
       __smtx_model_eval M (SmtTerm.Numeral 0)
-    simp only [smtx_eval_str_indexof_term_eq, eval_concat, smtx_eval_numeral_term_eq,
+    simp only [model_eval_str_indexof_eq, model_eval_str_concat_eq, model_eval_numeral_eq,
       hte, htse, hjoin]
     simp [__smtx_model_eval_str_concat, native_seq_concat, Smtm.native_unpack_pack_seq,
       __smtx_model_eval_str_indexof, ← List.append_assoc, prefix_index]

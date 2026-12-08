@@ -52,7 +52,7 @@ theorem native_re_of_list_cons_ne :
       simp [impl_native_re_of_list, native_re_concat]
   | c, d :: ds => by
       have h := native_re_of_list_cons_ne d ds
-      rw [impl_native_re_of_list.eq_2,
+      rw [impl_native_re_of_list_cons_eq,
         native_re_concat_char_eq c (impl_native_re_of_list (d :: ds)) h.1 h.2]
       simp
 
@@ -65,7 +65,7 @@ theorem native_re_deriv_re_of_list_cons
       simp [impl_native_re_of_list, native_re_concat, native_re_deriv]
   | cons d ds =>
       have h := native_re_of_list_cons_ne d ds
-      rw [impl_native_re_of_list.eq_2,
+      rw [impl_native_re_of_list_cons_eq,
         native_re_concat_char_eq c (impl_native_re_of_list (d :: ds)) h.1 h.2]
       by_cases hx : x = c <;>
         simp [native_re_deriv, native_re_nullable, native_re_concat,
@@ -80,7 +80,7 @@ theorem native_re_nullable_re_of_list (pat : List SmtValue) :
       | nil => simp [impl_native_re_of_list, native_re_concat, native_re_nullable]
       | cons d ds =>
           have ht := native_re_of_list_cons_ne d ds
-          rw [impl_native_re_of_list.eq_2,
+          rw [impl_native_re_of_list_cons_eq,
             native_re_concat_char_eq c (impl_native_re_of_list (d :: ds)) ht.1 ht.2]
           simp [native_re_nullable]
 
@@ -89,7 +89,7 @@ theorem native_re_prefix_go_empty (xs : List SmtValue) (n : Nat) :
   induction xs generalizing n with
   | nil => simp [impl_native_re_prefix_match_len_go, native_re_nullable]
   | cons x xs ih =>
-      rw [impl_native_re_prefix_match_len_go.eq_2]
+      rw [impl_native_re_prefix_match_len_go_cons_eq]
       simp [native_re_nullable, native_re_deriv, ih]
 
 theorem native_re_prefix_go_re_of_list :
@@ -101,10 +101,10 @@ theorem native_re_prefix_go_re_of_list :
         simp [impl_native_re_prefix_match_len_go, impl_native_re_of_list,
           native_re_nullable, native_seq_prefix_eq]
   | c :: cs, [], n => by
-      rw [impl_native_re_prefix_match_len_go.eq_1]
+      rw [impl_native_re_prefix_match_len_go_nil_eq]
       simp [native_re_nullable_re_of_list, native_seq_prefix_eq]
   | c :: cs, x :: xs, n => by
-      rw [impl_native_re_prefix_match_len_go.eq_2]
+      rw [impl_native_re_prefix_match_len_go_cons_eq]
       rw [native_re_nullable_re_of_list]
       simp only [List.cons_ne_nil, decide_false, Bool.false_eq_true, ite_false]
       rw [native_re_deriv_re_of_list_cons]

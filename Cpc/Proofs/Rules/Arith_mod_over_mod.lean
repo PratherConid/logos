@@ -44,7 +44,7 @@ private theorem smtx_eval_mod_total_int
   change __smtx_model_eval M
       (SmtTerm.mod_total (__eo_to_smt r) (__eo_to_smt c)) =
     SmtValue.Numeral (native_mod_total nr nc)
-  rw [smtx_eval_mod_total_term_eq, hR, hC]
+  rw [model_eval_mod_total_eq, hR, hC]
   simp [__smtx_model_eval_mod_total]
 
 private theorem prog_arith_mod_over_mod_info

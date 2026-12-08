@@ -15,14 +15,44 @@ set_option maxHeartbeats 10000000
 def bvConst1 (n : native_Int) : Term :=
   Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral n)
 
+/-- The last arm of `__eo_prog_bv_ite_const_cond_1`, when no earlier arm matches. -/
+private theorem prog_bv_ite_const_cond_1_other_eq
+    (t e : Term) (hT : t ≠ Term.Stuck) (hE : e ≠ Term.Stuck) :
+    __eo_prog_bv_ite_const_cond_1 t e =
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.bvite)
+                (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)))
+              t)
+            e))
+        t := by
+  simp only [__eo_prog_bv_ite_const_cond_1]
+
 theorem prog_bv_ite_const_cond_1_eq_of_ne_stuck (t1 e1 : Term) :
     t1 ≠ Term.Stuck ->
     e1 ≠ Term.Stuck ->
     __eo_prog_bv_ite_const_cond_1 t1 e1 =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) (bvIte (bvConst1 1) t1 e1)) t1 := by
   intro hT1 hE1
-  rw [__eo_prog_bv_ite_const_cond_1.eq_3 t1 e1 hT1 hE1]
+  rw [prog_bv_ite_const_cond_1_other_eq t1 e1 hT1 hE1]
   rfl
+
+/-- The last arm of `__eo_prog_bv_ite_const_cond_2`, when no earlier arm matches. -/
+private theorem prog_bv_ite_const_cond_2_other_eq
+    (t e : Term) (hT : t ≠ Term.Stuck) (hE : e ≠ Term.Stuck) :
+    __eo_prog_bv_ite_const_cond_2 t e =
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.bvite)
+                (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0)))
+              t)
+            e))
+        e := by
+  simp only [__eo_prog_bv_ite_const_cond_2]
 
 theorem prog_bv_ite_const_cond_2_eq_of_ne_stuck (t1 e1 : Term) :
     t1 ≠ Term.Stuck ->
@@ -30,7 +60,7 @@ theorem prog_bv_ite_const_cond_2_eq_of_ne_stuck (t1 e1 : Term) :
     __eo_prog_bv_ite_const_cond_2 t1 e1 =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) (bvIte (bvConst1 0) t1 e1)) e1 := by
   intro hT1 hE1
-  rw [__eo_prog_bv_ite_const_cond_2.eq_3 t1 e1 hT1 hE1]
+  rw [prog_bv_ite_const_cond_2_other_eq t1 e1 hT1 hE1]
   rfl
 
 /-- Well-typedness of `(= (bvite c t e) r)` gives equal branch types. -/

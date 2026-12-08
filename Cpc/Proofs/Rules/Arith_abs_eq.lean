@@ -34,16 +34,6 @@ private abbrev rhsTerm (x y : Term) : Term :=
 private abbrev resultTerm (x y : Term) : Term :=
   eqTerm (eqTerm (absTerm x) (absTerm y)) (rhsTerm x y)
 
-private theorem eval_abs (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.abs a) =
-      __smtx_model_eval_abs (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem eval_uneg (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.uneg a) =
-      __smtx_model_eval_uneg (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem prog_eq_of_nonstuck (x y : Term)
     (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
     __eo_prog_arith_abs_eq x y = resultTerm x y := by
@@ -190,7 +180,7 @@ private theorem smt_or_bool (a b : Term)
 private theorem false_smt_bool :
     __smtx_typeof (__eo_to_smt (Term.Boolean false)) = SmtType.Bool := by
   change __smtx_typeof (SmtTerm.Boolean false) = SmtType.Bool
-  rw [__smtx_typeof.eq_1]
+  rw [RuleProofs.typeof_boolean_eq]
 
 private theorem eq_bool_of_same_type (a b : Term) (ty : SmtType)
     (ha : __smtx_typeof (__eo_to_smt a) = ty)
@@ -278,7 +268,7 @@ private theorem eval_abs_int (M : SmtModel) (x : Term) (n : native_Int)
     __smtx_model_eval M (__eo_to_smt (absTerm x)) =
       SmtValue.Numeral (if n < 0 then native_zneg n else n) := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [eval_abs, hx]
+  rw [model_eval_abs_eq, hx]
   simp [__smtx_model_eval_abs, native_zabs, native_zneg]
 
 private theorem eval_abs_real (M : SmtModel) (x : Term) (q : native_Real)
@@ -286,7 +276,7 @@ private theorem eval_abs_real (M : SmtModel) (x : Term) (q : native_Real)
     __smtx_model_eval M (__eo_to_smt (absTerm x)) =
       SmtValue.Real (native_rabs q) := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [eval_abs, hx]
+  rw [model_eval_abs_eq, hx]
   simp [__smtx_model_eval_abs]
 
 private theorem eval_neg_int (M : SmtModel) (x : Term) (n : native_Int)
@@ -294,7 +284,7 @@ private theorem eval_neg_int (M : SmtModel) (x : Term) (n : native_Int)
     __smtx_model_eval M (__eo_to_smt (negTerm x)) =
       SmtValue.Numeral (native_zneg n) := by
   rw [show __eo_to_smt (negTerm x) = SmtTerm.uneg (__eo_to_smt x) by rfl]
-  rw [eval_uneg, hx]
+  rw [model_eval_uneg_eq, hx]
   simp [__smtx_model_eval_uneg]
 
 private theorem eval_neg_real (M : SmtModel) (x : Term) (q : native_Real)
@@ -302,14 +292,14 @@ private theorem eval_neg_real (M : SmtModel) (x : Term) (q : native_Real)
     __smtx_model_eval M (__eo_to_smt (negTerm x)) =
       SmtValue.Real (native_rneg q) := by
   rw [show __eo_to_smt (negTerm x) = SmtTerm.uneg (__eo_to_smt x) by rfl]
-  rw [eval_uneg, hx]
+  rw [model_eval_uneg_eq, hx]
   simp [__smtx_model_eval_uneg]
 
 private theorem eval_false (M : SmtModel) :
     __smtx_model_eval M (__eo_to_smt (Term.Boolean false)) =
       SmtValue.Boolean false := by
   change __smtx_model_eval M (SmtTerm.Boolean false) = SmtValue.Boolean false
-  rw [__smtx_model_eval.eq_1]
+  rw [RuleProofs.model_eval_boolean_eq]
 
 private theorem int_abs_eq_bool (x y : native_Int) :
     native_zeq (if x < 0 then native_zneg x else x)

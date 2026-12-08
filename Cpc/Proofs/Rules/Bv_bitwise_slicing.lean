@@ -721,7 +721,7 @@ private def bvOpAnd : BvOpSpec where
   heval := eval_bvand
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvand) X) Y)
-          = SmtTerm.bvand (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_40]
+          = SmtTerm.bvand (__eo_to_smt X) (__eo_to_smt Y) from rfl, typeof_bvand_eq]
   hvalN := bvand_valN
   hnilterm := nil_term_bvand
   hnilbound := nil_bound_bvand
@@ -743,7 +743,7 @@ private def bvOpOr : BvOpSpec where
   heval := eval_bvor
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvor) X) Y)
-          = SmtTerm.bvor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_41]
+          = SmtTerm.bvor (__eo_to_smt X) (__eo_to_smt Y) from rfl, typeof_bvor_eq]
   hvalN := bvor_valN
   hnilterm := nil_term_bvor
   hnilbound := nil_bound_bvor
@@ -765,7 +765,7 @@ private def bvOpXor : BvOpSpec where
   heval := eval_bvxor
   htypeof := fun X Y => by
     rw [show __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvxor) X) Y)
-          = SmtTerm.bvxor (__eo_to_smt X) (__eo_to_smt Y) from rfl, __smtx_typeof.eq_44]
+          = SmtTerm.bvxor (__eo_to_smt X) (__eo_to_smt Y) from rfl, typeof_bvxor_eq]
   hvalN := bvxor_valN
   hnilterm := nil_term_bvxor
   hnilbound := nil_bound_bvxor
@@ -1252,21 +1252,17 @@ private theorem gnr_cons (f g x y : Term) (hf : f ≠ Term.Stuck) :
 private theorem gnr_stuck (f : Term) : __eo_get_nil_rec f Term.Stuck = Term.Stuck := by
   unfold __eo_get_nil_rec; split <;> simp_all
 
-private theorem islist_isok (f x : Term) (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_is_list f x = __eo_is_ok (__eo_get_nil_rec f x) := by
-  unfold __eo_is_list; split <;> simp_all
-
 -- In a homogeneous op-list, the head operator is `op.f` and the tail is again a list.
 private theorem is_list_cons_inv_gen (f g x y : Term) (hfne : f ≠ Term.Stuck)
     (h : __eo_is_list f (Term.Apply (Term.Apply g x) y) = Term.Boolean true) :
     g = f ∧ __eo_is_list f y = Term.Boolean true := by
-  rw [islist_isok f _ hfne (by intro hh; cases hh), gnr_cons f g x y hfne] at h
+  rw [eo_is_list_other_eq f _ hfne (by intro hh; cases hh), gnr_cons f g x y hfne] at h
   have hZ : __eo_requires f g (__eo_get_nil_rec f y) ≠ Term.Stuck := by
     intro hs; rw [hs] at h; simp [__eo_is_ok, native_not, native_teq] at h
   have hgy : __eo_get_nil_rec f y ≠ Term.Stuck := eo_requires_payload_ne_stuck hZ
   have hyne : y ≠ Term.Stuck := by rintro rfl; exact hgy (gnr_stuck f)
   refine ⟨(eo_requires_arg_eq_of_ne_stuck hZ).symm, ?_⟩
-  rw [islist_isok f y hfne hyne, __eo_is_ok]
+  rw [eo_is_list_other_eq f y hfne hyne, __eo_is_ok]
   simp [native_not, native_teq, hgy]
 
 private theorem is_list_cons_inv (op : BvOpSpec) (g x y : Term)
@@ -1382,6 +1378,20 @@ private theorem bvconcat_singleton_elim_rel_eval (M : SmtModel) (c : Term) :
         RuleProofs.smt_value_rel_refl _
 
 -- Shape of a non-stuck `bv_bitwise_slicing` program: it must be an equality.
+
+/-- The arm of `__eo_prog_bv_bitwise_slicing` that applies the rule. -/
+private theorem prog_bv_bitwise_slicing_main_eq (F F2 : Term) :
+    __eo_prog_bv_bitwise_slicing (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F) F2) =
+      __eo_requires (__bv_mk_bitwise_slicing F) F2
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F) F2) := by
+  simp only [__eo_prog_bv_bitwise_slicing]
+
+/-- `__eo_prog_bv_bitwise_slicing` is stuck when no earlier arm matches. -/
+private theorem prog_bv_bitwise_slicing_other_eq
+    (x : Term) (hXEq : ∀ (F F2 : Term), x ≠ Term.Apply (Term.Apply (Term.UOp UserOp.eq) F) F2) :
+    __eo_prog_bv_bitwise_slicing x = Term.Stuck := by
+  simp only [__eo_prog_bv_bitwise_slicing]
+
 private theorem bv_bitwise_slicing_shape_of_ne_stuck (A : Term) :
     __eo_prog_bv_bitwise_slicing A ≠ Term.Stuck ->
     ∃ lhs rhs, A = Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs := by
@@ -1390,7 +1400,7 @@ private theorem bv_bitwise_slicing_shape_of_ne_stuck (A : Term) :
       ∃ lhs rhs, A = Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs
   · exact hShape
   · have hStuck : __eo_prog_bv_bitwise_slicing A = Term.Stuck := by
-      rw [__eo_prog_bv_bitwise_slicing.eq_2]
+      rw [prog_bv_bitwise_slicing_other_eq]
       intro lhs rhs hEq
       exact hShape ⟨lhs, rhs, hEq⟩
     exact False.elim (h hStuck)
@@ -1739,6 +1749,29 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
       dsimp [p]
       exact natCast_mod_lt _ _⟩
 
+/-- `__bv_mk_bitwise_slicing_rec` is stuck when `f` is stuck. -/
+private theorem bv_mk_bitwise_slicing_rec_f_stuck_eq (c a b bn start d : Term) :
+    __bv_mk_bitwise_slicing_rec Term.Stuck c a b bn start d = Term.Stuck := by
+  simp only [__bv_mk_bitwise_slicing_rec]
+
+/-- `__bv_mk_bitwise_slicing_rec` is stuck when `c` is stuck. -/
+private theorem bv_mk_bitwise_slicing_rec_c_stuck_eq
+    (f a b bn start c : Term) (hF : f ≠ Term.Stuck) :
+    __bv_mk_bitwise_slicing_rec f Term.Stuck a b bn start c = Term.Stuck := by
+  simp only [__bv_mk_bitwise_slicing_rec]
+
+/-- `__bv_mk_bitwise_slicing_rec` is stuck when `a` is stuck. -/
+private theorem bv_mk_bitwise_slicing_rec_a_stuck_eq
+    (f c a bn start b : Term) (hF : f ≠ Term.Stuck) (hC : c ≠ Term.Stuck) :
+    __bv_mk_bitwise_slicing_rec f c Term.Stuck a bn start b = Term.Stuck := by
+  simp only [__bv_mk_bitwise_slicing_rec]
+
+/-- `__bv_mk_bitwise_slicing_rec` is stuck when `bn` is stuck. -/
+private theorem bv_mk_bitwise_slicing_rec_bn_stuck_eq
+    (f c a b start d : Term) (hF : f ≠ Term.Stuck) (hC : c ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __bv_mk_bitwise_slicing_rec f c a b Term.Stuck start d = Term.Stuck := by
+  simp only [__bv_mk_bitwise_slicing_rec]
+
 private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
     (cn : Int) (a : Term) (an : Int)
     (hc0 : 0 ≤ cn) (ha0 : 0 ≤ an)
@@ -1755,13 +1788,11 @@ private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
       BvConcatListCanonical M (__bv_mk_bitwise_slicing_rec (op.f)
         (Term.Binary ↑W cn) a bs bn (Term.Numeral ↑s) (Term.Numeral ((↑L : Int) - 1))) := by
   intro L bs hFB
+  have hfNe := op.hfne
   induction hFB with
   | nil =>
       intro bn hbn s hLs hsW hThisNe
-      rw [__bv_mk_bitwise_slicing_rec.eq_7 (op.f) (Term.Binary ↑W cn) a
-        bn (Term.Numeral ↑s) (Term.Numeral ((↑(0:Nat) : Int) - 1))
-        op.hfne (by intro h; cases h) hane hbn (by intro h; cases h)
-        (by intro h; cases h)] at hThisNe ⊢
+      simp only [__bv_mk_bitwise_slicing_rec] at hThisNe ⊢
       have hMle : ((s + 1 - 0 : Nat) : Int) < 4294967296 := by
         have hConcatLeft := eo_mk_apply_left_ne_stuck_of_ne hThisNe
         have hSlice := eo_mk_apply_right_ne_stuck_of_ne hConcatLeft
@@ -1774,10 +1805,7 @@ private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
   | cons b bs' L' hb hFB' ih =>
       intro bn hbn s hLs hsW hThisNe
       rw [show ((↑(L' + 1) : Int) - 1) = ↑L' from by push_cast; omega] at hThisNe ⊢
-      rw [__bv_mk_bitwise_slicing_rec.eq_8 (op.f) (Term.Binary ↑W cn) a bn
-        (Term.Numeral ↑s) (Term.Numeral ↑L') b bs'
-        op.hfne (by intro h; cases h) hane hbn (by intro h; cases h)
-        (by intro h; cases h)] at hThisNe ⊢
+      simp only [__bv_mk_bitwise_slicing_rec] at hThisNe ⊢
       rw [show __eo_add (Term.Numeral ↑L') (Term.Numeral (-1)) =
           Term.Numeral ((↑L' : Int) - 1) from rfl, eo_eq_ne hb hbn] at hThisNe ⊢
       cases hbb : native_teq bn b
@@ -1825,10 +1853,8 @@ private theorem zero_width_rec_stuck_op (op : BvOpSpec)
     __bv_mk_bitwise_slicing_rec op.f (Term.Binary 0 0) a
         (Term.Binary 0 0) bn (Term.Numeral (-1)) (Term.Numeral (-1)) =
       Term.Stuck := by
-  rw [__bv_mk_bitwise_slicing_rec.eq_7 op.f (Term.Binary 0 0) a
-    bn (Term.Numeral (-1)) (Term.Numeral (-1))
-    op.hfne (by intro h; cases h) hane hbn (by intro h; cases h)
-    (by intro h; cases h)]
+  have hfNe := op.hfne
+  simp only [__bv_mk_bitwise_slicing_rec]
   have hType :
       __eo_typeof
           (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral (-1)) (Term.Numeral 0))
@@ -1876,9 +1902,9 @@ private theorem is_list_cons_self (op : BvOpSpec) (x y : Term)
     intro h; subst y
     cases hf : op.f <;> simp [__eo_is_list, hf] at hy
   have hyok : __eo_is_ok (__eo_get_nil_rec op.f y) = Term.Boolean true := by
-    rw [← islist_isok op.f y op.hfne hyne]
+    rw [← eo_is_list_other_eq op.f y op.hfne hyne]
     exact hy
-  rw [islist_isok op.f _ op.hfne (by intro h; cases h), gnr_cons op.f op.f x y op.hfne]
+  rw [eo_is_list_other_eq op.f _ op.hfne (by intro h; cases h), gnr_cons op.f op.f x y op.hfne]
   rw [requires_refl op.f _ op.hfne]
   exact hyok
 
@@ -2078,13 +2104,19 @@ private theorem sing_elim_eval (op : BvOpSpec) (M : SmtModel) (hM : model_wf M) 
     have hvyn : vy = op.nilpay W := op.hnilval M rest W vy hb hevy hvy0 hvy1
     rw [hvyn, op.hnilid W vx hvx0 hvx1]
 
+/-- `__bv_mk_bitwise_slicing` is stuck when no earlier arm matches. -/
+private theorem bv_mk_bitwise_slicing_other_eq
+    (x : Term) (hXApply : ∀ (r cx cy : Term), x ≠ Term.Apply (Term.Apply r cx) cy) :
+    __bv_mk_bitwise_slicing x = Term.Stuck := by
+  simp only [__bv_mk_bitwise_slicing]
+
 private theorem mk_bitwise_shape (lhs : Term)
     (h : __bv_mk_bitwise_slicing lhs ≠ Term.Stuck) :
     ∃ f a1 a2, lhs = Term.Apply (Term.Apply f a1) a2 := by
   by_cases hsh : ∃ f a1 a2, lhs = Term.Apply (Term.Apply f a1) a2
   · exact hsh
   · exfalso; apply h
-    rw [__bv_mk_bitwise_slicing.eq_2]
+    rw [bv_mk_bitwise_slicing_other_eq]
     intro f a1 a2 hEq; exact hsh ⟨f, a1, a2, hEq⟩
 
 private theorem list_singleton_elim_arg_ne_stuck {f a : Term}
@@ -2105,8 +2137,8 @@ private theorem rec_const_arg_ne_stuck {f c a bs bn start stop : Term}
       __bv_mk_bitwise_slicing_rec f Term.Stuck a bs bn start stop = Term.Stuck := by
     by_cases hf : f = Term.Stuck
     · subst f
-      rw [__bv_mk_bitwise_slicing_rec.eq_1]
-    · rw [__bv_mk_bitwise_slicing_rec.eq_2 f a bs bn start stop hf]
+      rw [bv_mk_bitwise_slicing_rec_f_stuck_eq]
+    · rw [bv_mk_bitwise_slicing_rec_c_stuck_eq f a bs bn start stop hf]
   exact h hStuck
 
 private theorem rec_payload_arg_ne_stuck {f c a bs bn start stop : Term}
@@ -2118,11 +2150,11 @@ private theorem rec_payload_arg_ne_stuck {f c a bs bn start stop : Term}
       __bv_mk_bitwise_slicing_rec f c Term.Stuck bs bn start stop = Term.Stuck := by
     by_cases hf : f = Term.Stuck
     · subst f
-      rw [__bv_mk_bitwise_slicing_rec.eq_1]
+      rw [bv_mk_bitwise_slicing_rec_f_stuck_eq]
     · by_cases hc : c = Term.Stuck
       · subst c
-        rw [__bv_mk_bitwise_slicing_rec.eq_2 f Term.Stuck bs bn start stop hf]
-      · rw [__bv_mk_bitwise_slicing_rec.eq_3 f c bs bn start stop hf hc]
+        rw [bv_mk_bitwise_slicing_rec_c_stuck_eq f Term.Stuck bs bn start stop hf]
+      · rw [bv_mk_bitwise_slicing_rec_a_stuck_eq f c bs bn start stop hf hc]
   exact h hStuck
 
 private theorem rec_bn_arg_ne_stuck {f c a bs bn start stop : Term}
@@ -2134,14 +2166,14 @@ private theorem rec_bn_arg_ne_stuck {f c a bs bn start stop : Term}
       __bv_mk_bitwise_slicing_rec f c a bs Term.Stuck start stop = Term.Stuck := by
     by_cases hf : f = Term.Stuck
     · subst f
-      rw [__bv_mk_bitwise_slicing_rec.eq_1]
+      rw [bv_mk_bitwise_slicing_rec_f_stuck_eq]
     · by_cases hc : c = Term.Stuck
       · subst c
-        rw [__bv_mk_bitwise_slicing_rec.eq_2 f a bs Term.Stuck start stop hf]
+        rw [bv_mk_bitwise_slicing_rec_c_stuck_eq f a bs Term.Stuck start stop hf]
       · by_cases ha : a = Term.Stuck
         · subst a
-          rw [__bv_mk_bitwise_slicing_rec.eq_3 f c bs Term.Stuck start stop hf hc]
-        · rw [__bv_mk_bitwise_slicing_rec.eq_4 f c a bs start stop hf hc ha]
+          rw [bv_mk_bitwise_slicing_rec_a_stuck_eq f c bs Term.Stuck start stop hf hc]
+        · rw [bv_mk_bitwise_slicing_rec_bn_stuck_eq f c a bs start stop hf hc ha]
   exact h hStuck
 
 private theorem rec_bs_arg_ne_stuck {f c a bs bn start stop : Term}
@@ -2487,7 +2519,7 @@ by
                   __eo_prog_bv_bitwise_slicing
                       (Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs) =
                     orig := by
-                rw [__eo_prog_bv_bitwise_slicing.eq_1]
+                rw [prog_bv_bitwise_slicing_main_eq]
                 change __eo_requires expanded rhs orig = orig
                 simp [__eo_requires, hExpandedEq, hRhsNe, native_ite,
                   native_teq, native_not, SmtEval.native_not]

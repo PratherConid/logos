@@ -88,9 +88,7 @@ by
                                   unfold bvMergeSignExtend2PremPos
                                     bvMergeSignExtend2PremSum
                                     bvMergeSignExtend1Prem at hReqNe
-                                  rw [__eo_prog_bv_merge_sign_extend_2.eq_5
-                                    a1 a2 a3 a4 pjPos pk pi pjSum
-                                    hA1Ne hA2Ne hA3Ne hA4Ne] at hReqNe
+                                  simp only [__eo_prog_bv_merge_sign_extend_2] at hReqNe
                                   rcases bv_merge_sign_extend_2_guard_eqs
                                       a1 a2 a3 a4 pjPos pk pi pjSum _
                                       hReqNe with

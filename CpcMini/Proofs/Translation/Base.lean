@@ -165,6 +165,16 @@ theorem smtx_typeof_uconst_of_non_none
   simp [__smtx_typeof] at h ⊢
   exact smtx_typeof_guard_wf_of_non_none T T h
 
+/-- The type of a binary literal, by definition: a bitvector type when the
+literal is well formed. Rewriting with it avoids unfolding all of
+`__smtx_typeof`. -/
+private theorem smtx_typeof_binary_eq (w n : native_Int) :
+    __smtx_typeof (SmtTerm.Binary w n) =
+      native_ite
+        (native_and (native_zleq 0 w)
+          (native_zeq n (native_mod_total n (native_int_pow2 w))))
+        (SmtType.BitVec (native_int_to_nat w)) SmtType.None := rfl
+
 /-- Derives `smtx_binary_well_formed` from `non_none`. -/
 theorem smtx_binary_well_formed_of_non_none
     (w n : native_Int) :
@@ -180,7 +190,7 @@ theorem smtx_binary_well_formed_of_non_none
     · exact h'
     · exfalso
       apply h
-      rw [__smtx_typeof.eq_5]
+      rw [smtx_typeof_binary_eq]
       cases hg : g with
       | false =>
           simpa [native_ite, hg]
@@ -202,7 +212,7 @@ theorem smtx_typeof_binary_of_non_none
     __smtx_typeof (SmtTerm.Binary w n) = SmtType.BitVec (native_int_to_nat w) := by
   intro h
   obtain ⟨hWidth, hMod⟩ := smtx_binary_well_formed_of_non_none w n h
-  rw [__smtx_typeof.eq_5]
+  rw [smtx_typeof_binary_eq]
   simp [native_ite, SmtEval.native_and, hWidth, hMod]
 
 end TranslationProofs

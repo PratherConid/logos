@@ -173,7 +173,7 @@ private theorem facts___eo_prog_str_eq_repl_len_one_emp_prefix_impl
                 (SmtTerm.Numeral 0)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hEmpEval,
-            smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     exact list_eq_nil_of_native_seq_len_zero _ hLenZero
@@ -186,7 +186,7 @@ private theorem facts___eo_prog_str_eq_repl_len_one_emp_prefix_impl
               (SmtTerm.Numeral 1)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hYEval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq sy).length : Int) = 1 := by
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
@@ -255,8 +255,8 @@ private theorem facts___eo_prog_str_eq_repl_len_one_emp_prefix_impl
           (__eo_to_smt emp)) =
       __smtx_model_eval M
         (SmtTerm.str_prefixof (__eo_to_smt x) (__eo_to_smt y))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_replace_term_eq,
-      smtx_eval_str_prefixof_term_eq, hXEval, hYEval, hEmpEval,
+    rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
+      model_eval_str_prefixof_eq, hXEval, hYEval, hEmpEval,
       smtx_eval_str_prefixof_len_one_eq sx sy (__eo_to_smt_type T)
         hSxTy hSyTy hYLen]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_eq,

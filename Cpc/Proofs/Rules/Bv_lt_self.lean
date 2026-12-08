@@ -87,7 +87,7 @@ private theorem eo_has_bool_type_bvslt_self
   rcases smt_bitvec_type_of_eo_bitvec_type x1 w hX1Trans hX1Type with ⟨n, hSmtTy⟩
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.bvslt (__eo_to_smt x1) (__eo_to_smt x1)) = SmtType.Bool
-  rw [__smtx_typeof.eq_60]
+  rw [typeof_bvslt_eq]
   simp [__smtx_typeof_bv_op_2_ret, hSmtTy, native_nateq, native_ite]
 
 private theorem typed___eo_prog_bv_lt_self_impl (x1 : Term) :
@@ -126,7 +126,7 @@ private theorem eval_bvslt_self_false
   rcases bitvec_value_canonical hEvalTy with ⟨k, hEvalX1⟩
   change __smtx_model_eval M (SmtTerm.bvslt (__eo_to_smt x1) (__eo_to_smt x1)) =
     SmtValue.Boolean false
-  rw [__smtx_model_eval.eq_61, hEvalX1]
+  rw [model_eval_bvslt_eq, hEvalX1]
   simp [__smtx_model_eval_bvslt, __smtx_model_eval_bvsgt,
     __smtx_model_eval_bvugt, __smtx_model_eval_eq, __smtx_model_eval_not,
     __smtx_model_eval_and, __smtx_model_eval_or, __smtx_model_eval_extract,
@@ -152,7 +152,7 @@ private theorem facts___eo_prog_bv_lt_self_impl
         __smtx_model_eval M (__eo_to_smt (Term.Boolean false)) =
           SmtValue.Boolean false := by
       change __smtx_model_eval M (SmtTerm.Boolean false) = SmtValue.Boolean false
-      rw [__smtx_model_eval.eq_1]
+      rw [RuleProofs.model_eval_boolean_eq]
     change RuleProofs.smt_value_rel
       (__smtx_model_eval M
         (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.bvslt) x1) x1)))

@@ -239,7 +239,7 @@ theorem positive_prefix_str_to_re_cons
       simp [native_re_positive_prefix_match_len?, native_str_to_re,
         native_seq_prefix_eq]
   | cons x xs =>
-      rw [native_re_positive_prefix_match_len?.eq_2]
+      rw [native_re_positive_prefix_match_len_cons_eq]
       change
         (match native_re_prefix_match_len?
             (native_re_deriv x (impl_native_re_of_list (p :: ps))) xs with
@@ -279,8 +279,8 @@ private theorem replace_aux_fuel_irrel
           | cons c cs =>
               have hn' : cs.length + 1 = outerN := by
                 simpa using hn
-              rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
-                impl_native_re_replace_all_nonempty_list_aux.eq_3]
+              rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
+                impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq]
               cases hPref :
                   native_re_positive_prefix_match_len? r (c :: cs) with
               | none =>
@@ -410,7 +410,7 @@ theorem replace_all_eq_self_of_indexof_neg (pat repl xs : List SmtValue)
             change impl_native_re_replace_all_nonempty_list_aux
                 ((x :: xs).length + 1) (native_str_to_re (p :: ps)) repl
                   (x :: xs) = x :: native_seq_replace_all xs (p :: ps) repl
-            rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
+            rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
               positive_prefix_str_to_re_cons, hPrefix]
             rfl
           rw [hScan, ih hTailNeg]
@@ -429,7 +429,7 @@ theorem replace_all_nil_pat (repl xs : List SmtValue) :
       change impl_native_re_replace_all_nonempty_list_aux
           ((x :: xs).length + 1) (native_str_to_re []) repl (x :: xs) =
         x :: xs
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_3]
+      rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq]
       have hPref :
           native_re_positive_prefix_match_len? (native_str_to_re [])
             (x :: xs) = none := by
@@ -479,7 +479,7 @@ theorem replace_all_step (pat repl xs : List SmtValue) (hPat : pat ≠ [])
             change impl_native_re_replace_all_nonempty_list_aux
                 ((x :: xs).length + 1) (native_str_to_re (p :: ps)) repl
                   (x :: xs) = _
-            rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
+            rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
               positive_prefix_str_to_re_cons, ite_eq_left hPrefix]
             apply congrArg (List.append repl)
             exact replace_aux_eq_replace_all_of_length_lt
@@ -565,7 +565,7 @@ theorem replace_all_step (pat repl xs : List SmtValue) (hPat : pat ≠ [])
               change impl_native_re_replace_all_nonempty_list_aux
                   ((x :: xs).length + 1) (native_str_to_re (p :: ps)) repl
                     (x :: xs) = x :: native_seq_replace_all xs (p :: ps) repl
-              rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
+              rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
                 positive_prefix_str_to_re_cons, hPrefixFalse]
               rfl
             rw [hScan]
@@ -592,7 +592,7 @@ theorem replace_all_cons_of_not_prefix
       change impl_native_re_replace_all_nonempty_list_aux
           ((x :: xs).length + 1) (native_str_to_re (p :: ps)) repl
             (x :: xs) = x :: native_seq_replace_all xs (p :: ps) repl
-      rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
+      rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
         positive_prefix_str_to_re_cons, hPrefix]
       rfl
 

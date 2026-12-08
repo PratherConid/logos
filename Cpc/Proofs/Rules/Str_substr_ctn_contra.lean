@@ -187,7 +187,7 @@ private theorem facts___eo_prog_str_substr_ctn_contra_impl
             (__eo_to_smt m))
           (__eo_to_smt s)) =
       __smtx_model_eval M (SmtTerm.Boolean false)
-    rw [smtx_eval_str_contains_term_eq, smtx_eval_str_substr_term_eq,
+    rw [smtx_eval_str_contains_term_eq, model_eval_str_substr_eq,
       hTEval, hSEval, hNEval, hMEval, smtx_eval_boolean_term_eq]
     simp [__smtx_model_eval_str_contains, __smtx_model_eval_str_substr,
       Smtm.native_unpack_pack_seq,

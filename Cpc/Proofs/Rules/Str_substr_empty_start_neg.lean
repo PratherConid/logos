@@ -114,25 +114,6 @@ private theorem smtx_typeof_seq_empty_typeof_of_smt_type_seq
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).1
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).2)
 
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_lt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.lt x y) =
-      __smtx_model_eval_lt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq
     (M : SmtModel) (b : Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
@@ -277,8 +258,8 @@ private theorem facts___eo_prog_str_substr_empty_start_neg_impl
               (SmtTerm.lt (__eo_to_smt n) (SmtTerm.Numeral 0))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_lt_term_eq, hNEval,
-          smtx_eval_numeral_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_lt_eq, hNEval,
+          model_eval_numeral_eq,
           smtx_eval_boolean_term_eq] at hEval
         have hLtBool : native_zlt ni 0 = true := by
           simpa [__smtx_model_eval_lt,
@@ -301,7 +282,7 @@ private theorem facts___eo_prog_str_substr_empty_start_neg_impl
     change __smtx_model_eval M
         (SmtTerm.str_substr (__eo_to_smt x) (__eo_to_smt n) (__eo_to_smt m)) =
       __smtx_model_eval M (__eo_to_smt rhs)
-    rw [smtx_eval_str_substr_term_eq, hXEval, hNEval, hMEval, hEmptyEval]
+    rw [model_eval_str_substr_eq, hXEval, hNEval, hMEval, hEmptyEval]
     simp [__smtx_model_eval_str_substr, hXElem,
       native_seq_extract_empty_of_start_neg _ _ _ hNStartNeg,
       native_pack_seq]

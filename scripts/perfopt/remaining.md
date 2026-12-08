@@ -34,29 +34,44 @@ The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the s
 - Expose the bodies of `__eo_typeof` and `__run_evaluate`, so that their equation lemmas can be
   made once and shared.
 - Split the `Stuck` checks out of the large program matches, so that their splitters are small.
+- Make each long arm of a match function a definition of its own. The match function and the
+  arm's theorem then both use it, and the theorem states `f pattern = f_arm args` without
+  restating the arm. For now, proofs unfold such an arm in place with `simp only [f]` (see the
+  `f.eq_N` item below). It may need changes to Ethos, so it waits.
 
 **Generated names in proofs** (from before the pass; code quality, not time):
-- **The uses:** 4,589 uses of `f.eq_N` (2,704) and `f.eq_def` (1,885), in 512 proof modules.
-  They break the README's "no generated names" rule: an `eq_N` changes meaning when the
-  generator reorders the arms.
-  - `__smtx_model_eval` (2,242 uses, 397 modules), `__smtx_typeof` (1,384 uses, 259 modules),
-    and 9 other functions of `Cpc/SmtModel.lean` and `Cpc/SmtTyping.lean` (153 uses). Their
-    bodies are exposed, so their lemmas are made once, upstream, and the uses cost no time.
-  - 193 functions of `Cpc/Logos.lean`: 772 uses in 129 modules, such as `__re_rev_map_rev` (42),
-    `__str_flatten` (27) and `__are_distinct_terms_type` (24). Their lemmas are private, so each
-    module that names one makes all of that function's equation lemmas again.
-  - 38 uses of other functions: Lean core (`Nat.toDigitsCore`), proof-local definitions, and
-    `Cpc/SmtTranslate.lean` and `Cpc/SmtEval.lean`.
-- **The most uses:** `Evaluate/SoundBitVec` (256), `Rules/Arith_reduction` (193),
-  `BvBitblastSupport` (120), `Closed/IsClosedRec` (116), `Evaluate/SoundArith` (112),
-  `Evaluate/SoundBoolString` (100).
-- **The fix:**
-  - `rw [f.eq_N]` becomes `simp only [f]`, not `rw [f]` (see `fixes.md`).
-  - `rw [f.eq_def]` becomes `unfold f`. It unfolds every application of `f`, so check the goal.
-  - For a function of `Cpc/Logos.lean`, an `rfl` lemma for the one arm, or a shared arm
-    theorem, also saves making the lemmas.
-- **The list:** `grep -rnE "\.(eq_[0-9]+|eq_def)\b" Cpc/Proofs --include=*.lean` (4,322 lines,
-  comments included).
+- **Done:** the arms of `__smtx_model_eval` and `__smtx_typeof` (1,960 uses). Proofs name them:
+  `Proofs/SmtArms.lean` in both packages, and the arms that `Proofs/Common.lean`,
+  `Proofs/CommonBoolOps.lean` and `Proofs/ModelEval.lean` already named. The 384 lemmas in Cpc's
+  proofs that restated an arm of `SmtArms` (7 of them with `let`) are gone; their uses name the
+  shared lemma. Left: `smtx_typeof_binary_eq` in `Translation/Base.lean`, which comes before
+  `SmtArms` in the import order.
+- **Done:** the other 822 uses of `f.eq_N`, of 174 functions in 137 proof modules. They broke
+  the README's "no generated names" rule: an `eq_N` changes meaning when the generator reorders
+  the arms. (`f.eq_def` does not depend on the order of the arms, so its uses are fine.) A proof
+  that used an arm with a long right side now unfolds the function in place with `simp only [f]`.
+  A step of `__eo_cmd_step_proven` is first changed to its program, as elsewhere. The other arms
+  are named lemmas with the statement of the `eq_N` they replaced, proved by `simp only [f]`.
+  Long arms keep a name in two cases. One is the 30 stuck fall-through arms: their hypothesis
+  that rules out the main pattern has to be stated somewhere. The other is 5 arms of recursive
+  functions, where a use needs exactly one unfolding step or passes a side-condition proof that
+  simp can't find. The named arms live:
+  - for a function of `Cpc/Logos.lean`, in the module of its uses (private), or for one used in
+    several modules, in a module that all of them import, so its equation lemmas are made once;
+  - for the sequence and regular-expression functions of `Cpc/SmtModel.lean`, in
+    `Proofs/SmtArms.lean`;
+  - for `lamVars`, next to its uses in `Translation/Lambda.lean`.
+
+  Uses of `eq_1` of a function with one equation (`Nat.toDigits`, `native_re_prefix_match_len?`,
+  `__eo_list_singleton_intro`, `native_zlt`) and of `Nat.toDigitsCore` name the function itself.
+  Check 6 of `scripts/check-proof-modularity.sh`, which CI runs, now fails on any `.eq_<n>` in a
+  Lean source of the repo, not just in the checker layer.
+  The hand-written lemmas that restated one of these arms are gone too (`prog_mk_form` in 11 rule
+  modules, `islist_isok`, `list_nth_rec_cons_ne_zero`, and others). Some stay, where the arm is
+  private to a module the file doesn't import:
+  - instances such as `re_list_repeat_rec_succ_eq` and `list_concat_rec_add_nil_of_ne_stuck`;
+  - `Cong/ValueRel`'s `eo_typeof_apply_arg_stuck`;
+  - the `bv_ite_*` wrappers, which fold the arm's right side into local definitions.
 
 **Proofs over 1,000 lines** (code quality, not time), then a CI check against them:
 - **The measure:** a theorem's non-blank lines, from `theorem` to the next top-level command.

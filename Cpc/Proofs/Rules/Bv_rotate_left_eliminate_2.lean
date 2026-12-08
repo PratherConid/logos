@@ -66,8 +66,7 @@ by
                       have hReqNe := hProgLocal
                       rw [hPShape] at hReqNe
                       unfold bvRotateElimPrem at hReqNe
-                      rw [__eo_prog_bv_rotate_left_eliminate_2.eq_3
-                        x amount pa px hXNe hAmountNe] at hReqNe
+                      simp only [__eo_prog_bv_rotate_left_eliminate_2] at hReqNe
                       rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck
                           amount x pa px _ hReqNe with
                         ⟨hPa, hPx⟩

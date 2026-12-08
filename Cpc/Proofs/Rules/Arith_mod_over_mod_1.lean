@@ -29,13 +29,6 @@ private theorem eo_to_smt_mod_total_eq (x y : Term) :
       SmtTerm.mod_total (__eo_to_smt x) (__eo_to_smt y) := by
   rfl
 
-private theorem smtx_eval_mod_total_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.mod_total x y) =
-      __smtx_model_eval_mod_total
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_typeof_of_eo_int
     (a : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -180,14 +173,14 @@ private theorem facts___eo_prog_arith_mod_over_mod_1_impl
   have hEvalRhs :
       __smtx_model_eval M (__eo_to_smt (modTotalTerm r c)) =
         SmtValue.Numeral (native_mod_total ri ci) := by
-    rw [eo_to_smt_mod_total_eq, smtx_eval_mod_total_term_eq]
+    rw [eo_to_smt_mod_total_eq, model_eval_mod_total_eq]
     rw [hREval, hCEval]
     simp [__smtx_model_eval_mod_total]
   have hEvalLhs :
       __smtx_model_eval M
           (__eo_to_smt (modTotalTerm (modTotalTerm r c) c)) =
         SmtValue.Numeral (native_mod_total (native_mod_total ri ci) ci) := by
-    rw [eo_to_smt_mod_total_eq, smtx_eval_mod_total_term_eq]
+    rw [eo_to_smt_mod_total_eq, model_eval_mod_total_eq]
     rw [hEvalRhs, hCEval]
     simp [__smtx_model_eval_mod_total]
   have hModIdentity :

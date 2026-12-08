@@ -424,8 +424,8 @@ theorem StrInReConsumeInternal.rev_map_rev_not_chain_stuck_consume_local
     __re_rev_map_rev t acc = Term.Stuck := by
   by_cases hAcc : acc = Term.Stuck
   · rw [hAcc]
-    exact __re_rev_map_rev.eq_1 t
-  · exact __re_rev_map_rev.eq_4 t acc hNotEps hNotConcat hAcc
+    exact re_rev_map_rev_acc_stuck_eq t
+  · exact re_rev_map_rev_other_eq t acc hNotEps hNotConcat hAcc
 
 /--
 Accumulator factorization for `__re_rev_map_rev`: if the reversal of a
@@ -492,14 +492,14 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
           intro hBad
           exact StrInReConsumeInternal.term_ne_stuck_of_eval_reglan_consume_local M _ v hV (by
             rw [hBad]
-            exact __re_rev_map_rev.eq_1 _)
-        rw [__re_rev_map_rev.eq_2 acc (fun h => hAccNe h)] at hV
+            exact re_rev_map_rev_acc_stuck_eq _)
+        rw [re_rev_map_rev_str_to_re_eq acc (fun h => hAccNe h)] at hV
         refine ⟨⟨v, hV⟩, native_str_to_re [], ?_⟩
         intro acc2 accV2 h2
         have hAcc2Ne :=
           StrInReConsumeInternal.term_ne_stuck_of_eval_reglan_consume_local M _ _ h2
         refine ⟨accV2, ?_, ?_⟩
-        · rw [__re_rev_map_rev.eq_2 acc2 (fun h => hAcc2Ne h)]
+        · rw [re_rev_map_rev_str_to_re_eq acc2 (fun h => hAcc2Ne h)]
           exact h2
         · rw [show native_re_concat (native_str_to_re []) accV2 = accV2
             from by cases accV2 <;> rfl]
@@ -530,8 +530,8 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
             intro hBad
             apply hStuck
             rw [hBad]
-            exact __re_rev_map_rev.eq_1 _
-          rw [__re_rev_map_rev.eq_3 acc a bb (fun h => hAccNe h)] at hV
+            exact re_rev_map_rev_acc_stuck_eq _
+          rw [re_rev_map_rev_re_concat_eq acc a bb (fun h => hAccNe h)] at hV
           rcases ihn bb (by
               simp at hSize
               omega) _ _ hV with ⟨⟨newAccV, hNewAccEval⟩, Cb, hTrans⟩
@@ -600,7 +600,7 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
                 hRcEval, h2]
             rcases hTrans _ _ hNewAcc2Eval with ⟨v2, hV2, hRel2⟩
             refine ⟨v2, ?_, ?_⟩
-            · rw [__re_rev_map_rev.eq_3 acc2 a bb (fun h => hAcc2Ne h)]
+            · rw [re_rev_map_rev_re_concat_eq acc2 a bb (fun h => hAcc2Ne h)]
               exact hV2
             · exact RuleProofs.smt_value_rel_trans _ _ _ hRel2
                 (RuleProofs.smt_value_rel_symm _ _
@@ -1695,7 +1695,7 @@ theorem StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local
       RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
         (SmtValue.RegLan (native_re_concat rvU2 headV)) := by
   simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU ⊢
-  rw [__re_rev_map_rev.eq_3
+  rw [re_rev_map_rev_re_concat_eq
     (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
     head r2 (by
       intro h
@@ -1771,7 +1771,7 @@ theorem StrInReConsumeInternal.eval_unrev_re_concat_empty_left_bridge_local
       RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
         (SmtValue.RegLan rvU2) := by
   simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU ⊢
-  rw [__re_rev_map_rev.eq_3
+  rw [re_rev_map_rev_re_concat_eq
     (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
     StrInReConsumeInternal.re_empty_string_re_consume_local r (by
       intro h
@@ -1970,7 +1970,7 @@ theorem StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local
       RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
         (SmtValue.RegLan (native_re_concat rvU2 headV)) := by
   simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
-  rw [__re_rev_map_rev.eq_3
+  rw [re_rev_map_rev_re_concat_eq
     (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
     head r2 (by
       intro h
@@ -3445,13 +3445,13 @@ theorem StrInReConsumeInternal.consume_wf_rev_facts_local :
       (∀ c, StrInReConsumeInternal.consume_wf_rev_comp_motive_local c) := by
   have case1 : ∀ t, StrInReConsumeInternal.consume_wf_rev_map_motive_local t Term.Stuck := by
     intro t _ _
-    rw [__re_rev_map_rev.eq_1]
+    rw [re_rev_map_rev_acc_stuck_eq]
     exact StrInReConsumeInternal.consume_wf_chain_stuck_local
   have case2 : ∀ acc, (acc = Term.Stuck -> False) ->
       StrInReConsumeInternal.consume_wf_rev_map_motive_local
         (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])) acc := by
     intro acc hAccNe _ hAcc
-    rw [__re_rev_map_rev.eq_2 acc hAccNe]
+    rw [re_rev_map_rev_str_to_re_eq acc hAccNe]
     exact hAcc
   have case3 : ∀ a b acc, (acc = Term.Stuck -> False) ->
       StrInReConsumeInternal.consume_wf_rev_comp_motive_local a ->
@@ -3464,7 +3464,7 @@ theorem StrInReConsumeInternal.consume_wf_rev_facts_local :
         acc := by
     intro a b acc hAccNe ihComp ihTail hChain hAcc
     have hParts := StrInReConsumeInternal.consume_wf_chain_concat_parts_local hChain
-    rw [__re_rev_map_rev.eq_3 acc a b hAccNe]
+    rw [re_rev_map_rev_re_concat_eq acc a b hAccNe]
     by_cases hCompNe : __re_rev_comp a = Term.Stuck
     · have hAccStuck :
           __eo_mk_apply
@@ -3473,7 +3473,7 @@ theorem StrInReConsumeInternal.consume_wf_rev_facts_local :
         rw [hCompNe]
         rfl
       rw [hAccStuck]
-      rw [__re_rev_map_rev.eq_1]
+      rw [re_rev_map_rev_acc_stuck_eq]
       exact StrInReConsumeInternal.consume_wf_chain_stuck_local
     · have hAccNe' : acc ≠ Term.Stuck := fun h => hAccNe h
       have hShape := StrInReConsumeInternal.eo_mk_apply_binop_shape_consume_local
@@ -5400,7 +5400,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
         refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
         intro rvU hRvU
         simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
-        rw [__re_rev_map_rev.eq_3
+        rw [re_rev_map_rev_re_concat_eq
           (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
           (Term.UOp UserOp.re_allchar) r2 (by
             intro h
@@ -5528,7 +5528,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
         refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
         intro rvU hRvU
         simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
-        rw [__re_rev_map_rev.eq_3
+        rw [re_rev_map_rev_re_concat_eq
           (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
           (Term.UOp UserOp.re_allchar) r2 (by
             intro h

@@ -43,7 +43,7 @@ private theorem prog_bv_ite_merge_then_else_eq_of_ne_stuck
         (mergeThenElseLhs c1 c2 t1 e1))
         (mergeThenElseRhs c1 c2 t1 e1) := by
   intro hC1 hC2 hT1 hE1
-  rw [__eo_prog_bv_ite_merge_then_else.eq_5 c1 c2 t1 e1 hC1 hC2 hT1 hE1]
+  simp only [__eo_prog_bv_ite_merge_then_else]
   rfl
 
 private theorem typeof_args_of_prog_bv_ite_merge_then_else_bool
@@ -101,7 +101,7 @@ private theorem smt_typeof_bvnot_bitvec_one
     __smtx_typeof (__eo_to_smt (bvNot x)) = SmtType.BitVec 1 := by
   intro hXTy
   change __smtx_typeof (SmtTerm.bvnot (__eo_to_smt x)) = SmtType.BitVec 1
-  rw [smtx_typeof_bvnot_term_eq]
+  rw [typeof_bvnot_eq]
   simp [__smtx_typeof_bv_op_1, hXTy]
 
 private theorem smt_typeof_bvand_bitvec_one
@@ -262,7 +262,7 @@ private theorem eval_bvnot_bv1_term
     (hx : __smtx_model_eval M (__eo_to_smt x) = bv1 b) :
     __smtx_model_eval M (__eo_to_smt (bvNot x)) = bv1 (!b) := by
   change __smtx_model_eval M (SmtTerm.bvnot (__eo_to_smt x)) = bv1 (!b)
-  rw [smtx_eval_bvnot_term_eq, hx]
+  rw [model_eval_bvnot_eq, hx]
   exact bv1_not b
 
 private theorem eval_bvone (M : SmtModel) :

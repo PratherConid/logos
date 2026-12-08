@@ -537,12 +537,42 @@ theorem facts_usubo_term
 def usuboProgram (x y n : Term) : Term :=
   __eo_prog_bv_usubo_eliminate x y n (Proof.pf (usuboPrem x n))
 
+/-! The arms of `__eo_prog_bv_usubo_eliminate` that this module and its importers rewrite with. Lean
+makes the equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and
+numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_prog_bv_usubo_eliminate` is stuck when `x` is stuck. -/
+theorem prog_bv_usubo_eliminate_x_stuck_eq (y n : Term) (pf : Proof) :
+    __eo_prog_bv_usubo_eliminate Term.Stuck y n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_usubo_eliminate]
+
+/-- `__eo_prog_bv_usubo_eliminate` is stuck when `y` is stuck. -/
+theorem prog_bv_usubo_eliminate_y_stuck_eq (x n : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_usubo_eliminate x Term.Stuck n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_usubo_eliminate]
+
+/-- `__eo_prog_bv_usubo_eliminate` is stuck when `n` is stuck. -/
+theorem prog_bv_usubo_eliminate_n_stuck_eq
+    (x y : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
+    __eo_prog_bv_usubo_eliminate x y Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_usubo_eliminate]
+
+/-- `__eo_prog_bv_usubo_eliminate` is stuck when no earlier arm matches. -/
+theorem prog_bv_usubo_eliminate_other_eq
+    (x y n : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) (hN : n ≠ Term.Stuck)
+    (hPf : ∀ (w2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) w2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2))) :
+    __eo_prog_bv_usubo_eliminate x y n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_usubo_eliminate]
+
 theorem usubo_program_eq_term_of_ne_stuck (x y n : Term) :
     x ≠ Term.Stuck -> y ≠ Term.Stuck -> n ≠ Term.Stuck ->
     usuboProgram x y n = usuboTerm x y n := by
   intro hXNe hYNe hNNe
   unfold usuboProgram usuboPrem
-  rw [__eo_prog_bv_usubo_eliminate.eq_4 x y n n x hXNe hYNe hNNe]
+  simp only [__eo_prog_bv_usubo_eliminate]
   simp [usuboTerm, usuboLhs, usuboRhs, usuboBit, usuboDiff, usuboExt,
     usuboOne, __eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
     native_not, SmtEval.native_not, native_and, SmtEval.native_and,
@@ -556,22 +586,22 @@ theorem usubo_shape_of_ne_stuck (x y n P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_usubo_eliminate.eq_1 y n (Proof.pf P))
+    exact hProg (prog_bv_usubo_eliminate_x_stuck_eq y n (Proof.pf P))
   have hYNe : y ≠ Term.Stuck := by
     intro hY
     subst y
     exact hProg
-      (__eo_prog_bv_usubo_eliminate.eq_2 x n (Proof.pf P) hXNe)
+      (prog_bv_usubo_eliminate_y_stuck_eq x n (Proof.pf P) hXNe)
   have hNNe : n ≠ Term.Stuck := by
     intro hN
     subst n
     exact hProg
-      (__eo_prog_bv_usubo_eliminate.eq_3 x y (Proof.pf P) hXNe hYNe)
+      (prog_bv_usubo_eliminate_n_stuck_eq x y (Proof.pf P) hXNe hYNe)
   refine ⟨hXNe, hYNe, hNNe, ?_⟩
   by_cases hShape : ∃ pn px, P = usuboPrem px pn
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_usubo_eliminate.eq_5 x y n (Proof.pf P)
+      (prog_bv_usubo_eliminate_other_eq x y n (Proof.pf P)
         hXNe hYNe hNNe (by
           intro pn px hP
           cases hP

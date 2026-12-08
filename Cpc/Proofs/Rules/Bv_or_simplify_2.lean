@@ -83,9 +83,7 @@ by
                                   have hReqNe := hProgLocal
                                   rw [hP1] at hReqNe
                                   unfold bvAllOnesWidthPrem at hReqNe
-                                  rw [__eo_prog_bv_or_simplify_2.eq_6
-                                    a1 a2 a3 a4 a5 pw px
-                                    hA1Ne hA2Ne hA3Ne hA4Ne hA5Ne] at hReqNe
+                                  simp only [__eo_prog_bv_or_simplify_2] at hReqNe
                                   rcases
                                       RuleProofs.eqs_of_requires_and_eq_true_not_stuck
                                         a5 a4 pw px _ hReqNe with

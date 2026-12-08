@@ -53,28 +53,27 @@ private abbrev mkConcl (s r1 r2 rs : Term) : Term :=
     (Term.Apply (Term.UOp UserOp.eq) (lhs s r1 r2 rs))
     (mkRhs s r1 r2 rs)
 
-private theorem prog_mk_form (s r1 r2 rs : Term)
-    (hs : s ≠ Term.Stuck) (hr1 : r1 ≠ Term.Stuck)
-    (hr2 : r2 ≠ Term.Stuck) (hrs : rs ≠ Term.Stuck) :
-    __eo_prog_str_in_re_inter_elim s r1 r2 rs =
-      mkConcl s r1 r2 rs := by
-  change __eo_prog_str_in_re_inter_elim s r1 r2 rs =
-    __eo_mk_apply
-      (Term.Apply (Term.UOp UserOp.eq)
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
-          (Term.Apply
-            (Term.Apply (Term.UOp UserOp.re_inter) r1)
-            (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) r2) rs))))
-      (__eo_mk_apply
-        (Term.Apply (Term.UOp UserOp.and)
-          (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s) r1))
-        (__eo_mk_apply
-          (__eo_mk_apply (Term.UOp UserOp.and)
-            (__eo_mk_apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
-              (__eo_list_singleton_elim (Term.UOp UserOp.re_inter)
-                (Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) r2) rs))))
-          (Term.Boolean true)))
-  exact __eo_prog_str_in_re_inter_elim.eq_5 s r1 r2 rs hs hr1 hr2 hrs
+/-- `__eo_prog_str_in_re_inter_elim` is stuck when `s` is stuck. -/
+private theorem prog_str_in_re_inter_elim_s_stuck_eq (r r2 rs : Term) :
+    __eo_prog_str_in_re_inter_elim Term.Stuck r r2 rs = Term.Stuck := by
+  simp only [__eo_prog_str_in_re_inter_elim]
+
+/-- `__eo_prog_str_in_re_inter_elim` is stuck when `r` is stuck. -/
+private theorem prog_str_in_re_inter_elim_r_stuck_eq (s r2 rs : Term) (hS : s ≠ Term.Stuck) :
+    __eo_prog_str_in_re_inter_elim s Term.Stuck r2 rs = Term.Stuck := by
+  simp only [__eo_prog_str_in_re_inter_elim]
+
+/-- `__eo_prog_str_in_re_inter_elim` is stuck when `r2` is stuck. -/
+private theorem prog_str_in_re_inter_elim_r2_stuck_eq
+    (s r rs : Term) (hS : s ≠ Term.Stuck) (hR : r ≠ Term.Stuck) :
+    __eo_prog_str_in_re_inter_elim s r Term.Stuck rs = Term.Stuck := by
+  simp only [__eo_prog_str_in_re_inter_elim]
+
+/-- `__eo_prog_str_in_re_inter_elim` is stuck when `rs` is stuck. -/
+private theorem prog_str_in_re_inter_elim_rs_stuck_eq
+    (s r r2 : Term) (hS : s ≠ Term.Stuck) (hR : r ≠ Term.Stuck) (hR2 : r2 ≠ Term.Stuck) :
+    __eo_prog_str_in_re_inter_elim s r r2 Term.Stuck = Term.Stuck := by
+  simp only [__eo_prog_str_in_re_inter_elim]
 
 private theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
@@ -83,9 +82,9 @@ private theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
   · by_cases hB : B = Term.RegLan
     · exact ⟨hA, hB⟩
     · exact False.elim
-        (h (__eo_typeof_str_in_re.eq_2 A B (fun _ hB' => hB hB')))
+        (h (RuleProofs.eo_typeof_str_in_re_other_eq A B (fun _ hB' => hB hB')))
   · exact False.elim
-      (h (__eo_typeof_str_in_re.eq_2 A B (fun hA' _ => hA hA')))
+      (h (RuleProofs.eo_typeof_str_in_re_other_eq A B (fun hA' _ => hA hA')))
 
 private theorem eo_typeof_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_re_concat A B ≠ Term.Stuck) :
@@ -94,9 +93,9 @@ private theorem eo_typeof_re_args_of_ne_stuck (A B : Term)
   · by_cases hB : B = Term.RegLan
     · exact ⟨hA, hB⟩
     · exact False.elim
-        (h (__eo_typeof_re_concat.eq_2 A B (fun _ hB' => hB hB')))
+        (h (RuleProofs.eo_typeof_re_concat_other_eq A B (fun _ hB' => hB hB')))
   · exact False.elim
-      (h (__eo_typeof_re_concat.eq_2 A B (fun hA' _ => hA hA')))
+      (h (RuleProofs.eo_typeof_re_concat_other_eq A B (fun hA' _ => hA hA')))
 
 private theorem smtx_typeof_of_eo_seq_char
     (a : Term)
@@ -378,24 +377,24 @@ by
                             intro h
                             subst a1
                             exact hProgLocal
-                              (__eo_prog_str_in_re_inter_elim.eq_1 a2 a3 a4)
+                              (StrInReInterElimProof.prog_str_in_re_inter_elim_s_stuck_eq a2 a3 a4)
                           have hA2Ne : a2 ≠ Term.Stuck := by
                             intro h
                             subst a2
                             exact hProgLocal
-                              (__eo_prog_str_in_re_inter_elim.eq_2 a1 a3 a4
+                              (StrInReInterElimProof.prog_str_in_re_inter_elim_r_stuck_eq a1 a3 a4
                                 hA1Ne)
                           have hA3Ne : a3 ≠ Term.Stuck := by
                             intro h
                             subst a3
                             exact hProgLocal
-                              (__eo_prog_str_in_re_inter_elim.eq_3 a1 a2 a4
+                              (StrInReInterElimProof.prog_str_in_re_inter_elim_r2_stuck_eq a1 a2 a4
                                 hA1Ne hA2Ne)
                           have hA4Ne : a4 ≠ Term.Stuck := by
                             intro h
                             subst a4
                             exact hProgLocal
-                              (__eo_prog_str_in_re_inter_elim.eq_4 a1 a2 a3
+                              (StrInReInterElimProof.prog_str_in_re_inter_elim_rs_stuck_eq a1 a2 a3
                                 hA1Ne hA2Ne hA3Ne)
                           have hProgMk :
                               __eo_cmd_step_proven s CRule.str_in_re_inter_elim
@@ -404,9 +403,9 @@ by
                                       (CArgList.cons a3
                                         (CArgList.cons a4 CArgList.nil))))
                                   CIndexList.nil =
-                                StrInReInterElimProof.mkConcl a1 a2 a3 a4 :=
-                            StrInReInterElimProof.prog_mk_form a1 a2 a3 a4
-                              hA1Ne hA2Ne hA3Ne hA4Ne
+                                StrInReInterElimProof.mkConcl a1 a2 a3 a4 := by
+                            change __eo_prog_str_in_re_inter_elim a1 a2 a3 a4 = _
+                            simp only [__eo_prog_str_in_re_inter_elim]
                           have hMkNe :
                               StrInReInterElimProof.mkConcl a1 a2 a3 a4 ≠
                                 Term.Stuck := by

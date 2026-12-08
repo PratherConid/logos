@@ -70,7 +70,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
         exact hsimpa
       rcases bv_unop_arg_of_non_none
           (op := SmtTerm.bvnot) (t := __eo_to_smt x)
-          (by rw [__smtx_typeof.eq_39])
+          (by rw [typeof_bvnot_eq])
           hBvNotNN with
         ⟨w, hXTy⟩
       have hXTrans : RuleProofs.eo_has_smt_translation x := by
@@ -115,7 +115,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
         exact hsimpa
       rcases bv_unop_arg_of_non_none
           (op := SmtTerm.bvneg) (t := __eo_to_smt x)
-          (by rw [__smtx_typeof.eq_47])
+          (by rw [typeof_bvneg_eq])
           hBvNegNN with
         ⟨w, hXTy⟩
       have hXTrans : RuleProofs.eo_has_smt_translation x := by
@@ -610,7 +610,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
         rcases hGeqArgs with hInt | hReal
         · exact hInt.1
         · have hZeroReal := hReal.2
-          rw [__smtx_typeof.eq_2] at hZeroReal
+          rw [typeof_numeral_eq] at hZeroReal
           simp at hZeroReal
       have hXTrans : RuleProofs.eo_has_smt_translation x := by
         unfold RuleProofs.eo_has_smt_translation
@@ -3344,7 +3344,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvand) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_40]) hBvAndNN with
+        (by rw [typeof_bvand_eq]) hBvAndNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3421,7 +3421,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvor) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_41]) hBvOrNN with
+        (by rw [typeof_bvor_eq]) hBvOrNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3498,7 +3498,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvxor) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_44]) hBvXorNN with
+        (by rw [typeof_bvxor_eq]) hBvXorNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3653,7 +3653,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvadd) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_48]) hBvAddNN with
+        (by rw [typeof_bvadd_eq]) hBvAddNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3732,7 +3732,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvmul) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_49]) hBvMulNN with
+        (by rw [typeof_bvmul_eq]) hBvMulNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3815,7 +3815,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvsub) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_52]) hBvSubNN with
+        (by rw [typeof_bvsub_eq]) hBvSubNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -3894,7 +3894,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvudiv) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_50]) hBvUdivNN with
+        (by rw [typeof_bvudiv_eq]) hBvUdivNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -4012,7 +4012,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvurem) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_51]) hBvUremNN with
+        (by rw [typeof_bvurem_eq]) hBvUremNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYTrans : RuleProofs.eo_has_smt_translation y := by
       unfold RuleProofs.eo_has_smt_translation
@@ -4136,7 +4136,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         (__eo_to_z (__run_evaluate y)) hRunCmpNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvult) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_56]) hBvUltNN with
+        (by rw [typeof_bvult_eq]) hBvUltNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
         __eo_typeof_bvult (__eo_typeof y)
@@ -4174,7 +4174,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         (__eo_to_z (__run_evaluate x)) hRunCmpNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvugt) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_58]) hBvUgtNN with
+        (by rw [typeof_bvugt_eq]) hBvUgtNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
         __eo_typeof_bvult (__eo_typeof y)
@@ -4220,7 +4220,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         hRunOrNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvule) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_57]) hBvUleNN with
+        (by rw [typeof_bvule_eq]) hBvUleNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
         __eo_typeof_bvult (__eo_typeof y)
@@ -4265,7 +4265,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         hRunOrNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvuge) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_59]) hBvUgeNN with
+        (by rw [typeof_bvuge_eq]) hBvUgeNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
         __eo_typeof_bvult (__eo_typeof y)

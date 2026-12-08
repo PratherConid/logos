@@ -369,7 +369,7 @@ private theorem eo_has_bool_type_lt_of_int_args
 private theorem numeral_smt_typeof_int (n : native_Int) :
     __smtx_typeof (__eo_to_smt (Term.Numeral n)) = SmtType.Int := by
   change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Int
-  rw [__smtx_typeof.eq_2]
+  rw [typeof_numeral_eq]
 
 /-- SMT typeof of `str_substr a k 1` is `Seq As` when `a : Seq As`. -/
 private theorem str_substr_smt_typeof
@@ -639,19 +639,6 @@ private theorem getD_lt_eq (d d' : SmtValue) (l : List SmtValue) (j : Nat)
 `__smtx_model_eval` does not reduce definitionally (it is a huge `noncomputable` match),
 so we peel one constructor at a time with these stable equation lemmas, mirroring the
 public `smtx_eval_*_term_eq` lemmas. -/
-private theorem eval_leq_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq x y) =
-      __smtx_model_eval_leq (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-private theorem eval_lt_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.lt x y) =
-      __smtx_model_eval_lt (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-private theorem eval_str_substr_eq (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
 private theorem eval_seq_nth_eq (M : SmtModel) (x y : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_nth x y) =
       __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M y) := by
@@ -659,9 +646,6 @@ private theorem eval_seq_nth_eq (M : SmtModel) (x y : SmtTerm) :
 private theorem eval_seq_diff_eq (M : SmtModel) (x y : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_diff x y) =
       __smtx_model_eval_seq_diff (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-private theorem eval_numeral_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
 /-! ### Translation (`__eo_to_smt`) normal forms for the conclusion's atoms (all `rfl`). -/
@@ -872,8 +856,8 @@ private theorem facts___eo_prog_string_ext_impl
         (ne_stuck_of_smt_typeof_seq a _ hSmtA) (ne_stuck_of_smt_typeof_seq b _ hSmtB)]
       by_cases hChar : A = Term.UOp UserOp.Char
       · rw [ite_eq_left hChar, tr_deq_char, smtx_eval_not_term_eq, smtx_eval_eq_term_eq,
-          eval_str_substr_eq, eval_str_substr_eq, hAEval, hBEval, hSeqDiffEval]
-        simp only [eval_numeral_eq, __smtx_model_eval_str_substr, hElem1, hElem2,
+          model_eval_str_substr_eq, model_eval_str_substr_eq, hAEval, hBEval, hSeqDiffEval]
+        simp only [model_eval_numeral_eq, __smtx_model_eval_str_substr, hElem1, hElem2,
           native_seq_extract_one_nat _ _ hjLt, native_seq_extract_one_nat _ _ hjLt2,
           take1_drop_eq SmtValue.NotValue _ _ hjLt,
           take1_drop_eq SmtValue.NotValue _ _ hjLt2,
@@ -900,14 +884,14 @@ private theorem facts___eo_prog_string_ext_impl
       apply RuleProofs.eo_interprets_and_intro
       · apply RuleProofs.eo_interprets_of_bool_eval M _ true
           (eo_has_bool_type_leq_of_int_args _ _ (numeral_smt_typeof_int 0) hKInt)
-        rw [tr_leq0k, eval_leq_eq, eval_numeral_eq, hSeqDiffEval]
+        rw [tr_leq0k, model_eval_leq_eq, model_eval_numeral_eq, hSeqDiffEval]
         have h0 : native_zleq 0 (Int.ofNat j) = true := by
           rw [native_zleq]; exact decide_eq_true_eq.mpr (Int.natCast_nonneg j)
         simp only [__smtx_model_eval_leq, h0]
       · apply RuleProofs.eo_interprets_and_intro
         · apply RuleProofs.eo_interprets_of_bool_eval M _ true
             (eo_has_bool_type_lt_of_int_args _ _ hKInt hLenA)
-          rw [tr_ltklen, eval_lt_eq, hSeqDiffEval, smtx_eval_str_len_term_eq, hAEval]
+          rw [tr_ltklen, model_eval_lt_eq, hSeqDiffEval, smtx_eval_str_len_term_eq, hAEval]
           have hpf : (Int.ofNat j) < native_seq_len (native_unpack_seq s1) := by
             rw [native_seq_len, Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
           have h1 : native_zlt (Int.ofNat j) (native_seq_len (native_unpack_seq s1)) = true := by

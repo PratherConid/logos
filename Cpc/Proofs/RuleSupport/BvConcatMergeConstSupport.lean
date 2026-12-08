@@ -114,6 +114,19 @@ private theorem bv_concat_merge_const_guard_refs
     support_eq_of_eo_eq_true w1 w1Ref hW1,
     support_eq_of_eo_eq_true w2 w2Ref hW2⟩
 
+/-- `__eo_prog_bv_concat_merge_const` is stuck when no earlier arm matches. -/
+private theorem prog_bv_concat_merge_const_other_eq
+    (xs n w n2 w2 ww zs : Term) (pf : Proof) (hXs : xs ≠ Term.Stuck) (hN : n ≠ Term.Stuck)
+    (hW : w ≠ Term.Stuck) (hN2 : n2 ≠ Term.Stuck) (hW2 : w2 ≠ Term.Stuck) (hWw : ww ≠ Term.Stuck)
+    (hZs : zs ≠ Term.Stuck)
+    (hPf : ∀ (ww2 w3 w4 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) ww2)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.plus) w3)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.plus) w4) (Term.Numeral 0))))) :
+    __eo_prog_bv_concat_merge_const xs n w n2 w2 ww zs pf = Term.Stuck := by
+  simp only [__eo_prog_bv_concat_merge_const]
+
 private theorem bv_concat_merge_const_premise_shape
     (xs n1 w1 n2 w2 ww zs P : Term) :
     xs ≠ Term.Stuck -> n1 ≠ Term.Stuck -> w1 ≠ Term.Stuck ->
@@ -128,7 +141,7 @@ private theorem bv_concat_merge_const_premise_shape
   · exact hShape
   · exfalso
     apply hProg
-    exact __eo_prog_bv_concat_merge_const.eq_9
+    exact prog_bv_concat_merge_const_other_eq
       xs n1 w1 n2 w2 ww zs (Proof.pf P)
       hXs hN1 hW1 hN2 hW2 hWw hZs (by
         intro wwRef w1Ref w2Ref hP
@@ -146,9 +159,7 @@ private theorem bv_concat_merge_const_program_canonical
   intro hXs hN1 hW1 hN2 hW2 hWw hZs
   unfold bvConcatMergeConstProgram bvConcatMergeConstPrem
     bvConcatMergeConstPremRaw
-  rw [__eo_prog_bv_concat_merge_const.eq_8
-    xs n1 w1 n2 w2 ww zs ww w1 w2
-    hXs hN1 hW1 hN2 hW2 hWw hZs]
+  simp only [__eo_prog_bv_concat_merge_const]
   simp [bvConcatMergeConstProgramBody, bvConcatMergeConstLhs,
     bvConcatMergeConstRhs, bvConcatMergeConstRhsList,
     bvConcatMergeConstLeftSeed, bvConcatMergeConstRightSeed,
@@ -185,9 +196,7 @@ theorem bvConcatMergeConstProgram_normalize
   have hReq := hProg
   rw [hP] at hReq
   unfold bvConcatMergeConstProgram bvConcatMergeConstPremRaw at hReq
-  rw [__eo_prog_bv_concat_merge_const.eq_8
-    xs n1 w1 n2 w2 ww zs wwRef w1Ref w2Ref
-    hXs hN1 hW1 hN2 hW2 hWw hZs] at hReq
+  simp only [__eo_prog_bv_concat_merge_const] at hReq
   rcases bv_concat_merge_const_guard_refs hReq with
     ⟨hWwRef, hW1Ref, hW2Ref⟩
   subst wwRef

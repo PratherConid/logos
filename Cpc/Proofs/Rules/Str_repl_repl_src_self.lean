@@ -146,8 +146,8 @@ private theorem facts___eo_prog_str_repl_repl_src_self_impl
       __smtx_model_eval M
         (SmtTerm.str_replace (__eo_to_smt x) (__eo_to_smt y)
           (__eo_to_smt z))
-    rw [smtx_eval_str_replace_term_eq, smtx_eval_str_replace_term_eq,
-      smtx_eval_str_replace_term_eq, hXEval, hYEval, hZEval]
+    rw [model_eval_str_replace_eq, model_eval_str_replace_eq,
+      model_eval_str_replace_eq, hXEval, hYEval, hZEval]
     simp [__smtx_model_eval_str_replace, Smtm.native_unpack_pack_seq,
       native_seq_replace_src_self]
   rw [hProgEq]

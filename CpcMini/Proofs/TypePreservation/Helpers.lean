@@ -1,6 +1,7 @@
 module
 
 public import CpcMini.Proofs.TypePreservation.Base
+public import CpcMini.Proofs.SmtArms
 import all CpcMini.Proofs.TypePreservation.Base
 
 public section
@@ -1176,10 +1177,10 @@ theorem typeof_value_model_eval_string
       __smtx_typeof (SmtTerm.String s) := by
   cases hValid : native_string_valid s
   · have hPack := typeof_pack_string_invalid s hValid
-    rw [__smtx_model_eval.eq_4, __smtx_typeof.eq_4]
+    rw [model_eval_string_eq, typeof_string_eq]
     simp [__smtx_typeof_value, SmtEval.native_ite, hValid, hPack]
   · have hPack := typeof_pack_string s hValid
-    rw [__smtx_model_eval.eq_4, __smtx_typeof.eq_4]
+    rw [model_eval_string_eq, typeof_string_eq]
     simp [__smtx_typeof_value, SmtEval.native_ite, hValid, hPack]
 
 /-- Lemma about `map_lookup_typed`. -/

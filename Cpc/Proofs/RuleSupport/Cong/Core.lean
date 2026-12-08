@@ -52,28 +52,6 @@ theorem smtx_typeof_exists_term_eq
         (__smtx_typeof_guard_wf T SmtType.Bool) SmtType.None := by
   rw [__smtx_typeof.eq_def] <;> simp only
 
-theorem smtx_model_eval_qdiv_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.qdiv x y) =
-      (let yr := __smtx_to_real_coerce (__smtx_model_eval M y)
-       let xr := __smtx_to_real_coerce (__smtx_model_eval M x)
-       __smtx_model_eval_ite
-        (__smtx_model_eval_eq yr
-          (SmtValue.Real (native_mk_real 0 1)))
-        (__smtx_model_eval_apply M
-          (native_model_lookup M native_qdiv_by_zero_id
-            (SmtType.FunType SmtType.Real SmtType.Real))
-          xr)
-        (__smtx_model_eval_qdiv_total xr yr)) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem smtx_model_eval_qdiv_total_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.qdiv_total x y) =
-      __smtx_model_eval_qdiv_total
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem smtx_model_eval_int_to_bv_term_eq
     (M : SmtModel) (x y : SmtTerm) :
     __smtx_model_eval M (SmtTerm.int_to_bv x y) =
@@ -1600,7 +1578,7 @@ theorem congTrueSpine_not_eq_true
       (__smtx_model_eval M (SmtTerm.not (__eo_to_smt x)))
       (__smtx_model_eval M (SmtTerm.not (__eo_to_smt y))) =
         SmtValue.Boolean true
-    rw [__smtx_model_eval.eq_7, __smtx_model_eval.eq_7]
+    rw [RuleProofs.model_eval_not_eq, RuleProofs.model_eval_not_eq]
     rw [hEvalXY]
     exact (RuleProofs.smt_value_rel_iff_model_eval_eq_true _ _).mp
       (RuleProofs.smt_value_rel_refl _)

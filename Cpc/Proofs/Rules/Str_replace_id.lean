@@ -94,14 +94,6 @@ private theorem native_seq_replace_id
         simpa [native_seq_replace, hNeg, List.append_assoc] using
           native_seq_indexof_zero_decomp_take_drop xs (p :: ps) hNonneg
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem typed___eo_prog_str_replace_id_impl
     (t s : Term)
     (hTTrans : RuleProofs.eo_has_smt_translation t)
@@ -209,7 +201,7 @@ private theorem facts___eo_prog_str_replace_id_impl
         (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt s)
           (__eo_to_smt s)) =
       __smtx_model_eval M (__eo_to_smt t)
-    rw [smtx_eval_str_replace_term_eq]
+    rw [model_eval_str_replace_eq]
     rw [hTEval, hSEval]
     simp [__smtx_model_eval_str_replace, native_seq_replace_id, hPack]
   rw [hProg]

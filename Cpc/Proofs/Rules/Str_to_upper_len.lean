@@ -47,12 +47,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_to_upper_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_upper x) =
-      __smtx_model_eval_str_to_upper (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_unpack_string_length_eq (ss : SmtSeq) :
     (native_unpack_string ss).length = (native_unpack_seq ss).length := by
   simp [native_unpack_string]
@@ -142,7 +136,7 @@ private theorem facts___eo_prog_str_to_upper_len_impl
     change __smtx_model_eval M
         (SmtTerm.str_len (SmtTerm.str_to_upper (__eo_to_smt x))) =
       __smtx_model_eval M (SmtTerm.str_len (__eo_to_smt x))
-    rw [smtx_eval_str_len_term_eq, smtx_eval_str_to_upper_term_eq,
+    rw [smtx_eval_str_len_term_eq, model_eval_str_to_upper_eq,
       smtx_eval_str_len_term_eq]
     rw [hXEval]
     simp [__smtx_model_eval_str_to_upper, __smtx_model_eval_str_len,

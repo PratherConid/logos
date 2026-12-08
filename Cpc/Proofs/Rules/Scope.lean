@@ -91,7 +91,7 @@ theorem correct___eo_prog_scope
       rw [eo_interprets_iff_smt_interprets, eo_to_smt_imp_eq_scope]
       refine smt_interprets.intro_true M
         (SmtTerm.imp (__eo_to_smt x1) (__eo_to_smt x2)) hScopeTy' ?_
-      rw [__smtx_model_eval.eq_10, hEval1, hEval2]
+      rw [model_eval_imp_eq, hEval1, hEval2]
       cases b2 <;>
         simp [__smtx_model_eval_imp, __smtx_model_eval_or,
           __smtx_model_eval_not, SmtEval.native_not, SmtEval.native_or]

@@ -79,8 +79,8 @@ private theorem eo_interprets_false (M : SmtModel) :
   rw [RuleProofs.eo_interprets_iff_smt_interprets]
   change smt_interprets M (SmtTerm.Boolean false) false
   exact smt_interprets.intro_false M (SmtTerm.Boolean false)
-    (by rw [__smtx_typeof.eq_1])
-    (by rw [__smtx_model_eval.eq_1])
+    (by rw [RuleProofs.typeof_boolean_eq])
+    (by rw [RuleProofs.model_eval_boolean_eq])
 
 private theorem eo_interprets_imp_true_of_left_false
     (M : SmtModel) (hM : model_wf M) (A B : Term) :
@@ -96,7 +96,7 @@ private theorem eo_interprets_imp_true_of_left_false
       refine smt_interprets.intro_true M (SmtTerm.imp (__eo_to_smt A) (__eo_to_smt B)) ?_ ?_
       · rw [typeof_imp_eq]
         simpa [hATy, hBBool, RuleProofs.eo_has_bool_type, native_Teq, native_ite]
-      · rw [__smtx_model_eval.eq_10, hAEval, hBEval]
+      · rw [RuleProofs.model_eval_imp_eq, hAEval, hBEval]
         cases b <;> simp [__smtx_model_eval_imp, __smtx_model_eval_or,
           __smtx_model_eval_not, SmtEval.native_or, SmtEval.native_not]
 
@@ -114,7 +114,7 @@ private theorem eo_interprets_imp_true_of_right_true
       refine smt_interprets.intro_true M (SmtTerm.imp (__eo_to_smt A) (__eo_to_smt B)) ?_ ?_
       · rw [typeof_imp_eq]
         simpa [hABool, hBTy, RuleProofs.eo_has_bool_type, native_Teq, native_ite]
-      · rw [__smtx_model_eval.eq_10, hAEval, hBEval]
+      · rw [RuleProofs.model_eval_imp_eq, hAEval, hBEval]
         cases a <;> simp [__smtx_model_eval_imp, __smtx_model_eval_or,
           __smtx_model_eval_not, SmtEval.native_or, SmtEval.native_not]
 

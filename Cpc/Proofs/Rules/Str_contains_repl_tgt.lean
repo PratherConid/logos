@@ -107,14 +107,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_str_contains_term_eq
     (M : SmtModel) (x y : SmtTerm) :
     __smtx_model_eval M (SmtTerm.str_contains x y) =
@@ -435,7 +427,7 @@ private theorem facts___eo_prog_str_contains_repl_tgt_impl
           (SmtTerm.or
             (SmtTerm.str_contains (__eo_to_smt x) (__eo_to_smt z))
             (SmtTerm.Boolean false)))
-    rw [smtx_eval_str_contains_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_str_contains_term_eq, model_eval_str_replace_eq,
       smtx_eval_or_term_eq, smtx_eval_or_term_eq,
       smtx_eval_str_contains_term_eq, smtx_eval_str_contains_term_eq]
     rw [hXEval, hYEval, hZEval]

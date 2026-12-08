@@ -3615,6 +3615,14 @@ theorem lamVars_of_prefix_drop :
       rw [TranslationProofs.lamVarsPrefix_succ_wf hp, lamVars_of_prefix_drop k vs hvs h]
       rfl
 
+/-- The last arm of `__eo_to_smt_lambda_curry`, when no earlier arm matches. -/
+private theorem eo_to_smt_lambda_curry_other_eq
+    (x : Term) (a : SmtTerm) (hXNil : x ≠ Term.__eo_List_nil)
+    (hXCons : ∀ (s : native_String) (T vs : Term),
+      x ≠ Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) vs) :
+    __eo_to_smt_lambda_curry x a = SmtTerm.None := by
+  simp only [__eo_to_smt_lambda_curry]
+
 /-- The curried chain of a lambda's variables is closed when its body is, under
 those variables. -/
 theorem smtTermClosedIn_curry (D : Term) (B : SmtTerm) (V : List SmtVarKey)
@@ -3634,7 +3642,7 @@ theorem smtTermClosedIn_curry (D : Term) (B : SmtTerm) (V : List SmtVarKey)
       change SmtTermClosedIn ((s, __eo_to_smt_type T) :: V) (__eo_to_smt_lambda_curry vs B)
       exact smtTermClosedIn_curry vs B _
         (by simpa [eoVarKeys, List.reverse_cons, List.append_assoc] using h)
-  · rw [__eo_to_smt_lambda_curry.eq_3 D B hNil (fun s T vs he => hCons ⟨s, T, vs, he⟩)]
+  · rw [eo_to_smt_lambda_curry_other_eq D B hNil (fun s T vs he => hCons ⟨s, T, vs, he⟩)]
     trivial
 termination_by sizeOf D
 decreasing_by all_goals (subst_vars; first | (simp; done) | (simp; omega))
@@ -3658,7 +3666,7 @@ theorem smtTermClosedIn_curry_of_not_vars (D : Term)
         (fun m hm => hD (m + 1) (by
           show (TranslationProofs.lamVarWf T && TranslationProofs.lamVars vs m) = true
           rw [hw, hm]; rfl)) B _
-  · rw [__eo_to_smt_lambda_curry.eq_3 D B hNil (fun s T vs he => hCons ⟨s, T, vs, he⟩)]
+  · rw [eo_to_smt_lambda_curry_other_eq D B hNil (fun s T vs he => hCons ⟨s, T, vs, he⟩)]
     trivial
 termination_by sizeOf D
 decreasing_by all_goals (subst_vars; first | (simp; done) | (simp; omega))

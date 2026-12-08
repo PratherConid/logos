@@ -36,27 +36,6 @@ private theorem eo_to_smt_div_total_eq (x y : Term) :
       SmtTerm.div_total (__eo_to_smt x) (__eo_to_smt y) := by
   rfl
 
-private theorem smtx_eval_div_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.div x y) =
-      (let yv := __smtx_model_eval M y
-       let xv := __smtx_model_eval M x
-       __smtx_model_eval_ite
-         (__smtx_model_eval_eq yv (SmtValue.Numeral 0))
-         (__smtx_model_eval_apply M
-           (native_model_lookup M native_div_by_zero_id
-             (SmtType.FunType SmtType.Int SmtType.Int))
-           xv)
-         (__smtx_model_eval_div_total xv yv)) := by
-  rw [__smtx_model_eval.eq_27]
-
-private theorem smtx_eval_div_total_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.div_total x y) =
-      __smtx_model_eval_div_total
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_32]
-
 private theorem smtx_typeof_of_eo_int
     (a : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -197,7 +176,7 @@ private theorem facts___eo_prog_arith_int_div_total_impl
             SmtValue.Numeral 0 := by
         change __smtx_model_eval M (SmtTerm.Numeral 0) =
           SmtValue.Numeral 0
-        rw [__smtx_model_eval.eq_2]
+        rw [model_eval_numeral_eq]
       have h :=
         RuleProofs.model_eval_eq_false_of_eq_false_eq_true M s
           (Term.Numeral 0) hPrem
@@ -210,14 +189,14 @@ private theorem facts___eo_prog_arith_int_div_total_impl
   have hEvalDiv :
       __smtx_model_eval M (__eo_to_smt (divTerm t s)) =
         SmtValue.Numeral (native_div_total ti si) := by
-    rw [eo_to_smt_div_eq, smtx_eval_div_term_eq]
+    rw [eo_to_smt_div_eq, model_eval_div_eq]
     rw [hSEval, hTEval]
     simp [__smtx_model_eval_eq, __smtx_model_eval_ite,
       __smtx_model_eval_div_total, native_veq, hSNeZeroDecide]
   have hEvalDivTotal :
       __smtx_model_eval M (__eo_to_smt (divTotalTerm t s)) =
         SmtValue.Numeral (native_div_total ti si) := by
-    rw [eo_to_smt_div_total_eq, smtx_eval_div_total_term_eq]
+    rw [eo_to_smt_div_total_eq, model_eval_div_total_eq]
     rw [hTEval, hSEval]
     simp [__smtx_model_eval_div_total]
   rw [hProgEq]

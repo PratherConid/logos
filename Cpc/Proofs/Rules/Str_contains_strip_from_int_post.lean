@@ -124,13 +124,6 @@ private theorem contains_digits_suffix_eq
 
 /-! ### Premise evaluation -/
 
-private theorem smtx_eval_neg_term_eq_local
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg x y) =
-      __smtx_model_eval__
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem extract_last (L : List SmtValue) (c : SmtValue) :
     native_seq_extract (L ++ [c])
         (native_zplus (native_seq_len (L ++ [c])) (native_zneg 1)) 1 = [c] := by
@@ -163,8 +156,8 @@ private theorem premise_last_char
                 (SmtTerm.Numeral 1)))
             (SmtTerm.Boolean false)) = SmtValue.Boolean true at hEval
       rw [smtx_eval_eq_term_eq, smtx_eval_str_is_digit_term_eq,
-        StrSubstrContainsSupport.smtx_eval_str_substr_term_eq, smtx_eval_neg_term_eq_local,
-        smtx_eval_str_len_term_eq, hSEval, smtx_eval_numeral,
+        model_eval_str_substr_eq, model_eval_neg_eq,
+        smtx_eval_str_len_term_eq, hSEval, model_eval_numeral_eq,
         smtx_eval_boolean] at hEval
       rcases List.eq_nil_or_concat (native_unpack_seq ss) with hNil | ⟨L, c, hU⟩
       · exact Or.inl hNil
@@ -223,7 +216,7 @@ private theorem rec_type_transfer (z : Term) (T : SmtType) :
 private theorem emp_type_local :
     __smtx_typeof (__eo_to_smt emp) = SmtType.Seq SmtType.Char := by
   change __smtx_typeof (SmtTerm.String []) = _
-  rw [__smtx_typeof.eq_4]
+  rw [typeof_string_eq]
   simp [native_string_valid, native_ite]
 
 private theorem emp_eval_local (M : SmtModel) :
@@ -296,7 +289,7 @@ private theorem main_facts
       __smtx_model_eval M (__eo_to_smt (fromInt n)) =
         SmtValue.Seq (native_pack_string (native_str_from_int z)) := by
     change __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n)) = _
-    rw [StrInReFromIntDigRangeProof.smtx_eval_str_from_int_term_eq, hNEval]
+    rw [model_eval_str_from_int_eq, hNEval]
     rfl
   rcases StrContainsConcatSupport.str_concat_unpack_eval M (fromInt n) emp
       _ _ hFEval (emp_eval_local M) with ⟨sSfx, hSfxEval, hSfxUnpack⟩

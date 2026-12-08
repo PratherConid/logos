@@ -16,6 +16,20 @@ set_option maxHeartbeats 10000000
 def bvIte (c t e : Term) : Term :=
   Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t) e
 
+/-- The last arm of `__eo_prog_bv_ite_equal_cond_1`, when no earlier arm matches. -/
+private theorem prog_bv_ite_equal_cond_1_other_eq
+    (c t e e2 : Term) (hC : c ≠ Term.Stuck) (hT : t ≠ Term.Stuck) (hE : e ≠ Term.Stuck)
+    (hE2 : e2 ≠ Term.Stuck) :
+    __eo_prog_bv_ite_equal_cond_1 c t e e2 =
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply
+            (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c)
+              (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t) e))
+            e2))
+        (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.bvite) c) t) e2) := by
+  simp only [__eo_prog_bv_ite_equal_cond_1]
+
 private theorem prog_bv_ite_equal_cond_1_eq_of_ne_stuck
     (c1 t1 e1 e2 : Term) :
     c1 ≠ Term.Stuck ->
@@ -27,8 +41,32 @@ private theorem prog_bv_ite_equal_cond_1_eq_of_ne_stuck
         (bvIte c1 (bvIte c1 t1 e1) e2))
         (bvIte c1 t1 e2) := by
   intro hC1 hT1 hE1 hE2
-  rw [__eo_prog_bv_ite_equal_cond_1.eq_5 c1 t1 e1 e2 hC1 hT1 hE1 hE2]
+  rw [prog_bv_ite_equal_cond_1_other_eq c1 t1 e1 e2 hC1 hT1 hE1 hE2]
   rfl
+
+/-- `__eo_typeof_bvite` is stuck when `arg2` is stuck. -/
+private theorem eo_typeof_bvite_arg2_stuck_eq (x a : Term) :
+    __eo_typeof_bvite x Term.Stuck a = Term.Stuck := by
+  simp only [__eo_typeof_bvite]
+
+/-- `__eo_typeof_bvite` is stuck when `arg3` is stuck. -/
+private theorem eo_typeof_bvite_arg3_stuck_eq (x a : Term) (hA : a ≠ Term.Stuck) :
+    __eo_typeof_bvite x a Term.Stuck = Term.Stuck := by
+  simp only [__eo_typeof_bvite]
+
+/-- The arm of `__eo_typeof_bvite` for `bit_vec (numeral 1)`. -/
+private theorem eo_typeof_bvite_bit_vec_eq
+    (x a : Term) (hX : x ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __eo_typeof_bvite (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1)) x a =
+      __eo_requires (__eo_eq x a) (Term.Boolean true) x := by
+  simp only [__eo_typeof_bvite]
+
+/-- `__eo_typeof_bvite` is stuck when no earlier arm matches. -/
+private theorem eo_typeof_bvite_other_eq
+    (x a b : Term) (hXBitVec : x ≠ Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1))
+    (hA : a ≠ Term.Stuck) (hB : b ≠ Term.Stuck) :
+    __eo_typeof_bvite x a b = Term.Stuck := by
+  simp only [__eo_typeof_bvite]
 
 theorem typeof_bvite_args_of_ne_stuck
     (C T E : Term) :
@@ -38,17 +76,17 @@ theorem typeof_bvite_args_of_ne_stuck
   intro h
   by_cases hT : T = Term.Stuck
   · subst T
-    exact False.elim (h (__eo_typeof_bvite.eq_1 C E))
+    exact False.elim (h (eo_typeof_bvite_arg2_stuck_eq C E))
   by_cases hE : E = Term.Stuck
   · subst E
-    exact False.elim (h (__eo_typeof_bvite.eq_2 C T hT))
+    exact False.elim (h (eo_typeof_bvite_arg3_stuck_eq C T hT))
   by_cases hC : C = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1)
   · subst C
-    rw [__eo_typeof_bvite.eq_3 T E hT hE] at h
+    rw [eo_typeof_bvite_bit_vec_eq T E hT hE] at h
     have hCond := support_eo_requires_cond_eq_of_non_stuck h
     have hEq : E = T := support_eq_of_eo_eq_true T E hCond
     exact ⟨rfl, hEq.symm, hT⟩
-  · exact False.elim (h (__eo_typeof_bvite.eq_4 C T E hC hT hE))
+  · exact False.elim (h (eo_typeof_bvite_other_eq C T E hC hT hE))
 
 private theorem typeof_args_of_prog_bv_ite_equal_cond_1_bool
     (c1 t1 e1 e2 : Term) :

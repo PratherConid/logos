@@ -24,6 +24,25 @@ set_option maxHeartbeats 10000000
 
 namespace RuleProofs
 
+/-! The arms of `__eo_typeof_re_concat`, `__eo_typeof_str_in_re` that this module and its importers
+rewrite with. Lean makes the equation lemmas of a `Cpc/Logos.lean` function again in each module
+that uses them, and numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_typeof_re_concat` is stuck when no earlier arm matches. -/
+theorem eo_typeof_re_concat_other_eq
+    (x a : Term) (hXRegLan : x = Term.UOp UserOp.RegLan → a ≠ Term.UOp UserOp.RegLan) :
+    __eo_typeof_re_concat x a = Term.Stuck := by
+  simp only [__eo_typeof_re_concat]
+
+/-- `__eo_typeof_str_in_re` is stuck when no earlier arm matches. -/
+theorem eo_typeof_str_in_re_other_eq
+    (x a : Term)
+    (hXSeq :
+      x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) →
+      a ≠ Term.UOp UserOp.RegLan) :
+    __eo_typeof_str_in_re x a = Term.Stuck := by
+  simp only [__eo_typeof_str_in_re]
+
 def NativeIncludes (sup sub : SmtRegLan) : Prop :=
   ∀ str : native_String,
     native_string_valid str = true ->
@@ -830,7 +849,7 @@ private theorem smtx_typeof_re_empty_string :
       SmtType.RegLan := by
   change __smtx_typeof (SmtTerm.str_to_re (SmtTerm.String [])) =
     SmtType.RegLan
-  rw [typeof_str_to_re_eq, __smtx_typeof.eq_4]
+  rw [typeof_str_to_re_eq, typeof_string_eq]
   simp [native_string_valid, native_ite, native_Teq]
 
 theorem smt_model_eval_reglan_of_type
@@ -1067,19 +1086,19 @@ private theorem seq_char_term_to_z_singleton
       have hTo :
           __eo_to_smt (Term.Numeral n) = SmtTerm.Numeral n := rfl
       rw [hTo] at hTy
-      rw [__smtx_typeof.eq_2] at hTy
+      rw [typeof_numeral_eq] at hTy
       cases hTy
   | Rational q =>
       have hTo :
           __eo_to_smt (Term.Rational q) = SmtTerm.Rational q := rfl
       rw [hTo] at hTy
-      rw [__smtx_typeof.eq_3] at hTy
+      rw [typeof_rational_eq] at hTy
       cases hTy
   | Binary w n =>
       have hTo :
           __eo_to_smt (Term.Binary w n) = SmtTerm.Binary w n := rfl
       rw [hTo] at hTy
-      rw [__smtx_typeof.eq_5] at hTy
+      rw [typeof_binary_eq] at hTy
       cases hOk :
           native_and (native_zleq 0 w)
             (native_zeq n (native_mod_total n (native_int_pow2 w))) <;>
@@ -1358,7 +1377,7 @@ private theorem re_unbound_allchar_prefix_closed
         SmtValue.RegLan native_re_allchar := by
     change __smtx_model_eval M SmtTerm.re_allchar =
       SmtValue.RegLan native_re_allchar
-    rw [__smtx_model_eval.eq_105]
+    rw [model_eval_re_allchar_eq]
   have hFullEval :
       __smtx_model_eval M
           (__eo_to_smt
@@ -2473,7 +2492,7 @@ private theorem smt_typeof_string_seq_char_of_valid
     __smtx_typeof (__eo_to_smt (Term.String s)) =
       SmtType.Seq SmtType.Char := by
   change __smtx_typeof (SmtTerm.String s) = SmtType.Seq SmtType.Char
-  rw [__smtx_typeof.eq_4]
+  rw [typeof_string_eq]
   simp [hValid, native_ite]
 
 private theorem string_seq_type_char
@@ -2482,7 +2501,7 @@ private theorem string_seq_type_char
       SmtType.Seq T) :
     T = SmtType.Char := by
   change __smtx_typeof (SmtTerm.String w) = SmtType.Seq T at hTy
-  rw [__smtx_typeof.eq_4] at hTy
+  rw [typeof_string_eq] at hTy
   cases hvalid : native_string_valid w
   · simp [hvalid, native_ite] at hTy
   · simp [hvalid, native_ite] at hTy
@@ -2822,7 +2841,7 @@ private theorem str_flatten_concat_nonstr_local
     (hTail : __str_flatten rest ≠ Term.Stuck) :
     __str_flatten (mkConcat a rest) =
       mkConcat a (__str_flatten rest) := by
-  rw [__str_flatten.eq_3 a rest hNC, ha, eo_ite_false]
+  rw [str_flatten_str_concat_eq a rest hNC, ha, eo_ite_false]
   simp [__eo_mk_apply]
 
 private theorem str_flatten_eq_default_of_not_str_concat_local
@@ -2916,7 +2935,7 @@ private theorem str_flatten_ne_stuck_is_list_local :
       simp [__str_flatten] at h
   | case2 a a2 b _ih1 ih2 =>
       intro h
-      rw [__str_flatten.eq_2] at h
+      rw [str_flatten_str_concat_str_concat_eq] at h
       have hFBList := (eo_list_concat_lists_of_ne_stuck _ _ _ h).2
       have hFBNe : __str_flatten b ≠ Term.Stuck := by
         intro hBad
@@ -2926,7 +2945,7 @@ private theorem str_flatten_ne_stuck_is_list_local :
         (Term.UOp UserOp.str_concat) _ b (by decide) (ih2 hFBNe)
   | case3 t tail hNC ih =>
       intro h
-      rw [__str_flatten.eq_3 t tail hNC] at h
+      rw [str_flatten_str_concat_eq t tail hNC] at h
       have hTailNe : __str_flatten tail ≠ Term.Stuck := by
         intro hBad
         apply h
@@ -2937,7 +2956,7 @@ private theorem str_flatten_ne_stuck_is_list_local :
         (Term.UOp UserOp.str_concat) t tail (by decide) (ih hTailNe)
   | case4 x hStuck hNS hNC =>
       intro h
-      rw [__str_flatten.eq_4 x hStuck hNS hNC] at h
+      rw [str_flatten_other_eq x hStuck hNS hNC] at h
       have hEqT := eo_requires_eq_of_ne_stuck _ _ _ h
       rcases seq_empty_is_list_or_stuck_local (__eo_typeof x) with hS | hL
       · exact absurd (hEqT.trans hS) hStuck
@@ -3040,7 +3059,7 @@ private theorem str_flatten_list_eval_rel
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp.str_concat) a) a2))
               (__str_flatten b) :=
-        __str_flatten.eq_2 a a2 b
+        str_flatten_str_concat_str_concat_eq a a2 b
       rw [hFlatEq] at hFlatNe ⊢
       have hFAList :=
         (eo_list_concat_lists_of_ne_stuck _ _ _ hFlatNe).1
@@ -3221,7 +3240,7 @@ private theorem str_flatten_list_eval_rel
               __str_flatten (mkConcat head tail) =
                 __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) head)
                   (__str_flatten tail) := by
-            rw [__str_flatten.eq_3 head tail hNC, hStrFalse, eo_ite_false]
+            rw [str_flatten_str_concat_eq head tail hNC, hStrFalse, eo_ite_false]
           intro hTailStuck
           apply hFlatNe
           rw [hFlatEq, hTailStuck]

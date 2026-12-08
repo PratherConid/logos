@@ -226,12 +226,6 @@ private theorem direct_context
   exact ⟨W, E, U, D, hSize, hExponent, hU, hW0, hE0, hU0,
     hUW', rfl, hDPos, hRhsWidth, hZTy, hZSmtTy, hNSmtTy⟩
 
-private theorem smtx_typeof_bvmul_term_eq_pos
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvmul x y) =
-      __smtx_typeof_bv_op_2 (__smtx_typeof x) (__smtx_typeof y) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
 theorem typed_direct_term
     (z size n exponent u : Term) :
     RuleProofs.eo_has_smt_translation z ->
@@ -261,7 +255,7 @@ theorem typed_direct_term
     change __smtx_typeof
       (SmtTerm.bvmul (__eo_to_smt z)
         (__eo_to_smt (bvMultPow2Const (Term.Numeral W) n))) = _
-    rw [smtx_typeof_bvmul_term_eq_pos]
+    rw [typeof_bvmul_eq]
     simp [__smtx_typeof_bv_op_2, hZSmtTy, hConstTy, native_nateq,
       native_ite]
   have hZeroTy :

@@ -40,7 +40,7 @@ private theorem prog_bv_ite_merge_else_if_eq_of_ne_stuck
         (mergeElseIfLhs c1 c2 t1 e1))
         (mergeElseIfRhs c1 c2 t1 e1) := by
   intro hC1 hC2 hT1 hE1
-  rw [__eo_prog_bv_ite_merge_else_if.eq_5 c1 c2 t1 e1 hC1 hC2 hT1 hE1]
+  simp only [__eo_prog_bv_ite_merge_else_if]
   rfl
 
 private theorem typeof_args_of_prog_bv_ite_merge_else_if_bool

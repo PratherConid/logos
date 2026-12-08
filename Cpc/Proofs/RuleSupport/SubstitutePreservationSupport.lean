@@ -224,6 +224,12 @@ private theorem false_of_exhausted_unary_uop_apply_has_smt_translation
     | cases hUnary
 
 
+/-- The arm of `__eo_typeof_lambda` for `eo_list`. -/
+private theorem eo_typeof_lambda_eo_list_eq
+    (x a : Term) (hX : x ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __eo_typeof_lambda Term.__eo_List x a = __get_lambda_type x a := by
+  simp only [__eo_typeof_lambda]
+
 /-- The lambda-spine case of substitution preservation: substitution keeps the
 spine's shape, so its EO and SMT types follow from those of its body and
 arguments, which the IH preserves. -/
@@ -328,8 +334,8 @@ theorem substitute_simul_spine_preserves
         rw [InstantiateRule.eo_typeof_lamT, InstantiateRule.eo_typeof_lamT, hBodyRes.1,
           TranslationProofs.eo_typeof_lambda_vars _ (LamSpineSupport.lamVars_eoVarList_of_types vs vs' hTys hv),
           TranslationProofs.eo_typeof_lambda_vars _ hv,
-          __eo_typeof_lambda.eq_3 _ _ (by cases vs' <;> intro h <;> cases h) hBodyTyNe,
-          __eo_typeof_lambda.eq_3 _ _ (by cases vs <;> intro h <;> cases h) hBodyTyNe,
+          eo_typeof_lambda_eo_list_eq _ _ (by cases vs' <;> intro h <;> cases h) hBodyTyNe,
+          eo_typeof_lambda_eo_list_eq _ _ (by cases vs <;> intro h <;> cases h) hBodyTyNe,
           InstantiateRule.get_lambda_type_eoVarList_congr _ hBodyTyNe vs vs' hTys]
       · unfold RuleProofs.eo_has_smt_translation
         rw [InstantiateRule.smtx_typeof_mkSpine_congr vs vs' body _ _ hlen
@@ -4358,7 +4364,7 @@ private theorem substitute_simul_special_head_preserves
                 (SmtTerm._at_purify
                   (__eo_to_smt X)) ≠
               SmtType.None
-          rw [__smtx_typeof.eq_13]
+          rw [typeof_at_purify_eq]
           simpa [RuleProofs.eo_has_smt_translation]
             using hXTrans)
         (fun hATrans hATy =>
@@ -4429,7 +4435,7 @@ private theorem substitute_simul_special_head_preserves
           rw [typeof_and_eq, typeof_geq_eq,
             typeof_eq_eq, typeof_int_pow2_eq,
             typeof_int_log2_eq, hSmtArg,
-            __smtx_typeof.eq_2]
+            typeof_numeral_eq]
           simp [
             __smtx_typeof_arith_overload_op_2_ret,
             __smtx_typeof_eq,
@@ -4496,7 +4502,7 @@ private theorem substitute_simul_special_head_preserves
                 SmtType.Int := by
             rw [hXMatch, hArgInt]
             rfl
-          simp [hSmtArg, __smtx_typeof.eq_2,
+          simp [hSmtArg, typeof_numeral_eq,
             native_ite, native_Teq])
         (fun hATrans hATy =>
           hRec
@@ -4560,7 +4566,7 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgInt]
             rfl
           simp [hSmtArg,
-            __smtx_typeof.eq_2,
+            typeof_numeral_eq,
             native_ite, native_Teq])
         (fun hATrans hATy =>
           hRec
@@ -4695,7 +4701,7 @@ private theorem substitute_simul_special_head_preserves
               smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
                 hXTrans hArgEo with
             ⟨n, hSmtArg⟩
-          rw [smt_typeof_bvnot_eq, hSmtArg]
+          rw [typeof_bvnot_eq, hSmtArg]
           simp [__smtx_typeof_bv_op_1])
         (fun hATrans hATy =>
           hRec
@@ -4753,7 +4759,7 @@ private theorem substitute_simul_special_head_preserves
               smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
                 hXTrans hArgEo with
             ⟨n, hSmtArg⟩
-          rw [smt_typeof_bvneg_eq,
+          rw [typeof_bvneg_eq,
             hSmtArg]
           simp [__smtx_typeof_bv_op_1])
         (fun hATrans hATy =>
@@ -4813,7 +4819,7 @@ private theorem substitute_simul_special_head_preserves
               smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
                 hXTrans hArgEo with
             ⟨n, hSmtArg⟩
-          rw [smt_typeof_bvnego_eq,
+          rw [typeof_bvnego_eq,
             hSmtArg]
           simp [
             __smtx_typeof_bv_op_1_ret])
@@ -4887,8 +4893,8 @@ private theorem substitute_simul_special_head_preserves
             ⟨n, hSmtArg⟩
           rw [hSmtArg]
           simp [__eo_to_smt_bv_size,
-            __smtx_typeof.eq_13,
-            __smtx_typeof.eq_2,
+            typeof_at_purify_eq,
+            typeof_numeral_eq,
             native_ite, native_zleq,
             SmtEval.native_zleq,
             SmtEval.native_nat_to_int])
@@ -4957,9 +4963,9 @@ private theorem substitute_simul_special_head_preserves
               smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
                 hXTrans hArgEo with
             ⟨n, hSmtArg⟩
-          rw [smt_typeof_bvcomp_eq,
+          rw [typeof_bvcomp_eq,
             hSmtArg,
-            smt_typeof_bvnot_eq]
+            typeof_bvnot_eq]
           simp [__eo_to_smt_bv_size,
             smt_typeof_binary_nat_to_int_zero,
             __smtx_typeof_bv_op_1,
@@ -5032,8 +5038,8 @@ private theorem substitute_simul_special_head_preserves
               smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
                 hXTrans hArgEo with
             ⟨n, hSmtArg⟩
-          rw [smt_typeof_bvnot_eq,
-            smt_typeof_bvcomp_eq,
+          rw [typeof_bvnot_eq,
+            typeof_bvcomp_eq,
             hSmtArg]
           simp [
             __eo_to_smt_bv_size,
@@ -6258,7 +6264,7 @@ private theorem substitute_simul_special_head_preserves
                 SmtType.Seq
                   SmtType.Char := by
             rw [
-              __smtx_typeof.eq_4]
+              typeof_string_eq]
             simp [
               native_string_lit,
               native_string_valid,
@@ -6272,7 +6278,7 @@ private theorem substitute_simul_special_head_preserves
                 SmtType.Seq
                   SmtType.Char := by
             rw [
-              __smtx_typeof.eq_4]
+              typeof_string_eq]
             simp [
               native_string_lit,
               native_string_valid,
@@ -6285,7 +6291,7 @@ private theorem substitute_simul_special_head_preserves
             hSmtArg,
             hZeroCharTy,
             hNineCharTy,
-            __smtx_typeof.eq_2]
+            typeof_numeral_eq]
           simp [
             native_ite,
             native_Teq])

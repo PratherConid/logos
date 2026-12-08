@@ -323,7 +323,7 @@ private theorem type_and_facts
     change __smtx_model_eval M
         (SmtTerm.str_replace (__eo_to_smt (leftSource t pfx middle))
           (__eo_to_smt pat) (__eo_to_smt repl)) = _
-    rw [StrEqReplSupport.smtx_eval_str_replace_term_eq,
+    rw [model_eval_str_replace_eq,
       hLeftEval, hPatEval, hReplEval]
     rfl
   let coreOut := native_pack_seq (__smtx_elem_typeof_seq_value score)
@@ -336,7 +336,7 @@ private theorem type_and_facts
     change __smtx_model_eval M
         (SmtTerm.str_replace (__eo_to_smt (coreSource t pfx middle))
           (__eo_to_smt pat) (__eo_to_smt repl)) = _
-    rw [StrEqReplSupport.smtx_eval_str_replace_term_eq,
+    rw [model_eval_str_replace_eq,
       hCoreEval, hPatEval, hReplEval]
     rfl
   have hNilCoreTy :
@@ -815,7 +815,7 @@ by
                             SmtValue.Boolean true at hEval
                           rw [smtx_eval_eq_term_eq,
                             smtx_eval_str_len_term_eq, hPatEval,
-                            StrEqReplSupport.smtx_eval_numeral_term_eq]
+                            model_eval_numeral_eq]
                             at hEval
                           have hLenInt :
                               native_seq_len (native_unpack_seq spat) = 1 := by

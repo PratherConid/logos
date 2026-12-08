@@ -81,9 +81,9 @@ private theorem native_toDigitsCore_all_digits :
         ((Nat.toDigitsCore 10 fuel n ds).map Char.toNat).all
           impl_native_char_is_digit = true
   | 0, _n, _ds, hds => by
-      simpa [Nat.toDigitsCore.eq_1] using hds
+      simpa [Nat.toDigitsCore] using hds
   | fuel + 1, n, ds, hds => by
-      rw [Nat.toDigitsCore.eq_2]
+      rw [Nat.toDigitsCore]
       by_cases hDiv : n / 10 = 0
       · rw [ite_eq_left hDiv]
         have hDigit :=
@@ -104,7 +104,7 @@ private theorem native_string_lit_nat_toString_all_digits
     rw [show (toString n) = n.repr by rfl]
     unfold Nat.repr
     rw [String.toList_ofList]]
-  rw [Nat.toDigits.eq_1]
+  rw [Nat.toDigits]
   exact native_toDigitsCore_all_digits (n + 1) n [] (by simp)
 
 theorem native_str_from_int_all_digits
@@ -360,25 +360,6 @@ theorem typed_concl
     (Term.Boolean true) (by rw [hLhsTy, hRhsTy])
     (by rw [hLhsTy]; simp)
 
-theorem smtx_eval_str_from_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_from_int x) =
-      __smtx_model_eval_str_from_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem smtx_eval_re_mult_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.re_mult x) =
-      __smtx_model_eval_re_mult (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem smtx_eval_str_in_re_term_eq
-    (M : SmtModel) (x r : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_in_re x r) =
-      __smtx_model_eval_str_in_re
-        (__smtx_model_eval M x) (__smtx_model_eval M r) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem smtx_eval_digit_range
     (M : SmtModel) :
     __smtx_model_eval M
@@ -393,7 +374,7 @@ private theorem smtx_eval_star_range
         (SmtTerm.re_mult
           (SmtTerm.re_range (SmtTerm.String zeroStr) (SmtTerm.String nineStr))) =
       SmtValue.RegLan (native_re_mult digitRange) := by
-  rw [smtx_eval_re_mult_term_eq]
+  rw [model_eval_re_mult_eq]
   rw [smtx_eval_digit_range]
   rfl
 
@@ -418,7 +399,7 @@ theorem facts
   have hFromEval :
       __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n)) =
         SmtValue.Seq (native_pack_string (native_str_from_int z)) := by
-    rw [smtx_eval_str_from_int_term_eq, hNEval]
+    rw [model_eval_str_from_int_eq, hNEval]
     rfl
   have hFromIntMem :
       Smtm.native_str_in_re
@@ -436,7 +417,7 @@ theorem facts
             (SmtTerm.re_range (SmtTerm.String zeroStr)
               (SmtTerm.String nineStr)))) =
       SmtValue.Boolean true
-    rw [smtx_eval_str_in_re_term_eq]
+    rw [model_eval_str_in_re_eq]
     rw [hFromEval, smtx_eval_star_range]
     simp [__smtx_model_eval_str_in_re,
       RuleProofs.native_unpack_string_pack_string,

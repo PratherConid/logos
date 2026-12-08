@@ -67,7 +67,7 @@ private theorem typed___eo_prog_arith_is_int_elim_to_real_impl
     simp [native_ite, native_Teq, hSmtT]
   have hRhsTy : __smtx_typeof (__eo_to_smt (Term.Boolean true)) = SmtType.Bool := by
     change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
-    rw [__smtx_typeof.eq_1]
+    rw [RuleProofs.typeof_boolean_eq]
   rw [prog_arith_is_int_elim_to_real_eq t ht]
   exact RuleProofs.eo_has_bool_type_eq_of_same_smt_type
     (isIntToRealTerm t) (Term.Boolean true)
@@ -98,8 +98,8 @@ private theorem facts___eo_prog_arith_is_int_elim_to_real_impl
   have hEvalLhs :
       __smtx_model_eval M (__eo_to_smt (isIntToRealTerm t)) =
         SmtValue.Boolean true := by
-    rw [eo_to_smt_is_int_to_real_eq, __smtx_model_eval.eq_24,
-      __smtx_model_eval.eq_22, hEvalT]
+    rw [eo_to_smt_is_int_to_real_eq, model_eval_is_int_eq,
+      model_eval_to_real_eq, hEvalT]
     change __smtx_model_eval_eq
         (SmtValue.Real (native_int_to_real
           (native_real_to_int (native_int_to_real n))))
@@ -110,7 +110,7 @@ private theorem facts___eo_prog_arith_is_int_elim_to_real_impl
       __smtx_model_eval M (__eo_to_smt (Term.Boolean true)) =
         SmtValue.Boolean true := by
     change __smtx_model_eval M (SmtTerm.Boolean true) = SmtValue.Boolean true
-    rw [__smtx_model_eval.eq_1]
+    rw [RuleProofs.model_eval_boolean_eq]
   exact RuleProofs.eo_interprets_eq_of_rel M
     (isIntToRealTerm t) (Term.Boolean true) hProgBool <| by
       rw [hEvalLhs, hEvalRhs]

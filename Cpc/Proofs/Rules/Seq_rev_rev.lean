@@ -43,12 +43,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_rev_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_rev x) =
-      __smtx_model_eval_str_rev (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem typed___eo_prog_seq_rev_rev_impl
     (x : Term)
     (hXTrans : RuleProofs.eo_has_smt_translation x)
@@ -129,7 +123,7 @@ private theorem facts___eo_prog_seq_rev_rev_impl
     change __smtx_model_eval M
         (SmtTerm.str_rev (SmtTerm.str_rev (__eo_to_smt x))) =
       __smtx_model_eval M (__eo_to_smt x)
-    rw [smtx_eval_str_rev_term_eq, smtx_eval_str_rev_term_eq]
+    rw [model_eval_str_rev_eq, model_eval_str_rev_eq]
     rw [hXEval]
     simp [__smtx_model_eval_str_rev, native_seq_rev,
       Smtm.native_unpack_pack_seq, elem_typeof_pack_seq,

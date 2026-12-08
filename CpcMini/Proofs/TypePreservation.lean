@@ -556,12 +556,12 @@ private theorem canonical_of_supported
           apply ht
           have hVF : native_string_valid s = false := by
             cases h : native_string_valid s <;> simp [h] at hV ⊢
-          rw [__smtx_typeof.eq_4]
+          rw [typeof_string_eq]
           simp [SmtEval.native_ite, hVF]
       have hCan : value_canonical M.usortDom (SmtValue.Seq (native_pack_string s)) := by
         simpa [value_canonical, __smtx_value_canonical] using
           mini_seq_canonical_pack_string s hsValid
-      rw [__smtx_model_eval.eq_4]
+      rw [model_eval_string_eq]
       exact hCan
   case binary w n =>
       cases hw : native_zleq 0 w <;>

@@ -131,7 +131,7 @@ private theorem smt_typeof_seq_empty_of_wf_type
   · subst A
     change __smtx_typeof (SmtTerm.String (native_string_lit "")) ≠
       SmtType.None
-    rw [__smtx_typeof.eq_4]
+    rw [typeof_string_eq]
     simp [native_string_lit, native_string_valid, native_ite]
   · by_cases hStuck : A = Term.Stuck
     · subst A
@@ -147,14 +147,6 @@ private theorem smt_typeof_seq_empty_of_wf_type
       have hSeqWf : __smtx_type_wf (SmtType.Seq T) = true := by
         simpa [hA] using hAWf
       simp [__smtx_typeof_guard_wf, hSeqWf, native_ite]
-
-private theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
 
 private theorem typed___eo_prog_str_indexof_self_impl
     (t n ty : Term)
@@ -292,7 +284,7 @@ private theorem facts___eo_prog_str_indexof_self_impl
       __smtx_model_eval M
         (SmtTerm.str_indexof (__eo_to_smt empty) (__eo_to_smt empty)
           (__eo_to_smt n))
-    rw [smtx_eval_str_indexof_term_eq, smtx_eval_str_indexof_term_eq]
+    rw [model_eval_str_indexof_eq, model_eval_str_indexof_eq]
     rw [hTEval, hNEval, hEmptyEval]
     simp [__smtx_model_eval_str_indexof, native_seq_indexof_self_eq_empty_self]
   rw [hProg]

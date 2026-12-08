@@ -42,34 +42,13 @@ private abbrev rhsTerm (x1 y1 : Term) : Term :=
 private abbrev resultTerm (x1 y1 : Term) : Term :=
   eqTerm (gtTerm (absTerm x1) (absTerm y1)) (rhsTerm x1 y1)
 
-/-- Stable model-eval rewrites. -/
-private theorem eval_gt (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt a b) =
-      __smtx_model_eval_gt (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem eval_geq (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq a b) =
-      __smtx_model_eval_geq (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem eval_abs (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.abs a) =
-      __smtx_model_eval_abs (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem eval_uneg (M : SmtModel) (a : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.uneg a) =
-      __smtx_model_eval_uneg (__smtx_model_eval M a) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-- abs eval on a real value. -/
 private theorem eval_abs_real (M : SmtModel) (x : Term) (n : native_Real)
     (hx : __smtx_model_eval M (__eo_to_smt x) = SmtValue.Real n) :
     __smtx_model_eval M (__eo_to_smt (absTerm x)) =
       SmtValue.Real (if n < 0 then -n else n) := by
   rw [show __eo_to_smt (absTerm x) = SmtTerm.abs (__eo_to_smt x) by rfl]
-  rw [eval_abs, hx]
+  rw [model_eval_abs_eq, hx]
   by_cases hneg : n < 0
   · simp [__smtx_model_eval_abs, hneg, abs_of_neg hneg]
   · simp [__smtx_model_eval_abs, hneg, abs_of_nonneg (le_of_not_gt hneg)]
@@ -79,7 +58,7 @@ private theorem eval_neg_real (M : SmtModel) (x : Term) (n : native_Real)
     (hx : __smtx_model_eval M (__eo_to_smt x) = SmtValue.Real n) :
     __smtx_model_eval M (__eo_to_smt (negTerm x)) = SmtValue.Real (-n) := by
   rw [show __eo_to_smt (negTerm x) = SmtTerm.uneg (__eo_to_smt x) by rfl]
-  rw [eval_uneg, hx]
+  rw [model_eval_uneg_eq, hx]
   simp [__smtx_model_eval_uneg]
 
 /-- Rewrite the program to the explicit equation when args are non-stuck. -/
@@ -218,7 +197,7 @@ private theorem smt_ite_bool (c t e : Term)
 private theorem zero_smt_real :
     __smtx_typeof (__eo_to_smt zeroTerm) = SmtType.Real := by
   change __smtx_typeof (SmtTerm.Rational (native_mk_rational 0 1)) = SmtType.Real
-  rw [__smtx_typeof.eq_3]
+  rw [typeof_rational_eq]
 
 /-- Type-preservation: the result has SMT Bool type. -/
 private theorem typed_result (x1 y1 : Term)
@@ -276,7 +255,7 @@ private theorem eval_rel (M : SmtModel) (hM : model_wf M) (x1 y1 : Term)
         SmtValue.Boolean (native_rlt (if b < 0 then -b else b) (if a < 0 then -a else a)) := by
     rw [show __eo_to_smt (gtTerm (absTerm x1) (absTerm y1)) =
         SmtTerm.gt (__eo_to_smt (absTerm x1)) (__eo_to_smt (absTerm y1)) by rfl]
-    rw [eval_gt, hAbsX, hAbsY]
+    rw [model_eval_gt_eq, hAbsX, hAbsY]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
   have hRhsEval :
       __smtx_model_eval M (__eo_to_smt (rhsTerm x1 y1)) =
@@ -294,46 +273,46 @@ private theorem eval_rel (M : SmtModel) (hM : model_wf M) (x1 y1 : Term)
             (__eo_to_smt (gtTerm (negTerm x1) (negTerm y1)))) by rfl]
     have hEvalZero : __smtx_model_eval M (__eo_to_smt zeroTerm) = SmtValue.Real (native_mk_real 0 1) := by
       change __smtx_model_eval M (SmtTerm.Rational (native_mk_rational 0 1)) = SmtValue.Real (native_mk_real 0 1)
-      rw [__smtx_model_eval.eq_3]
+      rw [model_eval_rational_eq]
       simp
     have hGeqX :
         __smtx_model_eval M (__eo_to_smt (geqTerm x1 zeroTerm)) =
           SmtValue.Boolean (native_rleq 0 a) := by
       rw [show __eo_to_smt (geqTerm x1 zeroTerm) =
           SmtTerm.geq (__eo_to_smt x1) (__eo_to_smt zeroTerm) by rfl]
-      rw [eval_geq, hEvalX, hEvalZero]
+      rw [model_eval_geq_eq, hEvalX, hEvalZero]
       simp [__smtx_model_eval_geq, __smtx_model_eval_leq]
     have hGeqY :
         __smtx_model_eval M (__eo_to_smt (geqTerm y1 zeroTerm)) =
           SmtValue.Boolean (native_rleq 0 b) := by
       rw [show __eo_to_smt (geqTerm y1 zeroTerm) =
           SmtTerm.geq (__eo_to_smt y1) (__eo_to_smt zeroTerm) by rfl]
-      rw [eval_geq, hEvalY, hEvalZero]
+      rw [model_eval_geq_eq, hEvalY, hEvalZero]
       simp [__smtx_model_eval_geq, __smtx_model_eval_leq]
     have hGT_xy :
         __smtx_model_eval M (__eo_to_smt (gtTerm x1 y1)) =
           SmtValue.Boolean (native_rlt b a) := by
       rw [show __eo_to_smt (gtTerm x1 y1) =
           SmtTerm.gt (__eo_to_smt x1) (__eo_to_smt y1) by rfl]
-      rw [eval_gt, hEvalX, hEvalY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
+      rw [model_eval_gt_eq, hEvalX, hEvalY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
     have hGT_xny :
         __smtx_model_eval M (__eo_to_smt (gtTerm x1 (negTerm y1))) =
           SmtValue.Boolean (native_rlt (-b) a) := by
       rw [show __eo_to_smt (gtTerm x1 (negTerm y1)) =
           SmtTerm.gt (__eo_to_smt x1) (__eo_to_smt (negTerm y1)) by rfl]
-      rw [eval_gt, hEvalX, hNegY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
+      rw [model_eval_gt_eq, hEvalX, hNegY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
     have hGT_nxy :
         __smtx_model_eval M (__eo_to_smt (gtTerm (negTerm x1) y1)) =
           SmtValue.Boolean (native_rlt b (-a)) := by
       rw [show __eo_to_smt (gtTerm (negTerm x1) y1) =
           SmtTerm.gt (__eo_to_smt (negTerm x1)) (__eo_to_smt y1) by rfl]
-      rw [eval_gt, hNegX, hEvalY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
+      rw [model_eval_gt_eq, hNegX, hEvalY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
     have hGT_nxny :
         __smtx_model_eval M (__eo_to_smt (gtTerm (negTerm x1) (negTerm y1))) =
           SmtValue.Boolean (native_rlt (-b) (-a)) := by
       rw [show __eo_to_smt (gtTerm (negTerm x1) (negTerm y1)) =
           SmtTerm.gt (__eo_to_smt (negTerm x1)) (__eo_to_smt (negTerm y1)) by rfl]
-      rw [eval_gt, hNegX, hNegY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
+      rw [model_eval_gt_eq, hNegX, hNegY]; simp [__smtx_model_eval_gt, __smtx_model_eval_lt]
     rw [smtx_eval_ite_term_eq, smtx_eval_ite_term_eq, smtx_eval_ite_term_eq,
       hGeqX, hGeqY, hGT_xy, hGT_xny, hGT_nxy, hGT_nxny]
     by_cases hA : 0 ≤ a

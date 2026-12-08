@@ -10,6 +10,12 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
+/-- `__eo_prog_ubv_to_int_range` is stuck when no earlier arm matches. -/
+private theorem prog_ubv_to_int_range_other_eq
+    (x : Term) (hXUbvToInt : ∀ (b : Term), x ≠ Term.Apply (Term.UOp UserOp.ubv_to_int) b) :
+    __eo_prog_ubv_to_int_range x = Term.Stuck := by
+  simp only [__eo_prog_ubv_to_int_range]
+
 private theorem ubv_to_int_range_shape_of_ne_stuck (A : Term) :
     __eo_prog_ubv_to_int_range A ≠ Term.Stuck ->
     ∃ b, A = Term.Apply (Term.UOp UserOp.ubv_to_int) b := by
@@ -17,7 +23,7 @@ private theorem ubv_to_int_range_shape_of_ne_stuck (A : Term) :
   by_cases hShape : ∃ b, A = Term.Apply (Term.UOp UserOp.ubv_to_int) b
   · exact hShape
   · have hStuck : __eo_prog_ubv_to_int_range A = Term.Stuck := by
-      rw [__eo_prog_ubv_to_int_range.eq_2]
+      rw [prog_ubv_to_int_range_other_eq]
       intro b hEq
       exact hShape ⟨b, hEq⟩
     exact False.elim (h hStuck)
@@ -82,7 +88,7 @@ private theorem ubv_to_int_range_prog_eq
     rfl
   have hnot : ¬ ((native_nat_to_int w) < 0) := by
     simp [native_nat_to_int]
-  rw [__eo_prog_ubv_to_int_range.eq_1] at hNe ⊢
+  simp only [__eo_prog_ubv_to_int_range] at hNe ⊢
   simp only [hWidth] at hNe ⊢
   by_cases hB : native_nat_to_int w < 4294967296
   · have h0 : (0 : native_Int) ≤ native_nat_to_int w := by

@@ -89,6 +89,19 @@ private theorem bv_concat_extract_merge_guard_refs
   exact ⟨(bv_extract_support_eq_true hJ2).symm,
     (bv_extract_support_eq_true hJ1).symm⟩
 
+/-- `__eo_prog_bv_concat_extract_merge` is stuck when no earlier arm matches. -/
+private theorem prog_bv_concat_extract_merge_other_eq
+    (xs s ys i j j2 k : Term) (pf : Proof) (hXs : xs ≠ Term.Stuck) (hS : s ≠ Term.Stuck)
+    (hYs : ys ≠ Term.Stuck) (hI : i ≠ Term.Stuck) (hJ : j ≠ Term.Stuck) (hJ2 : j2 ≠ Term.Stuck)
+    (hK : k ≠ Term.Stuck)
+    (hPf : ∀ (j3 j4 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) j3)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.plus) j4)
+            (Term.Apply (Term.Apply (Term.UOp UserOp.plus) (Term.Numeral 1)) (Term.Numeral 0))))) :
+    __eo_prog_bv_concat_extract_merge xs s ys i j j2 k pf = Term.Stuck := by
+  simp only [__eo_prog_bv_concat_extract_merge]
+
 private theorem bv_concat_extract_merge_premise_shape
     (xs s ys i j1 j2 k P : Term) :
     xs ≠ Term.Stuck -> s ≠ Term.Stuck -> ys ≠ Term.Stuck ->
@@ -103,7 +116,7 @@ private theorem bv_concat_extract_merge_premise_shape
   · exact hShape
   · exfalso
     apply hProg
-    exact __eo_prog_bv_concat_extract_merge.eq_9
+    exact prog_bv_concat_extract_merge_other_eq
       xs s ys i j1 j2 k (Proof.pf P)
       hXs hS hYs hI hJ1 hJ2 hK (by
         intro j2Ref j1Ref hP
@@ -121,8 +134,7 @@ private theorem bv_concat_extract_merge_program_canonical
   intro hXs hS hYs hI hJ1 hJ2 hK
   unfold bvConcatExtractMergeProgram bvConcatExtractMergePrem
     bvConcatExtractMergePremRaw
-  rw [__eo_prog_bv_concat_extract_merge.eq_8
-    xs s ys i j1 j2 k j2 j1 hXs hS hYs hI hJ1 hJ2 hK]
+  simp only [__eo_prog_bv_concat_extract_merge]
   simp [bvConcatExtractMergeProgramBody, bvConcatExtractMergeLhs,
     bvConcatExtractMergeRhs, bvConcatExtractMergeRhsList,
     bvConcatExtractMergeLeftSeed, bvConcatExtractMergeRightSeed,
@@ -159,9 +171,7 @@ theorem bvConcatExtractMergeProgram_normalize
   have hReq := hProg
   rw [hP] at hReq
   unfold bvConcatExtractMergeProgram bvConcatExtractMergePremRaw at hReq
-  rw [__eo_prog_bv_concat_extract_merge.eq_8
-    xs s ys i j1 j2 k j2Ref j1Ref
-    hXs hS hYs hI hJ1 hJ2 hK] at hReq
+  simp only [__eo_prog_bv_concat_extract_merge] at hReq
   rcases bv_concat_extract_merge_guard_refs hReq with
     ⟨hJ2Ref, hJ1Ref⟩
   subst j2Ref

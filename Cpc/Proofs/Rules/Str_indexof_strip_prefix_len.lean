@@ -337,13 +337,13 @@ private theorem facts_strip_prefix_len
             (SmtTerm.str_indexof (__eo_to_smt s₂) (__eo_to_smt t)
               (SmtTerm.Numeral 0))
             (SmtTerm.Numeral 0)))
-    rw [smtx_eval_str_indexof_term_eq,
-      StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
-      StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
-      StrSubstrContainsSupport.smtx_eval_plus_term_eq,
-      StrSubstrContainsSupport.smtx_eval_plus_term_eq,
-      smtx_eval_str_indexof_term_eq, smtx_eval_str_len_term_eq,
-      StrEqReplSupport.smtx_eval_numeral_term_eq,
+    rw [model_eval_str_indexof_eq,
+      model_eval_str_concat_eq,
+      model_eval_str_concat_eq,
+      model_eval_plus_eq,
+      model_eval_plus_eq,
+      model_eval_str_indexof_eq, smtx_eval_str_len_term_eq,
+      model_eval_numeral_eq,
       hS₁Eval, hS₂Eval, hTEval, hNEval, hEmptyEval]
     simp only [__smtx_model_eval_str_indexof, __smtx_model_eval_str_concat,
       __smtx_model_eval_plus, __smtx_model_eval_str_len, native_seq_concat,

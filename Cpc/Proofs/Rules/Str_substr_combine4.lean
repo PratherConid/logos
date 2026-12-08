@@ -112,13 +112,6 @@ private theorem native_seq_extract_nested_of_actual_cover
         Int.toNat_of_nonneg (Int.le_of_lt hn)]
       exact hCover
 
-private theorem smtx_eval_neg_term_eq_local
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg x y) =
-      __smtx_model_eval__
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private abbrev combine4NonnegPremise (n : Term) : Term :=
   Term.Apply
     (Term.Apply Term.eq
@@ -365,8 +358,8 @@ private theorem facts___eo_prog_str_substr_combine4_impl
         change __smtx_model_eval M
             (SmtTerm.eq (SmtTerm.geq (__eo_to_smt t) (SmtTerm.Numeral 0))
               (SmtTerm.Boolean true)) = SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq, hEvalT,
-          smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq] at hEval
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hEvalT,
+          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
         have hLeBool : native_zleq 0 ti = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, native_veq] using hEval
@@ -388,10 +381,10 @@ private theorem facts___eo_prog_str_substr_combine4_impl
                   (SmtTerm.str_substr (__eo_to_smt s) (__eo_to_smt n1)
                     (__eo_to_smt m1))))
               (SmtTerm.Boolean true)) = SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq,
-          smtx_eval_plus_term_eq, hN2Eval, smtx_eval_plus_term_eq,
-          hM2Eval, smtx_eval_numeral_term_eq, smtx_eval_str_len_term_eq,
-          smtx_eval_str_substr_term_eq, hSEval, hN1Eval, hM1Eval,
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
+          model_eval_plus_eq, hN2Eval, model_eval_plus_eq,
+          hM2Eval, model_eval_numeral_eq, smtx_eval_str_len_term_eq,
+          model_eval_str_substr_eq, hSEval, hN1Eval, hM1Eval,
           smtx_eval_boolean_term_eq] at hEval
         have hLeBool : native_zleq
             (Int.ofNat
@@ -419,11 +412,11 @@ private theorem facts___eo_prog_str_substr_combine4_impl
           (SmtTerm.plus (__eo_to_smt n1)
             (SmtTerm.plus (__eo_to_smt n2) (SmtTerm.Numeral 0)))
           (SmtTerm.neg (__eo_to_smt m1) (__eo_to_smt n2)))
-    rw [smtx_eval_str_substr_term_eq, smtx_eval_str_substr_term_eq,
-      smtx_eval_str_substr_term_eq, smtx_eval_plus_term_eq,
-      smtx_eval_plus_term_eq, smtx_eval_neg_term_eq_local,
+    rw [model_eval_str_substr_eq, model_eval_str_substr_eq,
+      model_eval_str_substr_eq, model_eval_plus_eq,
+      model_eval_plus_eq, model_eval_neg_eq,
       hSEval, hN1Eval, hM1Eval, hN2Eval, hM2Eval,
-      smtx_eval_numeral_term_eq]
+      model_eval_numeral_eq]
     simp [__smtx_model_eval_str_substr, __smtx_model_eval_plus,
       __smtx_model_eval__, native_zplus, SmtEval.native_zplus, native_zneg,
       Int.sub_eq_add_neg, hElem, elem_typeof_pack_seq,

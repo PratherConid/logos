@@ -444,7 +444,7 @@ private theorem smtx_model_eval_str_in_re_sigma_star_rec
                     have hRv : rv = SmtRegLan.epsilon := by
                       change __smtx_model_eval M (SmtTerm.str_to_re (SmtTerm.String (native_string_lit ""))) =
                           SmtValue.RegLan rv at hREval
-                      rw [__smtx_model_eval.eq_108, __smtx_model_eval.eq_4] at hREval
+                      rw [model_eval_str_to_re_eq, model_eval_string_eq] at hREval
                       have hsimpa := hREval.symm
                       try simp [__smtx_model_eval_str_to_re, native_str_to_re, native_pack_string] at hsimpa ⊢
                       exact hsimpa
@@ -462,9 +462,9 @@ private theorem smtx_model_eval_str_in_re_sigma_star_rec
                         SmtValue.Boolean
                           (decide ((((native_unpack_string ss).length : Int) %
                             (Int.ofNat (n + 0))) = 0))
-                    rw [smtx_eval_eq_term_eq, __smtx_model_eval.eq_28,
-                      smtx_eval_str_len_term_eq, __smtx_model_eval.eq_2,
-                      __smtx_model_eval.eq_2, hSEval]
+                    rw [smtx_eval_eq_term_eq, model_eval_mod_eq,
+                      smtx_eval_str_len_term_eq, model_eval_numeral_eq,
+                      model_eval_numeral_eq, hSEval]
                     have hnInt : (Int.ofNat n) ≠ 0 := by
                       intro hZero
                       exact hn (Int.ofNat_eq_zero.mp hZero)
@@ -497,7 +497,7 @@ private theorem smtx_model_eval_str_in_re_sigma_star_rec
                           change __smtx_model_eval M
                               (SmtTerm.re_concat SmtTerm.re_allchar (__eo_to_smt x)) =
                             SmtValue.RegLan rv at hREval
-                          rw [__smtx_model_eval.eq_115, __smtx_model_eval.eq_105] at hREval
+                          rw [model_eval_re_concat_eq, model_eval_re_allchar_eq] at hREval
                           cases hTailEval : __smtx_model_eval M (__eo_to_smt x) with
                           | RegLan rvTail =>
                               have hRv : rv = native_re_concat native_re_allchar rvTail := by
@@ -679,7 +679,7 @@ private theorem smtx_model_eval_str_in_re_eq_sigma_star_side
       SmtValue.Boolean
         (decide ((((native_unpack_string ss).length : Int) %
           (Int.ofNat (0 + m))) = 0))
-  rw [__smtx_model_eval.eq_120, __smtx_model_eval.eq_109]
+  rw [model_eval_str_in_re_eq, model_eval_re_mult_eq]
   rw [hSEval, hREval]
   subst rv
   have hm : m ≠ 0 := by

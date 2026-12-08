@@ -172,7 +172,7 @@ theorem EvaluateProofInternal.eo_to_q_int_arg_of_nonstuck
     exact ⟨n, rfl⟩
   case Rational q =>
     change __smtx_typeof (SmtTerm.Rational q) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_3] at hxTy
+    rw [typeof_rational_eq] at hxTy
     cases hxTy
 
 theorem EvaluateProofInternal.eo_to_q_real_arg_of_nonstuck
@@ -183,7 +183,7 @@ theorem EvaluateProofInternal.eo_to_q_real_arg_of_nonstuck
   cases x <;> try simp [__eo_to_q] at hNe
   case Numeral n =>
     change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Real at hxTy
-    rw [__smtx_typeof.eq_2] at hxTy
+    rw [typeof_numeral_eq] at hxTy
     cases hxTy
   case Rational q =>
     exact ⟨q, rfl⟩
@@ -196,18 +196,18 @@ theorem EvaluateProofInternal.eo_to_z_real_arg_of_nonstuck
   cases x <;> try simp [__eo_to_z] at hNe
   case Numeral n =>
     change __smtx_typeof (SmtTerm.Numeral n) = SmtType.Real at hxTy
-    rw [__smtx_typeof.eq_2] at hxTy
+    rw [typeof_numeral_eq] at hxTy
     cases hxTy
   case Rational q =>
     exact ⟨q, rfl⟩
   case String s =>
     change __smtx_typeof (SmtTerm.String s) = SmtType.Real at hxTy
-    rw [__smtx_typeof.eq_4] at hxTy
+    rw [typeof_string_eq] at hxTy
     cases hValid : native_string_valid s <;>
       simp [native_ite, hValid] at hxTy
   case Binary w n =>
     change __smtx_typeof (SmtTerm.Binary w n) = SmtType.Real at hxTy
-    rw [__smtx_typeof.eq_5] at hxTy
+    rw [typeof_binary_eq] at hxTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq n (native_mod_total n (native_int_pow2 w))) <;>
@@ -233,7 +233,7 @@ theorem EvaluateProofInternal.eo_is_int_result_rel
       __smtx_model_eval_to_int, __smtx_model_eval_to_real,
       __smtx_model_eval_eq, native_veq, __eo_to_z, __eo_to_q,
       __eo_eq, native_teq, hFloor, hCastWhole, hWhole]
-    rw [__smtx_model_eval.eq_1]
+    rw [RuleProofs.model_eval_boolean_eq]
   · have hWhole' : q ≠ native_to_real (native_to_int q) := by
       intro h
       exact hWhole h.symm
@@ -241,7 +241,7 @@ theorem EvaluateProofInternal.eo_is_int_result_rel
       __smtx_model_eval_to_int, __smtx_model_eval_to_real,
       __smtx_model_eval_eq, native_veq, __eo_to_z, __eo_to_q,
       __eo_eq, native_teq, hFloor, hCastWhole, hWhole, hWhole']
-    rw [__smtx_model_eval.eq_1]
+    rw [RuleProofs.model_eval_boolean_eq]
 
 theorem EvaluateProofInternal.eo_lt_int_run_args_of_nonstuck
     (x y : Term)
@@ -280,7 +280,7 @@ theorem EvaluateProofInternal.eo_lt_int_run_args_of_nonstuck
       ⟨qx, _qNegY, hx, _hNegY⟩
     rw [hx] at hxTy
     change __smtx_typeof (SmtTerm.Rational qx) = SmtType.Int at hxTy
-    rw [__smtx_typeof.eq_3] at hxTy
+    rw [typeof_rational_eq] at hxTy
     cases hxTy
 
 theorem EvaluateProofInternal.eo_lt_real_run_args_of_nonstuck
@@ -304,7 +304,7 @@ theorem EvaluateProofInternal.eo_lt_real_run_args_of_nonstuck
       ⟨nx, _nNegY, hx, _hNegY⟩
     rw [hx] at hxTy
     change __smtx_typeof (SmtTerm.Numeral nx) = SmtType.Real at hxTy
-    rw [__smtx_typeof.eq_2] at hxTy
+    rw [typeof_numeral_eq] at hxTy
     cases hxTy
   · rcases hInnerReal with ⟨q, hInner⟩
     have hInnerTy :

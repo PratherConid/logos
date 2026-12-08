@@ -1707,6 +1707,77 @@ theorem scratch_eo_eq_seq_unit_empty_false (e1 U : Term) :
     Term.Boolean false := by
   simp [Term.seq_empty, __eo_eq, native_teq]
 
+/-- `__seq_distinct_terms` is stuck when `s` is stuck. -/
+private theorem seq_distinct_terms_s_stuck_eq (t a : Term) (hT : t ≠ Term.Stuck) :
+    __seq_distinct_terms t Term.Stuck a = Term.Stuck := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `str_concat (seq_unit e) ts` and
+`str_concat (seq_unit e2) ss`. -/
+private theorem seq_distinct_terms_str_concat_eq (x e ts e2 ss : Term) (hX : x ≠ Term.Stuck) :
+    __seq_distinct_terms
+      (Term.Apply
+        (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.seq_unit) e))
+        ts)
+      (Term.Apply
+        (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.seq_unit) e2))
+        ss)
+      x =
+      __eo_ite (__eo_ite (__eo_eq e e2) (Term.Boolean false) (__are_distinct_terms_type e e2 x))
+        (Term.Boolean true)
+        (__seq_distinct_terms ts ss x) := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `seq_unit e` and `seq_unit e2`. -/
+private theorem seq_distinct_terms_seq_unit_eq (x e e2 : Term) (hX : x ≠ Term.Stuck) :
+    __seq_distinct_terms (Term.Apply (Term.UOp UserOp.seq_unit) e)
+      (Term.Apply (Term.UOp UserOp.seq_unit) e2)
+      x =
+      __eo_ite (__eo_eq e e2) (Term.Boolean false) (__are_distinct_terms_type e e2 x) := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `str_concat (seq_unit e) ts` and `seq_unit e2`. -/
+private theorem seq_distinct_terms_str_concat_seq_unit_eq (x e ts e2 : Term) (hX : x ≠ Term.Stuck) :
+    __seq_distinct_terms
+      (Term.Apply
+        (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.seq_unit) e))
+        ts)
+      (Term.Apply (Term.UOp UserOp.seq_unit) e2)
+      x =
+      __eo_ite (__eo_ite (__eo_eq e e2) (Term.Boolean false) (__are_distinct_terms_type e e2 x))
+        (Term.Boolean true)
+        (__seq_is_non_empty ts) := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `seq_unit e` and `str_concat (seq_unit e2) ss`. -/
+private theorem seq_distinct_terms_seq_unit_str_concat_eq (x e e2 ss : Term) (hX : x ≠ Term.Stuck) :
+    __seq_distinct_terms (Term.Apply (Term.UOp UserOp.seq_unit) e)
+      (Term.Apply
+        (Term.Apply (Term.UOp UserOp.str_concat) (Term.Apply (Term.UOp UserOp.seq_unit) e2))
+        ss)
+      x =
+      __eo_ite (__eo_ite (__eo_eq e e2) (Term.Boolean false) (__are_distinct_terms_type e e2 x))
+        (Term.Boolean true)
+        (__seq_is_non_empty ss) := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `seq_empty`. -/
+private theorem seq_distinct_terms_s_seq_empty_eq
+    (t a U : Term) (hT : t ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
+    __seq_distinct_terms t (Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) a =
+      __seq_is_non_empty t := by
+  simp only [__seq_distinct_terms]
+
+/-- The arm of `__seq_distinct_terms` for `seq_empty`. -/
+private theorem seq_distinct_terms_t_seq_empty_eq
+    (s a U : Term) (hS : s ≠ Term.Stuck)
+    (hSSeqEmpty : ∀ (U : Term),
+      s ≠ Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U))
+    (hA : a ≠ Term.Stuck) :
+    __seq_distinct_terms (Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) s a =
+      __seq_is_non_empty s := by
+  simp only [__seq_distinct_terms]
+
 theorem scratch_seq_distinct_empty_left_nonempty (tail A U : Term)
     (hANe : A ≠ Term.Stuck)
     (h :
@@ -1720,13 +1791,13 @@ theorem scratch_seq_distinct_empty_left_nonempty (tail A U : Term)
     simp [emp, Term.seq_empty]
   by_cases hTailStuck : tail = Term.Stuck
   · subst tail
-    rw [__seq_distinct_terms.eq_2 emp A hEmpNe] at h
+    rw [seq_distinct_terms_s_stuck_eq emp A hEmpNe] at h
     cases h
   by_cases hTailEmpty : ∃ V, tail = Term.seq_empty (Term.Apply (Term.UOp UserOp.Seq) V)
   · rcases hTailEmpty with ⟨V, rfl⟩
-    rw [__seq_distinct_terms.eq_8 emp A V hEmpNe hANe] at h
+    rw [seq_distinct_terms_s_seq_empty_eq emp A V hEmpNe hANe] at h
     simp [emp, __seq_is_non_empty] at h
-  · rw [__seq_distinct_terms.eq_9 tail A U hTailStuck
+  · rw [seq_distinct_terms_t_seq_empty_eq tail A U hTailStuck
       (by intro V hV; exact hTailEmpty ⟨V, hV⟩) hANe] at h
     exact h
 
@@ -1767,8 +1838,8 @@ theorem scratch_seq_concat_empty_head_guard
   · rcases hxConcat with ⟨e2, tail, rfl⟩
     dsimp [head, whole, empty] at hDistinct ⊢
     rw [scratch_eo_eq_seq_unit_concat_false, eo_ite_false]
-    rw [__seq_distinct_terms.eq_7 A e e2 tail hANe]
-    rw [__seq_distinct_terms.eq_4 A e
+    rw [seq_distinct_terms_seq_unit_str_concat_eq A e e2 tail hANe]
+    rw [seq_distinct_terms_str_concat_eq A e
       (Term.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) e2 tail hANe] at hDistinct
     rcases eo_ite_true_cases_local hDistinct with ⟨hInner, _⟩ | ⟨hInnerFalse, hTailDistinct⟩
     · rw [hInner, eo_ite_true]
@@ -1780,7 +1851,7 @@ theorem scratch_seq_concat_empty_head_guard
       ∃ e2, x = Term.Apply (Term.UOp UserOp.seq_unit) e2
   · rcases hxUnit with ⟨e2, rfl⟩
     dsimp [head, whole, empty] at hDistinct ⊢
-    rw [__seq_distinct_terms.eq_6 A e
+    rw [seq_distinct_terms_str_concat_seq_unit_eq A e
       (Term.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) e2 hANe] at hDistinct
     have hInner :
         __eo_ite (__eo_eq e e2) (Term.Boolean false)
@@ -1797,7 +1868,7 @@ theorem scratch_seq_concat_empty_head_guard
         Term.Boolean false :=
       scratch_eo_eq_seq_unit_false_of_elem_false e e2 hElemEqFalse
     rw [hHeadEqFalse, eo_ite_false]
-    rw [__seq_distinct_terms.eq_5 A e e2 hANe]
+    rw [seq_distinct_terms_seq_unit_eq A e e2 hANe]
     exact hInner
   by_cases hxEmpty :
       ∃ U, x = Term.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)
@@ -1807,7 +1878,7 @@ theorem scratch_seq_concat_empty_head_guard
     have hHeadNe :
         Term.Apply (Term.UOp UserOp.seq_unit) e ≠ Term.Stuck := by
       simp
-    rw [__seq_distinct_terms.eq_8
+    rw [seq_distinct_terms_s_seq_empty_eq
       (Term.Apply (Term.UOp UserOp.seq_unit) e) A U hHeadNe hANe]
     simp [__seq_is_non_empty]
   · exfalso
@@ -2456,7 +2527,7 @@ theorem scratch_string_seq_type_char (w : native_String) (T : SmtType)
     (hTy : __smtx_typeof (__eo_to_smt (Term.String w)) = SmtType.Seq T) :
     T = SmtType.Char := by
   rw [show __eo_to_smt (Term.String w) = SmtTerm.String w from rfl] at hTy
-  rw [__smtx_typeof.eq_4] at hTy
+  rw [typeof_string_eq] at hTy
   cases hvalid : native_string_valid w
   · simp [hvalid, native_ite] at hTy
   · simp [hvalid, native_ite] at hTy
@@ -2466,7 +2537,7 @@ theorem scratch_empty_string_type :
     __smtx_typeof (__eo_to_smt (Term.String [])) =
       SmtType.Seq SmtType.Char := by
   change __smtx_typeof (SmtTerm.String []) = SmtType.Seq SmtType.Char
-  rw [__smtx_typeof.eq_4]
+  rw [typeof_string_eq]
   simp [native_string_valid, native_ite]
 
 theorem scratch_atomChainTerm_smt_type (T : SmtType) (ex : Term)
@@ -2800,14 +2871,6 @@ theorem scratch_str_flatten_eq_default_of_not_str_concat (x : Term)
   | _ =>
       simp [__str_flatten]
 
-/-- `__str_flatten` of a concatenation whose head is a concatenation joins the
-flattened head and tail. -/
-theorem str_flatten_concat_concat_eq (a a2 b : Term) :
-    __str_flatten (mkConcat (mkConcat a a2) b) =
-      __eo_list_concat (Term.UOp UserOp.str_concat) (__str_flatten (mkConcat a a2))
-        (__str_flatten b) := by
-  rfl
-
 /-- Induction on a term by the arms of `__str_flatten`: a concatenation whose head is
 a concatenation, any other concatenation, and any other term (`Stuck` too). It stands
 in for the `induct` lemma of `__str_flatten`, which Lean makes on demand in each module
@@ -2842,7 +2905,7 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
   induction t using str_flatten_induction with
   | concatConcat a a2 b ih1 ih2 =>
       intro T hTy hFlatNe
-      rw [str_flatten_concat_concat_eq] at hFlatNe ⊢
+      rw [str_flatten_str_concat_str_concat_eq] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
         strConcat_args_of_seq_type (mkConcat a a2) b T hTy
       have hLists := scratch_list_concat_lists_of_ne_stuck
@@ -3079,7 +3142,7 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
   induction t using str_flatten_induction with
   | concatConcat a a2 b ih1 ih2 =>
       intro S T hTy hEval hFlatNe
-      rw [str_flatten_concat_concat_eq] at hFlatNe ⊢
+      rw [str_flatten_str_concat_str_concat_eq] at hFlatNe ⊢
       obtain ⟨hHeadTy, hTailTy⟩ :=
         strConcat_args_of_seq_type (mkConcat a a2) b T hTy
       obtain ⟨⟨Shead, hHeadEval⟩, ⟨Stail, hTailEval⟩⟩ :=

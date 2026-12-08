@@ -12,12 +12,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem smtx_eval_str_rev_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_rev x) =
-      __smtx_model_eval_str_rev (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_seq_unit_term_eq'
     (M : SmtModel) (x : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_unit x) =
@@ -117,7 +111,7 @@ private theorem facts___eo_prog_seq_rev_unit_impl
     change __smtx_model_eval M
         (SmtTerm.str_rev (SmtTerm.seq_unit (__eo_to_smt a1))) =
       __smtx_model_eval M (SmtTerm.seq_unit (__eo_to_smt a1))
-    rw [smtx_eval_str_rev_term_eq, smtx_eval_seq_unit_term_eq']
+    rw [model_eval_str_rev_eq, smtx_eval_seq_unit_term_eq']
     simp [__smtx_model_eval_str_rev, native_seq_rev, native_unpack_seq,
       native_pack_seq, __smtx_elem_typeof_seq_value]
   rw [hProg]

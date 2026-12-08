@@ -192,21 +192,6 @@ private theorem lhs_type_ne_stuck_of_generated_type_bool
   exact (RuleProofs.eo_typeof_eq_bool_operands_not_stuck
     (__eo_typeof lhs) (__eo_typeof rhsGen) hTy).1
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_concat_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat x y) =
-      __smtx_model_eval_str_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_replace_nil
     (xs repl : List SmtValue) :
     native_seq_replace xs [] repl = repl ++ xs := by
@@ -407,11 +392,11 @@ private theorem facts___eo_prog_str_replace_empty_impl
         (SmtTerm.str_concat (__eo_to_smt s)
           (SmtTerm.str_concat (__eo_to_smt t)
             (__eo_to_smt (__seq_empty (__eo_typeof s)))))
-    rw [smtx_eval_str_replace_term_eq]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt s)
+    rw [model_eval_str_replace_eq]
+    rw [model_eval_str_concat_eq M (__eo_to_smt s)
       (SmtTerm.str_concat (__eo_to_smt t)
         (__eo_to_smt (__seq_empty (__eo_typeof s))))]
-    rw [smtx_eval_str_concat_term_eq M (__eo_to_smt t)
+    rw [model_eval_str_concat_eq M (__eo_to_smt t)
       (__eo_to_smt (__seq_empty (__eo_typeof s)))]
     rw [hTEval, hSEval, hREval, hEmptyEval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_str_concat,

@@ -104,39 +104,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_leq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq x y) =
-      __smtx_model_eval_leq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq
     (M : SmtModel) (b : Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
@@ -384,8 +351,8 @@ private theorem facts___eo_prog_str_substr_eq_empty_leq_len_impl
               (SmtTerm.geq (__eo_to_smt n) (SmtTerm.Numeral 0))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq, hNEval,
-          smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq] at hEval
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hNEval,
+          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
         have hLeBool : native_zleq 0 ni = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, native_veq] using hEval
@@ -399,8 +366,8 @@ private theorem facts___eo_prog_str_substr_eq_empty_leq_len_impl
               (SmtTerm.gt (__eo_to_smt m) (SmtTerm.Numeral 0))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq, hMEval,
-          smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq] at hEval
+        rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hMEval,
+          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
         have hGtBool : native_zlt 0 mi = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_gt,
             __smtx_model_eval_lt, native_veq] using hEval
@@ -414,7 +381,7 @@ private theorem facts___eo_prog_str_substr_eq_empty_leq_len_impl
               (SmtTerm.Numeral 0)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hEmpEval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_eq, __smtx_model_eval_str_len,
           native_veq, SmtEval.native_zeq] using hEval
   have hEmpNil : native_unpack_seq empSeq = [] := by
@@ -447,9 +414,9 @@ private theorem facts___eo_prog_str_substr_eq_empty_leq_len_impl
           (__eo_to_smt emp)) =
       __smtx_model_eval M
         (SmtTerm.leq (SmtTerm.str_len (__eo_to_smt s)) (__eo_to_smt n))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_substr_term_eq, hSEval,
+    rw [smtx_eval_eq_term_eq, model_eval_str_substr_eq, hSEval,
       hNEval, hMEval, hEmpEval]
-    rw [smtx_eval_leq_term_eq, smtx_eval_str_len_term_eq, hSEval, hNEval]
+    rw [model_eval_leq_eq, smtx_eval_str_len_term_eq, hSEval, hNEval]
     simp [__smtx_model_eval_eq, __smtx_model_eval_str_substr,
       __smtx_model_eval_leq, __smtx_model_eval_str_len, native_seq_len,
       hSElem,

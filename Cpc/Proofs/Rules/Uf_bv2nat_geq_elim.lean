@@ -55,64 +55,6 @@ private theorem smtx_eval_boolean_term_eq
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_lt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.lt x y) =
-      __smtx_model_eval_lt (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_int_pow2_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.int_pow2 x) =
-      __smtx_model_eval_int_pow2 (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_bvuge_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvuge x y) =
-      __smtx_model_eval_bvuge (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_typeof_geq_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.geq x y) =
-      __smtx_typeof_arith_overload_op_2_ret (__smtx_typeof x) (__smtx_typeof y)
-        SmtType.Bool := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_lt_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.lt x y) =
-      __smtx_typeof_arith_overload_op_2_ret (__smtx_typeof x) (__smtx_typeof y)
-        SmtType.Bool := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_int_pow2_term_eq
-    (x : SmtTerm) :
-    __smtx_typeof (SmtTerm.int_pow2 x) =
-      native_ite (native_Teq (__smtx_typeof x) SmtType.Int) SmtType.Int
-        SmtType.None := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_bvuge_term_eq
-    (x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.bvuge x y) =
-      __smtx_typeof_bv_op_2_ret (__smtx_typeof x) (__smtx_typeof y)
-        SmtType.Bool := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem smtx_typeof_ite_term_eq
-    (c t e : SmtTerm) :
-    __smtx_typeof (SmtTerm.ite c t e) =
-      __smtx_typeof_ite (__smtx_typeof c) (__smtx_typeof t) (__smtx_typeof e) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
 /-! ## Requires-guard / premise-shape helpers -/
 
 private theorem eq_of_eo_eq_true (x y : Term)
@@ -235,8 +177,7 @@ private theorem prog_uf_bv2nat_geq_elim_eq (x1 n1 w1 lw lx : Term)
           (Term.Apply (Term.UOp UserOp._at_bvsize) lx))) =
       __eo_requires (__eo_and (__eo_eq w1 lw) (__eo_eq x1 lx))
         (Term.Boolean true) (ufGeqElimConclusion x1 n1 w1) := by
-  rw [__eo_prog_uf_bv2nat_geq_elim.eq_4 x1 n1 w1 lw lx
-    (fun hc => hX hc) (fun hc => hN hc) (fun hc => hW hc)]
+  simp only [__eo_prog_uf_bv2nat_geq_elim]
 
 /-! ## Typing inversion (factored into small lemmas) -/
 
@@ -667,7 +608,7 @@ private theorem eval_lhs_matches_rhs
             (SmtTerm.int_to_bv (SmtTerm.Numeral k) (__eo_to_smt n)))) := by rfl
   rw [hLhsToSmt, hRhsToSmt]
   -- evaluate LHS.
-  rw [smtx_eval_geq_term_eq, smtx_eval_ubv_to_int_term_eq, hEvalX, hEvalN]
+  rw [model_eval_geq_eq, smtx_eval_ubv_to_int_term_eq, hEvalX, hEvalN]
   simp only [__smtx_model_eval_ubv_to_int]
   -- LHS value = geq (Numeral a) (Numeral nv) = leq nv a = Boolean (zleq nv a)
   have hLhsVal :
@@ -676,10 +617,10 @@ private theorem eval_lhs_matches_rhs
     simp [__smtx_model_eval_geq, __smtx_model_eval_leq]
   rw [hLhsVal]
   -- evaluate RHS.
-  rw [smtx_eval_ite_term_eq, smtx_eval_geq_term_eq, smtx_eval_int_pow2_term_eq,
+  rw [smtx_eval_ite_term_eq, model_eval_geq_eq, model_eval_int_pow2_eq,
     hEvalN]
   have hPow : __smtx_model_eval M (SmtTerm.Numeral k) = SmtValue.Numeral k := by
-    rw [__smtx_model_eval.eq_2]
+    rw [model_eval_numeral_eq]
   rw [hPow]
   simp only [__smtx_model_eval_int_pow2]
   have hGuard1 :
@@ -711,9 +652,9 @@ private theorem eval_lhs_matches_rhs
         intro hc; exact hG1 (by simpa [SmtEval.native_zleq] using hc)
       simp only [native_Int] at *; omega
     -- evaluate inner guard2 = lt n 0
-    rw [smtx_eval_ite_term_eq, smtx_eval_lt_term_eq, hEvalN]
+    rw [smtx_eval_ite_term_eq, model_eval_lt_eq, hEvalN]
     have hZero : __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 := by
-      rw [__smtx_model_eval.eq_2]
+      rw [model_eval_numeral_eq]
     rw [hZero]
     have hGuard2 :
         __smtx_model_eval_lt (SmtValue.Numeral nv) (SmtValue.Numeral 0) =
@@ -742,7 +683,7 @@ private theorem eval_lhs_matches_rhs
           intro hc; exact hG2 (by simpa [SmtEval.native_zlt] using hc)
         simp only [native_Int] at *; omega
       -- evaluate bvuge x (int_to_bv k n)
-      rw [smtx_eval_bvuge_term_eq, smtx_eval_int_to_bv_term_eq, hEvalX, hEvalN,
+      rw [model_eval_bvuge_eq, smtx_eval_int_to_bv_term_eq, hEvalX, hEvalN,
         hPow]
       simp only [__smtx_model_eval_int_to_bv]
       -- int_to_bv k nv = Binary k (mod nv 2^k) = Binary k nv (since 0<=nv<2^k)
@@ -795,7 +736,7 @@ private theorem facts_conclusion_impl
       simpa [__eo_to_smt_type] using this
     have hToSmt : __eo_to_smt (ufGeqElimLhs x n) =
         SmtTerm.geq (SmtTerm.ubv_to_int (__eo_to_smt x)) (__eo_to_smt n) := by rfl
-    rw [hToSmt, smtx_typeof_geq_term_eq, smtx_typeof_ubv_to_int_term_eq,
+    rw [hToSmt, typeof_geq_eq, smtx_typeof_ubv_to_int_term_eq,
       hxSmtTy, hnSmtTy]
     simp [__smtx_typeof_bv_op_1_ret, __smtx_typeof_arith_overload_op_2_ret]
   have hRhsSmtTy : __smtx_typeof (__eo_to_smt (ufGeqElimRhs x n w)) = SmtType.Bool := by
@@ -820,14 +761,14 @@ private theorem facts_conclusion_impl
             (SmtTerm.bvuge (__eo_to_smt x)
               (SmtTerm.int_to_bv (SmtTerm.Numeral k) (__eo_to_smt n)))) := by rfl
     rw [hToSmt]
-    rw [smtx_typeof_ite_term_eq, smtx_typeof_geq_term_eq, smtx_typeof_int_pow2_term_eq,
-      smtx_typeof_ite_term_eq, smtx_typeof_lt_term_eq, smtx_typeof_bvuge_term_eq,
+    rw [typeof_ite_eq, typeof_geq_eq, typeof_int_pow2_eq,
+      typeof_ite_eq, typeof_lt_eq, typeof_bvuge_eq,
       smtx_typeof_int_to_bv_term_eq]
     rw [hnSmtTy, hxSmtTy]
     have hNumTy : __smtx_typeof (SmtTerm.Numeral k) = SmtType.Int := by
-      rw [__smtx_typeof.eq_2]
+      rw [typeof_numeral_eq]
     have hNum0Ty : __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int := by
-      rw [__smtx_typeof.eq_2]
+      rw [typeof_numeral_eq]
     rw [hNumTy, hNum0Ty]
     have hBoolFalseTy : __smtx_typeof (SmtTerm.Boolean false) = SmtType.Bool := by
       rw [__smtx_typeof.eq_def] <;> simp only

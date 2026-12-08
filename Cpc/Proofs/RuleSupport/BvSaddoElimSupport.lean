@@ -423,13 +423,6 @@ theorem eval_bvSaddoBranch
     (ba && (bb && true)) (bc && true) hAB hCTrue
   simpa [bvSaddoBranch] using hAll
 
-private theorem smtx_eval_bvadd_term_eq_saddo
-    (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvadd a b) =
-      __smtx_model_eval_bvadd
-        (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem eval_bvSaddoSum
     (M : SmtModel) (x y : Term) (W A B : Nat)
     (hx : __smtx_model_eval M (__eo_to_smt x) =
@@ -462,8 +455,8 @@ theorem eval_bvSaddoSum
   change __smtx_model_eval M
       (SmtTerm.bvadd (__eo_to_smt x)
         (SmtTerm.bvadd (__eo_to_smt y) (__eo_to_smt (bvSaddoNil x)))) = _
-  rw [smtx_eval_bvadd_term_eq_saddo,
-    smtx_eval_bvadd_term_eq_saddo, hx, hy, hNilEval]
+  rw [model_eval_bvadd_eq,
+    model_eval_bvadd_eq, hx, hy, hNilEval]
   change SmtValue.Binary (native_nat_to_int W)
       (native_mod_total
         (native_zplus (A : Int)
@@ -784,6 +777,39 @@ private theorem facts_bv_saddo_term
 def bvSaddoProgram (x y nm : Term) : Term :=
   __eo_prog_bv_saddo_eliminate x y nm (Proof.pf (bvSdivPrem x nm))
 
+/-! The arms of `__eo_prog_bv_saddo_eliminate` that this module and its importers rewrite with. Lean
+makes the equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and
+numbers them by arm (`eq_N`), so the arms are named here once. -/
+
+/-- `__eo_prog_bv_saddo_eliminate` is stuck when `x` is stuck. -/
+theorem prog_bv_saddo_eliminate_x_stuck_eq (y wm : Term) (pf : Proof) :
+    __eo_prog_bv_saddo_eliminate Term.Stuck y wm pf = Term.Stuck := by
+  simp only [__eo_prog_bv_saddo_eliminate]
+
+/-- `__eo_prog_bv_saddo_eliminate` is stuck when `y` is stuck. -/
+theorem prog_bv_saddo_eliminate_y_stuck_eq (x wm : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_saddo_eliminate x Term.Stuck wm pf = Term.Stuck := by
+  simp only [__eo_prog_bv_saddo_eliminate]
+
+/-- `__eo_prog_bv_saddo_eliminate` is stuck when `wm` is stuck. -/
+theorem prog_bv_saddo_eliminate_wm_stuck_eq
+    (x y : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
+    __eo_prog_bv_saddo_eliminate x y Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_saddo_eliminate]
+
+/-- `__eo_prog_bv_saddo_eliminate` is stuck when no earlier arm matches. -/
+theorem prog_bv_saddo_eliminate_other_eq
+    (x y wm : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck)
+    (hWm : wm ≠ Term.Stuck)
+    (hPf : ∀ (nm2 x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) nm2)
+          (Term.Apply
+            (Term.Apply (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp._at_bvsize) x2))
+            (Term.Numeral 1)))) :
+    __eo_prog_bv_saddo_eliminate x y wm pf = Term.Stuck := by
+  simp only [__eo_prog_bv_saddo_eliminate]
+
 private theorem bv_saddo_program_eq_term_of_ne_stuck_and_nil
     (x y nm : Term) :
     x ≠ Term.Stuck -> y ≠ Term.Stuck -> nm ≠ Term.Stuck ->
@@ -794,8 +820,7 @@ private theorem bv_saddo_program_eq_term_of_ne_stuck_and_nil
       __eo_nil (Term.UOp UserOp.bvadd) (__eo_typeof x) ≠ Term.Stuck := by
     simpa [bvSaddoNil] using hNilNe
   unfold bvSaddoProgram bvSdivPrem
-  rw [__eo_prog_bv_saddo_eliminate.eq_4 x y nm nm x
-    hXNe hYNe hNmNe]
+  simp only [__eo_prog_bv_saddo_eliminate]
   simp [bvSaddoTerm, bvSaddoLhs, bvSaddoRhs, bvSaddoBranch,
     bvSaddoAnd, bvSaddoOr, bvSaddoSum, bvSaddoNil, bvSaddoBitEq,
     bvSaddoZeroBit, bvSdivSign, bvSdivExtract, bvSdivBitOne,
@@ -820,8 +845,7 @@ theorem bv_saddo_program_eq_term_of_type_bool (x y nm : Term) :
       simpa [bvSaddoNil] using hNil
     have hProgStuck : bvSaddoProgram x y nm = Term.Stuck := by
       unfold bvSaddoProgram bvSdivPrem
-      rw [__eo_prog_bv_saddo_eliminate.eq_4 x y nm nm x
-        hXNe hYNe hNmNe]
+      simp only [__eo_prog_bv_saddo_eliminate]
       simp [bvSaddoNil, __eo_requires, __eo_and, __eo_eq, __eo_mk_apply,
         native_ite, native_teq, native_not, SmtEval.native_not,
         native_and, SmtEval.native_and, hXNe, hNmNe, hNil']
@@ -839,22 +863,22 @@ theorem bv_saddo_eliminate_shape_of_ne_stuck (x y nm P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_saddo_eliminate.eq_1 y nm (Proof.pf P))
+    exact hProg (prog_bv_saddo_eliminate_x_stuck_eq y nm (Proof.pf P))
   have hYNe : y ≠ Term.Stuck := by
     intro hY
     subst y
     exact hProg
-      (__eo_prog_bv_saddo_eliminate.eq_2 x nm (Proof.pf P) hXNe)
+      (prog_bv_saddo_eliminate_y_stuck_eq x nm (Proof.pf P) hXNe)
   have hNmNe : nm ≠ Term.Stuck := by
     intro hNm
     subst nm
     exact hProg
-      (__eo_prog_bv_saddo_eliminate.eq_3 x y (Proof.pf P) hXNe hYNe)
+      (prog_bv_saddo_eliminate_wm_stuck_eq x y (Proof.pf P) hXNe hYNe)
   refine ⟨hXNe, hYNe, hNmNe, ?_⟩
   by_cases hShape : ∃ pnm px, P = bvSdivPrem px pnm
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_saddo_eliminate.eq_5 x y nm (Proof.pf P)
+      (prog_bv_saddo_eliminate_other_eq x y nm (Proof.pf P)
         hXNe hYNe hNmNe (by
           intro pnm px hP
           cases hP

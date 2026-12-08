@@ -26,6 +26,20 @@ private abbrev orTaut2Tail (w ys zs : Term) : Term :=
 private abbrev orTaut2Outer (xs w ys zs : Term) : Term :=
   __eo_list_concat (Term.UOp UserOp.or) xs (orTaut2Tail w ys zs)
 
+/-- The last arm of `__eo_prog_bool_or_taut2`, when no earlier arm matches. -/
+private theorem prog_bool_or_taut2_other_eq
+    (xs w ys zs : Term) (hXs : xs ≠ Term.Stuck) (hW : w ≠ Term.Stuck) (hYs : ys ≠ Term.Stuck)
+    (hZs : zs ≠ Term.Stuck) :
+    __eo_prog_bool_or_taut2 xs w ys zs =
+      __eo_mk_apply
+        (__eo_mk_apply (Term.UOp UserOp.eq)
+          (__eo_list_concat (Term.UOp UserOp.or) xs
+            (__eo_mk_apply (Term.Apply (Term.UOp UserOp.or) (Term.Apply (Term.UOp UserOp.not) w))
+              (__eo_list_concat (Term.UOp UserOp.or) ys
+                (Term.Apply (Term.Apply (Term.UOp UserOp.or) w) zs)))))
+        (Term.Boolean true) := by
+  simp only [__eo_prog_bool_or_taut2]
+
 private theorem prog_bool_or_taut2_eq_of_ne_stuck
     (xs w ys zs : Term) :
     xs ≠ Term.Stuck ->
@@ -37,7 +51,7 @@ private theorem prog_bool_or_taut2_eq_of_ne_stuck
         (orTaut2Outer xs w ys zs)) (Term.Boolean true) := by
   intro hXs hW hYs hZs
   simpa [orTaut2Outer, orTaut2Tail, orTaut2Inner, eoOr, eoNot] using
-    __eo_prog_bool_or_taut2.eq_5 xs w ys zs hXs hW hYs hZs
+    prog_bool_or_taut2_other_eq xs w ys zs hXs hW hYs hZs
 
 private theorem facts___eo_prog_bool_or_taut2_impl
     (M : SmtModel) (hM : model_wf M) (xs w ys zs : Term) :

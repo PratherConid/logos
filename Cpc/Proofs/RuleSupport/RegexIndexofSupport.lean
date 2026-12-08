@@ -65,7 +65,7 @@ private theorem prefix_go_some_spec (r : SmtRegLan) :
         native_str_in_re (xs.take (found - n)) r = true
   | [], n, found, hValid, hFind => by
       simp only [impl_native_string_to_values, List.map] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_1] at hFind
+      rw [impl_native_re_prefix_match_len_go_nil_eq] at hFind
       split at hFind
       · cases hFind
         simp [native_str_in_re, native_re_str_valid, native_string_valid, *]
@@ -75,7 +75,7 @@ private theorem prefix_go_some_spec (r : SmtRegLan) :
           native_string_valid cs = true := by
         simpa [native_string_valid] using hValid
       simp only [impl_native_string_to_values, List.map] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_2] at hFind
+      rw [impl_native_re_prefix_match_len_go_cons_eq] at hFind
       split at hFind
       · cases hFind
         simp [native_str_in_re, native_re_str_valid, native_string_valid, *]
@@ -115,7 +115,7 @@ private theorem prefix_go_none_spec (r : SmtRegLan) :
       have hk0 : k = 0 := by simpa using hk
       subst k
       simp only [impl_native_string_to_values, List.map] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_1] at hFind
+      rw [impl_native_re_prefix_match_len_go_nil_eq] at hFind
       split at hFind
       · simp at hFind
       · rename_i hNull
@@ -125,7 +125,7 @@ private theorem prefix_go_none_spec (r : SmtRegLan) :
           native_string_valid cs = true := by
         simpa [native_string_valid] using hValid
       simp only [impl_native_string_to_values, List.map] at hFind
-      rw [impl_native_re_prefix_match_len_go.eq_2] at hFind
+      rw [impl_native_re_prefix_match_len_go_cons_eq] at hFind
       split at hFind
       · simp at hFind
       · rename_i hNull
@@ -442,14 +442,14 @@ private theorem prefix_match_zero_of_nullable
     (r : SmtRegLan) (xs : native_String)
     (h : native_re_nullable r = true) :
     native_re_prefix_match_len? r xs = some 0 := by
-  rw [native_re_prefix_match_len?.eq_1]
+  rw [native_re_prefix_match_len?]
   cases xs with
   | nil =>
       simp only [impl_native_string_to_values, List.map]
-      simp [impl_native_re_prefix_match_len_go.eq_1, h]
+      simp [impl_native_re_prefix_match_len_go_nil_eq, h]
   | cons c cs =>
       simp only [impl_native_string_to_values, List.map]
-      simp [impl_native_re_prefix_match_len_go.eq_2, h]
+      simp [impl_native_re_prefix_match_len_go_cons_eq, h]
 
 private theorem find_at_start_of_nullable
     (r : SmtRegLan) (xs : native_String) (start : Nat)

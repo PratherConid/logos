@@ -88,6 +88,30 @@ private theorem eo_typeof_bvult_stuck_right (T : Term) :
     case UOp op =>
       cases op <;> rfl
 
+/-- `__eo_prog_bv_ult_one` is stuck when `x` is stuck. -/
+private theorem prog_bv_ult_one_x_stuck_eq (n : Term) (pf : Proof) :
+    __eo_prog_bv_ult_one Term.Stuck n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_one]
+
+/-- `__eo_prog_bv_ult_one` is stuck when `n` is stuck. -/
+private theorem prog_bv_ult_one_n_stuck_eq (x : Term) (pf : Proof) (hX : x ≠ Term.Stuck) :
+    __eo_prog_bv_ult_one x Term.Stuck pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_one]
+
+/-- `__eo_prog_bv_ult_one` is stuck when no earlier arm matches. -/
+private theorem prog_bv_ult_one_other_eq
+    (x n : Term) (pf : Proof) (hX : x ≠ Term.Stuck) (hN : n ≠ Term.Stuck)
+    (hPf : ∀ (x2 : Term),
+      pf ≠ Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq)
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.gt) (Term.Apply (Term.UOp UserOp._at_bvsize) x2))
+              (Term.Numeral 0)))
+          (Term.Boolean true))) :
+    __eo_prog_bv_ult_one x n pf = Term.Stuck := by
+  simp only [__eo_prog_bv_ult_one]
+
 private theorem bv_ult_one_shape_of_ne_stuck (x n P : Term) :
     __eo_prog_bv_ult_one x n (Proof.pf P) ≠ Term.Stuck ->
     x ≠ Term.Stuck ∧ n ≠ Term.Stuck ∧
@@ -96,16 +120,16 @@ private theorem bv_ult_one_shape_of_ne_stuck (x n P : Term) :
   have hXNe : x ≠ Term.Stuck := by
     intro hX
     subst x
-    exact hProg (__eo_prog_bv_ult_one.eq_1 n (Proof.pf P))
+    exact hProg (prog_bv_ult_one_x_stuck_eq n (Proof.pf P))
   have hNNe : n ≠ Term.Stuck := by
     intro hN
     subst n
-    exact hProg (__eo_prog_bv_ult_one.eq_2 x (Proof.pf P) hXNe)
+    exact hProg (prog_bv_ult_one_n_stuck_eq x (Proof.pf P) hXNe)
   refine ⟨hXNe, hNNe, ?_⟩
   by_cases hShape : ∃ px, P = bvUltOnePrem px
   · exact hShape
   · exact False.elim (hProg
-      (__eo_prog_bv_ult_one.eq_4 x n (Proof.pf P) hXNe hNNe (by
+      (prog_bv_ult_one_other_eq x n (Proof.pf P) hXNe hNNe (by
         intro px hP
         cases hP
         exact hShape ⟨px, rfl⟩)))
@@ -231,18 +255,6 @@ private theorem native_int_pow2_one_lt_of_pos
   simp [hnot]
   exact_mod_cast hNat
 
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -307,8 +319,8 @@ private theorem bv_ult_one_prem_width_pos
             (SmtTerm.Numeral 0))
           (SmtTerm.Boolean true)) =
       SmtValue.Boolean (native_zlt 0 n)
-    rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq, hEvalSize,
-      smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq]
+    rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hEvalSize,
+      model_eval_numeral_eq, smtx_eval_boolean_term_eq]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt,
       __smtx_model_eval_eq, native_zlt, SmtEval.native_zlt, native_veq,
       hWidthEq]
@@ -335,7 +347,7 @@ private theorem eo_has_bool_type_bvult_one_lhs
       (SmtTerm.bvult (__eo_to_smt x)
         (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) (Term.Numeral 1)))) =
     SmtType.Bool
-  rw [__smtx_typeof.eq_56]
+  rw [typeof_bvult_eq]
   simp [__smtx_typeof_bv_op_2_ret, hXSmtTy, hOneTy, native_nateq, native_ite]
 
 private theorem eo_has_bool_type_eq_bv_zero
@@ -464,7 +476,7 @@ private theorem eval_bvult_one_matches_eq_zero
     __smtx_model_eval M
       (SmtTerm.eq (__eo_to_smt x)
         (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) (Term.Numeral 0))))
-  rw [__smtx_model_eval.eq_57, smtx_eval_eq_term_eq, hEvalX, hOneEval, hZeroEval]
+  rw [model_eval_bvult_eq, smtx_eval_eq_term_eq, hEvalX, hOneEval, hZeroEval]
   by_cases hPayloadZero : payload = 0
   · subst payload
     simp [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
@@ -562,7 +574,7 @@ by
                         have h := hProgLocal
                         rw [hP1] at h
                         unfold bvUltOnePrem at h
-                        rw [__eo_prog_bv_ult_one.eq_3 a1 a2 px hA1Ne hA2Ne] at h
+                        simp only [__eo_prog_bv_ult_one] at h
                         simpa [bvUltOnePrem, bvUltOneTerm] using h
                       have hPx : px = a1 :=
                         eq_of_requires_eq_true_not_stuck a1 px (bvUltOneTerm a1 a2) hReqNe

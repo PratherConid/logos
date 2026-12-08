@@ -95,20 +95,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_plus_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.plus x y) =
-      __smtx_model_eval_plus
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_concat_term_eq_raw
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat x y) =
-      __smtx_model_eval_str_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem prog_str_len_concat_rec_eq_of_ne_stuck
     (s1 s2 s3 : Term)
     (hS1 : s1 ≠ Term.Stuck) (hS2 : s2 ≠ Term.Stuck)
@@ -198,7 +184,7 @@ private theorem typed___eo_prog_str_len_concat_rec_impl
         (SmtTerm.plus (SmtTerm.str_len (__eo_to_smt (__str_nary_elim tail)))
           (SmtTerm.Numeral 0)) = SmtType.Int
     rw [typeof_plus_eq]
-    simp [hRawLenElimTy, __smtx_typeof.eq_2, __smtx_typeof_arith_overload_op_2]
+    simp [hRawLenElimTy, typeof_numeral_eq, __smtx_typeof_arith_overload_op_2]
   have hRhsTy : __smtx_typeof (__eo_to_smt rhs) = SmtType.Int := by
     have hRawLenS1Ty :
         __smtx_typeof (SmtTerm.str_len (__eo_to_smt s1)) = SmtType.Int := by
@@ -298,7 +284,7 @@ private theorem facts___eo_prog_str_len_concat_rec_impl
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt s2) (__eo_to_smt s3)) =
       SmtValue.Seq tailSeq
-    rw [smtx_eval_str_concat_term_eq_raw]
+    rw [model_eval_str_concat_eq]
     rw [hS2Eval, hS3Eval]
     simp [tailSeq, __smtx_model_eval_str_concat, native_seq_concat]
   have hElimEvalTy :
@@ -338,10 +324,10 @@ private theorem facts___eo_prog_str_len_concat_rec_impl
           (SmtTerm.plus
             (SmtTerm.str_len (__eo_to_smt (__str_nary_elim tail)))
             (SmtTerm.Numeral 0)))
-    rw [smtx_eval_str_len_term_eq, smtx_eval_str_concat_term_eq_raw,
+    rw [smtx_eval_str_len_term_eq, model_eval_str_concat_eq,
       hS1Eval, hTailEval]
-    rw [smtx_eval_plus_term_eq, smtx_eval_str_len_term_eq, hS1Eval]
-    rw [smtx_eval_plus_term_eq, smtx_eval_str_len_term_eq, hElimEval]
+    rw [model_eval_plus_eq, smtx_eval_str_len_term_eq, hS1Eval]
+    rw [model_eval_plus_eq, smtx_eval_str_len_term_eq, hElimEval]
     rw [show __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 by
       rw [__smtx_model_eval.eq_def]]
     rw [hElimSeqEq]

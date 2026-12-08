@@ -71,6 +71,13 @@ private theorem bv_bitblast_step_shape
   unfold __eo_prog_bv_bitblast_step at h
   split at h <;> simp_all
 
+/-- The arm of `__eo_prog_bv_bitblast_step` that applies the rule. -/
+private theorem prog_bv_bitblast_step_main_eq (F F2 : Term) :
+    __eo_prog_bv_bitblast_step (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F) F2) =
+      __eo_requires (__bv_mk_bitblast_step F) F2
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F) F2) := by
+  simp only [__eo_prog_bv_bitblast_step]
+
 public theorem cmd_step_bv_bitblast_step_properties
     (M : SmtModel) (hM : model_wf M)
     (s : CState) (args : CArgList) (premises : CIndexList) :
@@ -136,7 +143,7 @@ by
                       (Term.Apply
                         (Term.Apply (Term.UOp UserOp.eq) lhs) rhs) =
                     orig := by
-                rw [__eo_prog_bv_bitblast_step.eq_1]
+                rw [prog_bv_bitblast_step_main_eq]
                 change __eo_requires expanded rhs orig = orig
                 simp [__eo_requires, hExpandedEq, hRhsNe, native_ite,
                   native_teq, native_not, SmtEval.native_not]

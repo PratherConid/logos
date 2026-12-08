@@ -183,13 +183,6 @@ private theorem smtx_typeof_seq_empty_typeof_of_smt_type_seq
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).1
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).2)
 
-private theorem smtx_eval_str_concat_term_eq_raw
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat x y) =
-      __smtx_model_eval_str_concat
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -496,7 +489,7 @@ private theorem facts___eo_prog_str_len_eq_zero_concat_rec_impl
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt s2) (__eo_to_smt s3)) =
       SmtValue.Seq tailSeq
-    rw [smtx_eval_str_concat_term_eq_raw]
+    rw [model_eval_str_concat_eq]
     rw [hS2Eval, hS3Eval]
     simp [tailSeq, __smtx_model_eval_str_concat, native_seq_concat]
   have hEmptyEval :
@@ -548,7 +541,7 @@ private theorem facts___eo_prog_str_len_eq_zero_concat_rec_impl
               (SmtTerm.Numeral 0))
             (SmtTerm.Boolean true)))
     rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq,
-      smtx_eval_str_concat_term_eq_raw, hS1Eval, hTailEval]
+      model_eval_str_concat_eq, hS1Eval, hTailEval]
     rw [show __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 by
       rw [__smtx_model_eval.eq_def]]
     rw [smtx_eval_and_term_eq, smtx_eval_eq_term_eq, hS1Eval, hEmptyEval]

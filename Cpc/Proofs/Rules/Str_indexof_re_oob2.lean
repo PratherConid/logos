@@ -80,26 +80,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_indexof_re_term_eq
-    (M : SmtModel) (s r n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof_re s r n) =
-      __smtx_model_eval_str_indexof_re
-        (__smtx_model_eval M s) (__smtx_model_eval M r)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -219,8 +199,8 @@ private theorem facts___eo_prog_str_indexof_re_oob2_impl
               (SmtTerm.gt (SmtTerm.Numeral 0) (__eo_to_smt n))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq,
-          smtx_eval_numeral_term_eq, hNEval,
+        rw [smtx_eval_eq_term_eq, model_eval_gt_eq,
+          model_eval_numeral_eq, hNEval,
           smtx_eval_boolean_term_eq] at hEval
         simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_eq, native_veq, native_zlt] using hEval
@@ -231,8 +211,8 @@ private theorem facts___eo_prog_str_indexof_re_oob2_impl
         (SmtTerm.str_indexof_re (__eo_to_smt t) (__eo_to_smt r)
           (__eo_to_smt n)) =
       __smtx_model_eval M (SmtTerm.Numeral (-1 : native_Int))
-    rw [smtx_eval_str_indexof_re_term_eq, hTEval, hREval, hNEval,
-      smtx_eval_numeral_term_eq]
+    rw [model_eval_str_indexof_re_eq, hTEval, hREval, hNEval,
+      model_eval_numeral_eq]
     simp [__smtx_model_eval_str_indexof_re, native_str_indexof_re, hNNeg]
   rw [hProgEq]
   exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBoolEq <| by

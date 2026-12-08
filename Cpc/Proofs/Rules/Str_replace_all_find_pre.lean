@@ -83,26 +83,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_str_indexof_term_eq
-    (M : SmtModel) (x y n : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_indexof x y n) =
-      __smtx_model_eval_str_indexof
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M n) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_gt_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.gt x y) =
-      __smtx_model_eval_gt
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -114,11 +94,6 @@ private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtTyp
   apply seq_value_canonical
   simpa [h] using smt_model_eval_preserves_type_of_non_none M hM (__eo_to_smt a)
     (term_has_non_none_of_type_eq h (by simp))
-
-private theorem eval_concat (M : SmtModel) (a b : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_concat a b) =
-      __smtx_model_eval_str_concat (__smtx_model_eval M a) (__smtx_model_eval M b) := by
-  rw [__smtx_model_eval.eq_def]
 
 
 private abbrev len (t : Term) := Term.Apply Term.str_len t
@@ -271,7 +246,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl po
     | intro_true _ he =>
       change __smtx_model_eval M (SmtTerm.eq (SmtTerm.str_indexof (__eo_to_smt t) (__eo_to_smt pat)
         (SmtTerm.Numeral 0)) (SmtTerm.Numeral 0)) = SmtValue.Boolean true at he
-      simp only [smtx_eval_eq_term_eq, smtx_eval_str_indexof_term_eq, smtx_eval_numeral_term_eq, hTEval, hPatEval] at he
+      simp only [smtx_eval_eq_term_eq, model_eval_str_indexof_eq, model_eval_numeral_eq, hTEval,
+        hPatEval] at he
       simpa [idx, __smtx_model_eval_eq, __smtx_model_eval_str_indexof, native_veq] using he
   have hIndexNonneg : 0 ≤ idx := by rw [hIndexZero]
   let unpackValue : SmtValue -> List SmtValue
@@ -287,7 +263,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl po
       change __smtx_model_eval M (SmtTerm.eq (__eo_to_smt post)
         (SmtTerm.str_substr (__eo_to_smt t) (SmtTerm.str_len (__eo_to_smt pat))
           (SmtTerm.str_len (__eo_to_smt t)))) = SmtValue.Boolean true at hEval
-      simp only [smtx_eval_eq_term_eq, hPostEval, StrSubstrContainsSupport.smtx_eval_str_substr_term_eq,
+      simp only [smtx_eval_eq_term_eq, hPostEval, model_eval_str_substr_eq,
         smtx_eval_str_len_term_eq, hTEval, hPatEval] at hEval
       have hBoolEq : decide (SmtValue.Seq spost = SmtValue.Seq
           (native_pack_seq (__smtx_elem_typeof_seq_value st)
@@ -331,8 +307,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl po
       | intro_true _ he =>
         change __smtx_model_eval M (SmtTerm.eq (SmtTerm.gt (SmtTerm.str_len (__eo_to_smt pat))
           (SmtTerm.Numeral 0)) (SmtTerm.Boolean true)) = SmtValue.Boolean true at he
-        simp only [smtx_eval_eq_term_eq, smtx_eval_gt_term_eq, smtx_eval_str_len_term_eq,
-          smtx_eval_numeral_term_eq, smtx_eval_boolean_term_eq, hPatEval] at he
+        simp only [smtx_eval_eq_term_eq, model_eval_gt_eq, smtx_eval_str_len_term_eq,
+          model_eval_numeral_eq, smtx_eval_boolean_term_eq, hPatEval] at he
         simpa [__smtx_model_eval_eq, __smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_str_len, native_seq_len, native_veq, native_zlt] using he
     intro hn
@@ -382,7 +358,8 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl po
       __smtx_model_eval M (SmtTerm.str_concat (__eo_to_smt repl)
         (SmtTerm.str_concat (SmtTerm.str_replace_all (__eo_to_smt post) (__eo_to_smt pat) (__eo_to_smt repl))
           (__eo_to_smt (__seq_empty (__eo_typeof repl)))))
-    simp only [eval_replace, eval_concat, hTEval, hPatEval, hReplEval, hPostEval, hEmptyEval]
+    simp only [eval_replace, model_eval_str_concat_eq, hTEval, hPatEval, hReplEval, hPostEval,
+      hEmptyEval]
     simp [__smtx_model_eval_str_replace_all, __smtx_model_eval_str_concat,
       native_seq_concat, native_unpack_seq, Smtm.native_unpack_pack_seq,
       hTElem, hPatElem, hReplElem, hPostElem, elem_typeof_pack_seq, hNativeReplace, List.append_assoc]

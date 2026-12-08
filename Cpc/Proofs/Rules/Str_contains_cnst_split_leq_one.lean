@@ -176,13 +176,6 @@ private theorem eo_typeof_cnst_split_contains_args_of_ne_stuck
                 RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
               exact hyx
 
-private theorem smtx_eval_leq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.leq x y) =
-      __smtx_model_eval_leq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem native_seq_contains_singleton_singleton
     (x y : SmtValue) :
     native_seq_contains [x] [y] = native_veq x y := by
@@ -387,7 +380,7 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
       SmtValue.Seq stail := by
     change __smtx_model_eval M
         (SmtTerm.str_concat (__eo_to_smt d) (__eo_to_smt ds)) = _
-    rw [StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+    rw [model_eval_str_concat_eq,
       hDEval, hDsEval]
     rfl
   have hFlatTailRel := smt_value_rel_str_nary_elim M hM tail
@@ -410,7 +403,7 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
                 (SmtTerm.Numeral 1)) =
             SmtValue.Boolean true at hEval
           rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hCEval,
-            StrEqReplSupport.smtx_eval_numeral_term_eq] at hEval
+            model_eval_numeral_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq] using hEval
     have hCast : ((native_unpack_seq sc).length : Int) = 1 := by
@@ -428,9 +421,9 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
                   (SmtTerm.Numeral 1))
                 (SmtTerm.Boolean true)) =
             SmtValue.Boolean true at hEval
-          rw [smtx_eval_eq_term_eq, smtx_eval_leq_term_eq,
+          rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
             smtx_eval_str_len_term_eq, hTEval,
-            StrEqReplSupport.smtx_eval_numeral_term_eq,
+            model_eval_numeral_eq,
             StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_leq,
             __smtx_model_eval_eq, native_veq] using hEval
@@ -451,8 +444,8 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
             (SmtTerm.str_contains (__eo_to_smt flat) (__eo_to_smt t))
             (SmtTerm.Boolean false)))
     rw [StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-      StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
-      hCEval, StrSubstrContainsSupport.smtx_eval_str_concat_term_eq,
+      model_eval_str_concat_eq,
+      hCEval, model_eval_str_concat_eq,
       hDEval, hDsEval, hTEval, smtx_eval_or_term_eq,
       smtx_eval_eq_term_eq, hCEval, hTEval, smtx_eval_or_term_eq,
       StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,

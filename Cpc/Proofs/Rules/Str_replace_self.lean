@@ -65,14 +65,6 @@ private theorem native_seq_replace_self
   | cons x xs =>
       simp [native_seq_replace, native_seq_indexof_self_zero]
 
-private theorem smtx_eval_str_replace_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace x y z) =
-      __smtx_model_eval_str_replace
-        (__smtx_model_eval M x) (__smtx_model_eval M y)
-        (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem typed___eo_prog_str_replace_self_impl
     (t repl : Term)
     (hTTrans : RuleProofs.eo_has_smt_translation t)
@@ -191,7 +183,7 @@ private theorem facts___eo_prog_str_replace_self_impl
         (SmtTerm.str_replace (__eo_to_smt t) (__eo_to_smt t)
           (__eo_to_smt repl)) =
       __smtx_model_eval M (__eo_to_smt repl)
-    rw [smtx_eval_str_replace_term_eq]
+    rw [model_eval_str_replace_eq]
     rw [hTEval, hReplEval]
     simp [__smtx_model_eval_str_replace, native_seq_replace_self, hPack]
   rw [hProg]

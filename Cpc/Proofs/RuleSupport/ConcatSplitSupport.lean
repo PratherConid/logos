@@ -573,12 +573,6 @@ theorem smtx_typeof_gt_int
   rw [typeof_gt_eq]
   simp [hx, hy, __smtx_typeof_arith_overload_op_2_ret]
 
-private theorem smtx_eval_purify_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm._at_purify x) =
-      __smtx_model_eval__at_purify (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem concatSplitRaw_false_eq_of_ne_stuck
     (tHead sHead : Term)
     (htNe : tHead ≠ Term.Stuck) (hsNe : sHead ≠ Term.Stuck) :
@@ -1987,7 +1981,7 @@ theorem eval_concatSplitTerm_false_left
               (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt sc))
                 (SmtTerm.str_len (__eo_to_smt tc)))))) =
       SmtValue.Seq (native_pack_seq T (xs.drop ys.length))
-  rw [smtx_eval_purify_term_eq, smtx_eval_ite_term_eq, hEvalCond]
+  rw [model_eval_at_purify_eq, smtx_eval_ite_term_eq, hEvalCond]
   simp [xs, ys, htcEval, hscEval, __smtx_model_eval,
     __smtx_model_eval_str_len, __smtx_model_eval__, __smtx_model_eval_ite,
     __smtx_model_eval_str_substr, __smtx_model_eval__at_purify,
@@ -2072,7 +2066,7 @@ theorem eval_concatSplitTerm_false_right
               (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt sc))
                 (SmtTerm.str_len (__eo_to_smt tc)))))) =
       SmtValue.Seq (native_pack_seq T (ys.drop xs.length))
-  rw [smtx_eval_purify_term_eq, smtx_eval_ite_term_eq, hEvalCond]
+  rw [model_eval_at_purify_eq, smtx_eval_ite_term_eq, hEvalCond]
   simp [xs, ys, htcEval, hscEval, __smtx_model_eval,
     __smtx_model_eval_str_len, __smtx_model_eval__, __smtx_model_eval_ite,
     __smtx_model_eval_str_substr, __smtx_model_eval__at_purify,
@@ -2153,7 +2147,7 @@ theorem eval_concatSplitTerm_true_left
               (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt sc))
                 (SmtTerm.str_len (__eo_to_smt tc)))))) =
       SmtValue.Seq (native_pack_seq T (xs.take (xs.length - ys.length)))
-  rw [smtx_eval_purify_term_eq, smtx_eval_ite_term_eq, hEvalCond]
+  rw [model_eval_at_purify_eq, smtx_eval_ite_term_eq, hEvalCond]
   simp [xs, ys, htcEval, hscEval, __smtx_model_eval,
     __smtx_model_eval_str_len, __smtx_model_eval__, __smtx_model_eval_ite,
     __smtx_model_eval_str_substr, __smtx_model_eval__at_purify,
@@ -2237,7 +2231,7 @@ theorem eval_concatSplitTerm_true_right
               (SmtTerm.neg (SmtTerm.str_len (__eo_to_smt sc))
                 (SmtTerm.str_len (__eo_to_smt tc)))))) =
       SmtValue.Seq (native_pack_seq T (ys.take (ys.length - xs.length)))
-  rw [smtx_eval_purify_term_eq, smtx_eval_ite_term_eq, hEvalCond]
+  rw [model_eval_at_purify_eq, smtx_eval_ite_term_eq, hEvalCond]
   simp [xs, ys, htcEval, hscEval, __smtx_model_eval,
     __smtx_model_eval_str_len, __smtx_model_eval__, __smtx_model_eval_ite,
     __smtx_model_eval_str_substr, __smtx_model_eval__at_purify,

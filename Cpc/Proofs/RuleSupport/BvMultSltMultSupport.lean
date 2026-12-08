@@ -588,6 +588,52 @@ def bvMultSltProgram
     __eo_prog_bv_mult_slt_mult_1 x y a n m tn an
       (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
 
+/-- `__eo_prog_bv_mult_slt_mult_1` is stuck when no earlier arm matches. -/
+private theorem prog_bv_mult_slt_mult_1_other_eq
+    (x y a n m tn an : Term) (pf pf2 pf3 pf4 : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck)
+    (hA : a ≠ Term.Stuck) (hN : n ≠ Term.Stuck) (hM : m ≠ Term.Stuck) (hTn : tn ≠ Term.Stuck)
+    (hAn : an ≠ Term.Stuck)
+    (hPf : ∀ (tn2 x2 an2 a2 n2 tn3 m2 an3 : Term),
+      pf = Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) tn2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2)) →
+      pf2 = Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) an2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) a2)) →
+      pf3 = Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) n2) tn3))
+          (Term.Boolean true)) →
+      pf4 ≠ Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) m2) an3))
+          (Term.Boolean true))) :
+    __eo_prog_bv_mult_slt_mult_1 x y a n m tn an pf pf2 pf3 pf4 = Term.Stuck := by
+  simp only [__eo_prog_bv_mult_slt_mult_1]
+
+/-- `__eo_prog_bv_mult_slt_mult_2` is stuck when no earlier arm matches. -/
+private theorem prog_bv_mult_slt_mult_2_other_eq
+    (x y a n m tn an : Term) (pf pf2 pf3 pf4 : Proof) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck)
+    (hA : a ≠ Term.Stuck) (hN : n ≠ Term.Stuck) (hM : m ≠ Term.Stuck) (hTn : tn ≠ Term.Stuck)
+    (hAn : an ≠ Term.Stuck)
+    (hPf : ∀ (tn2 x2 an2 a2 n2 tn3 m2 an3 : Term),
+      pf = Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) tn2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) x2)) →
+      pf2 = Proof.pf
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) an2)
+          (Term.Apply (Term.UOp UserOp._at_bvsize) a2)) →
+      pf3 = Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) n2) tn3))
+          (Term.Boolean true)) →
+      pf4 ≠ Proof.pf
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.eq) (Term.Apply (Term.Apply (Term.UOp UserOp.geq) m2) an3))
+          (Term.Boolean true))) :
+    __eo_prog_bv_mult_slt_mult_2 x y a n m tn an pf pf2 pf3 pf4 = Term.Stuck := by
+  simp only [__eo_prog_bv_mult_slt_mult_2]
+
 private theorem bv_mult_slt_program_canonical
     (unsigned : Bool) (x y a n m tn an : Term) :
     x ≠ Term.Stuck -> y ≠ Term.Stuck -> a ≠ Term.Stuck ->
@@ -600,16 +646,14 @@ private theorem bv_mult_slt_program_canonical
   cases unsigned with
   | false =>
       unfold bvMultSltProgram bvMultSltSizePrem bvMultSltGePrem
-      rw [__eo_prog_bv_mult_slt_mult_1.eq_8 x y a n m tn an
-        tn x an a n tn m an hX hY hA hN hM hTn hAn]
+      simp only [__eo_prog_bv_mult_slt_mult_1]
       simp [bvMultSltRawTerm, bvMultSltRhs, bvMultSltApp1,
         bvMultSltApp2, bvMultSltExt, __eo_requires, __eo_and,
         __eo_eq, native_ite, native_teq, native_not, native_and,
         hX, hY, hA, hN, hM, hTn, hAn]
   | true =>
       unfold bvMultSltProgram bvMultSltSizePrem bvMultSltGePrem
-      rw [__eo_prog_bv_mult_slt_mult_2.eq_8 x y a n m tn an
-        tn x an a n tn m an hX hY hA hN hM hTn hAn]
+      simp only [__eo_prog_bv_mult_slt_mult_2]
       simp [bvMultSltRawTerm, bvMultSltRhs, bvMultSltApp1,
         bvMultSltApp2, bvMultSltExt, __eo_requires, __eo_and,
         __eo_eq, native_ite, native_teq, native_not, native_and,
@@ -692,7 +736,7 @@ private theorem bv_mult_slt_premise_shape
     cases unsigned with
     | false =>
         unfold bvMultSltProgram
-        exact __eo_prog_bv_mult_slt_mult_1.eq_9 x y a n m tn an
+        exact prog_bv_mult_slt_mult_1_other_eq x y a n m tn an
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
           hX hY hA hN hM hTn hAn (by
             intro tnRef1 xRef anRef1 aRef nRef tnRef2 mRef anRef2
@@ -702,7 +746,7 @@ private theorem bv_mult_slt_premise_shape
               mRef, anRef2, rfl, rfl, rfl, rfl⟩)
     | true =>
         unfold bvMultSltProgram
-        exact __eo_prog_bv_mult_slt_mult_2.eq_9 x y a n m tn an
+        exact prog_bv_mult_slt_mult_2_other_eq x y a n m tn an
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
           hX hY hA hN hM hTn hAn (by
             intro tnRef1 xRef anRef1 aRef nRef tnRef2 mRef anRef2
@@ -739,9 +783,7 @@ private theorem bvMultSltProgram_normalize
   cases unsigned with
   | false =>
       unfold bvMultSltProgram bvMultSltSizePrem bvMultSltGePrem at hReq
-      rw [__eo_prog_bv_mult_slt_mult_1.eq_8 x y a n m tn an
-        tnRef1 xRef anRef1 aRef nRef tnRef2 mRef anRef2
-        hX hY hA hN hM hTn hAn] at hReq
+      simp only [__eo_prog_bv_mult_slt_mult_1] at hReq
       have hRefs := bv_mult_slt_guard_refs
         (x := x) (a := a) (n := n) (m := m) (tn := tn) (an := an)
         (tnRef1 := tnRef1) (xRef := xRef) (anRef1 := anRef1)
@@ -764,9 +806,7 @@ private theorem bvMultSltProgram_normalize
           hX hY hA hN hM hTn hAn
   | true =>
       unfold bvMultSltProgram bvMultSltSizePrem bvMultSltGePrem at hReq
-      rw [__eo_prog_bv_mult_slt_mult_2.eq_8 x y a n m tn an
-        tnRef1 xRef anRef1 aRef nRef tnRef2 mRef anRef2
-        hX hY hA hN hM hTn hAn] at hReq
+      simp only [__eo_prog_bv_mult_slt_mult_2] at hReq
       have hRefs := bv_mult_slt_guard_refs
         (x := x) (a := a) (n := n) (m := m) (tn := tn) (an := an)
         (tnRef1 := tnRef1) (xRef := xRef) (anRef1 := anRef1)
@@ -1332,30 +1372,6 @@ private theorem mult_eval_zero_extend_term
       (SmtTerm.zero_extend (SmtTerm.Numeral K) (__eo_to_smt z)) = _
   rw [__smtx_model_eval.eq_def] <;> simp only
   simp [__smtx_model_eval]
-
-private theorem mult_eval_bvslt_term (M : SmtModel) (p q : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvslt p q) =
-      __smtx_model_eval_bvslt
-        (__smtx_model_eval M p) (__smtx_model_eval M q) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem mult_eval_bvult_term (M : SmtModel) (p q : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvult p q) =
-      __smtx_model_eval_bvult
-        (__smtx_model_eval M p) (__smtx_model_eval M q) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem mult_eval_bvsgt_term (M : SmtModel) (p q : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvsgt p q) =
-      __smtx_model_eval_bvsgt
-        (__smtx_model_eval M p) (__smtx_model_eval M q) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem mult_eval_bvsub_term (M : SmtModel) (p q : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.bvsub p q) =
-      __smtx_model_eval_bvsub
-        (__smtx_model_eval M p) (__smtx_model_eval M q) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
 
 private theorem signed_mult_smt_values_all
     {T U W : Nat} (hWidth : T + U ≤ W)
@@ -2058,8 +2074,8 @@ private theorem eval_bv_mult_slt_raw
                         (Term.Numeral 0)))))
                 (SmtTerm.Boolean true))))) = SmtValue.Boolean true
       simp only [smtx_eval_eq_term_eq, smtx_eval_and_term_eq,
-        smtx_eval_not_term_eq, smtx_eval_bvmul_term_eq,
-        mult_eval_bvslt_term, mult_eval_bvsgt_term, mult_eval_bvsub_term,
+        smtx_eval_not_term_eq, model_eval_bvmul_eq,
+        model_eval_bvslt_eq, model_eval_bvsgt_eq, model_eval_bvsub_eq,
         hXEval', hYEval', hAEval', hXExtEval, hYExtEval, hAExtEval,
         hNilXEval, hNilYEval, hZeroTEval, hZeroUEval,
         __smtx_model_eval]
@@ -2105,9 +2121,9 @@ private theorem eval_bv_mult_slt_raw
                         (Term.Numeral 0)))))
                 (SmtTerm.Boolean true))))) = SmtValue.Boolean true
       simp only [smtx_eval_eq_term_eq, smtx_eval_and_term_eq,
-        smtx_eval_not_term_eq, smtx_eval_bvmul_term_eq,
-        mult_eval_bvslt_term, mult_eval_bvult_term, mult_eval_bvsgt_term,
-        mult_eval_bvsub_term, hXEval', hYEval', hAEval', hXExtEval,
+        smtx_eval_not_term_eq, model_eval_bvmul_eq,
+        model_eval_bvslt_eq, model_eval_bvult_eq, model_eval_bvsgt_eq,
+        model_eval_bvsub_eq, hXEval', hYEval', hAEval', hXExtEval,
         hYExtEval, hAExtEval, hNilXEval, hNilYEval, hZeroTEval,
         hZeroUEval, __smtx_model_eval]
       exact unsigned_mult_smt_values_all hWidthBound xv yv av

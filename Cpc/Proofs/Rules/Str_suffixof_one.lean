@@ -68,23 +68,12 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_suffixof_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_suffixof x y) =
-      __smtx_model_eval_str_suffixof
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_str_contains_term_eq
     (M : SmtModel) (x y : SmtTerm) :
     __smtx_model_eval M (SmtTerm.str_contains x y) =
       __smtx_model_eval_str_contains
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_extract_zero_nat_any
     (xs : List SmtValue) (n : Nat) :
@@ -343,7 +332,7 @@ private theorem facts___eo_prog_str_suffixof_one_impl
             (SmtTerm.eq (SmtTerm.str_len (__eo_to_smt t)) (SmtTerm.Numeral 1)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq, hTEval,
-          smtx_eval_numeral_term_eq] at hEval
+          model_eval_numeral_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq sy).length : Int) = 1 := by
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
@@ -357,7 +346,7 @@ private theorem facts___eo_prog_str_suffixof_one_impl
         (SmtTerm.str_suffixof (__eo_to_smt s) (__eo_to_smt t)) =
       __smtx_model_eval M
         (SmtTerm.str_contains (__eo_to_smt t) (__eo_to_smt s))
-    rw [smtx_eval_str_suffixof_term_eq, smtx_eval_str_contains_term_eq,
+    rw [model_eval_str_suffixof_eq, smtx_eval_str_contains_term_eq,
       hSEval, hTEval]
     exact eval_str_suffixof_one_eq_contains sx sy (__eo_to_smt_type T)
       hSSeqTy hTSeqTy hLenOne

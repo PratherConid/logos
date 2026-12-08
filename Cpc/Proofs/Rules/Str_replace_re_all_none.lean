@@ -54,16 +54,16 @@ private theorem native_re_prefix_match_len_go_none :
     ∀ (xs : List SmtValue) (n : Nat),
       impl_native_re_prefix_match_len_go native_re_none xs n = none
   | [], n => by
-      rw [impl_native_re_prefix_match_len_go.eq_1]
+      rw [impl_native_re_prefix_match_len_go_nil_eq]
       simp [native_re_none, native_re_nullable]
   | c :: cs, n => by
-      rw [impl_native_re_prefix_match_len_go.eq_2]
+      rw [impl_native_re_prefix_match_len_go_cons_eq]
       simp [native_re_none, native_re_nullable, native_re_deriv]
       exact native_re_prefix_match_len_go_none cs (n + 1)
 
 private theorem native_re_prefix_match_len_none (xs : List SmtValue) :
     native_re_prefix_match_len? native_re_none xs = none := by
-  rw [native_re_prefix_match_len?.eq_1]
+  rw [native_re_prefix_match_len?]
   exact native_re_prefix_match_len_go_none xs 0
 
 private theorem native_re_positive_prefix_match_len_none :
@@ -138,14 +138,6 @@ private theorem native_pack_string_unpack_string_of_typeof_seq_char
     ss
   rw [hMap]
   simpa [hElem] using native_pack_unpack_seq_local ss
-
-private theorem smtx_eval_str_replace_re_all_term_eq
-    (M : SmtModel) (s r repl : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_replace_re_all s r repl) =
-      __smtx_model_eval_str_replace_re_all
-        (__smtx_model_eval M s) (__smtx_model_eval M r)
-        (__smtx_model_eval M repl) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
 
 private theorem typed___eo_prog_str_replace_re_all_none_impl
     (t repl : Term)
@@ -265,7 +257,7 @@ private theorem facts___eo_prog_str_replace_re_all_none_impl
     change __smtx_model_eval M
         (SmtTerm.str_replace_re_all (__eo_to_smt t) SmtTerm.re_none (__eo_to_smt repl)) =
       __smtx_model_eval M (__eo_to_smt t)
-    rw [smtx_eval_str_replace_re_all_term_eq]
+    rw [model_eval_str_replace_re_all_eq]
     have hNoneEval :
         __smtx_model_eval M SmtTerm.re_none = SmtValue.RegLan native_re_none := by
       rw [__smtx_model_eval.eq_def]

@@ -165,7 +165,7 @@ private theorem typed___eo_prog_arith_int_eq_conflict_impl
     (by
       rw [hInnerTy]
       change SmtType.Bool = __smtx_typeof (SmtTerm.Boolean false)
-      rw [__smtx_typeof.eq_1]) hInnerTrans
+      rw [RuleProofs.typeof_boolean_eq]) hInnerTrans
 
 private theorem facts___eo_prog_arith_int_eq_conflict_impl
     (M : SmtModel) (hM : model_wf M) (t c P : Term) :
@@ -217,8 +217,8 @@ private theorem facts___eo_prog_arith_int_eq_conflict_impl
       __smtx_model_eval_eq
         (SmtValue.Real (native_int_to_real (native_real_to_int cq)))
         (SmtValue.Real cq) = SmtValue.Boolean false := by
-    rw [eo_to_smt_to_real_eq, smtx_eval_to_real_term_eq,
-      eo_to_smt_to_int_eq, smtx_eval_to_int_term_eq, hCEval] at hPremFalse
+    rw [eo_to_smt_to_real_eq, model_eval_to_real_eq,
+      eo_to_smt_to_int_eq, model_eval_to_int_eq, hCEval] at hPremFalse
     simpa [__smtx_model_eval_to_int, __smtx_model_eval_to_real] using hPremFalse
   have hCNonInt : native_int_to_real (native_real_to_int cq) ≠ cq := by
     intro hEq
@@ -237,14 +237,14 @@ private theorem facts___eo_prog_arith_int_eq_conflict_impl
         (SmtTerm.eq (__eo_to_smt (toRealTerm t)) (__eo_to_smt c)) =
         SmtValue.Boolean false
     rw [smtx_eval_eq_term_eq, eo_to_smt_to_real_eq,
-      smtx_eval_to_real_term_eq, hTEval, hCEval]
+      model_eval_to_real_eq, hTEval, hCEval]
     simp [__smtx_model_eval_to_real, __smtx_model_eval_eq, native_veq,
       native_req, hTargetNe']
   rw [hProgEq]
   exact RuleProofs.eo_interprets_eq_of_rel M
     (eqTerm (toRealTerm t) c) (Term.Boolean false) hProgBool' <| by
       rw [hEvalInner]
-      rw [RuleProofs.eo_to_smt_false_eq, __smtx_model_eval.eq_1]
+      rw [RuleProofs.eo_to_smt_false_eq, RuleProofs.model_eval_boolean_eq]
       exact RuleProofs.smt_value_rel_refl (SmtValue.Boolean false)
 
 end ArithIntEqConflict

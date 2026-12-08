@@ -67,18 +67,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa using hTyRaw
 
-private theorem smtx_eval_str_to_upper_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_to_upper x) =
-      __smtx_model_eval_str_to_upper (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_str_from_int_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_from_int x) =
-      __smtx_model_eval_str_from_int (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem map_native_ssm_char_of_value_char :
     ∀ s : native_String,
       List.map (impl_native_ssm_char_of_value ∘ SmtValue.Char) s = s
@@ -124,9 +112,9 @@ private theorem map_native_char_to_upper_toDigitsCore :
             ((Nat.toDigitsCore 10 fuel n ds).map Char.toNat) =
           (Nat.toDigitsCore 10 fuel n ds).map Char.toNat
   | 0, _n, ds, hds => by
-      simpa [Nat.toDigitsCore.eq_1] using hds
+      simpa [Nat.toDigitsCore] using hds
   | fuel + 1, n, ds, hds => by
-      rw [Nat.toDigitsCore.eq_2]
+      rw [Nat.toDigitsCore]
       have hDigit :
           impl_native_char_to_upper (Char.toNat (Nat.digitChar (n % 10))) =
             Char.toNat (Nat.digitChar (n % 10)) :=
@@ -148,7 +136,7 @@ private theorem native_str_to_upper_nat_toString (n : Nat) :
     rw [show (toString n) = n.repr by rfl]
     unfold Nat.repr
     rw [String.toList_ofList]]
-  rw [Nat.toDigits.eq_1]
+  rw [Nat.toDigits]
   exact map_native_char_to_upper_toDigitsCore (n + 1) n [] (by simp)
 
 private theorem native_str_to_upper_from_int (i : native_Int) :
@@ -233,7 +221,7 @@ private theorem facts___eo_prog_str_to_upper_from_int_impl
   have hFromEval :
       __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n1)) =
         SmtValue.Seq (native_pack_string (native_str_from_int z)) := by
-    rw [smtx_eval_str_from_int_term_eq, hNEval]
+    rw [model_eval_str_from_int_eq, hNEval]
     rfl
   have hEvalEq :
       __smtx_model_eval M (__eo_to_smt lhs) =
@@ -241,7 +229,7 @@ private theorem facts___eo_prog_str_to_upper_from_int_impl
     change __smtx_model_eval M
         (SmtTerm.str_to_upper (SmtTerm.str_from_int (__eo_to_smt n1))) =
       __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n1))
-    rw [smtx_eval_str_to_upper_term_eq, hFromEval]
+    rw [model_eval_str_to_upper_eq, hFromEval]
     simp [__smtx_model_eval_str_to_upper, native_unpack_string_pack_string,
       native_str_to_upper_from_int]
   rw [hProg]

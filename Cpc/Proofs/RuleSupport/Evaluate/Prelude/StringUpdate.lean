@@ -181,7 +181,7 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_update_to_string_of_r
           (__smtx_model_eval M (__eo_to_smt s))
           (__smtx_model_eval M (__eo_to_smt n))
           (__smtx_model_eval M (__eo_to_smt repl)) by
-    rw [__smtx_model_eval.eq_91]]
+    rw [model_eval_str_update_eq]]
   rw [hRunEval] at hRel
   exact hRel
 
@@ -426,7 +426,7 @@ theorem EvaluateProofInternal.str_update_run_repl_string_of_body_nonstuck
     exfalso
     change __smtx_typeof (SmtTerm.Binary w n) =
       SmtType.Seq SmtType.Char at hRunReplTy
-    rw [__smtx_typeof.eq_5] at hRunReplTy
+    rw [typeof_binary_eq] at hRunReplTy
     cases hValid :
         native_and (native_zleq 0 w)
           (native_zeq n (native_mod_total n (native_int_pow2 w))) <;>

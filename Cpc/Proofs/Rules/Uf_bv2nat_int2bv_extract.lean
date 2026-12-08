@@ -280,6 +280,20 @@ private theorem bvsize_int_inv (T : Term)
       | _ => simp [__eo_typeof__at_bvsize] at h
   | _ => simp [__eo_typeof__at_bvsize] at h
 
+/-- The arm of `__eo_typeof_extract` for `int`, `int` and `bit_vec n`. -/
+private theorem eo_typeof_extract_int_bit_vec_eq
+    (h l n : Term) (hH : h ≠ Term.Stuck) (hL : l ≠ Term.Stuck) :
+    __eo_typeof_extract (Term.UOp UserOp.Int) h (Term.UOp UserOp.Int) l
+      (Term.Apply (Term.UOp UserOp.BitVec) n) =
+      __eo_mk_apply (Term.UOp UserOp.BitVec)
+        (__eo_requires (__eo_gt l (Term.Numeral (-1))) (Term.Boolean true)
+          (__eo_requires (__eo_gt n h) (Term.Boolean true)
+            (__eo_requires
+              (__eo_gt (__eo_add (__eo_add h (__eo_neg l)) (Term.Numeral 1)) (Term.Numeral 0))
+              (Term.Boolean true)
+              (__eo_add (__eo_add h (__eo_neg l)) (Term.Numeral 1))))) := by
+  simp only [__eo_typeof_extract]
+
 private theorem typeof_extract_zero_numeral (wmv tw : native_Int) :
     __eo_typeof_extract (Term.UOp UserOp.Int) (Term.Numeral wmv)
         (Term.UOp UserOp.Int) (Term.Numeral 0)
@@ -291,7 +305,7 @@ private theorem typeof_extract_zero_numeral (wmv tw : native_Int) :
               (Term.Numeral (native_zplus wmv 1)))
             Term.Stuck)
           Term.Stuck := by
-  rw [__eo_typeof_extract.eq_3]
+  rw [eo_typeof_extract_int_bit_vec_eq]
   have hLo : native_zlt (-1 : native_Int) (0 : native_Int) = true := by
     simp [native_zlt, SmtEval.native_zlt]
   simp [__eo_mk_apply, __eo_requires, __eo_gt, __eo_add, __eo_neg,
@@ -578,13 +592,13 @@ private theorem eval_extract_low_zero_matches_int_to_bv
       (SmtTerm.extract (SmtTerm.Numeral wmv) (SmtTerm.Numeral 0) (__eo_to_smt t))
   have hEvalWi :
       __smtx_model_eval M (SmtTerm.Numeral wi) = SmtValue.Numeral wi := by
-    rw [__smtx_model_eval.eq_2]
+    rw [model_eval_numeral_eq]
   have hEvalWm :
       __smtx_model_eval M (SmtTerm.Numeral wmv) = SmtValue.Numeral wmv := by
-    rw [__smtx_model_eval.eq_2]
+    rw [model_eval_numeral_eq]
   have hEvalZero :
       __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 := by
-    rw [__smtx_model_eval.eq_2]
+    rw [model_eval_numeral_eq]
   rw [smtx_eval_int_to_bv_term_eq, smtx_eval_ubv_to_int_term_eq,
     smtx_eval_extract_term_eq, hEvalT, hEvalWi, hEvalWm, hEvalZero]
   simp [__smtx_model_eval_ubv_to_int, __smtx_model_eval_int_to_bv,

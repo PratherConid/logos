@@ -65,18 +65,6 @@ private theorem smtx_eval_str_at_term_eq
         (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_str_substr_term_eq
-    (M : SmtModel) (x y z : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_substr x y z) =
-      __smtx_model_eval_str_substr (__smtx_model_eval M x)
-        (__smtx_model_eval M y) (__smtx_model_eval M z) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_term_eq
-    (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem typed___eo_prog_str_at_elim_impl
     (x n : Term)
     (hXTrans : RuleProofs.eo_has_smt_translation x)
@@ -164,8 +152,8 @@ private theorem facts___eo_prog_str_at_elim_impl
     change __smtx_model_eval M (SmtTerm.str_at (__eo_to_smt x) (__eo_to_smt n)) =
       __smtx_model_eval M
         (SmtTerm.str_substr (__eo_to_smt x) (__eo_to_smt n) (SmtTerm.Numeral 1))
-    rw [smtx_eval_str_at_term_eq, smtx_eval_str_substr_term_eq]
-    rw [smtx_eval_numeral_term_eq]
+    rw [smtx_eval_str_at_term_eq, model_eval_str_substr_eq]
+    rw [model_eval_numeral_eq]
     rfl
   rw [hProg]
   exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBoolEq <| by

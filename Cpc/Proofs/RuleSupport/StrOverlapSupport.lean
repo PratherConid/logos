@@ -1511,7 +1511,7 @@ theorem char_valid_of_charAtom_seq_type (ch : native_Char) (T : SmtType)
     (hTy : __smtx_typeof (__eo_to_smt (Term.String [ch])) = SmtType.Seq T) :
     native_char_valid ch = true := by
   rw [show __eo_to_smt (Term.String [ch]) = SmtTerm.String [ch] from rfl] at hTy
-  rw [__smtx_typeof.eq_4] at hTy
+  rw [typeof_string_eq] at hTy
   cases hvalid : native_char_valid ch
   · simp [native_string_valid, hvalid, native_ite] at hTy
   · rfl
@@ -1643,7 +1643,7 @@ theorem charAtoms_type (w : native_String) (T : SmtType)
       __smtx_typeof (__eo_to_smt a) = SmtType.Seq T := by
   have hT : T = SmtType.Char := by
     rw [show __eo_to_smt (Term.String w) = SmtTerm.String w from rfl] at hTy
-    rw [__smtx_typeof.eq_4] at hTy
+    rw [typeof_string_eq] at hTy
     cases hvalid : native_string_valid w
     · simp [hvalid, native_ite] at hTy
     · simp [hvalid, native_ite] at hTy
@@ -1652,11 +1652,11 @@ theorem charAtoms_type (w : native_String) (T : SmtType)
   rw [hT]
   rcases List.mem_map.1 ha with ⟨ch, _hch, rfl⟩
   rw [show __eo_to_smt (Term.String [ch]) = SmtTerm.String [ch] from rfl]
-  rw [__smtx_typeof.eq_4]
+  rw [typeof_string_eq]
   have hvalid : native_char_valid ch = true := by
     have hwvalid : native_string_valid w = true := by
       rw [show __eo_to_smt (Term.String w) = SmtTerm.String w from rfl] at hTy
-      rw [__smtx_typeof.eq_4] at hTy
+      rw [typeof_string_eq] at hTy
       cases hv : native_string_valid w
       · simp [hv, native_ite] at hTy
       · rfl
@@ -2446,6 +2446,20 @@ theorem eo_is_str_boolean_of_ne_stuck (t : Term) (ht : t ≠ Term.Stuck) :
   exact ⟨native_and (native_not (native_teq t Term.Stuck))
     (native_teq (__eo_is_str_internal t) (Term.Boolean true)), rfl⟩
 
+/-! The arms of `__str_value_len` that this module and its importers rewrite with. Lean makes the
+equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and numbers them
+by arm (`eq_N`), so the arms are named here once. -/
+
+/-- The last arm of `__str_value_len`, when no earlier arm matches. -/
+theorem str_value_len_other_eq
+    (s : Term) (hS : s ≠ Term.Stuck)
+    (hSSeqUnit : ∀ (e : Term), s ≠ Term.Apply (Term.UOp UserOp.seq_unit) e) :
+    __str_value_len s =
+      __eo_ite (__eo_is_str s) (__eo_len s)
+        (__eo_requires (__is_seq_const s) (Term.Boolean true)
+          (__eo_list_len (Term.UOp UserOp.str_concat) s)) := by
+  simp only [__str_value_len]
+
 theorem str_value_len_ne_rational (c : Term) (r : native_Rat) :
     __str_value_len c ≠ Term.Rational r := by
   intro h
@@ -2458,7 +2472,7 @@ theorem str_value_len_ne_rational (c : Term) (r : native_Rat) :
   have hNotUnit : ∀ e, c = Term.Apply (Term.UOp UserOp.seq_unit) e → False := by
     intro e he
     exact hUnit ⟨e, he⟩
-  rw [__str_value_len.eq_3 c hStuck hNotUnit] at h
+  rw [str_value_len_other_eq c hStuck hNotUnit] at h
   obtain ⟨b, hStrBool⟩ := eo_is_str_boolean_of_ne_stuck c hStuck
   cases b
   · rcases eo_list_len_stuck_or_numeral (Term.UOp UserOp.str_concat) c with
@@ -2487,7 +2501,7 @@ theorem str_value_len_ne_binary (c : Term) (w n : native_Int) :
   have hNotUnit : ∀ e, c = Term.Apply (Term.UOp UserOp.seq_unit) e → False := by
     intro e he
     exact hUnit ⟨e, he⟩
-  rw [__str_value_len.eq_3 c hStuck hNotUnit] at h
+  rw [str_value_len_other_eq c hStuck hNotUnit] at h
   obtain ⟨b, hStrBool⟩ := eo_is_str_boolean_of_ne_stuck c hStuck
   cases b
   · rcases eo_list_len_stuck_or_numeral (Term.UOp UserOp.str_concat) c with
@@ -2503,6 +2517,17 @@ theorem str_value_len_ne_binary (c : Term) (w n : native_Int) :
         split at h <;> simp at h
   · obtain ⟨str, rfl⟩ := eo_is_str_true_cases c hStrBool
     simp [hStrBool, __eo_len, native_teq, native_ite, SmtEval.native_ite] at h
+
+/-! The arms of `__is_seq_const` that this module and its importers rewrite with. Lean makes the
+equation lemmas of a `Cpc/Logos.lean` function again in each module that uses them, and numbers them
+by arm (`eq_N`), so the arms are named here once. -/
+
+/-- The last arm of `__is_seq_const`, when no earlier arm matches. -/
+theorem is_seq_const_other_eq
+    (ss : Term) (hSs : ss ≠ Term.Stuck)
+    (hSsSeqUnit : ∀ (e : Term), ss ≠ Term.Apply (Term.UOp UserOp.seq_unit) e) :
+    __is_seq_const ss = __is_seq_const_rec ss := by
+  simp only [__is_seq_const]
 
 /-- `value_len c = Numeral` forces `c` to be one of the four constant-like word forms. -/
 theorem value_len_numeral_cases (c : Term) (n : Int) (h : __str_value_len c = Term.Numeral n) :
@@ -2526,7 +2551,7 @@ theorem value_len_numeral_cases (c : Term) (n : Int) (h : __str_value_len c = Te
       __eo_requires (__is_seq_const c) (Term.Boolean true)
           (__eo_list_len (Term.UOp UserOp.str_concat) c) =
         Term.Numeral n := by
-    rw [__str_value_len.eq_3 c hStuck hNotUnit] at h
+    rw [str_value_len_other_eq c hStuck hNotUnit] at h
     simpa [hIsStrFalse, eo_ite_false] using h
   have hReqNe :
       __eo_requires (__is_seq_const c) (Term.Boolean true)
@@ -2537,7 +2562,7 @@ theorem value_len_numeral_cases (c : Term) (n : Int) (h : __str_value_len c = Te
     eo_requires_eq_of_ne_stuck (__is_seq_const c) (Term.Boolean true)
       (__eo_list_len (Term.UOp UserOp.str_concat) c) hReqNe
   have hSeqRec : __is_seq_const_rec c = Term.Boolean true := by
-    rw [__is_seq_const.eq_3 c hStuck hNotUnit] at hSeq
+    rw [is_seq_const_other_eq c hStuck hNotUnit] at hSeq
     exact hSeq
   rcases is_seq_const_rec_true_cases c hSeqRec with
       ⟨e, tail, hEq⟩ | ⟨T, hEq⟩

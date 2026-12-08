@@ -112,8 +112,8 @@ private theorem premise_first_char
                 (SmtTerm.Numeral 1)))
             (SmtTerm.Boolean false)) = SmtValue.Boolean true at hEval
       rw [smtx_eval_eq_term_eq, smtx_eval_str_is_digit_term_eq,
-        StrSubstrContainsSupport.smtx_eval_str_substr_term_eq, hSEval, smtx_eval_numeral,
-        smtx_eval_numeral, smtx_eval_boolean] at hEval
+        model_eval_str_substr_eq, hSEval, model_eval_numeral_eq,
+        model_eval_numeral_eq, smtx_eval_boolean] at hEval
       cases hU : native_unpack_seq ss with
       | nil => exact Or.inl rfl
       | cons c rest =>
@@ -183,7 +183,7 @@ private theorem main_facts
       __smtx_model_eval M (__eo_to_smt (fromInt n)) =
         SmtValue.Seq (native_pack_string (native_str_from_int z)) := by
     change __smtx_model_eval M (SmtTerm.str_from_int (__eo_to_smt n)) = _
-    rw [StrInReFromIntDigRangeProof.smtx_eval_str_from_int_term_eq, hNEval]
+    rw [model_eval_str_from_int_eq, hNEval]
     rfl
   rcases StrContainsConcatSupport.str_concat_unpack_eval M (fromInt n)
       (concat x xs) _ sTl hFEval hTlEval with ⟨sW, hWEval, hWUnpack⟩

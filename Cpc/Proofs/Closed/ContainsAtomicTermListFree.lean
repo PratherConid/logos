@@ -5279,7 +5279,7 @@ by
   subst idx
   change __smtx_model_eval M (SmtTerm.Numeral i) =
     __smtx_model_eval N (SmtTerm.Numeral i)
-  rw [__smtx_model_eval.eq_2, __smtx_model_eval.eq_2]
+  rw [model_eval_numeral_eq, model_eval_numeral_eq]
 
 theorem smt_model_eval_eq_of_eo_to_smt_eq_dt_sel
     {idx : Term} {M N : SmtModel}

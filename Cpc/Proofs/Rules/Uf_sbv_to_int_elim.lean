@@ -644,25 +644,6 @@ private theorem typeof_args_of_body_bool (t wm n : Term) :
 
 /-! ## SMT eval rewrites for the operators in the conclusion -/
 
-private theorem smtx_eval_neg_term_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.neg x y) =
-      __smtx_model_eval__ (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_int_pow2_term_eq (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.int_pow2 x) =
-      __smtx_model_eval_int_pow2 (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_purify_term_eq (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm._at_purify x) =
-      __smtx_model_eval__at_purify (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_numeral_eq (M : SmtModel) (n : native_Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-- The translation of `@bv 0 1` evaluates to `Binary 1 0`. -/
 private theorem eval_bv_zero_one (M : SmtModel) :
     __smtx_model_eval M (__eo_to_smt bvOneZeroTerm) = SmtValue.Binary 1 0 := by
@@ -694,7 +675,7 @@ private theorem eval_bvsize_eq (M : SmtModel) (t : Term) (w : native_Int)
     rw [hSize]
     simp [native_ite, hNN]
   refine ⟨hTrans, ?_⟩
-  rw [hTrans, smtx_eval_purify_term_eq, smtx_eval_numeral_eq]
+  rw [hTrans, model_eval_at_purify_eq, model_eval_numeral_eq]
   rfl
 
 /-! ## SMT typing of the two sides of the top equation -/
@@ -760,7 +741,7 @@ private theorem eval_sides_rel
         SmtValue.Binary 1 (native_mod_total (native_div_total p (native_int_pow2 wmv)) 2) := by
     change __smtx_model_eval M
         (SmtTerm.extract (SmtTerm.Numeral wmv) (SmtTerm.Numeral wmv) (__eo_to_smt t)) = _
-    rw [smtx_eval_extract_term_eq, hEvalT, smtx_eval_numeral_eq]
+    rw [smtx_eval_extract_term_eq, hEvalT, model_eval_numeral_eq]
     simp only [__smtx_model_eval_extract]
     have hWidth1 : native_zplus (native_zplus wmv 1) (native_zneg wmv) = 1 := by
       simp only [native_zplus, native_zneg, native_Int]; omega
@@ -856,7 +837,7 @@ private theorem eval_sides_rel
       rw [smtx_eval_ite_term_eq, hCondEval]
       change __smtx_model_eval M
           (SmtTerm.neg (__eo_to_smt (ubvToIntTerm t)) (__eo_to_smt nT)) = _
-      rw [smtx_eval_neg_term_eq, hEvalA, hNEval]
+      rw [model_eval_neg_eq, hEvalA, hNEval]
       rfl
     rw [hEvalLhs, hEvalRhs]
     have hUtsEq : native_binary_uts w p = native_zplus p (native_zneg (native_int_pow2 w)) := by
@@ -1053,7 +1034,7 @@ private theorem facts_body_impl
         SmtValue.Numeral (native_zplus w (native_zneg 1)) := by
     change __smtx_model_eval M
         (SmtTerm.neg (__eo_to_smt (bvsizeTerm t)) (SmtTerm.Numeral 1)) = _
-    rw [smtx_eval_neg_term_eq, hBvsize.2, smtx_eval_numeral_eq]
+    rw [model_eval_neg_eq, hBvsize.2, model_eval_numeral_eq]
     rw [hwfit]
     rfl
   have hWmRel := RuleProofs.eo_interprets_eq_rel M wm
@@ -1064,7 +1045,7 @@ private theorem facts_body_impl
   change __smtx_model_eval_eq (__smtx_model_eval M (SmtTerm.Numeral wmv))
       (SmtValue.Numeral (native_zplus w (native_zneg 1))) =
     SmtValue.Boolean true at hWmRel
-  rw [smtx_eval_numeral_eq] at hWmRel
+  rw [model_eval_numeral_eq] at hWmRel
   have hWmEq : wmv = native_zplus w (native_zneg 1) := by
     have := (smtx_model_eval_eq_true_iff_numeral hWmRel)
     exact this
@@ -1076,7 +1057,7 @@ private theorem facts_body_impl
       __smtx_model_eval M (__eo_to_smt (intPow2Term (bvsizeTerm t))) =
         SmtValue.Numeral (native_int_pow2 w) := by
     change __smtx_model_eval M (SmtTerm.int_pow2 (__eo_to_smt (bvsizeTerm t))) = _
-    rw [smtx_eval_int_pow2_term_eq, hBvsize.2]
+    rw [model_eval_int_pow2_eq, hBvsize.2]
     rw [hwfit]
     rfl
   have hNRel := RuleProofs.eo_interprets_eq_rel M n

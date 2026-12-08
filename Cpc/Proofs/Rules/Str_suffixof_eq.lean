@@ -70,20 +70,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem smtx_eval_str_suffixof_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_suffixof x y) =
-      __smtx_model_eval_str_suffixof
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_geq_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.geq x y) =
-      __smtx_model_eval_geq
-        (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
     __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
   rw [__smtx_model_eval.eq_def]
@@ -327,7 +313,7 @@ private theorem facts___eo_prog_str_suffixof_eq_impl
                 (SmtTerm.str_len (__eo_to_smt t)))
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_geq_term_eq,
+        rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
           hSEval, hTEval, smtx_eval_boolean_term_eq] at hEval
         have hLeBool :
@@ -347,7 +333,7 @@ private theorem facts___eo_prog_str_suffixof_eq_impl
     change __smtx_model_eval M
         (SmtTerm.str_suffixof (__eo_to_smt s) (__eo_to_smt t)) =
       __smtx_model_eval M (SmtTerm.eq (__eo_to_smt s) (__eo_to_smt t))
-    rw [smtx_eval_str_suffixof_term_eq, smtx_eval_eq_term_eq,
+    rw [model_eval_str_suffixof_eq, smtx_eval_eq_term_eq,
       hSEval, hTEval]
     exact eval_str_suffixof_seq_eq_of_len_ge sx sy hLen
   rw [hProgEq]

@@ -72,10 +72,6 @@ private theorem eo_and_eq_true {x y : Term}
     · exact absurd h (by simp)
   · exact absurd h (by simp)
 
-private theorem eval_smt_numeral (M : SmtModel) (n : Int) :
-    __smtx_model_eval M (SmtTerm.Numeral n) = SmtValue.Numeral n := by
-  rw [__smtx_model_eval.eq_2]
-
 private theorem prog_form (n m r P : Term)
     (hNe : __eo_prog_re_loop_neg n m r (Proof.pf P) ≠ Term.Stuck) :
     P = mkGtEq n m ∧
@@ -190,13 +186,13 @@ private theorem zlt_of_gt_premise
     change __smtx_model_eval M
         (SmtTerm.gt (SmtTerm.Numeral lo) (SmtTerm.Numeral hi)) =
       SmtValue.Boolean (native_zlt hi lo)
-    simp [__smtx_model_eval, eval_smt_numeral, __smtx_model_eval_gt,
+    simp [__smtx_model_eval, model_eval_numeral_eq, __smtx_model_eval_gt,
       __smtx_model_eval_lt]
   have hTrueEval :
       __smtx_model_eval M (__eo_to_smt (Term.Boolean true)) =
         SmtValue.Boolean true := by
     change __smtx_model_eval M (SmtTerm.Boolean true) = SmtValue.Boolean true
-    rw [__smtx_model_eval.eq_1]
+    rw [RuleProofs.model_eval_boolean_eq]
   rw [hGtEval, hTrueEval] at hRel
   have hEq :
       SmtValue.Boolean (native_zlt hi lo) = SmtValue.Boolean true :=

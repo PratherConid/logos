@@ -539,8 +539,8 @@ private theorem native_re_replace_all_nonempty_list_aux_congr_valid :
             simpa [impl_native_string_to_values] using
               native_re_positive_prefix_match_len_congr_valid r r' []
                 (by simp [native_string_valid]) hExt
-          rw [impl_native_re_replace_all_nonempty_list_aux.eq_2,
-            impl_native_re_replace_all_nonempty_list_aux.eq_2, hPref]
+          rw [impl_native_re_replace_all_nonempty_list_aux_succ_nil_eq,
+            impl_native_re_replace_all_nonempty_list_aux_succ_nil_eq, hPref]
           cases native_re_positive_prefix_match_len? r' [] with
           | none => rfl
           | some n =>
@@ -561,8 +561,8 @@ private theorem native_re_replace_all_nonempty_list_aux_congr_valid :
             simpa [impl_native_string_to_values] using
               native_re_positive_prefix_match_len_congr_valid r r'
                 (c :: cs) hValid hExt
-          rw [impl_native_re_replace_all_nonempty_list_aux.eq_3,
-            impl_native_re_replace_all_nonempty_list_aux.eq_3, hPref]
+          rw [impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq,
+            impl_native_re_replace_all_nonempty_list_aux_succ_cons_eq, hPref]
           cases native_re_positive_prefix_match_len? r'
               (SmtValue.Char c :: List.map SmtValue.Char cs) with
           | none =>
@@ -1040,7 +1040,7 @@ theorem congTrueSpine_and_eq_true
       (__smtx_model_eval M
         (SmtTerm.and (__eo_to_smt y₁) (__eo_to_smt y₂))) =
         SmtValue.Boolean true
-    rw [__smtx_model_eval.eq_9, __smtx_model_eval.eq_9]
+    rw [RuleProofs.model_eval_and_eq, RuleProofs.model_eval_and_eq]
     rw [hEval₁, hEval₂]
     exact (RuleProofs.smt_value_rel_iff_model_eval_eq_true _ _).mp
       (RuleProofs.smt_value_rel_refl _)

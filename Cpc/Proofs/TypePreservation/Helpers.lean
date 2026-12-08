@@ -1,6 +1,7 @@
 module
 
 public import Cpc.Proofs.TypePreservation.Base
+public import Cpc.Proofs.SmtArms
 import all Cpc.Proofs.ModelEval
 import all Cpc.Proofs.TypePreservation.Common
 import all Init.Data.Repr
@@ -1646,9 +1647,9 @@ theorem native_string_valid_toDigitsCore :
       native_string_valid (ds.map Char.toNat) = true ->
         native_string_valid ((Nat.toDigitsCore 10 fuel n ds).map Char.toNat) = true
   | 0, n, ds, hds => by
-      simpa [Nat.toDigitsCore.eq_1] using hds
+      simpa [Nat.toDigitsCore] using hds
   | fuel + 1, n, ds, hds => by
-      rw [Nat.toDigitsCore.eq_2]
+      rw [Nat.toDigitsCore]
       by_cases hDiv : n / 10 = 0
       · rw [ite_eq_left hDiv]
         exact native_string_valid_char_toNat_cons
@@ -1668,7 +1669,7 @@ theorem native_string_valid_nat_toString
     rw [show (toString n) = n.repr by rfl]
     unfold Nat.repr
     rw [String.toList_ofList]]
-  rw [Nat.toDigits.eq_1]
+  rw [Nat.toDigits]
   exact native_string_valid_toDigitsCore (n + 1) n [] (by simp [native_string_valid])
 
 /-- `str.from_code` produces valid native strings. -/
@@ -1779,10 +1780,10 @@ theorem typeof_value_model_eval_string
       __smtx_typeof (SmtTerm.String s) := by
   cases hValid : native_string_valid s
   · have hPack := typeof_pack_string_invalid s hValid
-    rw [__smtx_model_eval.eq_4, __smtx_typeof.eq_4]
+    rw [model_eval_string_eq, typeof_string_eq]
     simp [__smtx_typeof_value, SmtEval.native_ite, hValid, hPack]
   · have hPack := typeof_pack_string s hValid
-    rw [__smtx_model_eval.eq_4, __smtx_typeof.eq_4]
+    rw [model_eval_string_eq, typeof_string_eq]
     simp [__smtx_typeof_value, SmtEval.native_ite, hValid, hPack]
 
 /-- Lemma about `map_lookup_typed`. -/
@@ -2077,7 +2078,7 @@ theorem to_real_arg_of_non_none
     (ht : term_has_non_none_type (SmtTerm.to_real t)) :
     __smtx_typeof t = SmtType.Int := by
   unfold term_has_non_none_type at ht
-  rw [__smtx_typeof.eq_21] at ht
+  rw [typeof_to_real_eq] at ht
   cases h : __smtx_typeof t <;>
     simp [native_ite, native_Teq, h] at ht
   rfl
@@ -2104,7 +2105,7 @@ theorem abs_arg_of_non_none
     (ht : term_has_non_none_type (SmtTerm.abs t)) :
     __smtx_typeof t = SmtType.Int ∨ __smtx_typeof t = SmtType.Real := by
   unfold term_has_non_none_type at ht
-  rw [__smtx_typeof.eq_24] at ht
+  rw [typeof_abs_eq] at ht
   cases h : __smtx_typeof t <;>
     simp [__smtx_typeof_arith_overload_op_1, h] at ht
   · exact Or.inl rfl
@@ -2115,7 +2116,7 @@ theorem abs_int_arg_of_type_int
     {t : SmtTerm}
     (ht : __smtx_typeof (SmtTerm.abs t) = SmtType.Int) :
     __smtx_typeof t = SmtType.Int := by
-  rw [__smtx_typeof.eq_24] at ht
+  rw [typeof_abs_eq] at ht
   cases h : __smtx_typeof t <;>
     simp [__smtx_typeof_arith_overload_op_1, h] at ht
   rfl

@@ -100,7 +100,7 @@ private theorem typed___eo_prog_str_eq_repl_tgt_eq_len_impl
         (SmtTerm.or (__eo_to_smt eqXRepl) (SmtTerm.Boolean false)) =
       SmtType.Bool
     rw [typeof_or_eq]
-    simp [hEqXReplTy, __smtx_typeof.eq_1, native_ite, native_Teq]
+    simp [hEqXReplTy, RuleProofs.typeof_boolean_eq, native_ite, native_Teq]
   have hRhsTy : __smtx_typeof (__eo_to_smt rhs) = SmtType.Bool := by
     change __smtx_typeof
         (SmtTerm.or (__eo_to_smt eqXPat) (__eo_to_smt innerOr)) =
@@ -242,7 +242,7 @@ private theorem facts___eo_prog_str_eq_repl_tgt_eq_len_impl
         (SmtTerm.or (SmtTerm.eq (__eo_to_smt x) (__eo_to_smt pat))
           (SmtTerm.or (SmtTerm.eq (__eo_to_smt x) (__eo_to_smt repl))
             (SmtTerm.Boolean false)))
-    rw [smtx_eval_eq_term_eq, smtx_eval_str_replace_term_eq,
+    rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
       smtx_eval_or_term_eq, smtx_eval_eq_term_eq, smtx_eval_or_term_eq,
       smtx_eval_eq_term_eq, hXEval, hPatEval, hReplEval,
       smtx_eval_boolean_term_eq]
