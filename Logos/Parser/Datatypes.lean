@@ -44,6 +44,17 @@ private partial def subst (repr : DatatypeTerms T) (templates : List T)
         (subst repr templates p a (repr.view t)) (subst repr templates p a (repr.view u)))
   | t => repr.build t
 
+-- Replace the references `σ` names by their types, without entering datatypes:
+-- a built instance is closed, and a reference inside it is to its own block.
+private partial def closeRefs [Inhabited T] (repr : DatatypeTerms T) (σ : List (repr.Name × T)) :
+    DatatypeTermView T repr.Name → T
+  | .ref q => ((σ.find? (·.1 == q)).map (·.2)).getD (repr.build (.ref q))
+  | .apply t u => repr.build (.apply
+      (closeRefs repr σ (repr.view t)) (closeRefs repr σ (repr.view u)))
+  | .constructorType t u => repr.build (.constructorType
+      (closeRefs repr σ (repr.view t)) (closeRefs repr σ (repr.view u)))
+  | t => repr.build t
+
 -- Open arguments may use the same canonical parameter names as the template.
 private def substs (repr : DatatypeTerms T) (templates : List T)
     (names : List repr.Name) (args : List T) (body : T) : T :=
@@ -279,10 +290,10 @@ private partial def instanceOf (repr : DatatypeTerms T) (cfg : Config T R C CL)
       let deps := (c.flatMap (ex.edges.getD · [])).filter (!c.contains ·)
       if c.all (built.getD · none |>.isNone) && deps.all (built.getD · none |>.isSome) then
         -- References to instances of other blocks become their types.
-        let close (t : T) : T := deps.eraseDups.foldl (fun t d =>
-          match built.getD d none with
-          | some ty => subst repr tpl.templates (name d) ty (repr.view t)
-          | none => t) t
+        -- All at once, so a reference inside one built type, which names a
+        -- member of its own block, is not replaced by another dependency.
+        let close (t : T) : T := closeRefs repr
+          (deps.eraseDups.filterMap fun d => (built.getD d none).map (name d, ·)) (repr.view t)
         let members := c.map fun m => (name m, ((fields.getD m []).map (List.map close)))
         let refs := members.map fun (m, ctors) => (m, ctors.map (List.filterMap fun t =>
           match repr.view t with
@@ -323,6 +334,11 @@ private def sortInstances (s : SortState (ElaboratedTerm T N)) : List (T × T) :
 private def resolved (repr : DatatypeTerms T) (t : ElaboratedTerm T repr.Name) : T :=
   if t.generics.isEmpty then t.value else repr.stuck
 
+/-- A term that is its own skeleton, with its type computed at most once. Without
+this, each `typeOfE` of a large built term retypes it in full. -/
+private def selfCached (repr : DatatypeTerms T) (t : T) : Option (Thunk T × Thunk T) :=
+  some (Thunk.pure t, Thunk.mk fun _ => repr.typeOf t)
+
 /-- The type of a term, from the cached types of its arguments. -/
 private def typeOfE (repr : DatatypeTerms T) (t : ElaboratedTerm T repr.Name) : T :=
   match t.cache with
@@ -352,7 +368,8 @@ one placeholder; another shape is built as it is. -/
 private def lift (repr : DatatypeTerms T) (cfg : Config T R C CL) (listTys : List T) (f : List T → T)
     (ts : List (ElaboratedTerm T repr.Name)) : ElaboratedTerm T repr.Name :=
   let plain : Unit → ElaboratedTerm T repr.Name := fun _ =>
-    ⟨f (ts.map (·.value)), ts.flatMap (·.generics), none⟩
+    let t := f (ts.map (·.value))
+    ⟨t, ts.flatMap (·.generics), selfCached repr t⟩
   match ts with
   | [] => plain ()
   | t :: _ =>
@@ -440,8 +457,8 @@ private def instantiate (repr : DatatypeTerms T) (instances : List (T × T))
 
 private def finish (repr : DatatypeTerms T) (term : ElaboratedTerm T repr.Name)
     (args : List T) (inst old : T) : ElaboratedTerm T repr.Name :=
-  ⟨args.foldl (fun f a => repr.build (.apply f a)) inst,
-    term.generics.eraseP (fun (g, _) => g == old), none⟩
+  let t := args.foldl (fun f a => repr.build (.apply f a)) inst
+  ⟨t, term.generics.eraseP (fun (g, _) => g == old), selfCached repr t⟩
 
 private def elaborateOperand (repr : DatatypeTerms T) (term : ElaboratedTerm T repr.Name)
     (index : T) (rebuild : T → T) : List T → TermElaborationM T repr.Name (ElaboratedTerm T repr.Name)
@@ -557,7 +574,8 @@ private def liftOp (repr : DatatypeTerms T) (cfg : Config T R C CL) (listTys : L
     OpDecl (ElaboratedTerm T repr.Name) :=
   { name := op.name, indexArity := op.indexArity, arity := liftArity repr cfg listTys op.arity,
     build := fun ts => (op.build (ts.map (·.value))).map fun t =>
-      ⟨t, ts.flatMap (·.generics), none⟩,
+      -- An operator in flat indexed form gets its arguments here, not from `applyE`.
+      ⟨t, ts.flatMap (·.generics), if ts.isEmpty then none else selfCached repr t⟩,
     binder := op.binder.map (lift repr cfg listTys) }
 
 /-- Internal configuration for terms carrying datatype templates. -/
@@ -569,6 +587,7 @@ private def elaborationConfig (repr : DatatypeTerms T) (cfg : Config T R C CL) (
   isType := fun t => cfg.isType (resolved repr t)
   mkType := ⟨cfg.mkType, [], none⟩
   wellTyped := fun t => (if t.generics.isEmpty then typeOfE repr t else repr.typeOf repr.stuck) != repr.stuck
+  isSort := fun t => cfg.isType (repr.typeOf (resolved repr t))
   mkUSort := fun i => ⟨cfg.mkUSort i, [], none⟩
   mkSortConstructor := some fun i arity =>
     let head := cfg.mkUSort i

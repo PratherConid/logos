@@ -100,7 +100,8 @@ The executable accepts exactly one proof path and reports one of three outcomes:
 | `incorrect`   | 1      | Logos does not accept the proof as a refutation                             |
 | `incomplete`  | 2      | Logos accepts the proof, but it mentions something the specification of SMT-LIB semantics does not model, so the correctness theorem does not apply to it |
 
-Parse and usage errors also exit with status 1. An `incomplete` run explains on
+Parse and usage errors also exit with status 1. As in ethos, a path ending in
+`.eo` names a signature, not a proof, and is rejected. An `incomplete` run explains on
 stderr which assumption or command took the proof outside the specified
 fragment; see [Correctness](#correctness).
 

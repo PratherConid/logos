@@ -94,6 +94,10 @@ def main (args : List String) : IO UInt32 := do
   let [path] := args
     | IO.eprintln "usage: logos <path-to-proof-file>"
       return 1
+  -- As in ethos, a `.eo` file is a signature, not a proof.
+  if path.endsWith ".eo" then
+    IO.eprintln s!"Error: {path} has the extension .eo, which is for signatures, not proofs"
+    return 1
   checkProof path
 
 -- To build, run "lake build logos" in this directory.
