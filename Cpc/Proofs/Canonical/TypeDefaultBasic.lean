@@ -89,7 +89,7 @@ private theorem type_default_canonical_kernel (huc : usort_dom_wf uc) : ∀ T : 
     have hFieldTy :
         __smtx_typeof_value (__smtx_type_default U) = U :=
       type_default_typed U hParts.2.2.1 hParts.2.2.2
-    rw [__smtx_type_default]
+    simp only [__smtx_type_default]
     by_cases hv :
         native_veq (__smtx_type_default U) SmtValue.NotValue = true
     · rw [native_ite, ite_eq_left hv]
@@ -129,7 +129,7 @@ private theorem type_default_canonical_kernel (huc : usort_dom_wf uc) : ∀ T : 
         __smtx_decl_wf_rec dd ddF = true ∧
         native_not (__smtx_dd_has_dt sF ddF) = true := by
       simpa [__smtx_decl_wf_rec, native_and] using hWf
-    rw [__smtx_datatype_decl_default]
+    simp only [__smtx_datatype_decl_default]
     by_cases hs : native_streq s sF = true
     · simpa [native_ite, hs] using ihDt hParts.1 hParts.2.2.1
     · simpa [native_ite, hs] using ihDecl hParts.2.2.1
@@ -142,7 +142,7 @@ private theorem type_default_canonical_kernel (huc : usort_dom_wf uc) : ∀ T : 
         __smtx_dt_cons_wf_rec dd cF = true ∧
         __smtx_dt_wf_rec dd dF = true := by
       simpa [__smtx_dt_wf_rec, native_and] using hDtWf
-    rw [__smtx_datatype_default]
+    simp only [__smtx_datatype_default]
     let result :=
       __smtx_datatype_cons_default (SmtValue.DtCons s dd n) dd cF ddF
     by_cases hv : native_veq result SmtValue.NotValue = true

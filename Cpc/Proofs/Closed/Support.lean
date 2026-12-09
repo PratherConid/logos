@@ -182,8 +182,9 @@ theorem smtx_model_eval_apply_eq_of_globals
   __smtx_model_eval_apply M f i =
     __smtx_model_eval_apply N f i :=
 by
-  cases f <;> cases i <;>
-    simp [__smtx_model_eval_apply, native_eval_fun_apply_eq_of_globals hAgree]
+  -- The two sides differ only in the model given to `native_eval_fun_apply`.
+  unfold __smtx_model_eval_apply
+  simp only [native_eval_fun_apply_eq_of_globals hAgree]
 
 theorem smtx_seq_nth_wrong_eq_of_globals
     {M N : SmtModel} (hAgree : model_agrees_on_globals M N)
@@ -199,8 +200,9 @@ theorem smtx_seq_nth_eq_of_globals
   __smtx_seq_nth M v n =
     __smtx_seq_nth N v n :=
 by
-  cases v <;> cases n <;>
-    simp [__smtx_seq_nth, smtx_seq_nth_wrong_eq_of_globals hAgree]
+  -- The two sides differ only in the model given to `__smtx_seq_nth_wrong`.
+  unfold __smtx_seq_nth
+  simp only [smtx_seq_nth_wrong_eq_of_globals hAgree]
 
 theorem smtx_model_eval_dt_sel_eq_of_globals
     {M N : SmtModel} (hAgree : model_agrees_on_globals M N)
@@ -649,7 +651,7 @@ theorem SmtTermClosedIn.exists_env
     ∃ vars : List SmtVarKey, SmtTermClosedIn vars t := by
   let rec go (t : SmtTerm) :
       ∃ vars : List SmtVarKey, SmtTermClosedIn vars t := by
-    cases t <;> simp [SmtTermClosedIn]
+    cases t <;> simp only [SmtTermClosedIn]
     case Var s T =>
       exact ⟨[(s, T)], by simp⟩
     case «exists» s T body =>
@@ -665,10 +667,7 @@ theorem SmtTermClosedIn.exists_env
       rcases go body with ⟨vars, hClosed⟩
       exact ⟨vars, SmtTermClosedIn.weaken_cons hClosed⟩
     case bind bs x =>
-      rcases SmtBindingsClosedIn.exists_env bs (fun s T v hm =>
-        have _hlt : sizeOf v < sizeOf (SmtTerm.bind bs x) :=
-          SmtBindings.Mem.sizeOf_lt_bind x hm
-        go v) with ⟨varsX, hX⟩
+      rcases goBindings bs with ⟨varsX, hX⟩
       rcases go x with ⟨varsY, hY⟩
       refine ⟨varsX ++ varsY, ?_, ?_⟩
       · exact SmtBindingsClosedIn.mono
@@ -717,10 +716,21 @@ theorem SmtTermClosedIn.exists_env
           (by
             intro s T hMem
             exact List.mem_append_right (varsX ++ varsY) hMem) hZ
-  -- The default `decreasing_tactic` is slow over the many calls of `go`; each
-  -- goal is a subterm bound (`simp +arith`) or one carried as a hypothesis.
-  termination_by t
-  decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
+  -- `go` and `goBindings` recurse structurally through the mutual `SmtTerm` and
+  -- `SmtBindings`, so the many calls of `go` need no termination proofs, which
+  -- were slow by well-founded recursion.
+  termination_by structural t
+  , goBindings (bs : SmtBindings) :
+      ∃ vars : List SmtVarKey, SmtBindingsClosedIn vars bs := by
+    cases bs with
+    | nil => exact ⟨[], trivial⟩
+    | cons s T v bs =>
+        rcases go v with ⟨varsV, hV⟩
+        rcases goBindings bs with ⟨varsB, hB⟩
+        exact ⟨varsV ++ varsB,
+          SmtTermClosedIn.mono (fun _ _ hMem => List.mem_append_left _ hMem) hV,
+          SmtBindingsClosedIn.mono (fun _ _ hMem => List.mem_append_right _ hMem) hB⟩
+  termination_by structural bs
   exact go t
 
 theorem eo_and_eq_true_cases {a b : Term} :
@@ -728,13 +738,14 @@ theorem eo_and_eq_true_cases {a b : Term} :
     a = Term.Boolean true ∧ b = Term.Boolean true :=
 by
   intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_ite, native_teq,
-      native_and] at h
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp at h ⊢
-  case Binary.Binary =>
+  unfold __eo_and at h
+  split at h
+  · simp only [Term.Boolean.injEq, native_and, Bool.and_eq_true] at h
+    simp [h]
+  · -- The bit-vector arm gives a `Binary` or `Stuck`, never `true`.
+    simp [__eo_requires, native_ite, native_teq] at h
     split at h <;> contradiction
+  · contradiction
 
 theorem eo_is_closed_eq_true_rec_nil
     {P : Term}
@@ -991,56 +1002,12 @@ theorem eo_is_closed_rec_apply_eq_true_cases_of_not_quantifier
   __eo_is_closed_rec f env = Term.Boolean true ∧
     __eo_is_closed_rec x env = Term.Boolean true :=
 by
+  -- `env` is a variable list, never `Stuck`, and `f` is no binder head, so the
+  -- generic `Apply` arm of `__eo_is_closed_rec` applies.
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
-  cases hExact with
-  | nil =>
-      cases f
-      case Apply g y =>
-        cases g
-        case UOp op =>
-          cases op
-          case «forall» =>
-            exfalso
-            exact hNotForall y rfl
-          case «exists» =>
-            exfalso
-            exact hNotExists y rfl
-          case lambda =>
-            exfalso
-            exact hNotLambda y rfl
-          all_goals
-            exact eo_and_eq_true_cases
-              (by simpa [__eo_is_closed_rec] using hClosed)
-        all_goals
-          exact eo_and_eq_true_cases
-            (by simpa [__eo_is_closed_rec] using hClosed)
-      all_goals
-        exact eo_and_eq_true_cases
-          (by simpa [__eo_is_closed_rec] using hClosed)
-  | cons hTail =>
-      cases f
-      case Apply g y =>
-        cases g
-        case UOp op =>
-          cases op
-          case «forall» =>
-            exfalso
-            exact hNotForall y rfl
-          case «exists» =>
-            exfalso
-            exact hNotExists y rfl
-          case lambda =>
-            exfalso
-            exact hNotLambda y rfl
-          all_goals
-            exact eo_and_eq_true_cases
-              (by simpa [__eo_is_closed_rec] using hClosed)
-        all_goals
-          exact eo_and_eq_true_cases
-            (by simpa [__eo_is_closed_rec] using hClosed)
-      all_goals
-        exact eo_and_eq_true_cases
-          (by simpa [__eo_is_closed_rec] using hClosed)
+  cases hExact <;>
+    exact eo_and_eq_true_cases
+      (by simpa [__eo_is_closed_rec, hNotForall, hNotExists, hNotLambda] using hClosed)
 
 theorem eo_is_closed_rec_binary_uop_eq_true_cases
     {op : UserOp} {x y env : Term} {vars : List SmtVarKey}
@@ -3103,6 +3070,32 @@ theorem smtTermClosedIn_eo_to_smt_set_subset
 by
   exact ⟨hx, hy⟩
 
+/-- `__eo_to_smt_distinct_pairs` of a term that is not a `@@TypedList_cons` cell is a
+constant (`true` or `None`), so it is closed in any environment. -/
+private theorem smtTermClosedIn_eo_to_smt_distinct_pairs_of_not_cons
+    {vars : List SmtVarKey} {s : SmtTerm} {xs : Term}
+    (hxs : ∀ head tail,
+      xs ≠ Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head) tail) :
+    SmtTermClosedIn vars (__eo_to_smt_distinct_pairs s xs) := by
+  unfold __eo_to_smt_distinct_pairs
+  split
+  · exact absurd rfl (hxs _ _)
+  · trivial
+  · trivial
+
+/-- `__eo_to_smt_distinct` of a term that is not a `@@TypedList_cons` cell is a constant
+(`true` or `None`), so it is closed in any environment. -/
+private theorem smtTermClosedIn_eo_to_smt_distinct_of_not_cons
+    {vars : List SmtVarKey} {xs : Term}
+    (hxs : ∀ head tail,
+      xs ≠ Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head) tail) :
+    SmtTermClosedIn vars (__eo_to_smt_distinct xs) := by
+  unfold __eo_to_smt_distinct
+  split
+  · exact absurd rfl (hxs _ _)
+  · trivial
+  · trivial
+
 theorem smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using :
     ∀ {xs : Term} {s : SmtTerm} {env : Term} {vars : List SmtVarKey},
       SmtTermClosedIn vars s ->
@@ -3115,26 +3108,25 @@ theorem smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using :
               SmtTermClosedIn vars (__eo_to_smt_distinct_pairs s xs)
   | Term.Apply f tail, s, env, vars, hs, hEnv, hRec, hClosed =>
       by
-        cases f <;> try trivial
-        case UOp op =>
-          cases op <;> trivial
-        case Apply g head =>
-          cases g <;> try trivial
-          case UOp op =>
-            cases op <;> try trivial
-            case _at__at_TypedList_cons =>
-              have hCases :=
-                eo_is_closed_rec_binary_uop_eq_true_cases
-                  (op := UserOp._at__at_TypedList_cons)
-                  (by decide) (by decide) hEnv hClosed
-              change SmtTermClosedIn vars
-                (SmtTerm.and
-                  (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
-                  (__eo_to_smt_distinct_pairs s tail))
-              exact
-                ⟨⟨hs, hRec hEnv hCases.1⟩,
-                  smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using
-                    hs hEnv hRec hCases.2⟩
+        by_cases hCons :
+            ∃ head, f = Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head
+        · obtain ⟨head, rfl⟩ := hCons
+          have hCases :=
+            eo_is_closed_rec_binary_uop_eq_true_cases
+              (op := UserOp._at__at_TypedList_cons)
+              (by decide) (by decide) hEnv hClosed
+          change SmtTermClosedIn vars
+            (SmtTerm.and
+              (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
+              (__eo_to_smt_distinct_pairs s tail))
+          exact
+            ⟨⟨hs, hRec hEnv hCases.1⟩,
+              smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using
+                hs hEnv hRec hCases.2⟩
+        · -- Any other list translates to a constant.
+          exact smtTermClosedIn_eo_to_smt_distinct_pairs_of_not_cons (by
+            rintro head tail' ⟨⟩
+            exact hCons ⟨head, rfl⟩)
   | Term.UOp _, s, env, vars, hs, hEnv, hRec, hClosed => by trivial
   | Term.UOp1 _ _, s, env, vars, hs, hEnv, hRec, hClosed => by trivial
   | Term.UOp2 _ _ _, s, env, vars, hs, hEnv, hRec, hClosed => by trivial
@@ -3171,28 +3163,27 @@ theorem smtTermClosedIn_eo_to_smt_distinct_rec_of_closed_rec_using :
             SmtTermClosedIn vars (__eo_to_smt_distinct xs)
   | Term.Apply f tail, env, vars, hEnv, hRec, hClosed =>
       by
-        cases f <;> try trivial
-        case UOp op =>
-          cases op <;> trivial
-        case Apply g head =>
-          cases g <;> try trivial
-          case UOp op =>
-            cases op <;> try trivial
-            case _at__at_TypedList_cons =>
-              have hCases :=
-                eo_is_closed_rec_binary_uop_eq_true_cases
-                  (op := UserOp._at__at_TypedList_cons)
-                  (by decide) (by decide) hEnv hClosed
-              have hHead := hRec hEnv hCases.1
-              change SmtTermClosedIn vars
-                (SmtTerm.and
-                  (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
-                  (__eo_to_smt_distinct tail))
-              exact
-                ⟨smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using
-                    hHead hEnv hRec hCases.2,
-                  smtTermClosedIn_eo_to_smt_distinct_rec_of_closed_rec_using
-                    hEnv hRec hCases.2⟩
+        by_cases hCons :
+            ∃ head, f = Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head
+        · obtain ⟨head, rfl⟩ := hCons
+          have hCases :=
+            eo_is_closed_rec_binary_uop_eq_true_cases
+              (op := UserOp._at__at_TypedList_cons)
+              (by decide) (by decide) hEnv hClosed
+          have hHead := hRec hEnv hCases.1
+          change SmtTermClosedIn vars
+            (SmtTerm.and
+              (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
+              (__eo_to_smt_distinct tail))
+          exact
+            ⟨smtTermClosedIn_eo_to_smt_distinct_pairs_rec_of_closed_rec_using
+                hHead hEnv hRec hCases.2,
+              smtTermClosedIn_eo_to_smt_distinct_rec_of_closed_rec_using
+                hEnv hRec hCases.2⟩
+        · -- Any other list translates to a constant.
+          exact smtTermClosedIn_eo_to_smt_distinct_of_not_cons (by
+            rintro head tail' ⟨⟩
+            exact hCons ⟨head, rfl⟩)
   | Term.UOp _, env, vars, hEnv, hRec, hClosed => by trivial
   | Term.UOp1 _ _, env, vars, hEnv, hRec, hClosed => by trivial
   | Term.UOp2 _ _ _, env, vars, hEnv, hRec, hClosed => by trivial
@@ -3234,32 +3225,31 @@ theorem smtTermClosedIn_eo_to_smt_distinct_pairs_rec_below
               SmtTermClosedIn vars (__eo_to_smt_distinct_pairs s xs)
   | Term.Apply f tail, s, env, vars, hLt, hs, hEnv, hClosed =>
       by
-        cases f <;> try trivial
-        case UOp op =>
-          cases op <;> trivial
-        case Apply g head =>
-          cases g <;> try trivial
-          case UOp op =>
-            cases op <;> try trivial
-            case _at__at_TypedList_cons =>
-              have hCases :=
-                eo_is_closed_rec_binary_uop_eq_true_cases
-                  (op := UserOp._at__at_TypedList_cons)
-                  (by decide) (by decide) hEnv hClosed
-              have hHeadLt : sizeOf head < sizeOf root := by
-                simp at hLt
-                omega
-              have hTailLt : sizeOf tail < sizeOf root := by
-                simp at hLt
-                omega
-              change SmtTermClosedIn vars
-                (SmtTerm.and
-                  (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
-                  (__eo_to_smt_distinct_pairs s tail))
-              exact
-                ⟨⟨hs, hRec hHeadLt hEnv hCases.1⟩,
-                  smtTermClosedIn_eo_to_smt_distinct_pairs_rec_below root hRec
-                    hTailLt hs hEnv hCases.2⟩
+        by_cases hCons :
+            ∃ head, f = Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head
+        · obtain ⟨head, rfl⟩ := hCons
+          have hCases :=
+            eo_is_closed_rec_binary_uop_eq_true_cases
+              (op := UserOp._at__at_TypedList_cons)
+              (by decide) (by decide) hEnv hClosed
+          have hHeadLt : sizeOf head < sizeOf root := by
+            simp at hLt
+            omega
+          have hTailLt : sizeOf tail < sizeOf root := by
+            simp at hLt
+            omega
+          change SmtTermClosedIn vars
+            (SmtTerm.and
+              (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
+              (__eo_to_smt_distinct_pairs s tail))
+          exact
+            ⟨⟨hs, hRec hHeadLt hEnv hCases.1⟩,
+              smtTermClosedIn_eo_to_smt_distinct_pairs_rec_below root hRec
+                hTailLt hs hEnv hCases.2⟩
+        · -- Any other list translates to a constant.
+          exact smtTermClosedIn_eo_to_smt_distinct_pairs_of_not_cons (by
+            rintro head tail' ⟨⟩
+            exact hCons ⟨head, rfl⟩)
   | Term.UOp _, s, env, vars, hLt, hs, hEnv, hClosed => by trivial
   | Term.UOp1 _ _, s, env, vars, hLt, hs, hEnv, hClosed => by trivial
   | Term.UOp2 _ _ _, s, env, vars, hLt, hs, hEnv, hClosed => by trivial
@@ -3300,34 +3290,33 @@ theorem smtTermClosedIn_eo_to_smt_distinct_rec_below
             SmtTermClosedIn vars (__eo_to_smt_distinct xs)
   | Term.Apply f tail, env, vars, hLt, hEnv, hClosed =>
       by
-        cases f <;> try trivial
-        case UOp op =>
-          cases op <;> trivial
-        case Apply g head =>
-          cases g <;> try trivial
-          case UOp op =>
-            cases op <;> try trivial
-            case _at__at_TypedList_cons =>
-              have hCases :=
-                eo_is_closed_rec_binary_uop_eq_true_cases
-                  (op := UserOp._at__at_TypedList_cons)
-                  (by decide) (by decide) hEnv hClosed
-              have hHeadLt : sizeOf head < sizeOf root := by
-                simp at hLt
-                omega
-              have hTailLt : sizeOf tail < sizeOf root := by
-                simp at hLt
-                omega
-              have hHead := hRec hHeadLt hEnv hCases.1
-              change SmtTermClosedIn vars
-                (SmtTerm.and
-                  (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
-                  (__eo_to_smt_distinct tail))
-              exact
-                ⟨smtTermClosedIn_eo_to_smt_distinct_pairs_rec_below root hRec
-                    hTailLt hHead hEnv hCases.2,
-                  smtTermClosedIn_eo_to_smt_distinct_rec_below root hRec
-                    hTailLt hEnv hCases.2⟩
+        by_cases hCons :
+            ∃ head, f = Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) head
+        · obtain ⟨head, rfl⟩ := hCons
+          have hCases :=
+            eo_is_closed_rec_binary_uop_eq_true_cases
+              (op := UserOp._at__at_TypedList_cons)
+              (by decide) (by decide) hEnv hClosed
+          have hHeadLt : sizeOf head < sizeOf root := by
+            simp at hLt
+            omega
+          have hTailLt : sizeOf tail < sizeOf root := by
+            simp at hLt
+            omega
+          have hHead := hRec hHeadLt hEnv hCases.1
+          change SmtTermClosedIn vars
+            (SmtTerm.and
+              (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
+              (__eo_to_smt_distinct tail))
+          exact
+            ⟨smtTermClosedIn_eo_to_smt_distinct_pairs_rec_below root hRec
+                hTailLt hHead hEnv hCases.2,
+              smtTermClosedIn_eo_to_smt_distinct_rec_below root hRec
+                hTailLt hEnv hCases.2⟩
+        · -- Any other list translates to a constant.
+          exact smtTermClosedIn_eo_to_smt_distinct_of_not_cons (by
+            rintro head tail' ⟨⟩
+            exact hCons ⟨head, rfl⟩)
   | Term.UOp _, env, vars, hLt, hEnv, hClosed => by trivial
   | Term.UOp1 _ _, env, vars, hLt, hEnv, hClosed => by trivial
   | Term.UOp2 _ _ _, env, vars, hLt, hEnv, hClosed => by trivial
@@ -7666,20 +7655,22 @@ theorem smtx_model_eval_apply_eq_of_env
   __smtx_model_eval M (SmtTerm.Apply f x) =
     __smtx_model_eval N (SmtTerm.Apply f x) :=
 by
-  cases f <;>
-    first
-    | -- `DtSel`/`DtTester` heads (and any head with no `M`/`N` dependence):
-      -- close via the globals bridge lemmas; `done` forces fallthrough otherwise.
-      (simp only [__smtx_model_eval]
-       simp [hx,
-         smtx_model_eval_dt_sel_eq_of_globals hAgree.globals,
-         smtx_model_eval_apply_eq_of_globals hAgree.globals]
-       done)
-    | -- General application head: rewrite the head value via `hf` before the
-      -- globals lemmas can partially rewrite its subterms, then bridge `M`/`N`.
-      (simp only [__smtx_model_eval] at hf ⊢
-       rw [hf, hx]
-       exact smtx_model_eval_apply_eq_of_globals hAgree.globals _ _)
+  -- Only `DtSel` and `DtTester` heads have their own arm of `__smtx_model_eval`.
+  by_cases hSel : ∃ s d i j, f = SmtTerm.DtSel s d i j
+  · obtain ⟨s, d, i, j, rfl⟩ := hSel
+    simp only [__smtx_model_eval, hx,
+      smtx_model_eval_dt_sel_eq_of_globals hAgree.globals]
+  by_cases hTester : ∃ s d i, f = SmtTerm.DtTester s d i
+  · obtain ⟨s, d, i, rfl⟩ := hTester
+    simp only [__smtx_model_eval, hx]
+  -- Any other head: `simp only` takes the generic arm, whose side conditions
+  -- are these two hypotheses.
+  have hNotSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j :=
+    fun s d i j h => hSel ⟨s, d, i, j, h⟩
+  have hNotTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i :=
+    fun s d i h => hTester ⟨s, d, i, h⟩
+  simp only [__smtx_model_eval, hf, hx]
+  exact smtx_model_eval_apply_eq_of_globals hAgree.globals _ _
 
 theorem smtx_model_eval_not_eq_of_eval_eq
     {M N : SmtModel} {x : SmtTerm}
@@ -7834,7 +7825,9 @@ by
   | zero =>
       omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: a `let` would copy the recursive call into every goal
+      -- of `cases t`, each with its own termination proof.
+      have hRec :
           ∀ {u env' : Term} {vars' : List SmtVarKey},
             sizeOf u < sizeOf t ->
               EoSmtVarEnvPerm env' vars' ->
@@ -7930,7 +7923,9 @@ by
   | zero =>
       omega
   | succ n =>
-      let hRec :
+      -- `have`, not `let`: a `let` would copy the recursive call into every goal
+      -- of `cases t`, each with its own termination proof.
+      have hRec :
           ∀ {u : SmtTerm} {vars' : List SmtVarKey} {M' N' : SmtModel},
             sizeOf u < sizeOf t ->
               SmtTermClosedIn vars' u ->
@@ -7940,7 +7935,7 @@ by
           smt_model_eval_eq_of_closedIn_lt
             n (t := u) (vars := vars') (M := M') (N := N')
             (by omega) hClosed' hAgree'
-      let hEval :
+      have hEval :
           ∀ {u : SmtTerm} {vars' : List SmtVarKey} {M' N' : SmtModel},
               SmtTermClosedIn vars' u ->
                 model_agrees_on_env vars' M' N' ->
@@ -7948,7 +7943,7 @@ by
                     __smtx_model_eval M' u = __smtx_model_eval N' u :=
         fun {u vars' M' N'} hClosed' hAgree' hULt =>
           hRec hULt hClosed' hAgree'
-      let hEvalSame :
+      have hEvalSame :
           ∀ u : SmtTerm,
               SmtTermClosedIn vars u ->
                 sizeOf u < sizeOf t ->
@@ -8080,7 +8075,7 @@ by
         simp [__smtx_model_eval,
           hRec (by simp) hClosed hAgree]
       all_goals try
-        simp [__smtx_model_eval, hAgree.globals.1,
+        simp only [__smtx_model_eval, hAgree.globals.1,
           smtx_model_eval_apply_eq_of_globals hAgree.globals,
           smtx_seq_nth_eq_of_globals hAgree.globals]
       all_goals try

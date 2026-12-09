@@ -144,7 +144,7 @@ theorem qds_foldl_prefix_non_none
   | Apply f a =>
       simp [qdsSmtApplyArgs, qdsSmtNumApplyArgs, qdsSmtApplyArgs_length f]
   | _ => rfl
-termination_by sizeOf t
+termination_by structural t
 
 private theorem qds_smt_typeof_apply_of_head_cases
     {F X A B : SmtType}
@@ -455,15 +455,13 @@ private theorem dcs_type_chain_apply_var
           (DcsTypeChain.stuck (s := s) (d := d))
       · have hApply : __eo_typeof_apply (Term.DtcAppType U V) A =
             __eo_requires U A V := by
-          cases A <;> simp_all [__eo_typeof_apply]
+          simp [__eo_typeof_apply]
         rw [hApply]
-        cases hEq : native_teq U A <;>
-          cases hOk : native_not (native_teq U Term.Stuck) <;>
-            simp [__eo_requires, native_ite, hEq, hOk]
-        · exact DcsTypeChain.stuck
-        · exact DcsTypeChain.stuck
-        · exact DcsTypeChain.stuck
-        · exact hTail
+        by_cases hReq : __eo_requires U A V = Term.Stuck
+        · rw [hReq]
+          exact DcsTypeChain.stuck
+        · rw [SubstituteSupport.eo_requires_result_eq_of_ne_stuck hReq]
+          exact hTail
   | stuck =>
       cases A <;> simpa [__eo_typeof_apply] using
         (DcsTypeChain.stuck (s := s) (d := d))
@@ -477,52 +475,26 @@ private theorem dcs_typeof_apply_eq_of_head
     (hHead : qdsEoApplyHead f = Term.DtCons s d i) :
     __eo_typeof (Term.Apply f x) =
       __eo_typeof_apply (__eo_typeof f) (__eo_typeof x) := by
-  cases f <;> try rfl
-  case __eo_List_cons => cases hHead
-  case UOp op =>
-    cases op <;> try rfl
-    all_goals
-      change Term.UOp _ = Term.DtCons _ _ _ at hHead
-      cases hHead
-  case UOp1 op j =>
-    cases op <;> try rfl
-    all_goals
-      change Term.UOp1 _ _ = Term.DtCons _ _ _ at hHead
-      cases hHead
-  case UOp2 op j k =>
-    cases op <;> try rfl
-    all_goals
-      change Term.UOp2 _ _ _ = Term.DtCons _ _ _ at hHead
-      cases hHead
+  -- `__eo_typeof` has special arms for operators applied to up to four
+  -- arguments.  Walk the spine that deep: a `DtCons` head (or a deeper
+  -- spine) takes the generic arm, and any other head contradicts `hHead`,
+  -- so no operator needs a case of its own.
+  cases f
+  case DtCons => rfl
   case Apply f a =>
-    cases f <;> try rfl
-    case UOp op =>
-      cases op <;> try rfl
-      all_goals
-        change Term.UOp _ = Term.DtCons _ _ _ at hHead
-        cases hHead
-    case UOp1 op j =>
-      cases op <;> try rfl
-      all_goals
-        change Term.UOp1 _ _ = Term.DtCons _ _ _ at hHead
-        cases hHead
-    case FunType =>
-      change Term.FunType = Term.DtCons _ _ _ at hHead
-      cases hHead
+    cases f
+    case DtCons => rfl
     case Apply f' b =>
-      cases f' <;> try rfl
-      case UOp op =>
-        cases op <;> try rfl
-        all_goals
-          change Term.UOp _ = Term.DtCons _ _ _ at hHead
-          cases hHead
+      cases f'
+      case DtCons => rfl
       case Apply f'' c =>
-        cases f'' <;> try rfl
-        case UOp op =>
-          cases op <;> try rfl
-          all_goals
-            change Term.UOp _ = Term.DtCons _ _ _ at hHead
-            cases hHead
+        cases f''
+        case DtCons => rfl
+        case Apply => rfl
+        all_goals cases hHead
+      all_goals cases hHead
+    all_goals cases hHead
+  all_goals cases hHead
 
 private theorem dcs_type_chain {c : Term} (hs : DCS c) :
     ∃ (s : native_String) (d : DatatypeDecl) (i : native_Nat),
@@ -548,12 +520,13 @@ private theorem dcs_type_chain_wf_base
   | base => rfl
   | @field A B hTail =>
       exfalso
-      cases hA : __eo_to_smt_type A <;>
-        cases hB : __eo_to_smt_type B <;>
-          simp [__eo_to_smt_type, __smtx_typeof_guard,
-            __smtx_type_wf, __smtx_type_wf_component,
-            __smtx_type_wf_rec, native_and, native_ite, native_Teq,
-            hA, hB] at hWf
+      -- Past its guards the translation is a `DtcAppType`, which is not
+      -- well formed.
+      rw [TranslationProofs.eo_to_smt_type_dtc_app] at hWf
+      have hApp := TranslationProofs.smtx_type_wf_guard_of_true _ _
+        (TranslationProofs.smtx_type_wf_guard_of_true _ _ hWf)
+      simp [__smtx_type_wf, __smtx_type_wf_component,
+        __smtx_type_wf_rec, native_and] at hApp
   | stuck =>
       exfalso
       simp [__eo_to_smt_type, __smtx_type_wf,
@@ -585,7 +558,7 @@ private theorem dcs_smt_rec_non_none_of_eo_rec_non_stuck
   | Datatype.null, i, h => by
       exfalso
       apply h
-      cases T <;> cases i <;> simp [__eo_typeof_dt_cons_rec]
+      by_cases hT : T = Term.Stuck <;> simp [__eo_typeof_dt_cons_rec, hT]
   | Datatype.sum c tail, 0, h => by
       cases c with
       | unit =>
@@ -595,7 +568,10 @@ private theorem dcs_smt_rec_non_none_of_eo_rec_non_stuck
             __smtx_typeof_dt_cons_rec]
   | Datatype.sum c tail, Nat.succ i, h => by
       have hTail : __eo_typeof_dt_cons_rec T tail i ≠ Term.Stuck := by
-        cases T <;> simp [__eo_typeof_dt_cons_rec] at h ⊢ <;> exact h
+        by_cases hT : T = Term.Stuck
+        · subst T
+          simp [__eo_typeof_dt_cons_rec] at h
+        · simpa [__eo_typeof_dt_cons_rec, hT] using h
       simpa [__eo_to_smt_datatype, __smtx_typeof_dt_cons_rec] using
         dcs_smt_rec_non_none_of_eo_rec_non_stuck T base hBase tail i hTail
 
@@ -749,11 +725,12 @@ private theorem qds_eo_typeof_apply_requires_tuple_type_stuck
         (__eo_requires P (Term.Boolean true)
           (Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) T) U)) V =
       Term.Stuck := by
-  cases hP : native_teq P (Term.Boolean true) <;>
-    cases hStuck : native_not (native_teq P Term.Stuck) <;>
-      simp [__eo_requires, native_ite, hP, hStuck,
-        qds_eo_typeof_apply_tuple_type_stuck,
-        qds_eo_typeof_apply_stuck_head]
+  by_cases hReq : __eo_requires P (Term.Boolean true)
+      (Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) T) U) = Term.Stuck
+  · rw [hReq]
+    exact qds_eo_typeof_apply_stuck_head V
+  · rw [SubstituteSupport.eo_requires_result_eq_of_ne_stuck hReq]
+    exact qds_eo_typeof_apply_tuple_type_stuck T U V
 
 private theorem qds_eo_typeof_apply_typeof_tuple_stuck
     (T U V : Term) :
@@ -815,28 +792,24 @@ private theorem qds_eo_typeof_unit_head_extra_application_stuck :
   | Term.Apply f y, x, hHead, _hNe => by
       cases f with
       | UOp op =>
-          cases op with
-          | tuple_unit =>
-              change __eo_typeof_apply
-                  (__eo_typeof_apply (Term.UOp UserOp.UnitTuple)
-                    (__eo_typeof y)) (__eo_typeof x) = Term.Stuck
-              rw [qds_eo_typeof_apply_unit_tuple_stuck]
-              exact qds_eo_typeof_apply_stuck_head (__eo_typeof x)
-          | _ => simp [qdsAppHead] at hHead
+          obtain rfl : op = UserOp.tuple_unit := by simpa [qdsAppHead] using hHead
+          change __eo_typeof_apply
+              (__eo_typeof_apply (Term.UOp UserOp.UnitTuple)
+                (__eo_typeof y)) (__eo_typeof x) = Term.Stuck
+          rw [qds_eo_typeof_apply_unit_tuple_stuck]
+          exact qds_eo_typeof_apply_stuck_head (__eo_typeof x)
       | Apply f' y' =>
           cases f' with
           | UOp op =>
-              cases op with
-              | tuple_unit =>
-                  change __eo_typeof_apply
-                      (__eo_typeof_apply
-                        (__eo_typeof_apply (Term.UOp UserOp.UnitTuple)
-                          (__eo_typeof y')) (__eo_typeof y))
-                      (__eo_typeof x) = Term.Stuck
-                  rw [qds_eo_typeof_apply_unit_tuple_stuck,
-                    qds_eo_typeof_apply_stuck_head]
-                  exact qds_eo_typeof_apply_stuck_head (__eo_typeof x)
-              | _ => simp [qdsAppHead] at hHead
+              obtain rfl : op = UserOp.tuple_unit := by simpa [qdsAppHead] using hHead
+              change __eo_typeof_apply
+                  (__eo_typeof_apply
+                    (__eo_typeof_apply (Term.UOp UserOp.UnitTuple)
+                      (__eo_typeof y')) (__eo_typeof y))
+                  (__eo_typeof x) = Term.Stuck
+              rw [qds_eo_typeof_apply_unit_tuple_stuck,
+                qds_eo_typeof_apply_stuck_head]
+              exact qds_eo_typeof_apply_stuck_head (__eo_typeof x)
           | Apply f'' z =>
               have hInner :
                   __eo_typeof
@@ -854,10 +827,15 @@ private theorem qds_eo_typeof_unit_head_extra_application_stuck :
                       (__eo_typeof
                         (Term.Apply (Term.Apply (Term.Apply f'' z) y') y))
                       (__eo_typeof x) := by
-                cases f'' <;> try rfl
+                -- Only a `tuple_unit` head or a deeper spine is left by `hHead`;
+                -- both take `__eo_typeof`'s generic application arm.
+                cases f''
                 case UOp op =>
-                  cases op <;> try rfl
-                  all_goals simp [qdsAppHead] at hHead
+                  obtain rfl : op = UserOp.tuple_unit := by
+                    simpa [qdsAppHead] using hHead
+                  rfl
+                case Apply => rfl
+                all_goals cases hHead
               rw [hApply, hInner]
               exact qds_eo_typeof_apply_stuck_head (__eo_typeof x)
           | _ => cases hHead
@@ -944,28 +922,19 @@ theorem ucs_full {c T : Term} (hs : UCS c)
 private theorem qds_requires_true_cases (P X : Term) :
     __eo_requires P (Term.Boolean true) X = Term.Stuck ∨
       __eo_requires P (Term.Boolean true) X = X := by
-  unfold __eo_requires
-  cases hEq : native_teq P (Term.Boolean true) <;>
-    cases hOk : native_not (native_teq P Term.Stuck) <;>
-      simp [native_ite, hEq, hOk]
+  by_cases hReq : __eo_requires P (Term.Boolean true) X = Term.Stuck
+  · exact Or.inl hReq
+  · exact Or.inr (SubstituteSupport.eo_requires_result_eq_of_ne_stuck hReq)
 
 private theorem qds_typeof_tuple_cases (A B : Term) :
     __eo_typeof_tuple A B = Term.Stuck ∨
       __eo_typeof_tuple A B =
         Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) A) B := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    exact Or.inl rfl
-  by_cases hB : B = Term.Stuck
-  · subst B
-    cases A <;> simp_all [__eo_typeof_tuple]
-  have hDef : __eo_typeof_tuple A B =
-      __eo_requires (__eo_is_ok (__eo_list_len (Term.UOp UserOp.Tuple) B))
-        (Term.Boolean true)
-        (Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) A) B) := by
-    cases A <;> cases B <;> simp_all [__eo_typeof_tuple]
-  rw [hDef]
-  exact qds_requires_true_cases _ _
+  unfold __eo_typeof_tuple
+  split
+  · exact Or.inl rfl
+  · exact Or.inl rfl
+  · exact qds_requires_true_cases _ _
 
 theorem qds_typeof_tuple_eq_of_wf
     (A B : Term)
@@ -1144,6 +1113,7 @@ private theorem qds_tuple_fields_no_tuple_ref :
         exact ⟨TranslationProofs.eo_to_smt_type_ne_tuple_typeref head,
           qds_tuple_fields_no_tuple_ref hTail⟩
 termination_by T c _hT => T
+decreasing_by subst_vars; simp +arith
 
 private theorem qds_tuple_resolve_cons_noop
     (c₀ : SmtDatatypeCons) :

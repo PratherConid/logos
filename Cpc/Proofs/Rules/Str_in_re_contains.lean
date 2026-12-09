@@ -36,45 +36,30 @@ private abbrev lhs (t s : Term) : Term :=
 private abbrev rhs (t s : Term) : Term :=
   Term.Apply (Term.Apply Term.str_contains t) s
 
+/-- Past its `Stuck` arms, `__eo_prog_str_in_re_contains` builds the rule's equation. -/
+private theorem prog_str_in_re_contains_eq (t s : Term)
+    (hT : t ≠ Term.Stuck) (hS : s ≠ Term.Stuck) :
+    __eo_prog_str_in_re_contains t s =
+      Term.Apply (Term.Apply Term.eq (lhs t s)) (rhs t s) := by
+  simp only [__eo_prog_str_in_re_contains]
+
 private theorem eo_typeof_str_contains_args_of_ne_stuck
     (A B : Term)
     (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
+  unfold __eo_typeof_str_contains at h
+  split at h
+  · rename_i T U
+    exact ⟨T, rfl, by rw [RuleProofs.eq_of_requires_eq_true_not_stuck T U Term.Bool h]⟩
+  · exact absurd rfl h
 
 private theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
     A = Term.Apply Term.Seq Term.Char ∧ B = Term.RegLan := by
-  cases A with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_str_in_re] at h ⊢
-          case Seq =>
-            cases x with
-            | UOp opx =>
-                cases opx <;> simp [__eo_typeof_str_in_re] at h ⊢
-                cases B with
-                | UOp opb =>
-                    cases opb <;> simp [__eo_typeof_str_in_re] at h ⊢
-                | _ => simp [__eo_typeof_str_in_re] at h
-            | _ => simp [__eo_typeof_str_in_re] at h
-      | _ => simp [__eo_typeof_str_in_re] at h
-  | _ => simp [__eo_typeof_str_in_re] at h
+  unfold __eo_typeof_str_in_re at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq_char
     (a : Term)
@@ -482,14 +467,7 @@ private theorem typed___eo_prog_str_in_re_contains_impl
     have hBad : __eo_typeof Term.Stuck ≠ Term.Apply Term.Seq Term.Char := by
       decide +kernel
     exact hBad hSTy
-  have hProg :
-      __eo_prog_str_in_re_contains t s =
-        Term.Apply (Term.Apply Term.eq (lhs t s)) (rhs t s) := by
-    cases hT : t <;>
-      first | exact False.elim (hTNotStuck hT) | all_goals
-        cases hS : s <;>
-          first | exact False.elim (hSNotStuck hS) | rfl
-  rw [hProg]
+  rw [prog_str_in_re_contains_eq t s hTNotStuck hSNotStuck]
   exact hBoolEq
 
 private theorem smtx_model_eval_contains_regex
@@ -578,14 +556,7 @@ private theorem facts___eo_prog_str_in_re_contains_impl
       have hBad : __eo_typeof Term.Stuck ≠ Term.Apply Term.Seq Term.Char := by
         decide +kernel
       exact hBad hSTy
-    have hProg :
-        __eo_prog_str_in_re_contains t s =
-          Term.Apply (Term.Apply Term.eq (lhs t s)) (rhs t s) := by
-      cases hT : t <;>
-        first | exact False.elim (hTNotStuck hT) | all_goals
-          cases hS : s <;>
-            first | exact False.elim (hSNotStuck hS) | rfl
-    rwa [hProg] at hTyped
+    rwa [prog_str_in_re_contains_eq t s hTNotStuck hSNotStuck] at hTyped
   have hEvalEq :
       __smtx_model_eval M (__eo_to_smt (lhs t s)) =
         __smtx_model_eval M (__eo_to_smt (rhs t s)) := by
@@ -625,14 +596,7 @@ private theorem facts___eo_prog_str_in_re_contains_impl
     have hBad : __eo_typeof Term.Stuck ≠ Term.Apply Term.Seq Term.Char := by
       decide +kernel
     exact hBad hSTy
-  have hProg :
-      __eo_prog_str_in_re_contains t s =
-        Term.Apply (Term.Apply Term.eq (lhs t s)) (rhs t s) := by
-    cases hT : t <;>
-      first | exact False.elim (hTNotStuck hT) | all_goals
-        cases hS : s <;>
-          first | exact False.elim (hSNotStuck hS) | rfl
-  rw [hProg]
+  rw [prog_str_in_re_contains_eq t s hTNotStuck hSNotStuck]
   exact RuleProofs.eo_interprets_eq_of_rel M (lhs t s) (rhs t s) hBoolEq <| by
     rw [hEvalEq]
     exact RuleProofs.smt_value_rel_refl (__smtx_model_eval M (__eo_to_smt (rhs t s)))
@@ -679,7 +643,9 @@ by
                     intro hStuck
                     subst a2
                     apply hProg
-                    cases a1 <;> rfl
+                    change __eo_prog_str_in_re_contains a1 Term.Stuck = Term.Stuck
+                    -- The discharger takes the second arm's `a1 ≠ Stuck` from `hA1NotStuck`.
+                    simp only [__eo_prog_str_in_re_contains]
                   have hProgEq :
                       __eo_cmd_step_proven s CRule.str_in_re_contains
                         (CArgList.cons a1 (CArgList.cons a2 CArgList.nil))
@@ -687,11 +653,9 @@ by
                         Term.Apply
                           (Term.Apply Term.eq
                             (StrInReContainsProof.lhs a1 a2))
-                          (StrInReContainsProof.rhs a1 a2) := by
-                    cases hA1 : a1 <;>
-                      first | exact False.elim (hA1NotStuck hA1) | all_goals
-                        cases hA2 : a2 <;>
-                          first | exact False.elim (hA2NotStuck hA2) | rfl
+                          (StrInReContainsProof.rhs a1 a2) :=
+                    StrInReContainsProof.prog_str_in_re_contains_eq a1 a2
+                      hA1NotStuck hA2NotStuck
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq
                       (__eo_typeof (StrInReContainsProof.lhs a1 a2))

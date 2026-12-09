@@ -890,18 +890,6 @@ private theorem eo_ite_false_else_true
   · exact ⟨hc, by simpa [hc, eo_ite_true] using h⟩
   · simp [hc, eo_ite_false] at h
 
-private theorem eo_and_eq_true
-    (a b : Term)
-    (h : __eo_and a b = Term.Boolean true) :
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  cases a <;> cases b <;>
-    try simp [__eo_and] at h
-  case Boolean.Boolean x y =>
-    simpa [__eo_and, SmtEval.native_and] using h
-  case Binary.Binary w1 n1 w2 n2 =>
-    simp [__eo_requires, native_ite, native_teq, native_not] at h
-    split at h <;> cases h
-
 private theorem eo_requires_true_parts
     (x y z : Term)
     (h : __eo_requires x y z = Term.Boolean true) :
@@ -1262,9 +1250,9 @@ private theorem native_includes_range_of_side
   simp [__eo_to_z, native_ite, native_zeq, native_str_len,
     native_str_to_code, hLoSupValid, hHiSupValid, hLoSubValid,
     hHiSubValid] at hCore
-  rcases eo_and_eq_true _ _ hCore with ⟨hLeft3, _hHiSubLoSup⟩
-  rcases eo_and_eq_true _ _ hLeft3 with ⟨hLeft2, hHiSupHiSubTerm⟩
-  rcases eo_and_eq_true _ _ hLeft2 with
+  rcases eo_and_eq_true_args _ _ hCore with ⟨hLeft3, _hHiSubLoSup⟩
+  rcases eo_and_eq_true_args _ _ hLeft3 with ⟨hLeft2, hHiSupHiSubTerm⟩
+  rcases eo_and_eq_true_args _ _ hLeft2 with
     ⟨_hHiSupLoSub, hLoSubLoSupTerm⟩
   have hLoInt :
       (Int.ofNat loSup : native_Int) ≤ Int.ofNat loSub :=
@@ -1400,61 +1388,23 @@ private theorem re_is_unbound_wildcard_prefix_closed
       __re_is_unbound_wildcard t = Term.Boolean true ->
         NativePrefixClosed rv
   | t, rv, hTy, hEval, hWild => by
-      cases t <;> try simp [__re_is_unbound_wildcard] at hWild
-      case Apply f tail =>
-        cases f <;> try simp [__re_is_unbound_wildcard] at hWild
-        case Apply g left =>
-          cases g <;> try simp [__re_is_unbound_wildcard] at hWild
-          case UOp op =>
-            cases op <;> try simp [__re_is_unbound_wildcard] at hWild
-            case re_concat =>
-              cases left <;> try simp [__re_is_unbound_wildcard] at hWild
-              case UOp leftOp =>
-                cases leftOp <;> try simp [__re_is_unbound_wildcard] at hWild
-                case re_allchar =>
-                  have hTailWild :
-                      __re_is_unbound_wildcard tail = Term.Boolean true := by
-                    simpa [__re_is_unbound_wildcard] using hWild
-                  have hArgs :=
-                    re_concat_arg_types_of_reglan
-                      (Term.UOp UserOp.re_allchar) tail hTy
-                  rcases smt_model_eval_reglan_of_type M hM tail hArgs.2 with
-                    ⟨rtail, hTailEval⟩
-                  exact
-                    re_unbound_allchar_prefix_closed M hM tail rv rtail
-                      hTailEval hEval
-                      (re_is_unbound_wildcard_prefix_closed M hM tail rtail
-                        hArgs.2 hTailEval hTailWild)
-              case Apply lf lx =>
-                cases lf <;> try simp [__re_is_unbound_wildcard] at hWild
-                case UOp leftOp =>
-                  cases leftOp <;> try simp [__re_is_unbound_wildcard] at hWild
-                  case re_mult =>
-                    cases lx <;> try simp [__re_is_unbound_wildcard] at hWild
-                    case Apply sf sx =>
-                      cases sf <;> try simp [__re_is_unbound_wildcard] at hWild
-                      case Apply sg sy =>
-                        cases sg <;> try simp [__re_is_unbound_wildcard] at hWild
-                        case UOp sop =>
-                          cases sop <;> try simp [__re_is_unbound_wildcard] at hWild
-                          case re_concat =>
-                            cases sy <;> try simp [__re_is_unbound_wildcard] at hWild
-                            case UOp syop =>
-                              cases syop <;> try simp [__re_is_unbound_wildcard] at hWild
-                              case re_allchar =>
-                                cases sx <;> try simp [__re_is_unbound_wildcard] at hWild
-                                case Apply epsF epsX =>
-                                  cases epsF <;> try simp [__re_is_unbound_wildcard] at hWild
-                                  case UOp epsOp =>
-                                    cases epsOp <;> try simp [__re_is_unbound_wildcard] at hWild
-                                    case str_to_re =>
-                                      cases epsX <;> try simp [__re_is_unbound_wildcard] at hWild
-                                      case String xs =>
-                                        cases xs <;> try simp [__re_is_unbound_wildcard] at hWild
-                                        case nil =>
-                                          exact re_unbound_base_prefix_closed M hM tail rv
-                                            hTy hEval
+      -- One split on the arms of `__re_is_unbound_wildcard`, not a `cases` on every
+      -- constructor down to the patterns.
+      unfold __re_is_unbound_wildcard at hWild
+      split at hWild
+      · cases hWild
+      · exact re_unbound_base_prefix_closed M hM _ rv hTy hEval
+      · rename_i tail
+        have hArgs :=
+          re_concat_arg_types_of_reglan (Term.UOp UserOp.re_allchar) tail hTy
+        rcases smt_model_eval_reglan_of_type M hM tail hArgs.2 with
+          ⟨rtail, hTailEval⟩
+        exact
+          re_unbound_allchar_prefix_closed M hM tail rv rtail hTailEval hEval
+            (re_is_unbound_wildcard_prefix_closed M hM tail rtail hArgs.2 hTailEval hWild)
+      · cases hWild
 termination_by t _ _ _ _ => sizeOf t
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem native_includes_concat_rhs_of_unbound
     (M : SmtModel) (hM : model_wf M)
@@ -1807,7 +1757,7 @@ private theorem str_re_includes_rec_sound_step
     rw [hSupFull] at hSupEval
     cases hSubEval
     cases hSupEval
-    rcases eo_and_eq_true (__eo_eq r1 sigma) (__eo_eq r2 eps) (by
+    rcases eo_and_eq_true_args (__eo_eq r1 sigma) (__eo_eq r2 eps) (by
         simpa [sigma, eps] using hSide) with ⟨hEqSigma, hEqEps⟩
     have hSigmaTerm := eq_of_eo_eq_true r1 sigma hEqSigma
     have hEpsTerm := eq_of_eo_eq_true r2 eps hEqEps
@@ -2513,9 +2463,8 @@ private theorem substrWord_full_is_list :
           (substrWord w 0 w.length) =
         Term.Boolean true
   | [] => by
-      simp [substrWord, __eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-        __eo_eq, native_teq, native_ite, SmtEval.native_not]
+      -- A concrete term: `rfl` evaluates it without `__eo_is_list_nil`'s equation lemmas.
+      rfl
   | c :: cs => by
       rw [show (c :: cs).length = cs.length + 1 from rfl, substrWord,
         extractString_zero_cons,
@@ -2811,9 +2760,9 @@ theorem str_flatten_concat_string_stuck_local
         simp [__eo_list_repeat, native_ite, native_and, native_zlt_eq, hLe]
       have hWordRec : ∀ t,
           __str_flatten_word_rec Term.Stuck t = Term.Stuck := by
+        -- `Stuck` matches no list arm, so every `t` reduces to `Stuck`.
         intro t
-        unfold __str_flatten_word_rec
-        split <;> simp_all
+        cases t <;> rfl
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
         hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
@@ -3871,14 +3820,14 @@ private theorem eval_list_concat_rec_re_concat_rel_local
           (smt_value_rel_re_concat_assoc_local hv tv zv))
   | case4 nil z hns hzs hncons =>
       intro hList _hXTy hZTy xv zv hXEval hZEval
+      -- `simp only` proves the last arms' side conditions from `hns`, `hzs`, `hncons`.
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       have hIsListEq :
           __eo_is_list (Term.UOp UserOp.re_concat) nil =
             __eo_is_ok
               (__eo_get_nil_rec (Term.UOp UserOp.re_concat) nil) := by
-        cases nil <;> first | exact absurd rfl hns | rfl
+        simp only [__eo_is_list]
       rw [hIsListEq] at hList
       have hGnrNe :
           __eo_get_nil_rec (Term.UOp UserOp.re_concat) nil ≠
@@ -3891,13 +3840,7 @@ private theorem eval_list_concat_rec_re_concat_rel_local
             __eo_requires
               (__eo_is_list_nil (Term.UOp UserOp.re_concat) nil)
               (Term.Boolean true) nil := by
-        cases nil
-        case Stuck => exact absurd rfl hns
-        case Apply a b =>
-          cases a
-          case Apply g x => exact ((hncons _ _ _ rfl).elim)
-          all_goals rfl
-        all_goals rfl
+        simp only [__eo_get_nil_rec]
       rw [hAtomEq] at hGnrNe
       have hNilTrue := eo_requires_eq_of_ne_stuck _ _ _ hGnrNe
       have hNilEval :=

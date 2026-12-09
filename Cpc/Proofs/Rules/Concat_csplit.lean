@@ -360,7 +360,7 @@ private theorem list_nth_zero_eq_cons_of_ne_stuck (f a x : Term)
     eo_requires_eq_result_of_ne_stuck (__eo_is_list f a)
       (Term.Boolean true) (__eo_list_nth_rec a (Term.Numeral 0)) hReq
   have hRecEq : __eo_list_nth_rec a (Term.Numeral 0) = x := by
-    rw [__eo_list_nth] at hNthEq
+    simp only [__eo_list_nth] at hNthEq
     rw [hReqEq] at hNthEq
     exact hNthEq
   cases a with
@@ -580,36 +580,20 @@ private theorem eo_is_list_nil_str_concat_of_list_true_not_concat
     (hNotConcat : ¬ ∃ head tail : Term, x = mkConcat head tail) :
     __eo_is_list_nil (Term.UOp UserOp.str_concat) x =
       Term.Boolean true := by
-  cases x with
-  | Stuck =>
-      simp [__eo_is_list] at hList
-  | Apply f a =>
-      cases f with
-      | Apply g b =>
-          by_cases hg : g = Term.UOp UserOp.str_concat
-          · subst g
-            exact False.elim (hNotConcat ⟨b, a, rfl⟩)
-          · simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-              __eo_requires, native_ite, SmtEval.native_not, native_teq] at hList
-            exact False.elim (hg hList.1.symm)
-      | _ =>
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-            __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-            native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList
-  | String s =>
-      simpa [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-        native_ite, SmtEval.native_not, native_teq, __eo_eq] using hList
-  | UOp1 op A =>
-      -- a list that is not a cons is its own nil
-      have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true _ _ hList
-      rw [eo_get_nil_rec_eq_requires_of_not_cons _ _ (by simp) (by simp)
-        (by intro _ _ _ h; cases h)] at hNe
-      exact eo_requires_eq_of_ne_stuck _ _ _ hNe
-  | _ =>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-        native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList ⊢
+  have hX : x ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_is_list] at hList
+  by_cases hCons : ∃ g b a, x = Term.Apply (Term.Apply g b) a
+  · rcases hCons with ⟨g, b, a, rfl⟩
+    have hg : g = Term.UOp UserOp.str_concat :=
+      eo_is_list_cons_head_eq_of_true _ g b a hList
+    subst g
+    exact False.elim (hNotConcat ⟨b, a, rfl⟩)
+  · -- a list that is not a cons is its own nil
+    have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true _ _ hList
+    rw [eo_get_nil_rec_eq_requires_of_not_cons _ _ (by simp) hX
+      (fun g a y h => hCons ⟨g, a, y, h⟩)] at hNe
+    exact eo_requires_eq_of_ne_stuck _ _ _ hNe
 
 private theorem str_nary_intro_rev_cons_seq_types_of_head_seq
     (x head tail : Term) (T : SmtType)

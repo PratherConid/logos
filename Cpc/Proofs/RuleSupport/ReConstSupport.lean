@@ -49,38 +49,18 @@ theorem eqs_of_eo_and2_eq_true
 theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
     A = Term.Apply Term.Seq Term.Char ∧ B = Term.RegLan := by
-  cases A with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_str_in_re] at h ⊢
-          case Seq =>
-            cases x with
-            | UOp opx =>
-                cases opx <;> simp [__eo_typeof_str_in_re] at h ⊢
-                cases B with
-                | UOp opb =>
-                    cases opb <;> simp [__eo_typeof_str_in_re] at h ⊢
-                | _ => simp [__eo_typeof_str_in_re] at h
-            | _ => simp [__eo_typeof_str_in_re] at h
-      | _ => simp [__eo_typeof_str_in_re] at h
-  | _ => simp [__eo_typeof_str_in_re] at h
+  unfold __eo_typeof_str_in_re at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · exact absurd rfl h
 
 theorem eo_typeof_str_to_re_eq_seq_char_of_ne_stuck (T : Term)
     (h : __eo_typeof_str_to_re T ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char := by
-  cases T with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_str_to_re] at h ⊢
-          case Seq =>
-            cases x with
-            | UOp opx =>
-                cases opx <;> simp [__eo_typeof_str_to_re] at h ⊢
-            | _ => simp [__eo_typeof_str_to_re] at h
-      | _ => simp [__eo_typeof_str_to_re] at h
-  | _ => simp [__eo_typeof_str_to_re] at h
+  unfold __eo_typeof_str_to_re at h
+  split at h
+  · rfl
+  · exact absurd rfl h
 
 /-! ### SMT typing -/
 
@@ -123,32 +103,28 @@ theorem reInter_list_smt_typeof_reglan_of_non_none (t : Term) :
     __smtx_typeof (__eo_to_smt t) ≠ SmtType.None ->
     __smtx_typeof (__eo_to_smt t) = SmtType.RegLan := by
   intro hList hNN
-  cases t <;>
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-      __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-      SmtEval.native_not] at hList ⊢
-  next op =>
-    cases op <;>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not, __smtx_typeof] at hList ⊢
-  next f y =>
-    cases f <;>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at hList ⊢
-    next g x =>
-      rw [← hList.1] at hNN ⊢
-      have hArgs :
-          __smtx_typeof (__eo_to_smt x) = SmtType.RegLan ∧
-            __smtx_typeof (__eo_to_smt y) = SmtType.RegLan :=
-        reglan_binop_args_of_non_none (op := SmtTerm.re_inter)
-          (typeof_re_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN
-      change __smtx_typeof
-          (SmtTerm.re_inter (__eo_to_smt x) (__eo_to_smt y)) =
-        SmtType.RegLan
-      rw [typeof_re_inter_eq]
-      simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+  have hT : t ≠ Term.Stuck := by
+    rintro rfl
+    cases hList
+  -- A list of `re_inter` is a `re_inter` cons cell or its nil `re_all`.
+  by_cases hCons : ∃ g x y, t = Term.Apply (Term.Apply g x) y
+  · obtain ⟨g, x, y, rfl⟩ := hCons
+    obtain rfl := eo_is_list_cons_head_eq_of_true _ g x y hList
+    have hArgs := reglan_binop_args_of_non_none
+      (op := SmtTerm.re_inter)
+      (typeof_re_inter_eq (__eo_to_smt x) (__eo_to_smt y)) hNN
+    change __smtx_typeof
+        (SmtTerm.re_inter (__eo_to_smt x) (__eo_to_smt y)) =
+      SmtType.RegLan
+    rw [typeof_re_inter_eq]
+    simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+  · have hGet := eo_get_nil_rec_ne_stuck_of_is_list_true _ t hList
+    rw [eo_get_nil_rec_eq_requires_of_not_cons _ t (by decide) hT
+      (fun g x y h => hCons ⟨g, x, y, h⟩)] at hGet
+    obtain rfl := RuleProofs.reInter_nil_eq_all_of_is_list_nil_true
+      (support_eo_requires_cond_eq_of_non_stuck hGet)
+    change __smtx_typeof SmtTerm.re_all = SmtType.RegLan
+    rw [typeof_re_all_eq]
 
 /-! ### Sequence values -/
 

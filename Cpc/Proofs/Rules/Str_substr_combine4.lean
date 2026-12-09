@@ -161,7 +161,9 @@ private theorem prog_str_substr_combine4_info
       __eo_prog_str_substr_combine4 s n1 m1 n2 m2
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) =
         combine4Conclusion s n1 m1 n2 m2 := by
-  unfold __eo_prog_str_substr_combine4 at hProg
+  -- Unfolded in the goal too, `split at hProg` leaves the arm's body there as well, so the
+  -- program's equation lemmas are not needed.
+  unfold __eo_prog_str_substr_combine4 at hProg ⊢
   split at hProg <;> try contradiction
   next heq1 heq2 heq3 =>
     cases heq1
@@ -189,7 +191,7 @@ private theorem prog_str_substr_combine4_info
     have e7 := RuleProofs.eq_of_eo_eq_true _ _ h7
     subst_vars
     refine ⟨rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_substr_combine4, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, combine4Conclusion, combine4Lhs,
       combine4Rhs, combine4Inner, combine4Start]

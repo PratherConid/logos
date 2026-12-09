@@ -2004,9 +2004,7 @@ theorem bool_binop_args_bool_of_non_none
     (ht : term_has_non_none_type (op t1 t2)) :
     __smtx_typeof t1 = SmtType.Bool ∧ __smtx_typeof t2 = SmtType.Bool := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [hTy, native_ite, native_Teq, h1, h2] at ht
-  simp
+  simpa [hTy, native_ite, native_Teq] using ht
 
 /-- Derives `arith_binop_args` from `non_none`. -/
 theorem arith_binop_args_of_non_none
@@ -2019,10 +2017,12 @@ theorem arith_binop_args_of_non_none
     (__smtx_typeof t1 = SmtType.Int ∧ __smtx_typeof t2 = SmtType.Int) ∨
       (__smtx_typeof t1 = SmtType.Real ∧ __smtx_typeof t2 = SmtType.Real) := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [hTy, __smtx_typeof_arith_overload_op_2, h1, h2] at ht
-  · simp
-  · simp
+  rw [hTy] at ht
+  unfold __smtx_typeof_arith_overload_op_2 at ht
+  split at ht
+  next h1 h2 => exact Or.inl ⟨h1, h2⟩
+  next h1 h2 => exact Or.inr ⟨h1, h2⟩
+  next => exact absurd rfl ht
 
 /-- Derives `arith_binop_ret_bool_args` from `non_none`. -/
 theorem arith_binop_ret_bool_args_of_non_none
@@ -2035,10 +2035,12 @@ theorem arith_binop_ret_bool_args_of_non_none
     (__smtx_typeof t1 = SmtType.Int ∧ __smtx_typeof t2 = SmtType.Int) ∨
       (__smtx_typeof t1 = SmtType.Real ∧ __smtx_typeof t2 = SmtType.Real) := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [hTy, __smtx_typeof_arith_overload_op_2_ret, h1, h2] at ht
-  · simp
-  · simp
+  rw [hTy] at ht
+  unfold __smtx_typeof_arith_overload_op_2_ret at ht
+  split at ht
+  next h1 h2 => exact Or.inl ⟨h1, h2⟩
+  next h1 h2 => exact Or.inr ⟨h1, h2⟩
+  next => exact absurd rfl ht
 
 /-- Derives `arith_binop_ret_args` from `non_none`. -/
 theorem arith_binop_ret_args_of_non_none
@@ -2052,10 +2054,12 @@ theorem arith_binop_ret_args_of_non_none
     (__smtx_typeof t1 = SmtType.Int ∧ __smtx_typeof t2 = SmtType.Int) ∨
       (__smtx_typeof t1 = SmtType.Real ∧ __smtx_typeof t2 = SmtType.Real) := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [hTy, __smtx_typeof_arith_overload_op_2_ret, h1, h2] at ht
-  · simp
-  · simp
+  rw [hTy] at ht
+  unfold __smtx_typeof_arith_overload_op_2_ret at ht
+  split at ht
+  next h1 h2 => exact Or.inl ⟨h1, h2⟩
+  next h1 h2 => exact Or.inr ⟨h1, h2⟩
+  next => exact absurd rfl ht
 
 /-- Derives `arith_unop_arg` from `non_none`. -/
 theorem arith_unop_arg_of_non_none
@@ -2125,13 +2129,8 @@ theorem abs_int_arg_of_type_int
 theorem typeof_value_model_eval_eq_value
     (v1 v2 : SmtValue) :
     __smtx_typeof_value (__smtx_model_eval_eq v1 v2) = SmtType.Bool := by
-  cases v1 <;> cases v2
-  case Seq.Seq ss1 ss2 =>
-    cases ss1 <;> cases ss2 <;> simp [__smtx_model_eval_eq, __smtx_typeof_value]
-  case Apply.Apply f1 a1 f2 a2 =>
-    simp [__smtx_model_eval_eq, __smtx_typeof_value]
-  all_goals
-    simp [__smtx_model_eval_eq, __smtx_typeof_value]
+  unfold __smtx_model_eval_eq
+  split <;> simp [__smtx_typeof_value]
 
 /-- Shows that evaluating `xor_value` terms produces values of the expected type. -/
 theorem typeof_value_model_eval_xor_value

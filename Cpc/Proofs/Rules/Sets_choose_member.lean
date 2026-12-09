@@ -35,7 +35,7 @@ private theorem choose_mem_of_ne_empty
     (SetsMemberSupport.set_map_lookup_bool (i := native_eval_map_diff M m
       (SmtMap.default A (SmtValue.Boolean false))) hTy) with ⟨b, hb⟩
   rw [hb]
-  rw [__smtx_map_lookup] at hDiff
+  simp only [__smtx_map_lookup] at hDiff
   erw [hb] at hDiff
   cases b <;> simp_all [__smtx_model_eval_eq, native_veq]
 
@@ -166,11 +166,8 @@ by
         have hTrans : RuleProofs.eo_has_smt_translation x := by
           simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans
         change __eo_prog_sets_choose_member x ≠ Term.Stuck at hProg
-        cases x <;> try simp [__eo_prog_sets_choose_member] at hProg
-        next f a =>
-          cases f <;> try simp at hProg
-          next op =>
-            by_cases hOp : op = UserOp.set_choose
-            · subst op
-              exact choose_member_properties M hM a hTrans
-            · simp [hOp] at hProg
+        -- The program is stuck unless `x` is `set_choose a`.
+        unfold __eo_prog_sets_choose_member at hProg
+        split at hProg
+        · exact choose_member_properties M hM _ hTrans
+        · exact absurd rfl hProg

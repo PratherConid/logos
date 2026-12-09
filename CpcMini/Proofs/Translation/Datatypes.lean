@@ -64,6 +64,7 @@ theorem eo_to_smt_datatype_decl_lookup
         simp [__eo_dd_lookup, __smtx_dd_lookup, __eo_to_smt_datatype_decl,
           native_ite, hEq, eo_to_smt_datatype_decl_lookup s dd]
 termination_by _ dd => sizeOf dd
+decreasing_by all_goals simp +arith
 
 /-- Selector-result lookup commutes with translation. -/
 theorem eo_to_smt_type_typeof_dt_sel_return
@@ -93,5 +94,6 @@ theorem eo_to_smt_type_typeof_dt_sel_return
         __eo_to_smt_datatype] using
         eo_to_smt_type_typeof_dt_sel_return d i j
 termination_by d _ _ => sizeOf d
+decreasing_by all_goals simp +arith
 
 end TranslationProofs

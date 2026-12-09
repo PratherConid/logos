@@ -126,7 +126,10 @@ theorem eo_list_minclude_eq_of_eq_true {f a b : Term}
 private theorem eo_eq_of_ne_stuck {a b : Term} (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) :
     __eo_eq a b = Term.Boolean (native_teq b a) := by
   unfold __eo_eq
-  split <;> simp_all
+  split
+  · exact absurd rfl ha
+  · exact absurd rfl hb
+  · rfl
 
 /-- `__eo_eq` that holds is of equal terms that are not stuck. -/
 theorem eo_eq_true_iff {a b : Term} (h : __eo_eq a b = Term.Boolean true) :
@@ -134,9 +137,7 @@ theorem eo_eq_true_iff {a b : Term} (h : __eo_eq a b = Term.Boolean true) :
   by_cases ha : a = Term.Stuck
   · subst ha; simp [__eo_eq] at h
   by_cases hb : b = Term.Stuck
-  · subst hb
-    have : __eo_eq a Term.Stuck = Term.Stuck := by unfold __eo_eq; split <;> simp_all
-    rw [this] at h; cases h
+  · subst hb; simp [__eo_eq] at h
   rw [eo_eq_of_ne_stuck ha hb] at h
   have hba : native_teq b a = true := by simpa using h
   exact ⟨(by simpa [native_teq] using hba : b = a).symm, ha⟩

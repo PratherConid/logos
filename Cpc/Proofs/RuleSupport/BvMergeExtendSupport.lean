@@ -58,7 +58,12 @@ private theorem sign_extend_amount_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_add widthTerm k)) ≠ Term.Stuck := by
     unfold __eo_typeof_zero_extend at hSignNe
-    split at hSignNe <;> simp_all
+    split at hSignNe
+    · exact absurd rfl hSignNe
+    · rename_i hm hk
+      cases hm
+      exact ⟨hk, hSignNe⟩
+    · exact absurd rfl hSignNe
   have hGuard :
       __eo_gt k (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2
@@ -469,26 +474,6 @@ theorem bv_merge_sign_extend_1_shape_of_ne_stuck
           cases hP
           exact hShape ⟨pk, pi, pj, rfl⟩)))
 
-private theorem eo_and_eq_true_args (a b : Term) :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_ite, native_teq,
-      native_not, SmtEval.native_not, native_and, SmtEval.native_and]
-      at h ⊢
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hW : w1 = w2
-    · subst w2
-      simp at h
-    · have hNumNe : Term.Numeral w1 ≠ Term.Numeral w2 := by
-        intro hEq
-        cases hEq
-        exact hW rfl
-      simp [hW] at h
-
 theorem bv_merge_sign_extend_1_guard_eqs
     (x i j k pk pi pj body : Term) :
     __eo_requires
@@ -501,8 +486,8 @@ theorem bv_merge_sign_extend_1_guard_eqs
       __eo_and (__eo_and (__eo_eq k pk) (__eo_eq i pi))
           (__eo_eq j pj) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_args _ _ hGuard with ⟨hInner, hJ⟩
-  rcases eo_and_eq_true_args _ _ hInner with ⟨hK, hI⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hInner, hJ⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hInner with ⟨hK, hI⟩
   exact ⟨support_eq_of_eo_eq_true k pk hK,
     support_eq_of_eo_eq_true i pi hI,
     support_eq_of_eo_eq_true j pj hJ⟩
@@ -593,7 +578,12 @@ private theorem zero_extend_amount_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_add widthTerm k)) ≠ Term.Stuck := by
     unfold __eo_typeof_zero_extend at hExtendNe
-    split at hExtendNe <;> simp_all
+    split at hExtendNe
+    · exact absurd rfl hExtendNe
+    · rename_i hm hk
+      cases hm
+      exact ⟨hk, hExtendNe⟩
+    · exact absurd rfl hExtendNe
   have hGuard :
       __eo_gt k (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2
@@ -1082,9 +1072,9 @@ theorem bv_merge_sign_extend_2_guard_eqs
             (__eo_eq i pi))
           (__eo_eq j pjSum) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_args _ _ hGuard with ⟨hFirst3, hJSum⟩
-  rcases eo_and_eq_true_args _ _ hFirst3 with ⟨hFirst2, hI⟩
-  rcases eo_and_eq_true_args _ _ hFirst2 with ⟨hJPos, hK⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hFirst3, hJSum⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hFirst3 with ⟨hFirst2, hI⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hFirst2 with ⟨hJPos, hK⟩
   exact ⟨support_eq_of_eo_eq_true j pjPos hJPos,
     support_eq_of_eo_eq_true k pk hK,
     support_eq_of_eo_eq_true i pi hI,

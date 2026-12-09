@@ -420,17 +420,40 @@ survive a binder. -/
 
 private theorem assoc_nil_nth_index_stuck (f xs : Term) :
     __assoc_nil_nth f xs Term.Stuck = Term.Stuck := by
-  cases f <;> cases xs <;>
-    simp [__assoc_nil_nth]
+  by_cases hf : f = Term.Stuck
+  · simp [__assoc_nil_nth, hf]
+  · by_cases hxs : xs = Term.Stuck
+    · simp [__assoc_nil_nth, hxs]
+    · simp [__assoc_nil_nth]
 
 private theorem assoc_nil_nth_nil_stuck (f n : Term) :
     __assoc_nil_nth f Term.__eo_List_nil n = Term.Stuck := by
-  cases f <;> cases n <;>
-    simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth]
+  by_cases hf : f = Term.Stuck
+  · simp [__assoc_nil_nth, hf]
+  · by_cases hn : n = Term.Stuck
+    · simp [__assoc_nil_nth, hn]
+    · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth]
 
 private theorem eo_typeof_stuck :
     __eo_typeof Term.Stuck = Term.Stuck := by
   rfl
+
+/-- A non-zero index into an `__eo_List_cons` list selects from its tail, one position
+earlier. -/
+private theorem assoc_nil_nth_cons_of_ne_zero (head tail idx : Term)
+    (hIdxZero : idx ≠ Term.Numeral 0) :
+    __assoc_nil_nth Term.__eo_List_cons
+        (Term.Apply (Term.Apply Term.__eo_List_cons head) tail) idx =
+      __assoc_nil_nth Term.__eo_List_cons tail
+        (__eo_add idx (Term.Numeral (-1 : native_Int))) := by
+  by_cases hIdx : idx = Term.Stuck
+  · subst hIdx
+    have hAdd :
+        __eo_add Term.Stuck (Term.Numeral (-1 : native_Int)) = Term.Stuck := by
+      rfl
+    rw [assoc_nil_nth_index_stuck, hAdd, assoc_nil_nth_index_stuck]
+  · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth, __eo_requires, __eo_eq,
+      native_ite, native_teq, native_not, SmtEval.native_not, hIdxZero]
 
 /--
 An entry extracted from a translated EO value list inherits "no free occurrence
@@ -456,7 +479,7 @@ theorem contains_assoc_nil_nth_false_lt
   | succ n =>
       have hBoundEnv : EoVarEnvPerm Term.__eo_List_nil ([] : List EoVarKey) :=
         EoVarEnvPerm.of_exact EoVarEnv.nil
-      let hRec :
+      have hRec :
           ∀ {ss' except' idx' : Term} {exceptVars' : List EoVarKey},
             sizeOf ss' < sizeOf ss ->
               EoVarEnvPerm except' exceptVars' ->
@@ -474,10 +497,8 @@ theorem contains_assoc_nil_nth_false_lt
       cases ss with
       | __eo_List_nil =>
           exfalso
-          cases idx <;>
-            unfold eoHasSmtTranslation at hTrans <;>
-            simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth] at hTrans <;>
-            exact hTrans TranslationProofs.smtx_typeof_none
+          rw [assoc_nil_nth_nil_stuck] at hTrans
+          exact hTrans TranslationProofs.smtx_typeof_none
       | Apply f tail =>
           cases f with
           | Apply g head =>
@@ -505,32 +526,7 @@ theorem contains_assoc_nil_nth_false_lt
                 · subst idx
                   simpa [__assoc_nil_nth, __eo_ite, __eo_eq, native_ite,
                     native_teq] using hHeadNoFree
-                · have hAssocTail :
-                      __assoc_nil_nth Term.__eo_List_cons
-                          ((Term.Apply (Term.Apply Term.__eo_List_cons head) tail))
-                          idx =
-                        __assoc_nil_nth Term.__eo_List_cons tail
-                          (__eo_add idx (Term.Numeral (-1 : native_Int))) := by
-                    cases idx with
-                    | Numeral k =>
-                        by_cases hk : k = 0
-                        · exfalso
-                          apply hIdxZero
-                          simp [hk]
-                        · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, SmtEval.native_not, __eo_add, hk]
-                    | Stuck =>
-                        have hAdd :
-                            __eo_add Term.Stuck (Term.Numeral (-1 : native_Int)) =
-                              Term.Stuck := by
-                          rfl
-                        rw [assoc_nil_nth_index_stuck, hAdd,
-                          assoc_nil_nth_index_stuck]
-                    | _ =>
-                        simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                          __eo_requires, __eo_eq, native_ite, native_teq,
-                          native_not, SmtEval.native_not, __eo_add] at hIdxZero ⊢
+                · have hAssocTail := assoc_nil_nth_cons_of_ne_zero head tail idx hIdxZero
                   have hTailTrans' :
                       eoHasSmtTranslation
                         (__assoc_nil_nth Term.__eo_List_cons tail
@@ -587,7 +583,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_typeof_bool_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      have hRec :
           ∀ {ss' idx' : Term},
             sizeOf ss' < sizeOf ss ->
               EoListAllHaveSmtTranslation ss' ->
@@ -613,32 +609,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_typeof_bool_lt
                 · subst idx
                   simpa [__assoc_nil_nth, __eo_ite, __eo_eq, native_ite,
                     native_teq] using hHeadTrans
-                · have hAssocTail :
-                      __assoc_nil_nth Term.__eo_List_cons
-                          ((Term.Apply (Term.Apply Term.__eo_List_cons head) tail))
-                          idx =
-                        __assoc_nil_nth Term.__eo_List_cons tail
-                          (__eo_add idx (Term.Numeral (-1 : native_Int))) := by
-                    cases idx with
-                    | Numeral k =>
-                        by_cases hk : k = 0
-                        · exfalso
-                          apply hIdxZero
-                          simp [hk]
-                        · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, SmtEval.native_not, __eo_add, hk]
-                    | Stuck =>
-                        have hAdd :
-                            __eo_add Term.Stuck (Term.Numeral (-1 : native_Int)) =
-                              Term.Stuck := by
-                          rfl
-                        rw [assoc_nil_nth_index_stuck, hAdd,
-                          assoc_nil_nth_index_stuck]
-                    | _ =>
-                        simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                          __eo_requires, __eo_eq, native_ite, native_teq,
-                          native_not, SmtEval.native_not, __eo_add] at hIdxZero ⊢
+                · have hAssocTail := assoc_nil_nth_cons_of_ne_zero head tail idx hIdxZero
                   have hTailTy :
                       __eo_typeof
                           (__assoc_nil_nth Term.__eo_List_cons tail
@@ -687,7 +658,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_typeof_ne_stuck_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      have hRec :
           ∀ {ss' idx' : Term},
             sizeOf ss' < sizeOf ss ->
               EoListAllHaveSmtTranslation ss' ->
@@ -713,32 +684,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_typeof_ne_stuck_lt
                 · subst idx
                   simpa [__assoc_nil_nth, __eo_ite, __eo_eq, native_ite,
                     native_teq] using hHeadTrans
-                · have hAssocTail :
-                      __assoc_nil_nth Term.__eo_List_cons
-                          ((Term.Apply (Term.Apply Term.__eo_List_cons head) tail))
-                          idx =
-                        __assoc_nil_nth Term.__eo_List_cons tail
-                          (__eo_add idx (Term.Numeral (-1 : native_Int))) := by
-                    cases idx with
-                    | Numeral k =>
-                        by_cases hk : k = 0
-                        · exfalso
-                          apply hIdxZero
-                          simp [hk]
-                        · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, SmtEval.native_not, __eo_add, hk]
-                    | Stuck =>
-                        have hAdd :
-                            __eo_add Term.Stuck (Term.Numeral (-1 : native_Int)) =
-                              Term.Stuck := by
-                          rfl
-                        rw [assoc_nil_nth_index_stuck, hAdd,
-                          assoc_nil_nth_index_stuck]
-                    | _ =>
-                        simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                          __eo_requires, __eo_eq, native_ite, native_teq,
-                          native_not, SmtEval.native_not, __eo_add] at hIdxZero ⊢
+                · have hAssocTail := assoc_nil_nth_cons_of_ne_zero head tail idx hIdxZero
                   have hTailTy :
                       __eo_typeof
                           (__assoc_nil_nth Term.__eo_List_cons tail
@@ -791,7 +737,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_ne_stuck_lt
   cases n with
   | zero => omega
   | succ n =>
-      let hRec :
+      have hRec :
           ∀ {ss' idx' : Term},
             sizeOf ss' < sizeOf ss ->
               EoListAllHaveSmtTranslation ss' ->
@@ -816,32 +762,7 @@ theorem assoc_nil_nth_has_smt_translation_of_list_all_and_ne_stuck_lt
                 · subst idx
                   simpa [__assoc_nil_nth, __eo_ite, __eo_eq, native_ite,
                     native_teq] using hHeadTrans
-                · have hAssocTail :
-                      __assoc_nil_nth Term.__eo_List_cons
-                          ((Term.Apply (Term.Apply Term.__eo_List_cons head) tail))
-                          idx =
-                        __assoc_nil_nth Term.__eo_List_cons tail
-                          (__eo_add idx (Term.Numeral (-1 : native_Int))) := by
-                    cases idx with
-                    | Numeral k =>
-                        by_cases hk : k = 0
-                        · exfalso
-                          apply hIdxZero
-                          simp [hk]
-                        · simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, SmtEval.native_not, __eo_add, hk]
-                    | Stuck =>
-                        have hAdd :
-                            __eo_add Term.Stuck (Term.Numeral (-1 : native_Int)) =
-                              Term.Stuck := by
-                          rfl
-                        rw [assoc_nil_nth_index_stuck, hAdd,
-                          assoc_nil_nth_index_stuck]
-                    | _ =>
-                        simp [__assoc_nil_nth, __eo_l_1___assoc_nil_nth,
-                          __eo_requires, __eo_eq, native_ite, native_teq,
-                          native_not, SmtEval.native_not, __eo_add] at hIdxZero ⊢
+                · have hAssocTail := assoc_nil_nth_cons_of_ne_zero head tail idx hIdxZero
                   have hTailNe :
                       __assoc_nil_nth Term.__eo_List_cons tail
                           (__eo_add idx (Term.Numeral (-1 : native_Int))) ≠

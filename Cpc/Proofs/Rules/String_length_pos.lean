@@ -38,29 +38,34 @@ private theorem typeof_or_left_bool (A B : Term) :
     __eo_typeof A = Term.Bool := by
   intro h
   change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  cases hA : __eo_typeof A <;> cases hB : __eo_typeof B <;>
-    simp [__eo_typeof_or, hA, hB] at h ⊢
+  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
+  unfold __eo_typeof_or at h
+  split at h
+  next hA _ => exact hA
+  next => cases h
 
 private theorem typeof_or_right_bool (A B : Term) :
     __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) = Term.Bool ->
     __eo_typeof B = Term.Bool := by
   intro h
   change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  cases hA : __eo_typeof A <;> cases hB : __eo_typeof B <;>
-    simp [__eo_typeof_or, hA, hB] at h ⊢
+  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
+  unfold __eo_typeof_or at h
+  split at h
+  next _ hB => exact hB
+  next => cases h
 
 private theorem typeof_str_len_arg_seq (x : Term) :
     __eo_typeof (Term.Apply (Term.UOp UserOp.str_len) x) = Term.UOp UserOp.Int ->
     ∃ U, __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) U := by
   intro h
   change __eo_typeof_str_len (__eo_typeof x) = Term.UOp UserOp.Int at h
-  cases hX : __eo_typeof x <;> simp [__eo_typeof_str_len, hX] at h
-  case Apply f a =>
-    cases f <;> try simp at h
-    case UOp op =>
-      cases op <;> simp at h
-      case Seq =>
-        exact ⟨a, rfl⟩
+  -- Only the `Seq` arm is not `Stuck`: split on the arms rather than on the type and
+  -- its operator.
+  unfold __eo_typeof_str_len at h
+  split at h
+  next U hX => exact ⟨U, hX⟩
+  next => cases h
 
 private theorem typeof_gt_zero_left_int (x : Term) :
     __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.gt) x) (Term.Numeral 0)) =
@@ -70,24 +75,25 @@ private theorem typeof_gt_zero_left_int (x : Term) :
   change __eo_typeof_lt (__eo_typeof x) (__eo_typeof (Term.Numeral 0)) =
     Term.Bool at h
   change __eo_typeof_lt (__eo_typeof x) (Term.UOp UserOp.Int) = Term.Bool at h
-  cases hX : __eo_typeof x <;>
-    simp [__eo_typeof_lt, __eo_requires, __eo_eq, __is_arith_type,
-      hX, native_ite, native_teq, native_not] at h ⊢
-  case UOp op =>
-    cases op <;>
-      simp at h ⊢
+  by_cases hX : __eo_typeof x = Term.Stuck
+  · simp [__eo_typeof_lt, hX] at h
+  · -- `__eo_typeof_lt` requires its two argument types to be equal.
+    have hNe : __eo_typeof_lt (__eo_typeof x) (Term.UOp UserOp.Int) ≠ Term.Stuck := by
+      rw [h]; simp
+    simp only [__eo_typeof_lt] at hNe
+    exact (support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck hNe)).symm
 
 private theorem typeof_mk_or_right_bool (A B : Term) :
     __eo_typeof (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.or) A) B) =
       Term.Bool ->
     __eo_typeof B = Term.Bool := by
   intro h
-  cases hA : A <;> cases hB : B <;> simp [__eo_mk_apply, hA, hB] at h ⊢
-  all_goals
-    first
-    | exact typeof_or_right_bool _ _ h
-    | have hNo : __eo_typeof Term.Stuck ≠ Term.Bool := by decide +kernel
-      exact False.elim (hNo h)
+  -- A `Bool` type makes both `__eo_mk_apply`s non-stuck, hence plain applications.
+  have hOuter := term_ne_stuck_of_typeof_bool h
+  have hInner := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuter
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hOuter,
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hInner] at h
+  exact typeof_or_right_bool _ _ h
 
 private theorem prog_string_length_pos_arg_seq
     (x : Term) :

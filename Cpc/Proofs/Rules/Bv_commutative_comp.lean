@@ -22,7 +22,7 @@ private theorem prog_bv_commutative_comp_eq_of_ne_stuck (x1 y1 : Term) :
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvcomp) x1) y1))
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvcomp) y1) x1) := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_bv_commutative_comp] at hX1 hY1 ⊢
+  simp only [__eo_prog_bv_commutative_comp]
 
 private theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
     __eo_requires (__eo_eq x y) (Term.Boolean true) B ≠ Term.Stuck ->
@@ -44,16 +44,6 @@ private theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
     · have hDec : native_teq y x = true := by
         simpa [__eo_eq, hx, hy] using hEq
       simpa [native_teq] using hDec
-
-private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
-    x ≠ y ->
-    __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck := by
-  intro hNe
-  by_cases hReq :
-      __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck
-  · exact hReq
-  · have hEq : y = x := eq_of_requires_eq_true_not_stuck x y B hReq
-    exact False.elim (hNe hEq.symm)
 
 private theorem typeof_args_of_prog_bv_commutative_comp_bool (x1 y1 : Term) :
     __eo_typeof (__eo_prog_bv_commutative_comp x1 y1) = Term.Bool ->
@@ -79,91 +69,19 @@ private theorem typeof_args_of_prog_bv_commutative_comp_bool (x1 y1 : Term) :
           (__eo_typeof_bvcomp (__eo_typeof x1) (__eo_typeof y1))
           (__eo_typeof_bvcomp (__eo_typeof y1) (__eo_typeof x1)) =
         Term.Bool at hTy
-      cases hXTy : __eo_typeof x1 with
-      | Apply fx wx =>
-          cases fx with
-          | UOp opx =>
-              cases opx
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · cases hYTy : __eo_typeof y1 with
-                | Apply fy wy =>
-                    cases fy with
-                    | UOp opy =>
-                        cases opy
-                        · exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, hXTy, hYTy] using hTy
-                        · exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, hXTy, hYTy] using hTy
-                        · by_cases hEq : wx = wy
-                          · subst wy
-                            exact ⟨wx, by simpa [hXTy], by simpa [hYTy], by
-                              intro hW
-                              subst wx
-                              simp [__eo_typeof_eq, __eo_typeof_bvcomp,
-                                __eo_requires, __eo_eq, native_ite,
-                                native_teq, native_not, hXTy, hYTy] at hTy⟩
-                          · exfalso
-                            have hLeftStuck :
-                                __eo_typeof_bvcomp
-                                    (Term.Apply (Term.UOp UserOp.BitVec) wx)
-                                    (Term.Apply (Term.UOp UserOp.BitVec) wy) =
-                                  Term.Stuck := by
-                              simpa [__eo_typeof_bvcomp] using
-                                requires_eq_true_stuck_of_ne
-                                  wx wy
-                                  (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1))
-                                  hEq
-                            have hOuterBool :
-                                __eo_typeof_eq
-                                    (__eo_typeof_bvcomp
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wx)
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wy))
-                                    (__eo_typeof_bvcomp
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wy)
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wx)) =
-                                  Term.Bool := by
-                              simpa [__eo_typeof_bvcomp, hXTy, hYTy] using hTy
-                            rw [hLeftStuck] at hOuterBool
-                            simp [__eo_typeof_eq] at hOuterBool
-                        all_goals
-                          exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                            __eo_requires, __eo_eq, native_ite, native_teq,
-                            native_not, hXTy, hYTy] using hTy
-                    | _ =>
-                        exfalso
-                        simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                          __eo_requires, __eo_eq, native_ite, native_teq,
-                          native_not, hXTy, hYTy] using hTy
-                | _ =>
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                      __eo_requires, __eo_eq, native_ite, native_teq,
-                      native_not, hXTy, hYTy] using hTy
-              all_goals
-                exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvcomp,
-                  __eo_requires, __eo_eq, native_ite, native_teq,
-                  native_not, hXTy] using hTy
-          | _ =>
-              simp [__eo_typeof_eq, __eo_typeof_bvcomp,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hXTy] at hTy
-      | _ =>
-          simp [__eo_typeof_eq, __eo_typeof_bvcomp,
-            __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-            hXTy] at hTy
+      -- Split on the arms of `bvcomp`'s type check, not on the operators of both types.
+      have hComp : __eo_typeof_bvcomp (__eo_typeof x1) (__eo_typeof y1) ≠ Term.Stuck := by
+        intro h
+        simp [h, __eo_typeof_eq] at hTy
+      unfold __eo_typeof_bvcomp at hComp
+      split at hComp
+      next wx wy hXTy hYTy =>
+        have hEq : wy = wx := eq_of_requires_eq_true_not_stuck wx wy _ hComp
+        subst wy
+        refine ⟨wx, hXTy, hYTy, ?_⟩
+        rintro rfl
+        simp [__eo_requires, __eo_eq, native_ite, native_teq] at hComp
+      next => contradiction
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :
@@ -259,39 +177,26 @@ private theorem typed___eo_prog_bv_commutative_comp_impl (x1 y1 : Term) :
     (by rw [hCompSame, hCompSwap])
     (by rw [hCompSame]; simp)
 
-private theorem native_veq_false_symm_local {v1 v2 : SmtValue}
-    (h : native_veq v1 v2 = false) :
-    native_veq v2 v1 = false := by
-  simp [native_veq] at h ⊢
-  intro hEq
-  exact h hEq.symm
-
-private theorem smtx_model_eval_eq_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b := by
-  cases v1 <;> cases v2 <;> simp [__smtx_model_eval_eq]
-
 private theorem smtx_model_eval_eq_false_symm_local
     {v1 v2 : SmtValue} :
     __smtx_model_eval_eq v1 v2 = SmtValue.Boolean false ->
     __smtx_model_eval_eq v2 v1 = SmtValue.Boolean false := by
   intro hEq
-  by_cases hReg :
-      ∃ r1 r2, v1 = SmtValue.RegLan r1 ∧ v2 = SmtValue.RegLan r2
-  · rcases hReg with ⟨r1, r2, rfl, rfl⟩
-    change SmtValue.Boolean (native_re_ext_eq r2 r1) = SmtValue.Boolean false
-    change SmtValue.Boolean (native_re_ext_eq r1 r2) = SmtValue.Boolean false at hEq
-    simp at hEq ⊢
-    rcases hEq with ⟨s, hs, hNe⟩
-    exact ⟨s, hs, fun h => hNe h.symm⟩
-  · cases v1 <;> cases v2 <;>
-      simp [__smtx_model_eval_eq] at hEq hReg ⊢
-    all_goals
-      exact native_veq_false_symm_local hEq
+  -- The swapped equality is a Boolean; `true` would swap back by symmetry, with no case split
+  -- on the two values.
+  rcases RuleProofs.eval_eq_boolean v2 v1 with ⟨b, hSwap⟩
+  cases b with
+  | false => exact hSwap
+  | true =>
+      have hTrue : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true :=
+        RuleProofs.smt_value_rel_symm v2 v1 hSwap
+      rw [hEq] at hTrue
+      cases hTrue
 
 private theorem smtx_model_eval_bvcomp_comm (v1 v2 : SmtValue) :
     __smtx_model_eval_bvcomp v1 v2 = __smtx_model_eval_bvcomp v2 v1 := by
   unfold __smtx_model_eval_bvcomp
-  rcases smtx_model_eval_eq_boolean v1 v2 with ⟨b, hEq⟩
+  rcases RuleProofs.eval_eq_boolean v1 v2 with ⟨b, hEq⟩
   cases b with
   | false =>
       have hEqSymm := smtx_model_eval_eq_false_symm_local hEq

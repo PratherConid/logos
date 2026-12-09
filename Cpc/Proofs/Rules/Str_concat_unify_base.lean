@@ -63,26 +63,13 @@ private theorem str_concat_unify_base_type_shape
     (x t1 t2 ty : Term)
     (h : __eo_prog_str_concat_unify_base x t1 t2 ty ≠ Term.Stuck) :
     ∃ A, ty = Term.Apply Term.Seq A := by
-  have hx : x ≠ Term.Stuck := by
-    intro hx
-    subst x
-    simp [__eo_prog_str_concat_unify_base] at h
-  have ht1 : t1 ≠ Term.Stuck := by
-    intro ht1
-    subst t1
-    cases x <;> simp [__eo_prog_str_concat_unify_base] at h
-  have ht2 : t2 ≠ Term.Stuck := by
-    intro ht2
-    subst t2
-    cases x <;> cases t1 <;> simp [__eo_prog_str_concat_unify_base] at h
-  cases ty <;>
-    simp [__eo_prog_str_concat_unify_base, hx, ht1, ht2] at h ⊢
-  case Apply f A =>
-    cases f <;>
-      simp [__eo_prog_str_concat_unify_base, hx, ht1, ht2] at h ⊢
-    case UOp op =>
-      cases op <;>
-        simp [__eo_prog_str_concat_unify_base, hx, ht1, ht2] at h ⊢
+  unfold __eo_prog_str_concat_unify_base at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact ⟨_, rfl⟩
+  · exact absurd rfl h
 
 public theorem cmd_step_str_concat_unify_base_properties
     (M : SmtModel) (hM : model_wf M)

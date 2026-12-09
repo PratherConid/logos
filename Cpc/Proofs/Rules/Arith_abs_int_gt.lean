@@ -66,29 +66,17 @@ private theorem eval_neg_int (M : SmtModel) (x : Term) (n : native_Int)
 private theorem prog_eq_of_nonstuck (x1 y1 : Term)
     (hx : x1 ≠ Term.Stuck) (hy : y1 ≠ Term.Stuck) :
     __eo_prog_arith_abs_int_gt x1 y1 = resultTerm x1 y1 := by
-  by_cases hxSt : x1 = Term.Stuck
-  · exact False.elim (hx hxSt)
-  by_cases hySt : y1 = Term.Stuck
-  · exact False.elim (hy hySt)
-  cases x1 <;> cases y1 <;>
-    first
-      | exact False.elim (hx rfl)
-      | exact False.elim (hy rfl)
-      | rfl
+  -- `simp only` discharges the program's `Stuck` arms from `hx` and `hy`.
+  simp only [__eo_prog_arith_abs_int_gt]
 
 /-- `geq t 0` (integer zero) has eo-typeof Bool only when `t` has eo-typeof Int. -/
 private theorem int_of_geq_zero_bool (t : Term)
     (h : __eo_typeof (geqTerm t zeroTerm) = Term.Bool) :
     __eo_typeof t = Term.Int := by
   change __eo_typeof_lt (__eo_typeof t) Term.Int = Term.Bool at h
-  cases hT : __eo_typeof t with
-  | UOp op =>
-    cases op <;>
-      simp_all [__eo_typeof_lt, __eo_requires, __eo_eq, __is_arith_type,
-        native_ite, native_teq, native_not, SmtEval.native_not]
-  | _ =>
-    simp_all [__eo_typeof_lt, __eo_requires, __eo_eq,
-      native_ite, native_teq]
+  rcases RuleProofs.eo_typeof_lt_bool_cases _ _ h with ⟨hT, _⟩ | ⟨_, hReal⟩
+  · exact hT
+  · cases hReal
 
 /-- `__eo_typeof_ite` is non-stuck only when its first argument (condition type)
     is `Bool`. -/
@@ -114,10 +102,8 @@ private theorem rhs_conds_bool (x1 y1 : Term)
   have hThenNotStuck :
       __eo_typeof
         (iteTerm (geqTerm y1 zeroTerm) (gtTerm x1 y1) (gtTerm x1 (negTerm y1)))
-        ≠ Term.Stuck := by
-    intro hStuck
-    apply h
-    rw [hCondX, hStuck, __eo_typeof_ite]
+        ≠ Term.Stuck :=
+    (RuleProofs.eo_typeof_ite_args_of_ne_stuck _ _ _ h).2.2
   have hCondY : __eo_typeof (geqTerm y1 zeroTerm) = Term.Bool := by
     have heq : __eo_typeof
         (iteTerm (geqTerm y1 zeroTerm) (gtTerm x1 y1) (gtTerm x1 (negTerm y1))) =

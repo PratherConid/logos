@@ -127,6 +127,16 @@ private theorem native_unpack_string_pack_concat
   simp [native_unpack_string, native_seq_concat,
     native_unpack_seq_pack, List.map_append]
 
+/-- A `str_in_re` evaluation is `true` only on a sequence and a regular language. -/
+private theorem eval_str_in_re_true_shape {v w : SmtValue}
+    (h : __smtx_model_eval_str_in_re v w = SmtValue.Boolean true) :
+    ∃ ss rr, v = SmtValue.Seq ss ∧ w = SmtValue.RegLan rr ∧
+      native_str_in_re (native_unpack_seq ss) rr = true := by
+  unfold __smtx_model_eval_str_in_re at h
+  split at h
+  · exact ⟨_, _, rfl, rfl, SmtValue.Boolean.inj h⟩
+  · cases h
+
 private theorem facts_str_in_re_concat
     (M : SmtModel) (s r accS accR : Term)
     (hSRBool : RuleProofs.eo_has_bool_type (mkStrInRe s r))
@@ -155,32 +165,15 @@ private theorem facts_str_in_re_concat
               (SmtTerm.str_in_re (__eo_to_smt accS) (__eo_to_smt accR)) =
             SmtValue.Boolean true at hEvalAcc
           rw [model_eval_str_in_re_eq] at hEvalSR hEvalAcc
-          cases hs : __smtx_model_eval M (__eo_to_smt s) with
-          | Seq ss =>
-              cases hr : __smtx_model_eval M (__eo_to_smt r) with
-              | RegLan rr =>
-                  simp [hs, hr, __smtx_model_eval_str_in_re] at hEvalSR
-                  cases haccS : __smtx_model_eval M (__eo_to_smt accS) with
-                  | Seq accSs =>
-                      cases haccR : __smtx_model_eval M (__eo_to_smt accR) with
-                      | RegLan accRr =>
-                          simp [haccS, haccR, __smtx_model_eval_str_in_re] at hEvalAcc
-                          simp [__smtx_model_eval_str_concat,
-                            __smtx_model_eval_re_concat, __smtx_model_eval_str_in_re,
-                            RuleProofs.native_unpack_seq_pack_seq,
-                            native_seq_concat,
-                            RuleProofs.model_str_in_re_re_concat_intro _ _ _ _
-                              hEvalSR hEvalAcc]
-                      | _ =>
-                          simp [haccS, haccR, __smtx_model_eval_str_in_re] at hEvalAcc
-                  | _ =>
-                      cases haccR : __smtx_model_eval M (__eo_to_smt accR) <;>
-                        simp [haccS, haccR, __smtx_model_eval_str_in_re] at hEvalAcc
-              | _ =>
-                  simp [hs, hr, __smtx_model_eval_str_in_re] at hEvalSR
-          | _ =>
-              cases hr : __smtx_model_eval M (__eo_to_smt r) <;>
-                simp [hs, hr, __smtx_model_eval_str_in_re] at hEvalSR
+          obtain ⟨ss, rr, hs, hr, hEvalSR⟩ := eval_str_in_re_true_shape hEvalSR
+          obtain ⟨accSs, accRr, haccS, haccR, hEvalAcc⟩ :=
+            eval_str_in_re_true_shape hEvalAcc
+          simp [hs, hr, haccS, haccR, __smtx_model_eval_str_concat,
+            __smtx_model_eval_re_concat, __smtx_model_eval_str_in_re,
+            RuleProofs.native_unpack_seq_pack_seq,
+            native_seq_concat,
+            RuleProofs.model_str_in_re_re_concat_intro _ _ _ _
+              hEvalSR hEvalAcc]
 
 private theorem empty_str_in_re_has_bool_type :
     RuleProofs.eo_has_bool_type emptyStrInRe := by
@@ -214,18 +207,16 @@ private theorem mk_re_concat_cons_shape
         __mk_re_concat (premiseAndFormulaList ps)
           (mkStrInRe (mkStrConcat s accS) (mkReConcat r accR)) := by
   intro h
-  cases p with
-  | Apply f r =>
-      cases f with
-      | Apply op s =>
-          cases op with
-          | UOp u =>
-              cases u <;> try (simp [premiseAndFormulaList, mkStrInRe, __mk_re_concat] at h)
-              case str_in_re =>
-                exact ⟨s, r, rfl, by rfl⟩
-          | _ => simp [premiseAndFormulaList, mkStrInRe, __mk_re_concat] at h
-      | _ => simp [premiseAndFormulaList, mkStrInRe, __mk_re_concat] at h
-  | _ => simp [premiseAndFormulaList, mkStrInRe, __mk_re_concat] at h
+  -- Only a `str_in_re` premise avoids the `Stuck` fall-through of `__mk_re_concat`.
+  obtain ⟨s, r, rfl⟩ : ∃ s r, p = mkStrInRe s r := by
+    unfold premiseAndFormulaList __mk_re_concat at h
+    split at h
+    next s r Es s1 r1 hP _ =>
+      cases hP
+      exact ⟨s, r, rfl⟩
+    next hP _ => cases hP
+    next => exact absurd rfl h
+  exact ⟨s, r, rfl, rfl⟩
 
 private theorem mk_re_concat_premises_has_bool_type :
     ∀ (qs : List Term) (accS accR : Term),
@@ -235,7 +226,8 @@ private theorem mk_re_concat_premises_has_bool_type :
       RuleProofs.eo_has_bool_type
         (__mk_re_concat (premiseAndFormulaList qs) (mkStrInRe accS accR))
   | [], accS, accR, _hQsBool, hAccBool, _hNe => by
-      simpa [premiseAndFormulaList, mkStrInRe, __mk_re_concat] using hAccBool
+      -- The base arm of `__mk_re_concat` returns the accumulator.
+      exact hAccBool
   | p :: ps, accS, accR, hQsBool, hAccBool, hNe => by
       rcases mk_re_concat_cons_shape p ps accS accR hNe with ⟨s, r, hp, hEq⟩
       have hPBool : RuleProofs.eo_has_bool_type (mkStrInRe s r) := by
@@ -269,7 +261,8 @@ private theorem mk_re_concat_premises_true
       eo_interprets M
         (__mk_re_concat (premiseAndFormulaList qs) (mkStrInRe accS accR)) true
   | [], accS, accR, _hQsBool, _hQsTrue, _hAccBool, hAccTrue, _hNe => by
-      simpa [premiseAndFormulaList, mkStrInRe, __mk_re_concat] using hAccTrue
+      -- The base arm of `__mk_re_concat` returns the accumulator.
+      exact hAccTrue
   | p :: ps, accS, accR, hQsBool, hQsTrue, hAccBool, hAccTrue, hNe => by
       rcases mk_re_concat_cons_shape p ps accS accR hNe with ⟨s, r, hp, hEq⟩
       have hPBool : RuleProofs.eo_has_bool_type (mkStrInRe s r) := by

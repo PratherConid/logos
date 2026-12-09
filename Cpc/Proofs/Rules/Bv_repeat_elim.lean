@@ -101,7 +101,8 @@ private theorem eo_mk_apply_of_ne_stuck
     {f x : Term}
     (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hf` and `hx`.
+  simp only [__eo_mk_apply]
 
 private theorem concat_apply_head_ne_stuck (a : Term) :
     Term.Apply (Term.UOp UserOp.concat) a ≠ Term.Stuck := by
@@ -118,9 +119,9 @@ private theorem eo_is_list_true_of_get_nil_eq
     intro hGet
     rw [hGet] at hNil
     exact hNilNe hNil.symm
-  cases f <;> cases x <;>
-    simp [__eo_is_list, __eo_is_ok, native_teq, native_not,
-      SmtEval.native_not, hGetNe] at hf hx hNil hNilNe ⊢
+  -- No case split on `f` and `x` is needed: the `Stuck` arms of `__eo_is_list`
+  -- are discharged from `hf` and `hx`.
+  simp [__eo_is_list, __eo_is_ok, native_teq, native_not, SmtEval.native_not, hGetNe]
 
 private theorem bv_list_repeat_rec_zero_eq
     (a : Term) (hANe : a ≠ Term.Stuck) :
@@ -239,7 +240,8 @@ private theorem bv_list_repeat_rec_eval_eq_repeat_rec
           SmtTerm.concat (__eo_to_smt a)
             (__eo_to_smt
               (__eo_list_repeat_rec (Term.UOp UserOp.concat) a n)) by rfl]
-      rw [model_eval_concat_eq, __smtx_repeat_rec]
+      rw [model_eval_concat_eq]
+      simp only [__smtx_repeat_rec]
       rw [ih]
 
 private theorem bv_list_repeat_singleton_eval_eq_repeat_rec
@@ -320,8 +322,10 @@ private theorem bv_list_repeat_singleton_eval_eq_repeat_rec
           -- v4.33 `simp` already leaves the concat translated, so the explicit
           -- `rw` is redundant; only the `succ`/`+ 1` spelling has to be aligned.
           simp only [Nat.succ_eq_add_one] at hTailEval
-          rw [model_eval_concat_eq, __smtx_repeat_rec]
-          rw [hTailEval]
+          -- `simp only` unfolds `__smtx_repeat_rec` on both sides alike, so the
+          -- tail is rewritten first.
+          rw [model_eval_concat_eq, hTailEval]
+          simp only [__smtx_repeat_rec]
 
 /-- Past the maximum repeat count the generated list is stuck, and so is the
 expansion. -/

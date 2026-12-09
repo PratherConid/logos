@@ -39,19 +39,6 @@ private theorem eo_requires_body_ne_stuck_of_ne_stuck
         SmtEval.native_not]
     exact hReq hReqSt
 
-private theorem eo_and_true
-    {x y : Term} :
-  __eo_and x y = Term.Boolean true ->
-  x = Term.Boolean true ∧ y = Term.Boolean true := by
-  intro h
-  cases x <;> cases y <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private theorem eo_eq_true_eq
     {x y : Term} :
   __eo_eq x y = Term.Boolean true ->
@@ -414,19 +401,19 @@ private theorem prog_bv_poly_norm_eq_eq_arg_of_typeof_bool_shape
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2))))
-  have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := by
-    simpa [guardSame, restOne, __eo_and, __eo_eq, __eo_prog_bv_poly_norm_eq, __eo_requires, __eo_to_z, __eo_zmod] using hProg
+  -- The program's main arm is `__eo_requires guardSame … restOne` by definition.
+  have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := hProg
   have hGuardSame : guardSame = Term.Boolean true :=
     eo_requires_arg_eq_of_ne_stuck hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
     eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hParts0 := eo_and_true hGuardSame
+  have hParts0 := eo_and_eq_true_cases hGuardSame
   have hOneSame : one = one2 := eo_eq_true_eq hParts0.2
-  have hParts1 := eo_and_true hParts0.1
+  have hParts1 := eo_and_eq_true_cases hParts0.1
   have hy2 : yb2 = yb2p := eo_eq_true_eq hParts1.2
-  have hParts2 := eo_and_true hParts1.1
+  have hParts2 := eo_and_eq_true_cases hParts1.1
   have hy1 : yb1 = yb1p := eo_eq_true_eq hParts2.2
-  have hParts3 := eo_and_true hParts2.1
+  have hParts3 := eo_and_eq_true_cases hParts2.1
   have hx1 : xb1 = xb1p := eo_eq_true_eq hParts3.1
   have hx2 : xb2 = xb2p := eo_eq_true_eq hParts3.2
   subst one2
@@ -453,7 +440,8 @@ private theorem prog_bv_poly_norm_eq_eq_arg_of_typeof_bool_shape
     eo_requires_body_ne_stuck_of_ne_stuck hRestCx
   have hCyOdd : __eo_zmod (__eo_to_z cy) (Term.Numeral 2) = Term.Numeral 1 :=
     eo_requires_arg_eq_of_ne_stuck hRestCy
-  simp [__eo_prog_bv_poly_norm_eq, __eo_requires, guardSame, hGuardSame, hOne, hCxOdd,
+  show __eo_requires guardSame (Term.Boolean true) restOne = _
+  simp [__eo_requires, hGuardSame, restOne, hOne, hCxOdd,
     hCyOdd, native_teq, native_ite, native_not, SmtEval.native_not]
 
 private theorem prog_bv_poly_norm_eq_eq_arg_of_typeof_bool
@@ -566,19 +554,19 @@ private theorem facts___eo_prog_bv_poly_norm_eq_impl_shape
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2))))
-  have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := by
-    simpa [guardSame, restOne, __eo_and, __eo_eq, __eo_prog_bv_poly_norm_eq, __eo_requires, __eo_to_z, __eo_zmod] using hProg
+  -- The program's main arm is `__eo_requires guardSame … restOne` by definition.
+  have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := hProg
   have hGuardSame : guardSame = Term.Boolean true :=
     eo_requires_arg_eq_of_ne_stuck hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
     eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hParts0 := eo_and_true hGuardSame
+  have hParts0 := eo_and_eq_true_cases hGuardSame
   have hOneSame : one = one2 := eo_eq_true_eq hParts0.2
-  have hParts1 := eo_and_true hParts0.1
+  have hParts1 := eo_and_eq_true_cases hParts0.1
   have hy2 : yb2 = yb2p := eo_eq_true_eq hParts1.2
-  have hParts2 := eo_and_true hParts1.1
+  have hParts2 := eo_and_eq_true_cases hParts1.1
   have hy1 : yb1 = yb1p := eo_eq_true_eq hParts2.2
-  have hParts3 := eo_and_true hParts2.1
+  have hParts3 := eo_and_eq_true_cases hParts2.1
   have hx1 : xb1 = xb1p := eo_eq_true_eq hParts3.1
   have hx2 : xb2 = xb2p := eo_eq_true_eq hParts3.2
   subst one2
@@ -639,8 +627,8 @@ private theorem facts___eo_prog_bv_poly_norm_eq_impl_shape
     exact hCxTy
   have hCyTyBin :
       __smtx_typeof (SmtTerm.Binary (native_nat_to_int w) ncy) = SmtType.BitVec w := by
-    rw [hCyLit, __eo_to_smt] at hCyTy
-    simpa using hCyTy
+    rw [hCyLit] at hCyTy
+    exact hCyTy
   have hCxRange := binary_literal_range_of_bitvec_type hCxTyBin
   have hCyRange := binary_literal_range_of_bitvec_type hCyTyBin
   have hCxEval :

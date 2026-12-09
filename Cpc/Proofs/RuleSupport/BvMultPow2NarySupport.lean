@@ -113,8 +113,7 @@ private theorem nary_concat_nil_eq_of_ne_stuck (f a b : Term)
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
     (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
   have hEq := support_eo_requires_cond_eq_of_non_stuck h2
-  unfold __eo_eq at hEq
-  split at hEq <;> simp_all [native_teq]
+  exact (support_eq_of_eo_eq_true _ _ hEq).symm
 
 private theorem nary_concat_eq_rec_of_nil_eq (f a b : Term)
     (hA : __eo_is_list f a = Term.Boolean true)
@@ -433,12 +432,17 @@ private theorem mk_apply_right_stuck_local (f : Term) :
     __eo_mk_apply f Term.Stuck = Term.Stuck := by
   cases f <;> rfl
 
-private theorem mk_apply_eq_apply_of_args_ne_stuck
-    (f x : Term) :
-    f ≠ Term.Stuck -> x ≠ Term.Stuck ->
-    __eo_mk_apply f x = Term.Apply f x := by
-  intro hF hX
-  cases f <;> cases x <;> simp_all [__eo_mk_apply]
+/-- `__eo_list_concat_rec` returns the tail unchanged at a list that is neither `Stuck` nor a
+cons: the last case of its induction. -/
+private theorem list_concat_rec_not_cons_eq (nil z : Term) (hNil : nil ≠ Term.Stuck)
+    (hNot : ∀ f x y, nil ≠ Term.Apply (Term.Apply f x) y) :
+    __eo_list_concat_rec nil z = z := by
+  unfold __eo_list_concat_rec
+  split
+  · exact absurd rfl hNil
+  · rfl
+  · exact absurd rfl (hNot _ _ _)
+  · rfl
 
 private theorem list_concat_rec_right_type_ne_stuck
     (a z : Term) :
@@ -467,16 +471,14 @@ private theorem list_concat_rec_right_type_ne_stuck
         intro h
         apply hTyNe
         rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-          mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTailNe]
+          CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTailNe]
         change __eo_typeof_bvand (__eo_typeof x)
           (__eo_typeof (__eo_list_concat_rec xs z)) = Term.Stuck
         rw [h]
         simp [__eo_typeof_bvand]
       exact ih hTailList hTailTyNe
   | case4 nil z hNil hZ hNot =>
-      have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+      have hEq := list_concat_rec_not_cons_eq nil z hNil hNot
       simpa [hEq] using hTyNe
 
 private theorem list_concat_rec_result_type
@@ -505,7 +507,7 @@ private theorem list_concat_rec_result_type
         intro h
         apply hResultNe
         rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-          mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTailNe]
+          CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTailNe]
         change __eo_typeof_bvand (__eo_typeof x)
           (__eo_typeof (__eo_list_concat_rec xs z)) = Term.Stuck
         rw [h]
@@ -515,7 +517,7 @@ private theorem list_concat_rec_result_type
           __eo_typeof_bvand (__eo_typeof x)
               (__eo_typeof (__eo_list_concat_rec xs z)) ≠ Term.Stuck := by
         rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-          mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTailNe]
+          CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTailNe]
           at hResultNe
         exact hResultNe
       rcases BvXorOnesSupport.typeof_bvand_arg_types_of_ne_stuck hOuterNe with
@@ -532,16 +534,14 @@ private theorem list_concat_rec_result_type
         simp [__eo_typeof_bvand, __eo_requires, __eo_eq, native_ite,
           native_teq, native_not]
       rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-        mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTailNe]
+        CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTailNe]
       change __eo_typeof_bvand (__eo_typeof x)
         (__eo_typeof (__eo_list_concat_rec xs z)) = _
       rw [hXTy, hTailTy]
       simp [__eo_typeof_bvand, __eo_requires, __eo_eq, native_ite,
         native_teq, native_not, hWidthNe]
   | case4 nil z hNil hZ hNot =>
-      have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+      have hEq := list_concat_rec_not_cons_eq nil z hNil hNot
       simpa [hEq] using hZTy
 
 private theorem list_concat_rec_replace_tail_type
@@ -571,7 +571,7 @@ private theorem list_concat_rec_replace_tail_type
           h, mk_apply_right_stuck_local] at hFirstTy
         cases hFirstTy
       rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-        mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTail₁Ne]
+        CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTail₁Ne]
         at hFirstTy
       have hParts := typeof_bvmul_args_of_result_bitvec x
         (__eo_list_concat_rec xs z) width (by simpa [mul, op] using hFirstTy)
@@ -589,7 +589,7 @@ private theorem list_concat_rec_replace_tail_type
           Term.Apply (Term.UOp UserOp.BitVec) width at hTail₂Ty
         cases hTail₂Ty
       rw [list_concat_rec_cons_of_right_ne_stuck op x xs z₂ hZ₂Ne,
-        mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTail₂Ne]
+        CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTail₂Ne]
       change __eo_typeof_bvand (__eo_typeof x)
         (__eo_typeof (__eo_list_concat_rec xs z₂)) = _
       rw [hParts.1, hTail₂Ty]
@@ -605,9 +605,7 @@ private theorem list_concat_rec_replace_tail_type
       simp [__eo_typeof_bvand, __eo_requires, __eo_eq, native_ite,
         native_teq, native_not, hWidthNe]
   | case4 nil z hNil hZ hNot =>
-      have hEq : __eo_list_concat_rec nil z₂ = z₂ := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+      have hEq := list_concat_rec_not_cons_eq nil z₂ hNil hNot
       simpa [hEq] using hZ₂Ty
 
 private theorem term_ne_stuck_of_is_list_true (f t : Term) :
@@ -620,8 +618,11 @@ private theorem is_list_nil_boolean_of_ne_stuck (t : Term) :
     t ≠ Term.Stuck ->
     ∃ b, __eo_is_list_nil op t = Term.Boolean b := by
   intro hNe
-  cases t <;>
-    simp [op, __eo_is_list_nil, __eo_is_list_nil_bvmul, __eo_is_eq] at hNe ⊢
+  -- by definition, without `__eo_is_list_nil`'s equation lemmas: at every constructor but
+  -- `Stuck`, `op`'s arm is an `__eo_is_eq`, a `Boolean`
+  cases t
+  case Stuck => exact absurd rfl hNe
+  all_goals exact ⟨_, rfl⟩
 
 private theorem list_singleton_elim_eo_type
     (c width : Term) :
@@ -636,22 +637,21 @@ private theorem list_singleton_elim_eo_type
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
-          subst g
-          have hParts := typeof_bvmul_args_of_result_bitvec head tail width
-            (by simpa [mul, op] using hTy)
-          have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
-          have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
-          rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
-          cases b <;>
-            simp [__eo_list_singleton_elim_2, hNil, __eo_ite,
-              native_ite, native_teq, hParts.1, hTy]
-      | _ => simpa [__eo_list_singleton_elim_2] using hTy
-  | _ => simpa [__eo_list_singleton_elim_2] using hTy
+  -- only a cons can change; any other list is returned as it is
+  unfold __eo_list_singleton_elim_2
+  split
+  · exact hTy
+  · rename_i g head tail
+    have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
+    subst g
+    have hParts := typeof_bvmul_args_of_result_bitvec head tail width
+      (by simpa [mul, op] using hTy)
+    have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
+    have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
+    rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
+    cases b <;>
+      simp [hNil, __eo_ite, native_ite, native_teq, hParts.1, hTy]
+  · exact hTy
 
 private theorem term_ne_stuck_of_smt_bitvec_type
     {t : Term} {w : native_Nat} :
@@ -733,17 +733,7 @@ private theorem list_concat_rec_smt_type
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op x xs z hTailNe]
       exact bvmul_smt_type x (__eo_list_concat_rec xs z) w hArgs.1 hTailTy
   | case4 nil z hNil hZ hNot =>
-      have hNilTrue : __eo_is_list_nil op nil = Term.Boolean true := by
-        have hGet := eo_get_nil_rec_ne_stuck_of_is_list_true op nil hAList
-        have hReq :
-            __eo_requires (__eo_is_list_nil op nil) (Term.Boolean true) nil ≠
-              Term.Stuck := by
-          simpa [__eo_get_nil_rec] using hGet
-        exact eo_requires_eq_of_ne_stuck (__eo_is_list_nil op nil)
-          (Term.Boolean true) nil hReq
-      rw [show __eo_list_concat_rec nil z = z by
-        cases nil <;> cases z <;>
-          simp [op, __eo_is_list_nil, __eo_list_concat_rec] at hNilTrue ⊢]
+      rw [list_concat_rec_not_cons_eq nil z hNil hNot]
       exact hZTy
 
 private theorem list_singleton_elim_smt_type
@@ -760,22 +750,21 @@ private theorem list_singleton_elim_smt_type
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
-          subst g
-          have hArgs := bvmul_args_of_smt_type head tail w
-            (by simpa [mul, op] using hTy)
-          have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
-          have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
-          rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
-          cases b <;>
-            simp [__eo_list_singleton_elim_2, hNil, __eo_ite,
-              native_ite, native_teq, hArgs.1, hTy]
-      | _ => simpa [__eo_list_singleton_elim_2] using hTy
-  | _ => simpa [__eo_list_singleton_elim_2] using hTy
+  -- only a cons can change; any other list is returned as it is
+  unfold __eo_list_singleton_elim_2
+  split
+  · exact hTy
+  · rename_i g head tail
+    have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
+    subst g
+    have hArgs := bvmul_args_of_smt_type head tail w
+      (by simpa [mul, op] using hTy)
+    have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
+    have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
+    rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
+    cases b <;>
+      simp [hNil, __eo_ite, native_ite, native_teq, hArgs.1, hTy]
+  · exact hTy
 
 private theorem list_smt_type_or_nil_of_concat_type
     (a z : Term) (W : native_Int) :
@@ -799,7 +788,7 @@ private theorem list_smt_type_or_nil_of_concat_type
           hTail, mk_apply_right_stuck_local] at hConcatTy
         cases hConcatTy
       rw [list_concat_rec_cons_of_right_ne_stuck op x xs z hz,
-        mk_apply_eq_apply_of_args_ne_stuck _ _ (by simp [op]) hTailNe]
+        CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp [op]) hTailNe]
         at hConcatTy
       have hXTypeof :=
         (typeof_bvmul_args_of_result_bitvec x
@@ -852,8 +841,7 @@ private theorem list_smt_type_or_nil_of_concat_type
   | case4 nil z hNil hZ hNot =>
       apply Or.inr
       intro tail
-      unfold __eo_list_concat_rec
-      split <;> simp_all
+      exact list_concat_rec_not_cons_eq nil tail hNil hNot
 
 private theorem smt_bitvec_type_of_eo_type
     (x : Term) (W : native_Int) :
@@ -1284,16 +1272,15 @@ private theorem nil_payload_eq_one
       __eo_mk_binary, __eo_is_eq, native_and, native_not, native_teq,
       native_ite] at hNilTrue
   case String s =>
-    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl] at hNilEval
-    rw [__smtx_model_eval] at hNilEval
+    rw [show __eo_to_smt (Term.String s) = SmtTerm.String s by rfl,
+      model_eval_string_eq] at hNilEval
     cases hNilEval
   case Binary wb nb =>
     have hEvalEq :
         SmtValue.Binary wb nb =
           SmtValue.Binary (native_nat_to_int w) n := by
       rw [show __eo_to_smt (Term.Binary wb nb) =
-          SmtTerm.Binary wb nb by rfl] at hNilEval
-      rw [__smtx_model_eval] at hNilEval
+          SmtTerm.Binary wb nb by rfl, model_eval_binary_eq] at hNilEval
       exact hNilEval
     injection hEvalEq with hWidthEq hPayloadEq
     subst wb
@@ -1305,7 +1292,7 @@ private theorem nil_payload_eq_one
           (native_mod_total 1 (native_int_pow2 (native_nat_to_int w)))) =
           SmtTerm.Binary (native_nat_to_int w)
           (native_mod_total 1 (native_int_pow2 (native_nat_to_int w))) by rfl,
-        __smtx_model_eval] at hNilEval
+        model_eval_binary_eq] at hNilEval
       injection hNilEval with _ hPayload
       exact hPayload.symm
     · contradiction
@@ -1399,9 +1386,7 @@ private theorem list_concat_rec_eval_eq
           simpa [__eo_get_nil_rec] using hGet
         exact eo_requires_eq_of_ne_stuck (__eo_is_list_nil op nil)
           (Term.Boolean true) nil hReq
-      rw [show __eo_list_concat_rec nil z = z by
-        cases nil <;> cases z <;>
-          simp [op, __eo_is_list_nil, __eo_list_concat_rec] at hNilTrue ⊢]
+      rw [list_concat_rec_not_cons_eq nil z hNil hNot]
       exact (eval_mul_left_one M hM nil z w hATy hZTy hNilTrue).symm
 
 private theorem list_singleton_elim_eval_eq
@@ -1421,25 +1406,23 @@ private theorem list_singleton_elim_eval_eq
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
-          subst g
-          have hArgs := bvmul_args_of_smt_type head tail w (by
-            simpa [mul, op] using hTy)
-          have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
-          have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
-          rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
-          cases b
-          · simp [__eo_list_singleton_elim_2, hNil, __eo_ite,
-              native_ite, native_teq]
-          · simp [__eo_list_singleton_elim_2, hNil, __eo_ite,
-              native_ite, native_teq]
-            exact (eval_mul_right_one M hM head tail w hArgs.1 hArgs.2 hNil).symm
-      | _ => simpa [__eo_list_singleton_elim_2]
-  | _ => simpa [__eo_list_singleton_elim_2]
+  -- only a cons can change; any other list is returned as it is
+  unfold __eo_list_singleton_elim_2
+  split
+  · rfl
+  · rename_i g head tail
+    have hg := eo_is_list_cons_head_eq_of_true op g head tail hList
+    subst g
+    have hArgs := bvmul_args_of_smt_type head tail w (by
+      simpa [mul, op] using hTy)
+    have hTailList := eo_is_list_tail_true_of_cons_self op head tail hList
+    have hTailNe := term_ne_stuck_of_is_list_true op tail hTailList
+    rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with ⟨b, hNil⟩
+    cases b
+    · simp [hNil, __eo_ite, native_ite, native_teq]
+    · simp [hNil, __eo_ite, native_ite, native_teq]
+      exact (eval_mul_right_one M hM head tail w hArgs.1 hArgs.2 hNil).symm
+  · rfl
 
 private theorem eval_lhs_eq_simple_lhs
     (M : SmtModel) (hM : model_wf M)
@@ -1954,18 +1937,6 @@ private def posGuard
       (__eo_eq size sizeRef))
     (__eo_eq n nRef3)
 
-private theorem pos_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private theorem pos_guard_refs
     {size n exponent u nRef1 exponentRef nRef2 uRef sizeRef nRef3 body : Term} :
     __eo_requires
@@ -1976,11 +1947,11 @@ private theorem pos_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold posGuard at hGuard
-  rcases pos_and_true hGuard with ⟨hG5, hN3⟩
-  rcases pos_and_true hG5 with ⟨hG4, hSize⟩
-  rcases pos_and_true hG4 with ⟨hG3, hU⟩
-  rcases pos_and_true hG3 with ⟨hG2, hN2⟩
-  rcases pos_and_true hG2 with ⟨hN1, hExponent⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨hG5, hN3⟩
+  rcases eo_and_eq_true_cases hG5 with ⟨hG4, hSize⟩
+  rcases eo_and_eq_true_cases hG4 with ⟨hG3, hU⟩
+  rcases eo_and_eq_true_cases hG3 with ⟨hG2, hN2⟩
+  rcases eo_and_eq_true_cases hG2 with ⟨hN1, hExponent⟩
   exact ⟨support_eq_of_eo_eq_true n nRef1 hN1,
     support_eq_of_eo_eq_true exponent exponentRef hExponent,
     support_eq_of_eo_eq_true n nRef2 hN2,

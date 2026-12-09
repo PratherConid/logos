@@ -77,12 +77,9 @@ def type_result_seq_components_wf : SmtType -> Prop
 theorem type_result_seq_components_wf_typeof_eq
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_eq T U) := by
-  cases T <;> cases U <;>
-    simp [__smtx_typeof_eq, __smtx_typeof_guard,
-      type_result_seq_components_wf, native_ite, native_Teq]
-  all_goals
-    repeat (first | split)
-    all_goals simp [type_result_seq_components_wf]
+  -- The result is `None` or `Bool` under two `native_ite`s: no case split on the types.
+  exact type_result_seq_components_wf_native_ite _ trivial
+    (type_result_seq_components_wf_native_ite _ trivial trivial)
 
 theorem type_result_seq_components_wf_arith_overload_op_1
     (T : SmtType) :
@@ -93,16 +90,19 @@ theorem type_result_seq_components_wf_arith_overload_op_1
 theorem type_result_seq_components_wf_arith_overload_op_2
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_arith_overload_op_2 T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_arith_overload_op_2,
-    type_result_seq_components_wf]
+  unfold __smtx_typeof_arith_overload_op_2
+  split <;> trivial
 
 theorem type_result_seq_components_wf_arith_overload_op_2_ret
     (T U R : SmtType)
     (hR : type_result_seq_components_wf R) :
     type_result_seq_components_wf
       (__smtx_typeof_arith_overload_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_arith_overload_op_2_ret,
-    type_result_seq_components_wf, hR]
+  unfold __smtx_typeof_arith_overload_op_2_ret
+  split
+  · exact hR
+  · exact hR
+  · trivial
 
 theorem type_result_seq_components_wf_bv_op_1
     (T : SmtType) :
@@ -119,21 +119,19 @@ theorem type_result_seq_components_wf_bv_op_1_ret
 theorem type_result_seq_components_wf_bv_op_2
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_bv_op_2 T U) := by
-  cases T <;> cases U <;>
-    simp [__smtx_typeof_bv_op_2, type_result_seq_components_wf]
-  all_goals
-    apply type_result_seq_components_wf_native_ite <;>
-      simp [type_result_seq_components_wf]
+  unfold __smtx_typeof_bv_op_2
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_bv_op_2_ret
     (T U R : SmtType)
     (hR : type_result_seq_components_wf R) :
     type_result_seq_components_wf (__smtx_typeof_bv_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_bv_op_2_ret,
-    type_result_seq_components_wf, hR]
-  all_goals
-    apply type_result_seq_components_wf_native_ite <;>
-      simp [type_result_seq_components_wf, hR]
+  unfold __smtx_typeof_bv_op_2_ret
+  split
+  · exact type_result_seq_components_wf_native_ite _ hR trivial
+  · trivial
 
 theorem type_result_seq_components_wf_seq_op_1_ret
     (T R : SmtType)
@@ -146,20 +144,18 @@ theorem type_result_seq_components_wf_seq_op_2_ret
     (T U R : SmtType)
     (hR : type_result_seq_components_wf R) :
     type_result_seq_components_wf (__smtx_typeof_seq_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_seq_op_2_ret,
-    type_result_seq_components_wf, hR, native_ite, native_Teq]
-  all_goals
-    apply type_result_seq_components_wf_if <;>
-      simp [type_result_seq_components_wf, hR]
+  unfold __smtx_typeof_seq_op_2_ret
+  split
+  · exact type_result_seq_components_wf_native_ite _ hR trivial
+  · trivial
 
 theorem type_result_seq_components_wf_seq_diff
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_seq_diff T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_seq_diff,
-    type_result_seq_components_wf, native_ite, native_Teq]
-  all_goals
-    apply type_result_seq_components_wf_if <;>
-      simp [type_result_seq_components_wf]
+  unfold __smtx_typeof_seq_diff
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_str_indexof
     (T U V : SmtType) :
@@ -200,110 +196,100 @@ theorem type_result_seq_components_wf_str_indexof_re_split
 theorem type_result_seq_components_wf_re_exp
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_re_exp n T) := by
-  cases n <;> try simp [__smtx_typeof_re_exp, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_re_exp
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_re_loop
     (m n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_re_loop m n T) := by
-  cases m <;> try simp [__smtx_typeof_re_loop, type_result_seq_components_wf]
-  case Numeral i =>
-    cases n <;> try simp [type_result_seq_components_wf]
-    case Numeral j =>
-      cases T <;> simp [type_result_seq_components_wf] <;>
-        exact type_result_seq_components_wf_native_ite _
-          (type_result_seq_components_wf_native_ite _ (by trivial) (by trivial))
-          (by trivial)
+  unfold __smtx_typeof_re_loop
+  split
+  · exact type_result_seq_components_wf_native_ite _
+      (type_result_seq_components_wf_native_ite _ trivial trivial) trivial
+  · trivial
 
 theorem type_result_seq_components_wf_set_member
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_set_member T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_set_member,
-    type_result_seq_components_wf, native_ite, native_Teq]
-  all_goals
-    apply type_result_seq_components_wf_if <;> trivial
+  unfold __smtx_typeof_set_member
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_sets_op_2_ret
     (T U R : SmtType)
     (hR : type_result_seq_components_wf R) :
     type_result_seq_components_wf (__smtx_typeof_sets_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_sets_op_2_ret,
-    type_result_seq_components_wf, hR, native_ite, native_Teq]
-  all_goals
-    apply type_result_seq_components_wf_if
-    · exact hR
-    · trivial
+  unfold __smtx_typeof_sets_op_2_ret
+  split
+  · exact type_result_seq_components_wf_native_ite _ hR trivial
+  · trivial
 
 theorem type_result_seq_components_wf_int_to_bv
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_int_to_bv n T) := by
-  cases n <;> try simp [__smtx_typeof_int_to_bv, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_int_to_bv
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_concat
     (T U : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_concat T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_concat,
-    type_result_seq_components_wf]
+  unfold __smtx_typeof_concat
+  split <;> trivial
 
 theorem type_result_seq_components_wf_extract
     (i j : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_extract i j T) := by
-  cases i <;> try simp [__smtx_typeof_extract, type_result_seq_components_wf]
-  case Numeral hi =>
-    cases j <;> try simp [type_result_seq_components_wf]
-    case Numeral lo =>
-      cases T <;> try simp [type_result_seq_components_wf]
-      case BitVec w =>
-        cases h0 : native_zleq 0 lo <;>
-          simp [type_result_seq_components_wf, native_ite] <;>
-          apply type_result_seq_components_wf_if
-        · apply type_result_seq_components_wf_if <;> trivial
-        · trivial
+  unfold __smtx_typeof_extract
+  split
+  · exact type_result_seq_components_wf_native_ite _
+      (type_result_seq_components_wf_native_ite _
+        (type_result_seq_components_wf_native_ite _ trivial trivial) trivial) trivial
+  · trivial
 
 theorem type_result_seq_components_wf_repeat
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_repeat n T) := by
-  cases n <;> try simp [__smtx_typeof_repeat, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_repeat
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_zero_extend
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_zero_extend n T) := by
-  cases n <;> try simp [__smtx_typeof_zero_extend, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_zero_extend
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_sign_extend
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_sign_extend n T) := by
-  cases n <;> try simp [__smtx_typeof_sign_extend, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_sign_extend
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_rotate_left
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_rotate_left n T) := by
-  cases n <;> try simp [__smtx_typeof_rotate_left, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_rotate_left
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_rotate_right
     (n : SmtTerm) (T : SmtType) :
     type_result_seq_components_wf (__smtx_typeof_rotate_right n T) := by
-  cases n <;> try simp [__smtx_typeof_rotate_right, type_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [type_result_seq_components_wf] <;>
-      exact type_result_seq_components_wf_native_ite _ (by trivial) (by trivial)
+  unfold __smtx_typeof_rotate_right
+  split
+  · exact type_result_seq_components_wf_native_ite _ trivial trivial
+  · trivial
 
 theorem type_result_seq_components_wf_of_type_wf
     {T : SmtType} (h : __smtx_type_wf T = true) :
@@ -1182,8 +1168,7 @@ theorem eo_is_list_boolean_of_ne_stuck (f x : Term)
     (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     ∃ b, __eo_is_list f x = Term.Boolean b := by
   refine ⟨native_not (native_teq (__eo_get_nil_rec f x) Term.Stuck), ?_⟩
-  cases f <;> cases x <;>
-    simp [__eo_is_list, __eo_is_ok] at hf hx ⊢
+  simp only [__eo_is_list, __eo_is_ok]
 
 theorem eq_of_eo_eq_true_local (x y : Term)
     (h : __eo_eq x y = Term.Boolean true) :
@@ -1229,9 +1214,7 @@ theorem eo_eq_cases_of_ne_stuck (x y : Term)
   · subst y
     exact Or.inl (eo_eq_self_true_of_ne_stuck x hx)
   · right
-    cases x <;> cases y <;>
-      simp [__eo_eq, native_teq] at hx hy hxy ⊢
-    all_goals assumption
+    simp [__eo_eq, native_teq, hxy]
 
 theorem eo_eq_cases_of_has_bool_type (x y : Term)
     (hBool : RuleProofs.eo_has_bool_type (mkEq x y)) :
@@ -1321,8 +1304,12 @@ theorem eo_get_nil_rec_ne_stuck_of_is_list_true (f x : Term) :
     __eo_get_nil_rec f x ≠ Term.Stuck := by
   intro h
   have hOk : __eo_is_ok (__eo_get_nil_rec f x) = Term.Boolean true := by
-    cases f <;> cases x <;>
-      simp [__eo_is_list] at h ⊢ <;> exact h
+    -- The `Stuck` arms give `Stuck`, which `h` excludes.
+    unfold __eo_is_list at h
+    split at h
+    · cases h
+    · cases h
+    · exact h
   exact eo_is_ok_ne_stuck_of_true (__eo_get_nil_rec f x) hOk
 
 theorem eo_is_list_true_of_get_nil_rec_ne_stuck (f x : Term) :
@@ -1544,7 +1531,7 @@ theorem eo_list_rev_cons_eq_of_tail_list (f x y : Term)
   have hConsList :
       __eo_is_list f (Term.Apply (Term.Apply f x) y) = Term.Boolean true :=
     eo_is_list_cons_self_true_of_tail_list f x y hF hTail
-  rw [__eo_list_rev]
+  simp only [__eo_list_rev]
   rw [hConsList]
   rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
     (__eo_list_rev_rec (Term.Apply (Term.Apply f x) y)
@@ -1849,7 +1836,7 @@ theorem eo_list_rev_ne_stuck_of_is_list_true (f a : Term)
   have hRec :
       __eo_list_rev_rec a (__eo_get_nil_rec f a) ≠ Term.Stuck :=
     eo_list_rev_rec_ne_stuck_of_list f a (__eo_get_nil_rec f a) hList hGet
-  rw [__eo_list_rev, hList]
+  simp only [__eo_list_rev, hList]
   rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
     (__eo_list_rev_rec a (__eo_get_nil_rec f a)) (by decide)]
   exact hRec
@@ -2498,7 +2485,13 @@ theorem smt_typeof_list_rev_list_rev_str_concat_of_seq
 theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
+  have hF : f ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_mk_apply] at h
+  have hX : x ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_mk_apply] at h
+  simp only [__eo_mk_apply]
 
 theorem eo_mk_apply_fun_ne_stuck_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
@@ -2975,7 +2968,7 @@ theorem str_nary_elim_ne_stuck_of_list_seq
   · have hElim2 : __eo_list_singleton_elim_2 x = x :=
       str_nary_elim_2_eq_self_of_not_str_concat x hList hConcat
     have hxNe : x ≠ Term.Stuck := term_ne_stuck_of_smt_type_seq x T hxTy
-    rw [__str_nary_elim, __eo_list_singleton_elim, hList]
+    simp only [__str_nary_elim, __eo_list_singleton_elim, hList]
     rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
       (__eo_list_singleton_elim_2 x) (by decide)]
     rw [hElim2]
@@ -3115,28 +3108,14 @@ theorem str_strip_prefix_left_not_str_concat
     (hy : y ≠ Term.Stuck)
     (hNotConcat : ¬ ∃ head tail : Term, x = mkConcat head tail) :
     __str_strip_prefix x y = mkPair x y := by
-  cases x with
-  | Stuck =>
-      exact False.elim (hx rfl)
-  | Apply f a =>
-      cases f with
-      | Apply g t =>
-          cases g with
-          | UOp op =>
-              by_cases hop : op = UserOp.str_concat
-              · subst op
-                exact False.elim (hNotConcat ⟨t, a, rfl⟩)
-              · cases y <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-                  mkPair, hop] at hy ⊢
-          | _ =>
-              cases y <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-                mkPair] at hy ⊢
-      | _ =>
-          cases y <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-            mkPair] at hy ⊢
-  | _ =>
-      cases y <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-        mkPair] at hy ⊢
+  -- Only the fall-through arm is possible: the others need a `Stuck` argument
+  -- or a concatenation on the left.
+  unfold __str_strip_prefix
+  split
+  · exact absurd rfl hx
+  · exact absurd rfl hy
+  · exact absurd ⟨_, _, rfl⟩ hNotConcat
+  · simp only [__eo_l_1___str_strip_prefix]
 
 theorem str_strip_prefix_right_not_str_concat
     (x y : Term)
@@ -3144,28 +3123,14 @@ theorem str_strip_prefix_right_not_str_concat
     (hy : y ≠ Term.Stuck)
     (hNotConcat : ¬ ∃ head tail : Term, y = mkConcat head tail) :
     __str_strip_prefix x y = mkPair x y := by
-  cases y with
-  | Stuck =>
-      exact False.elim (hy rfl)
-  | Apply f a =>
-      cases f with
-      | Apply g t =>
-          cases g with
-          | UOp op =>
-              by_cases hop : op = UserOp.str_concat
-              · subst op
-                exact False.elim (hNotConcat ⟨t, a, rfl⟩)
-              · cases x <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-                  mkPair, hop] at hx ⊢
-          | _ =>
-              cases x <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-                mkPair] at hx ⊢
-      | _ =>
-          cases x <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-            mkPair] at hx ⊢
-  | _ =>
-      cases x <;> simp [__str_strip_prefix, __eo_l_1___str_strip_prefix,
-        mkPair] at hx ⊢
+  -- Only the fall-through arm is possible: the others need a `Stuck` argument
+  -- or a concatenation on the right.
+  unfold __str_strip_prefix
+  split
+  · exact absurd rfl hx
+  · exact absurd rfl hy
+  · exact absurd ⟨_, _, rfl⟩ hNotConcat
+  · simp only [__eo_l_1___str_strip_prefix]
 
 theorem str_strip_prefix_concat_of_eo_eq_true
     (t u t2 s2 : Term)
@@ -4612,7 +4577,7 @@ theorem smt_value_rel_str_nary_elim
         __str_nary_elim (mkConcat head tail) =
           __eo_ite (__eo_is_list_nil (Term.UOp UserOp.str_concat) tail)
             head (mkConcat head tail) := by
-      rw [__str_nary_elim, __eo_list_singleton_elim, hList]
+      simp only [__str_nary_elim, __eo_list_singleton_elim, hList]
       rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
         (__eo_list_singleton_elim_2 (mkConcat head tail)) (by decide)]
       rfl
@@ -4633,7 +4598,7 @@ theorem smt_value_rel_str_nary_elim
   · have hElim2 : __eo_list_singleton_elim_2 x = x :=
       str_nary_elim_2_eq_self_of_not_str_concat x hList hConcat
     have hElimEq : __str_nary_elim x = x := by
-      rw [__str_nary_elim, __eo_list_singleton_elim, hList]
+      simp only [__str_nary_elim, __eo_list_singleton_elim, hList]
       rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
         (__eo_list_singleton_elim_2 x) (by decide)]
       exact hElim2
@@ -4748,7 +4713,7 @@ private theorem smt_typeof_str_nary_elim_of_seq_ne_stuck_core
         __str_nary_elim (mkConcat head tail) =
           __eo_ite (__eo_is_list_nil (Term.UOp UserOp.str_concat) tail)
             head (mkConcat head tail) := by
-      rw [__str_nary_elim, __eo_list_singleton_elim, hList]
+      simp only [__str_nary_elim, __eo_list_singleton_elim, hList]
       rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
         (__eo_list_singleton_elim_2 (mkConcat head tail)) (by decide)]
       rfl
@@ -4764,7 +4729,7 @@ private theorem smt_typeof_str_nary_elim_of_seq_ne_stuck_core
   · have hElim2 : __eo_list_singleton_elim_2 x = x :=
       str_nary_elim_2_eq_self_of_not_str_concat x hList hConcat
     have hElimEq : __str_nary_elim x = x := by
-      rw [__str_nary_elim, __eo_list_singleton_elim, hList]
+      simp only [__str_nary_elim, __eo_list_singleton_elim, hList]
       rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
         (__eo_list_singleton_elim_2 x) (by decide)]
       exact hElim2
@@ -5769,7 +5734,7 @@ theorem str_nary_elim_str_nary_intro_eq_of_not_str_concat
   · have hIntroEq : __str_nary_intro x = x :=
       str_nary_intro_eq_self_of_is_list x (by simpa using hListBool)
     have hElimEq : __str_nary_elim x = x := by
-      rw [__str_nary_elim, __eo_list_singleton_elim, hListBool]
+      simp only [__str_nary_elim, __eo_list_singleton_elim, hListBool]
       rw [eo_requires_self_eq_of_ne_stuck (Term.Boolean true)
         (__eo_list_singleton_elim_2 x) (by decide)]
       exact str_nary_elim_2_eq_self_of_not_str_concat x

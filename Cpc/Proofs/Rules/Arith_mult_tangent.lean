@@ -583,7 +583,7 @@ private theorem eo_mk_apply_ne_stuck_right {f x : Term} :
 private theorem eo_mk_apply_eq_apply_of_ne_stuck
     {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at *
+  simp only [__eo_mk_apply]
 
 private theorem eo_typeof_mk_binary_eq_of_nonstuck_type
     (op : UserOp) (A B T : Term)
@@ -958,6 +958,25 @@ private theorem arith_mult_tangent_arg_types_false
   rw [prog_eq_mk_false_of_ne_stuck x y a b hx hy ha hb] at h
   exact mtTangentMkFormula_arg_types_leq _ _ _ _ _ _ h
 
+/-- The neutral element of `mult` at `Int`, by `rfl`: `simp [__eo_nil]` would make
+the equation lemmas of its large match. -/
+private theorem eo_nil_mult_int :
+    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Int) = Term.Numeral 1 := rfl
+
+/-- The neutral element of `plus` at `Int`, by `rfl` (see `eo_nil_mult_int`). -/
+private theorem eo_nil_plus_int :
+    __eo_nil (Term.UOp UserOp.plus) (Term.UOp UserOp.Int) = Term.Numeral 0 := rfl
+
+/-- The neutral element of `mult` at `Real`, by `rfl` (see `eo_nil_mult_int`). -/
+private theorem eo_nil_mult_real :
+    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Real) =
+      Term.Rational (native_mk_rational 1 1) := rfl
+
+/-- The neutral element of `plus` at `Real`, by `rfl` (see `eo_nil_mult_int`). -/
+private theorem eo_nil_plus_real :
+    __eo_nil (Term.UOp UserOp.plus) (Term.UOp UserOp.Real) =
+      Term.Rational (native_mk_rational 0 1) := rfl
+
 private theorem prog_eq_int_true
     (x y a b : Term)
     (hTx : __eo_typeof x = Term.UOp UserOp.Int)
@@ -992,8 +1011,7 @@ private theorem prog_eq_int_true
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    __eo_nil, __eo_nil_mult, __eo_nil_plus, __arith_mk_one, __arith_mk_zero,
-    hv5Ty, hTx,hTa, hTb]
+    eo_nil_mult_int, eo_nil_plus_int, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_int_false
     (x y a b : Term)
@@ -1029,8 +1047,7 @@ private theorem prog_eq_int_false
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    __eo_nil, __eo_nil_mult, __eo_nil_plus, __arith_mk_one, __arith_mk_zero,
-    hv5Ty, hTx,hTa, hTb]
+    eo_nil_mult_int, eo_nil_plus_int, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_real_true
     (x y a b : Term)
@@ -1071,8 +1088,7 @@ private theorem prog_eq_real_true
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    __eo_nil, __eo_nil_mult, __eo_nil_plus, __arith_mk_one, __arith_mk_zero,
-    hv5Ty, hTx,hTa, hTb]
+    eo_nil_mult_real, eo_nil_plus_real, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_real_false
     (x y a b : Term)
@@ -1113,8 +1129,7 @@ private theorem prog_eq_real_false
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    __eo_nil, __eo_nil_mult, __eo_nil_plus, __arith_mk_one, __arith_mk_zero,
-    hv5Ty, hTx,hTa, hTb]
+    eo_nil_mult_real, eo_nil_plus_real, hv5Ty, hTx, hTa, hTb]
 
 private theorem tangent_true_int_properties
     (M : SmtModel) (hM : model_wf M) (x y a b : Term)
@@ -1240,6 +1255,24 @@ private theorem tangent_false_real_properties
   intro _hTrue
   exact RuleProofs.eo_interprets_of_bool_eval M _ true hBool hEval
 
+/-- The program is stuck unless its polarity is a Boolean. -/
+private theorem pol_boolean_of_prog_ne_stuck {x y a b pol : Term}
+    (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck)
+    (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck)
+    (h : __eo_prog_arith_mult_tangent x y a b pol ≠ Term.Stuck) :
+    ∃ sign, pol = Term.Boolean sign := by
+  by_cases hT : pol = Term.Boolean true
+  · exact ⟨true, hT⟩
+  by_cases hF : pol = Term.Boolean false
+  · exact ⟨false, hF⟩
+  exfalso
+  apply h
+  by_cases hS : pol = Term.Stuck
+  · subst pol
+    simp [__eo_prog_arith_mult_tangent]
+  simp [__eo_prog_arith_mult_tangent, __eo_ite, __eo_mk_apply, native_ite, native_teq,
+    hT, hF]
+
 public theorem cmd_step_arith_mult_tangent_properties
     (M : SmtModel) (hM : model_wf M)
     (s : CState) (args : CArgList) (premises : CIndexList) :
@@ -1336,49 +1369,46 @@ by
                                 subst b
                                 apply hProg
                                 simp [__eo_prog_arith_mult_tangent]
-                              cases pol with
-                              | Boolean sign =>
-                                  cases sign with
-                                  | false =>
-                                      have hTypes :=
-                                        arith_mult_tangent_arg_types_false x y a b
-                                          hResultTy
-                                      rcases hTypes with hTypes | hTypes
-                                      · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
-                                        change StepRuleProperties M []
-                                          (__eo_prog_arith_mult_tangent x y a b
-                                            (Term.Boolean false))
-                                        exact tangent_false_int_properties M hM x y a b
-                                          hXTrans hYTrans hATrans hBTrans
-                                          hTx hTy hTa hTb
-                                      · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
-                                        change StepRuleProperties M []
-                                          (__eo_prog_arith_mult_tangent x y a b
-                                            (Term.Boolean false))
-                                        exact tangent_false_real_properties M hM x y a b
-                                          hXTrans hYTrans hATrans hBTrans
-                                          hTx hTy hTa hTb
-                                  | true =>
-                                      have hTypes :=
-                                        arith_mult_tangent_arg_types_true x y a b
-                                          hResultTy
-                                      rcases hTypes with hTypes | hTypes
-                                      · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
-                                        change StepRuleProperties M []
-                                          (__eo_prog_arith_mult_tangent x y a b
-                                            (Term.Boolean true))
-                                        exact tangent_true_int_properties M hM x y a b
-                                          hXTrans hYTrans hATrans hBTrans
-                                          hTx hTy hTa hTb
-                                      · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
-                                        change StepRuleProperties M []
-                                          (__eo_prog_arith_mult_tangent x y a b
-                                            (Term.Boolean true))
-                                        exact tangent_true_real_properties M hM x y a b
-                                          hXTrans hYTrans hATrans hBTrans
-                                          hTx hTy hTa hTb
-                              | _ =>
-                                  exfalso
-                                  apply hProg
-                                  simp [__eo_prog_arith_mult_tangent, __eo_ite,
-                                    __eo_mk_apply,native_ite, native_teq]
+                              -- Only a Boolean polarity gives a non-stuck program: no split
+                              -- on the other constructors of `pol`.
+                              obtain ⟨sign, rfl⟩ :=
+                                pol_boolean_of_prog_ne_stuck hxNe hyNe haNe hbNe hProg
+                              cases sign with
+                              | false =>
+                                  have hTypes :=
+                                    arith_mult_tangent_arg_types_false x y a b
+                                      hResultTy
+                                  rcases hTypes with hTypes | hTypes
+                                  · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
+                                    change StepRuleProperties M []
+                                      (__eo_prog_arith_mult_tangent x y a b
+                                        (Term.Boolean false))
+                                    exact tangent_false_int_properties M hM x y a b
+                                      hXTrans hYTrans hATrans hBTrans
+                                      hTx hTy hTa hTb
+                                  · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
+                                    change StepRuleProperties M []
+                                      (__eo_prog_arith_mult_tangent x y a b
+                                        (Term.Boolean false))
+                                    exact tangent_false_real_properties M hM x y a b
+                                      hXTrans hYTrans hATrans hBTrans
+                                      hTx hTy hTa hTb
+                              | true =>
+                                  have hTypes :=
+                                    arith_mult_tangent_arg_types_true x y a b
+                                      hResultTy
+                                  rcases hTypes with hTypes | hTypes
+                                  · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
+                                    change StepRuleProperties M []
+                                      (__eo_prog_arith_mult_tangent x y a b
+                                        (Term.Boolean true))
+                                    exact tangent_true_int_properties M hM x y a b
+                                      hXTrans hYTrans hATrans hBTrans
+                                      hTx hTy hTa hTb
+                                  · rcases hTypes with ⟨hTx, hTy, hTa, hTb⟩
+                                    change StepRuleProperties M []
+                                      (__eo_prog_arith_mult_tangent x y a b
+                                        (Term.Boolean true))
+                                    exact tangent_true_real_properties M hM x y a b
+                                      hXTrans hYTrans hATrans hBTrans
+                                      hTx hTy hTa hTb

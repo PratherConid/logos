@@ -361,24 +361,14 @@ private theorem listCanonical_eval
     (M : SmtModel) (w : Nat) :
     (t : Term) -> ListCanonical M w t -> EvalCanonical M w t
   | t, h => by
-      cases t with
-      | Apply f xs =>
-          cases f with
-          | Apply g x =>
-              cases g with
-              | UOp op =>
-                  cases op
-                  case bvor =>
-                    exact bor_eval_canonical M x xs w h.1
-                      (listCanonical_eval M w xs h.2)
-                  all_goals
-                    simpa [ListCanonical] using h
-              | _ =>
-                  simpa [ListCanonical] using h
-          | _ =>
-              simpa [ListCanonical] using h
-      | _ =>
-          simpa [ListCanonical] using h
+      -- Split on `ListCanonical`'s two arms, not on `t`'s constructors level by level.
+      -- The split hides the tail from structural recursion, so this is well-founded.
+      unfold ListCanonical at h
+      split at h
+      · rename_i x xs
+        exact bor_eval_canonical M x xs w h.1 (listCanonical_eval M w xs h.2)
+      · exact h
+  decreasing_by subst_vars; simp +arith
 
 private theorem listCanonical_of_smt_type
     (M : SmtModel) (hM : model_wf M) (w : Nat) :
@@ -389,31 +379,22 @@ private theorem listCanonical_of_smt_type
   | t, hList, hTy => by
       -- Recursion on the tail, not `__eo_get_elements_rec.induct`: Lean makes that
       -- lemma in each module that uses it, and two copies clash in an importer.
-      -- Any term but a cons cell, `Stuck` too, is a single canonical value.
-      cases t with
-      | Apply g xs =>
-          cases g with
-          | Apply f x =>
-              have hf : f = Term.UOp UserOp.bvor :=
-                eo_is_list_cons_head_eq_of_true
-                  (Term.UOp UserOp.bvor) f x xs hList
-              subst f
-              have hXsList :
-                  __eo_is_list (Term.UOp UserOp.bvor) xs =
-                    Term.Boolean true :=
-                eo_is_list_tail_true_of_cons_self
-                  (Term.UOp UserOp.bvor) x xs hList
-              have hArgs := bvor_args_of_bitvec_type x xs w (by
-                simpa [bor] using hTy)
-              exact ⟨
-                evalCanonical_of_smt_type M hM x w hArgs.1,
-                listCanonical_of_smt_type M hM w xs hXsList hArgs.2⟩
-          | _ =>
-              simpa [ListCanonical] using
-                evalCanonical_of_smt_type M hM _ w hTy
-      | _ =>
-          simpa [ListCanonical] using
-            evalCanonical_of_smt_type M hM _ w hTy
+      -- Any term but a `bvor` cons cell, `Stuck` too, is a single canonical value.
+      unfold ListCanonical
+      split
+      · rename_i x xs
+        have hXsList :
+            __eo_is_list (Term.UOp UserOp.bvor) xs =
+              Term.Boolean true :=
+          eo_is_list_tail_true_of_cons_self
+            (Term.UOp UserOp.bvor) x xs hList
+        have hArgs := bvor_args_of_bitvec_type x xs w (by
+          simpa [bor] using hTy)
+        exact ⟨
+          evalCanonical_of_smt_type M hM x w hArgs.1,
+          listCanonical_of_smt_type M hM w xs hXsList hArgs.2⟩
+      · exact evalCanonical_of_smt_type M hM _ w hTy
+  decreasing_by subst_vars; simp +arith
 
 private theorem is_list_true_ne_stuck {t : Term} :
     __eo_is_list (Term.UOp UserOp.bvor) t = Term.Boolean true ->
@@ -426,10 +407,10 @@ private theorem is_list_nil_boolean_of_ne_stuck (t : Term) :
     t ≠ Term.Stuck ->
     ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvor) t = Term.Boolean b := by
   intro hNe
-  cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_to_z,
-      __eo_and, __eo_is_bin, __eo_is_bin_internal,
-      __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
+  -- Each constructor reduces to a `Term.Boolean`, without `__eo_is_list_nil`'s equation lemmas.
+  cases t
+  case Stuck => exact absurd rfl hNe
+  all_goals exact ⟨_, rfl⟩
 
 private theorem nil_payload_eq_zero
     (M : SmtModel) (nil : Term) (w : Nat) (n : Int) :
@@ -449,7 +430,7 @@ private theorem nil_payload_eq_zero
           SmtValue.Binary (native_nat_to_int w) n := by
       rw [show __eo_to_smt (Term.Binary wb nb) =
           SmtTerm.Binary wb nb by rfl] at hNilEval
-      rw [__smtx_model_eval] at hNilEval
+      simp only [__smtx_model_eval] at hNilEval
       exact hNilEval
     injection hEvalEq with hWidthEq hPayloadEq
     subst wb
@@ -574,23 +555,8 @@ theorem listConcatRecSmtType
       simp [__smtx_typeof_bv_op_2, hArgs.1, hTailTy,
         native_nateq, native_ite]
   | case4 nil z hNil hZNe hNot =>
-      have hNilTrue :
-          __eo_is_list_nil (Term.UOp UserOp.bvor) nil =
-            Term.Boolean true := by
-        have hGet :=
-          eo_get_nil_rec_ne_stuck_of_is_list_true
-            (Term.UOp UserOp.bvor) nil hAList
-        have hReq :
-            __eo_requires
-                (__eo_is_list_nil (Term.UOp UserOp.bvor) nil)
-                (Term.Boolean true) nil ≠ Term.Stuck := by
-          simpa [__eo_get_nil_rec] using hGet
-        exact eo_requires_eq_of_ne_stuck
-          (__eo_is_list_nil (Term.UOp UserOp.bvor) nil)
-          (Term.Boolean true) nil hReq
-      rw [show __eo_list_concat_rec nil z = z by
-        cases nil <;> cases z <;>
-          simp [__eo_is_list_nil, __eo_list_concat_rec] at hNilTrue ⊢]
+      -- The last arm: `simp only` proves its side conditions from `hNil`, `hZNe`, `hNot`.
+      rw [show __eo_list_concat_rec nil z = z by simp only [__eo_list_concat_rec]]
       exact hZTy
 
 /-- Removing the singleton-list wrapper from a well-typed n-ary OR list
@@ -612,35 +578,32 @@ theorem listSingletonElimSmtType
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg : g = Term.UOp UserOp.bvor :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.bvor) g head tail hList
-          subst g
-          have hArgs := bvor_args_of_bitvec_type head tail w (by
-            simpa [bor] using hTy)
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.bvor) tail =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.bvor) head tail hList
-          have hTailNe : tail ≠ Term.Stuck :=
-            is_list_true_ne_stuck hTailList
-          rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
-          cases b <;>
-            simp [__eo_list_singleton_elim_2, hNil, __eo_ite,
-              native_ite, native_teq, hArgs.1, hTy]
-          -- v4.33 leaves the folded `__eo_to_smt` application; `exact` still
-          -- closes it by iota reduction.
-          exact hTy
-      | _ =>
-          simpa [__eo_list_singleton_elim_2] using hTy
-  | _ =>
-      simpa [__eo_list_singleton_elim_2] using hTy
+  -- Split on `__eo_list_singleton_elim_2`'s arms: only a cons cell can change.
+  unfold __eo_list_singleton_elim_2
+  split
+  · exact hTy
+  · rename_i g head tail
+    have hg : g = Term.UOp UserOp.bvor :=
+      eo_is_list_cons_head_eq_of_true
+        (Term.UOp UserOp.bvor) g head tail hList
+    subst g
+    have hArgs := bvor_args_of_bitvec_type head tail w (by
+      simpa [bor] using hTy)
+    have hTailList :
+        __eo_is_list (Term.UOp UserOp.bvor) tail =
+          Term.Boolean true :=
+      eo_is_list_tail_true_of_cons_self
+        (Term.UOp UserOp.bvor) head tail hList
+    have hTailNe : tail ≠ Term.Stuck :=
+      is_list_true_ne_stuck hTailList
+    rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with
+      ⟨b, hNil⟩
+    cases b <;>
+      simp [hNil, __eo_ite, native_ite, native_teq, hArgs.1, hTy]
+    -- v4.33 leaves the folded `__eo_to_smt` application; `exact` still
+    -- closes it by iota reduction.
+    exact hTy
+  · exact hTy
 
 private theorem list_concat_rec_eval_eq_of_canonical
     (M : SmtModel) (w : Nat) :
@@ -715,9 +678,8 @@ private theorem list_concat_rec_eval_eq_of_canonical
           subst nnil
           rcases listCanonical_eval M w z hZCan with
             ⟨nz, hzEval, hzMod⟩
-          rw [show __eo_list_concat_rec nil z = z by
-            cases nil <;> cases z <;>
-              simp [__eo_is_list_nil, __eo_list_concat_rec] at hNilTrue ⊢]
+          -- The last arm: `simp only` proves its side conditions from `hNil`, `hZNe`, `hNot`.
+          rw [show __eo_list_concat_rec nil z = z by simp only [__eo_list_concat_rec]]
           exact (eval_bor_left_zero M nil z w nz
             hNilEval hzEval hzMod).symm
 
@@ -760,39 +722,36 @@ theorem listSingletonElimEvalEq
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg : g = Term.UOp UserOp.bvor :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.bvor) g head tail hList
-          subst g
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.bvor) tail =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.bvor) head tail hList
-          have hTailNe : tail ≠ Term.Stuck :=
-            is_list_true_ne_stuck hTailList
-          rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
-          simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
-            native_teq]
-          cases b
-          · rfl
-          · rcases hCan.1 with ⟨nhead, hHeadEval, hHeadMod⟩
-            rcases listCanonical_eval M w tail hCan.2 with
-              ⟨ntail, hTailEval, _hTailMod⟩
-            have hTailZero := nil_payload_eq_zero M tail w ntail
-              hNil hTailEval
-            subst ntail
-            exact (eval_bor_right_zero M head tail w nhead
-              hHeadEval hTailEval hHeadMod).symm
-      | _ =>
-          simpa [__eo_list_singleton_elim_2]
-  | _ =>
-      simpa [__eo_list_singleton_elim_2]
+  -- Split on `__eo_list_singleton_elim_2`'s arms: only a cons cell can change.
+  unfold __eo_list_singleton_elim_2
+  split
+  · rfl
+  · rename_i g head tail
+    have hg : g = Term.UOp UserOp.bvor :=
+      eo_is_list_cons_head_eq_of_true
+        (Term.UOp UserOp.bvor) g head tail hList
+    subst g
+    have hTailList :
+        __eo_is_list (Term.UOp UserOp.bvor) tail =
+          Term.Boolean true :=
+      eo_is_list_tail_true_of_cons_self
+        (Term.UOp UserOp.bvor) head tail hList
+    have hTailNe : tail ≠ Term.Stuck :=
+      is_list_true_ne_stuck hTailList
+    rcases is_list_nil_boolean_of_ne_stuck tail hTailNe with
+      ⟨b, hNil⟩
+    simp [hNil, __eo_ite, native_ite, native_teq]
+    cases b
+    · rfl
+    · rcases hCan.1 with ⟨nhead, hHeadEval, hHeadMod⟩
+      rcases listCanonical_eval M w tail hCan.2 with
+        ⟨ntail, hTailEval, _hTailMod⟩
+      have hTailZero := nil_payload_eq_zero M tail w ntail
+        hNil hTailEval
+      subst ntail
+      exact (eval_bor_right_zero M head tail w nhead
+        hHeadEval hTailEval hHeadMod).symm
+  · rfl
 
 theorem binaryArgsSmtType
     (x y : Term) (w : Nat) :

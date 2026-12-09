@@ -33,33 +33,6 @@ private theorem smtx_typeof_not_arg_of_non_none
   cases h : __smtx_typeof t <;>
     simp [typeof_not_eq, h, native_ite, native_Teq] at hNN ⊢
 
-private theorem eq_true_of_requires_true_not_stuck {x B : Term} :
-    __eo_requires x (Term.Boolean true) B ≠ Term.Stuck ->
-    x = Term.Boolean true := by
-  intro hReq
-  cases x <;> cases B <;>
-    simp [__eo_requires, native_ite, native_teq, native_not,
-      SmtEval.native_not] at hReq ⊢
-  all_goals assumption
-
-private theorem eo_and_eq_true_cases_local (x y : Term) :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  intro h
-  cases x <;> cases y <;> simp [__eo_and, __eo_requires, native_ite,
-    native_teq, native_and, native_not, SmtEval.native_not] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hW : w1 = w2
-    · subst w2
-      simp at h
-    · have hNumNe : Term.Numeral w1 ≠ Term.Numeral w2 := by
-        intro hEq
-        cases hEq
-        exact hW rfl
-      simp [hW] at h
-
 private theorem eo_eq_eq_true_of_eq_local {x y : Term} :
     x = y ->
     x ≠ Term.Stuck ->
@@ -375,7 +348,8 @@ private theorem raw_minclude_rec_eq_not_flag_true
         __eo_not (__eo_eq y orig) = Term.Boolean false := by
       simp [__eo_not, hEqTerm, native_not]
     rw [hFlag] at hIncl
-    cases y <;> cases z <;> simp [__eo_list_minclude_rec] at hIncl hY hZ
+    -- `simp`'s discharger takes the `false`-flag arm past the `Stuck` arms with `hY`, `hZ`.
+    simp [__eo_list_minclude_rec] at hIncl
   · have hEqTerm : __eo_eq y orig = Term.Boolean false :=
       eo_eq_eq_false_of_ne_local hEq hY hOrig
     simp [__eo_not, hEqTerm, native_not]
@@ -446,75 +420,33 @@ private theorem eo_to_smt_exists_bool_as_eoList
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     ∃ ts, xs = eoListOfTerms ts ∧ ∀ t ∈ ts, IsQuantVarTerm t := by
   intro hTy
-  cases hxs : xs
-  case __eo_List_nil =>
-    subst hxs
-    exact ⟨[], rfl, by simp⟩
-  case Apply f a =>
-    subst hxs
-    cases hf : f
-    case Apply g y =>
-      subst hf
-      cases hg : g
-      case __eo_List_cons =>
-        subst hg
-        cases hy : y
-        case Var name T =>
-          subst hy
-          cases hname : name
-          case String s =>
-            subst hname
-            have hExistsTy :
-                __smtx_typeof
-                    (SmtTerm.exists s (__eo_to_smt_type T)
-                      (__eo_to_smt_exists a body)) =
-                  SmtType.Bool := by
-              simpa [__eo_to_smt_exists] using hTy
-            have hNN :
-                term_has_non_none_type
-                  (SmtTerm.exists s (__eo_to_smt_type T)
-                    (__eo_to_smt_exists a body)) := by
-              unfold term_has_non_none_type
-              rw [hExistsTy]
-              simp
-            have hSub : __smtx_typeof (__eo_to_smt_exists a body) =
-                SmtType.Bool := by
-              simpa using exists_body_bool_of_non_none hNN
-            rcases eo_to_smt_exists_bool_as_eoList a body hSub with
-              ⟨ts, hTail, hAllTail⟩
-            refine ⟨Term.Var (Term.String s) T :: ts, ?_, ?_⟩
-            · simp [eoListOfTerms, hTail]
-            · intro t ht
-              simp at ht
-              rcases ht with ht | ht
-              · subst t
-                simp [IsQuantVarTerm]
-              · exact hAllTail t ht
-          all_goals
-            subst hname
-            have hNone : __smtx_typeof SmtTerm.None = SmtType.Bool := by
-              simpa [__eo_to_smt_exists] using hTy
-            exact False.elim (smtx_typeof_none_ne_bool hNone)
-        all_goals
-          subst hy
-          have hNone : __smtx_typeof SmtTerm.None = SmtType.Bool := by
-            simpa [__eo_to_smt_exists] using hTy
-          exact False.elim (smtx_typeof_none_ne_bool hNone)
-      all_goals
-        subst hg
-        have hNone : __smtx_typeof SmtTerm.None = SmtType.Bool := by
-          simpa [__eo_to_smt_exists] using hTy
-        exact False.elim (smtx_typeof_none_ne_bool hNone)
-    all_goals
-      subst hf
-      have hNone : __smtx_typeof SmtTerm.None = SmtType.Bool := by
-        simpa [__eo_to_smt_exists] using hTy
-      exact False.elim (smtx_typeof_none_ne_bool hNone)
-  all_goals
-    subst hxs
-    have hNone : __smtx_typeof SmtTerm.None = SmtType.Bool := by
-      simpa [__eo_to_smt_exists] using hTy
-    exact False.elim (smtx_typeof_none_ne_bool hNone)
+  -- Split on the arms of `__eo_to_smt_exists`: its catch-all arm is `None`.
+  unfold __eo_to_smt_exists at hTy
+  split at hTy
+  next => exact ⟨[], rfl, by simp⟩
+  next s T a =>
+    have hNN :
+        term_has_non_none_type
+          (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) := by
+      unfold term_has_non_none_type
+      rw [hTy]
+      simp
+    have hSub : __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool := by
+      simpa using exists_body_bool_of_non_none hNN
+    rcases eo_to_smt_exists_bool_as_eoList a body hSub with
+      ⟨ts, hTail, hAllTail⟩
+    refine ⟨Term.Var (Term.String s) T :: ts, ?_, ?_⟩
+    · simp [eoListOfTerms, hTail]
+    · intro t ht
+      simp at ht
+      rcases ht with ht | ht
+      · subst t
+        simp [IsQuantVarTerm]
+      · exact hAllTail t ht
+  next => exact False.elim (smtx_typeof_none_ne_bool hTy)
+-- The split goes through the splitter, which structural recursion can't see through.
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem eo_to_smt_exists_eoListOfTerms_binders
     (xs : List Term) (body : SmtTerm)
@@ -529,12 +461,13 @@ private theorem eo_to_smt_exists_eoListOfTerms_binders
       have htail : ∀ t ∈ xs, IsQuantVarTerm t := by
         intro t ht
         exact hxs t (by simp [ht])
-      cases x <;> simp [IsQuantVarTerm] at hx
-      case Var name T =>
-        cases name <;> simp at hx
-        case String s =>
-          simp [eoListOfTerms, smtExistsOfBinders, quantTermBinder,
-            ih htail]
+      -- `IsQuantVarTerm` holds on one shape only.
+      obtain ⟨s, T, rfl⟩ : ∃ s T, x = Term.Var (Term.String s) T := by
+        unfold IsQuantVarTerm at hx
+        split at hx
+        · exact ⟨_, _, rfl⟩
+        · exact hx.elim
+      simp [eoListOfTerms, smtExistsOfBinders, quantTermBinder, ih htail]
 
 /-- An `__eo_list_meq` that is `true` has its two `__eo_list_minclude_rec`
 checks `true`; what it requires besides is that the lists end in the same nil. -/
@@ -580,7 +513,7 @@ private theorem term_lists_perm_of_list_meq
       native_teq, native_not, SmtEval.native_not]
       using eo_list_meq_and_of_eq_true hMeq
   have hBoth :=
-    eo_and_eq_true_cases_local
+    RuleProofs.eo_and_eq_true_args
       (__eo_list_minclude_rec (eoListOfTerms xs) (eoListOfTerms ys)
         (Term.Boolean true))
       (__eo_list_minclude_rec (eoListOfTerms ys) (eoListOfTerms xs)
@@ -726,105 +659,46 @@ private theorem quant_var_shape_of_not_stuck
       __eo_prog_quant_var_reordering x1 = quant_var_formula x y F ∧
       __eo_list_meq Term.__eo_List_cons x y = Term.Boolean true := by
   intro hProg
-  cases x1 with
-  | Apply lhs rhs =>
-      cases lhs with
-      | Apply eqHead lhsArg =>
-          cases eqHead with
-          | UOp opEq =>
-              cases opEq with
-              | eq =>
-                  cases lhsArg with
-                  | Apply forallHead F =>
-                      cases forallHead with
-                      | Apply forallOp x =>
-                          cases forallOp with
-                          | UOp opForall =>
-                              cases opForall with
-                              | «forall» =>
-                                  cases rhs with
-                                  | Apply rhsForallHead F2 =>
-                                      cases rhsForallHead with
-                                      | Apply rhsForallOp y =>
-                                          cases rhsForallOp with
-                                          | UOp rhsOpForall =>
-                                              cases rhsOpForall with
-                                              | «forall» =>
-                                                  have hReq :
-                                                      __eo_requires (__eo_eq F F2)
-                                                          (Term.Boolean true)
-                                                          (__eo_requires
-                                                            (__eo_list_meq
-                                                              Term.__eo_List_cons x y)
-                                                            (Term.Boolean true)
-                                                            (quant_var_formula x y F)) ≠
-                                                        Term.Stuck := by
-                                                    simpa [quant_var_formula, quant_var_lhs,
-                                                      quant_var_rhs,
-                                                      __eo_prog_quant_var_reordering] using hProg
-                                                  have hF2 : F2 = F :=
-                                                    RuleProofs.eq_of_requires_eq_true_not_stuck
-                                                      F F2
-                                                      (__eo_requires
-                                                        (__eo_list_meq
-                                                          Term.__eo_List_cons x y)
-                                                        (Term.Boolean true)
-                                                        (quant_var_formula x y F)) hReq
-                                                  subst F2
-                                                  have hFF :
-                                                      __eo_eq F F = Term.Boolean true :=
-                                                    eq_true_of_requires_true_not_stuck
-                                                      (by simpa using hReq)
-                                                  have hInnerNe :
-                                                      __eo_requires
-                                                          (__eo_list_meq
-                                                            Term.__eo_List_cons x y)
-                                                          (Term.Boolean true)
-                                                          (quant_var_formula x y F) ≠
-                                                        Term.Stuck := by
-                                                    intro hInner
-                                                    rw [hInner] at hReq
-                                                    simp [__eo_requires, hFF, native_ite,
-                                                      native_teq, native_not,
-                                                      SmtEval.native_not] at hReq
-                                                  have hMeq :
-                                                      __eo_list_meq Term.__eo_List_cons x y =
-                                                        Term.Boolean true :=
-                                                    eq_true_of_requires_true_not_stuck
-                                                      hInnerNe
-                                                  refine ⟨x, y, F, rfl, ?_, hMeq⟩
-                                                  change __eo_prog_quant_var_reordering
-                                                      (quant_var_formula x y F) =
-                                                    quant_var_formula x y F
-                                                  simp [quant_var_formula, quant_var_lhs,
-                                                    quant_var_rhs,
-                                                    __eo_prog_quant_var_reordering,
-                                                    hFF, hMeq, __eo_requires, native_ite,
-                                                    native_teq, native_not, SmtEval.native_not]
-                                              | _ =>
-                                                  simp [__eo_prog_quant_var_reordering] at hProg
-                                          | _ =>
-                                              simp [__eo_prog_quant_var_reordering] at hProg
-                                      | _ =>
-                                          simp [__eo_prog_quant_var_reordering] at hProg
-                                  | _ =>
-                                      simp [__eo_prog_quant_var_reordering] at hProg
-                              | _ =>
-                                  simp [__eo_prog_quant_var_reordering] at hProg
-                          | _ =>
-                              simp [__eo_prog_quant_var_reordering] at hProg
-                      | _ =>
-                          simp [__eo_prog_quant_var_reordering] at hProg
-                  | _ =>
-                      simp [__eo_prog_quant_var_reordering] at hProg
-              | _ =>
-                  simp [__eo_prog_quant_var_reordering] at hProg
-          | _ =>
-              simp [__eo_prog_quant_var_reordering] at hProg
-      | _ =>
-          simp [__eo_prog_quant_var_reordering] at hProg
-  | _ =>
-      simp [__eo_prog_quant_var_reordering] at hProg
+  -- Only the `forall` equation shape avoids the program's `Stuck` fall-through.
+  -- Splitting the program's own match avoids a `cases` on every constructor.
+  obtain ⟨x, F, y, F2, rfl⟩ : ∃ x F y F2,
+      x1 = Term.Apply (Term.Apply (Term.UOp UserOp.eq) (quant_var_lhs x F))
+        (quant_var_rhs y F2) := by
+    have hProg' := hProg
+    unfold __eo_prog_quant_var_reordering at hProg'
+    split at hProg'
+    · exact ⟨_, _, _, _, rfl⟩
+    · exact absurd rfl hProg'
+  have hReq :
+      __eo_requires (__eo_eq F F2) (Term.Boolean true)
+          (__eo_requires (__eo_list_meq Term.__eo_List_cons x y) (Term.Boolean true)
+            (quant_var_formula x y F)) ≠
+        Term.Stuck := by
+    simpa [quant_var_formula, quant_var_lhs, quant_var_rhs,
+      __eo_prog_quant_var_reordering] using hProg
+  have hF2 : F2 = F :=
+    RuleProofs.eq_of_requires_eq_true_not_stuck F F2
+      (__eo_requires (__eo_list_meq Term.__eo_List_cons x y) (Term.Boolean true)
+        (quant_var_formula x y F)) hReq
+  subst F2
+  have hFF : __eo_eq F F = Term.Boolean true :=
+    support_eo_requires_cond_eq_of_non_stuck hReq
+  have hInnerNe :
+      __eo_requires (__eo_list_meq Term.__eo_List_cons x y) (Term.Boolean true)
+          (quant_var_formula x y F) ≠
+        Term.Stuck := by
+    intro hInner
+    rw [hInner] at hReq
+    simp [__eo_requires, hFF, native_ite, native_teq, native_not,
+      SmtEval.native_not] at hReq
+  have hMeq : __eo_list_meq Term.__eo_List_cons x y = Term.Boolean true :=
+    support_eo_requires_cond_eq_of_non_stuck hInnerNe
+  refine ⟨x, y, F, rfl, ?_, hMeq⟩
+  change __eo_prog_quant_var_reordering (quant_var_formula x y F) =
+    quant_var_formula x y F
+  simp [quant_var_formula, quant_var_lhs, quant_var_rhs,
+    __eo_prog_quant_var_reordering, hFF, hMeq, __eo_requires, native_ite,
+    native_teq, native_not, SmtEval.native_not]
 
 public theorem cmd_step_quant_var_reordering_properties
     (M : SmtModel) (hM : model_wf M)

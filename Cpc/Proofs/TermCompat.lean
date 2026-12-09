@@ -431,7 +431,10 @@ theorem eo_list_concat_eq_guarded (f a b : Term) :
     · right
       refine ⟨?_, hn⟩
       unfold __eo_is_list
-      split <;> simp_all [__eo_is_ok, native_teq, SmtEval.native_not]
+      split
+      · simp
+      · simp
+      · simp [hn, __eo_is_ok, native_teq, SmtEval.native_not]
     · left
       unfold __eo_is_list
       split
@@ -443,6 +446,9 @@ theorem eo_list_concat_eq_guarded (f a b : Term) :
   have heq' : ∀ x, __eo_eq Term.Stuck x = Term.Stuck := by
     intro x; rfl
   unfold __eo_list_concat
-  rcases hl a with ha | ⟨ha, hna⟩ <;> rcases hl b with hb | ⟨hb, hnb⟩ <;> clear hl
-  · simp [ha, hb, __eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
-  all_goals simp_all [__eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
+  -- When `a` is not a list, its nil is `Stuck` and both sides are `Stuck`, whatever `b` is.
+  rcases hl a with ha | ⟨ha, hna⟩
+  · rcases hl b with hb | ⟨hb, hnb⟩
+    · simp [ha, hb, __eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
+    · simp_all [__eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
+  · simp_all [__eo_requires, SmtEval.native_ite, native_teq]

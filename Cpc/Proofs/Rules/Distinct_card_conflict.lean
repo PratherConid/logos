@@ -24,9 +24,11 @@ private theorem smt_eval_and_eq_true
     __smtx_model_eval_and v₁ v₂ = SmtValue.Boolean true ->
     v₁ = SmtValue.Boolean true ∧ v₂ = SmtValue.Boolean true := by
   intro h
-  cases v₁ <;> cases v₂ <;> simp [__smtx_model_eval_and] at h
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp [SmtEval.native_and] at h ⊢
+  -- Split on the function's two arms, not on the two values (196 goals).
+  unfold __smtx_model_eval_and at h
+  split at h
+  next b₁ b₂ => simpa [SmtEval.native_and] using h
+  next => cases h
 
 private theorem smt_eval_not_eq_true
     {v : SmtValue} :
@@ -57,53 +59,50 @@ private theorem distinct_pairs_true_not_mem
   | Term.Apply f a, h => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [typedListEvalElems, typedListElems]
-          | _ =>
-              change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-              simp [__smtx_model_eval] at h
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [typedListEvalElems, typedListElems]
+          · simp [__eo_to_smt_distinct_pairs, hOp, __smtx_model_eval] at h
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (SmtTerm.not (SmtTerm.eq s (__eo_to_smt x)))
-                          (__eo_to_smt_distinct_pairs s a)) =
-                      SmtValue.Boolean true at h
-                  rw [RuleProofs.model_eval_and_eq] at h
-                  rcases smt_eval_and_eq_true h with ⟨hHead, hTail⟩
-                  rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq] at hHead
-                  have hEqFalse :
-                      __smtx_model_eval_eq
-                          (__smtx_model_eval M s)
-                          (__smtx_model_eval M (__eo_to_smt x)) =
-                        SmtValue.Boolean false :=
-                    smt_eval_not_eq_true hHead
-                  have hNe :
-                      __smtx_model_eval M s ≠
-                        __smtx_model_eval M (__eo_to_smt x) :=
-                    smt_eval_eq_false_implies_ne hEqFalse
-                  have hNotTail :
-                      __smtx_model_eval M s ∉ typedListEvalElems M a :=
-                    distinct_pairs_true_not_mem M s a hTail
-                  simp [typedListEvalElems, typedListElems, hNe]
-                  intro y hy hEq
-                  apply hNotTail
-                  rw [typedListEvalElems]
-                  have hyMap :
-                      __smtx_model_eval M (__eo_to_smt y) ∈
-                        (typedListElems a).map
-                          (fun x => __smtx_model_eval M (__eo_to_smt x)) :=
-                    List.mem_map_of_mem hy
-                  rw [hEq] at hyMap
-                  exact hyMap
-              | _ =>
-                  change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-                  simp [__smtx_model_eval] at h
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                change
+                  __smtx_model_eval M
+                      (SmtTerm.and
+                        (SmtTerm.not (SmtTerm.eq s (__eo_to_smt x)))
+                        (__eo_to_smt_distinct_pairs s a)) =
+                    SmtValue.Boolean true at h
+                rw [RuleProofs.model_eval_and_eq] at h
+                rcases smt_eval_and_eq_true h with ⟨hHead, hTail⟩
+                rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq] at hHead
+                have hEqFalse :
+                    __smtx_model_eval_eq
+                        (__smtx_model_eval M s)
+                        (__smtx_model_eval M (__eo_to_smt x)) =
+                      SmtValue.Boolean false :=
+                  smt_eval_not_eq_true hHead
+                have hNe :
+                    __smtx_model_eval M s ≠
+                      __smtx_model_eval M (__eo_to_smt x) :=
+                  smt_eval_eq_false_implies_ne hEqFalse
+                have hNotTail :
+                    __smtx_model_eval M s ∉ typedListEvalElems M a :=
+                  distinct_pairs_true_not_mem M s a hTail
+                simp [typedListEvalElems, typedListElems, hNe]
+                intro y hy hEq
+                apply hNotTail
+                rw [typedListEvalElems]
+                have hyMap :
+                    __smtx_model_eval M (__eo_to_smt y) ∈
+                      (typedListElems a).map
+                        (fun x => __smtx_model_eval M (__eo_to_smt x)) :=
+                  List.mem_map_of_mem hy
+                rw [hEq] at hyMap
+                exact hyMap
+              · simp [__eo_to_smt_distinct_pairs, hOp, __smtx_model_eval] at h
           | _ =>
               change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
               simp [__smtx_model_eval] at h
@@ -192,36 +191,33 @@ private theorem distinct_true_nodup
   | Term.Apply f a, h => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [typedListEvalElems, typedListElems]
-          | _ =>
-              change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-              simp [__smtx_model_eval] at h
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [typedListEvalElems, typedListElems]
+          · simp [__eo_to_smt_distinct, hOp, __smtx_model_eval] at h
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
-                          (__eo_to_smt_distinct a)) =
-                      SmtValue.Boolean true at h
-                  rw [RuleProofs.model_eval_and_eq] at h
-                  rcases smt_eval_and_eq_true h with ⟨hPairs, hTail⟩
-                  have hNotMem :
-                      __smtx_model_eval M (__eo_to_smt x) ∉
-                        typedListEvalElems M a :=
-                    distinct_pairs_true_not_mem M (__eo_to_smt x) a hPairs
-                  have hTailNodup : (typedListEvalElems M a).Nodup :=
-                    distinct_true_nodup M a hTail
-                  rw [typedListEvalElems, typedListElems]
-                  exact (Iff.mpr List.nodup_cons ⟨hNotMem, hTailNodup⟩)
-              | _ =>
-                  change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-                  simp [__smtx_model_eval] at h
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                change
+                  __smtx_model_eval M
+                      (SmtTerm.and
+                        (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
+                        (__eo_to_smt_distinct a)) =
+                    SmtValue.Boolean true at h
+                rw [RuleProofs.model_eval_and_eq] at h
+                rcases smt_eval_and_eq_true h with ⟨hPairs, hTail⟩
+                have hNotMem :
+                    __smtx_model_eval M (__eo_to_smt x) ∉
+                      typedListEvalElems M a :=
+                  distinct_pairs_true_not_mem M (__eo_to_smt x) a hPairs
+                have hTailNodup : (typedListEvalElems M a).Nodup :=
+                  distinct_true_nodup M a hTail
+                rw [typedListEvalElems, typedListElems]
+                exact (Iff.mpr List.nodup_cons ⟨hNotMem, hTailNodup⟩)
+              · simp [__eo_to_smt_distinct, hOp, __smtx_model_eval] at h
           | _ =>
               change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
               simp [__smtx_model_eval] at h

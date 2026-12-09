@@ -47,42 +47,20 @@ theorem typed_list_shape_of_elem_type_non_none :
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       TypedListShape xs := by
   intro xs hNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            exact TypedListShape.nil tail
-          all_goals
-            exact False.elim
-              (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                have hTailNN :
-                    __eo_to_smt_typed_list_elem_type tail ≠ SmtType.None := by
-                  intro hTail
-                  apply hNN
-                  cases hHead : __smtx_typeof (__eo_to_smt head) <;>
-                    simp [__eo_to_smt_typed_list_elem_type, hHead, hTail,
-                      native_ite, native_Teq]
-                exact TypedListShape.cons head tail
-                  (typed_list_shape_of_elem_type_non_none tail hTailNN)
-              all_goals
-                exact False.elim
-                  (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Every list other than a typed nil or cons has element type `SmtType.None`.
+  unfold __eo_to_smt_typed_list_elem_type at hNN
+  split at hNN
+  · exact TypedListShape.nil _
+  · rename_i head tail
+    have hTailNN :
+        __eo_to_smt_typed_list_elem_type tail ≠ SmtType.None := by
+      intro hTail
+      exact hNN (by simp [hTail, native_ite, native_Teq])
+    exact TypedListShape.cons head tail
+      (typed_list_shape_of_elem_type_non_none tail hTailNN)
+  · exact absurd rfl hNN
 termination_by xs _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem typed_list_cons_elem_type_parts
     (x xs : Term)
@@ -196,7 +174,8 @@ private theorem substitute_simul_rec_apply_eq_apply_of_parts
   rw [SubstituteSupport.substitute_simul_rec_apply
     (Term.Boolean isRename) f a xs ss bvs hisr hxs hss hbvs hNotBinder]
   rw [hF, hA]
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hFNe hANe ⊢
+  -- `hFNe` and `hANe` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 theorem substitute_simul_rec_eo_type_valid_rec_eq_self
     {isRename : Bool}
@@ -221,12 +200,7 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
     | Apply f a =>
         cases f with
         | UOp op =>
-            have hValidOrig := hValid
-            cases op <;>
-              try
-                (simp [TranslationProofs.eo_type_valid_rec,
-                  __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __smtx_typeof_guard, native_ite, native_Teq] at hValid)
+            cases op
             case BitVec =>
               cases a with
               | Numeral n =>
@@ -245,7 +219,7 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                       (by intro f a h; cases h)
                       (by intro s S h; cases h)
                       (by intro h; cases h)
-                      (by simp [__is_closed_rec])
+                      rfl
                   exact
                     substitute_simul_rec_apply_eq_apply_of_parts
                       (Term.UOp UserOp.BitVec) (Term.Numeral n) xs ss bvs
@@ -254,12 +228,12 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                       hHead hArg
                       (by intro h; cases h)
                       (by intro h; cases h)
-              | _ =>
-                  simp [__eo_to_smt_type, TranslationProofs.noNoneTy] at hValid
+              -- `BitVec` translates only a numeral width: `hValid` reduces to `false = true`.
+              | _ => nomatch hValid
             case Seq =>
               have hAValid :
                   TranslationProofs.eo_type_valid_rec [] a := by
-                exact eo_type_valid_rec_seq_arg (refs := refs) hValidOrig
+                exact eo_type_valid_rec_seq_arg (refs := refs) hValid
               have hHead :
                   __substitute_simul_rec (Term.Boolean isRename)
                       (Term.UOp UserOp.Seq) xs ss bvs =
@@ -278,7 +252,7 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
             case Set =>
               have hAValid :
                   TranslationProofs.eo_type_valid_rec [] a := by
-                exact eo_type_valid_rec_set_arg (refs := refs) hValidOrig
+                exact eo_type_valid_rec_set_arg (refs := refs) hValid
               have hHead :
                   __substitute_simul_rec (Term.Boolean isRename)
                       (Term.UOp UserOp.Set) xs ss bvs =
@@ -294,6 +268,9 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                   hHead hArg
                   (by intro h; cases h)
                   (TranslationProofs.eo_type_valid_rec_not_stuck hAValid)
+            -- Every other operator translates to `SmtType.None`, so `hValid` reduces to
+            -- `false = true`.
+            all_goals nomatch hValid
         | Apply g y =>
             cases g with
             | FunType =>
@@ -308,7 +285,7 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                     (by intro f a h; cases h)
                     (by intro s S h; cases h)
                     (by intro h; cases h)
-                    (by simp [__is_closed_rec])
+                    rfl
                 have hY := go y xs ss bvs hXsEnv hBvsEnv hSs hYValid
                 have hInner :
                     __substitute_simul_rec (Term.Boolean isRename)
@@ -331,15 +308,10 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                     (by intro h; cases h)
                     (TranslationProofs.eo_type_valid_rec_not_stuck hAValid)
             | UOp op =>
-                have hValidOrig := hValid
-                cases op <;>
-                  try
-                    (simp [TranslationProofs.eo_type_valid_rec,
-                      __eo_to_smt_type, TranslationProofs.noNoneTy,
-                      __smtx_typeof_guard, native_ite, native_Teq] at hValid)
+                cases op
                 case Array =>
                   rcases eo_type_valid_rec_array_args
-                      (refs := refs) hValidOrig with
+                      (refs := refs) hValid with
                     ⟨hYValid, hAValid⟩
                   have hHead :
                       __substitute_simul_rec (Term.Boolean isRename)
@@ -401,6 +373,9 @@ theorem substitute_simul_rec_eo_type_valid_rec_eq_self
                       hInner hA
                       (by intro h; cases h)
                       (TranslationProofs.eo_type_valid_rec_not_stuck hAValid)
+                -- Every other operator translates to `SmtType.None`, so `hValid` reduces to
+                -- `false = true`.
+                all_goals nomatch hValid
             | _ =>
                 simp [TranslationProofs.eo_type_valid_rec,
                   __eo_to_smt_type, TranslationProofs.noNoneTy] at hValid
@@ -513,28 +488,12 @@ theorem eo_typeof_distinct_arg_typed_list_of_ne_stuck
     ∃ T, __eo_typeof xs =
       Term.Apply (Term.UOp UserOp._at__at_TypedList) T := by
   change __eo_typeof_distinct (__eo_typeof xs) ≠ Term.Stuck at hTy
-  cases hXsTy : __eo_typeof xs with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList =>
-            exact ⟨T, rfl⟩
-          all_goals
-            exfalso
-            apply hTy
-            rw [hXsTy]
-            rfl
-      | _ =>
-          exfalso
-          apply hTy
-          rw [hXsTy]
-          rfl
-  | _ =>
-      exfalso
-      apply hTy
-      rw [hXsTy]
-      rfl
+  generalize __eo_typeof xs = A at hTy ⊢
+  -- Only a typed-list type has a `distinct` type.
+  unfold __eo_typeof_distinct at hTy
+  split at hTy
+  · exact ⟨_, rfl⟩
+  · exact absurd rfl hTy
 
 private theorem eo_typeof_typed_list_cons_head_ne_stuck_of_typed
     (head tail T : Term)
@@ -567,25 +526,14 @@ private theorem eo_typeof_typed_list_cons_tail_typed_of_typed
     __eo_typeof__at__at_TypedList_cons
         (__eo_typeof head) (__eo_typeof tail) =
       Term.Apply (Term.UOp UserOp._at__at_TypedList) T at hTy
-  cases hTail : __eo_typeof tail with
-  | Apply f U =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList =>
-            exact ⟨U, rfl⟩
-          all_goals
-            exfalso
-            cases hHead : __eo_typeof head <;>
-              simp [__eo_typeof__at__at_TypedList_cons, hHead, hTail] at hTy
-      | _ =>
-          exfalso
-          cases hHead : __eo_typeof head <;>
-            simp [__eo_typeof__at__at_TypedList_cons, hHead, hTail] at hTy
-  | _ =>
-      exfalso
-      cases hHead : __eo_typeof head <;>
-        simp [__eo_typeof__at__at_TypedList_cons, hHead, hTail] at hTy
+  generalize __eo_typeof head = A at hTy
+  generalize __eo_typeof tail = B at hTy ⊢
+  -- Only the typed-list arm of the cons typing rule is not stuck.
+  unfold __eo_typeof__at__at_TypedList_cons at hTy
+  split at hTy
+  · cases hTy
+  · exact ⟨_, rfl⟩
+  · cases hTy
 
 theorem substitute_simul_rec_typed_list_elem_type_eq_of_non_none
     {isRename : Bool}
@@ -615,267 +563,246 @@ theorem substitute_simul_rec_typed_list_elem_type_eq_of_non_none
     __eo_to_smt_typed_list_elem_type
         (__substitute_simul_rec (Term.Boolean isRename) typedList xs ss bvs) =
       __eo_to_smt_typed_list_elem_type typedList := by
-  cases typedList with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            have hWf : __smtx_type_wf (__eo_to_smt_type tail) = true := by
-              cases h :
-                  __smtx_type_wf (__eo_to_smt_type tail) <;>
-                simp [__eo_to_smt_typed_list_elem_type, h, native_ite]
-                  at hElemNN ⊢
-            have hValid : TranslationProofs.eo_type_valid tail :=
-              TranslationProofs.eo_type_valid_of_smt_wf tail hWf
-            have hHead :
-                __substitute_simul_rec (Term.Boolean isRename)
-                    (Term.UOp UserOp._at__at_TypedList_nil) xs ss bvs =
-                  Term.UOp UserOp._at__at_TypedList_nil :=
-              SubstituteSupport.substitute_simul_rec_uop_eq_self
-                UserOp._at__at_TypedList_nil xs ss bvs
-                hXsEnv hBvsEnv hSs
-            have hTail :
-                __substitute_simul_rec (Term.Boolean isRename) tail xs ss bvs =
-                  tail :=
-              substitute_simul_rec_eo_type_valid_eq_self
-                tail xs ss bvs hXsEnv hBvsEnv hSs hValid
-            have hSubEq :
-                __substitute_simul_rec (Term.Boolean isRename)
-                    (Term.Apply
-                      (Term.UOp UserOp._at__at_TypedList_nil) tail)
-                    xs ss bvs =
-                  Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) tail :=
-              substitute_simul_rec_apply_eq_apply_of_parts
-                (Term.UOp UserOp._at__at_TypedList_nil) tail xs ss bvs
-                hXsEnv hBvsEnv hSs
-                (by intro q v vs h; cases h)
-                hHead hTail
-                (by intro h; cases h)
-                (TranslationProofs.eo_type_valid_not_stuck hValid)
-            rw [hSubEq]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                rcases typed_list_cons_elem_type_parts head tail hElemNN with
-                  ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
-                let headSub :=
-                  __substitute_simul_rec
-                    (Term.Boolean isRename) head xs ss bvs
-                let tailSub :=
-                  __substitute_simul_rec
-                    (Term.Boolean isRename) tail xs ss bvs
-                have hisr : (Term.Boolean isRename : Term) ≠ Term.Stuck := by cases isRename <;> decide
-                have hxs : xs ≠ Term.Stuck := hXsEnv.ne_stuck
-                have hss : ss ≠ Term.Stuck :=
-                  SubstituteSupport.eoListAllHaveSmtTranslation_ne_stuck hSs
-                have hbvs : bvs ≠ Term.Stuck := hBvsEnv.ne_stuck
-                have hConsHead :
-                    __substitute_simul_rec (Term.Boolean isRename)
-                        (Term.UOp UserOp._at__at_TypedList_cons) xs ss bvs =
-                      Term.UOp UserOp._at__at_TypedList_cons :=
-                  SubstituteSupport.substitute_simul_rec_uop_eq_self
-                    UserOp._at__at_TypedList_cons xs ss bvs
-                    hXsEnv hBvsEnv hSs
-                have hInnerRaw :
-                    __substitute_simul_rec (Term.Boolean isRename)
-                        (Term.Apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) head)
-                        xs ss bvs =
-                      __eo_mk_apply
-                        (Term.UOp UserOp._at__at_TypedList_cons) headSub := by
-                  have hApplyEq :=
-                    SubstituteSupport.substitute_simul_rec_apply
-                      (Term.Boolean isRename)
-                      (Term.UOp UserOp._at__at_TypedList_cons) head
-                      xs ss bvs hisr hxs hss hbvs
-                      (by intro q v vs h; cases h)
-                  simpa [headSub, hConsHead] using hApplyEq
-                have hOuterNotBinder :
-                    ∀ q v vs,
-                      Term.Apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) head ≠
-                        Term.Apply q
-                          (Term.Apply (Term.Apply Term.__eo_List_cons v) vs) :=
-                  apply_head_not_list_branch_of_arg_not_list
-                    (smtx_typeof_non_none_not_eo_list_cons hHeadNN)
-                have hSubRaw :
-                    __substitute_simul_rec (Term.Boolean isRename)
-                        (Term.Apply
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons) head)
-                          tail) xs ss bvs =
-                      __eo_mk_apply
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                        tailSub := by
-                  have hApplyEq :=
-                    SubstituteSupport.substitute_simul_rec_apply
-                      (Term.Boolean isRename)
-                      (Term.Apply
-                        (Term.UOp UserOp._at__at_TypedList_cons) head)
-                      tail xs ss bvs hisr hxs hss hbvs hOuterNotBinder
-                  simpa [tailSub, hInnerRaw] using hApplyEq
-                rcases hSubTyped with ⟨TSub, hSubTypedEq⟩
-                have hSubRawTy :
-                    __eo_typeof
-                        (__eo_mk_apply
-                          (__eo_mk_apply
-                            (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                          tailSub) =
-                      Term.Apply (Term.UOp UserOp._at__at_TypedList) TSub := by
-                  rw [← hSubRaw]
-                  exact hSubTypedEq
-                have hSubRawTyNe :
-                    __eo_typeof
-                        (__eo_mk_apply
-                          (__eo_mk_apply
-                            (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                          tailSub) ≠
-                      Term.Stuck := by
-                  rw [hSubRawTy]
-                  intro h
-                  cases h
-                have hOuterNe :
-                    __eo_mk_apply
-                        (__eo_mk_apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                        tailSub ≠
-                      Term.Stuck :=
-                  SubstituteSupport.eo_mk_apply_ne_stuck_of_typeof_ne_stuck
-                    hSubRawTyNe
-                have hInnerNe :
-                    __eo_mk_apply
-                        (Term.UOp UserOp._at__at_TypedList_cons) headSub ≠
-                      Term.Stuck :=
-                  SubstituteSupport.eo_mk_apply_fun_ne_stuck_of_ne_stuck
-                    hOuterNe
-                have hInnerMk :
-                    __eo_mk_apply
-                        (Term.UOp UserOp._at__at_TypedList_cons) headSub =
-                      Term.Apply
-                        (Term.UOp UserOp._at__at_TypedList_cons) headSub :=
-                  SubstituteSupport.eo_mk_apply_eq_apply_of_ne_stuck
-                    (Term.UOp UserOp._at__at_TypedList_cons) headSub hInnerNe
-                have hOuterMk :
-                    __eo_mk_apply
-                        (Term.Apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                        tailSub =
-                      Term.Apply
-                        (Term.Apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                        tailSub :=
-                  SubstituteSupport.eo_mk_apply_eq_apply_of_ne_stuck
-                    (Term.Apply
-                      (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                    tailSub
-                    (by
-                      rw [← hInnerMk]
-                      exact hOuterNe)
-                have hSubEq :
-                    __substitute_simul_rec (Term.Boolean isRename)
-                        (Term.Apply
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons) head)
-                          tail) xs ss bvs =
-                      Term.Apply
-                        (Term.Apply
-                          (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                        tailSub := by
-                  rw [hSubRaw, hInnerMk, hOuterMk]
-                have hSubConsTy :
-                    __eo_typeof
-                        (Term.Apply
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons) headSub)
-                          tailSub) =
-                      Term.Apply (Term.UOp UserOp._at__at_TypedList) TSub := by
-                  rw [← hSubEq]
-                  exact hSubTypedEq
-                have hHeadSubTyNe :
-                    __eo_typeof headSub ≠ Term.Stuck :=
-                  eo_typeof_typed_list_cons_head_ne_stuck_of_typed
-                    headSub tailSub TSub hSubConsTy
-                have hTailSubTyped :
-                    ∃ U,
-                      __eo_typeof tailSub =
-                        Term.Apply (Term.UOp UserOp._at__at_TypedList) U :=
-                  eo_typeof_typed_list_cons_tail_typed_of_typed
-                    headSub tailSub TSub hSubConsTy
-                have hHeadTrans :
-                    RuleProofs.eo_has_smt_translation head := by
-                  unfold RuleProofs.eo_has_smt_translation
-                  exact hHeadNN
-                have hHeadSubTy :
-                    __smtx_typeof
-                        (__eo_to_smt
-                          headSub) =
-                      __smtx_typeof (__eo_to_smt head) :=
-                  hSmtType head (by simp; omega) hHeadTrans
-                    (by simpa [headSub] using hHeadSubTyNe)
-                have hHeadSubNN :
-                    __smtx_typeof
-                        (__eo_to_smt
-                          headSub) ≠
-                      SmtType.None := by
-                  rw [hHeadSubTy]
-                  exact hHeadNN
-                have hTailSubEq :
-                    __eo_to_smt_typed_list_elem_type
-                        tailSub =
-                      __eo_to_smt_typed_list_elem_type tail :=
-                  substitute_simul_rec_typed_list_elem_type_eq_of_non_none
-                    tail xs ss bvs hXsEnv hBvsEnv hSs
-                    (fun t hLt hTrans hTy =>
-                      hSmtType t (by simp at hLt ⊢; omega) hTrans hTy)
-                    hTailSubTyped
-                    hTailNN
-                have hTailSubNN :
-                    __eo_to_smt_typed_list_elem_type
-                        tailSub ≠
-                      SmtType.None := by
-                  rw [hTailSubEq]
-                  exact hTailNN
-                have hEqBool :
-                    native_Teq
-                        (__smtx_typeof
-                          (__eo_to_smt headSub))
-                        (__eo_to_smt_typed_list_elem_type
-                          tailSub) =
-                      true := by
-                  rw [hHeadSubTy, hTailSubEq, hHeadTail]
-                  simp [native_Teq]
-                have hSubConsEq :
-                    __eo_to_smt_typed_list_elem_type
-                        (Term.Apply
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons)
-                            headSub)
-                          tailSub) =
-                      __smtx_typeof
-                        (__eo_to_smt headSub) := by
-                  simp [__eo_to_smt_typed_list_elem_type, hEqBool,
-                    native_ite]
-                rw [hSubEq, hSubConsEq, hHeadSubTy, hConsEq]
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim
-        (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only a typed nil or cons has an element type.
+  cases typed_list_shape_of_elem_type_non_none typedList hElemNN with
+  | nil tail =>
+      have hWf : __smtx_type_wf (__eo_to_smt_type tail) = true := by
+        cases h :
+            __smtx_type_wf (__eo_to_smt_type tail) <;>
+          simp [__eo_to_smt_typed_list_elem_type, h, native_ite]
+            at hElemNN ⊢
+      have hValid : TranslationProofs.eo_type_valid tail :=
+        TranslationProofs.eo_type_valid_of_smt_wf tail hWf
+      have hHead :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.UOp UserOp._at__at_TypedList_nil) xs ss bvs =
+            Term.UOp UserOp._at__at_TypedList_nil :=
+        SubstituteSupport.substitute_simul_rec_uop_eq_self
+          UserOp._at__at_TypedList_nil xs ss bvs
+          hXsEnv hBvsEnv hSs
+      have hTail :
+          __substitute_simul_rec (Term.Boolean isRename) tail xs ss bvs =
+            tail :=
+        substitute_simul_rec_eo_type_valid_eq_self
+          tail xs ss bvs hXsEnv hBvsEnv hSs hValid
+      have hSubEq :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_nil) tail)
+              xs ss bvs =
+            Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) tail :=
+        substitute_simul_rec_apply_eq_apply_of_parts
+          (Term.UOp UserOp._at__at_TypedList_nil) tail xs ss bvs
+          hXsEnv hBvsEnv hSs
+          (by intro q v vs h; cases h)
+          hHead hTail
+          (by intro h; cases h)
+          (TranslationProofs.eo_type_valid_not_stuck hValid)
+      rw [hSubEq]
+  | cons head tail _ =>
+      rcases typed_list_cons_elem_type_parts head tail hElemNN with
+        ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
+      let headSub :=
+        __substitute_simul_rec
+          (Term.Boolean isRename) head xs ss bvs
+      let tailSub :=
+        __substitute_simul_rec
+          (Term.Boolean isRename) tail xs ss bvs
+      have hisr : (Term.Boolean isRename : Term) ≠ Term.Stuck := by cases isRename <;> decide
+      have hxs : xs ≠ Term.Stuck := hXsEnv.ne_stuck
+      have hss : ss ≠ Term.Stuck :=
+        SubstituteSupport.eoListAllHaveSmtTranslation_ne_stuck hSs
+      have hbvs : bvs ≠ Term.Stuck := hBvsEnv.ne_stuck
+      have hConsHead :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.UOp UserOp._at__at_TypedList_cons) xs ss bvs =
+            Term.UOp UserOp._at__at_TypedList_cons :=
+        SubstituteSupport.substitute_simul_rec_uop_eq_self
+          UserOp._at__at_TypedList_cons xs ss bvs
+          hXsEnv hBvsEnv hSs
+      have hInnerRaw :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) head)
+              xs ss bvs =
+            __eo_mk_apply
+              (Term.UOp UserOp._at__at_TypedList_cons) headSub := by
+        have hApplyEq :=
+          SubstituteSupport.substitute_simul_rec_apply
+            (Term.Boolean isRename)
+            (Term.UOp UserOp._at__at_TypedList_cons) head
+            xs ss bvs hisr hxs hss hbvs
+            (by intro q v vs h; cases h)
+        simpa [headSub, hConsHead] using hApplyEq
+      have hOuterNotBinder :
+          ∀ q v vs,
+            Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) head ≠
+              Term.Apply q
+                (Term.Apply (Term.Apply Term.__eo_List_cons v) vs) :=
+        apply_head_not_list_branch_of_arg_not_list
+          (smtx_typeof_non_none_not_eo_list_cons hHeadNN)
+      have hSubRaw :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) head)
+                tail) xs ss bvs =
+            __eo_mk_apply
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+              tailSub := by
+        have hApplyEq :=
+          SubstituteSupport.substitute_simul_rec_apply
+            (Term.Boolean isRename)
+            (Term.Apply
+              (Term.UOp UserOp._at__at_TypedList_cons) head)
+            tail xs ss bvs hisr hxs hss hbvs hOuterNotBinder
+        simpa [tailSub, hInnerRaw] using hApplyEq
+      rcases hSubTyped with ⟨TSub, hSubTypedEq⟩
+      have hSubRawTy :
+          __eo_typeof
+              (__eo_mk_apply
+                (__eo_mk_apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+                tailSub) =
+            Term.Apply (Term.UOp UserOp._at__at_TypedList) TSub := by
+        rw [← hSubRaw]
+        exact hSubTypedEq
+      have hSubRawTyNe :
+          __eo_typeof
+              (__eo_mk_apply
+                (__eo_mk_apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+                tailSub) ≠
+            Term.Stuck := by
+        rw [hSubRawTy]
+        intro h
+        cases h
+      have hOuterNe :
+          __eo_mk_apply
+              (__eo_mk_apply
+                (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+              tailSub ≠
+            Term.Stuck :=
+        SubstituteSupport.eo_mk_apply_ne_stuck_of_typeof_ne_stuck
+          hSubRawTyNe
+      have hInnerNe :
+          __eo_mk_apply
+              (Term.UOp UserOp._at__at_TypedList_cons) headSub ≠
+            Term.Stuck :=
+        SubstituteSupport.eo_mk_apply_fun_ne_stuck_of_ne_stuck
+          hOuterNe
+      have hInnerMk :
+          __eo_mk_apply
+              (Term.UOp UserOp._at__at_TypedList_cons) headSub =
+            Term.Apply
+              (Term.UOp UserOp._at__at_TypedList_cons) headSub :=
+        SubstituteSupport.eo_mk_apply_eq_apply_of_ne_stuck
+          (Term.UOp UserOp._at__at_TypedList_cons) headSub hInnerNe
+      have hOuterMk :
+          __eo_mk_apply
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+              tailSub =
+            Term.Apply
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+              tailSub :=
+        SubstituteSupport.eo_mk_apply_eq_apply_of_ne_stuck
+          (Term.Apply
+            (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+          tailSub
+          (by
+            rw [← hInnerMk]
+            exact hOuterNe)
+      have hSubEq :
+          __substitute_simul_rec (Term.Boolean isRename)
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) head)
+                tail) xs ss bvs =
+            Term.Apply
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+              tailSub := by
+        rw [hSubRaw, hInnerMk, hOuterMk]
+      have hSubConsTy :
+          __eo_typeof
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) headSub)
+                tailSub) =
+            Term.Apply (Term.UOp UserOp._at__at_TypedList) TSub := by
+        rw [← hSubEq]
+        exact hSubTypedEq
+      have hHeadSubTyNe :
+          __eo_typeof headSub ≠ Term.Stuck :=
+        eo_typeof_typed_list_cons_head_ne_stuck_of_typed
+          headSub tailSub TSub hSubConsTy
+      have hTailSubTyped :
+          ∃ U,
+            __eo_typeof tailSub =
+              Term.Apply (Term.UOp UserOp._at__at_TypedList) U :=
+        eo_typeof_typed_list_cons_tail_typed_of_typed
+          headSub tailSub TSub hSubConsTy
+      have hHeadTrans :
+          RuleProofs.eo_has_smt_translation head := by
+        unfold RuleProofs.eo_has_smt_translation
+        exact hHeadNN
+      have hHeadSubTy :
+          __smtx_typeof
+              (__eo_to_smt
+                headSub) =
+            __smtx_typeof (__eo_to_smt head) :=
+        hSmtType head (by simp; omega) hHeadTrans
+          (by simpa [headSub] using hHeadSubTyNe)
+      have hHeadSubNN :
+          __smtx_typeof
+              (__eo_to_smt
+                headSub) ≠
+            SmtType.None := by
+        rw [hHeadSubTy]
+        exact hHeadNN
+      have hTailSubEq :
+          __eo_to_smt_typed_list_elem_type
+              tailSub =
+            __eo_to_smt_typed_list_elem_type tail :=
+        substitute_simul_rec_typed_list_elem_type_eq_of_non_none
+          tail xs ss bvs hXsEnv hBvsEnv hSs
+          (fun t hLt hTrans hTy =>
+            hSmtType t (by simp at hLt ⊢; omega) hTrans hTy)
+          hTailSubTyped
+          hTailNN
+      have hTailSubNN :
+          __eo_to_smt_typed_list_elem_type
+              tailSub ≠
+            SmtType.None := by
+        rw [hTailSubEq]
+        exact hTailNN
+      have hEqBool :
+          native_Teq
+              (__smtx_typeof
+                (__eo_to_smt headSub))
+              (__eo_to_smt_typed_list_elem_type
+                tailSub) =
+            true := by
+        rw [hHeadSubTy, hTailSubEq, hHeadTail]
+        simp [native_Teq]
+      have hSubConsEq :
+          __eo_to_smt_typed_list_elem_type
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons)
+                  headSub)
+                tailSub) =
+            __smtx_typeof
+              (__eo_to_smt headSub) := by
+        simp [__eo_to_smt_typed_list_elem_type, hEqBool,
+          native_ite]
+      rw [hSubEq, hSubConsEq, hHeadSubTy, hConsEq]
 termination_by typedList
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem substitute_simul_rec_typed_list_elem_type_non_none
     {isRename : Bool}
@@ -964,119 +891,79 @@ theorem smtx_typeof_distinct_pairs_of_elem_type :
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       __smtx_typeof (__eo_to_smt_distinct_pairs s xs) = SmtType.Bool := by
   intro s xs hS hElemNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
-            rw [RuleProofs.typeof_boolean_eq]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                rcases typed_list_cons_elem_type_parts head tail hElemNN with
-                  ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
-                have hSElem :
-                    __smtx_typeof s = __smtx_typeof (__eo_to_smt head) := by
-                  rw [hS, hConsEq]
-                have hEqBool :
-                    __smtx_typeof
-                      (SmtTerm.eq s (__eo_to_smt head)) = SmtType.Bool := by
-                  rw [typeof_eq_eq]
-                  exact (RuleProofs.smtx_typeof_eq_bool_iff
-                    (__smtx_typeof s)
-                    (__smtx_typeof (__eo_to_smt head))).mpr
-                    ⟨hSElem, by rw [hSElem]; exact hHeadNN⟩
-                have hNotBool :
-                    __smtx_typeof
-                      (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head))) =
-                        SmtType.Bool := by
-                  rw [typeof_not_eq, hEqBool]
-                  rfl
-                have hRec :
-                    __smtx_typeof
-                      (__eo_to_smt_distinct_pairs s tail) = SmtType.Bool :=
-                  smtx_typeof_distinct_pairs_of_elem_type s tail
-                    (hSElem.trans hHeadTail)
-                    hTailNN
-                change
-                  __smtx_typeof
-                    (SmtTerm.and
-                      (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
-                      (__eo_to_smt_distinct_pairs s tail)) = SmtType.Bool
-                rw [typeof_and_eq, hNotBool, hRec]
-                rfl
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only a typed nil or cons has an element type.
+  cases typed_list_shape_of_elem_type_non_none xs hElemNN with
+  | nil T =>
+      change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
+      rw [RuleProofs.typeof_boolean_eq]
+  | cons head tail _ =>
+      rcases typed_list_cons_elem_type_parts head tail hElemNN with
+        ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
+      have hSElem :
+          __smtx_typeof s = __smtx_typeof (__eo_to_smt head) := by
+        rw [hS, hConsEq]
+      have hEqBool :
+          __smtx_typeof
+            (SmtTerm.eq s (__eo_to_smt head)) = SmtType.Bool := by
+        rw [typeof_eq_eq]
+        exact (RuleProofs.smtx_typeof_eq_bool_iff
+          (__smtx_typeof s)
+          (__smtx_typeof (__eo_to_smt head))).mpr
+          ⟨hSElem, by rw [hSElem]; exact hHeadNN⟩
+      have hNotBool :
+          __smtx_typeof
+            (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head))) =
+              SmtType.Bool := by
+        rw [typeof_not_eq, hEqBool]
+        rfl
+      have hRec :
+          __smtx_typeof
+            (__eo_to_smt_distinct_pairs s tail) = SmtType.Bool :=
+        smtx_typeof_distinct_pairs_of_elem_type s tail
+          (hSElem.trans hHeadTail)
+          hTailNN
+      change
+        __smtx_typeof
+          (SmtTerm.and
+            (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
+            (__eo_to_smt_distinct_pairs s tail)) = SmtType.Bool
+      rw [typeof_and_eq, hNotBool, hRec]
+      rfl
 termination_by s xs _ _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem smtx_typeof_distinct_of_elem_type_non_none :
     ∀ xs,
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       __smtx_typeof (__eo_to_smt_distinct xs) = SmtType.Bool := by
   intro xs hElemNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
-            rw [RuleProofs.typeof_boolean_eq]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                rcases typed_list_cons_elem_type_parts head tail hElemNN with
-                  ⟨hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
-                have hPairs :
-                    __smtx_typeof
-                      (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail) =
-                        SmtType.Bool :=
-                  smtx_typeof_distinct_pairs_of_elem_type
-                    (__eo_to_smt head) tail hHeadTail hTailNN
-                have hTailDistinct :
-                    __smtx_typeof (__eo_to_smt_distinct tail) =
-                      SmtType.Bool :=
-                  smtx_typeof_distinct_of_elem_type_non_none tail hTailNN
-                change
-                  __smtx_typeof
-                    (SmtTerm.and
-                      (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
-                      (__eo_to_smt_distinct tail)) = SmtType.Bool
-                rw [typeof_and_eq, hPairs, hTailDistinct]
-                rfl
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only a typed nil or cons has an element type.
+  cases typed_list_shape_of_elem_type_non_none xs hElemNN with
+  | nil T =>
+      change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
+      rw [RuleProofs.typeof_boolean_eq]
+  | cons head tail _ =>
+      rcases typed_list_cons_elem_type_parts head tail hElemNN with
+        ⟨hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
+      have hPairs :
+          __smtx_typeof
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail) =
+              SmtType.Bool :=
+        smtx_typeof_distinct_pairs_of_elem_type
+          (__eo_to_smt head) tail hHeadTail hTailNN
+      have hTailDistinct :
+          __smtx_typeof (__eo_to_smt_distinct tail) =
+            SmtType.Bool :=
+        smtx_typeof_distinct_of_elem_type_non_none tail hTailNN
+      change
+        __smtx_typeof
+          (SmtTerm.and
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
+            (__eo_to_smt_distinct tail)) = SmtType.Bool
+      rw [typeof_and_eq, hPairs, hTailDistinct]
+      rfl
 termination_by xs _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem eo_has_smt_translation_distinct_of_elem_type_non_none
     (xs : Term)

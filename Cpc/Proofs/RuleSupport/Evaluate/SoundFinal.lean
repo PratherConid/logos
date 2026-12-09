@@ -773,23 +773,27 @@ theorem EvaluateProofInternal.run_evaluate_sound_active_apply_core
               have hRunYNe : __run_evaluate y ≠ Term.Stuck := by
                 intro hStuck
                 apply hRunEqNe
-                cases hx : __run_evaluate x <;>
-                  simp [__run_evaluate, hStuck, hx, __eo_ite,
-                    __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
-                    __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,
-                    __eo_is_str, __eo_is_str_internal, __eo_is_bool,
-                    __eo_is_bool_internal, __eo_mk_apply, native_ite,
-                    native_and, native_not, native_teq]
+                -- Unfold the one `eq` arm of `__run_evaluate` by `show`: `simp [__run_evaluate]`
+                -- would make all of its equation lemmas in this module.
+                show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y))
+                    (__eo_is_q (__run_evaluate x))) _ _ = Term.Stuck
+                simp [hStuck, __eo_ite,
+                  __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
+                  __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,
+                  __eo_is_str, __eo_is_str_internal, __eo_is_bool,
+                  __eo_is_bool_internal, __eo_mk_apply, native_ite,
+                  native_and, native_not, native_teq]
               have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
                 intro hStuck
                 apply hRunEqNe
-                cases hy : __run_evaluate y <;>
-                  simp [__run_evaluate, hStuck, hy, __eo_ite,
-                    __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
-                    __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,
-                    __eo_is_str, __eo_is_str_internal, __eo_is_bool,
-                    __eo_is_bool_internal, __eo_mk_apply, native_ite,
-                    native_and, native_not, native_teq]
+                show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y))
+                    (__eo_is_q (__run_evaluate x))) _ _ = Term.Stuck
+                simp [hStuck, __eo_ite,
+                  __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
+                  __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,
+                  __eo_is_str, __eo_is_str_internal, __eo_is_bool,
+                  __eo_is_bool_internal, __eo_mk_apply, native_ite,
+                  native_and, native_not, native_teq]
               have hYProgTy :
                   __eo_typeof (__eo_prog_evaluate y) = Term.Bool :=
                 EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_has_smt_translation y hYTrans

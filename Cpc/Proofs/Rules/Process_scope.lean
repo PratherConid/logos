@@ -53,7 +53,8 @@ private theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term) :
     x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro hf hx
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hf` and `hx`.
+  simp only [__eo_mk_apply]
 
 private theorem eo_mk_apply_arg_ne_stuck (f x : Term) :
     __eo_mk_apply f x ≠ Term.Stuck ->
@@ -72,7 +73,11 @@ private theorem eo_mk_apply_fun_ne_stuck (f x : Term) :
 private theorem typeof_or_eq_bool_right {A B : Term} :
     __eo_typeof_or A B = Term.Bool ->
     B = Term.Bool := by
-  cases A <;> cases B <;> simp [__eo_typeof_or]
+  intro h
+  unfold __eo_typeof_or at h
+  split at h
+  · rfl
+  · cases h
 
 private theorem eo_interprets_false (M : SmtModel) :
     eo_interprets M (Term.Boolean false) false := by
@@ -141,9 +146,8 @@ private theorem eo_eq_false_of_ne_nonstuck (A B : Term) :
   have hNe' : B ≠ A := by
     intro h
     exact hNe h.symm
-  cases A <;> cases B <;>
-    simp [__eo_eq, native_teq, hNe, hNe']
-      at hANe hBNe hNe ⊢
+  -- The `Stuck` arms of `__eo_eq` are discharged from `hANe` and `hBNe`.
+  simp [__eo_eq, native_teq, hNe']
 
 private theorem extract_antec_rec_self (F : Term) :
     F ≠ Term.Stuck ->
@@ -182,6 +186,39 @@ private theorem extract_antec_imp_ne (A D C : Term) :
     eo_eq_false_of_ne_nonstuck D C hDNe hCNe hNe
   simp [__extract_antec, __eo_l_1___extract_antec, __eo_ite, native_ite, native_teq,hEqFalse]
 
+/-- Away from its target, `__extract_antec_rec` is stuck unless its formula is an
+implication. -/
+private theorem extract_antec_rec_imp_of_ne (F C : Term) :
+    F ≠ C ->
+    __extract_antec_rec F C ≠ Term.Stuck ->
+    ∃ A x, F = Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) x := by
+  intro hNe h
+  have hFNe : F ≠ Term.Stuck := by
+    rintro rfl
+    simp [__extract_antec_rec] at h
+  have hCNe : C ≠ Term.Stuck := extract_antec_rec_target_ne_stuck F C h
+  have hNe' : ¬ C = F := fun h => hNe h.symm
+  simp [__extract_antec_rec, __eo_eq, __eo_ite, native_ite, native_teq, hNe'] at h
+  unfold __eo_l_1___extract_antec_rec at h
+  split at h
+  · exact absurd rfl h
+  · exact ⟨_, _, rfl⟩
+  · exact absurd rfl h
+
+/-- Away from an implication, `__extract_antec` is `__extract_antec_rec`. -/
+private theorem extract_antec_eq_rec_of_not_imp (F C : Term) :
+    F ≠ Term.Stuck ->
+    C ≠ Term.Stuck ->
+    (∀ A D, F ≠ Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D) ->
+    __extract_antec F C = __extract_antec_rec F C := by
+  intro hFNe hCNe hNotImp
+  unfold __extract_antec
+  split
+  · exact absurd rfl hFNe
+  · exact absurd rfl hCNe
+  · exact absurd rfl (hNotImp _ _)
+  · simp only [__eo_l_1___extract_antec]
+
 private theorem run_process_scope_false_eq (F : Term) :
     F ≠ Term.Stuck ->
     __run_process_scope F (Term.Boolean false) =
@@ -196,7 +233,8 @@ private theorem run_process_scope_nonfalse_eq (F C : Term) :
     __run_process_scope F C =
       __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.imp) (__extract_antec F C)) C := by
   intro hFNe hCNe hCFalse
-  cases F <;> cases C <;> simp [__run_process_scope] at hFNe hCNe hCFalse ⊢
+  -- `simp only` discharges the earlier arms' side conditions from the hypotheses.
+  simp only [__run_process_scope]
 
 private theorem eo_prog_process_scope_eq (C F : Term) :
     C ≠ Term.Stuck ->
@@ -216,49 +254,23 @@ private theorem extract_antec_rec_bool :
       · subst C
         rw [extract_antec_rec_self F hFNe]
         exact RuleProofs.eo_has_bool_type_true
-      · have hEq' : ¬ C = F := by
-          intro h
-          exact hEq h.symm
-        cases F with
-        | Apply f x =>
-            cases f with
-            | Apply g A =>
-                cases g with
-                | UOp op =>
-                    cases op with
-                    | imp =>
-                        rw [extract_antec_rec_imp_ne A x C hCNe hEq] at hRecNe ⊢
-                        have hRecTailNe : __extract_antec_rec x C ≠ Term.Stuck := by
-                          exact eo_mk_apply_arg_ne_stuck _ _ hRecNe
-                        have hABool : RuleProofs.eo_has_bool_type A :=
-                          eo_has_bool_type_imp_left A x hFBool
-                        have hXBool : RuleProofs.eo_has_bool_type x :=
-                          eo_has_bool_type_imp_right A x hFBool
-                        have hTailBool : RuleProofs.eo_has_bool_type (__extract_antec_rec x C) :=
-                          extract_antec_rec_bool x C hXBool hRecTailNe
-                        rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ (by simp)
-                          (RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool)]
-                        exact RuleProofs.eo_has_bool_type_and_of_bool_args A
-                          (__extract_antec_rec x C) hABool hTailBool
-                    | _ =>
-                        simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                          __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                          at hRecNe
-                | _ =>
-                    simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                      __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                      at hRecNe
-            | _ =>
-                simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                  __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                  at hRecNe
-        | Stuck =>
-            exact False.elim (hFNe rfl)
-        | _ =>
-            simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-              __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-              at hRecNe
+      · -- Only an implication is not stuck: no case split on `F` (and its 170 operators).
+        obtain ⟨A, x, rfl⟩ := extract_antec_rec_imp_of_ne F C hEq hRecNe
+        rw [extract_antec_rec_imp_ne A x C hCNe hEq] at hRecNe ⊢
+        have hRecTailNe : __extract_antec_rec x C ≠ Term.Stuck := by
+          exact eo_mk_apply_arg_ne_stuck _ _ hRecNe
+        have hABool : RuleProofs.eo_has_bool_type A :=
+          eo_has_bool_type_imp_left A x hFBool
+        have hXBool : RuleProofs.eo_has_bool_type x :=
+          eo_has_bool_type_imp_right A x hFBool
+        have hTailBool : RuleProofs.eo_has_bool_type (__extract_antec_rec x C) :=
+          extract_antec_rec_bool x C hXBool hRecTailNe
+        rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ (by simp)
+          (RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool)]
+        exact RuleProofs.eo_has_bool_type_and_of_bool_args A
+          (__extract_antec_rec x C) hABool hTailBool
 termination_by F C hFBool hRecNe => F
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem extract_antec_bool
     (F C : Term) :
@@ -268,43 +280,23 @@ private theorem extract_antec_bool
   intro hFBool hExtNe
   have hFNe : F ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_bool_type F hFBool
   have hCNe : C ≠ Term.Stuck := extract_antec_target_ne_stuck F C hExtNe
-  cases F with
-  | Apply f D =>
-      cases f with
-      | Apply g A =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | imp =>
-                  have hDBool : RuleProofs.eo_has_bool_type D :=
-                    eo_has_bool_type_imp_right A D hFBool
-                  have hDNe : D ≠ Term.Stuck :=
-                    RuleProofs.term_ne_stuck_of_has_bool_type D hDBool
-                  by_cases hEq : D = C
-                  · subst C
-                    rw [extract_antec_imp_same A D hCNe]
-                    exact eo_has_bool_type_imp_left A D hFBool
-                  · rw [extract_antec_imp_ne A D C hDNe hCNe hEq] at hExtNe ⊢
-                    exact extract_antec_rec_bool
-                      (Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D) C hFBool hExtNe
-              | _ =>
-                  simpa [__extract_antec, __eo_l_1___extract_antec] using
-                    (extract_antec_rec_bool _ C hFBool
-                      (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe))
-          | _ =>
-              simpa [__extract_antec, __eo_l_1___extract_antec] using
-                (extract_antec_rec_bool _ C hFBool
-                  (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe))
-      | _ =>
-          simpa [__extract_antec, __eo_l_1___extract_antec] using
-            (extract_antec_rec_bool _ C hFBool
-              (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe))
-  | Stuck =>
-      exact False.elim (hFNe rfl)
-  | _ =>
-      simpa [__extract_antec, __eo_l_1___extract_antec] using
-        (extract_antec_rec_bool _ C hFBool
-          (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe))
+  -- Only an implication differs from `__extract_antec_rec`: no case split on `F`.
+  by_cases hImp : ∃ A D, F = Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D
+  · obtain ⟨A, D, rfl⟩ := hImp
+    have hDBool : RuleProofs.eo_has_bool_type D :=
+      eo_has_bool_type_imp_right A D hFBool
+    have hDNe : D ≠ Term.Stuck :=
+      RuleProofs.term_ne_stuck_of_has_bool_type D hDBool
+    by_cases hEq : D = C
+    · subst C
+      rw [extract_antec_imp_same A D hCNe]
+      exact eo_has_bool_type_imp_left A D hFBool
+    · rw [extract_antec_imp_ne A D C hDNe hCNe hEq] at hExtNe ⊢
+      exact extract_antec_rec_bool
+        (Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D) C hFBool hExtNe
+  · rw [extract_antec_eq_rec_of_not_imp F C hFNe hCNe (fun A D h => hImp ⟨A, D, h⟩)]
+      at hExtNe ⊢
+    exact extract_antec_rec_bool F C hFBool hExtNe
 
 private theorem extract_antec_rec_sound
     (M : SmtModel) :
@@ -320,66 +312,40 @@ private theorem extract_antec_rec_sound
       · subst C
         rw [extract_antec_rec_self F hFNe] at hRecTrue
         exact hFTrue
-      · have hEq' : ¬ C = F := by
-          intro h
-          exact hEq h.symm
-        cases F with
-        | Apply f x =>
-            cases f with
-            | Apply g A =>
-                cases g with
-                | UOp op =>
-                    cases op with
-                    | imp =>
-                        rw [extract_antec_rec_imp_ne A x C hCNe hEq] at hRecNe hRecTrue
-                        have hRecTailNe : __extract_antec_rec x C ≠ Term.Stuck := by
-                          exact eo_mk_apply_arg_ne_stuck _ _ hRecNe
-                        have hTailBool : RuleProofs.eo_has_bool_type (__extract_antec_rec x C) :=
-                          extract_antec_rec_bool x C
-                            (eo_has_bool_type_imp_right A x
-                              (RuleProofs.eo_has_bool_type_of_interprets_true M _ hFTrue))
-                            hRecTailNe
-                        have hTailNe : __extract_antec_rec x C ≠ Term.Stuck :=
-                          RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
-                        have hStepApply :
-                            __eo_mk_apply (Term.Apply (Term.UOp UserOp.and) A)
-                                (__extract_antec_rec x C) =
-                              Term.Apply (Term.Apply (Term.UOp UserOp.and) A)
-                                (__extract_antec_rec x C) :=
-                          eo_mk_apply_eq_apply_of_ne_stuck _ _ (by simp) hTailNe
-                        have hAndTrue :
-                            eo_interprets M
-                              (Term.Apply (Term.Apply (Term.UOp UserOp.and) A)
-                                (__extract_antec_rec x C)) true := by
-                          simpa [hStepApply] using hRecTrue
-                        have hATrue : eo_interprets M A true :=
-                          RuleProofs.eo_interprets_and_left M A (__extract_antec_rec x C)
-                            hAndTrue
-                        have hTailTrue : eo_interprets M (__extract_antec_rec x C) true :=
-                          RuleProofs.eo_interprets_and_right M A (__extract_antec_rec x C)
-                            hAndTrue
-                        have hxTrue : eo_interprets M x true :=
-                          RuleProofs.eo_interprets_imp_elim M A x hFTrue hATrue
-                        exact extract_antec_rec_sound M x C hxTrue hRecTailNe hTailTrue
-                    | _ =>
-                        simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                          __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                          at hRecNe
-                | _ =>
-                    simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                      __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                      at hRecNe
-            | _ =>
-                simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-                  __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-                  at hRecNe
-        | Stuck =>
-            exact False.elim (hFNe rfl)
-        | _ =>
-            simp [__extract_antec_rec, __eo_l_1___extract_antec_rec,
-              __eo_eq, __eo_ite, native_ite, native_teq, hEq']
-              at hRecNe
+      · -- Only an implication is not stuck: no case split on `F` (and its 170 operators).
+        obtain ⟨A, x, rfl⟩ := extract_antec_rec_imp_of_ne F C hEq hRecNe
+        rw [extract_antec_rec_imp_ne A x C hCNe hEq] at hRecNe hRecTrue
+        have hRecTailNe : __extract_antec_rec x C ≠ Term.Stuck := by
+          exact eo_mk_apply_arg_ne_stuck _ _ hRecNe
+        have hTailBool : RuleProofs.eo_has_bool_type (__extract_antec_rec x C) :=
+          extract_antec_rec_bool x C
+            (eo_has_bool_type_imp_right A x
+              (RuleProofs.eo_has_bool_type_of_interprets_true M _ hFTrue))
+            hRecTailNe
+        have hTailNe : __extract_antec_rec x C ≠ Term.Stuck :=
+          RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
+        have hStepApply :
+            __eo_mk_apply (Term.Apply (Term.UOp UserOp.and) A)
+                (__extract_antec_rec x C) =
+              Term.Apply (Term.Apply (Term.UOp UserOp.and) A)
+                (__extract_antec_rec x C) :=
+          eo_mk_apply_eq_apply_of_ne_stuck _ _ (by simp) hTailNe
+        have hAndTrue :
+            eo_interprets M
+              (Term.Apply (Term.Apply (Term.UOp UserOp.and) A)
+                (__extract_antec_rec x C)) true := by
+          simpa [hStepApply] using hRecTrue
+        have hATrue : eo_interprets M A true :=
+          RuleProofs.eo_interprets_and_left M A (__extract_antec_rec x C)
+            hAndTrue
+        have hTailTrue : eo_interprets M (__extract_antec_rec x C) true :=
+          RuleProofs.eo_interprets_and_right M A (__extract_antec_rec x C)
+            hAndTrue
+        have hxTrue : eo_interprets M x true :=
+          RuleProofs.eo_interprets_imp_elim M A x hFTrue hATrue
+        exact extract_antec_rec_sound M x C hxTrue hRecTailNe hTailTrue
 termination_by F C hFTrue hRecNe hRecTrue => F
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem extract_antec_sound
     (M : SmtModel) (F C : Term) :
@@ -390,45 +356,25 @@ private theorem extract_antec_sound
   intro hFTrue hExtNe hExtTrue
   have hFNe : F ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_interprets_true M F hFTrue
   have hCNe : C ≠ Term.Stuck := extract_antec_target_ne_stuck F C hExtNe
-  cases F with
-  | Apply f D =>
-      cases f with
-      | Apply g A =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | imp =>
-                  have hDBool : RuleProofs.eo_has_bool_type D :=
-                    eo_has_bool_type_imp_right A D
-                      (RuleProofs.eo_has_bool_type_of_interprets_true M _ hFTrue)
-                  have hDNe : D ≠ Term.Stuck :=
-                    RuleProofs.term_ne_stuck_of_has_bool_type D hDBool
-                  by_cases hEq : D = C
-                  · subst C
-                    rw [extract_antec_imp_same A D hCNe] at hExtTrue
-                    exact RuleProofs.eo_interprets_imp_elim M A D hFTrue hExtTrue
-                  · rw [extract_antec_imp_ne A D C hDNe hCNe hEq] at hExtNe hExtTrue
-                    exact extract_antec_rec_sound M
-                      (Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D) C hFTrue
-                      hExtNe hExtTrue
-              | _ =>
-                  exact extract_antec_rec_sound M _ C hFTrue
-                    (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe)
-                    (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtTrue)
-          | _ =>
-              exact extract_antec_rec_sound M _ C hFTrue
-                (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe)
-                (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtTrue)
-      | _ =>
-          exact extract_antec_rec_sound M _ C hFTrue
-            (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe)
-            (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtTrue)
-  | Stuck =>
-      exact False.elim (hFNe rfl)
-  | _ =>
-      exact extract_antec_rec_sound M _ C hFTrue
-        (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtNe)
-        (by simpa [__extract_antec, __eo_l_1___extract_antec] using hExtTrue)
+  -- Only an implication differs from `__extract_antec_rec`: no case split on `F`.
+  by_cases hImp : ∃ A D, F = Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D
+  · obtain ⟨A, D, rfl⟩ := hImp
+    have hDBool : RuleProofs.eo_has_bool_type D :=
+      eo_has_bool_type_imp_right A D
+        (RuleProofs.eo_has_bool_type_of_interprets_true M _ hFTrue)
+    have hDNe : D ≠ Term.Stuck :=
+      RuleProofs.term_ne_stuck_of_has_bool_type D hDBool
+    by_cases hEq : D = C
+    · subst C
+      rw [extract_antec_imp_same A D hCNe] at hExtTrue
+      exact RuleProofs.eo_interprets_imp_elim M A D hFTrue hExtTrue
+    · rw [extract_antec_imp_ne A D C hDNe hCNe hEq] at hExtNe hExtTrue
+      exact extract_antec_rec_sound M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.imp) A) D) C hFTrue
+        hExtNe hExtTrue
+  · rw [extract_antec_eq_rec_of_not_imp F C hFNe hCNe (fun A D h => hImp ⟨A, D, h⟩)]
+      at hExtNe hExtTrue
+    exact extract_antec_rec_sound M F C hFTrue hExtNe hExtTrue
 
 private theorem run_process_scope_bool
     (F C : Term) :

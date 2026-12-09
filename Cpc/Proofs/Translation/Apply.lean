@@ -270,60 +270,26 @@ private theorem smtx_typeof_apply_of_head_cases
   · rw [hHead, hX]
     simp [__smtx_typeof_apply, __smtx_typeof_guard, native_ite, native_Teq, hA]
 
-/-- Rewrites `generic_apply_type` for heads that are not datatype selectors/testers. -/
-private theorem generic_apply_type_of_non_special_head
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
-    generic_apply_type f x := by
-  unfold generic_apply_type
-  cases f <;>
-    first
-    | exact absurd rfl (hSel _ _ _ _)
-    | exact absurd rfl (hTester _ _ _)
-    | simp [__smtx_typeof]
-
 private theorem eo_to_smt_distinct_ne_dt_sel
     (xs : Term) (s : native_String) (d : SmtDatatypeDecl) (i j : native_Nat) :
     __eo_to_smt_distinct xs ≠ SmtTerm.DtSel s d i j := by
   intro h
-  cases xs <;> try cases h
-  case Apply f x =>
-    cases f <;> try cases h
-    case UOp op =>
-      cases op <;> cases h
-    case Apply g y =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> cases h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_distinct_ne_dt_tester
     (xs : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt_distinct xs ≠ SmtTerm.DtTester s d i := by
   intro h
-  cases xs <;> try cases h
-  case Apply f x =>
-    cases f <;> try cases h
-    case UOp op =>
-      cases op <;> cases h
-    case Apply g y =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> cases h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_distinct_ne_dt_cons
     (xs : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt_distinct xs ≠ SmtTerm.DtCons s d i := by
   intro h
-  cases xs <;> try cases h
-  case Apply f x =>
-    cases f <;> try cases h
-    case UOp op =>
-      cases op <;> cases h
-    case Apply g y =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> cases h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_distinct_top_ne_dt_sel
     (xs : Term) (s : native_String) (d : SmtDatatypeDecl) (i j : native_Nat) :
@@ -382,9 +348,8 @@ private theorem eo_to_smt_array_deq_diff_ne_dt_sel
     __eo_to_smt_array_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtSel s d i j := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_array_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_array_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_array_deq_diff_ne_dt_tester
     (a b : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -392,9 +357,8 @@ private theorem eo_to_smt_array_deq_diff_ne_dt_tester
     __eo_to_smt_array_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtTester s d i := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_array_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_array_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_array_deq_diff_ne_dt_cons
     (a b : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -402,9 +366,8 @@ private theorem eo_to_smt_array_deq_diff_ne_dt_cons
     __eo_to_smt_array_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtCons s d i := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_array_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_array_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_sets_deq_diff_ne_dt_sel
     (a b : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -412,9 +375,8 @@ private theorem eo_to_smt_sets_deq_diff_ne_dt_sel
     __eo_to_smt_sets_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtSel s d i j := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_sets_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_sets_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_sets_deq_diff_ne_dt_tester
     (a b : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -422,9 +384,8 @@ private theorem eo_to_smt_sets_deq_diff_ne_dt_tester
     __eo_to_smt_sets_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtTester s d i := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_sets_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_sets_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_sets_deq_diff_ne_dt_cons
     (a b : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -432,9 +393,8 @@ private theorem eo_to_smt_sets_deq_diff_ne_dt_cons
     __eo_to_smt_sets_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.DtCons s d i := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_sets_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_sets_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_tuple_select_ne_dt_sel
     (T : SmtType) (n t : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -843,11 +803,20 @@ private theorem eo_to_smt_quant_skolemize_ne_dt_sel
   | zero =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> simp_all
+      split at h
+      · cases h
+      · contradiction
+      · cases h
   | succ n ih =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> first | exact ih _ _ h | simp_all
+      split at h
+      · contradiction
+      · -- `split` keeps the step's `succ n = succ _`; `cases` identifies the two.
+        rename_i hn
+        cases hn
+        exact ih _ _ h
+      · cases h
 
 private theorem eo_to_smt_quant_skolemize_ne_dt_tester
     (vs : Term) (G : SmtTerm) (n : native_Nat)
@@ -857,11 +826,20 @@ private theorem eo_to_smt_quant_skolemize_ne_dt_tester
   | zero =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> simp_all
+      split at h
+      · cases h
+      · contradiction
+      · cases h
   | succ n ih =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> first | exact ih _ _ h | simp_all
+      split at h
+      · contradiction
+      · -- `split` keeps the step's `succ n = succ _`; `cases` identifies the two.
+        rename_i hn
+        cases hn
+        exact ih _ _ h
+      · cases h
 
 private theorem eo_to_smt_quant_skolemize_ne_dt_cons
     (vs : Term) (G : SmtTerm) (n : native_Nat)
@@ -871,11 +849,20 @@ private theorem eo_to_smt_quant_skolemize_ne_dt_cons
   | zero =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> simp_all
+      split at h
+      · cases h
+      · contradiction
+      · cases h
   | succ n ih =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> first | exact ih _ _ h | simp_all
+      split at h
+      · contradiction
+      · -- `split` keeps the step's `succ n = succ _`; `cases` identifies the two.
+        rename_i hn
+        cases hn
+        exact ih _ _ h
+      · cases h
 
 private theorem smt_type_eq_of_native_Teq_true
     {A B : SmtType} (h : native_Teq A B = true) : A = B := by
@@ -908,45 +895,51 @@ private theorem eo_to_smt_exists_top_ne_dt_sel
     __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.exists) xs) body) ≠
       SmtTerm.DtSel s d i j := by
   intro h
-  cases xs <;> try cases h
-  case Apply f vs =>
-    cases f <;> try cases h
-    case Apply g v =>
-      cases g <;> try cases h
-      case __eo_List_cons =>
-        cases v <;> try cases h
-        case Var name T =>
-          cases name <;> cases h
+  by_cases hNil : xs = Term.__eo_List_nil
+  · subst hNil
+    cases h
+  · -- Past the empty-list arm, the translation is `__eo_to_smt_exists`: the simp discharger
+    -- proves the arm's side condition from `hNil`.
+    simp only [__eo_to_smt] at h
+    unfold __eo_to_smt_exists at h
+    split at h
+    · exact hNil rfl
+    · cases h
+    · cases h
 
 private theorem eo_to_smt_exists_top_ne_dt_tester
     (xs body : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.exists) xs) body) ≠
       SmtTerm.DtTester s d i := by
   intro h
-  cases xs <;> try cases h
-  case Apply f vs =>
-    cases f <;> try cases h
-    case Apply g v =>
-      cases g <;> try cases h
-      case __eo_List_cons =>
-        cases v <;> try cases h
-        case Var name T =>
-          cases name <;> cases h
+  by_cases hNil : xs = Term.__eo_List_nil
+  · subst hNil
+    cases h
+  · -- Past the empty-list arm, the translation is `__eo_to_smt_exists`: the simp discharger
+    -- proves the arm's side condition from `hNil`.
+    simp only [__eo_to_smt] at h
+    unfold __eo_to_smt_exists at h
+    split at h
+    · exact hNil rfl
+    · cases h
+    · cases h
 
 private theorem eo_to_smt_exists_top_ne_dt_cons
     (xs body : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.exists) xs) body) ≠
       SmtTerm.DtCons s d i := by
   intro h
-  cases xs <;> try cases h
-  case Apply f vs =>
-    cases f <;> try cases h
-    case Apply g v =>
-      cases g <;> try cases h
-      case __eo_List_cons =>
-        cases v <;> try cases h
-        case Var name T =>
-          cases name <;> cases h
+  by_cases hNil : xs = Term.__eo_List_nil
+  · subst hNil
+    cases h
+  · -- Past the empty-list arm, the translation is `__eo_to_smt_exists`: the simp discharger
+    -- proves the arm's side condition from `hNil`.
+    simp only [__eo_to_smt] at h
+    unfold __eo_to_smt_exists at h
+    split at h
+    · exact hNil rfl
+    · cases h
+    · cases h
 
 private theorem eo_to_smt_forall_top_ne_dt_sel
     (xs body : Term) (s : native_String) (d : SmtDatatypeDecl) (i j : native_Nat) :
@@ -1240,7 +1233,7 @@ theorem typeof_apply_none_eq
     (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply SmtTerm.None x) = SmtType.None := by
   have hGeneric : generic_apply_type SmtTerm.None x := by
-    exact generic_apply_type_of_non_special_head _ _
+    exact generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h)
   rw [hGeneric, smtx_typeof_none]
@@ -1251,7 +1244,7 @@ theorem typeof_apply_apply_none_head_eq
     (y x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None y) x) = SmtType.None := by
   have hGeneric : generic_apply_type (SmtTerm.Apply SmtTerm.None y) x := by
-    exact generic_apply_type_of_non_special_head _ _
+    exact generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h)
   rw [hGeneric, typeof_apply_none_eq y]
@@ -1265,7 +1258,7 @@ private theorem typeof_apply_apply_apply_none_head_eq
       SmtType.None := by
   have hGeneric :
       generic_apply_type (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None z) y) x := by
-    exact generic_apply_type_of_non_special_head _ _
+    exact generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h)
   rw [hGeneric, typeof_apply_apply_none_head_eq z y]
@@ -1281,7 +1274,7 @@ theorem typeof_apply_apply_apply_apply_none_head_eq
   have hGeneric :
       generic_apply_type
         (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None w) z) y) x := by
-    exact generic_apply_type_of_non_special_head _ _
+    exact generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h)
   rw [hGeneric, typeof_apply_apply_apply_none_head_eq w z y]
@@ -1306,7 +1299,7 @@ private theorem typeof_apply_boolean_head_eq_none
     (b : native_Bool) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.Boolean b) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h))
     (by intro A B h; rw [RuleProofs.typeof_boolean_eq] at h; cases h)
@@ -1318,7 +1311,7 @@ private theorem typeof_apply_numeral_head_eq_none
     (n : native_Int) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.Numeral n) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h))
     (by intro A B h; rw [typeof_numeral_eq] at h; cases h)
@@ -1330,7 +1323,7 @@ private theorem typeof_apply_rational_head_eq_none
     (r : native_Rat) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.Rational r) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h))
     (by intro A B h; rw [typeof_rational_eq] at h; cases h)
@@ -1342,7 +1335,7 @@ private theorem typeof_apply_string_head_eq_none
     (s : native_String) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.String s) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s' d i j h; cases h)
       (by intro s' d i h; cases h))
     (by
@@ -1366,7 +1359,7 @@ private theorem typeof_apply_binary_head_eq_none
     (w n : native_Int) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.Binary w n) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h))
     (by
@@ -1396,7 +1389,7 @@ private theorem typeof_apply_reglan_head_eq_none
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
     __smtx_typeof (SmtTerm.Apply f x) = SmtType.None := by
   have hGeneric : generic_apply_type f x :=
-    generic_apply_type_of_non_special_head f x hSel hTester
+    generic_apply_type_of_non_datatype_head hSel hTester
   rw [hGeneric, hF]
   rfl
 
@@ -1414,7 +1407,7 @@ private theorem typeof_apply_tuple_unit_eq_none
         (SmtTerm.DtCons (native_string_lit "@Tuple")
           (__eo_to_smt_tuple_decl
             (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) 0) x :=
-    generic_apply_type_of_non_special_head _ _
+    generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h)
   rw [hGeneric]
@@ -1455,7 +1448,7 @@ theorem typeof_apply_eo_to_smt_seq_empty_eq_none
   have hGeneric : generic_apply_type (__eo_to_smt_seq_empty T) x := by
     cases T <;> simp [__eo_to_smt_seq_empty]
     all_goals
-      exact generic_apply_type_of_non_special_head _ _
+      exact generic_apply_type_of_non_datatype_head
         (by intro s d i j h; cases h)
         (by intro s d i h; cases h)
   rw [hGeneric]
@@ -1468,7 +1461,7 @@ theorem typeof_apply_eo_to_smt_set_empty_eq_none
   cases T <;> simp [__eo_to_smt_set_empty]
   case Set U =>
     exact typeof_generic_apply_non_function_head_eq_none _ _
-      (generic_apply_type_of_non_special_head _ _
+      (generic_apply_type_of_non_datatype_head
         (by intro s d i j h; cases h)
         (by intro s d i h; cases h))
       (by
@@ -1503,7 +1496,7 @@ theorem typeof_apply_choice_nth_int_eq_none
     __smtx_typeof (SmtTerm.Apply (SmtTerm.choice (native_string_lit "@x") SmtType.Int body) x) =
       SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s d i j h; cases h)
       (by intro s d i h; cases h))
     (by
@@ -1549,7 +1542,7 @@ theorem typeof_apply_str_indexof_re_head_eq_none
     __smtx_typeof (SmtTerm.Apply (SmtTerm.str_indexof_re s r n) x) =
       SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s' d i j h; cases h)
       (by intro s' d i h; cases h))
     (by
@@ -1764,7 +1757,9 @@ private theorem eo_to_smt_quant_skolemize_top_non_forall_none
         (Term._at_quantifiers_skolemize
           (Term.Apply (Term.Apply (Term.UOp op) xs) body) idx) =
       SmtTerm.None := by
-  cases op <;> first | rfl | exact False.elim (h rfl)
+  cases op
+  case «forall» => exact False.elim (h rfl)
+  all_goals rfl
 
 /--
 Top-level `_at_quantifiers_skolemize` only produces a function-like SMT term
@@ -4860,7 +4855,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_generic_of_head
       generic_apply_type
         (__eo_to_smt (Term.Apply (Term.UOp op) y)) (__eo_to_smt x) := by
     simpa [hHeadTranslate] using
-      (generic_apply_type_of_non_special_head head (__eo_to_smt x) hSel hTester)
+      (generic_apply_type_of_non_datatype_head (x := __eo_to_smt x) hSel hTester)
   exact eo_to_smt_typeof_matches_translation_apply_apply_generic_from_ih
     (Term.UOp op) y x ihHead ihX hGeneric hOuterTranslate hEoApply hNonNone
 
@@ -5450,7 +5445,7 @@ theorem typeof_apply_eo_to_smt_at_bv_eq_none
     (a b x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (SmtTerm.int_to_bv b a) x) = SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (eo_to_smt_at_bv_ne_dt_sel a b)
       (eo_to_smt_at_bv_ne_dt_tester a b))
     (by
@@ -6579,17 +6574,8 @@ theorem eo_to_smt_eq_dt_cons_cases
       exact Or.inr ⟨rfl, rfl, rfl, rfl⟩
     · exfalso
       cases op
-      all_goals
-        first
-        | exact hop rfl
-        | change SmtTerm.None = SmtTerm.DtCons s d i at hy
-          cases hy
-        | change SmtTerm.re_allchar = SmtTerm.DtCons s d i at hy
-          cases hy
-        | change SmtTerm.re_none = SmtTerm.DtCons s d i at hy
-          cases hy
-        | change SmtTerm.re_all = SmtTerm.DtCons s d i at hy
-          cases hy
+      case tuple_unit => exact hop rfl
+      all_goals cases hy
   case UOp1 op z =>
     cases op <;> try (exfalso; cases hy)
     case seq_empty =>
@@ -6647,7 +6633,8 @@ theorem eo_to_smt_eq_dt_cons_cases
 private theorem eo_typeof_is_bool_of_non_stuck
     (C D : Term) (hC : C ≠ Term.Stuck) (hD : D ≠ Term.Stuck) :
     __eo_typeof_is C D = Term.Bool := by
-  cases C <;> cases D <;> simp [__eo_typeof_is] at hC hD ⊢
+  -- The simp discharger rules out the `Stuck` arms from `hC` and `hD`.
+  simp only [__eo_typeof_is]
 
 /-- Simplifies EO-to-SMT translation for datatype testers. -/
 private theorem eo_to_smt_typeof_matches_translation_apply_is
@@ -7618,7 +7605,7 @@ private theorem typeof_apply_re_unfold_pos_component_head_eq_none
     __smtx_typeof (SmtTerm.Apply (__eo_to_smt_re_unfold_pos_component s r n) x) =
       SmtType.None := by
   exact typeof_generic_apply_non_function_head_eq_none _ _
-    (generic_apply_type_of_non_special_head _ _
+    (generic_apply_type_of_non_datatype_head
       (by intro s' d i j h; exact eo_to_smt_re_unfold_ne_dt_sel s r n s' d i j h)
       (by intro s' d i h; exact eo_to_smt_re_unfold_ne_dt_tester s r n s' d i h))
     (by
@@ -8065,9 +8052,9 @@ private theorem smtx_typeof_and_bool_or_none
     (s t : SmtTerm) :
     __smtx_typeof (SmtTerm.and s t) = SmtType.Bool ∨
       __smtx_typeof (SmtTerm.and s t) = SmtType.None := by
-  cases hs : __smtx_typeof s <;>
-    cases ht : __smtx_typeof t <;>
-      (rw [typeof_and_eq]; simp [hs, ht, native_ite, native_Teq])
+  rw [typeof_and_eq]
+  simp only [native_ite]
+  split_ifs <;> simp
 
 /-- Computes `__smtx_typeof` for `__eo_to_smt_distinct`. -/
 private theorem smtx_typeof_eo_to_smt_distinct_bool_or_none
@@ -8134,7 +8121,7 @@ private theorem smtx_typeof_eo_to_smt_distinct_apply_eq_none
     (xs : Term) (x : SmtTerm) :
     __smtx_typeof (SmtTerm.Apply (__eo_to_smt_distinct xs) x) = SmtType.None := by
   have hGeneric : generic_apply_type (__eo_to_smt_distinct xs) x :=
-    generic_apply_type_of_non_special_head _ _
+    generic_apply_type_of_non_datatype_head
       (by intro s d i j h; exact eo_to_smt_distinct_ne_dt_sel xs s d i j h)
       (by intro s d i h; exact eo_to_smt_distinct_ne_dt_tester xs s d i h)
   rw [hGeneric]
@@ -8194,6 +8181,7 @@ theorem eo_tuple_is_list_true_of_smt_tuple_type :
         simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_ok,
           hTailGet, native_ite, native_teq, native_not, SmtEval.native_not]
 termination_by T d h => T
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 private theorem eo_tuple_list_len_rec_eq_numeral_of_smt_tuple_type :
     ∀ {T : Term} {d : SmtDatatype},
@@ -8213,6 +8201,7 @@ private theorem eo_tuple_list_len_rec_eq_numeral_of_smt_tuple_type :
           ⟨n, hLen⟩
         exact ⟨native_zplus 1 n, by simp [__eo_list_len_rec, hLen, __eo_add]⟩
 termination_by T d h => T
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 theorem eo_tuple_list_len_ok_of_smt_tuple_type
     {T : Term} {d : SmtDatatype}
@@ -8712,6 +8701,7 @@ private theorem smtx_ret_typeof_tuple_sel_rec_eq_eo_list_nth_rec_nat :
             rw [hNth]
             simpa [__smtx_ret_typeof_sel_rec] using hIH
 termination_by T d j hT => T
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 /-- Resolving a synthetic tuple declaration is a no-op on its body.  Every
 field was produced by EO type translation and admitted by tuple component
@@ -8807,6 +8797,7 @@ theorem smtx_dt_resolve_tuple_body_eq :
             simp [__smtx_dtc_resolve, hy, hCResolve] at hyNotRef ⊢
         simp [__smtx_dt_resolve, hHeadResolve]
 termination_by T d hT dd => T
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 /- Obsolete: selector return types now resolve their datatype declaration
 instead of substituting a datatype body.
@@ -8968,6 +8959,7 @@ theorem eo_type_valid_rec_tuple_list_nth_rec_nat :
             exact eo_type_valid_rec_tuple_list_nth_rec_nat
               (T := x0) (d := SmtDatatype.sum c SmtDatatype.null) j hTail hx hjTail
 termination_by T d j hT hValid hj => T
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 theorem smtx_ret_typeof_tuple_sel_eq_eo_list_nth_rec_nat
     {T : Term} {d : SmtDatatype} (j : native_Nat)
@@ -9004,13 +8996,9 @@ private theorem smtx_apply_arg_non_none_of_generic_apply_non_none
     __smtx_typeof x ≠ SmtType.None := by
   have hApply :
       __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f
-    case DtSel s d i j =>
-      exact False.elim (hSel s d i j rfl)
-    case DtTester s d i =>
-      exact False.elim (hTester s d i rfl)
-    all_goals
-      simpa [__smtx_typeof] using hNN
+    -- The generic `Apply` arm's equation applies: the simp discharger proves its side
+    -- conditions from `hSel` and `hTester`.
+    simpa only [__smtx_typeof] using hNN
   rcases typeof_apply_non_none_cases hApply with ⟨A, _B, _hHead, hArg, hA, _hB⟩
   rw [hArg]
   exact hA
@@ -9023,13 +9011,9 @@ private theorem smtx_apply_head_non_none_of_generic_apply_non_none
     __smtx_typeof f ≠ SmtType.None := by
   have hApply :
       __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f
-    case DtSel s d i j =>
-      exact False.elim (hSel s d i j rfl)
-    case DtTester s d i =>
-      exact False.elim (hTester s d i rfl)
-    all_goals
-      simpa [__smtx_typeof] using hNN
+    -- The generic `Apply` arm's equation applies: the simp discharger proves its side
+    -- conditions from `hSel` and `hTester`.
+    simpa only [__smtx_typeof] using hNN
   rcases typeof_apply_non_none_cases hApply with ⟨A, B, hHead, _hArg, _hA, _hB⟩
   rcases hHead with hHead | hHead
   · rw [hHead]
@@ -9050,31 +9034,39 @@ private theorem smtx_dt_cons_chain_type_of_non_none_aux :
   induction n with
   | zero =>
       intro t s d i hN hHead hNN
-      cases t <;> simp [smtx_num_apply_args, smtx_apply_head] at hN hHead
-      case DtCons s' d' i' =>
-      rcases hHead with ⟨rfl, hEq⟩
-      rcases hEq with ⟨rfl, rfl⟩
+      -- With no arguments, `t` is its own head.
+      have hT : t = SmtTerm.DtCons s d i := by
+        unfold smtx_apply_head at hHead
+        split at hHead
+        · simp [smtx_num_apply_args] at hN
+        · exact hHead
+      subst hT
       rw [typeof_dt_cons_eq]
       have hGuard :
-          __smtx_typeof_guard_wf (SmtType.Datatype s' d')
+          __smtx_typeof_guard_wf (SmtType.Datatype s d)
               (__smtx_typeof_dt_cons_rec
-                (SmtType.Datatype s' d')
-                (__smtx_dt_resolve (__smtx_dd_lookup s' d') d') i') =
+                (SmtType.Datatype s d)
+                (__smtx_dt_resolve (__smtx_dd_lookup s d) d) i) =
             __smtx_typeof_dt_cons_rec
-              (SmtType.Datatype s' d')
-              (__smtx_dt_resolve (__smtx_dd_lookup s' d') d') i' :=
+              (SmtType.Datatype s d)
+              (__smtx_dt_resolve (__smtx_dd_lookup s d) d) i :=
         smtx_typeof_guard_wf_of_non_none
-          (SmtType.Datatype s' d')
+          (SmtType.Datatype s d)
           (__smtx_typeof_dt_cons_rec
-            (SmtType.Datatype s' d')
-            (__smtx_dt_resolve (__smtx_dd_lookup s' d') d') i')
+            (SmtType.Datatype s d)
+            (__smtx_dt_resolve (__smtx_dd_lookup s d) d) i)
           (by simpa [typeof_dt_cons_eq] using hNN)
       simp [hGuard, smtx_num_apply_args, dt_cons_applied_type_rec,
         typeof_dt_cons_value_rec_eq_typeof_dt_cons_rec]
   | succ n ih =>
       intro t s d i hN hHead hNN
-      cases t <;> simp [smtx_num_apply_args, smtx_apply_head] at hN hHead
-      case Apply f a =>
+      -- Only an application has arguments.
+      obtain ⟨f, a, rfl⟩ : ∃ f a, t = SmtTerm.Apply f a := by
+        unfold smtx_num_apply_args at hN
+        split at hN
+        · exact ⟨_, _, rfl⟩
+        · contradiction
+      simp [smtx_num_apply_args, smtx_apply_head] at hN hHead
       have hHeadF : smtx_apply_head f = SmtTerm.DtCons s d i := by
         simpa using hHead
       have hRecSel : ∀ s0 d0 i0 j0, f ≠ SmtTerm.DtSel s0 d0 i0 j0 := by
@@ -9086,7 +9078,7 @@ private theorem smtx_dt_cons_chain_type_of_non_none_aux :
         subst f
         simp [smtx_apply_head] at hHeadF
       have hGeneric : generic_apply_type f a :=
-        generic_apply_type_of_non_special_head f a hRecSel hRecTester
+        generic_apply_type_of_non_datatype_head hRecSel hRecTester
       have hApplyNN :
           __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof a) ≠ SmtType.None := by
         unfold generic_apply_type at hGeneric
@@ -9377,6 +9369,30 @@ theorem smtx_tuple_prepend_head_non_none_of_tail_tuple_type
       (by intro s d i hTester; cases hTester)
       (by simpa [seed] using hSeedNN)
 
+/-- A translated `tuple_select` with a non-`None` type selects from a tuple datatype at a
+non-negative numeral index. -/
+private theorem eo_to_smt_tuple_select_shape_of_non_none
+    {T : SmtType} {i t : SmtTerm}
+    (h : __smtx_typeof (__eo_to_smt_tuple_select T i t) ≠ SmtType.None) :
+    ∃ body n,
+      T = SmtType.Datatype (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body) ∧
+        i = SmtTerm.Numeral n ∧ native_zleq 0 n = true ∧
+        __eo_to_smt_tuple_select T i t =
+          SmtTerm.Apply
+            (SmtTerm.DtSel (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body)
+              native_nat_zero (native_int_to_nat n)) t := by
+  unfold __eo_to_smt_tuple_select at h ⊢
+  split at h
+  · rename_i s s2 body n
+    simp only [native_ite] at h ⊢
+    split at h
+    · rename_i hCond
+      simp [native_and, native_streq] at hCond
+      obtain ⟨⟨rfl, rfl⟩, hn⟩ := hCond
+      exact ⟨body, n, rfl, rfl, hn, by simp [native_and, native_streq, hn]⟩
+    · exact absurd smtx_typeof_none h
+  · exact absurd smtx_typeof_none h
+
 /-- Simplifies EO-to-SMT translation for `tuple_select`. -/
 private theorem eo_to_smt_typeof_matches_translation_apply_tuple_select
     (x y : Term)
@@ -9389,201 +9405,97 @@ private theorem eo_to_smt_typeof_matches_translation_apply_tuple_select
     __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)) =
       __eo_to_smt_type
         (__eo_typeof (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)) := by
-  cases hTy : __smtx_typeof (__eo_to_smt x) with
-  | Datatype s d =>
-      by_cases hTuple : s = (native_string_lit "@Tuple")
-      · subst s
-        have hDecl : ∃ body, d = __eo_to_smt_tuple_decl body := by
-          cases d with
-          | nil =>
-              exfalso
-              apply hNonNone
-              change
-                __smtx_typeof
-                    (__eo_to_smt_tuple_select
-                      (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y)
-                      (__eo_to_smt x)) = SmtType.None
-              rw [hTy]
-              cases __eo_to_smt y <;> simp [__eo_to_smt_tuple_select]
-          | cons s2 body rest =>
-              cases rest with
-              | nil =>
-                  by_cases hs2 : s2 = native_string_lit "@Tuple"
-                  · subst s2
-                    exact ⟨body, rfl⟩
-                  · exfalso
-                    apply hNonNone
-                    change
-                      __smtx_typeof
-                          (__eo_to_smt_tuple_select
-                            (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y)
-                            (__eo_to_smt x)) = SmtType.None
-                    rw [hTy]
-                    cases __eo_to_smt y <;>
-                      simp [__eo_to_smt_tuple_select, hs2, native_streq,
-                        native_and, native_ite]
-              | cons s3 body3 rest3 =>
-                  exfalso
-                  apply hNonNone
-                  change
-                    __smtx_typeof
-                        (__eo_to_smt_tuple_select
-                          (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y)
-                          (__eo_to_smt x)) = SmtType.None
-                  rw [hTy]
-                  cases __eo_to_smt y <;> simp [__eo_to_smt_tuple_select]
-        rcases hDecl with ⟨body, rfl⟩
-        let tupleDD := __eo_to_smt_tuple_decl body
-        cases hIdx : __eo_to_smt y with
-        | Numeral n =>
-            cases hNonneg : native_zleq 0 n
-            · exact eo_to_smt_typeof_matches_translation_of_smt_none
-                (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)
-                (by
-                  change
-                    __smtx_typeof
-                        (__eo_to_smt_tuple_select
-                          (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y) (__eo_to_smt x)) =
-                      SmtType.None
-                  rw [hTy, hIdx]
-                  simp [__eo_to_smt_tuple_select, __eo_to_smt_tuple_decl,
-                    hNonneg, native_streq, native_and, native_ite])
-                hNonNone
-            · have hTranslate :
-                  __eo_to_smt (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x) =
-                    SmtTerm.Apply
-                      (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
-                      (__eo_to_smt x) := by
-                change
-                  __eo_to_smt_tuple_select
-                      (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y) (__eo_to_smt x) =
-                    SmtTerm.Apply
-                      (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
-                      (__eo_to_smt x)
-                rw [hTy, hIdx]
-                simp [__eo_to_smt_tuple_select, __eo_to_smt_tuple_decl,
-                  tupleDD, hNonneg, native_streq, native_and, native_ite]
-              have hApplyNN :
-                  term_has_non_none_type
-                    (SmtTerm.Apply
-                      (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
-                      (__eo_to_smt x)) := by
-                unfold term_has_non_none_type
-                rw [← hTranslate]
-                exact hNonNone
-              have hSmt :
-                  __smtx_typeof
-                      (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)) =
-                    __smtx_ret_typeof_sel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n) := by
-                rw [hTranslate]
-                exact dt_sel_term_typeof_of_non_none hApplyNN
-              have hArgTy :
-                  __smtx_typeof (__eo_to_smt x) = SmtType.Datatype (native_string_lit "@Tuple") tupleDD :=
-                dt_sel_arg_datatype_of_non_none hApplyNN
-              have hXNN : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-                rw [hArgTy]
-                simp
-              have hTyFromIH :
-                  __eo_to_smt_type (__eo_typeof x) = SmtType.Datatype (native_string_lit "@Tuple") tupleDD := by
-                exact (ihX hXNN).symm.trans hArgTy
-              have hTyBody :
-                  __eo_to_smt_type (__eo_typeof x) =
-                    SmtType.Datatype (native_string_lit "@Tuple")
-                      (__eo_to_smt_tuple_decl body) := by
-                simpa [tupleDD] using hTyFromIH
-              have hTNonNone :
-                  __smtx_ret_typeof_sel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n) ≠
-                    SmtType.None := by
-                rw [← hSmt]
-                exact hNonNone
-              have hYN : y = Term.Numeral n :=
-                eo_to_smt_eq_numeral y n hIdx
-              subst y
-              have hXTyNN : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
-                rw [hTyFromIH]
-                simp
-              have hEo :
-                  __eo_to_smt_type
-                      (__eo_typeof
-                        (Term.Apply (Term.UOp1 UserOp1.tuple_select (Term.Numeral n)) x)) =
-                    __eo_to_smt_type
-                      (__eo_list_nth (Term.UOp UserOp.Tuple) (__eo_typeof x)
-                        (Term.Numeral n)) := by
-                exact
-                  eo_to_smt_type_typeof_apply_apply_tuple_select_of_int
-                    (Term.Numeral n) x (__eo_typeof x) rfl rfl hXTyNN
-              rw [hSmt, hEo]
-              have hList :
-                  __eo_is_list (Term.UOp UserOp.Tuple) (__eo_typeof x) =
-                    Term.Boolean true :=
-                eo_tuple_is_list_true_of_smt_tuple_type hTyBody
-              have hTupleWf :
-                  __smtx_type_wf (SmtType.Datatype (native_string_lit "@Tuple") tupleDD) = true :=
-                Smtm.smt_datatype_wf_of_non_none_type
-                  (__eo_to_smt x) (native_string_lit "@Tuple") tupleDD hArgTy
-              have hXValidTop : eo_type_valid (__eo_typeof x) :=
-                eo_type_valid_of_smt_wf (__eo_typeof x) (by
-                  simpa [hTyFromIH] using hTupleWf)
-              have hXValidRec : eo_type_valid_rec [] (__eo_typeof x) :=
-                eo_type_valid_rec_of_tuple_smt_type hTyBody hXValidTop
-              simp [__eo_list_nth, __eo_requires, hList, native_ite, native_teq,
-                native_not, SmtEval.native_not]
-              have hnNonneg : (0 : Int) ≤ n := by
-                simpa [native_zleq, SmtEval.native_zleq] using hNonneg
-              have hNatInt :
-                  native_nat_to_int (native_int_to_nat n) = n := by
-                simp [native_nat_to_int, native_int_to_nat,
-                  SmtEval.native_nat_to_int, SmtEval.native_int_to_nat,
-                  Int.toNat_of_nonneg hnNonneg]
-              simpa [hNatInt] using
-                smtx_ret_typeof_tuple_sel_eq_eo_list_nth_rec_nat
-                  (T := __eo_typeof x) (d := body) (j := native_int_to_nat n)
-                  hTyBody hXValidRec
-        | _ =>
-            exact eo_to_smt_typeof_matches_translation_of_smt_none
-              (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)
-              (by
-                change
-                  __smtx_typeof
-                      (__eo_to_smt_tuple_select
-                        (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y) (__eo_to_smt x)) =
-                    SmtType.None
-                rw [hTy, hIdx]
-                simp [__eo_to_smt_tuple_select, __eo_to_smt_tuple_decl])
-              hNonNone
-      · exact eo_to_smt_typeof_matches_translation_of_smt_none
-          (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)
-          (by
-            change
-              __smtx_typeof
-                  (__eo_to_smt_tuple_select
-                    (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y) (__eo_to_smt x)) =
-                SmtType.None
-            rw [hTy]
-            cases d with
-            | nil =>
-                cases __eo_to_smt y <;> simp [__eo_to_smt_tuple_select]
-            | cons s2 body rest =>
-                cases rest with
-                | nil =>
-                    cases __eo_to_smt y <;>
-                      simp [__eo_to_smt_tuple_select, hTuple, native_streq,
-                        native_and, native_ite]
-                | cons s3 body3 rest3 =>
-                    cases __eo_to_smt y <;> simp [__eo_to_smt_tuple_select])
-          hNonNone
-  | _ =>
-      exact eo_to_smt_typeof_matches_translation_of_smt_none
-        (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)
-        (by
-          change
-            __smtx_typeof
-                (__eo_to_smt_tuple_select
-                  (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y) (__eo_to_smt x)) =
-              SmtType.None
-          rw [hTy]
-          simp [__eo_to_smt_tuple_select])
-        hNonNone
+  -- Every other shape translates to `none`, which `hNonNone` excludes.
+  have hTermNN :
+      __smtx_typeof
+          (__eo_to_smt_tuple_select (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt y)
+            (__eo_to_smt x)) ≠ SmtType.None :=
+    hNonNone
+  rcases eo_to_smt_tuple_select_shape_of_non_none hTermNN with
+    ⟨body, n, hTy, hIdx, hNonneg, hSelect⟩
+  let tupleDD := __eo_to_smt_tuple_decl body
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x) =
+        SmtTerm.Apply
+          (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
+          (__eo_to_smt x) :=
+    hSelect
+  have hApplyNN :
+      term_has_non_none_type
+        (SmtTerm.Apply
+          (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
+          (__eo_to_smt x)) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  have hSmt :
+      __smtx_typeof
+          (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.tuple_select y) x)) =
+        __smtx_ret_typeof_sel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n) := by
+    rw [hTranslate]
+    exact dt_sel_term_typeof_of_non_none hApplyNN
+  have hArgTy :
+      __smtx_typeof (__eo_to_smt x) = SmtType.Datatype (native_string_lit "@Tuple") tupleDD :=
+    dt_sel_arg_datatype_of_non_none hApplyNN
+  have hXNN : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hArgTy]
+    simp
+  have hTyFromIH :
+      __eo_to_smt_type (__eo_typeof x) = SmtType.Datatype (native_string_lit "@Tuple") tupleDD := by
+    exact (ihX hXNN).symm.trans hArgTy
+  have hTyBody :
+      __eo_to_smt_type (__eo_typeof x) =
+        SmtType.Datatype (native_string_lit "@Tuple")
+          (__eo_to_smt_tuple_decl body) := by
+    simpa [tupleDD] using hTyFromIH
+  have hTNonNone :
+      __smtx_ret_typeof_sel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n) ≠
+        SmtType.None := by
+    rw [← hSmt]
+    exact hNonNone
+  have hYN : y = Term.Numeral n :=
+    eo_to_smt_eq_numeral y n hIdx
+  subst y
+  have hXTyNN : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
+    rw [hTyFromIH]
+    simp
+  have hEo :
+      __eo_to_smt_type
+          (__eo_typeof
+            (Term.Apply (Term.UOp1 UserOp1.tuple_select (Term.Numeral n)) x)) =
+        __eo_to_smt_type
+          (__eo_list_nth (Term.UOp UserOp.Tuple) (__eo_typeof x)
+            (Term.Numeral n)) := by
+    exact
+      eo_to_smt_type_typeof_apply_apply_tuple_select_of_int
+        (Term.Numeral n) x (__eo_typeof x) rfl rfl hXTyNN
+  rw [hSmt, hEo]
+  have hList :
+      __eo_is_list (Term.UOp UserOp.Tuple) (__eo_typeof x) =
+        Term.Boolean true :=
+    eo_tuple_is_list_true_of_smt_tuple_type hTyBody
+  have hTupleWf :
+      __smtx_type_wf (SmtType.Datatype (native_string_lit "@Tuple") tupleDD) = true :=
+    Smtm.smt_datatype_wf_of_non_none_type
+      (__eo_to_smt x) (native_string_lit "@Tuple") tupleDD hArgTy
+  have hXValidTop : eo_type_valid (__eo_typeof x) :=
+    eo_type_valid_of_smt_wf (__eo_typeof x) (by
+      simpa [hTyFromIH] using hTupleWf)
+  have hXValidRec : eo_type_valid_rec [] (__eo_typeof x) :=
+    eo_type_valid_rec_of_tuple_smt_type hTyBody hXValidTop
+  simp [__eo_list_nth, __eo_requires, hList, native_ite, native_teq,
+    native_not, SmtEval.native_not]
+  have hnNonneg : (0 : Int) ≤ n := by
+    simpa [native_zleq, SmtEval.native_zleq] using hNonneg
+  have hNatInt :
+      native_nat_to_int (native_int_to_nat n) = n := by
+    simp [native_nat_to_int, native_int_to_nat,
+      SmtEval.native_nat_to_int, SmtEval.native_int_to_nat,
+      Int.toNat_of_nonneg hnNonneg]
+  simpa [hNatInt] using
+    smtx_ret_typeof_tuple_sel_eq_eo_list_nth_rec_nat
+      (T := __eo_typeof x) (d := body) (j := native_int_to_nat n)
+      hTyBody hXValidRec
 
 private theorem smtx_tuple_head_wf_component_of_wf
     (T : SmtType) (c : SmtDatatypeCons)
@@ -10341,6 +10253,104 @@ private theorem bv_width_term_nonstuck (w : native_Nat) :
   intro h
   cases h
 
+/-- Binary `seq_nth`: the result is the element type of the sequence argument. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_seq_nth_from_ih
+    (x y : Term)
+    (ihY :
+      __smtx_typeof (__eo_to_smt y) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt y) = __eo_to_smt_type (__eo_typeof y))
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) ≠
+        SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x) =
+        SmtTerm.seq_nth (__eo_to_smt y) (__eo_to_smt x) := by
+    rfl
+  have hApplyNN :
+      term_has_non_none_type (SmtTerm.seq_nth (__eo_to_smt y) (__eo_to_smt x)) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  rcases seq_nth_args_of_non_none hApplyNN with ⟨T, hY, hX⟩
+  have hGuardNN : __smtx_typeof_guard_wf T T ≠ SmtType.None := by
+    unfold term_has_non_none_type at hApplyNN
+    rw [typeof_seq_nth_eq (__eo_to_smt y) (__eo_to_smt x)] at hApplyNN
+    simpa [__smtx_typeof_seq_nth, hY, hX] using hApplyNN
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) =
+        T := by
+    rw [hTranslate]
+    have hTy' : __smtx_typeof_guard_wf T T = T :=
+      smtx_typeof_guard_wf_of_non_none T T hGuardNN
+    rw [typeof_seq_nth_eq (__eo_to_smt y) (__eo_to_smt x)]
+    simpa [__smtx_typeof_seq_nth, hY, hX] using hTy'
+  rcases eo_typeof_eq_seq_of_smt_seq_from_ih y ihY hY with
+    ⟨U, hYU, hU⟩
+  have hEo :
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) =
+        T := by
+    simpa [hU] using
+      (eo_to_smt_type_typeof_apply_apply_seq_nth_of_seq_int x y U hYU
+        (eo_typeof_eq_int_of_smt_int_from_ih x ihX hX))
+  exact hSmt.trans
+    hEo.symm
+
+/-- Binary `str_at`: the result has the type of the string argument. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_str_at_from_ih
+    (x y : Term)
+    (ihY :
+      __smtx_typeof (__eo_to_smt y) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt y) = __eo_to_smt_type (__eo_typeof y))
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) ≠
+        SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x) =
+        SmtTerm.str_at (__eo_to_smt y) (__eo_to_smt x) := by
+    rfl
+  have hApplyNN :
+      term_has_non_none_type (SmtTerm.str_at (__eo_to_smt y) (__eo_to_smt x)) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  rcases str_at_args_of_non_none hApplyNN with ⟨T, hY, hX⟩
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) =
+        SmtType.Seq T := by
+    rw [hTranslate, typeof_str_at_eq (__eo_to_smt y) (__eo_to_smt x), hY, hX]
+    simp [__smtx_typeof_str_at]
+  have hYTrans :
+      __eo_to_smt_type (__eo_typeof y) = SmtType.Seq T := by
+    have hTyped := ihY (by rw [hY]; simp)
+    rw [hY] at hTyped
+    exact hTyped.symm
+  rcases eo_typeof_eq_seq_of_smt_seq_from_ih y ihY hY with ⟨U, hYSeq, hU⟩
+  have hTGuard :
+      __smtx_typeof_guard T (SmtType.Seq T) = SmtType.Seq T := by
+    simpa [hYSeq, hU, __eo_to_smt_type] using hYTrans
+  have hTNN : T ≠ SmtType.None := by
+    intro hNone
+    rw [hNone] at hTGuard
+    simp [__smtx_typeof_guard, native_ite, native_Teq] at hTGuard
+  have hXInt : __eo_typeof x = Term.UOp UserOp.Int :=
+    eo_typeof_eq_int_of_smt_int_from_ih x ihX hX
+  have hEo :
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) =
+        SmtType.Seq T := by
+    simpa [__eo_to_smt_type, hU, smtx_typeof_guard_of_non_none T (SmtType.Seq T) hTNN] using
+      eo_to_smt_type_typeof_apply_apply_str_at_of_seq_int x y U hYSeq hXInt
+  exact hSmt.trans hEo.symm
+
 /-- Dispatches direct-special binary heads shaped as `(UOp op) y`. -/
 private theorem eo_to_smt_typeof_matches_translation_apply_uop_application_head_obligation
     (op : UserOp) (y x : Term)
@@ -10583,38 +10593,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_uop_application_head_
           (eo_typeof_eq_reglan_of_smt_reglan_from_ih x ihX hx))
       hNonNone
   case seq_nth =>
-    have hTranslate :
-        __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x) =
-          SmtTerm.seq_nth (__eo_to_smt y) (__eo_to_smt x) := by
-      rfl
-    have hApplyNN :
-        term_has_non_none_type (SmtTerm.seq_nth (__eo_to_smt y) (__eo_to_smt x)) := by
-      unfold term_has_non_none_type
-      rw [← hTranslate]
-      exact hNonNone
-    rcases seq_nth_args_of_non_none hApplyNN with ⟨T, hY, hX⟩
-    have hGuardNN : __smtx_typeof_guard_wf T T ≠ SmtType.None := by
-      unfold term_has_non_none_type at hApplyNN
-      rw [typeof_seq_nth_eq (__eo_to_smt y) (__eo_to_smt x)] at hApplyNN
-      simpa [__smtx_typeof_seq_nth, hY, hX] using hApplyNN
-    have hSmt :
-        __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) =
-          T := by
-      rw [hTranslate]
-      have hTy' : __smtx_typeof_guard_wf T T = T :=
-        smtx_typeof_guard_wf_of_non_none T T hGuardNN
-      rw [typeof_seq_nth_eq (__eo_to_smt y) (__eo_to_smt x)]
-      simpa [__smtx_typeof_seq_nth, hY, hX] using hTy'
-    rcases eo_typeof_eq_seq_of_smt_seq_from_ih y ihY hY with
-      ⟨U, hYU, hU⟩
-    have hEo :
-        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.seq_nth) y) x)) =
-          T := by
-      simpa [hU] using
-        (eo_to_smt_type_typeof_apply_apply_seq_nth_of_seq_int x y U hYU
-          (eo_typeof_eq_int_of_smt_int_from_ih x ihX hX))
-    exact hSmt.trans
-      hEo.symm
+    exact eo_to_smt_typeof_matches_translation_apply_seq_nth_from_ih x y ihY ihX hNonNone
   case or =>
     exact eo_to_smt_typeof_matches_translation_apply_bool_binop
         UserOp.or SmtTerm.or x y (by rfl)
@@ -11224,42 +11203,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_uop_application_head_
           (bv_width_term_nonstuck w))
       hNonNone
   case str_at =>
-    have hTranslate :
-        __eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x) =
-          SmtTerm.str_at (__eo_to_smt y) (__eo_to_smt x) := by
-      rfl
-    have hApplyNN :
-        term_has_non_none_type (SmtTerm.str_at (__eo_to_smt y) (__eo_to_smt x)) := by
-      unfold term_has_non_none_type
-      rw [← hTranslate]
-      exact hNonNone
-    rcases str_at_args_of_non_none hApplyNN with ⟨T, hY, hX⟩
-    have hSmt :
-        __smtx_typeof (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) =
-          SmtType.Seq T := by
-      rw [hTranslate, typeof_str_at_eq (__eo_to_smt y) (__eo_to_smt x), hY, hX]
-      simp [__smtx_typeof_str_at]
-    have hYTrans :
-        __eo_to_smt_type (__eo_typeof y) = SmtType.Seq T := by
-      have hTyped := ihY (by rw [hY]; simp)
-      rw [hY] at hTyped
-      exact hTyped.symm
-    rcases eo_typeof_eq_seq_of_smt_seq_from_ih y ihY hY with ⟨U, hYSeq, hU⟩
-    have hTGuard :
-        __smtx_typeof_guard T (SmtType.Seq T) = SmtType.Seq T := by
-      simpa [hYSeq, hU, __eo_to_smt_type] using hYTrans
-    have hTNN : T ≠ SmtType.None := by
-      intro hNone
-      rw [hNone] at hTGuard
-      simp [__smtx_typeof_guard, native_ite, native_Teq] at hTGuard
-    have hXInt : __eo_typeof x = Term.UOp UserOp.Int :=
-      eo_typeof_eq_int_of_smt_int_from_ih x ihX hX
-    have hEo :
-        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.str_at) y) x)) =
-          SmtType.Seq T := by
-      simpa [__eo_to_smt_type, hU, smtx_typeof_guard_of_non_none T (SmtType.Seq T) hTNN] using
-        eo_to_smt_type_typeof_apply_apply_str_at_of_seq_int x y U hYSeq hXInt
-    exact hSmt.trans hEo.symm
+    exact eo_to_smt_typeof_matches_translation_apply_str_at_from_ih x y ihY ihX hNonNone
   case _at_from_bools =>
     exact eo_to_smt_typeof_matches_translation_apply_at_from_bools x y ihY ihX hNonNone
   case _at_strings_num_occur =>
@@ -11326,7 +11270,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_uop_application_head_
     exact eo_to_smt_typeof_matches_translation_apply_apply_generic_from_ih
       (Term.UOp UserOp.set_choose) y x ihFAll
       ihXAll
-      (generic_apply_type_of_non_special_head _ _
+      (generic_apply_type_of_non_datatype_head
         (by intro s d i j h; cases h)
         (by intro s d i h; cases h))
       (by rfl) (by rfl) hNonNone
@@ -11368,7 +11312,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_uop_application_head_
   all_goals
     exact eo_to_smt_typeof_matches_translation_apply_apply_generic_from_ih
       _ y x ihFAll ihXAll
-      (generic_apply_type_of_non_special_head _ _
+      (generic_apply_type_of_non_datatype_head
         (by intro s d i j h; exact (eo_to_smt_apply_ne_dt_sel _ y s d i j h).elim)
         (by intro s d i h; exact (eo_to_smt_apply_ne_dt_tester _ y s d i h).elim))
       (by rfl) (by rfl) hNonNone
@@ -12751,7 +12695,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_generic_n
       generic_apply_type (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) z) y))
         (__eo_to_smt x) := by
     rw [hHeadTranslate]
-    exact generic_apply_type_of_non_special_head head (__eo_to_smt x) hSel hTester
+    exact generic_apply_type_of_non_datatype_head hSel hTester
   exact eo_to_smt_typeof_matches_translation_apply_apply_apply_generic_from_ih
     (Term.UOp op) z y x ihF ihX hGeneric hOuterTranslate hEoApply hNonNone
 
@@ -12780,8 +12724,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_generic_a
       __eo_to_smt_type (__eo_typeof (Term.Apply (Term.Apply (Term.Apply g z) y) x)) := by
   have hGeneric :
       generic_apply_type (__eo_to_smt (Term.Apply (Term.Apply g z) y)) (__eo_to_smt x) := by
-    exact generic_apply_type_of_non_special_head
-      (__eo_to_smt (Term.Apply (Term.Apply g z) y)) (__eo_to_smt x)
+    exact generic_apply_type_of_non_datatype_head
       (by intro s d i j; exact eo_to_smt_apply_ne_dt_sel (Term.Apply g z) y s d i j)
       (by intro s d i; exact eo_to_smt_apply_ne_dt_tester (Term.Apply g z) y s d i)
   exact eo_to_smt_typeof_matches_translation_apply_apply_apply_generic_from_ih
@@ -12808,7 +12751,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_bv_cmp_to
       __smtx_typeof_apply (__smtx_typeof head) (__smtx_typeof (__eo_to_smt x)) ≠
         SmtType.None := by
     have hHeadGeneric : generic_apply_type head (__eo_to_smt x) := by
-      exact generic_apply_type_of_non_special_head _ _
+      exact generic_apply_type_of_non_datatype_head
         (by intro s d i j h; simp [head] at h)
         (by intro s d i h; simp [head] at h)
     have hApplyNN' :
@@ -12986,7 +12929,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_bool_non_
       generic_apply_type (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) z) y))
         (__eo_to_smt x) := by
     rw [hHeadTranslate]
-    exact generic_apply_type_of_non_special_head head (__eo_to_smt x) hSel hTester
+    exact generic_apply_type_of_non_datatype_head hSel hTester
   exact eo_to_smt_typeof_matches_translation_apply_apply_apply_bool_head_applied
     op head x y z hHeadTranslate hOuterTranslate hGeneric hHeadType hNonNone
 
@@ -13066,51 +13009,10 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_non_funct
       generic_apply_type (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp op) z) y))
         (__eo_to_smt x) := by
     rw [hHeadTranslate]
-    exact generic_apply_type_of_non_special_head head (__eo_to_smt x) hSel hTester
+    exact generic_apply_type_of_non_datatype_head hSel hTester
   exact eo_to_smt_typeof_matches_translation_apply_apply_apply_non_function_head_applied
     op head x y z hHeadTranslate hOuterTranslate hGeneric hHeadType hNonNone
 
-
-private theorem smtx_apply_arg_non_none_of_non_none
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
-    (hNN : __smtx_typeof (SmtTerm.Apply f x) ≠ SmtType.None) :
-    __smtx_typeof x ≠ SmtType.None := by
-  have hApply :
-      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f
-    case DtSel s d i j =>
-      exact False.elim (hSel s d i j rfl)
-    case DtTester s d i =>
-      exact False.elim (hTester s d i rfl)
-    all_goals
-      simpa [__smtx_typeof] using hNN
-  rcases typeof_apply_non_none_cases hApply with ⟨A, _B, _hHead, hArg, hA, _hB⟩
-  rw [hArg]
-  exact hA
-
-private theorem smtx_apply_head_non_none_of_non_none
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
-    (hNN : __smtx_typeof (SmtTerm.Apply f x) ≠ SmtType.None) :
-    __smtx_typeof f ≠ SmtType.None := by
-  have hApply :
-      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f
-    case DtSel s d i j =>
-      exact False.elim (hSel s d i j rfl)
-    case DtTester s d i =>
-      exact False.elim (hTester s d i rfl)
-    all_goals
-      simpa [__smtx_typeof] using hNN
-  rcases typeof_apply_non_none_cases hApply with ⟨A, B, hHead, _hArg, _hA, _hB⟩
-  rcases hHead with hHead | hHead
-  · rw [hHead]
-    simp
-  · rw [hHead]
-    simp
 
 private theorem eo_to_smt_updater_rec_ne_dt_sel
     (s : native_String) (d : SmtDatatypeDecl) (i j n : native_Nat) (t u acc : SmtTerm)
@@ -13173,7 +13075,7 @@ theorem eo_to_smt_updater_rec_update_arg_non_none_of_non_none
                 (native_ite (native_nateq j k) u
                   (SmtTerm.Apply (SmtTerm.DtSel s d i k) t)) ≠
               SmtType.None :=
-          smtx_apply_arg_non_none_of_non_none
+          smtx_apply_arg_non_none_of_generic_apply_non_none
             (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc)
             (native_ite (native_nateq j k) u (SmtTerm.Apply (SmtTerm.DtSel s d i k) t))
             hRecSel hRecTester
@@ -13200,7 +13102,7 @@ theorem eo_to_smt_updater_rec_update_arg_non_none_of_non_none
             __smtx_typeof
                 (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc) ≠
               SmtType.None :=
-          smtx_apply_head_non_none_of_non_none
+          smtx_apply_head_non_none_of_generic_apply_non_none
             (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j) k t u acc)
             (native_ite (native_nateq j k) u (SmtTerm.Apply (SmtTerm.DtSel s d i k) t))
             (eo_to_smt_updater_rec_ne_dt_sel s d i j k t u acc hAccSel)
@@ -13254,7 +13156,7 @@ theorem eo_to_smt_updater_rec_type_of_non_none
         exact eo_to_smt_updater_rec_ne_dt_tester s d i j k t u
           (SmtTerm.DtCons s d i) (by intro s0 d0 i0 h; cases h)
       have hGeneric : generic_apply_type recTerm argTerm :=
-        generic_apply_type_of_non_special_head recTerm argTerm hRecSel hRecTester
+        generic_apply_type_of_non_datatype_head hRecSel hRecTester
       have hApplyNN :
           __smtx_typeof_apply (__smtx_typeof recTerm) (__smtx_typeof argTerm) ≠
             SmtType.None := by
@@ -13262,7 +13164,8 @@ theorem eo_to_smt_updater_rec_type_of_non_none
         rw [hGeneric] at hTermNN
         exact hTermNN
       have hRecNN : __smtx_typeof recTerm ≠ SmtType.None := by
-        exact smtx_apply_head_non_none_of_non_none recTerm argTerm hRecSel hRecTester hTermNN
+        exact smtx_apply_head_non_none_of_generic_apply_non_none recTerm argTerm hRecSel hRecTester
+          hTermNN
       have hRecTy :
           __smtx_typeof recTerm =
             dt_cons_applied_type_rec s d
@@ -13307,7 +13210,8 @@ theorem eo_to_smt_updater_rec_type_of_non_none
           exact hArg.trans hAeq.symm
       have hRNN : R ≠ SmtType.None := by
         rw [← hArgR]
-        exact smtx_apply_arg_non_none_of_non_none recTerm argTerm hRecSel hRecTester hTermNN
+        exact smtx_apply_arg_non_none_of_generic_apply_non_none recTerm argTerm hRecSel hRecTester
+          hTermNN
       have hApplyTy :
           __smtx_typeof (SmtTerm.Apply recTerm argTerm) = Rest := by
         rw [hGeneric]
@@ -13352,7 +13256,7 @@ theorem eo_to_smt_updater_rec_update_arg_type_of_non_none
       · have hjk : j = k := by
           simpa [native_nateq, SmtEval.native_nateq] using hEq
         have hGeneric : generic_apply_type recTerm argTerm :=
-          generic_apply_type_of_non_special_head recTerm argTerm hRecSel hRecTester
+          generic_apply_type_of_non_datatype_head hRecSel hRecTester
         have hApplyNN :
             __smtx_typeof_apply (__smtx_typeof recTerm) (__smtx_typeof argTerm) ≠
               SmtType.None := by
@@ -13360,8 +13264,8 @@ theorem eo_to_smt_updater_rec_update_arg_type_of_non_none
           rw [hGeneric] at hTermNN
           exact hTermNN
         have hRecNN : __smtx_typeof recTerm ≠ SmtType.None := by
-          exact smtx_apply_head_non_none_of_non_none recTerm argTerm hRecSel hRecTester
-            hTermNN
+          exact smtx_apply_head_non_none_of_generic_apply_non_none recTerm argTerm hRecSel
+            hRecTester hTermNN
         have hRecTy :
             __smtx_typeof recTerm =
               dt_cons_applied_type_rec s d
@@ -13425,7 +13329,8 @@ theorem eo_to_smt_updater_rec_update_arg_type_of_non_none
           simpa [native_zlt, SmtEval.native_zlt, native_nat_to_int,
             SmtEval.native_nat_to_int] using hjkInt
         have hRecNN : __smtx_typeof recTerm ≠ SmtType.None := by
-          exact smtx_apply_head_non_none_of_non_none recTerm argTerm hRecSel hRecTester hTermNN
+          exact smtx_apply_head_non_none_of_generic_apply_non_none recTerm argTerm hRecSel
+            hRecTester hTermNN
         exact ih hIdxK hRecNN
 
 /-- `update`, reducing the selector head and reusing the EO-side update typing helper. -/
@@ -13490,8 +13395,8 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_update
     have hTTy : T = SmtType.Datatype s d :=
       hElse.symm.trans hYTy
     have hSmt : __smtx_typeof (__eo_to_smt t) = SmtType.Datatype s d := by
-      rw [hTranslate, __eo_to_smt_updater]
-      simp [native_ite, hIdx]
+      rw [hTranslate]
+      simp [__eo_to_smt_updater, native_ite, hIdx]
       rw [typeof_ite_eq, hCond, hThen, hElse, hTTy]
       simp [__smtx_typeof_ite, native_ite, native_Teq]
     have hYNN : __smtx_typeof (__eo_to_smt y) ≠ SmtType.None := by
@@ -13710,8 +13615,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_apply_tuple_upd
                   (SmtTerm.DtSel (native_string_lit "@Tuple") tupleDD native_nat_zero (native_int_to_nat n))
                   (__eo_to_smt y) (__eo_to_smt x)) =
               SmtType.Datatype (native_string_lit "@Tuple") tupleDD := by
-          rw [__eo_to_smt_updater]
-          simp [native_ite, hIdx]
+          simp [__eo_to_smt_updater, native_ite, hIdx]
           rw [typeof_ite_eq, hCond, hThen, hElse, hTTy]
           simp [__smtx_typeof_ite, native_ite, native_Teq]
         have hSmt : __smtx_typeof (__eo_to_smt t) = SmtType.Datatype (native_string_lit "@Tuple") tupleDD := by
@@ -14728,7 +14632,7 @@ private theorem eo_to_smt_typeof_matches_translation_apply_apply_head
     intro head ihHead hNonSel hNonTester hTranslate hEoApply hNN
     have hGeneric :
         generic_apply_type (__eo_to_smt head) (__eo_to_smt x) :=
-      generic_apply_type_of_non_special_head _ _ hNonSel hNonTester
+      generic_apply_type_of_non_datatype_head hNonSel hNonTester
     exact eo_to_smt_typeof_matches_translation_apply_generic_from_ih_of_valid
       head x ihHead ihXAll hGeneric hTranslate hEoApply hNN
   cases f
@@ -14795,6 +14699,1384 @@ private theorem eo_to_smt_typeof_matches_translation_apply_constructor_fallback_
       __eo_to_smt_type (__eo_typeof (Term.Apply f x)) := by
   exact eo_to_smt_typeof_matches_translation_of_smt_none
     (Term.Apply f x) hNone
+
+/-- Unary `bvredor`, translated to `bvnot (bvcomp x 0)`: a one-bit vector. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_bvredor_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.bvredor) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x) =
+        let _v0 := __eo_to_smt x
+        SmtTerm.bvnot
+          (SmtTerm.bvcomp _v0
+            (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0)) := by
+    rfl
+  have hApplyNN :
+      term_has_non_none_type
+        (let _v0 := __eo_to_smt x
+         SmtTerm.bvnot
+           (SmtTerm.bvcomp _v0
+             (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0))) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  have hInner :
+      ∃ w : native_Nat,
+        __smtx_typeof
+            (SmtTerm.bvcomp
+              (__eo_to_smt x)
+              (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) =
+          SmtType.BitVec w := by
+    rcases bv_unop_arg_of_non_none (op := SmtTerm.bvnot)
+        (typeof_bvnot_eq
+          (SmtTerm.bvcomp
+            (__eo_to_smt x)
+            (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)))
+        hApplyNN with ⟨w, hInner⟩
+    exact ⟨w, hInner⟩
+  rcases hInner with ⟨_, hInnerTy⟩
+  have hInnerNN :
+      term_has_non_none_type
+        (SmtTerm.bvcomp
+          (__eo_to_smt x)
+          (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) := by
+    unfold term_has_non_none_type
+    rw [hInnerTy]
+    simp
+  rcases bv_binop_ret_args_of_non_none
+      (op := SmtTerm.bvcomp) (ret := SmtType.BitVec 1)
+      (typeof_bvcomp_eq
+        (__eo_to_smt x)
+        (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0))
+      hInnerNN with
+    ⟨w, hArgX, hArgY⟩
+  have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hArgX]
+    simp
+  have hXTyped := ihX hXNonNone
+  have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+    rw [← hXTyped]
+    exact hArgX
+  have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+    eo_to_smt_type_eq_bitvec hxSmt
+  have hArgY' :
+      __smtx_typeof (SmtTerm.Binary (__eo_to_smt_bv_size (SmtType.BitVec w)) 0) =
+        SmtType.BitVec w := by
+    simpa [hArgX] using hArgY
+  have hInnerOne :
+      __smtx_typeof
+          (SmtTerm.bvcomp
+            (__eo_to_smt x)
+            (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) =
+        SmtType.BitVec 1 := by
+    rw [typeof_bvcomp_eq]
+    rw [hArgX, hArgY']
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq, SmtEval.native_nateq]
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x)) = SmtType.BitVec 1 := by
+    rw [hTranslate, typeof_bvnot_eq]
+    rw [hInnerOne]
+    simp [__smtx_typeof_bv_op_1]
+  exact hSmt.trans (eo_to_smt_type_typeof_apply_bvredor_of_bitvec x w hxEo).symm
+
+/-- Unary negation on an integer or real argument. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_eoo_neg_2_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x) =
+        SmtTerm.uneg (__eo_to_smt x) := by
+    rfl
+  have hApplyNN : term_has_non_none_type (SmtTerm.uneg (__eo_to_smt x)) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  have hArg :
+      __smtx_typeof (__eo_to_smt x) = SmtType.Int ∨
+        __smtx_typeof (__eo_to_smt x) = SmtType.Real := by
+    unfold term_has_non_none_type at hApplyNN
+    rw [typeof_uneg_eq] at hApplyNN
+    cases hTy : __smtx_typeof (__eo_to_smt x) <;>
+      simp [__smtx_typeof_arith_overload_op_1, hTy] at hApplyNN
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  rcases hArg with hArgInt | hArgReal
+  · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgInt]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArgInt
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
+          SmtType.Int := by
+      rw [hTranslate, typeof_uneg_eq]
+      simp [__smtx_typeof_arith_overload_op_1, hArgInt]
+    have hEo :
+        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
+          SmtType.Int := by
+      change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Int
+      rw [hxEo]
+      simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
+        native_ite, native_teq, native_not]
+    exact hSmt.trans hEo.symm
+  · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgReal]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
+      rw [← hXTyped]
+      exact hArgReal
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
+          SmtType.Real := by
+      rw [hTranslate, typeof_uneg_eq]
+      simp [__smtx_typeof_arith_overload_op_1, hArgReal]
+    have hEo :
+        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
+          SmtType.Real := by
+      change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Real
+      rw [hxEo]
+      simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
+        native_ite, native_teq, native_not]
+    exact hSmt.trans hEo.symm
+
+/-- Unary `set.is_singleton` on a set argument: `Bool`. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_set_is_singleton_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x)) ≠
+        SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.set_is_singleton) x)) := by
+  let T := __eo_to_smt_set_elem_type (__smtx_typeof (__eo_to_smt x))
+  let diff :=
+    SmtTerm.map_diff (__eo_to_smt x) (SmtTerm.set_empty T)
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x) =
+        SmtTerm.eq (__eo_to_smt x)
+          (SmtTerm.set_singleton diff) := by
+    rfl
+  have hEqNN :
+      __smtx_typeof_eq
+          (__smtx_typeof (__eo_to_smt x))
+          (__smtx_typeof (SmtTerm.set_singleton diff)) ≠
+        SmtType.None := by
+    simpa [hTranslate, typeof_eq_eq] using hNonNone
+  have hEqArgs := smtx_typeof_eq_non_none hEqNN
+  have hSingletonNN :
+      __smtx_typeof (SmtTerm.set_singleton diff) ≠ SmtType.None := by
+    rw [← hEqArgs.1]
+    exact hEqArgs.2
+  have hSingletonGuard :
+      __smtx_typeof_guard_wf
+          (SmtType.Set (__smtx_typeof diff))
+          (SmtType.Set (__smtx_typeof diff)) =
+        SmtType.Set (__smtx_typeof diff) := by
+    exact smtx_typeof_guard_wf_of_non_none
+      (SmtType.Set (__smtx_typeof diff))
+      (SmtType.Set (__smtx_typeof diff)) (by
+        simpa [typeof_set_singleton_eq] using hSingletonNN)
+  have hXTy :
+      __smtx_typeof (__eo_to_smt x) =
+        SmtType.Set (__smtx_typeof diff) := by
+    rw [hEqArgs.1, typeof_set_singleton_eq]
+    exact hSingletonGuard
+  have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hXTy]
+    simp
+  have hXTyped := ihX hXNonNone
+  have hxSmt :
+      __eo_to_smt_type (__eo_typeof x) =
+        SmtType.Set (__smtx_typeof diff) := by
+    rw [← hXTyped]
+    exact hXTy
+  rcases TranslationProofs.eo_to_smt_type_eq_set hxSmt with ⟨U, hxEo, _hU⟩
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x)) =
+        SmtType.Bool := by
+    rw [hTranslate, typeof_eq_eq]
+    simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq,
+      hEqArgs.1, hSingletonNN]
+  exact hSmt.trans
+    (eo_to_smt_type_typeof_apply_set_is_singleton_of_set x U hxEo).symm
+
+/-- Unary `int.ispow2` on an integer argument: `Bool`. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_int_ispow2_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.int_ispow2) x)) := by
+  let geqTerm :=
+    SmtTerm.geq (__eo_to_smt x) (SmtTerm.Numeral 0)
+  let eqTerm :=
+    SmtTerm.eq (__eo_to_smt x)
+      (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt x)))
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x) =
+        SmtTerm.and geqTerm eqTerm := by
+    rfl
+  have hApplyNN :
+      term_has_non_none_type (SmtTerm.and geqTerm eqTerm) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  have hArgs :
+      __smtx_typeof geqTerm = SmtType.Bool ∧
+        __smtx_typeof eqTerm = SmtType.Bool :=
+    bool_binop_args_bool_of_non_none (op := SmtTerm.and)
+      (typeof_and_eq geqTerm eqTerm) hApplyNN
+  have hGeqNN : term_has_non_none_type geqTerm := by
+    unfold term_has_non_none_type
+    rw [hArgs.1]
+    simp
+  have hGeqArgs :
+      (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
+          __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int) ∨
+        (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
+          __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Real) :=
+    arith_binop_ret_bool_args_of_non_none (op := SmtTerm.geq)
+      (typeof_geq_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hGeqNN
+
+  have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int := by
+    rcases hGeqArgs with hInt | hReal
+    · exact hInt.1
+    · have hZeroReal := hReal.2
+      rw [typeof_numeral_eq] at hZeroReal
+      simp at hZeroReal
+  have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hArg]
+    simp
+  have hXTyped := ihX hXNonNone
+  have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+    rw [← hXTyped]
+    exact hArg
+  have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x)) = SmtType.Bool := by
+    rw [hTranslate, typeof_and_eq geqTerm eqTerm]
+    simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+  exact hSmt.trans (eo_to_smt_type_typeof_apply_int_ispow2_of_int x hxEo).symm
+
+/-- Unary `bvredand`, translated to `bvcomp x (bvnot 0)`: a one-bit vector. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_bvredand_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.bvredand) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x) =
+        let _v0 := __eo_to_smt x
+        SmtTerm.bvcomp _v0
+          (SmtTerm.bvnot
+            (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0)) := by
+    rfl
+  have hApplyNN :
+      term_has_non_none_type
+        (let _v0 := __eo_to_smt x
+         SmtTerm.bvcomp _v0
+           (SmtTerm.bvnot
+             (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0))) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  rcases bv_binop_ret_args_of_non_none
+      (op := SmtTerm.bvcomp) (ret := SmtType.BitVec 1)
+      (typeof_bvcomp_eq
+        (__eo_to_smt x)
+        (SmtTerm.bvnot (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)))
+      hApplyNN with
+    ⟨w, hArgX, hArgY⟩
+  have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hArgX]
+    simp
+  have hXTyped := ihX hXNonNone
+  have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+    rw [← hXTyped]
+    exact hArgX
+  have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+    eo_to_smt_type_eq_bitvec hxSmt
+  have hArgY' :
+      __smtx_typeof
+          (SmtTerm.bvnot
+            (SmtTerm.Binary (__eo_to_smt_bv_size (SmtType.BitVec w)) 0)) =
+        SmtType.BitVec w := by
+    simpa [hArgX] using hArgY
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x)) = SmtType.BitVec 1 := by
+    rw [hTranslate]
+    rw [typeof_bvcomp_eq]
+    rw [hArgX, hArgY']
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq, SmtEval.native_nateq]
+  exact hSmt.trans (eo_to_smt_type_typeof_apply_bvredand_of_bitvec x w hxEo).symm
+
+/-- Unary `abs` on an integer or real argument. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_abs_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.abs) x)) := by
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x) =
+        SmtTerm.abs (__eo_to_smt x) := by
+    rfl
+  have hApplyNN : term_has_non_none_type (SmtTerm.abs (__eo_to_smt x)) := by
+    unfold term_has_non_none_type
+    rw [← hTranslate]
+    exact hNonNone
+  rcases abs_arg_of_non_none (t := __eo_to_smt x) hApplyNN with hArgInt | hArgReal
+  · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgInt]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArgInt
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) =
+          SmtType.Int := by
+      rw [hTranslate, typeof_abs_eq]
+      simp [__smtx_typeof_arith_overload_op_1, hArgInt]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_abs_of_int x hxEo).symm
+  · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgReal]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
+      rw [← hXTyped]
+      exact hArgReal
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) =
+          SmtType.Real := by
+      rw [hTranslate, typeof_abs_eq]
+      simp [__smtx_typeof_arith_overload_op_1, hArgReal]
+    have hEo :
+        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.abs) x)) =
+          SmtType.Real := by
+      change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Real
+      rw [hxEo]
+      simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
+        native_ite, native_teq, native_not]
+    exact hSmt.trans hEo.symm
+
+/-- Unary `set.is_empty` on a set argument: `Bool`. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_set_is_empty_from_ih
+    (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.set_is_empty) x)) := by
+  let T := __eo_to_smt_set_elem_type (__smtx_typeof (__eo_to_smt x))
+  have hTranslate :
+      __eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x) =
+        SmtTerm.eq (__eo_to_smt x) (SmtTerm.set_empty T) := by
+    rfl
+  have hEqNN :
+      __smtx_typeof_eq
+          (__smtx_typeof (__eo_to_smt x))
+          (__smtx_typeof (SmtTerm.set_empty T)) ≠
+        SmtType.None := by
+    simpa [hTranslate, typeof_eq_eq] using hNonNone
+  have hEqArgs := smtx_typeof_eq_non_none hEqNN
+  have hEmptyNN :
+      __smtx_typeof (SmtTerm.set_empty T) ≠ SmtType.None := by
+    rw [← hEqArgs.1]
+    exact hEqArgs.2
+  have hEmptyGuard :
+      __smtx_typeof_guard_wf (SmtType.Set T) (SmtType.Set T) =
+        SmtType.Set T := by
+    exact smtx_typeof_guard_wf_of_non_none
+      (SmtType.Set T) (SmtType.Set T) (by
+        simpa [typeof_set_empty_eq] using hEmptyNN)
+  have hXTy :
+      __smtx_typeof (__eo_to_smt x) = SmtType.Set T := by
+    rw [hEqArgs.1, typeof_set_empty_eq]
+    exact hEmptyGuard
+  have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+    rw [hXTy]
+    simp
+  have hXTyped := ihX hXNonNone
+  have hxSmt :
+      __eo_to_smt_type (__eo_typeof x) = SmtType.Set T := by
+    rw [← hXTyped]
+    exact hXTy
+  rcases TranslationProofs.eo_to_smt_type_eq_set hxSmt with ⟨U, hxEo, _hU⟩
+  have hSmt :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x)) =
+        SmtType.Bool := by
+    rw [hTranslate, typeof_eq_eq]
+    simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq,
+      hEqArgs.1, hEmptyNN]
+  exact hSmt.trans
+    (eo_to_smt_type_typeof_apply_set_is_empty_of_set x U hxEo).symm
+
+/-- Unary applications `(UOp op) x`, for every operator but `distinct`. -/
+private theorem eo_to_smt_typeof_matches_translation_apply_uop_head
+    (op : UserOp) (x : Term)
+    (ihX :
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ->
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_type (__eo_typeof x))
+    (hNotDistinct : Term.UOp op ≠ Term.UOp UserOp.distinct)
+    (hNonNone :
+      __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) ≠ SmtType.None) :
+    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) =
+      __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp op) x)) := by
+  cases op
+  case distinct =>
+    exact False.elim (hNotDistinct rfl)
+  case _at_purify =>
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      intro hNone
+      apply hNonNone
+      change __smtx_typeof (SmtTerm._at_purify (__eo_to_smt x)) = SmtType.None
+      simpa [__smtx_typeof] using hNone
+    exact eo_to_smt_typeof_matches_translation_purify x (ihX hXNonNone)
+  case not =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.not) x) =
+          SmtTerm.not (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.not (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Bool := by
+      have hNotTy : __smtx_typeof (SmtTerm.not (__eo_to_smt x)) = SmtType.Bool := by
+        rcases smtx_typeof_not_bool_or_none (__eo_to_smt x) with hBool | hNone
+        · exact hBool
+        · exfalso
+          exact hApplyNN hNone
+      rw [typeof_not_eq] at hNotTy
+      cases h : __smtx_typeof (__eo_to_smt x) <;>
+        simp [native_ite, native_Teq, h] at hNotTy
+      rfl
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Bool := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Bool := eo_to_smt_type_eq_bool hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.not) x)) = SmtType.Bool := by
+      rw [hTranslate, typeof_not_eq]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_not_of_bool x hxEo).symm
+  case to_real =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.to_real) x) =
+          SmtTerm.to_real (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.to_real (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      to_real_arg_of_non_none (t := __eo_to_smt x) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgInt]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArgInt
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.to_real) x)) = SmtType.Real := by
+      rw [hTranslate, typeof_to_real_eq]
+      simp [hArgInt, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_to_real_of_int x hxEo).symm
+  case to_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.to_int) x) =
+          SmtTerm.to_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
+      real_arg_of_non_none (op := SmtTerm.to_int) (t := __eo_to_smt x)
+        (typeof_to_int_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.to_int) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_to_int_eq]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_to_int_of_real x hxEo).symm
+  case is_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.is_int) x) =
+          SmtTerm.is_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.is_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
+      real_arg_of_non_none (op := SmtTerm.is_int) (t := __eo_to_smt x)
+        (typeof_is_int_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.is_int) x)) = SmtType.Bool := by
+      rw [hTranslate, typeof_is_int_eq]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_is_int_of_real x hxEo).symm
+  case abs =>
+    exact eo_to_smt_typeof_matches_translation_apply_abs_from_ih x ihX hNonNone
+  case __eoo_neg_2 =>
+    exact eo_to_smt_typeof_matches_translation_apply_eoo_neg_2_from_ih x ihX hNonNone
+  case int_pow2 =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.int_pow2) x) =
+          SmtTerm.int_pow2 (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.int_pow2 (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.int_pow2)
+        (typeof_int_pow2_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_pow2) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_int_pow2_eq]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_int_pow2_of_int x hxEo).symm
+  case int_log2 =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.int_log2) x) =
+          SmtTerm.int_log2 (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.int_log2 (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.int_log2)
+        (typeof_int_log2_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_log2) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_int_log2_eq]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_int_log2_of_int x hxEo).symm
+  case int_ispow2 =>
+    exact eo_to_smt_typeof_matches_translation_apply_int_ispow2_from_ih x ihX hNonNone
+  case _at_int_div_by_zero =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp._at_int_div_by_zero) x) =
+          SmtTerm.div (__eo_to_smt x) (SmtTerm.Numeral 0) := by
+      rfl
+    have hApplyNN :
+        term_has_non_none_type
+          (SmtTerm.div (__eo_to_smt x) (SmtTerm.Numeral 0)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgs : __smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
+        __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int :=
+      int_binop_args_of_non_none (op := SmtTerm.div) (R := SmtType.Int)
+        (typeof_div_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgs.1]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArgs.1
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_int_div_by_zero) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_div_eq (__eo_to_smt x) (SmtTerm.Numeral 0)]
+      simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_at_int_div_by_zero_of_int x hxEo).symm
+  case _at_mod_by_zero =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp._at_mod_by_zero) x) =
+          SmtTerm.mod (__eo_to_smt x) (SmtTerm.Numeral 0) := by
+      rfl
+    have hApplyNN :
+        term_has_non_none_type
+          (SmtTerm.mod (__eo_to_smt x) (SmtTerm.Numeral 0)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgs : __smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
+        __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int :=
+      int_binop_args_of_non_none (op := SmtTerm.mod) (R := SmtType.Int)
+        (typeof_mod_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgs.1]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArgs.1
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_mod_by_zero) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_mod_eq (__eo_to_smt x) (SmtTerm.Numeral 0)]
+      simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_at_mod_by_zero_of_int x hxEo).symm
+  case _at_bvsize =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp._at_bvsize) x) =
+          let _v0 := __eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))
+          native_ite (native_zleq 0 _v0)
+            (SmtTerm._at_purify (SmtTerm.Numeral _v0))
+            SmtTerm.None := by
+      rfl
+    have hApplyNN :
+        term_has_non_none_type
+          (let _v0 := __eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))
+           native_ite (native_zleq 0 _v0)
+             (SmtTerm._at_purify (SmtTerm.Numeral _v0))
+             SmtTerm.None) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgExists : ∃ w : native_Nat, __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w := by
+      apply smtx_bv_sizeof_term_non_none (t := __eo_to_smt x)
+      unfold term_has_non_none_type at hApplyNN
+      exact hApplyNN
+    rcases hArgExists with ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_bvsize) x)) = SmtType.Int := by
+      have hWNonneg : native_zleq 0 (native_nat_to_int w) = true := by
+        simp [native_zleq, SmtEval.native_zleq, native_nat_to_int, SmtEval.native_nat_to_int]
+      rw [hTranslate, hArg]
+      simp [__eo_to_smt_bv_size, __smtx_typeof, native_ite, hWNonneg]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_at_bvsize_of_bitvec x w hxEo).symm
+  case bvnot =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.bvnot) x) =
+          SmtTerm.bvnot (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.bvnot (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases bv_unop_arg_of_non_none (op := SmtTerm.bvnot)
+        (typeof_bvnot_eq (__eo_to_smt x)) hApplyNN with ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvnot) x)) = SmtType.BitVec w := by
+      rw [hTranslate, typeof_bvnot_eq (__eo_to_smt x), hArg]
+      simp [__smtx_typeof_bv_op_1]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_bvnot_of_bitvec x w hxEo).symm
+  case bvneg =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.bvneg) x) =
+          SmtTerm.bvneg (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.bvneg (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases bv_unop_arg_of_non_none (op := SmtTerm.bvneg)
+        (typeof_bvneg_eq (__eo_to_smt x)) hApplyNN with ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvneg) x)) = SmtType.BitVec w := by
+      rw [hTranslate, typeof_bvneg_eq (__eo_to_smt x), hArg]
+      simp [__smtx_typeof_bv_op_1]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_bvneg_of_bitvec x w hxEo).symm
+  case bvnego =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.bvnego) x) =
+          SmtTerm.bvnego (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.bvnego (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.bvnego) (ret := SmtType.Bool)
+        (typeof_bvnego_eq (__eo_to_smt x)) hApplyNN with
+      ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvnego) x)) = SmtType.Bool := by
+      rw [hTranslate, typeof_bvnego_eq (__eo_to_smt x), hArg]
+      simp [__smtx_typeof_bv_op_1_ret]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_bvnego_of_bitvec x w hxEo).symm
+  case bvredand =>
+    exact eo_to_smt_typeof_matches_translation_apply_bvredand_from_ih x ihX hNonNone
+  case bvredor =>
+    exact eo_to_smt_typeof_matches_translation_apply_bvredor_from_ih x ihX hNonNone
+  case str_len =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) x) =
+          SmtTerm.str_len (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_len (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgExists : ∃ T, __smtx_typeof (__eo_to_smt x) = SmtType.Seq T := by
+      exact seq_arg_of_non_none_ret (op := SmtTerm.str_len)
+        (typeof_str_len_eq (__eo_to_smt x)) hApplyNN
+    rcases hArgExists with ⟨T, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq T := by
+      rw [← hXTyped]
+      exact hArg
+    rcases eo_to_smt_type_eq_seq hxSmt with ⟨V, hxEo, hV⟩
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_str_len_eq (__eo_to_smt x), hArg]
+      simp [__smtx_typeof_seq_op_1_ret]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_len_of_seq x V hxEo).symm
+  case str_rev =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) x) =
+          SmtTerm.str_rev (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_rev (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
+        (typeof_str_rev_eq (__eo_to_smt x)) hApplyNN with ⟨T, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq T := by
+      rw [← hXTyped]
+      exact hArg
+    rcases eo_to_smt_type_eq_seq hxSmt with ⟨V, hxEo, hV⟩
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) x)) = SmtType.Seq T := by
+      rw [hTranslate, typeof_str_rev_eq (__eo_to_smt x)]
+      simp [__smtx_typeof_seq_op_1, hArg]
+    have hEo :
+        __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.str_rev) x)) =
+          SmtType.Seq (__eo_to_smt_type V) :=
+      eo_to_smt_type_typeof_apply_str_rev_of_seq x V hxEo (by
+        intro hNone
+        rw [hxEo] at hxSmt
+        simp [__eo_to_smt_type, __smtx_typeof_guard, native_ite, native_Teq, hNone] at hxSmt)
+    rw [hV] at hEo
+    exact hSmt.trans hEo.symm
+  case str_to_lower =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_lower) x) =
+          SmtTerm.str_to_lower (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_to_lower (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_lower)
+        (typeof_str_to_lower_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_lower) x)) =
+          SmtType.Seq SmtType.Char := by
+      rw [hTranslate, typeof_str_to_lower_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_lower_of_seq_char x hxEo).symm
+  case str_to_upper =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_upper) x) =
+          SmtTerm.str_to_upper (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_to_upper (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_upper)
+        (typeof_str_to_upper_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_upper) x)) =
+          SmtType.Seq SmtType.Char := by
+      rw [hTranslate, typeof_str_to_upper_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_upper_of_seq_char x hxEo).symm
+  case str_to_code =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_code) x) =
+          SmtTerm.str_to_code (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_to_code (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_code)
+        (typeof_str_to_code_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_code) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_str_to_code_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_code_of_seq_char x hxEo).symm
+  case str_from_code =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_code) x) =
+          SmtTerm.str_from_code (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_from_code (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.str_from_code) (R := SmtType.Seq SmtType.Char)
+        (typeof_str_from_code_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_code) x)) =
+          SmtType.Seq SmtType.Char := by
+      rw [hTranslate, typeof_str_from_code_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_from_code_of_int x hxEo).symm
+  case str_is_digit =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_is_digit) x) =
+          SmtTerm.str_is_digit (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_is_digit (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_is_digit)
+        (typeof_str_is_digit_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_is_digit) x)) = SmtType.Bool := by
+      rw [hTranslate, typeof_str_is_digit_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_is_digit_of_seq_char x hxEo).symm
+  case str_to_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_int) x) =
+          SmtTerm.str_to_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_int)
+        (typeof_str_to_int_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_int) x)) = SmtType.Int := by
+      rw [hTranslate, typeof_str_to_int_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_int_of_seq_char x hxEo).symm
+  case _at_strings_stoi_non_digit =>
+    let digits :=
+      SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
+        (SmtTerm.String (native_string_lit "9"))
+    let nonDigit := SmtTerm.re_inter SmtTerm.re_allchar (SmtTerm.re_comp digits)
+    have hTranslate :
+        __eo_to_smt (Term._at_strings_stoi_non_digit x) =
+          SmtTerm.str_indexof_re (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0) := by
+      rfl
+    have hApplyNN :
+        term_has_non_none_type
+          (SmtTerm.str_indexof_re (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgs := str_indexof_re_args_of_non_none hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArgs.1]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArgs.1
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) :=
+      eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term._at_strings_stoi_non_digit x)) =
+          SmtType.Int := by
+      rw [hTranslate]
+      exact smtx_typeof_str_indexof_re_of_non_none
+        (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0) hApplyNN
+    exact hSmt.trans
+      (eo_to_smt_type_typeof_apply_at_strings_stoi_non_digit_of_seq_char x hxEo).symm
+  case str_from_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_int) x) =
+          SmtTerm.str_from_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_from_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.str_from_int) (R := SmtType.Seq SmtType.Char)
+        (typeof_str_from_int_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_int) x)) =
+          SmtType.Seq SmtType.Char := by
+      rw [hTranslate, typeof_str_from_int_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_from_int_of_int x hxEo).symm
+  case str_to_re =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_re) x) =
+          SmtTerm.str_to_re (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.str_to_re (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
+        (typeof_str_to_re_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_re) x)) = SmtType.RegLan := by
+      rw [hTranslate, typeof_str_to_re_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_re_of_seq_char x hxEo).symm
+  case re_mult =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) x) =
+          SmtTerm.re_mult (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.re_mult (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
+      reglan_arg_of_non_none (op := SmtTerm.re_mult)
+        (typeof_re_mult_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) x)) = SmtType.RegLan := by
+      rw [hTranslate, typeof_re_mult_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_re_mult_of_reglan x hxEo).symm
+  case re_plus =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.re_plus) x) =
+          SmtTerm.re_plus (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.re_plus (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
+      reglan_arg_of_non_none (op := SmtTerm.re_plus)
+        (typeof_re_plus_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_plus) x)) = SmtType.RegLan := by
+      rw [hTranslate, typeof_re_plus_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_re_plus_of_reglan x hxEo).symm
+  case re_opt =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.re_opt) x) =
+          SmtTerm.re_opt (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.re_opt (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
+      reglan_arg_of_non_none (op := SmtTerm.re_opt)
+        (typeof_re_opt_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_opt) x)) = SmtType.RegLan := by
+      rw [hTranslate, typeof_re_opt_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_re_opt_of_reglan x hxEo).symm
+  case re_comp =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.re_comp) x) =
+          SmtTerm.re_comp (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.re_comp (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
+      reglan_arg_of_non_none (op := SmtTerm.re_comp)
+        (typeof_re_comp_eq (__eo_to_smt x)) hApplyNN
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_comp) x)) = SmtType.RegLan := by
+      rw [hTranslate, typeof_re_comp_eq (__eo_to_smt x)]
+      simp [hArg, native_ite, native_Teq]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_re_comp_of_reglan x hxEo).symm
+  case seq_unit =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) x) =
+          SmtTerm.seq_unit (__eo_to_smt x) := by
+      rfl
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      intro hXNone
+      apply hNonNone
+      rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x), hXNone]
+      simp [__smtx_typeof_guard_wf, __smtx_type_wf, __smtx_type_wf_rec,
+        native_and, native_ite]
+    have hXTyped := ihX hXNonNone
+    have hxEoNonNone : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
+      rw [← hXTyped]
+      exact hXNonNone
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) x)) =
+          SmtType.Seq (__eo_to_smt_type (__eo_typeof x)) := by
+      have hGuardNN :
+          __smtx_typeof_guard_wf
+              (SmtType.Seq (__smtx_typeof (__eo_to_smt x)))
+              (SmtType.Seq (__smtx_typeof (__eo_to_smt x))) ≠
+            SmtType.None := by
+        rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x)] at hNonNone
+        exact hNonNone
+      have hGuard :
+          __smtx_typeof_guard_wf
+              (SmtType.Seq (__eo_to_smt_type (__eo_typeof x)))
+              (SmtType.Seq (__eo_to_smt_type (__eo_typeof x))) =
+            SmtType.Seq (__eo_to_smt_type (__eo_typeof x)) := by
+        rw [← hXTyped]
+        exact smtx_typeof_guard_wf_of_non_none
+          (SmtType.Seq (__smtx_typeof (__eo_to_smt x)))
+          (SmtType.Seq (__smtx_typeof (__eo_to_smt x))) hGuardNN
+      rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x), hXTyped]
+      exact hGuard
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_seq_unit_of_non_none x hxEoNonNone).symm
+  case set_singleton =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.set_singleton) x) =
+          SmtTerm.set_singleton (__eo_to_smt x) := by
+      rfl
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      intro hXNone
+      apply hNonNone
+      rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x), hXNone]
+      simp [__smtx_typeof_guard_wf, __smtx_type_wf, __smtx_type_wf_rec,
+        native_and, native_ite]
+    have hXTyped := ihX hXNonNone
+    have hxEoNonNone : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
+      rw [← hXTyped]
+      exact hXNonNone
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_singleton) x)) =
+          SmtType.Set (__eo_to_smt_type (__eo_typeof x)) := by
+      have hGuardNN :
+          __smtx_typeof_guard_wf
+              (SmtType.Set (__smtx_typeof (__eo_to_smt x)))
+              (SmtType.Set (__smtx_typeof (__eo_to_smt x))) ≠
+            SmtType.None := by
+        rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x)] at hNonNone
+        exact hNonNone
+      have hGuard :
+          __smtx_typeof_guard_wf
+              (SmtType.Set (__eo_to_smt_type (__eo_typeof x)))
+              (SmtType.Set (__eo_to_smt_type (__eo_typeof x))) =
+            SmtType.Set (__eo_to_smt_type (__eo_typeof x)) := by
+        rw [← hXTyped]
+        exact smtx_typeof_guard_wf_of_non_none
+          (SmtType.Set (__smtx_typeof (__eo_to_smt x)))
+          (SmtType.Set (__smtx_typeof (__eo_to_smt x))) hGuardNN
+      rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x), hXTyped]
+      exact hGuard
+    exact hSmt.trans
+      (eo_to_smt_type_typeof_apply_set_singleton_of_non_none x hxEoNonNone).symm
+  case set_choose =>
+    exact eo_to_smt_typeof_matches_translation_apply_set_choose x ihX hNonNone
+  case set_is_empty =>
+    exact eo_to_smt_typeof_matches_translation_apply_set_is_empty_from_ih x ihX hNonNone
+  case set_is_singleton =>
+    exact eo_to_smt_typeof_matches_translation_apply_set_is_singleton_from_ih x ihX hNonNone
+  case _at_div_by_zero =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp._at_div_by_zero) x) =
+          SmtTerm.qdiv (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1)) := by
+      rfl
+    have hApplyNN :
+        term_has_non_none_type
+          (SmtTerm.qdiv (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1))) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    have hArgs :
+        (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
+            __smtx_typeof (SmtTerm.Rational (native_mk_rational 0 1)) = SmtType.Int) ∨
+          (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
+            __smtx_typeof (SmtTerm.Rational (native_mk_rational 0 1)) = SmtType.Real) :=
+      arith_binop_ret_args_of_non_none (op := SmtTerm.qdiv) (R := SmtType.Real)
+        (typeof_qdiv_eq (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1))) hApplyNN
+    have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real := by
+      rcases hArgs with hInt | hReal
+      · have hZeroInt := hInt.2
+        rw [typeof_rational_eq] at hZeroInt
+        cases hZeroInt
+      · exact hReal.1
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
+    have hSmt :
+        __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_div_by_zero) x)) = SmtType.Real := by
+      rw [hTranslate, typeof_qdiv_eq (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1)),
+        typeof_rational_eq, hArg]
+      simp [__smtx_typeof_arith_overload_op_2_ret]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_at_div_by_zero_of_real x hxEo).symm
+  case ubv_to_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.ubv_to_int) x) =
+          SmtTerm.ubv_to_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.ubv_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.ubv_to_int) (ret := SmtType.Int)
+        (by rw [__smtx_typeof.eq_def] <;> simp only) hApplyNN with
+      ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.ubv_to_int) x)) = SmtType.Int := by
+      rw [hTranslate]
+      rw [__smtx_typeof.eq_def] <;> simp only
+      rw [hArg]
+      simp [__smtx_typeof_bv_op_1_ret]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_ubv_to_int_of_bitvec x w hxEo).symm
+  case sbv_to_int =>
+    have hTranslate :
+        __eo_to_smt (Term.Apply (Term.UOp UserOp.sbv_to_int) x) =
+          SmtTerm.sbv_to_int (__eo_to_smt x) := by
+      rfl
+    have hApplyNN : term_has_non_none_type (SmtTerm.sbv_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      rw [← hTranslate]
+      exact hNonNone
+    rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.sbv_to_int) (ret := SmtType.Int)
+        (by rw [__smtx_typeof.eq_def] <;> simp only) hApplyNN with
+      ⟨w, hArg⟩
+    have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
+      rw [hArg]
+      simp
+    have hXTyped := ihX hXNonNone
+    have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
+      rw [← hXTyped]
+      exact hArg
+    have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
+      eo_to_smt_type_eq_bitvec hxSmt
+    have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.sbv_to_int) x)) = SmtType.Int := by
+      rw [hTranslate]
+      rw [__smtx_typeof.eq_def] <;> simp only
+      rw [hArg]
+      simp [__smtx_typeof_bv_op_1_ret]
+    exact hSmt.trans (eo_to_smt_type_typeof_apply_sbv_to_int_of_bitvec x w hxEo).symm
+  all_goals
+    refine eo_to_smt_typeof_matches_translation_apply_uop_remaining_obligation _ x ?_ hNonNone
+    first
+    | change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) = SmtType.None
+      exact typeof_apply_none_eq (__eo_to_smt x)
+    | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_allchar (__eo_to_smt x)) = SmtType.None
+      exact typeof_apply_reglan_head_eq_none _ _
+        (by unfold __smtx_typeof; rfl)
+        (by intro s d i j h; cases h)
+        (by intro s d i h; cases h)
+    | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_none (__eo_to_smt x)) = SmtType.None
+      exact typeof_apply_reglan_head_eq_none _ _
+        (by unfold __smtx_typeof; rfl)
+        (by intro s d i j h; cases h)
+        (by intro s d i h; cases h)
+    | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_all (__eo_to_smt x)) = SmtType.None
+      exact typeof_apply_reglan_head_eq_none _ _
+        (by unfold __smtx_typeof; rfl)
+        (by intro s d i j h; cases h)
+        (by intro s d i h; cases h)
+    | change
+        __smtx_typeof
+            (SmtTerm.Apply
+              (SmtTerm.DtCons (native_string_lit "@Tuple")
+                (__eo_to_smt_tuple_decl
+                  (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) 0)
+              (__eo_to_smt x)) =
+          SmtType.None
+      exact typeof_apply_tuple_unit_eq_none (__eo_to_smt x)
 
 theorem eo_to_smt_typeof_matches_translation_apply
     (f x : Term)
@@ -14864,7 +16146,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
             generic_apply_type
               (SmtTerm.Var s (__eo_to_smt_type T))
               (__eo_to_smt x) := by
-          exact generic_apply_type_of_non_special_head _ _
+          exact generic_apply_type_of_non_datatype_head
             (by intro s' d i j h; cases h)
             (by intro s' d i h; cases h)
         have hApplyNN' :
@@ -14893,7 +16175,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
             generic_apply_type
               (SmtTerm.Var s (__eo_to_smt_type T))
               (__eo_to_smt x) := by
-          exact generic_apply_type_of_non_special_head _ _
+          exact generic_apply_type_of_non_datatype_head
             (by intro s' d i j h; cases h)
             (by intro s' d i h; cases h)
         rw [hTranslate, hGenericApply]
@@ -14967,7 +16249,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
           generic_apply_type
             (SmtTerm.DtCons s (__eo_to_smt_datatype_decl d) i)
             (__eo_to_smt x) := by
-        exact generic_apply_type_of_non_special_head _ _
+        exact generic_apply_type_of_non_datatype_head
           (by intro s' d' i' j h; cases h)
           (by intro s' d' i' h; cases h)
       have hApplyNN' :
@@ -14984,7 +16266,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
           generic_apply_type
             (SmtTerm.DtCons s (__eo_to_smt_datatype_decl d) i)
             (__eo_to_smt x) := by
-        exact generic_apply_type_of_non_special_head _ _
+        exact generic_apply_type_of_non_datatype_head
           (by intro s' d' i' j h; cases h)
           (by intro s' d' i' h; cases h)
       rw [hTranslate, hGenericApply]
@@ -15050,7 +16332,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
           generic_apply_type
             (SmtTerm.UConst (native_uconst_id i) (__eo_to_smt_type T))
             (__eo_to_smt x) := by
-        exact generic_apply_type_of_non_special_head _ _
+        exact generic_apply_type_of_non_datatype_head
           (by intro s' d i' j h; cases h)
           (by intro s' d i' h; cases h)
       have hApplyNN' :
@@ -15083,7 +16365,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
           generic_apply_type
             (SmtTerm.UConst (native_uconst_id i) (__eo_to_smt_type T))
             (__eo_to_smt x) := by
-        exact generic_apply_type_of_non_special_head _ _
+        exact generic_apply_type_of_non_datatype_head
           (by intro s' d i' j h; cases h)
           (by intro s' d i' h; cases h)
       rw [hTranslate, hGenericApply]
@@ -15220,7 +16502,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
                 (SmtTerm.UConst (native_const_id (__eo_to_smt_nat y))
                   (__eo_to_smt_type z))
                 (__eo_to_smt x) := by
-            exact generic_apply_type_of_non_special_head _ _
+            exact generic_apply_type_of_non_datatype_head
               (by intro s' d i' j h; cases h)
               (by intro s' d i' h; cases h)
           have hApplyNN' :
@@ -15263,7 +16545,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
                 (SmtTerm.UConst (native_const_id (__eo_to_smt_nat y))
                   (__eo_to_smt_type z))
                 (__eo_to_smt x) := by
-            exact generic_apply_type_of_non_special_head _ _
+            exact generic_apply_type_of_non_datatype_head
               (by intro s' d i' j h; cases h)
               (by intro s' d i' h; cases h)
           rw [hTranslate, hGenericApply]
@@ -15313,7 +16595,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
       have hGeneric :
           generic_apply_type
             (__eo_to_smt (Term._at_quantifiers_skolemize y z)) (__eo_to_smt x) := by
-        exact generic_apply_type_of_non_special_head _ _
+        exact generic_apply_type_of_non_datatype_head
           (eo_to_smt_quant_skolemize_top_ne_dt_sel y z)
           (eo_to_smt_quant_skolemize_top_ne_dt_tester y z)
       have hApplyNN :
@@ -15356,7 +16638,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
       let head := Term.UOp3 UserOp3._at_witness_string_length y z w
       exact eo_to_smt_typeof_matches_translation_apply_generic_from_ih_of_valid
         head x ihFAll ihXAll
-        (generic_apply_type_of_non_special_head _ _
+        (generic_apply_type_of_non_datatype_head
           (by
             intro s d i j h
             change native_ite (__eo_to_smt_nat_is_valid z)
@@ -15385,1287 +16667,7 @@ theorem eo_to_smt_typeof_matches_translation_apply
         (by rfl)
         hNonNone
   case UOp op =>
-    cases op
-    case distinct =>
-      exact False.elim (hNotDistinct rfl)
-    case _at_purify =>
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        intro hNone
-        apply hNonNone
-        change __smtx_typeof (SmtTerm._at_purify (__eo_to_smt x)) = SmtType.None
-        simpa [__smtx_typeof] using hNone
-      exact eo_to_smt_typeof_matches_translation_purify x (ihX hXNonNone)
-    case not =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.not) x) =
-            SmtTerm.not (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.not (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Bool := by
-        have hNotTy : __smtx_typeof (SmtTerm.not (__eo_to_smt x)) = SmtType.Bool := by
-          rcases smtx_typeof_not_bool_or_none (__eo_to_smt x) with hBool | hNone
-          · exact hBool
-          · exfalso
-            exact hApplyNN hNone
-        rw [typeof_not_eq] at hNotTy
-        cases h : __smtx_typeof (__eo_to_smt x) <;>
-          simp [native_ite, native_Teq, h] at hNotTy
-        rfl
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Bool := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Bool := eo_to_smt_type_eq_bool hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.not) x)) = SmtType.Bool := by
-        rw [hTranslate, typeof_not_eq]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_not_of_bool x hxEo).symm
-    case to_real =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.to_real) x) =
-            SmtTerm.to_real (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.to_real (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        to_real_arg_of_non_none (t := __eo_to_smt x) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgInt]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArgInt
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.to_real) x)) = SmtType.Real := by
-        rw [hTranslate, typeof_to_real_eq]
-        simp [hArgInt, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_to_real_of_int x hxEo).symm
-    case to_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.to_int) x) =
-            SmtTerm.to_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
-        real_arg_of_non_none (op := SmtTerm.to_int) (t := __eo_to_smt x)
-          (typeof_to_int_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.to_int) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_to_int_eq]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_to_int_of_real x hxEo).symm
-    case is_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.is_int) x) =
-            SmtTerm.is_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.is_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
-        real_arg_of_non_none (op := SmtTerm.is_int) (t := __eo_to_smt x)
-          (typeof_is_int_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.is_int) x)) = SmtType.Bool := by
-        rw [hTranslate, typeof_is_int_eq]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_is_int_of_real x hxEo).symm
-    case abs =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x) =
-            SmtTerm.abs (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.abs (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases abs_arg_of_non_none (t := __eo_to_smt x) hApplyNN with hArgInt | hArgReal
-      · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-          rw [hArgInt]
-          simp
-        have hXTyped := ihX hXNonNone
-        have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-          rw [← hXTyped]
-          exact hArgInt
-        have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-        have hSmt :
-            __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) =
-              SmtType.Int := by
-          rw [hTranslate, typeof_abs_eq]
-          simp [__smtx_typeof_arith_overload_op_1, hArgInt]
-        exact hSmt.trans (eo_to_smt_type_typeof_apply_abs_of_int x hxEo).symm
-      · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-          rw [hArgReal]
-          simp
-        have hXTyped := ihX hXNonNone
-        have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
-          rw [← hXTyped]
-          exact hArgReal
-        have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
-        have hSmt :
-            __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.abs) x)) =
-              SmtType.Real := by
-          rw [hTranslate, typeof_abs_eq]
-          simp [__smtx_typeof_arith_overload_op_1, hArgReal]
-        have hEo :
-            __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.abs) x)) =
-              SmtType.Real := by
-          change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Real
-          rw [hxEo]
-          simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
-            native_ite, native_teq, native_not]
-        exact hSmt.trans hEo.symm
-    case __eoo_neg_2 =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x) =
-            SmtTerm.uneg (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.uneg (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int ∨
-            __smtx_typeof (__eo_to_smt x) = SmtType.Real := by
-        unfold term_has_non_none_type at hApplyNN
-        rw [typeof_uneg_eq] at hApplyNN
-        cases hTy : __smtx_typeof (__eo_to_smt x) <;>
-          simp [__smtx_typeof_arith_overload_op_1, hTy] at hApplyNN
-        · exact Or.inl rfl
-        · exact Or.inr rfl
-      rcases hArg with hArgInt | hArgReal
-      · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-          rw [hArgInt]
-          simp
-        have hXTyped := ihX hXNonNone
-        have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-          rw [← hXTyped]
-          exact hArgInt
-        have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-        have hSmt :
-            __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
-              SmtType.Int := by
-          rw [hTranslate, typeof_uneg_eq]
-          simp [__smtx_typeof_arith_overload_op_1, hArgInt]
-        have hEo :
-            __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
-              SmtType.Int := by
-          change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Int
-          rw [hxEo]
-          simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
-            native_ite, native_teq, native_not]
-        exact hSmt.trans hEo.symm
-      · have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-          rw [hArgReal]
-          simp
-        have hXTyped := ihX hXNonNone
-        have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
-          rw [← hXTyped]
-          exact hArgReal
-        have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
-        have hSmt :
-            __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
-              SmtType.Real := by
-          rw [hTranslate, typeof_uneg_eq]
-          simp [__smtx_typeof_arith_overload_op_1, hArgReal]
-        have hEo :
-            __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.__eoo_neg_2) x)) =
-              SmtType.Real := by
-          change __eo_to_smt_type (__eo_typeof_abs (__eo_typeof x)) = SmtType.Real
-          rw [hxEo]
-          simp [__eo_typeof_abs, __eo_requires, __is_arith_type,
-            native_ite, native_teq, native_not]
-        exact hSmt.trans hEo.symm
-    case int_pow2 =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.int_pow2) x) =
-            SmtTerm.int_pow2 (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.int_pow2 (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.int_pow2)
-          (typeof_int_pow2_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_pow2) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_int_pow2_eq]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_int_pow2_of_int x hxEo).symm
-    case int_log2 =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.int_log2) x) =
-            SmtTerm.int_log2 (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.int_log2 (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.int_log2)
-          (typeof_int_log2_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_log2) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_int_log2_eq]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_int_log2_of_int x hxEo).symm
-    case int_ispow2 =>
-      let geqTerm :=
-        SmtTerm.geq (__eo_to_smt x) (SmtTerm.Numeral 0)
-      let eqTerm :=
-        SmtTerm.eq (__eo_to_smt x)
-          (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt x)))
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x) =
-            SmtTerm.and geqTerm eqTerm := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type (SmtTerm.and geqTerm eqTerm) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgs :
-          __smtx_typeof geqTerm = SmtType.Bool ∧
-            __smtx_typeof eqTerm = SmtType.Bool :=
-        bool_binop_args_bool_of_non_none (op := SmtTerm.and)
-          (typeof_and_eq geqTerm eqTerm) hApplyNN
-      have hGeqNN : term_has_non_none_type geqTerm := by
-        unfold term_has_non_none_type
-        rw [hArgs.1]
-        simp
-      have hGeqArgs :
-          (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
-              __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int) ∨
-            (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
-              __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Real) :=
-        arith_binop_ret_bool_args_of_non_none (op := SmtTerm.geq)
-          (typeof_geq_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hGeqNN
-
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int := by
-        rcases hGeqArgs with hInt | hReal
-        · exact hInt.1
-        · have hZeroReal := hReal.2
-          rw [typeof_numeral_eq] at hZeroReal
-          simp at hZeroReal
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.int_ispow2) x)) = SmtType.Bool := by
-        rw [hTranslate, typeof_and_eq geqTerm eqTerm]
-        simp [hArgs.1, hArgs.2, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_int_ispow2_of_int x hxEo).symm
-    case _at_int_div_by_zero =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp._at_int_div_by_zero) x) =
-            SmtTerm.div (__eo_to_smt x) (SmtTerm.Numeral 0) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (SmtTerm.div (__eo_to_smt x) (SmtTerm.Numeral 0)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgs : __smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
-          __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int :=
-        int_binop_args_of_non_none (op := SmtTerm.div) (R := SmtType.Int)
-          (typeof_div_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgs.1]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArgs.1
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_int_div_by_zero) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_div_eq (__eo_to_smt x) (SmtTerm.Numeral 0)]
-        simp [hArgs.1, hArgs.2, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_at_int_div_by_zero_of_int x hxEo).symm
-    case _at_mod_by_zero =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp._at_mod_by_zero) x) =
-            SmtTerm.mod (__eo_to_smt x) (SmtTerm.Numeral 0) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (SmtTerm.mod (__eo_to_smt x) (SmtTerm.Numeral 0)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgs : __smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
-          __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int :=
-        int_binop_args_of_non_none (op := SmtTerm.mod) (R := SmtType.Int)
-          (typeof_mod_eq (__eo_to_smt x) (SmtTerm.Numeral 0)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgs.1]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArgs.1
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_mod_by_zero) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_mod_eq (__eo_to_smt x) (SmtTerm.Numeral 0)]
-        simp [hArgs.1, hArgs.2, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_at_mod_by_zero_of_int x hxEo).symm
-    case _at_bvsize =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp._at_bvsize) x) =
-            let _v0 := __eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))
-            native_ite (native_zleq 0 _v0)
-              (SmtTerm._at_purify (SmtTerm.Numeral _v0))
-              SmtTerm.None := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (let _v0 := __eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))
-             native_ite (native_zleq 0 _v0)
-               (SmtTerm._at_purify (SmtTerm.Numeral _v0))
-               SmtTerm.None) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgExists : ∃ w : native_Nat, __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w := by
-        apply smtx_bv_sizeof_term_non_none (t := __eo_to_smt x)
-        unfold term_has_non_none_type at hApplyNN
-        exact hApplyNN
-      rcases hArgExists with ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_bvsize) x)) = SmtType.Int := by
-        have hWNonneg : native_zleq 0 (native_nat_to_int w) = true := by
-          simp [native_zleq, SmtEval.native_zleq, native_nat_to_int, SmtEval.native_nat_to_int]
-        rw [hTranslate, hArg]
-        simp [__eo_to_smt_bv_size, __smtx_typeof, native_ite, hWNonneg]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_at_bvsize_of_bitvec x w hxEo).symm
-    case bvnot =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.bvnot) x) =
-            SmtTerm.bvnot (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.bvnot (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_unop_arg_of_non_none (op := SmtTerm.bvnot)
-          (typeof_bvnot_eq (__eo_to_smt x)) hApplyNN with ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvnot) x)) = SmtType.BitVec w := by
-        rw [hTranslate, typeof_bvnot_eq (__eo_to_smt x), hArg]
-        simp [__smtx_typeof_bv_op_1]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_bvnot_of_bitvec x w hxEo).symm
-    case bvneg =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.bvneg) x) =
-            SmtTerm.bvneg (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.bvneg (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_unop_arg_of_non_none (op := SmtTerm.bvneg)
-          (typeof_bvneg_eq (__eo_to_smt x)) hApplyNN with ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvneg) x)) = SmtType.BitVec w := by
-        rw [hTranslate, typeof_bvneg_eq (__eo_to_smt x), hArg]
-        simp [__smtx_typeof_bv_op_1]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_bvneg_of_bitvec x w hxEo).symm
-    case bvnego =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.bvnego) x) =
-            SmtTerm.bvnego (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.bvnego (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.bvnego) (ret := SmtType.Bool)
-          (typeof_bvnego_eq (__eo_to_smt x)) hApplyNN with
-        ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvnego) x)) = SmtType.Bool := by
-        rw [hTranslate, typeof_bvnego_eq (__eo_to_smt x), hArg]
-        simp [__smtx_typeof_bv_op_1_ret]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_bvnego_of_bitvec x w hxEo).symm
-    case bvredand =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x) =
-            let _v0 := __eo_to_smt x
-            SmtTerm.bvcomp _v0
-              (SmtTerm.bvnot
-                (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0)) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (let _v0 := __eo_to_smt x
-             SmtTerm.bvcomp _v0
-               (SmtTerm.bvnot
-                 (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0))) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_binop_ret_args_of_non_none
-          (op := SmtTerm.bvcomp) (ret := SmtType.BitVec 1)
-          (typeof_bvcomp_eq
-            (__eo_to_smt x)
-            (SmtTerm.bvnot (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)))
-          hApplyNN with
-        ⟨w, hArgX, hArgY⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgX]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArgX
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hArgY' :
-          __smtx_typeof
-              (SmtTerm.bvnot
-                (SmtTerm.Binary (__eo_to_smt_bv_size (SmtType.BitVec w)) 0)) =
-            SmtType.BitVec w := by
-        simpa [hArgX] using hArgY
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredand) x)) = SmtType.BitVec 1 := by
-        rw [hTranslate]
-        rw [typeof_bvcomp_eq]
-        rw [hArgX, hArgY']
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq, SmtEval.native_nateq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_bvredand_of_bitvec x w hxEo).symm
-    case bvredor =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x) =
-            let _v0 := __eo_to_smt x
-            SmtTerm.bvnot
-              (SmtTerm.bvcomp _v0
-                (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0)) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (let _v0 := __eo_to_smt x
-             SmtTerm.bvnot
-               (SmtTerm.bvcomp _v0
-                 (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof _v0)) 0))) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hInner :
-          ∃ w : native_Nat,
-            __smtx_typeof
-                (SmtTerm.bvcomp
-                  (__eo_to_smt x)
-                  (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) =
-              SmtType.BitVec w := by
-        rcases bv_unop_arg_of_non_none (op := SmtTerm.bvnot)
-            (typeof_bvnot_eq
-              (SmtTerm.bvcomp
-                (__eo_to_smt x)
-                (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)))
-            hApplyNN with ⟨w, hInner⟩
-        exact ⟨w, hInner⟩
-      rcases hInner with ⟨_, hInnerTy⟩
-      have hInnerNN :
-          term_has_non_none_type
-            (SmtTerm.bvcomp
-              (__eo_to_smt x)
-              (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) := by
-        unfold term_has_non_none_type
-        rw [hInnerTy]
-        simp
-      rcases bv_binop_ret_args_of_non_none
-          (op := SmtTerm.bvcomp) (ret := SmtType.BitVec 1)
-          (typeof_bvcomp_eq
-            (__eo_to_smt x)
-            (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0))
-          hInnerNN with
-        ⟨w, hArgX, hArgY⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgX]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArgX
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hArgY' :
-          __smtx_typeof (SmtTerm.Binary (__eo_to_smt_bv_size (SmtType.BitVec w)) 0) =
-            SmtType.BitVec w := by
-        simpa [hArgX] using hArgY
-      have hInnerOne :
-          __smtx_typeof
-              (SmtTerm.bvcomp
-                (__eo_to_smt x)
-                (SmtTerm.Binary (__eo_to_smt_bv_size (__smtx_typeof (__eo_to_smt x))) 0)) =
-            SmtType.BitVec 1 := by
-        rw [typeof_bvcomp_eq]
-        rw [hArgX, hArgY']
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq, SmtEval.native_nateq]
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.bvredor) x)) = SmtType.BitVec 1 := by
-        rw [hTranslate, typeof_bvnot_eq]
-        rw [hInnerOne]
-        simp [__smtx_typeof_bv_op_1]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_bvredor_of_bitvec x w hxEo).symm
-    case str_len =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) x) =
-            SmtTerm.str_len (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_len (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgExists : ∃ T, __smtx_typeof (__eo_to_smt x) = SmtType.Seq T := by
-        exact seq_arg_of_non_none_ret (op := SmtTerm.str_len)
-          (typeof_str_len_eq (__eo_to_smt x)) hApplyNN
-      rcases hArgExists with ⟨T, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq T := by
-        rw [← hXTyped]
-        exact hArg
-      rcases eo_to_smt_type_eq_seq hxSmt with ⟨V, hxEo, hV⟩
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_len) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_str_len_eq (__eo_to_smt x), hArg]
-        simp [__smtx_typeof_seq_op_1_ret]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_len_of_seq x V hxEo).symm
-    case str_rev =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) x) =
-            SmtTerm.str_rev (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_rev (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
-          (typeof_str_rev_eq (__eo_to_smt x)) hApplyNN with ⟨T, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq T := by
-        rw [← hXTyped]
-        exact hArg
-      rcases eo_to_smt_type_eq_seq hxSmt with ⟨V, hxEo, hV⟩
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_rev) x)) = SmtType.Seq T := by
-        rw [hTranslate, typeof_str_rev_eq (__eo_to_smt x)]
-        simp [__smtx_typeof_seq_op_1, hArg]
-      have hEo :
-          __eo_to_smt_type (__eo_typeof (Term.Apply (Term.UOp UserOp.str_rev) x)) =
-            SmtType.Seq (__eo_to_smt_type V) :=
-        eo_to_smt_type_typeof_apply_str_rev_of_seq x V hxEo (by
-          intro hNone
-          rw [hxEo] at hxSmt
-          simp [__eo_to_smt_type, __smtx_typeof_guard, native_ite, native_Teq, hNone] at hxSmt)
-      rw [hV] at hEo
-      exact hSmt.trans hEo.symm
-    case str_to_lower =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_lower) x) =
-            SmtTerm.str_to_lower (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_to_lower (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_lower)
-          (typeof_str_to_lower_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_lower) x)) =
-            SmtType.Seq SmtType.Char := by
-        rw [hTranslate, typeof_str_to_lower_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_lower_of_seq_char x hxEo).symm
-    case str_to_upper =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_upper) x) =
-            SmtTerm.str_to_upper (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_to_upper (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_upper)
-          (typeof_str_to_upper_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_upper) x)) =
-            SmtType.Seq SmtType.Char := by
-        rw [hTranslate, typeof_str_to_upper_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_upper_of_seq_char x hxEo).symm
-    case str_to_code =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_code) x) =
-            SmtTerm.str_to_code (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_to_code (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_code)
-          (typeof_str_to_code_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_code) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_str_to_code_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_code_of_seq_char x hxEo).symm
-    case str_from_code =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_code) x) =
-            SmtTerm.str_from_code (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_from_code (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.str_from_code) (R := SmtType.Seq SmtType.Char)
-          (typeof_str_from_code_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_code) x)) =
-            SmtType.Seq SmtType.Char := by
-        rw [hTranslate, typeof_str_from_code_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_from_code_of_int x hxEo).symm
-    case str_is_digit =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_is_digit) x) =
-            SmtTerm.str_is_digit (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_is_digit (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_is_digit)
-          (typeof_str_is_digit_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_is_digit) x)) = SmtType.Bool := by
-        rw [hTranslate, typeof_str_is_digit_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_is_digit_of_seq_char x hxEo).symm
-    case str_to_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_int) x) =
-            SmtTerm.str_to_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_int)
-          (typeof_str_to_int_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_int) x)) = SmtType.Int := by
-        rw [hTranslate, typeof_str_to_int_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_int_of_seq_char x hxEo).symm
-    case _at_strings_stoi_non_digit =>
-      let digits :=
-        SmtTerm.re_range (SmtTerm.String (native_string_lit "0"))
-          (SmtTerm.String (native_string_lit "9"))
-      let nonDigit := SmtTerm.re_inter SmtTerm.re_allchar (SmtTerm.re_comp digits)
-      have hTranslate :
-          __eo_to_smt (Term._at_strings_stoi_non_digit x) =
-            SmtTerm.str_indexof_re (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (SmtTerm.str_indexof_re (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgs := str_indexof_re_args_of_non_none hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArgs.1]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArgs.1
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) :=
-        eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term._at_strings_stoi_non_digit x)) =
-            SmtType.Int := by
-        rw [hTranslate]
-        exact smtx_typeof_str_indexof_re_of_non_none
-          (__eo_to_smt x) nonDigit (SmtTerm.Numeral 0) hApplyNN
-      exact hSmt.trans
-        (eo_to_smt_type_typeof_apply_at_strings_stoi_non_digit_of_seq_char x hxEo).symm
-    case str_from_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_int) x) =
-            SmtTerm.str_from_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_from_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.str_from_int) (R := SmtType.Seq SmtType.Char)
-          (typeof_str_from_int_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Int := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Int) := eo_to_smt_type_eq_int hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_from_int) x)) =
-            SmtType.Seq SmtType.Char := by
-        rw [hTranslate, typeof_str_from_int_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_from_int_of_int x hxEo).symm
-    case str_to_re =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_re) x) =
-            SmtTerm.str_to_re (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.str_to_re (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
-          (typeof_str_to_re_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Seq SmtType.Char := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := eo_to_smt_type_eq_seq_char hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.str_to_re) x)) = SmtType.RegLan := by
-        rw [hTranslate, typeof_str_to_re_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_str_to_re_of_seq_char x hxEo).symm
-    case re_mult =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) x) =
-            SmtTerm.re_mult (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.re_mult (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
-        reglan_arg_of_non_none (op := SmtTerm.re_mult)
-          (typeof_re_mult_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) x)) = SmtType.RegLan := by
-        rw [hTranslate, typeof_re_mult_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_re_mult_of_reglan x hxEo).symm
-    case re_plus =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.re_plus) x) =
-            SmtTerm.re_plus (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.re_plus (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
-        reglan_arg_of_non_none (op := SmtTerm.re_plus)
-          (typeof_re_plus_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_plus) x)) = SmtType.RegLan := by
-        rw [hTranslate, typeof_re_plus_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_re_plus_of_reglan x hxEo).symm
-    case re_opt =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.re_opt) x) =
-            SmtTerm.re_opt (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.re_opt (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
-        reglan_arg_of_non_none (op := SmtTerm.re_opt)
-          (typeof_re_opt_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_opt) x)) = SmtType.RegLan := by
-        rw [hTranslate, typeof_re_opt_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_re_opt_of_reglan x hxEo).symm
-    case re_comp =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.re_comp) x) =
-            SmtTerm.re_comp (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.re_comp (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.RegLan :=
-        reglan_arg_of_non_none (op := SmtTerm.re_comp)
-          (typeof_re_comp_eq (__eo_to_smt x)) hApplyNN
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.RegLan := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.RegLan) := eo_to_smt_type_eq_reglan hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_comp) x)) = SmtType.RegLan := by
-        rw [hTranslate, typeof_re_comp_eq (__eo_to_smt x)]
-        simp [hArg, native_ite, native_Teq]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_re_comp_of_reglan x hxEo).symm
-    case seq_unit =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) x) =
-            SmtTerm.seq_unit (__eo_to_smt x) := by
-        rfl
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        intro hXNone
-        apply hNonNone
-        rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x), hXNone]
-        simp [__smtx_typeof_guard_wf, __smtx_type_wf, __smtx_type_wf_rec,
-          native_and, native_ite]
-      have hXTyped := ihX hXNonNone
-      have hxEoNonNone : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
-        rw [← hXTyped]
-        exact hXNonNone
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.seq_unit) x)) =
-            SmtType.Seq (__eo_to_smt_type (__eo_typeof x)) := by
-        have hGuardNN :
-            __smtx_typeof_guard_wf
-                (SmtType.Seq (__smtx_typeof (__eo_to_smt x)))
-                (SmtType.Seq (__smtx_typeof (__eo_to_smt x))) ≠
-              SmtType.None := by
-          rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x)] at hNonNone
-          exact hNonNone
-        have hGuard :
-            __smtx_typeof_guard_wf
-                (SmtType.Seq (__eo_to_smt_type (__eo_typeof x)))
-                (SmtType.Seq (__eo_to_smt_type (__eo_typeof x))) =
-              SmtType.Seq (__eo_to_smt_type (__eo_typeof x)) := by
-          rw [← hXTyped]
-          exact smtx_typeof_guard_wf_of_non_none
-            (SmtType.Seq (__smtx_typeof (__eo_to_smt x)))
-            (SmtType.Seq (__smtx_typeof (__eo_to_smt x))) hGuardNN
-        rw [hTranslate, typeof_seq_unit_eq (__eo_to_smt x), hXTyped]
-        exact hGuard
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_seq_unit_of_non_none x hxEoNonNone).symm
-    case set_singleton =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.set_singleton) x) =
-            SmtTerm.set_singleton (__eo_to_smt x) := by
-        rfl
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        intro hXNone
-        apply hNonNone
-        rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x), hXNone]
-        simp [__smtx_typeof_guard_wf, __smtx_type_wf, __smtx_type_wf_rec,
-          native_and, native_ite]
-      have hXTyped := ihX hXNonNone
-      have hxEoNonNone : __eo_to_smt_type (__eo_typeof x) ≠ SmtType.None := by
-        rw [← hXTyped]
-        exact hXNonNone
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_singleton) x)) =
-            SmtType.Set (__eo_to_smt_type (__eo_typeof x)) := by
-        have hGuardNN :
-            __smtx_typeof_guard_wf
-                (SmtType.Set (__smtx_typeof (__eo_to_smt x)))
-                (SmtType.Set (__smtx_typeof (__eo_to_smt x))) ≠
-              SmtType.None := by
-          rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x)] at hNonNone
-          exact hNonNone
-        have hGuard :
-            __smtx_typeof_guard_wf
-                (SmtType.Set (__eo_to_smt_type (__eo_typeof x)))
-                (SmtType.Set (__eo_to_smt_type (__eo_typeof x))) =
-              SmtType.Set (__eo_to_smt_type (__eo_typeof x)) := by
-          rw [← hXTyped]
-          exact smtx_typeof_guard_wf_of_non_none
-            (SmtType.Set (__smtx_typeof (__eo_to_smt x)))
-            (SmtType.Set (__smtx_typeof (__eo_to_smt x))) hGuardNN
-        rw [hTranslate, typeof_set_singleton_eq (__eo_to_smt x), hXTyped]
-        exact hGuard
-      exact hSmt.trans
-        (eo_to_smt_type_typeof_apply_set_singleton_of_non_none x hxEoNonNone).symm
-    case set_choose =>
-      exact eo_to_smt_typeof_matches_translation_apply_set_choose x ihX hNonNone
-    case set_is_empty =>
-      let T := __eo_to_smt_set_elem_type (__smtx_typeof (__eo_to_smt x))
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x) =
-            SmtTerm.eq (__eo_to_smt x) (SmtTerm.set_empty T) := by
-        rfl
-      have hEqNN :
-          __smtx_typeof_eq
-              (__smtx_typeof (__eo_to_smt x))
-              (__smtx_typeof (SmtTerm.set_empty T)) ≠
-            SmtType.None := by
-        simpa [hTranslate, typeof_eq_eq] using hNonNone
-      have hEqArgs := smtx_typeof_eq_non_none hEqNN
-      have hEmptyNN :
-          __smtx_typeof (SmtTerm.set_empty T) ≠ SmtType.None := by
-        rw [← hEqArgs.1]
-        exact hEqArgs.2
-      have hEmptyGuard :
-          __smtx_typeof_guard_wf (SmtType.Set T) (SmtType.Set T) =
-            SmtType.Set T := by
-        exact smtx_typeof_guard_wf_of_non_none
-          (SmtType.Set T) (SmtType.Set T) (by
-            simpa [typeof_set_empty_eq] using hEmptyNN)
-      have hXTy :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Set T := by
-        rw [hEqArgs.1, typeof_set_empty_eq]
-        exact hEmptyGuard
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hXTy]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt :
-          __eo_to_smt_type (__eo_typeof x) = SmtType.Set T := by
-        rw [← hXTyped]
-        exact hXTy
-      rcases TranslationProofs.eo_to_smt_type_eq_set hxSmt with ⟨U, hxEo, _hU⟩
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_empty) x)) =
-            SmtType.Bool := by
-        rw [hTranslate, typeof_eq_eq]
-        simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq,
-          hEqArgs.1, hEmptyNN]
-      exact hSmt.trans
-        (eo_to_smt_type_typeof_apply_set_is_empty_of_set x U hxEo).symm
-    case set_is_singleton =>
-      let T := __eo_to_smt_set_elem_type (__smtx_typeof (__eo_to_smt x))
-      let diff :=
-        SmtTerm.map_diff (__eo_to_smt x) (SmtTerm.set_empty T)
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x) =
-            SmtTerm.eq (__eo_to_smt x)
-              (SmtTerm.set_singleton diff) := by
-        rfl
-      have hEqNN :
-          __smtx_typeof_eq
-              (__smtx_typeof (__eo_to_smt x))
-              (__smtx_typeof (SmtTerm.set_singleton diff)) ≠
-            SmtType.None := by
-        simpa [hTranslate, typeof_eq_eq] using hNonNone
-      have hEqArgs := smtx_typeof_eq_non_none hEqNN
-      have hSingletonNN :
-          __smtx_typeof (SmtTerm.set_singleton diff) ≠ SmtType.None := by
-        rw [← hEqArgs.1]
-        exact hEqArgs.2
-      have hSingletonGuard :
-          __smtx_typeof_guard_wf
-              (SmtType.Set (__smtx_typeof diff))
-              (SmtType.Set (__smtx_typeof diff)) =
-            SmtType.Set (__smtx_typeof diff) := by
-        exact smtx_typeof_guard_wf_of_non_none
-          (SmtType.Set (__smtx_typeof diff))
-          (SmtType.Set (__smtx_typeof diff)) (by
-            simpa [typeof_set_singleton_eq] using hSingletonNN)
-      have hXTy :
-          __smtx_typeof (__eo_to_smt x) =
-            SmtType.Set (__smtx_typeof diff) := by
-        rw [hEqArgs.1, typeof_set_singleton_eq]
-        exact hSingletonGuard
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hXTy]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt :
-          __eo_to_smt_type (__eo_typeof x) =
-            SmtType.Set (__smtx_typeof diff) := by
-        rw [← hXTyped]
-        exact hXTy
-      rcases TranslationProofs.eo_to_smt_type_eq_set hxSmt with ⟨U, hxEo, _hU⟩
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.set_is_singleton) x)) =
-            SmtType.Bool := by
-        rw [hTranslate, typeof_eq_eq]
-        simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq,
-          hEqArgs.1, hSingletonNN]
-      exact hSmt.trans
-        (eo_to_smt_type_typeof_apply_set_is_singleton_of_set x U hxEo).symm
-    case _at_div_by_zero =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp._at_div_by_zero) x) =
-            SmtTerm.qdiv (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1)) := by
-        rfl
-      have hApplyNN :
-          term_has_non_none_type
-            (SmtTerm.qdiv (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1))) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      have hArgs :
-          (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
-              __smtx_typeof (SmtTerm.Rational (native_mk_rational 0 1)) = SmtType.Int) ∨
-            (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
-              __smtx_typeof (SmtTerm.Rational (native_mk_rational 0 1)) = SmtType.Real) :=
-        arith_binop_ret_args_of_non_none (op := SmtTerm.qdiv) (R := SmtType.Real)
-          (typeof_qdiv_eq (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1))) hApplyNN
-      have hArg : __smtx_typeof (__eo_to_smt x) = SmtType.Real := by
-        rcases hArgs with hInt | hReal
-        · have hZeroInt := hInt.2
-          rw [typeof_rational_eq] at hZeroInt
-          cases hZeroInt
-        · exact hReal.1
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.Real := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = (Term.UOp UserOp.Real) := eo_to_smt_type_eq_real hxSmt
-      have hSmt :
-          __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp._at_div_by_zero) x)) = SmtType.Real := by
-        rw [hTranslate, typeof_qdiv_eq (__eo_to_smt x) (SmtTerm.Rational (native_mk_rational 0 1)),
-          typeof_rational_eq, hArg]
-        simp [__smtx_typeof_arith_overload_op_2_ret]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_at_div_by_zero_of_real x hxEo).symm
-    case ubv_to_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.ubv_to_int) x) =
-            SmtTerm.ubv_to_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.ubv_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.ubv_to_int) (ret := SmtType.Int)
-          (by rw [__smtx_typeof.eq_def] <;> simp only) hApplyNN with
-        ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.ubv_to_int) x)) = SmtType.Int := by
-        rw [hTranslate]
-        rw [__smtx_typeof.eq_def] <;> simp only
-        rw [hArg]
-        simp [__smtx_typeof_bv_op_1_ret]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_ubv_to_int_of_bitvec x w hxEo).symm
-    case sbv_to_int =>
-      have hTranslate :
-          __eo_to_smt (Term.Apply (Term.UOp UserOp.sbv_to_int) x) =
-            SmtTerm.sbv_to_int (__eo_to_smt x) := by
-        rfl
-      have hApplyNN : term_has_non_none_type (SmtTerm.sbv_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        rw [← hTranslate]
-        exact hNonNone
-      rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.sbv_to_int) (ret := SmtType.Int)
-          (by rw [__smtx_typeof.eq_def] <;> simp only) hApplyNN with
-        ⟨w, hArg⟩
-      have hXNonNone : __smtx_typeof (__eo_to_smt x) ≠ SmtType.None := by
-        rw [hArg]
-        simp
-      have hXTyped := ihX hXNonNone
-      have hxSmt : __eo_to_smt_type (__eo_typeof x) = SmtType.BitVec w := by
-        rw [← hXTyped]
-        exact hArg
-      have hxEo : __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral (native_nat_to_int w)) :=
-        eo_to_smt_type_eq_bitvec hxSmt
-      have hSmt : __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp UserOp.sbv_to_int) x)) = SmtType.Int := by
-        rw [hTranslate]
-        rw [__smtx_typeof.eq_def] <;> simp only
-        rw [hArg]
-        simp [__smtx_typeof_bv_op_1_ret]
-      exact hSmt.trans (eo_to_smt_type_typeof_apply_sbv_to_int_of_bitvec x w hxEo).symm
-    all_goals
-      refine eo_to_smt_typeof_matches_translation_apply_uop_remaining_obligation _ x ?_ hNonNone
-      first
-      | change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) = SmtType.None
-        exact typeof_apply_none_eq (__eo_to_smt x)
-      | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_allchar (__eo_to_smt x)) = SmtType.None
-        exact typeof_apply_reglan_head_eq_none _ _
-          (by unfold __smtx_typeof; rfl)
-          (by intro s d i j h; cases h)
-          (by intro s d i h; cases h)
-      | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_none (__eo_to_smt x)) = SmtType.None
-        exact typeof_apply_reglan_head_eq_none _ _
-          (by unfold __smtx_typeof; rfl)
-          (by intro s d i j h; cases h)
-          (by intro s d i h; cases h)
-      | change __smtx_typeof (SmtTerm.Apply SmtTerm.re_all (__eo_to_smt x)) = SmtType.None
-        exact typeof_apply_reglan_head_eq_none _ _
-          (by unfold __smtx_typeof; rfl)
-          (by intro s d i j h; cases h)
-          (by intro s d i h; cases h)
-      | change
-          __smtx_typeof
-              (SmtTerm.Apply
-                (SmtTerm.DtCons (native_string_lit "@Tuple")
-                  (__eo_to_smt_tuple_decl
-                    (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) 0)
-                (__eo_to_smt x)) =
-            SmtType.None
-        exact typeof_apply_tuple_unit_eq_none (__eo_to_smt x)
+    exact eo_to_smt_typeof_matches_translation_apply_uop_head op x ihX hNotDistinct hNonNone
   all_goals
     refine eo_to_smt_typeof_matches_translation_apply_constructor_fallback_obligation
       _ x ?_ hNonNone

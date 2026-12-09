@@ -74,15 +74,12 @@ private theorem prog_str_to_upper_concat_stuck_of_elim_stuck
 private theorem eo_typeof_str_to_lower_arg_seq_char
     (T : Term) (h : __eo_typeof_str_to_lower T ≠ Term.Stuck) :
     T = Term.Apply Term.Seq (Term.UOp UserOp.Char) := by
-  cases T <;> simp [__eo_typeof_str_to_lower, Term.Seq] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_to_lower] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_to_lower] at h ⊢
-      case Seq =>
-        cases x <;> simp [__eo_typeof_str_to_lower] at h ⊢
-        case UOp op2 =>
-          cases op2 <;> simp [__eo_typeof_str_to_lower] at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`: split on the arms rather than on the
+  -- argument and its operators.
+  unfold __eo_typeof_str_to_lower at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 /-- `__eo_requires (__eo_eq A B) (Boolean true) (Apply Seq A) = Apply Seq Char`
     forces `A = B = Char`. -/
@@ -117,23 +114,16 @@ private theorem eo_typeof_str_concat_args_seq_char_of_seq_char
     (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq (Term.UOp UserOp.Char)) :
     A = Term.Apply Term.Seq (Term.UOp UserOp.Char) ∧
       B = Term.Apply Term.Seq (Term.UOp UserOp.Char) := by
-  cases A <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-  case Apply fA xA =>
-    cases fA <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp opA =>
-      cases opA <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply fB xB =>
-          cases fB <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opB =>
-            cases opB <;> simp [__eo_typeof_str_concat] at h ⊢
-            case Seq =>
-              -- h : __eo_requires (__eo_eq xA xB) (Boolean true) (Apply Seq xA)
-              --      = Apply Seq Char
-              rcases eo_requires_seq_eq_char xA xB (by
-                simpa [Term.Seq] using h) with ⟨hxA, hxB⟩
-              exact ⟨by rw [hxA], by rw [hxB]⟩
+  -- Only the `Seq, Seq` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_concat at h
+  split at h
+  next xA xB =>
+    -- h : __eo_requires (__eo_eq xA xB) (Boolean true) (Apply Seq xA)
+    --      = Apply Seq Char
+    rcases eo_requires_seq_eq_char xA xB h with ⟨hxA, hxB⟩
+    exact ⟨by rw [hxA], by rw [hxB]⟩
+  next => cases h
 
 /-- Type/non-stuckness extraction from the program being Bool-typed. -/
 private theorem typeof_args_of_prog_bool

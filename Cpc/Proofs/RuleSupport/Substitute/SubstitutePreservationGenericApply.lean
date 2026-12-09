@@ -28,6 +28,8 @@ private theorem eo_typeof_apply_apply_head_typeof_ne_stuck_of_head_has_smt_trans
   have hOuterGeneric :
       __eo_typeof (Term.Apply (Term.Apply f x) y) =
         __eo_typeof_apply (__eo_typeof (Term.Apply f x)) (__eo_typeof y) := by
+    -- The cases follow `__eo_typeof`'s head patterns: `simp only [__eo_typeof]` would make all
+    -- its equation lemmas in this module, which is far slower.
     cases f <;> try rfl
     case UOp op =>
       cases op <;> try rfl
@@ -97,7 +99,8 @@ private theorem false_of_special_type_uop_has_smt_translation
     (hSpecial : applyApplyApplyUOpNeedsSpecialType op)
     (hTrans : RuleProofs.eo_has_smt_translation (Term.UOp op)) :
     False := by
-  cases op <;> simp [applyApplyApplyUOpNeedsSpecialType] at hSpecial
+  unfold applyApplyApplyUOpNeedsSpecialType at hSpecial
+  split at hSpecial <;> try contradiction
   all_goals
     exact hTrans (by
       change __smtx_typeof SmtTerm.None = SmtType.None
@@ -109,8 +112,8 @@ private theorem false_of_quaternary_special_partial_has_smt_translation
     (hTrans :
       RuleProofs.eo_has_smt_translation (Term.Apply (Term.UOp op) w)) :
     False := by
-  cases op <;>
-    simp [applyApplyApplyApplyUOpNeedsSpecialType] at hSpecial
+  unfold applyApplyApplyApplyUOpNeedsSpecialType at hSpecial
+  split at hSpecial <;> try contradiction
   all_goals
     exact hTrans (by
       change
@@ -123,8 +126,8 @@ private theorem false_of_quaternary_special_uop_has_smt_translation
     (hSpecial : applyApplyApplyApplyUOpNeedsSpecialType op)
     (hTrans : RuleProofs.eo_has_smt_translation (Term.UOp op)) :
     False := by
-  cases op <;>
-    simp [applyApplyApplyApplyUOpNeedsSpecialType] at hSpecial
+  unfold applyApplyApplyApplyUOpNeedsSpecialType at hSpecial
+  split at hSpecial <;> try contradiction
   all_goals
     exact hTrans (by
       change __smtx_typeof SmtTerm.None = SmtType.None
@@ -209,6 +212,8 @@ private theorem eo_typeof_apply_apply_residual_head_typeof_ne_stuck
   have hOuterGeneric :
       __eo_typeof (Term.Apply (Term.Apply g x) a) =
         __eo_typeof_apply (__eo_typeof (Term.Apply g x)) (__eo_typeof a) := by
+    -- The cases follow `__eo_typeof`'s head patterns: `simp only [__eo_typeof]` would make all
+    -- its equation lemmas in this module, which is far slower.
     cases g <;> try rfl
     · rename_i op
       exact False.elim (hNotUOp op rfl)
@@ -1919,33 +1924,23 @@ theorem substitute_simul_apply_apply_branch_residual_head_typeof_ne_stuck
                 cases hOpEq
                 rfl
             subst op0
-            cases op <;> simp [applyApplyApplyUOpNeedsSpecialType] at hSpecial
-            all_goals
-              first
-              | exact hApplyUOp.notIte ⟨y, rfl⟩
-              | exact hApplyUOp.notStore ⟨y, rfl⟩
-              | exact hApplyUOp.notBvite ⟨y, rfl⟩
-              | exact hApplyUOp.notStrSubstr ⟨y, rfl⟩
-              | exact hApplyUOp.notStrReplace ⟨y, rfl⟩
-              | exact hApplyUOp.notStrReplaceAll ⟨y, rfl⟩
-              | exact hApplyUOp.notStrIndexof ⟨y, rfl⟩
-              | exact hApplyUOp.notStrUpdate ⟨y, rfl⟩
-              | exact hApplyUOp.notStrReplaceRe ⟨y, rfl⟩
-              | exact hApplyUOp.notStrReplaceReAll ⟨y, rfl⟩
-              | exact hApplyUOp.notStrIndexofRe ⟨y, rfl⟩
-              | exact hApplyUOp.notStringsOccurIndex ⟨y, rfl⟩
-              | exact hApplyUOp.notStringsOccurIndexRe ⟨y, rfl⟩
-              | exact hFTrans (by
-                  change
-                    __smtx_typeof
-                        (SmtTerm.Apply
-                          (SmtTerm.Apply
-                            (SmtTerm.Apply SmtTerm.None (__eo_to_smt y))
-                            (__eo_to_smt x))
-                          (__eo_to_smt a)) =
-                      SmtType.None
-                  simp [__smtx_typeof, __smtx_typeof_apply,
-                    TranslationProofs.smtx_typeof_none])
+            -- Each special operator is excluded by its own field of `hApplyUOp`.
+            unfold applyApplyApplyUOpNeedsSpecialType at hSpecial
+            split at hSpecial
+            · exact hApplyUOp.notIte ⟨y, rfl⟩
+            · exact hApplyUOp.notStore ⟨y, rfl⟩
+            · exact hApplyUOp.notBvite ⟨y, rfl⟩
+            · exact hApplyUOp.notStrSubstr ⟨y, rfl⟩
+            · exact hApplyUOp.notStrReplace ⟨y, rfl⟩
+            · exact hApplyUOp.notStrReplaceAll ⟨y, rfl⟩
+            · exact hApplyUOp.notStrIndexof ⟨y, rfl⟩
+            · exact hApplyUOp.notStrUpdate ⟨y, rfl⟩
+            · exact hApplyUOp.notStrReplaceRe ⟨y, rfl⟩
+            · exact hApplyUOp.notStrReplaceReAll ⟨y, rfl⟩
+            · exact hApplyUOp.notStrIndexofRe ⟨y, rfl⟩
+            · exact hApplyUOp.notStringsOccurIndex ⟨y, rfl⟩
+            · exact hApplyUOp.notStringsOccurIndexRe ⟨y, rfl⟩
+            · exact hSpecial.elim
         · by_cases hFVar : ∃ name T, f = Term.Var name T
           · rcases hFVar with ⟨name, T, rfl⟩
             have hOuterTranslate :
@@ -2224,16 +2219,11 @@ theorem substitute_simul_apply_apply_branch_residual_head_typeof_ne_stuck
                   (by simpa using hBadShape)
             · by_cases hF0Target : f0 = Term.UOp op
               · subst f0
-                cases op <;>
-                  simp [applyApplyApplyApplyUOpNeedsSpecialType] at hSpecial
-                all_goals
-                  first
-                  | exact
-                      hApplyApplyUOp.notStringsReplaceAllResult
-                        ⟨y0, y, rfl⟩
-                  | exact
-                      hApplyApplyUOp.notStringsReplaceReAllResult
-                        ⟨y0, y, rfl⟩
+                unfold applyApplyApplyApplyUOpNeedsSpecialType at hSpecial
+                split at hSpecial
+                · exact hApplyApplyUOp.notStringsReplaceAllResult ⟨y0, y, rfl⟩
+                · exact hApplyApplyUOp.notStringsReplaceReAllResult ⟨y0, y, rfl⟩
+                · exact hSpecial.elim
               · exact
                   substitute_simul_apply_apply_apply_atom_base_ne_head
                     f0 y0 y x xs ts bvs (Term.UOp op) w z xSub

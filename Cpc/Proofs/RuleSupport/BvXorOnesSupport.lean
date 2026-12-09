@@ -66,8 +66,7 @@ private theorem list_concat_nil_eq_of_ne_stuck (f a b : Term)
   have h2 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _
     (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
   have hEq := support_eo_requires_cond_eq_of_non_stuck h2
-  unfold __eo_eq at hEq
-  split at hEq <;> simp_all [native_teq]
+  exact (support_eq_of_eo_eq_true _ _ hEq).symm
 
 private theorem list_concat_eq_rec_of_nil_eq (f a b : Term)
     (hA : __eo_is_list f a = Term.Boolean true)
@@ -207,7 +206,8 @@ private theorem mk_apply_eq_apply_of_ne_stuck
     x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro hF hX
-  cases f <;> cases x <;> simp_all [__eo_mk_apply]
+  -- `simp only` discharges the `Stuck` arms from `hF` and `hX`.
+  simp only [__eo_mk_apply]
 
 private theorem list_concat_rec_right_type
     (a z width : Term) :
@@ -243,8 +243,7 @@ private theorem list_concat_rec_right_type
           (__eo_list_concat_rec xs z) width hTy).2
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hTy
 
 private theorem list_smt_type_or_nil_of_concat_type
@@ -321,8 +320,10 @@ private theorem list_smt_type_or_nil_of_concat_type
   | case4 nil z hNil hZ hNot =>
       apply Or.inr
       intro tail
-      unfold __eo_list_concat_rec
-      split <;> simp_all
+      by_cases hTail : tail = Term.Stuck
+      · subst tail
+        simp only [__eo_list_concat_rec]
+      · simp only [__eo_list_concat_rec]
 
 theorem inferred_argument_types
     (xs zs n w : Term) :
@@ -353,11 +354,7 @@ theorem inferred_argument_types
         Term.Apply (Term.UOp UserOp.BitVec) width := by
     have hRhsNe := hSides.2
     change __eo_typeof_bvnot (__eo_typeof (base xs zs)) ≠ Term.Stuck at hRhsNe
-    cases hb : __eo_typeof (base xs zs) <;>
-      simp [__eo_typeof_bvnot, hb] at hRhsNe ⊢
-    case Apply f width =>
-      cases f <;> simp [__eo_typeof_bvnot, hb] at hRhsNe ⊢
-      case UOp op => cases op <;> simp [__eo_typeof_bvnot, hb] at hRhsNe ⊢
+    exact RuleProofs.eo_typeof_bvnot_arg_bitvec_of_ne_stuck _ hRhsNe
   rcases hBaseTy with ⟨width, hBaseTy⟩
   have hRhsTy : __eo_typeof (rhs xs zs) =
       Term.Apply (Term.UOp UserOp.BitVec) width := by

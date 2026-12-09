@@ -136,7 +136,12 @@ theorem bvSaddo_nil_ne (x y nm : Term) :
         (__eo_typeof_bvand (__eo_typeof y) Term.Stuck)) = Term.Stuck
   simp [__eo_typeof_bvand]
   unfold __eo_typeof_extract
-  split <;> simp_all
+  split
+  · rfl
+  · rfl
+  · -- The `BitVec` arm needs a `BitVec` last argument, which is `Stuck` here.
+    contradiction
+  · rfl
 
 private theorem bv_saddo_context (x y nm : Term) :
     RuleProofs.eo_has_smt_translation x ->

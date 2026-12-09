@@ -20,7 +20,7 @@ private theorem prog_ite_false_cond_eq_of_ne_stuck (x1 y1 : Term) :
         (Term.Apply (Term.Apply (Term.Apply Term.ite (Term.Boolean false)) x1) y1))
         y1 := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_ite_false_cond] at hX1 hY1 ⊢
+  simp only [__eo_prog_ite_false_cond]
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->
@@ -40,12 +40,11 @@ private theorem branch_types_of_prog_ite_false_cond_bool (x1 y1 : Term) :
     (__eo_typeof y1) = Term.Bool at hTy
   rcases eo_typeof_eq_bool_same
       (__eo_typeof_ite Term.Bool (__eo_typeof x1) (__eo_typeof y1))
-      (__eo_typeof y1) hTy with ⟨hIteEq, hIteNonStuck⟩
-  cases hXTy : __eo_typeof x1 <;> cases hYTy : __eo_typeof y1 <;>
-    simp [__eo_typeof_ite, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not, hXTy, hYTy] at hIteEq hIteNonStuck ⊢
-  all_goals
-    simp [hIteNonStuck]
+      (__eo_typeof y1) hTy with ⟨_hIteEq, hIteNonStuck⟩
+  -- Invert the `ite` type check with the shared lemma, not a split on both branch types.
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck Term.Bool (__eo_typeof x1)
+      (__eo_typeof y1) hIteNonStuck with ⟨_hCond, hXY, hXNe⟩
+  exact ⟨hXY, hXY ▸ hXNe⟩
 
 private theorem smt_type_ite_false_same_as_else
     (x1 y1 : Term) :

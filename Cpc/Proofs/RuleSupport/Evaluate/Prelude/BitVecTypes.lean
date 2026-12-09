@@ -37,14 +37,18 @@ theorem EvaluateProofInternal.eo_and_typeof_bitvec_of_args_bitvec
     (hNe : __eo_and x y ≠ Term.Stuck) :
     __eo_typeof (__eo_and x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_and] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_and` instead of `cases` on both operands: `hX` rules
+  -- out the `Boolean` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_and at hNe'
+  split at hNe'
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
-    simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
+    simp [__eo_and, __eo_requires, native_ite, native_teq, native_not]
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_or_typeof_bitvec_of_args_bitvec
     (x y : Term) (w : native_Int)
@@ -57,14 +61,18 @@ theorem EvaluateProofInternal.eo_or_typeof_bitvec_of_args_bitvec
     (hNe : __eo_or x y ≠ Term.Stuck) :
     __eo_typeof (__eo_or x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_or] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_or` instead of `cases` on both operands: `hX` rules
+  -- out the `Boolean` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_or at hNe'
+  split at hNe'
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
-    simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
+    simp [__eo_or, __eo_requires, native_ite, native_teq, native_not]
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_xor_typeof_bitvec_of_args_bitvec
     (x y : Term) (w : native_Int)
@@ -77,14 +85,18 @@ theorem EvaluateProofInternal.eo_xor_typeof_bitvec_of_args_bitvec
     (hNe : __eo_xor x y ≠ Term.Stuck) :
     __eo_typeof (__eo_xor x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_xor] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_xor` instead of `cases` on both operands: `hX` rules
+  -- out the `Boolean` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_xor at hNe'
+  split at hNe'
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
-    simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
+    simp [__eo_xor, __eo_requires, native_ite, native_teq, native_not]
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_add_typeof_bitvec_of_args_bitvec
     (x y : Term) (w : native_Int)
@@ -97,14 +109,19 @@ theorem EvaluateProofInternal.eo_add_typeof_bitvec_of_args_bitvec
     (hNe : __eo_add x y ≠ Term.Stuck) :
     __eo_typeof (__eo_add x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_add] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_add` instead of `cases` on both operands: `hX` rules
+  -- out the `Numeral` and `Rational` arms, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_add at hNe'
+  split at hNe'
+  next => cases hX
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
-    simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
+    simp [__eo_add, __eo_requires, native_ite, native_teq, native_not]
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_mul_typeof_bitvec_of_args_bitvec
     (x y : Term) (w : native_Int)
@@ -117,14 +134,19 @@ theorem EvaluateProofInternal.eo_mul_typeof_bitvec_of_args_bitvec
     (hNe : __eo_mul x y ≠ Term.Stuck) :
     __eo_typeof (__eo_mul x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_mul] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_mul` instead of `cases` on both operands: `hX` rules
+  -- out the `Numeral` and `Rational` arms, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_mul at hNe'
+  split at hNe'
+  next => cases hX
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
-    simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
+    simp [__eo_mul, __eo_requires, native_ite, native_teq, native_not]
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_neg_typeof_bitvec_of_arg_bitvec
     (x : Term) (w : native_Int)
@@ -152,19 +174,21 @@ theorem EvaluateProofInternal.eo_zdiv_typeof_bitvec_of_args_bitvec_and_ne_stuck
     (hNe : __eo_zdiv x y ≠ Term.Stuck) :
     __eo_typeof (__eo_zdiv x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_zdiv] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_zdiv` instead of `cases` on both operands: `hX` rules
+  -- out the `Numeral` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_zdiv at hNe'
+  split at hNe'
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
     cases hZero : native_zeq 0 ny <;>
-      simp [__eo_requires, __eo_eq, hZero, native_ite, native_teq,
-        native_not] at hNe ⊢
+      simp [__eo_zdiv, __eo_requires, __eo_eq, hZero, native_ite, native_teq,
+        native_not]
     all_goals
       rfl
-  all_goals
-    first
-    | cases hX
-    | cases hY
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_zmod_typeof_bitvec_of_args_bitvec_and_ne_stuck
     (x y : Term) (w : native_Int)
@@ -177,19 +201,21 @@ theorem EvaluateProofInternal.eo_zmod_typeof_bitvec_of_args_bitvec_and_ne_stuck
     (hNe : __eo_zmod x y ≠ Term.Stuck) :
     __eo_typeof (__eo_zmod x y) =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-  cases x <;> cases y <;> simp [__eo_zmod] at hX hY hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_zmod` instead of `cases` on both operands: `hX` rules
+  -- out the `Numeral` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_zmod at hNe'
+  split at hNe'
+  next => cases hX
+  next wx nx wy ny =>
     cases hX
     cases hY
     cases hZero : native_zeq 0 ny <;>
-      simp [__eo_requires, __eo_eq, hZero, native_ite, native_teq,
-        native_not] at hNe ⊢
+      simp [__eo_zmod, __eo_requires, __eo_eq, hZero, native_ite, native_teq,
+        native_not]
     all_goals
       rfl
-  all_goals
-    first
-    | cases hX
-    | cases hY
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_concat_typeof_bitvec_of_args_bitvec_and_ne_stuck
     (x y : Term) (wx wy : native_Int)
@@ -203,38 +229,43 @@ theorem EvaluateProofInternal.eo_concat_typeof_bitvec_of_args_bitvec_and_ne_stuc
     __eo_typeof (__eo_concat x y) =
       Term.Apply (Term.UOp UserOp.BitVec)
         (Term.Numeral (native_zplus wx wy)) := by
-  cases x <;> cases y <;> simp [__eo_concat] at hX hY hNe ⊢
-  case Binary.Binary vx nx vy ny =>
+  -- `split` on the arms of `__eo_concat` instead of `cases` on both operands: `hX` rules
+  -- out the `String` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_concat at hNe'
+  split at hNe'
+  next => cases hX
+  next vx nx vy ny =>
     cases hX
     cases hY
     cases hWidth : native_zleq 0 (native_zplus wx wy) <;>
-      simp [__eo_mk_binary, hWidth, native_ite] at hNe ⊢
-    all_goals
-      first
-      | rfl
-      | contradiction
-  all_goals
-    first
-    | cases hX
-    | cases hY
+      simp [__eo_concat, __eo_mk_binary, hWidth, native_ite] at hNe' ⊢
+    rfl
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_eq_typeof_bool_of_ne_stuck
     (x y : Term)
     (hNe : __eo_eq x y ≠ Term.Stuck) :
-    __eo_typeof (__eo_eq x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_eq] at hNe ⊢
+    __eo_typeof (__eo_eq x y) = Term.Bool :=
+  EvaluateProofInternal.eo_eq_typeof_bool_of_ne_stuck_early x y hNe
 
 theorem EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck
     (x y : Term)
     (hNe : __eo_gt x y ≠ Term.Stuck) :
     __eo_typeof (__eo_gt x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_gt] at hNe ⊢
-  case Binary.Binary wx nx wy ny =>
+  -- `split` on the arms of `__eo_gt` instead of `cases` on both operands: the `Numeral`
+  -- and `Rational` arms are `Boolean`, `hNe` rules out the catch-all.
+  have hNe' := hNe
+  unfold __eo_gt at hNe'
+  split at hNe'
+  next => rfl
+  next => rfl
+  next wx nx wy ny =>
     by_cases hWidth : wx = wy
     · subst wy
-      simp [__eo_requires, native_ite, native_teq, native_not] at hNe ⊢
-    · simp [__eo_requires, native_ite, native_teq, native_not, hWidth]
-        at hNe
+      simp [__eo_gt, __eo_requires, native_ite, native_teq, native_not]
+    · simp [__eo_requires, native_ite, native_teq, native_not, hWidth] at hNe'
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_to_bin_typeof_bitvec_of_width_numeral_and_ne_stuck
     (w : native_Int) (n : Term)

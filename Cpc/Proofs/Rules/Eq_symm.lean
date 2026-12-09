@@ -20,7 +20,7 @@ private theorem prog_eq_symm_eq_of_ne_stuck (t1 s1 : Term) :
         (Term.Apply (Term.Apply Term.eq t1) s1))
         (Term.Apply (Term.Apply Term.eq s1) t1) := by
   intro hT1 hS1
-  cases t1 <;> cases s1 <;> simp [__eo_prog_eq_symm] at hT1 hS1 ⊢
+  simp only [__eo_prog_eq_symm]
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->
@@ -53,34 +53,21 @@ private theorem operand_types_of_prog_eq_symm_bool (t1 s1 : Term) :
       hInnerLeftNonStuck
   exact eo_typeof_eq_bool_same (__eo_typeof t1) (__eo_typeof s1) hInnerLeftBool
 
-private theorem native_veq_false_symm_local {v1 v2 : SmtValue}
-    (h : native_veq v1 v2 = false) :
-    native_veq v2 v1 = false := by
-  simp [native_veq] at h ⊢
-  intro hEq
-  exact h hEq.symm
-
-private theorem smtx_model_eval_eq_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b := by
-  cases v1 <;> cases v2 <;> simp [__smtx_model_eval_eq]
-
 private theorem smtx_model_eval_eq_false_symm_local
     {v1 v2 : SmtValue} :
     __smtx_model_eval_eq v1 v2 = SmtValue.Boolean false ->
     __smtx_model_eval_eq v2 v1 = SmtValue.Boolean false := by
   intro hEq
-  by_cases hReg :
-      ∃ r1 r2, v1 = SmtValue.RegLan r1 ∧ v2 = SmtValue.RegLan r2
-  · rcases hReg with ⟨r1, r2, rfl, rfl⟩
-    change SmtValue.Boolean (native_re_ext_eq r2 r1) = SmtValue.Boolean false
-    change SmtValue.Boolean (native_re_ext_eq r1 r2) = SmtValue.Boolean false at hEq
-    simp at hEq ⊢
-    rcases hEq with ⟨s, hs, hNe⟩
-    exact ⟨s, hs, fun h => hNe h.symm⟩
-  · cases v1 <;> cases v2 <;>
-      simp [__smtx_model_eval_eq] at hEq hReg ⊢
-    all_goals
-      exact native_veq_false_symm_local hEq
+  -- The swapped equality is a Boolean; `true` would swap back by symmetry, with no case split
+  -- on the two values.
+  rcases RuleProofs.eval_eq_boolean v2 v1 with ⟨b, hSwap⟩
+  cases b with
+  | false => exact hSwap
+  | true =>
+      have hTrue : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true :=
+        RuleProofs.smt_value_rel_symm v2 v1 hSwap
+      rw [hEq] at hTrue
+      cases hTrue
 
 private theorem smt_value_rel_eq_eval_symm (v1 v2 : SmtValue) :
     RuleProofs.smt_value_rel (__smtx_model_eval_eq v1 v2)
@@ -90,7 +77,7 @@ private theorem smt_value_rel_eq_eval_symm (v1 v2 : SmtValue) :
       RuleProofs.smt_value_rel_symm v1 v2 hTrue
     rw [hTrue, hSymmTrue]
     exact RuleProofs.smt_value_rel_refl (SmtValue.Boolean true)
-  · rcases smtx_model_eval_eq_boolean v1 v2 with ⟨b, hBool⟩
+  · rcases RuleProofs.eval_eq_boolean v1 v2 with ⟨b, hBool⟩
     cases b with
     | false =>
         have hSymmFalse := smtx_model_eval_eq_false_symm_local hBool

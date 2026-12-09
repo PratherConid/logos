@@ -44,71 +44,29 @@ private theorem shape_of_prog_eq_cond_deq_not_stuck
     (t s r p : Term)
     (h : __eo_prog_eq_cond_deq t s r (Proof.pf p) ≠ Term.Stuck) :
     ∃ s2 r2 : Term, p = mkEq (mkEq s2 r2) (Term.Boolean false) := by
-  by_cases ht : t = Term.Stuck
-  · subst t
-    simp [__eo_prog_eq_cond_deq] at h
-  by_cases hs : s = Term.Stuck
-  · subst s
-    simp [__eo_prog_eq_cond_deq] at h
-  by_cases hr : r = Term.Stuck
-  · subst r
-    simp [__eo_prog_eq_cond_deq] at h
-  cases p with
-  | Apply pEqFalse pFalse =>
-      cases pEqFalse with
-      | Apply pEq inner =>
-          cases pEq with
-          | UOp op =>
-              by_cases hOp : op = UserOp.eq
-              · subst op
-                cases inner with
-                | Apply innerEqRight r2 =>
-                    cases innerEqRight with
-                    | Apply innerEqLeft s2 =>
-                        cases innerEqLeft with
-                        | UOp opInner =>
-                            by_cases hOpInner : opInner = UserOp.eq
-                            · subst opInner
-                              cases pFalse with
-                              | Boolean b =>
-                                  cases b
-                                  · exact ⟨s2, r2, rfl⟩
-                                  · simp [__eo_prog_eq_cond_deq] at h
-                              | _ =>
-                                  simp [__eo_prog_eq_cond_deq] at h
-                            · cases opInner <;> first
-                                | exact False.elim (hOpInner rfl)
-                                | simp [__eo_prog_eq_cond_deq] at h
-                        | _ =>
-                            simp [__eo_prog_eq_cond_deq] at h
-                    | _ =>
-                        simp [__eo_prog_eq_cond_deq] at h
-                | _ =>
-                    simp [__eo_prog_eq_cond_deq] at h
-              · cases op <;> first
-                  | exact False.elim (hOp rfl)
-                  | simp [__eo_prog_eq_cond_deq] at h
-          | _ =>
-              simp [__eo_prog_eq_cond_deq] at h
-      | _ =>
-          simp [__eo_prog_eq_cond_deq] at h
-  | _ =>
-      simp [__eo_prog_eq_cond_deq] at h
-
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
+  -- Split on the program's arms, not on every constructor inside `p`.
+  unfold __eo_prog_eq_cond_deq at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact ⟨_, _, Proof.pf.inj ‹_›⟩
+  · exact absurd rfl h
 
 private theorem eo_typeof_eq_nonstuck_bool (A B : Term) :
     __eo_typeof_eq A B ≠ Term.Stuck ->
     __eo_typeof_eq A B = Term.Bool := by
   intro hNonStuck
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at hNonStuck ⊢
-  all_goals
-    assumption
+  -- `simp` takes the last arm of `__eo_typeof_eq` from `hA` and `hB`: no split on `A` and `B`.
+  by_cases hA : A = Term.Stuck
+  · subst A
+    simp [__eo_typeof_eq] at hNonStuck
+  by_cases hB : B = Term.Stuck
+  · subst B
+    simp [__eo_typeof_eq] at hNonStuck
+  simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
+    native_not] at hNonStuck ⊢
+  exact hNonStuck
 
 private theorem requires_and_eq_self_true_body
     (s r body : Term)
@@ -116,8 +74,8 @@ private theorem requires_and_eq_self_true_body
     (hRNotStuck : r ≠ Term.Stuck) :
     __eo_requires (__eo_and (__eo_eq s s) (__eo_eq r r))
       (Term.Boolean true) body = body := by
-  simp [__eo_requires, __eo_and, eo_eq_self_true_of_ne_stuck s hSNotStuck,
-    eo_eq_self_true_of_ne_stuck r hRNotStuck, native_ite, native_teq,
+  simp [__eo_requires, __eo_and, RuleProofs.eo_eq_self_of_ne_stuck s hSNotStuck,
+    RuleProofs.eo_eq_self_of_ne_stuck r hRNotStuck, native_ite, native_teq,
     native_not, SmtEval.native_not, SmtEval.native_and]
 
 private theorem operand_types_of_eq_cond_deq_body_bool
@@ -158,10 +116,6 @@ private theorem operand_types_of_eq_cond_deq_body_bool
     RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hEqTrBool,
     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hEqTsBool).1⟩
 
-private theorem smtx_model_eval_eq_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b := by
-  cases v1 <;> cases v2 <;> simp [__smtx_model_eval_eq]
-
 private theorem smt_value_rel_eq_cond_deq
     (vt vs vr : SmtValue)
     (hsr : __smtx_model_eval_eq vs vr = SmtValue.Boolean false) :
@@ -174,8 +128,8 @@ private theorem smt_value_rel_eq_cond_deq
         (__smtx_model_eval_and
           (__smtx_model_eval_not (__smtx_model_eval_eq vt vr))
           (SmtValue.Boolean true))) := by
-  rcases smtx_model_eval_eq_boolean vt vs with ⟨bts, hTs⟩
-  rcases smtx_model_eval_eq_boolean vt vr with ⟨btr, hTr⟩
+  rcases RuleProofs.eval_eq_boolean vt vs with ⟨bts, hTs⟩
+  rcases RuleProofs.eval_eq_boolean vt vr with ⟨btr, hTr⟩
   cases bts <;> cases btr
   · rw [hTs, hTr]
     simp [RuleProofs.smt_value_rel, __smtx_model_eval_eq,

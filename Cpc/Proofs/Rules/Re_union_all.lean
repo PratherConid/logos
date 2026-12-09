@@ -61,37 +61,45 @@ private theorem list_concat_lists_of_ne_stuck (f a b : Term) :
       __eo_is_list f b = Term.Boolean true :=
   eo_list_concat_lists_of_ne_stuck f a b
 
+/-- The only nil of `re_union` is `re_none`. -/
+private theorem reUnion_nil_eq_re_none (t : Term)
+    (hNil : __eo_is_list_nil (Term.UOp UserOp.re_union) t = Term.Boolean true) :
+    t = Term.UOp UserOp.re_none := by
+  -- `cases hNil` evaluates the nil test on each constructor; `unfold` and `split` would make the
+  -- splitter of `__eo_is_list_nil`, which is slower.
+  cases t <;> try cases hNil
+  case UOp op =>
+    cases op <;> try cases hNil
+    rfl
+
 private theorem reUnion_list_smt_typeof_reglan_of_non_none (t : Term) :
     __eo_is_list (Term.UOp UserOp.re_union) t = Term.Boolean true ->
     __smtx_typeof (__eo_to_smt t) ≠ SmtType.None ->
     __smtx_typeof (__eo_to_smt t) = SmtType.RegLan := by
   intro hList hNN
-  cases t <;>
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-      __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-      SmtEval.native_not] at hList ⊢
-  next op =>
-    cases op <;>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not, __smtx_typeof] at hList ⊢
-  next f y =>
-    cases f <;>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at hList ⊢
-    next g x =>
-      rw [← hList.1] at hNN ⊢
-      have hArgs :
-          __smtx_typeof (__eo_to_smt x) = SmtType.RegLan ∧
-            __smtx_typeof (__eo_to_smt y) = SmtType.RegLan :=
-        reglan_binop_args_of_non_none (op := SmtTerm.re_union)
-          (typeof_re_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN
-      change __smtx_typeof
-          (SmtTerm.re_union (__eo_to_smt x) (__eo_to_smt y)) =
-        SmtType.RegLan
-      rw [typeof_re_union_eq]
-      simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+  have hT : t ≠ Term.Stuck := by
+    rintro rfl
+    cases hList
+  -- A list of `re_union` is a `re_union` cons cell or its nil `re_none`.
+  by_cases hCons : ∃ g x y, t = Term.Apply (Term.Apply g x) y
+  · obtain ⟨g, x, y, rfl⟩ := hCons
+    obtain rfl := eo_is_list_cons_head_eq_of_true _ g x y hList
+    have hArgs :
+        __smtx_typeof (__eo_to_smt x) = SmtType.RegLan ∧
+          __smtx_typeof (__eo_to_smt y) = SmtType.RegLan :=
+      reglan_binop_args_of_non_none (op := SmtTerm.re_union)
+        (typeof_re_union_eq (__eo_to_smt x) (__eo_to_smt y)) hNN
+    change __smtx_typeof
+        (SmtTerm.re_union (__eo_to_smt x) (__eo_to_smt y)) =
+      SmtType.RegLan
+    rw [typeof_re_union_eq]
+    simp [hArgs.1, hArgs.2, native_ite, native_Teq]
+  · have hGet := eo_get_nil_rec_ne_stuck_of_is_list_true _ t hList
+    rw [eo_get_nil_rec_eq_requires_of_not_cons _ t (by decide) hT
+      (fun g x y h => hCons ⟨g, x, y, h⟩)] at hGet
+    obtain rfl := reUnion_nil_eq_re_none t (support_eo_requires_cond_eq_of_non_stuck hGet)
+    change __smtx_typeof SmtTerm.re_none = SmtType.RegLan
+    rw [typeof_re_none_eq]
 
 private theorem smtx_typeof_sigma :
     __smtx_typeof (__eo_to_smt sigma) = SmtType.RegLan := by

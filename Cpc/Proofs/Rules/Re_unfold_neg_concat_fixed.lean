@@ -56,30 +56,14 @@ abbrev reUnfoldNegConcatFixedTrueFormula
           (__eo_list_rev (Term.UOp UserOp.re_concat) r2))))
       (Term.Boolean false))
 
-theorem reConcat_nil_eq_empty_of_is_list_nil_true {nil : Term} :
-    __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true ->
-    nil = reConcatNil := by
-  intro hNil
-  cases nil <;> try cases hNil
-  case Apply f x =>
-    cases f <;> try cases hNil
-    case UOp op =>
-      cases op <;> try cases hNil
-      case str_to_re =>
-        cases x <;> try cases hNil
-        case String s =>
-          cases s with
-          | nil => rfl
-          | cons _ _ => cases hNil
-
 theorem eo_get_nil_rec_re_concat_eq_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __eo_get_nil_rec (Term.UOp UserOp.re_concat) nil = nil := by
   have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
   subst nil
-  simp [reConcatNil, __eo_get_nil_rec, __eo_is_list_nil, __eo_requires,
-    native_ite, native_teq, native_not, SmtEval.native_not]
+  -- A concrete term: `rfl` evaluates it without `__eo_is_list_nil`'s equation lemmas.
+  rfl
 
 theorem eo_is_list_re_concat_nil_true_of_nil_true (nil : Term)
     (hNil :
@@ -87,9 +71,7 @@ theorem eo_is_list_re_concat_nil_true_of_nil_true (nil : Term)
     __eo_is_list (Term.UOp UserOp.re_concat) nil = Term.Boolean true := by
   have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
   subst nil
-  simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-    __eo_is_ok, __eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not]
+  rfl
 
 theorem eo_list_rev_rec_re_concat_nil_eq_of_nil_true
     (nil acc : Term)

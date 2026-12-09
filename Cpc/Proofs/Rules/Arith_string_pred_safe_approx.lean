@@ -51,124 +51,23 @@ private theorem arith_string_pred_safe_approx_shape_of_ne_stuck
     __str_arith_entail_simple_pred (geqZero m) = Term.Boolean true ∧
     __eo_prog_arith_string_pred_safe_approx a1 = a1 := by
   intro hProg
-  cases a1 with
-  | Apply f rhs =>
-      cases f with
-      | Apply op lhs =>
-          cases op with
-          | UOp u =>
-              cases u with
-              | eq =>
-                  cases lhs with
-                  | Apply geqF zero =>
-                      cases geqF with
-                      | Apply geqOp n =>
-                          cases geqOp with
-                          | UOp geqU =>
-                              cases geqU with
-                              | geq =>
-                                  cases zero with
-                                  | Numeral k =>
-                                      cases rhs with
-                                      | Apply rhsF rhsZero =>
-                                          cases rhsF with
-                                          | Apply rhsGeqOp m =>
-                                              cases rhsGeqOp with
-                                              | UOp rhsGeqU =>
-                                                  cases rhsGeqU with
-                                                  | geq =>
-                                                      cases rhsZero with
-                                                      | Numeral rhsK =>
-                                                          by_cases hk : k = 0
-                                                          · subst k
-                                                            by_cases hrhsK : rhsK = 0
-                                                            · subst rhsK
-                                                              have hReq :
-                                                                  __eo_requires
-                                                                      (__str_arith_entail_is_approx
-                                                                        n m (Term.Boolean true))
-                                                                      (Term.Boolean true)
-                                                                      (__eo_requires
-                                                                        (__str_arith_entail_simple_pred
-                                                                          (geqZero m))
-                                                                        (Term.Boolean true)
-                                                                        (arithStringPredSafeApproxFormula
-                                                                          n m)) ≠
-                                                                  Term.Stuck := by
-                                                                simpa [__eo_prog_arith_string_pred_safe_approx,
-                                                                  geqZero,
-                                                                  arithStringPredSafeApproxFormula] using hProg
-                                                              have hApprox :
-                                                                  __str_arith_entail_is_approx
-                                                                      n m (Term.Boolean true) =
-                                                                    Term.Boolean true :=
-                                                                requires_arg_eq_of_ne_stuck hReq
-                                                              have hReqBody :
-                                                                  __eo_requires
-                                                                      (__str_arith_entail_simple_pred
-                                                                        (geqZero m))
-                                                                      (Term.Boolean true)
-                                                                      (arithStringPredSafeApproxFormula
-                                                                        n m) ≠
-                                                                    Term.Stuck :=
-                                                                requires_body_ne_stuck_of_ne_stuck hReq
-                                                              have hSimple :
-                                                                  __str_arith_entail_simple_pred
-                                                                      (geqZero m) =
-                                                                    Term.Boolean true :=
-                                                                requires_arg_eq_of_ne_stuck hReqBody
-                                                              have hProgEq :
-                                                                  __eo_prog_arith_string_pred_safe_approx
-                                                                      (arithStringPredSafeApproxFormula
-                                                                        n m) =
-                                                                    arithStringPredSafeApproxFormula n m := by
-                                                                have hSimple' :
-                                                                    __str_arith_entail_simple_pred
-                                                                        (Term.Apply
-                                                                          (Term.Apply
-                                                                            (Term.UOp UserOp.geq) m)
-                                                                          (Term.Numeral 0)) =
-                                                                      Term.Boolean true := by
-                                                                  simpa [geqZero] using hSimple
-                                                                simp [arithStringPredSafeApproxFormula,
-                                                                  geqZero,
-                                                                  __eo_prog_arith_string_pred_safe_approx,
-                                                                  __eo_requires, hApprox, hSimple',
-                                                                  native_teq, native_ite, native_not,
-                                                                  SmtEval.native_not]
-                                                              exact ⟨n, m, rfl, hApprox, hSimple, hProgEq⟩
-                                                            · simp [__eo_prog_arith_string_pred_safe_approx,
-                                                                hrhsK] at hProg
-                                                          · simp [__eo_prog_arith_string_pred_safe_approx,
-                                                              hk] at hProg
-                                                      | _ =>
-                                                          simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                                                  | _ =>
-                                                      simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                                              | _ =>
-                                                  simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                                          | _ =>
-                                              simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                                      | _ =>
-                                          simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                                  | _ =>
-                                      simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                              | _ =>
-                                  simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                          | _ =>
-                              simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                      | _ =>
-                          simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-                  | _ =>
-                      simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-              | _ =>
-                  simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-          | _ =>
-              simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-      | _ =>
-          simp [__eo_prog_arith_string_pred_safe_approx] at hProg
-  | _ =>
-      simp [__eo_prog_arith_string_pred_safe_approx] at hProg
+  -- Only the rule's one pattern is not stuck.
+  unfold __eo_prog_arith_string_pred_safe_approx at hProg
+  split at hProg
+  · rename_i n m
+    have hApprox :
+        __str_arith_entail_is_approx n m (Term.Boolean true) = Term.Boolean true :=
+      requires_arg_eq_of_ne_stuck hProg
+    have hSimple :
+        __str_arith_entail_simple_pred (geqZero m) = Term.Boolean true :=
+      requires_arg_eq_of_ne_stuck (requires_body_ne_stuck_of_ne_stuck hProg)
+    refine ⟨n, m, rfl, hApprox, hSimple, ?_⟩
+    -- The program reduces to its first arm, whose two requirements hold.
+    show __eo_requires _ _ (__eo_requires _ _ _) = _
+    simp only [geqZero] at hSimple
+    simp [__eo_requires, hApprox, hSimple, native_teq, native_ite, native_not,
+      SmtEval.native_not]
+  · exact absurd rfl hProg
 
 public theorem cmd_step_arith_string_pred_safe_approx_properties
     (M : SmtModel) (hM : model_wf M)

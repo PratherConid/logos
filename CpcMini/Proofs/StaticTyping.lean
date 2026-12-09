@@ -113,6 +113,7 @@ private theorem typeDefaultInduct_type : ∀ T, typeM T
       (by simp) (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
       (by simp)
 termination_by T => 2 * sizeOf T
+decreasing_by all_goals simp +arith
 
 private theorem typeDefaultInduct_decl (s : native_String) (dd : SmtDatatypeDecl) :
     ∀ ddF, declM s dd ddF
@@ -120,6 +121,7 @@ private theorem typeDefaultInduct_decl (s : native_String) (dd : SmtDatatypeDecl
       (typeDefaultInduct_dt s dd Nat.zero dF ddF) (typeDefaultInduct_decl s dd ddF)
   | SmtDatatypeDecl.nil => hDeclNil s dd _ (by simp)
 termination_by ddF => 2 * sizeOf ddF
+decreasing_by all_goals simp +arith
 
 private theorem typeDefaultInduct_dt (s : native_String) (dd : SmtDatatypeDecl)
     (n : native_Nat) : ∀ dF ddF, dtM s dd n dF ddF
@@ -128,6 +130,7 @@ private theorem typeDefaultInduct_dt (s : native_String) (dd : SmtDatatypeDecl)
       (typeDefaultInduct_dt s dd (Nat.succ n) dF ddF)
   | SmtDatatype.null, ddF => hDtNull s dd n _ ddF (by simp)
 termination_by dF ddF => 2 * (sizeOf dF + sizeOf ddF) + 1
+decreasing_by all_goals simp +arith
 
 private theorem typeDefaultInduct_cons (v : SmtValue) (dd : SmtDatatypeDecl) :
     ∀ c ddF, consM v dd c ddF
@@ -137,6 +140,7 @@ private theorem typeDefaultInduct_cons (v : SmtValue) (dd : SmtDatatypeDecl) :
       (typeDefaultInduct_cons (SmtValue.Apply v (__smtx_field_type_default dd T ddF))
         dd c ddF)
 termination_by c ddF => 2 * (sizeOf c + sizeOf ddF) + 2
+decreasing_by all_goals simp +arith
 
 private theorem typeDefaultInduct_field (dd : SmtDatatypeDecl) (T : SmtType)
     (ddF : SmtDatatypeDecl) : fieldM dd T ddF := by
@@ -145,6 +149,7 @@ private theorem typeDefaultInduct_field (dd : SmtDatatypeDecl) (T : SmtType)
     exact hFieldRef dd s ddF (typeDefaultInduct_decl s dd ddF)
   · exact hFieldOther dd T ddF (fun s hs => h ⟨s, hs⟩) (typeDefaultInduct_type T)
 termination_by 2 * (sizeOf T + sizeOf ddF) + 3
+decreasing_by all_goals simp +arith
 
 end
 
@@ -237,7 +242,7 @@ theorem native_inhabited_type_iff : ∀ T : SmtType,
   case refine_19 v dd T c ddF f ihField ihTail hv =>
     have hTail := ihTail (by simp)
     dsimp only [f] at hTail
-    rw [dt_cons_inhabited_cons, __smtx_datatype_cons_default]
+    simp only [dt_cons_inhabited_cons, __smtx_datatype_cons_default]
     by_cases h : __smtx_field_type_default dd T ddF = SmtValue.NotValue <;>
       simp_all [native_ite, native_veq, native_and]
   case refine_20 dd s ddF ih =>
@@ -356,7 +361,7 @@ theorem type_default_typed : ∀ T : SmtType,
     have hParts :
         __smtx_dt_cons_wf_rec dd cF = true ∧ __smtx_dt_wf_rec dd dF = true := by
       simpa [__smtx_dt_wf_rec, native_and] using hDt
-    rw [__smtx_datatype_default] at hne ⊢
+    simp only [__smtx_datatype_default] at hne ⊢
     by_cases hv : __smtx_datatype_cons_default (SmtValue.DtCons s dd n) dd cF ddF =
         SmtValue.NotValue
     · simp only [hv, native_ite, native_not, native_veq, decide_true,
@@ -383,13 +388,16 @@ theorem type_default_typed : ∀ T : SmtType,
         ((∃ s, T = SmtType.TypeRef s) ∨
           (__smtx_inhabited_type T = true ∧ __smtx_type_wf_rec T = true)) ∧
         __smtx_dt_cons_wf_rec dd c = true := by
-      cases T <;> simp_all [__smtx_dt_cons_wf_rec, native_and]
+      -- `simp` on `hCons` only: `simp_all` would also rewrite the large induction
+      -- hypotheses, in each case of `T`.
+      revert hCons
+      cases T <;> simp [__smtx_dt_cons_wf_rec, native_and]
     have hFieldNe : fieldType dd T ≠ SmtType.None := by
       rcases hField.1 with ⟨s, rfl⟩ | ⟨hInh, _⟩
       · simp [fieldType]
       · have := native_inhabited_type_ne_none hInh
-        cases T <;> simp_all [fieldType]
-    rw [__smtx_datatype_cons_default] at hne ⊢
+        cases T <;> simp [fieldType] at this ⊢
+    simp only [__smtx_datatype_cons_default] at hne ⊢
     by_cases hf : __smtx_field_type_default dd T ddF = SmtValue.NotValue
     · simp [hf, native_ite, native_veq] at hne
     · simp only [native_ite, native_veq, hf, decide_false, Bool.false_eq_true,

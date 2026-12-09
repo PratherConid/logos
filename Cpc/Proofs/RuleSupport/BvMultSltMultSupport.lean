@@ -659,18 +659,6 @@ private theorem bv_mult_slt_program_canonical
         __eo_eq, native_ite, native_teq, native_not, native_and,
         hX, hY, hA, hN, hM, hTn, hAn]
 
-private theorem mult_and_true {A B : Term} :
-    __eo_and A B = Term.Boolean true ->
-      A = Term.Boolean true ∧ B = Term.Boolean true := by
-  intro h
-  cases A <;> cases B <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private def bvMultSltGuard
     (x a n m tn an tnRef1 xRef anRef1 aRef nRef tnRef2 mRef anRef2 : Term) : Term :=
   __eo_and
@@ -697,13 +685,13 @@ private theorem bv_mult_slt_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvMultSltGuard at hGuard
-  rcases mult_and_true hGuard with ⟨hG7, hAn2⟩
-  rcases mult_and_true hG7 with ⟨hG6, hM⟩
-  rcases mult_and_true hG6 with ⟨hG5, hTn2⟩
-  rcases mult_and_true hG5 with ⟨hG4, hN⟩
-  rcases mult_and_true hG4 with ⟨hG3, hA⟩
-  rcases mult_and_true hG3 with ⟨hG2, hAn1⟩
-  rcases mult_and_true hG2 with ⟨hTn1, hX⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨hG7, hAn2⟩
+  rcases eo_and_eq_true_cases hG7 with ⟨hG6, hM⟩
+  rcases eo_and_eq_true_cases hG6 with ⟨hG5, hTn2⟩
+  rcases eo_and_eq_true_cases hG5 with ⟨hG4, hN⟩
+  rcases eo_and_eq_true_cases hG4 with ⟨hG3, hA⟩
+  rcases eo_and_eq_true_cases hG3 with ⟨hG2, hAn1⟩
+  rcases eo_and_eq_true_cases hG2 with ⟨hTn1, hX⟩
   exact ⟨support_eq_of_eo_eq_true tn tnRef1 hTn1,
     support_eq_of_eo_eq_true x xRef hX,
     support_eq_of_eo_eq_true an anRef1 hAn1,
@@ -931,10 +919,9 @@ private theorem mult_int_to_bv_context
   change __eo_typeof_int_to_bv (__eo_typeof w) w (Term.UOp UserOp.Int) =
     Term.Apply (Term.UOp UserOp.BitVec) width at hTy
   have hWTy : __eo_typeof w = Term.UOp UserOp.Int := by
-    cases hw : __eo_typeof w <;>
-      simp [__eo_typeof_int_to_bv, hw, hWNe] at hTy ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_int_to_bv, hw, hWNe] at hTy ⊢
+    -- Only the `Int` arm gives a `BitVec` type; the others give `Stuck`.
+    unfold __eo_typeof_int_to_bv at hTy
+    split at hTy <;> first | contradiction | assumption
   have hReqTy :
       __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) =
@@ -1079,7 +1066,13 @@ private theorem mult_extend_full_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_add (Term.Numeral w) k)) ≠ Term.Stuck := by
     unfold __eo_typeof_zero_extend at hCore
-    split at hCore <;> simp_all
+    -- Only the `Int`/`BitVec` arm is not `Stuck`.
+    split at hCore
+    · exact absurd rfl hCore
+    · rename_i hW hTy
+      cases hW
+      exact ⟨hTy, hCore⟩
+    · exact absurd rfl hCore
   have hGuard :
       __eo_gt k (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2

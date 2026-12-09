@@ -81,7 +81,8 @@ private abbrev cnstSplitGeneratedConclusion (c d ds t : Term) : Term :=
 private theorem mk_apply_eq (f a : Term)
     (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
     __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
+  -- `hF` and `hA` discharge the `Stuck` arms.
+  simp only [__eo_mk_apply]
 
 private theorem generated_conclusion_eq
     (c d ds t : Term)
@@ -156,26 +157,6 @@ private theorem generated_flat_ne_stuck
   exact eo_mk_apply_arg_ne_stuck_of_ne_stuck
     (Term.UOp UserOp.str_contains) _ hContainsHead
 
-private theorem eo_typeof_cnst_split_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
-
 private theorem native_seq_contains_singleton_singleton
     (x y : SmtValue) :
     native_seq_contains [x] [y] = native_veq x y := by
@@ -229,8 +210,11 @@ private theorem prog_str_contains_cnst_split_info
       __eo_prog_str_contains_cnst_split_leq_one c d ds t
           (Proof.pf P₁) (Proof.pf P₂) =
         cnstSplitGeneratedConclusion c d ds t := by
-  unfold __eo_prog_str_contains_cnst_split_leq_one at hProg
-  split at hProg <;> try contradiction
+  -- Split with `hProg` reverted, so that the goal's copy of the program becomes the arm too,
+  -- without the program's equation lemmas.
+  revert hProg
+  unfold __eo_prog_str_contains_cnst_split_leq_one
+  split <;> intro hProg <;> try contradiction
   next heq₁ heq₂ =>
     cases heq₁
     cases heq₂
@@ -239,7 +223,7 @@ private theorem prog_str_contains_cnst_split_info
     rcases hEqs with ⟨hC, hT⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_contains_cnst_split_leq_one, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, cnstSplitGeneratedConclusion,
       cnstSplitGeneratedRhs, cnstSplitGeneratedContains, cnstSplitWhole,
@@ -554,7 +538,7 @@ by
   change __eo_typeof_str_contains
       (__eo_typeof (cnstSplitWhole c d ds)) (__eo_typeof t) ≠
     Term.Stuck at hLhsNN
-  rcases eo_typeof_cnst_split_contains_args_of_ne_stuck
+  rcases StrContainsReplCharSupport.eo_typeof_str_contains_args_of_ne_stuck
       (__eo_typeof (cnstSplitWhole c d ds)) (__eo_typeof t) hLhsNN with
     ⟨T, hWholeTy, hTTy⟩
   have hWholeArgs :=

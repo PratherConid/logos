@@ -119,27 +119,14 @@ private theorem str_concat_unify_base_rev_type_shape
     (h : __eo_prog_str_concat_unify_base_rev suffix head middle ty ≠
       Term.Stuck) :
     ∃ A, ty = Term.Apply Term.Seq A := by
-  have hs : suffix ≠ Term.Stuck := by
-    intro hs
-    subst suffix
-    simp [__eo_prog_str_concat_unify_base_rev] at h
-  have hh : head ≠ Term.Stuck := by
-    intro hh
-    subst head
-    cases suffix <;> simp [__eo_prog_str_concat_unify_base_rev] at h
-  have hm : middle ≠ Term.Stuck := by
-    intro hm
-    subst middle
-    cases suffix <;> cases head <;>
-      simp [__eo_prog_str_concat_unify_base_rev] at h
-  cases ty <;>
-    simp [__eo_prog_str_concat_unify_base_rev, hs, hh, hm] at h ⊢
-  case Apply f A =>
-    cases f <;>
-      simp [__eo_prog_str_concat_unify_base_rev, hs, hh, hm] at h ⊢
-    case UOp op =>
-      cases op <;>
-        simp [__eo_prog_str_concat_unify_base_rev, hs, hh, hm] at h ⊢
+  -- Every arm but the `Seq` one is `Stuck`.
+  unfold __eo_prog_str_concat_unify_base_rev at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact ⟨_, rfl⟩
+  · exact absurd rfl h
 
 public theorem cmd_step_str_concat_unify_base_rev_properties
     (M : SmtModel) (hM : model_wf M)

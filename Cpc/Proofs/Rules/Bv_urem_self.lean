@@ -142,97 +142,36 @@ private theorem typeof_args_of_urem_self_body_bool (x w : Term) :
       (__eo_typeof_bvand (__eo_typeof x) (__eo_typeof x))
       (__eo_typeof_int_to_bv (__eo_typeof w) w (Term.UOp UserOp.Int)) =
     Term.Bool at hTy
-  cases hXTy : __eo_typeof x with
-  | Apply f u =>
-      cases f with
-      | UOp op =>
-          cases op
-          · exfalso
-            simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-              __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-              hXTy] using hTy
-          · exfalso
-            simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-              __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-              hXTy] using hTy
-          · -- BitVec case
-            by_cases hu : u = Term.Stuck
-            · exfalso
-              subst u
-              simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hXTy] at hTy
-            · cases hWTy : __eo_typeof w with
-              | UOp nop =>
-                  cases nop
-                  · -- Int width type
-                    have hTy' :
-                        __eo_typeof_eq
-                            (Term.Apply (Term.UOp UserOp.BitVec) u)
-                            (__eo_requires
-                              (__eo_gt w (Term.Numeral (-1 : native_Int)))
-                              (Term.Boolean true)
-                              (Term.Apply (Term.UOp UserOp.BitVec) w)) =
-                          Term.Bool := by
-                      simpa [__eo_typeof_bvand, __eo_typeof_int_to_bv, hXTy, hWTy,
-                        hW, RuleProofs.eo_eq_self_of_ne_stuck u hu,
-                        __eo_requires,
-                        native_ite, native_teq, native_not,
-                        SmtEval.native_not] using hTy
-                    have hOpEq :=
-                      support_eo_typeof_eq_bool_operands_eq _ _ hTy'
-                    have hReqNN :
-                        __eo_requires
-                            (__eo_gt w (Term.Numeral (-1 : native_Int)))
-                            (Term.Boolean true)
-                            (Term.Apply (Term.UOp UserOp.BitVec) w) ≠
-                          Term.Stuck := by
-                      rw [← hOpEq]
-                      intro h
-                      cases h
-                    have hGuard :=
-                      support_eo_requires_cond_eq_of_non_stuck hReqNN
-                    have hReqEq :
-                        __eo_requires
-                            (__eo_gt w (Term.Numeral (-1 : native_Int)))
-                            (Term.Boolean true)
-                            (Term.Apply (Term.UOp UserOp.BitVec) w) =
-                          Term.Apply (Term.UOp UserOp.BitVec) w := by
-                      simp [__eo_requires, hGuard, native_ite, native_teq,
-                        native_not]
-                    have hBv :
-                        Term.Apply (Term.UOp UserOp.BitVec) u =
-                          Term.Apply (Term.UOp UserOp.BitVec) w :=
-                      hOpEq.trans hReqEq
-                    injection hBv with _ hUW
-                    exact ⟨u, rfl, hUW.symm⟩
-                  all_goals
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                      __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                      hXTy, hWTy, hu,
-                      RuleProofs.eo_eq_self_of_ne_stuck u hu] using hTy
-              | _ =>
-                  exfalso
-                  simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                    __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                    hXTy, hWTy, hu,
-                    RuleProofs.eo_eq_self_of_ne_stuck u hu] using hTy
-          all_goals
-            exfalso
-            simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-              __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-              hXTy] using hTy
-      | _ =>
-          exfalso
-          simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-            __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-            hXTy] using hTy
-  | _ =>
-      exfalso
-      simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-        __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-        hXTy] using hTy
+  have hOpEq := support_eo_typeof_eq_bool_operands_eq _ _ hTy
+  have hOpsNe := RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy
+  -- `int_to_bv` types only at an `Int` width.
+  have hWTy : __eo_typeof w = Term.UOp UserOp.Int := by
+    by_contra hWTy
+    exact hOpsNe.2 (by simp [__eo_typeof_int_to_bv, hW, hWTy])
+  have hReqNN :
+      __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int))) (Term.Boolean true)
+          (Term.Apply (Term.UOp UserOp.BitVec) w) ≠ Term.Stuck := by
+    simpa [__eo_typeof_int_to_bv, hWTy, hW] using hOpsNe.2
+  have hGuard := support_eo_requires_cond_eq_of_non_stuck hReqNN
+  have hIntToBv :
+      __eo_typeof_int_to_bv (__eo_typeof w) w (Term.UOp UserOp.Int) =
+        Term.Apply (Term.UOp UserOp.BitVec) w := by
+    simp [__eo_typeof_int_to_bv, hWTy, hW, __eo_requires, hGuard, native_ite,
+      native_teq, native_not]
+  -- `bvand` types only at a bit-vector type.
+  by_cases hShape : ∃ u, __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) u
+  · rcases hShape with ⟨u, hXTy⟩
+    have hu : u ≠ Term.Stuck := by
+      rintro rfl
+      exact hOpsNe.1 (by
+        simp [hXTy, __eo_typeof_bvand, __eo_requires, __eo_eq, native_ite, native_teq])
+    rw [hXTy, hIntToBv] at hOpEq
+    simp only [__eo_typeof_bvand] at hOpEq
+    rw [TranslationProofs.eo_requires_eo_eq_self_of_non_stuck u _ hu] at hOpEq
+    exact ⟨u, hXTy, (Term.Apply.inj hOpEq).2.symm⟩
+  · have hShape' : ∀ u, __eo_typeof x ≠ Term.Apply (Term.UOp UserOp.BitVec) u :=
+      fun u h => hShape ⟨u, h⟩
+    exact False.elim (hOpsNe.1 (by simp [__eo_typeof_bvand, hShape']))
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :

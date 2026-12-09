@@ -24,7 +24,10 @@ theorem eo_typeof_or_ne_stuck
     {A B : Term}
     (h : __eo_typeof_or A B ≠ Term.Stuck) :
     A = Term.Bool ∧ B = Term.Bool := by
-  cases A <;> cases B <;> simp [__eo_typeof_or] at h ⊢
+  unfold __eo_typeof_or at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_eq_eq_bool_info
     {A B : Term}

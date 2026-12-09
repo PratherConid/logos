@@ -163,32 +163,25 @@ theorem loop_star_types (a1 a2 a3 : Term)
     intro hNone
     rw [hNone, __smtx_typeof_eq, __smtx_typeof_guard] at hTy
     simp [native_ite, native_Teq] at hTy
-  cases h1 : __eo_to_smt a1 with
-  | Numeral lo =>
-      cases h2 : __eo_to_smt a2 with
-      | Numeral hi =>
-          rw [h1, h2] at hLoopNN
-          rcases re_loop_arg_of_non_none hLoopNN with ⟨hlo, hhi, hRm⟩
-          have hA3 : __smtx_typeof (__eo_to_smt a3) = SmtType.RegLan := by
-            rw [typeof_re_mult_eq] at hRm
-            by_cases hh : __smtx_typeof (__eo_to_smt a3) = SmtType.RegLan
-            · exact hh
-            · simp [native_ite, native_Teq, hh] at hRm
-          exact ⟨lo, hi, rfl, rfl, hlo, hhi, hA3⟩
-      | _ =>
-          exfalso
-          rw [h1, h2] at hLoopNN
-          unfold term_has_non_none_type at hLoopNN
-          rw [typeof_re_loop_eq] at hLoopNN
-          simp [__smtx_typeof_re_loop] at hLoopNN
-  | _ =>
-      -- A non-numeral lower bound already selects the catch-all arm of
-      -- `__smtx_typeof_re_loop`, so no case split on `a2` is needed.
-      exfalso
-      rw [h1] at hLoopNN
-      unfold term_has_non_none_type at hLoopNN
-      rw [typeof_re_loop_eq] at hLoopNN
-      simp [__smtx_typeof_re_loop] at hLoopNN
+  -- Any other bound selects the catch-all arm of `__smtx_typeof_re_loop`, so split
+  -- on its arms rather than on every constructor of `__eo_to_smt a1` and `a2`.
+  obtain ⟨lo, hi, h1, h2⟩ : ∃ lo hi : Int,
+      __eo_to_smt a1 = SmtTerm.Numeral lo ∧ __eo_to_smt a2 = SmtTerm.Numeral hi := by
+    have hLoopTy := hLoopNN
+    unfold term_has_non_none_type at hLoopTy
+    rw [typeof_re_loop_eq] at hLoopTy
+    unfold __smtx_typeof_re_loop at hLoopTy
+    split at hLoopTy
+    next lo hi h1 h2 _ => exact ⟨lo, hi, h1, h2⟩
+    next => exact absurd rfl hLoopTy
+  rw [h1, h2] at hLoopNN
+  rcases re_loop_arg_of_non_none hLoopNN with ⟨hlo, hhi, hRm⟩
+  have hA3 : __smtx_typeof (__eo_to_smt a3) = SmtType.RegLan := by
+    rw [typeof_re_mult_eq] at hRm
+    by_cases hh : __smtx_typeof (__eo_to_smt a3) = SmtType.RegLan
+    · exact hh
+    · simp [native_ite, native_Teq, hh] at hRm
+  exact ⟨lo, hi, h1, h2, hlo, hhi, hA3⟩
 
 /-- The premise `geq x y = true` forces the numeral values to satisfy `b ≤ a`. -/
 theorem zleq_of_geq_premise (M : SmtModel) (x y : Term) (a b : Int)
@@ -302,9 +295,10 @@ theorem gt_neg_one_nonneg (t : Term)
 theorem typeof_re_mult_arg_reglan (X : Term)
     (h : __eo_typeof_re_mult X = Term.UOp UserOp.RegLan) :
     X = Term.UOp UserOp.RegLan := by
-  cases X with
-  | UOp op => cases op <;> first | rfl | simp [__eo_typeof_re_mult] at h
-  | _ => simp [__eo_typeof_re_mult] at h
+  unfold __eo_typeof_re_mult at h
+  split at h
+  · rfl
+  · cases h
 
 /-- Inversion of the `re.loop` type rule: a non-stuck result forces the two
 bounds to satisfy `> -1` and the body type to be `RegLan`. -/

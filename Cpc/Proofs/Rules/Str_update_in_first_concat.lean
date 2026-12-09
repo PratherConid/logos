@@ -126,28 +126,18 @@ private theorem eo_typeof_str_update_args_of_ne_stuck
     (h : __eo_typeof_str_update A B C ≠ Term.Stuck) :
     ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Int ∧
       C = Term.Apply Term.Seq T := by
-  cases A <;> try simp [__eo_typeof_str_update] at h
-  case Apply fA aA =>
-    cases fA <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case Seq =>
-        cases B <;> try simp at h
-        case UOp opB =>
-          cases opB <;> try simp at h
-          case Int =>
-            cases C <;> try simp at h
-            case Apply fC aC =>
-              cases fC <;> try simp at h
-              case UOp opC =>
-                cases opC <;> try simp at h
-                case Seq =>
-                  have hCond : __eo_eq aA aC = Term.Boolean true :=
-                    support_eo_requires_cond_eq_of_non_stuck h
-                  have hCA : aC = aA :=
-                    support_eq_of_eo_eq_true aA aC hCond
-                  subst aC
-                  simp
+  -- Only the `Seq, Int, Seq` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_update at h
+  split at h
+  next aA aC =>
+    have hCond : __eo_eq aA aC = Term.Boolean true :=
+      support_eo_requires_cond_eq_of_non_stuck h
+    have hCA : aC = aA :=
+      support_eq_of_eo_eq_true aA aC hCond
+    subst aC
+    exact ⟨aA, rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem typed___eo_prog_str_update_in_first_concat_impl
     (t tail s n pre post P1 P2 P3 P4 T : Term)

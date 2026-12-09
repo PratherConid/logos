@@ -352,6 +352,20 @@ theorem eo_typeof_lambda_eq_of_ne_stuck {X L B : Term}
   · rfl
   · exact absurd rfl h
 
+/-- A list whose lambda type is not stuck starts with a variable. -/
+private theorem get_lambda_type_cons_head_var {e rest B : Term}
+    (h : __get_lambda_type (Term.Apply (Term.Apply Term.__eo_List_cons e) rest) B ≠
+      Term.Stuck) :
+    ∃ nm T, e = Term.Var nm T := by
+  unfold __get_lambda_type at h
+  split at h
+  · exact absurd rfl h
+  · rename_i heq _
+    exact ⟨_, _, (Term.Apply.inj (Term.Apply.inj heq).1).2⟩
+  · rename_i heq _
+    cases heq
+  · exact absurd rfl h
+
 /-- Renaming a list of variables whose lambda has a type gives a list of
 variables of the same types. -/
 theorem substitute_simul_rec_rename_vars
@@ -433,23 +447,20 @@ theorem substitute_simul_rec_rename_vars
                   exact eoPeel_stuck _))
             generalize __assoc_nil_nth Term.__eo_List_cons ss
               (__eo_list_find Term.__eo_List_cons xs (Term.Var (Term.String s) T)) = e at hNe hTy hETrans ⊢
-            cases e with
-            | Var nm T' =>
-                cases nm with
-                | String s' =>
-                    -- The type of a string-named variable is its sort by
-                    -- definition; `simp [__eo_typeof]` would generate the
-                    -- equation lemmas of the whole `__eo_typeof`.
-                    have : T' = T := hTy
-                    subst this
-                    exact ⟨s', rfl⟩
-                | _ =>
-                    exact false_of_non_string_var_has_smt_translation
-                      (by intro s h; cases h) hETrans
+            -- The lambda type isn't stuck, so the substituted head is a variable.
+            obtain ⟨nm, T', rfl⟩ := get_lambda_type_cons_head_var (B := B) (by
+              intro h; rw [h] at hNe; exact hNe (eoPeel_stuck _))
+            cases nm with
+            | String s' =>
+                -- The type of a string-named variable is its sort by
+                -- definition; `simp [__eo_typeof]` would generate the
+                -- equation lemmas of the whole `__eo_typeof`.
+                have : T' = T := hTy
+                subst this
+                exact ⟨s', rfl⟩
             | _ =>
-                exact absurd (by
-                  rw [show __get_lambda_type _ B = Term.Stuck by cases B <;> rfl]
-                  exact eoPeel_stuck _) hNe
+                exact false_of_non_string_var_has_smt_translation
+                  (by intro s h; cases h) hETrans
           · exact ⟨s, SubstituteSupport.substitute_simul_rec_var_unmapped _ _ _ xs ss bvs hisr hxs
               hss hbvs hFree (hXsEnv.find_neg_true_of_not_mem hMapped)⟩
       obtain ⟨s', hs'⟩ := hVar

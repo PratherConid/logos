@@ -90,22 +90,12 @@ private theorem eo_typeof_str_indexof_re_args_of_ne_stuck
     (T R N : Term)
     (h : __eo_typeof_str_indexof_re T R N ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧ R = Term.RegLan ∧ N = Term.Int := by
-  cases T <;> simp [__eo_typeof_str_indexof_re] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases x <;> simp at h ⊢
-        case UOp opx =>
-          cases opx <;> simp at h ⊢
-          cases R <;> simp at h ⊢
-          case UOp opr =>
-            cases opr <;> simp at h ⊢
-            case RegLan =>
-              cases N <;> simp at h ⊢
-              case UOp opn =>
-                cases opn <;> simp at h ⊢
+  -- Only the `Seq Char, RegLan, Int` arm avoids `Stuck`: split on the arms rather than on
+  -- each argument and its operator.
+  unfold __eo_typeof_str_indexof_re at h
+  split at h
+  next => exact ⟨rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq_char
     (a : Term)
@@ -391,17 +381,6 @@ private theorem facts_str_indexof_re_emp_re_body
     rw [hEvalEq]
     exact RuleProofs.smt_value_rel_refl (__smtx_model_eval M (__eo_to_smt n))
 
-private theorem eo_and_eq_true_elim (x y : Term)
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and] at h ⊢
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp [native_and] at h ⊢
-  case Binary.Binary w₁ n₁ w₂ n₂ =>
-    by_cases hw : w₁ = w₂ <;>
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not, hw] at h
-
 private theorem eo_requires_true_eq (x body : Term)
     (h : x = Term.Boolean true) :
     __eo_requires x (Term.Boolean true) body = body := by
@@ -426,10 +405,7 @@ private theorem str_indexof_re_emp_requires_eqs
           (__eo_eq n lvN₂))
         (Term.Boolean true) body = body ∧
       lvR = r ∧ lvT = t ∧ lvN₁ = n ∧ lvN₂ = n := by
-  have hReq' := hReq
-  simp [__eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not] at hReq'
-  rcases hReq' with ⟨hCond, hBody⟩
+  have hCond := support_eo_requires_cond_eq_of_non_stuck hReq
   have hReqEq :
       __eo_requires
         (__eo_and
@@ -439,9 +415,9 @@ private theorem str_indexof_re_emp_requires_eqs
           (__eo_eq n lvN₂))
         (Term.Boolean true) body = body :=
     eo_requires_true_eq _ body hCond
-  have hTop := eo_and_eq_true_elim _ _ hCond
-  have hLeft₁ := eo_and_eq_true_elim _ _ hTop.1
-  have hLeft₂ := eo_and_eq_true_elim _ _ hLeft₁.1
+  have hTop := RuleProofs.eo_and_eq_true_args _ _ hCond
+  have hLeft₁ := RuleProofs.eo_and_eq_true_args _ _ hTop.1
+  have hLeft₂ := RuleProofs.eo_and_eq_true_args _ _ hLeft₁.1
   have hR : lvR = r := RuleProofs.eq_of_eo_eq_true r lvR hLeft₂.1
   have hT : lvT = t := RuleProofs.eq_of_eo_eq_true t lvT hLeft₂.2
   have hN₁ : lvN₁ = n := RuleProofs.eq_of_eo_eq_true n lvN₁ hLeft₁.2
@@ -531,20 +507,14 @@ by
                                     __eo_prog_str_indexof_re_emp_re tArg rArg nArg
                                         (Proof.pf P₁) (Proof.pf P₂) (Proof.pf P₃) ≠
                                       Term.Stuck at hCmdNe
-                                  unfold __eo_prog_str_indexof_re_emp_re at hResultTy hCmdNe ⊢
-                                  repeat' (split at * <;> try (subst_vars; simp at hResultTy hCmdNe))
-                                  all_goals
-                                    try
-                                      exact False.elim (by
-                                        change Term.Stuck = Term.Bool at hResultTy
-                                        cases hResultTy)
-                                  rename_i
-                                    lvR lvT lvN₂ lvN₃ hP₁Eq hP₂Eq hP₃Eq
-                                    _htNe _hrNe _hnNe
-                                    _mt₂ _mr₂ _mn₂ _mp₄ _mp₅ _mp₆
-                                    _lvR' _lvT' _lvN₂' _lvN₃'
-                                    _hP₁Eq' _hP₂Eq' _hP₃Eq'
-                                    _htNe' _hrNe' _hnNe'
+                                  -- Name the program's value, so that one split gives the
+                                  -- premise shapes and the value in all three places.
+                                  generalize hE : __eo_prog_str_indexof_re_emp_re tArg rArg nArg
+                                      (Proof.pf P₁) (Proof.pf P₂) (Proof.pf P₃) = e
+                                    at hResultTy hCmdNe ⊢
+                                  unfold __eo_prog_str_indexof_re_emp_re at hE
+                                  split at hE <;> subst hE <;> try exact absurd rfl hCmdNe
+                                  rename_i lvR lvT lvN₂ lvN₃ hP₁Eq hP₂Eq hP₃Eq _ _ _
                                   let body :=
                                     Term.Apply
                                       (Term.Apply Term.eq

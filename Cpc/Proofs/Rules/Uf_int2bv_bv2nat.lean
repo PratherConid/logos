@@ -46,9 +46,7 @@ private theorem prog_uf_int2bv_bv2nat_eq_of_ne_stuck (w t : Term) :
     __eo_prog_uf_int2bv_bv2nat w t =
       ufInt2bvBv2natConclusion w t := by
   intro hW hT
-  cases w <;> cases t <;>
-    simp [__eo_prog_uf_int2bv_bv2nat, ufInt2bvBv2natConclusion,
-      ubvToIntTerm, intToBvTerm, modTotalTerm, intPow2Term] at hW hT ⊢
+  simp only [__eo_prog_uf_int2bv_bv2nat]
 
 private theorem typeof_prog_uf_int2bv_bv2nat_eq_of_ne_stuck (w t : Term) :
     w ≠ Term.Stuck ->
@@ -56,10 +54,8 @@ private theorem typeof_prog_uf_int2bv_bv2nat_eq_of_ne_stuck (w t : Term) :
     __eo_typeof (__eo_prog_uf_int2bv_bv2nat w t) =
       ufInt2bvBv2natType w t := by
   intro hW hT
-  cases w <;> cases t <;>
-    simp [__eo_prog_uf_int2bv_bv2nat, ufInt2bvBv2natConclusion,
-      ubvToIntTerm, intToBvTerm, modTotalTerm, intPow2Term,
-      typeof_ufInt2bvBv2natConclusion_eq] at hW hT ⊢
+  rw [prog_uf_int2bv_bv2nat_eq_of_ne_stuck w t hW hT]
+  exact typeof_ufInt2bvBv2natConclusion_eq w t
 
 private theorem nonneg_of_width_guard (n : native_Int) :
     native_zlt (-1 : native_Int) n = true ->

@@ -16,15 +16,12 @@ private theorem eo_typeof_str_at_args_of_ne_stuck
     (T U : Term)
     (h : __eo_typeof_str_at T U ≠ Term.Stuck) :
     ∃ V, T = Term.Apply Term.Seq V ∧ U = Term.Int := by
-  cases T <;> simp [__eo_typeof_str_at] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases U <;> simp at h ⊢
-        case UOp opu =>
-          cases opu <;> simp at h ⊢
+  -- Only the `Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_at at h
+  split at h
+  next V => exact ⟨V, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -108,10 +105,8 @@ private theorem typed___eo_prog_str_at_elim_impl
             (Term.Apply Term.eq (Term.Apply (Term.Apply Term.str_at x) n))
             (Term.Apply (Term.Apply (Term.Apply Term.str_substr x) n)
               (Term.Numeral 1)) := by
-      cases hx : x <;> cases hn : n <;> first
-        | exact False.elim (hXNotStuck hx)
-        | exact False.elim (hNNotStuck hn)
-        | rfl
+      -- `simp only` discharges the program's `Stuck` arms from `hXNotStuck` and `hNNotStuck`.
+      simp only [__eo_prog_str_at_elim]
     simpa [lhs, rhs] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -137,10 +132,8 @@ private theorem facts___eo_prog_str_at_elim_impl
             (Term.Apply Term.eq (Term.Apply (Term.Apply Term.str_at x) n))
             (Term.Apply (Term.Apply (Term.Apply Term.str_substr x) n)
               (Term.Numeral 1)) := by
-      cases hx : x <;> cases hn : n <;> first
-        | exact False.elim (hXNotStuck hx)
-        | exact False.elim (hNNotStuck hn)
-        | rfl
+      -- `simp only` discharges the program's `Stuck` arms from `hXNotStuck` and `hNNotStuck`.
+      simp only [__eo_prog_str_at_elim]
     simpa [lhs, rhs] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -200,7 +193,9 @@ by
                     intro hStuck
                     subst a2
                     apply hProg
-                    cases a1 <;> rfl
+                    -- `simp only` takes the program's second `Stuck` arm by `hA1NotStuck`.
+                    change __eo_prog_str_at_elim a1 Term.Stuck = Term.Stuck
+                    simp only [__eo_prog_str_at_elim]
                   let lhs := Term.Apply (Term.Apply Term.str_at a1) a2
                   let rhs :=
                     Term.Apply (Term.Apply (Term.Apply Term.str_substr a1) a2)
@@ -220,10 +215,10 @@ by
                             (Term.Apply
                               (Term.Apply (Term.Apply Term.str_substr a1) a2)
                               (Term.Numeral 1)) := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- The step is the program; `simp only` discharges its `Stuck` arms
+                      -- from `hA1NotStuck` and `hA2NotStuck`.
+                      change __eo_prog_str_at_elim a1 a2 = _
+                      simp only [__eo_prog_str_at_elim]
                     simpa [lhs, rhs] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

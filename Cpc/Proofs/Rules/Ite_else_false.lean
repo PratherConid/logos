@@ -19,7 +19,12 @@ private theorem prog_ite_else_false_eq_of_ne_stuck (c1 x1 : Term) :
         (Term.Apply (Term.Apply Term.and c1)
           (Term.Apply (Term.Apply Term.and x1) (Term.Boolean true))) := by
   intro hC1 hX1
-  cases c1 <;> cases x1 <;> simp [__eo_prog_ite_else_false] at hC1 hX1 ⊢
+  -- Split on the program's arms, not on the constructors of `c1` and `x1`.
+  unfold __eo_prog_ite_else_false
+  split
+  · exact absurd rfl hC1
+  · exact absurd rfl hX1
+  · rfl
 
 private theorem typeof_args_of_prog_ite_else_false_bool (c1 x1 : Term) :
     __eo_typeof (__eo_prog_ite_else_false c1 x1) = Term.Bool ->
@@ -42,9 +47,14 @@ private theorem typeof_args_of_prog_ite_else_false_bool (c1 x1 : Term) :
           (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) Term.Bool)
           (__eo_typeof_or (__eo_typeof c1) (__eo_typeof_or (__eo_typeof x1) Term.Bool)) =
         Term.Bool at hTy
-      cases hC : __eo_typeof c1 <;> cases hX : __eo_typeof x1 <;>
-        simp [__eo_typeof_eq, __eo_typeof_ite, __eo_typeof_or, __eo_requires,
-          __eo_eq, native_ite, native_teq, native_not, hC, hX] at hTy ⊢
+      -- Both sides are equal, and `__eo_typeof_or` is `Stuck` unless both of its arguments
+      -- are `Bool`: no split on the two types.
+      rw [support_eo_typeof_eq_bool_operands_eq _ _ hTy] at hTy
+      by_cases hC : __eo_typeof c1 = Term.Bool
+      · by_cases hX : __eo_typeof x1 = Term.Bool
+        · exact ⟨hC, hX⟩
+        · simp [__eo_typeof_eq, __eo_typeof_or, hC, hX] at hTy
+      · simp [__eo_typeof_eq, __eo_typeof_or, hC] at hTy
 
 private theorem typed___eo_prog_ite_else_false_impl (c1 x1 : Term) :
   RuleProofs.eo_has_smt_translation c1 ->

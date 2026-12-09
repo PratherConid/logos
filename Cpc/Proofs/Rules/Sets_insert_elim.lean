@@ -101,8 +101,8 @@ public theorem cmd_step_sets_insert_elim_properties
           have hsNS : base ≠ Term.Stuck := by
             intro h; subst base; cases x <;> exact hProg rfl
           have hProgEq : __eo_prog_sets_insert_elim x base = eqTerm x base := by
-            cases x <;> cases base <;>
-              simp [__eo_prog_sets_insert_elim, eqTerm, insertTerm, unionTerm] at hxNS hsNS ⊢
+            -- The `Stuck` arms are discharged from `hxNS` and `hsNS`: no case split.
+            simp [__eo_prog_sets_insert_elim, eqTerm, insertTerm, unionTerm]
           have hArgs : RuleProofs.eo_has_smt_translation x ∧
               RuleProofs.eo_has_smt_translation base ∧ True := by
             simpa [cmdTranslationOk, cArgListTranslationOk]

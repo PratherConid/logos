@@ -395,13 +395,18 @@ private theorem smtx_model_eval_eq_true_trans
     (h12 : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true)
     (h23 : __smtx_model_eval_eq v2 v3 = SmtValue.Boolean true) :
     __smtx_model_eval_eq v1 v3 = SmtValue.Boolean true := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval_eq, native_veq] at h12 h23 ⊢
-  all_goals
-    first
-    | intro s
-      exact (h12 s).trans (h23 s)
-    | simp_all
+  -- Split on the regex pair only, as in the symmetry proof above: a split on all three values
+  -- makes 14^3 goals.
+  by_cases hReg12 : ∃ r1 r2, v1 = SmtValue.RegLan r1 ∧ v2 = SmtValue.RegLan r2
+  · rcases hReg12 with ⟨r1, r2, rfl, rfl⟩
+    -- `v2` is a regex, so `h23` forces `v3` to be one too.
+    cases v3 <;> simp [__smtx_model_eval_eq, native_veq] at h12 h23 ⊢
+    intro s hs
+    exact (h12 s hs).trans (h23 s hs)
+  · have hEq : v1 = v2 :=
+      (smtx_model_eval_eq_true_iff_of_not_reglan_pair hReg12).1 h12
+    subst v2
+    exact h23
 
 /-- Establishes an equality relating `smtx_model_eval_seq` and `true_trans`. -/
 private theorem smtx_model_eval_seq_eq_true_trans

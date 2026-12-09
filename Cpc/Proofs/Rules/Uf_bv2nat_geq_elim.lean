@@ -100,7 +100,8 @@ private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     · simp [__eo_and, hX] at hAnd
     rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
     · simp [__eo_and, hX, hY] at hAnd
-    cases b1 <;> cases b2 <;> simp [__eo_and, hX, hY, native_and] at hAnd ⊢
+    simp [__eo_and, hX, hY, native_and] at hAnd ⊢
+    exact hAnd
   exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 private theorem requires_and_eq_self_true_body
@@ -118,12 +119,13 @@ private theorem args_ne_stuck_of_prog_not_stuck
     (x1 n1 w1 p : Term)
     (h : __eo_prog_uf_bv2nat_geq_elim x1 n1 w1 (Proof.pf p) ≠ Term.Stuck) :
     x1 ≠ Term.Stuck ∧ n1 ≠ Term.Stuck ∧ w1 ≠ Term.Stuck := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro hX; subst x1; simp [__eo_prog_uf_bv2nat_geq_elim] at h
-  · intro hN; subst n1
-    cases x1 <;> simp [__eo_prog_uf_bv2nat_geq_elim] at h
-  · intro hW; subst w1
-    cases x1 <;> cases n1 <;> simp [__eo_prog_uf_bv2nat_geq_elim] at h
+  -- Each earlier fact discharges the side conditions of the next `Stuck` arm.
+  have hX : x1 ≠ Term.Stuck := by
+    intro hX; subst x1; simp [__eo_prog_uf_bv2nat_geq_elim] at h
+  have hN : n1 ≠ Term.Stuck := by
+    intro hN; subst n1; simp [__eo_prog_uf_bv2nat_geq_elim, hX] at h
+  refine ⟨hX, hN, ?_⟩
+  intro hW; subst w1; simp [__eo_prog_uf_bv2nat_geq_elim, hX, hN] at h
 
 /-- The program is `Stuck` whenever the premise term does not have the expected
     `eq _ (bvsize _)` shape. Proven without casing the (non-stuck) args: every
@@ -181,27 +183,6 @@ private theorem prog_uf_bv2nat_geq_elim_eq (x1 n1 w1 lw lx : Term)
 
 /-! ## Typing inversion (factored into small lemmas) -/
 
-/-- Inversion for `__eo_typeof_eq`: a `Bool` result forces both operand types
-    to be equal. -/
-private theorem typeof_eq_bool_inv (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    B = A := by
-  have hNeStuck : __eo_typeof_eq A B ≠ Term.Stuck := by
-    rw [h]; intro hc; cases hc
-  by_cases hAStuck : A = Term.Stuck
-  · subst A; simp [__eo_typeof_eq] at hNeStuck
-  · by_cases hBStuck : B = Term.Stuck
-    · subst B
-      cases A <;> simp [__eo_typeof_eq] at hNeStuck
-    · have hReqEq : __eo_typeof_eq A B =
-          __eo_requires (__eo_eq A B) (Term.Boolean true) Term.Bool := by
-        cases A <;> cases B <;> simp_all [__eo_typeof_eq]
-      rw [hReqEq] at hNeStuck
-      have hReq' := hNeStuck
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at hReq'
-      exact eq_of_eo_eq_true A B hReq'.1
-
 /-- Inversion for `__eo_typeof_lt`: a `Bool` result forces both operand types
     to be equal and an arithmetic type (`Int` or `Real`). -/
 private theorem typeof_lt_bool_inv (A B : Term)
@@ -210,12 +191,12 @@ private theorem typeof_lt_bool_inv (A B : Term)
   by_cases hA : A = Term.Stuck
   · subst A; simp [__eo_typeof_lt] at h
   · by_cases hB : B = Term.Stuck
-    · subst B; cases A <;> simp [__eo_typeof_lt] at h
+    · subst B; simp [__eo_typeof_lt, hA] at h
     · -- `lt A B = requires (eq A B) true (requires (arith A) true Bool)`
       have hForm : __eo_typeof_lt A B =
           __eo_requires (__eo_eq A B) (Term.Boolean true)
             (__eo_requires (__is_arith_type A) (Term.Boolean true) Term.Bool) := by
-        cases A <;> cases B <;> simp_all [__eo_typeof_lt]
+        simp only [__eo_typeof_lt]
       rw [hForm] at h
       have hNe : __eo_requires (__eo_eq A B) (Term.Boolean true)
             (__eo_requires (__is_arith_type A) (Term.Boolean true) Term.Bool)
@@ -248,11 +229,11 @@ private theorem typeof_lt_bool_or_stuck (A B : Term) :
   by_cases hA : A = Term.Stuck
   · subst A; right; simp [__eo_typeof_lt]
   · by_cases hB : B = Term.Stuck
-    · subst B; right; cases A <;> simp [__eo_typeof_lt]
+    · subst B; right; simp [__eo_typeof_lt, hA]
     · have hForm : __eo_typeof_lt A B =
           __eo_requires (__eo_eq A B) (Term.Boolean true)
             (__eo_requires (__is_arith_type A) (Term.Boolean true) Term.Bool) := by
-        cases A <;> cases B <;> simp_all [__eo_typeof_lt]
+        simp only [__eo_typeof_lt]
       rw [hForm]
       rcases requires_body_or_stuck (__eo_eq A B) (Term.Boolean true)
           (__eo_requires (__is_arith_type A) (Term.Boolean true) Term.Bool) with hO | hO
@@ -273,7 +254,7 @@ private theorem typeof_ite_bool_inv (U V : Term)
     · subst V; simp [__eo_typeof_ite] at h
     · have hForm : __eo_typeof_ite Term.Bool U V =
           __eo_requires (__eo_eq U V) (Term.Boolean true) U := by
-        cases U <;> cases V <;> simp_all [__eo_typeof_ite]
+        simp only [__eo_typeof_ite]
       rw [hForm] at h
       have hNe : __eo_requires (__eo_eq U V) (Term.Boolean true) U ≠ Term.Stuck := by
         rw [h]; intro hc; cases hc
@@ -294,7 +275,11 @@ private theorem typeof_ite_stuck_of_guard_ne_bool (C U V : Term)
     (hC : C ≠ Term.Bool) :
     __eo_typeof_ite C U V = Term.Stuck := by
   unfold __eo_typeof_ite
-  split <;> simp_all
+  split
+  · rfl
+  · rfl
+  · exact absurd rfl hC
+  · rfl
 
 /-- `__eo_typeof_ite C U V = Bool` forces the guard type `C` to be `Bool`. -/
 private theorem typeof_ite_guard_bool (C U V : Term)
@@ -353,7 +338,10 @@ private theorem typeof_int_to_bv_stuck_of_width_ty_ne_int (A w B : Term)
     (hA : A ≠ Term.UOp UserOp.Int) :
     __eo_typeof_int_to_bv A w B = Term.Stuck := by
   unfold __eo_typeof_int_to_bv
-  split <;> simp_all
+  split
+  · rfl
+  · exact absurd rfl hA
+  · rfl
 
 /-- Inversion for `int_to_bv` typing: a `BitVec` result with `Int` operand-type
     forces an `Int` width-type, a nonnegative-numeral width and matching width. -/
@@ -405,7 +393,7 @@ private theorem typeof_args_of_conclusion_bool (x n w : Term) :
   -- Both sides have the same type.
   have hSameTy :
       __eo_typeof (ufGeqElimRhs x n w) = __eo_typeof (ufGeqElimLhs x n) :=
-    typeof_eq_bool_inv _ _ hTy
+    (support_eo_typeof_eq_bool_operands_eq _ _ hTy).symm
   -- The LHS type computes to `__eo_typeof_lt (bvsize (typeof x)) (typeof n)`.
   have hLhsTy : __eo_typeof (ufGeqElimLhs x n) =
       __eo_typeof_lt (__eo_typeof__at_bvsize (__eo_typeof x)) (__eo_typeof n) := by
@@ -428,28 +416,19 @@ private theorem typeof_args_of_conclusion_bool (x n w : Term) :
     rcases hArith with hI | hR
     · exact hI
     · exfalso
-      revert hR
-      cases hxc : __eo_typeof x with
-      | Apply f m =>
-          cases f with
-          | UOp op => cases op <;> simp [__eo_typeof__at_bvsize]
-          | _ => simp [__eo_typeof__at_bvsize]
-      | _ => simp [__eo_typeof__at_bvsize]
+      generalize __eo_typeof x = T at hR
+      unfold __eo_typeof__at_bvsize at hR
+      split at hR <;> cases hR
   -- `typeof n = bvsize (typeof x) = Int`.
   have hnInt : __eo_typeof n = Term.UOp UserOp.Int := by
     rw [hBA, hBvsizeInt]
   -- `bvsize (typeof x) = Int` ⟹ typeof x is a BitVec.
   have hxBv : ∃ m, __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) m := by
-    revert hBvsizeInt
-    cases hxc : __eo_typeof x with
-    | Apply f m =>
-        cases f with
-        | UOp op =>
-            cases op <;> intro hBvsizeInt <;>
-              simp_all [__eo_typeof__at_bvsize] <;>
-              (first | (exact ⟨m, rfl⟩) | (simp_all [__eo_typeof__at_bvsize]))
-        | _ => intro hBvsizeInt; simp_all [__eo_typeof__at_bvsize]
-    | _ => intro hBvsizeInt; simp_all [__eo_typeof__at_bvsize]
+    generalize __eo_typeof x = T at hBvsizeInt ⊢
+    unfold __eo_typeof__at_bvsize at hBvsizeInt
+    split at hBvsizeInt
+    · exact ⟨_, rfl⟩
+    · cases hBvsizeInt
   rcases hxBv with ⟨m, hxBvm⟩
   -- Now use the RHS = Bool to pin down `w = Numeral k` and `m = Numeral k`.
   have hRhsBool : __eo_typeof (ufGeqElimRhs x n w) = Term.Bool := by

@@ -4,6 +4,8 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.TypePreservation.BitVecCmp
 import all Cpc.Proofs.TypePreservation.BitVecCmp
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -27,7 +29,7 @@ private theorem prog_bv_comp_eliminate_eq_of_ne_stuck (x1 y1 : Term) :
             (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)))
           (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0))) := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_bv_comp_eliminate] at hX1 hY1 ⊢
+  simp only [__eo_prog_bv_comp_eliminate]
 
 private theorem typeof_args_of_prog_bv_comp_eliminate_bool (x1 y1 : Term) :
     __eo_typeof (__eo_prog_bv_comp_eliminate x1 y1) = Term.Bool ->
@@ -43,11 +45,10 @@ private theorem typeof_args_of_prog_bv_comp_eliminate_bool (x1 y1 : Term) :
     exact False.elim (hStuckTy hTy)
   · by_cases hY1 : y1 = Term.Stuck
     · subst y1
-      cases x1 <;> simp [__eo_prog_bv_comp_eliminate] at hX1 hTy
-      all_goals
-        have hStuckTy : __eo_typeof Term.Stuck ≠ Term.Bool := by
-          decide +kernel
-        exact False.elim (hStuckTy hTy)
+      simp only [__eo_prog_bv_comp_eliminate] at hTy
+      have hStuckTy : __eo_typeof Term.Stuck ≠ Term.Bool := by
+        decide +kernel
+      exact False.elim (hStuckTy hTy)
     · rw [prog_bv_comp_eliminate_eq_of_ne_stuck x1 y1 hX1 hY1] at hTy
       change __eo_typeof_eq
           (__eo_typeof_bvcomp (__eo_typeof x1) (__eo_typeof y1))
@@ -59,69 +60,14 @@ private theorem typeof_args_of_prog_bv_comp_eliminate_bool (x1 y1 : Term) :
                 (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)))
               (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0)))) =
         Term.Bool at hTy
-      have hLeftNN :
-          __eo_typeof_bvcomp (__eo_typeof x1) (__eo_typeof y1) ≠ Term.Stuck :=
-        (RuleProofs.eo_typeof_eq_bool_operands_not_stuck
-          (__eo_typeof_bvcomp (__eo_typeof x1) (__eo_typeof y1))
-          (__eo_typeof
-            (Term.Apply
-              (Term.Apply
-                (Term.Apply (Term.UOp UserOp.ite)
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) x1) y1))
-                (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)))
-              (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0))))
-          hTy).1
-      cases hXTy : __eo_typeof x1 with
-      | Apply fx wx =>
-          cases fx with
-          | UOp opx =>
-              cases opx
-              · exfalso
-                exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy])
-              · exfalso
-                exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy])
-              · cases hYTy : __eo_typeof y1 with
-                | Apply fy wy =>
-                    cases fy with
-                    | UOp opy =>
-                        cases opy
-                        · exfalso
-                          exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy, hYTy])
-                        · exfalso
-                          exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy, hYTy])
-                        · have hReqNN :
-                              __eo_requires (__eo_eq wx wy) (Term.Boolean true)
-                                  (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1)) ≠
-                                Term.Stuck := by
-                            simpa [__eo_typeof_bvcomp, hXTy, hYTy] using hLeftNN
-                          have hEq : wy = wx :=
-                            RuleProofs.eq_of_requires_eq_true_not_stuck wx wy
-                              (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1))
-                              hReqNN
-                          subst wy
-                          exact ⟨wx, by simpa [hXTy], by simpa [hYTy], by
-                            intro hW
-                            subst wx
-                            simp [__eo_typeof_bvcomp, __eo_requires, __eo_eq,
-                              native_ite, native_teq, native_not, hXTy, hYTy] at hLeftNN⟩
-                        all_goals
-                          exfalso
-                          exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy, hYTy])
-                    | _ =>
-                        exfalso
-                        exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy, hYTy])
-                | _ =>
-                    exfalso
-                    exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy, hYTy])
-              all_goals
-                exfalso
-                exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy])
-          | _ =>
-              exfalso
-              exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy])
-      | _ =>
-          exfalso
-          exact hLeftNN (by simp [__eo_typeof_bvcomp, hXTy])
+      -- No case split on the types: the comparison's type check is not stuck, so both
+      -- operands are bit-vectors of one width, and that width is not `Stuck`.
+      have hLeftNN := (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
+      rcases RuleProofs.eo_typeof_bvcomp_args_of_ne_stuck _ _ hLeftNN with ⟨w, hXTy, hYTy⟩
+      refine ⟨w, hXTy, hYTy, ?_⟩
+      rintro rfl
+      simp [__eo_typeof_bvcomp, __eo_requires, __eo_eq, native_ite, native_teq, hXTy, hYTy]
+        at hLeftNN
 
 private theorem smt_bitvec_type_of_eo_bitvec_type
     (x1 w : Term) :

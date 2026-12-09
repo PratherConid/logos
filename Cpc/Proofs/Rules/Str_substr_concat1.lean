@@ -56,7 +56,9 @@ private theorem prog_str_substr_concat1_info
       n0 = n ∧ s0 = s ∧ n1 = n ∧ m0 = m ∧
       __eo_prog_str_substr_concat1 s tail n m (Proof.pf P1) (Proof.pf P2) =
         substrConcat1Conclusion s tail n m := by
-  unfold __eo_prog_str_substr_concat1 at hProg
+  -- Unfolded in the goal too, `split at hProg` leaves the arm's body there as well, so the
+  -- program's equation lemmas are not needed.
+  unfold __eo_prog_str_substr_concat1 at hProg ⊢
   split at hProg <;> try contradiction
   next heq1 heq2 =>
     cases heq1
@@ -65,7 +67,7 @@ private theorem prog_str_substr_concat1_info
         _ _ _ _ _ _ _ _ _ hProg with ⟨hN0, hS, hN1, hM⟩
     subst_vars
     refine ⟨_, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_substr_concat1, __eo_requires,
+    simp [__eo_requires,
       __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, substrConcat1Conclusion,
       substrConcat1Lhs, substrConcat1Rhs,

@@ -4634,8 +4634,11 @@ private theorem str_re_consume_mult_second_false_input_native_eq
           Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) := by
       rw [hMemEps]
       simp [__eo_eq, __eo_not, __eo_and, native_teq,
-        SmtEval.native_not, SmtEval.native_and, eo_ite_false,
-        __re_flatten, __re_rev_map_rev]
+        SmtEval.native_not, SmtEval.native_and, eo_ite_false]
+      -- Both functions are at their `eps` arms: `unfold` and `rfl` evaluate
+      -- them without making all their equation lemmas (2 s).
+      unfold __re_flatten __re_rev_map_rev
+      rfl
     rw [hNextRTermEq] at hNextREval2
     have hEpsEval :
         __smtx_model_eval M
@@ -4933,8 +4936,11 @@ private theorem str_re_consume_mult_second_str_native_eq
     have hNextRTermEq : (__re_rev_map_rev (__re_flatten (Term.Boolean true) (__eo_ite (__eo_and (Term.Boolean true) (__eo_not (__eo_eq (__str_membership_re (__str_re_consume_rec (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))))) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__str_membership_re (__str_re_consume_rec (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))))))) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) = (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])) := by
       rw [hMemEps]
       simp [__eo_eq, __eo_not, __eo_and, native_teq,
-        SmtEval.native_not, SmtEval.native_and, eo_ite_false,
-        __re_flatten, __re_rev_map_rev]
+        SmtEval.native_not, SmtEval.native_and, eo_ite_false]
+      -- Both functions are at their `eps` arms: `unfold` and `rfl` evaluate
+      -- them without making all their equation lemmas (2 s).
+      unfold __re_flatten __re_rev_map_rev
+      rfl
     have hNextSTermEq : (__eo_list_rev (Term.UOp UserOp.str_concat) (__eo_ite (__eo_and (Term.Boolean true) (__eo_not (__eo_eq (__str_membership_re (__str_re_consume_rec (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))))) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__str_membership_str (__str_re_consume_rec (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))))))) =
         __eo_list_rev (Term.UOp UserOp.str_concat)
           (__str_membership_str (__str_re_consume_rec (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))) (__re_rev_map_rev (__re_flatten (Term.Boolean true) r0) (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))) (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_flatten (__eo_list_singleton_intro (Term.UOp UserOp.str_concat) s))))) := by

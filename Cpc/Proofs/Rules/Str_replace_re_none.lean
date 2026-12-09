@@ -16,28 +16,12 @@ private theorem eo_typeof_str_replace_re_args_of_ne_stuck
     (h : __eo_typeof_str_replace_re T R U ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧ R = Term.RegLan ∧
       U = Term.Apply Term.Seq Term.Char := by
-  cases T <;> simp [__eo_typeof_str_replace_re] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases x <;> simp at h ⊢
-        case UOp opx =>
-          cases opx <;> simp at h ⊢
-          cases R <;> simp at h ⊢
-          case UOp opr =>
-            cases opr <;> simp at h ⊢
-            case RegLan =>
-              cases U <;> simp at h ⊢
-              case Apply g y =>
-                cases g <;> simp at h ⊢
-                case UOp opg =>
-                  cases opg <;> simp at h ⊢
-                  case Seq =>
-                    cases y <;> simp at h ⊢
-                    case UOp opy =>
-                      cases opy <;> simp at h ⊢
+  -- Only the `Seq Char, RegLan, Seq Char` arm avoids `Stuck`: split on the arms rather
+  -- than on each argument and its operator.
+  unfold __eo_typeof_str_replace_re at h
+  split at h
+  next => exact ⟨rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq_char
     (a : Term)
@@ -172,10 +156,8 @@ private theorem typed___eo_prog_str_replace_re_none_impl
               (Term.Apply (Term.Apply (Term.Apply Term.str_replace_re t) Term.re_none)
                 repl))
             t := by
-      cases ht : t <;> cases hr : repl <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hReplNotStuck hr)
-        | rfl
+      -- `simp only` passes the program's `Stuck` arms with the `≠ Stuck` hypotheses.
+      simp only [__eo_prog_str_replace_re_none]
     simpa [lhs, rhs] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -210,10 +192,8 @@ private theorem facts___eo_prog_str_replace_re_none_impl
               (Term.Apply (Term.Apply (Term.Apply Term.str_replace_re t) Term.re_none)
                 repl))
             t := by
-      cases ht : t <;> cases hr : repl <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hReplNotStuck hr)
-        | rfl
+      -- `simp only` passes the program's `Stuck` arms with the `≠ Stuck` hypotheses.
+      simp only [__eo_prog_str_replace_re_none]
     simpa [lhs, rhs] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -318,10 +298,10 @@ by
                                   Term.re_none)
                                 a2))
                             a1 := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- `simp only` passes the program's `Stuck` arms with the
+                      -- `≠ Stuck` hypotheses.
+                      change __eo_prog_str_replace_re_none a1 a2 = _
+                      simp only [__eo_prog_str_replace_re_none]
                     simpa [lhs, rhs] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

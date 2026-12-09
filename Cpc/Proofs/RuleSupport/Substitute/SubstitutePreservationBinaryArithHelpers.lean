@@ -39,13 +39,16 @@ private theorem eo_arith_arg_types_of_requires_ne_stuck
     support_eo_requires_cond_eq_of_non_stuck h
   have hEq : B = A := support_eq_of_eo_eq_true A B hEqCond
   subst B
-  cases A <;>
-    simp [__eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-      native_not, SmtEval.native_not] at h ⊢
-  case UOp op =>
-    cases op <;>
-      simp [__eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-        native_not, SmtEval.native_not] at h ⊢
+  -- With `B = A`, the inner guard decides: only `Int` and `Real` pass `__is_arith_type`.
+  rw [hEqCond] at h
+  have hArith : __is_arith_type A = Term.Boolean true :=
+    support_eo_requires_cond_eq_of_non_stuck (by
+      simpa [__eo_requires, native_ite, native_teq, native_not] using h)
+  unfold __is_arith_type at hArith
+  split at hArith
+  · exact Or.inl ⟨rfl, rfl⟩
+  · exact Or.inr ⟨rfl, rfl⟩
+  · cases hArith
 
 theorem eo_typeof_plus_arg_types_of_ne_stuck
     {A B : Term}

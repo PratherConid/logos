@@ -14,24 +14,6 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_true_eq {x y : Term} :
-    __eo_eq x y = Term.Boolean true ->
-    y = x := by
-  intro h
-  cases x <;> cases y <;> simp [__eo_eq, native_teq] at h ⊢
-  all_goals simpa using h
-
 /-- The last arm of `__eo_prog_bv_eq_not_solve`, when no earlier arm matches. -/
 private theorem prog_bv_eq_not_solve_other_eq
     (x y : Term) (hX : x ≠ Term.Stuck) (hY : y ≠ Term.Stuck) :
@@ -58,7 +40,7 @@ private theorem typeof_eq_operands_eq_of_ne_stuck {P Q : Term}
     Q = P := by
   intro hNe
   rw [eo_typeof_eq_other_eq P Q hP hQ] at hNe
-  exact eo_eq_true_eq (eo_requires_arg_eq_of_ne_stuck hNe)
+  exact support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck hNe)
 
 private theorem typeof_bvnot_ne_stuck_inv :
     (A : Term) ->

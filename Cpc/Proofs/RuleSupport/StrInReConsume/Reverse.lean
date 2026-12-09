@@ -82,6 +82,11 @@ def StrInReConsumeInternal.consume_wf_local : Nat -> Term -> Prop
       StrInReConsumeInternal.consume_wf_local 3 c1 ∧ StrInReConsumeInternal.consume_wf_local 2 c2
   | _, _ => True
 termination_by flag t => (sizeOf t, flag)
+-- The `3, t` arm keeps the term and lowers the flag; every other call is on a subterm.
+decreasing_by
+  all_goals first
+    | exact Prod.Lex.right _ (by decide)
+    | exact Prod.Lex.left _ _ (by simp only [Term.Apply.sizeOf_spec]; omega)
 
 abbrev StrInReConsumeInternal.consume_wf_chunk_local (t : Term) : Prop :=
   StrInReConsumeInternal.consume_wf_local 0 t
@@ -557,18 +562,17 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
               hAccNe
           rw [hNewAccEq] at hNewAccEval
           have hNewAccEval' :
-              __smtx_model_eval M
-                  (SmtTerm.re_concat
-                    (__eo_to_smt (__re_rev_comp a))
-                    (__eo_to_smt acc)) =
-                SmtValue.RegLan newAccV := hNewAccEval
-          cases hRcEval :
-              __smtx_model_eval M (__eo_to_smt (__re_rev_comp a)) <;>
-            cases hAccEval : __smtx_model_eval M (__eo_to_smt acc) <;>
-            simp [__smtx_model_eval, __smtx_model_eval_re_concat,
-              hRcEval, hAccEval] at hNewAccEval'
-          next rcAV accV =>
-            refine ⟨⟨accV, rfl⟩, native_re_concat Cb rcAV, ?_⟩
+              __smtx_model_eval_re_concat
+                  (__smtx_model_eval M (__eo_to_smt (__re_rev_comp a)))
+                  (__smtx_model_eval M (__eo_to_smt acc)) =
+                SmtValue.RegLan newAccV := by
+            rw [← model_eval_re_concat_eq]
+            exact hNewAccEval
+          -- `__smtx_model_eval_re_concat` is a `RegLan` only on two `RegLan`s.
+          unfold __smtx_model_eval_re_concat at hNewAccEval'
+          split at hNewAccEval'
+          next rcAV accV hRcEval hAccEval =>
+            refine ⟨⟨accV, hAccEval⟩, native_re_concat Cb rcAV, ?_⟩
             intro acc2 accV2 h2
             have hAcc2Ne :=
               StrInReConsumeInternal.term_ne_stuck_of_eval_reglan_consume_local M _ _ h2
@@ -606,6 +610,7 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
                 (RuleProofs.smt_value_rel_symm _ _
                   (smt_value_rel_re_concat_assoc_consume_local Cb rcAV
                     accV2))
+          next => cases hNewAccEval'
 
 theorem StrInReConsumeInternal.eval_str_concat_unpack_append_consume_local
     (M : SmtModel) (x y : Term) (ss : SmtSeq)
@@ -1614,11 +1619,7 @@ theorem StrInReConsumeInternal.eo_mk_apply_binop_shape_consume_local
     (hX : X ≠ Term.Stuck) (hY : Y ≠ Term.Stuck) :
     __eo_mk_apply (__eo_mk_apply op X) Y =
       Term.Apply (Term.Apply op X) Y := by
-  have h1 : __eo_mk_apply op X = Term.Apply op X := by
-    cases op <;> first | exact absurd rfl hOp | skip
-    all_goals cases X <;> first | exact absurd rfl hX | rfl
-  rw [h1]
-  cases Y <;> first | exact absurd rfl hY | rfl
+  simp only [__eo_mk_apply]
 
 /--
 Exact-word snoc cancellation with a mismatching literal head: if the
@@ -3414,11 +3415,8 @@ private theorem StrInReConsumeInternal.mk_apply_unop_cases_local
     P (__eo_mk_apply op x) := by
   by_cases hx : x = Term.Stuck
   · subst hx
-    rw [show __eo_mk_apply op Term.Stuck = Term.Stuck by cases op <;> rfl]
-    exact hStuck
-  · rw [show __eo_mk_apply op x = Term.Apply op x by
-      cases op <;> cases x <;> simp_all [__eo_mk_apply]]
-    exact hApply
+    simpa only [__eo_mk_apply] using hStuck
+  · simpa only [__eo_mk_apply] using hApply
 
 /-- The binary counterpart: three cases instead of 25 x 25. -/
 private theorem StrInReConsumeInternal.mk_apply_binop_cases_local
@@ -3428,10 +3426,8 @@ private theorem StrInReConsumeInternal.mk_apply_binop_cases_local
     P (__eo_mk_apply (__eo_mk_apply op x) y) := by
   by_cases hx : x = Term.Stuck
   · subst hx
-    rw [show __eo_mk_apply op Term.Stuck = Term.Stuck by cases op <;> rfl]
-    exact hStuck
-  · rw [show __eo_mk_apply op x = Term.Apply op x by
-      cases op <;> cases x <;> simp_all [__eo_mk_apply]]
+    simpa only [__eo_mk_apply] using hStuck
+  · rw [StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local op x hop hx]
     exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp) hStuck hApply
 
 /--
@@ -3494,11 +3490,8 @@ theorem StrInReConsumeInternal.consume_wf_rev_facts_local :
     rw [StrInReConsumeInternal.rev_map_rev_not_chain_stuck_consume_local t x hNotEps
       hNotConcat]
     exact StrInReConsumeInternal.consume_wf_chain_stuck_local
-  have case5 : StrInReConsumeInternal.consume_wf_rev_comp_motive_local Term.Stuck := by
-    refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_⟩ <;>
-      simp [__re_rev_comp, StrInReConsumeInternal.consume_wf_chunk_local,
-        StrInReConsumeInternal.consume_wf_inter_tail_local, StrInReConsumeInternal.consume_wf_union_tail_local,
-        StrInReConsumeInternal.consume_wf_local]
+  have case5 : StrInReConsumeInternal.consume_wf_rev_comp_motive_local Term.Stuck :=
+    ⟨fun h => h, fun h => h, fun h => h⟩
   have case6 :
       StrInReConsumeInternal.consume_wf_rev_comp_motive_local (Term.UOp UserOp.re_all) :=
     ⟨fun h => h, fun h => h, fun h => h⟩
@@ -3652,26 +3645,9 @@ theorem StrInReConsumeInternal.consume_wf_rev_facts_local :
         c = Term.Apply (Term.Apply (Term.UOp UserOp.re_union) c1) c2 ->
           False) ->
       StrInReConsumeInternal.consume_wf_rev_comp_motive_local c := by
-    intro c hNe _hAll _hNone hMult hInter hUnion
-    have hEq : __re_rev_comp c = c := by
-      cases c
-      case Stuck => exact absurd rfl (fun h => hNe h)
-      case UOp op => cases op <;> rfl
-      case Apply f x =>
-        cases f
-        case UOp op =>
-          cases op <;> first | rfl | exact ((hMult _ rfl).elim)
-        case Apply g y =>
-          cases g
-          case UOp op2 =>
-            cases op2 <;>
-              first
-                | rfl
-                | exact ((hInter _ _ rfl).elim)
-                | exact ((hUnion _ _ rfl).elim)
-          all_goals rfl
-        all_goals rfl
-      all_goals rfl
+    intro c hNe hAll hNone hMult hInter hUnion
+    have hEq : __re_rev_comp c = c :=
+      re_rev_comp_other_eq c hNe hAll hNone hMult hInter hUnion
     rw [StrInReConsumeInternal.consume_wf_rev_comp_motive_local, hEq]
     exact ⟨fun h => h, fun h => h, fun h => h⟩
   constructor
@@ -3720,11 +3696,10 @@ theorem StrInReConsumeInternal.consume_wf_chain_split_str_to_re_local :
         case Stuck => exact absurd rfl hTailNe
         all_goals rfl
       rw [hStep]
-      have hRec := ih hTail
-      cases hX : __re_split_str_to_re s tail <;>
-        rw [hX] at hRec <;>
-        simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chain_local,
-          StrInReConsumeInternal.consume_wf_local]
+      exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
+        StrInReConsumeInternal.consume_wf_chain_stuck_local
+        (StrInReConsumeInternal.consume_wf_chain_of_parts_local
+          (by simp [StrInReConsumeInternal.consume_wf_local]) (ih hTail))
   | case4 c tail hCNe hTailNe hNotCons =>
       intro hTail
       -- Only the catch-all arm is left: neither argument is stuck, and `c` is no
@@ -3778,17 +3753,14 @@ theorem StrInReConsumeInternal.consume_wf_chain_list_concat_rec_local :
         case Stuck => exact absurd rfl hz
         all_goals rfl
       rw [hStep]
-      have hRec := ih hTailList hParts.2 hZ
-      have hChunkHd := hParts.1
-      cases hX : __eo_list_concat_rec tl z <;>
-        rw [hX] at hRec <;>
-        simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chain_local,
-          StrInReConsumeInternal.consume_wf_local]
+      exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
+        StrInReConsumeInternal.consume_wf_chain_stuck_local
+        (StrInReConsumeInternal.consume_wf_chain_of_parts_local hParts.1
+          (ih hTailList hParts.2 hZ))
   | case4 nil z hns hzs hncons =>
       intro _ _ hZ
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       rw [hEq]
       exact hZ
 
@@ -3984,16 +3956,15 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
           simp [__re_flatten]
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
-        · cases hX : __re_flatten (Term.Boolean true) body <;>
-            rw [hX] at hChain <;>
-            simp_all [__eo_mk_apply, StrInReConsumeInternal.consume_wf_chunk_local,
-              StrInReConsumeInternal.consume_wf_chain_local, StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) body <;>
-            simp [__eo_mk_apply, StrInReConsumeInternal.consume_wf_inter_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
-        · cases hX : __re_flatten (Term.Boolean true) body <;>
-            simp [__eo_mk_apply, StrInReConsumeInternal.consume_wf_union_tail_local,
-              StrInReConsumeInternal.consume_wf_local]
+        · exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
+            (StrInReConsumeInternal.consume_wf_local_stuck_local 0)
+            (by simp only [StrInReConsumeInternal.consume_wf_local]; exact hChain)
+        · exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
+            (StrInReConsumeInternal.consume_wf_local_stuck_local 1)
+            (by simp [StrInReConsumeInternal.consume_wf_local])
+        · exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
+            (StrInReConsumeInternal.consume_wf_local_stuck_local 2)
+            (by simp [StrInReConsumeInternal.consume_wf_local])
   | case11 c1 c2 ih1 ih2 =>
       constructor
       · intro hMode
@@ -4797,6 +4768,1317 @@ theorem StrInReConsumeInternal.re_rev_comp_mult_decomp_local
   exact ⟨v3, hV3, hEq⟩
 
 /--
+Unrev semantic case for a `str_to_re` head on a concat string: snoc view,
+keystone and exact-word cores.
+-/
+private theorem StrInReConsumeInternal.str_re_consume_rec_unrev_str_to_re_head_from_ih_local
+    (M : SmtModel) (hM : model_wf M) (s1 s2 s3 r2 fuel : Term)
+    (hFuel : fuel ≠ Term.Stuck) (hS3Ne : s3 ≠ Term.String [])
+    (ih :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M s2 r2 fuel ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M s2 r2 fuel) :
+    StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.str_to_re) s3)) r2)
+        fuel ∧
+      StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.str_to_re) s3)) r2)
+        fuel := by
+  have hHeadCompEq :
+      __re_rev_comp (Term.Apply (Term.UOp UserOp.str_to_re) s3) =
+        Term.Apply (Term.UOp UserOp.str_to_re) s3 := rfl
+  constructor
+  · -- no-suffix component
+    intro side hSTy hRTy hSide hFalse hWf ssU hSsU
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hHeadTy :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).1
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
+    have hS3Ty :
+        __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char := by
+      have hNN : term_has_non_none_type
+          (SmtTerm.str_to_re (__eo_to_smt s3)) := by
+        unfold term_has_non_none_type
+        change __smtx_typeof
+            (__eo_to_smt
+              (Term.Apply (Term.UOp UserOp.str_to_re) s3)) ≠
+          SmtType.None
+        rw [hHeadTy]
+        simp
+      exact seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
+        (typeof_str_to_re_eq (__eo_to_smt s3)) hNN
+    rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
+      at hSide
+    have hIteFalse := hSide.symm.trans hFalse
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [hIteFalse]
+          intro h
+          cases h) with hEqT | hEqF
+    · -- s1 = s3 syntactically: head consumed the exact word of s1
+      have hS1Eq : s1 = s3 := (eq_of_eo_eq_true s1 s3 hEqT).symm
+      subst hS1Eq
+      rw [hEqT] at hIteFalse
+      simp only [eo_ite_true] at hIteFalse
+      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+      intro rvU hRvU
+      simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+      rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M s1 s2 ssU
+          hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+      have hCompEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__re_rev_comp
+                  (Term.Apply (Term.UOp UserOp.str_to_re) s1))) =
+            SmtValue.RegLan
+              (native_str_to_re (native_unpack_string s1V)) := by
+        rw [hHeadCompEq]
+        change __smtx_model_eval M
+            (SmtTerm.str_to_re (__eo_to_smt s1)) = _
+        simp [__smtx_model_eval, __smtx_model_eval_str_to_re, hS1V,
+          StrInReConsumeInternal.typed_seq_unpack_values_of_eval_local
+            M hM s1 s1V hS1Ty hS1V]
+      rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+          hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+      rcases (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm
+          rfl (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 ssU2 (by
+            simp only [StrInReConsumeInternal.consume_unrev_str_local]
+            exact hSsU2)).1 rvU2 hRvU2 with ⟨hNe2, hSuf2⟩
+      constructor
+      · rw [hUnp]
+        exact StrInReConsumeInternal.list_append_ne_nil_left_consume_local _ _ hNe2
+      · intro pre suf hApp
+        rw [hUnp] at hApp
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          hRvURel suf]
+        exact StrInReConsumeInternal.native_str_in_re_snoc_word_suffixes_false_local
+          (native_unpack_string ssU2) (native_unpack_string s1V)
+          rvU2 hSuf2 pre suf hApp
+    · rw [hEqF] at hIteFalse
+      simp only [eo_ite_false] at hIteFalse
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [hIteFalse]
+            intro h
+            cases h) with hLenT | hLenF
+      · -- definite length-1 mismatch: last character clash
+        rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hS3Len⟩
+        rcases str_re_consume_string_singleton_of_seq_type_len_one
+            s1 hS1Ty hS1Len with ⟨c, rfl⟩
+        rcases str_re_consume_string_singleton_of_seq_type_len_one
+            s3 hS3Ty hS3Len with ⟨d, rfl⟩
+        have hCharNe : c ≠ d := by
+          intro hcd
+          subst hcd
+          simp [__eo_eq, native_teq] at hEqF
+        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+        intro rvU hRvU
+        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
+            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+          ⟨ss1', hss1', hUnp1⟩
+        injection hS1V.symm.trans hss1' with hEq1
+        have hS1W : native_unpack_string s1V = [c] := by
+          rw [hEq1]
+          exact hUnp1
+        have hCompEval :
+            __smtx_model_eval M
+                (__eo_to_smt
+                  (__re_rev_comp
+                    (Term.Apply (Term.UOp UserOp.str_to_re)
+                      (Term.String [d])))) =
+              SmtValue.RegLan (native_str_to_re [d]) := by
+          change __smtx_model_eval M
+              (SmtTerm.str_to_re (SmtTerm.String [d])) = _
+          simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
+           ]
+        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+        constructor
+        · rw [hUnp, hS1W]
+          exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
+        · intro pre suf hApp
+          rw [hUnp, hS1W] at hApp
+          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            hRvURel suf]
+          exact StrInReConsumeInternal.native_str_in_re_snoc_word_mismatch_suffixes_false_local
+            (native_unpack_string ssU2) c d rvU2 hCharNe pre suf hApp
+      · -- fallback rebuild cannot be `false`
+        exfalso
+        rw [hLenF] at hIteFalse
+        simp only [eo_ite_false] at hIteFalse
+        simp at hIteFalse
+  · -- residual component
+    intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
+    rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
+      at hSide
+    have hSideNe : side ≠ Term.Stuck := by
+      intro hBad
+      rw [hBad] at hMemEps
+      simp [__str_membership_re] at hMemEps
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [← hSide]
+          exact hSideNe) with hEqT | hEqF
+    · -- s1 = s3: compose the tail residual with the exact-word snoc
+      have hS1Eq : s1 = s3 := (eq_of_eo_eq_true s1 s3 hEqT).symm
+      subst hS1Eq
+      have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
+        rw [hSide, hEqT, eo_ite_true]
+      rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
+          (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
+          (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
+        ⟨hMemTyRaw, hMemTy, hRest⟩
+      refine ⟨hMemTyRaw, hMemTy, ?_⟩
+      intro ssU ssR hSsU hSsR
+      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+      intro rvU hRvU
+      simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+      rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M s1 s2 ssU
+          hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+      have hCompEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__re_rev_comp
+                  (Term.Apply (Term.UOp UserOp.str_to_re) s1))) =
+            SmtValue.RegLan
+              (native_str_to_re (native_unpack_string s1V)) := by
+        rw [hHeadCompEq]
+        change __smtx_model_eval M
+            (SmtTerm.str_to_re (__eo_to_smt s1)) = _
+        simp [__smtx_model_eval, __smtx_model_eval_str_to_re, hS1V,
+          StrInReConsumeInternal.typed_seq_unpack_values_of_eval_local
+            M hM s1 s1V hS1Ty hS1V]
+      rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+          hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+      have hS1ValTy :
+          __smtx_typeof_value (SmtValue.Seq s1V) =
+            SmtType.Seq SmtType.Char := by
+        have h := smt_model_eval_preserves_type_of_non_none M hM
+          (__eo_to_smt s1) (by
+            unfold term_has_non_none_type
+            rw [hS1Ty]
+            simp)
+        rw [hS1V, hS1Ty] at h
+        exact h
+      have hW1Valid :
+          native_string_valid (native_unpack_string s1V) = true :=
+        native_unpack_string_valid_of_typeof_seq_char hS1ValTy
+      rcases hRest ssU2 ssR (by
+          simp only [StrInReConsumeInternal.consume_unrev_str_local]
+          exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
+      rcases hChainR rvU2 hRvU2 with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
+      constructor
+      · refine ⟨u ++ native_unpack_string s1V, ?_, ?_⟩
+        · rw [hUnp, hUdec, List.append_assoc]
+        · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            hRvURel]
+          exact native_str_in_re_re_concat_intro u
+            (native_unpack_string s1V) rvU2
+            (native_str_to_re (native_unpack_string s1V)) hUmem
+            (native_str_in_re_str_to_re_self_local _ hW1Valid)
+      · intro q qv hQv
+        rw [hUnp]
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          (smt_value_rel_re_concat_consume_local
+            (RuleProofs.smt_value_rel_refl _) hRvURel) _]
+        rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          (smt_value_rel_re_concat_assoc_consume_local qv rvU2
+            (native_str_to_re (native_unpack_string s1V))) _]
+        rw [StrInReConsumeInternal.native_str_in_re_snoc_word_eq_consume_local
+          (native_unpack_string ssU2) (native_unpack_string s1V)
+          (native_re_concat qv rvU2) hW1Valid]
+        exact hQ q qv hQv
+    · rw [hEqF] at hSide
+      simp only [eo_ite_false] at hSide
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [← hSide]
+            exact hSideNe) with hLenT | hLenF
+      · exfalso
+        rw [hLenT] at hSide
+        simp only [eo_ite_true] at hSide
+        rw [hSide] at hMemEps
+        simp [__str_membership_re] at hMemEps
+      · exfalso
+        rw [hLenF] at hSide
+        simp only [eo_ite_false] at hSide
+        rw [hSide] at hMemEps
+        simp [__str_membership_re] at hMemEps
+
+/--
+Unrev semantic case for a `re_range` head on a concat string: snoc view,
+keystone and length-1-class cores.
+-/
+private theorem StrInReConsumeInternal.str_re_consume_rec_unrev_range_head_from_ih_local
+    (M : SmtModel) (hM : model_wf M) (s1 s2 s3 s5 r2 fuel : Term)
+    (hFuel : fuel ≠ Term.Stuck)
+    (ih :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M s2 r2 fuel ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M s2 r2 fuel) :
+    StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) r2)
+        fuel ∧
+      StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) r2)
+        fuel := by
+  constructor
+  · -- no-suffix component
+    intro side hSTy hRTy hSide hFalse hWf ssU hSsU
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hRangeTy :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
+        r2 hRTy).1
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
+        r2 hRTy).2
+    have hRangeArgs :
+        __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char ∧
+          __smtx_typeof (__eo_to_smt s5) = SmtType.Seq SmtType.Char := by
+      have hNN : term_has_non_none_type
+          (SmtTerm.re_range (__eo_to_smt s3) (__eo_to_smt s5)) := by
+        unfold term_has_non_none_type
+        change __smtx_typeof
+            (__eo_to_smt
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) ≠
+          SmtType.None
+        rw [hRangeTy]
+        simp
+      exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
+        (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
+    rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
+    have hIteFalse := hSide.symm.trans hFalse
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [hIteFalse]
+          intro h
+          cases h) with hLenT | hLenF
+    · rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hRangeLens⟩
+      rcases eo_and_eq_true_local _ _ hRangeLens with ⟨hS3Len, hS5Len⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s1
+          hS1Ty hS1Len with ⟨c, rfl⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s3
+          hRangeArgs.1 hS3Len with ⟨lo, rfl⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s5
+          hRangeArgs.2 hS5Len with ⟨hi, rfl⟩
+      rw [hLenT] at hIteFalse
+      simp only [eo_ite_true] at hIteFalse
+      have hCValidString : native_string_valid [c] = true :=
+        native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
+      have hLen1 :
+          ∀ x : native_String,
+            nativeListInRe x (native_re_range [lo] [hi]) = true ->
+              x.length = 1 := by
+        intro x hx
+        exact StrInReConsumeInternal.nativeListInRe_range_length_one_consume_local x lo hi
+          (by simpa [native_re_range] using hx)
+      have hCompEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__re_rev_comp
+                  (Term.Apply
+                    (Term.Apply (Term.UOp UserOp.re_range)
+                      (Term.String [lo]))
+                    (Term.String [hi])))) =
+            SmtValue.RegLan (native_re_range [lo] [hi]) := by
+        change __smtx_model_eval M
+            (SmtTerm.re_range (SmtTerm.String [lo])
+              (SmtTerm.String [hi])) = _
+        simp [__smtx_model_eval, __smtx_model_eval_re_range,
+         ]
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [hIteFalse]
+            intro h
+            cases h) with hMatchT | hMatchF
+      · -- head matched: recursion produced false
+        rw [hMatchT] at hIteFalse
+        simp only [eo_ite_true] at hIteFalse
+        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+        intro rvU hRvU
+        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
+            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+          ⟨ss1', hss1', hUnp1⟩
+        injection hS1V.symm.trans hss1' with hEq1
+        have hS1W : native_unpack_string s1V = [c] := by
+          rw [hEq1]
+          exact hUnp1
+        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+        rcases (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm
+            rfl (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 ssU2 (by
+              simp only [StrInReConsumeInternal.consume_unrev_str_local]
+              exact hSsU2)).1 rvU2 hRvU2 with ⟨hNe2, hSuf2⟩
+        constructor
+        · rw [hUnp, hS1W]
+          exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
+        · intro pre suf hApp
+          rw [hUnp, hS1W] at hApp
+          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            hRvURel suf]
+          exact StrInReConsumeInternal.native_str_in_re_snoc_len_one_suffixes_false_local
+            (native_unpack_string ssU2) [c] rvU2
+            (native_re_range [lo] [hi]) hLen1 rfl hSuf2 pre suf hApp
+      · -- head mismatched: definite last-character clash
+        have hNotIn :
+            native_str_in_re [c] (native_re_range [lo] [hi]) =
+              false :=
+          str_re_consume_range_head_native_eq_of_match_local M hM
+            c lo hi false hCValidString hRangeTy hMatchF
+        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+        intro rvU hRvU
+        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
+            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+          ⟨ss1', hss1', hUnp1⟩
+        injection hS1V.symm.trans hss1' with hEq1
+        have hS1W : native_unpack_string s1V = [c] := by
+          rw [hEq1]
+          exact hUnp1
+        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+        constructor
+        · rw [hUnp, hS1W]
+          exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
+        · intro pre suf hApp
+          rw [hUnp, hS1W] at hApp
+          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            hRvURel suf]
+          exact StrInReConsumeInternal.native_str_in_re_snoc_mismatch_suffixes_false_local
+            (native_unpack_string ssU2) c rvU2
+            (native_re_range [lo] [hi]) hLen1 hNotIn pre suf hApp
+    · -- fallback rebuild cannot be `false`
+      exfalso
+      rw [hLenF] at hIteFalse
+      simp only [eo_ite_false] at hIteFalse
+      simp at hIteFalse
+  · -- residual component
+    intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hRangeTy :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
+        r2 hRTy).1
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
+        r2 hRTy).2
+    have hRangeArgs :
+        __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char ∧
+          __smtx_typeof (__eo_to_smt s5) = SmtType.Seq SmtType.Char := by
+      have hNN : term_has_non_none_type
+          (SmtTerm.re_range (__eo_to_smt s3) (__eo_to_smt s5)) := by
+        unfold term_has_non_none_type
+        change __smtx_typeof
+            (__eo_to_smt
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) ≠
+          SmtType.None
+        rw [hRangeTy]
+        simp
+      exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
+        (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
+    rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
+    have hSideNe : side ≠ Term.Stuck := by
+      intro hBad
+      rw [hBad] at hMemEps
+      simp [__str_membership_re] at hMemEps
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [← hSide]
+          exact hSideNe) with hLenT | hLenF
+    · rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hRangeLens⟩
+      rcases eo_and_eq_true_local _ _ hRangeLens with ⟨hS3Len, hS5Len⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s1
+          hS1Ty hS1Len with ⟨c, rfl⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s3
+          hRangeArgs.1 hS3Len with ⟨lo, rfl⟩
+      rcases str_re_consume_string_singleton_of_seq_type_len_one s5
+          hRangeArgs.2 hS5Len with ⟨hi, rfl⟩
+      rw [hLenT] at hSide
+      simp only [eo_ite_true] at hSide
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [← hSide]
+            exact hSideNe) with hMatchT | hMatchF
+      · -- head matched: compose the tail residual with the snoc core
+        have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
+          rw [hSide, hMatchT, eo_ite_true]
+        have hCValidString : native_string_valid [c] = true :=
+          native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
+        have hLen1 :
+            ∀ x : native_String,
+              nativeListInRe x (native_re_range [lo] [hi]) = true ->
+                x.length = 1 := by
+          intro x hx
+          exact StrInReConsumeInternal.nativeListInRe_range_length_one_consume_local x lo hi
+            (by simpa [native_re_range] using hx)
+        have hCin :
+            native_str_in_re [c] (native_re_range [lo] [hi]) =
+              true :=
+          str_re_consume_range_head_native_eq_of_match_local M hM
+            c lo hi true hCValidString hRangeTy hMatchT
+        have hCompEval :
+            __smtx_model_eval M
+                (__eo_to_smt
+                  (__re_rev_comp
+                    (Term.Apply
+                      (Term.Apply (Term.UOp UserOp.re_range)
+                        (Term.String [lo]))
+                      (Term.String [hi])))) =
+              SmtValue.RegLan (native_re_range [lo] [hi]) := by
+          change __smtx_model_eval M
+              (SmtTerm.re_range (SmtTerm.String [lo])
+                (SmtTerm.String [hi])) = _
+          simp [__smtx_model_eval, __smtx_model_eval_re_range,
+           ]
+        rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
+            (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
+            (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
+          ⟨hMemTyRaw, hMemTy, hRest⟩
+        refine ⟨hMemTyRaw, hMemTy, ?_⟩
+        intro ssU ssR hSsU hSsR
+        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+        intro rvU hRvU
+        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
+            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+          ⟨ss1', hss1', hUnp1⟩
+        injection hS1V.symm.trans hss1' with hEq1
+        have hS1W : native_unpack_string s1V = [c] := by
+          rw [hEq1]
+          exact hUnp1
+        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
+            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
+        rcases hRest ssU2 ssR (by
+            simp only [StrInReConsumeInternal.consume_unrev_str_local]
+            exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
+        rcases hChainR rvU2 hRvU2 with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
+        constructor
+        · refine ⟨u ++ [c], ?_, ?_⟩
+          · rw [hUnp, hS1W, hUdec, List.append_assoc]
+          · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+              hRvURel]
+            exact native_str_in_re_re_concat_intro u [c] rvU2
+              (native_re_range [lo] [hi]) hUmem hCin
+        · intro q qv hQv
+          rw [hUnp, hS1W]
+          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            (smt_value_rel_re_concat_consume_local
+              (RuleProofs.smt_value_rel_refl _) hRvURel) _]
+          rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            (smt_value_rel_re_concat_assoc_consume_local qv rvU2
+              (native_re_range [lo] [hi])) _]
+          rw [StrInReConsumeInternal.native_str_in_re_snoc_len_one_eq_consume_local
+            (native_unpack_string ssU2) [c]
+            (native_re_concat qv rvU2) (native_re_range [lo] [hi])
+            hLen1 rfl hCin]
+          exact hQ q qv hQv
+      · -- head mismatched: the result is `false`, no residual
+        exfalso
+        rw [hMatchF] at hSide
+        simp only [eo_ite_false] at hSide
+        rw [hSide] at hMemEps
+        simp [__str_membership_re] at hMemEps
+    · -- fallback rebuild: residual regex is not eps
+      exfalso
+      rw [hLenF] at hSide
+      simp only [eo_ite_false] at hSide
+      rw [hSide] at hMemEps
+      simp [__str_membership_re] at hMemEps
+
+/--
+Unrev semantic case for a `re_allchar` head on a concat string: the head
+consumes one character when the first chunk has length one.
+-/
+private theorem StrInReConsumeInternal.str_re_consume_rec_unrev_allchar_head_from_ih_local
+    (M : SmtModel) (hM : model_wf M) (s1 s2 r2 fuel : Term)
+    (hFuel : fuel ≠ Term.Stuck)
+    (ih :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M s2 r2 fuel ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M s2 r2 fuel) :
+    StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.UOp UserOp.re_allchar)) r2)
+        fuel ∧
+      StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.UOp UserOp.re_allchar)) r2)
+        fuel := by
+  constructor
+  · -- no-suffix component
+    intro side hSTy hRTy hSide hFalse hWf ssU hSsU
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.UOp UserOp.re_allchar) r2 hRTy).2
+    rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
+    have hIteFalse := hSide.symm.trans hFalse
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [hIteFalse]
+          intro h
+          cases h) with hCondT | hCondF
+    · rcases str_re_consume_string_singleton_of_seq_type_len_one s1
+          hS1Ty hCondT with ⟨c, rfl⟩
+      rw [hCondT] at hIteFalse
+      simp only [eo_ite_true] at hIteFalse
+      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+      intro rvU hRvU
+      simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
+      rw [re_rev_map_rev_re_concat_eq
+        (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
+        (Term.UOp UserOp.re_allchar) r2 (by
+          intro h
+          cases h)] at hRvU
+      have hAccEval2 :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__eo_mk_apply
+                  (__eo_mk_apply (Term.UOp UserOp.re_concat)
+                    (__re_rev_comp (Term.UOp UserOp.re_allchar)))
+                  (Term.Apply (Term.UOp UserOp.str_to_re)
+                    (Term.String [])))) =
+            SmtValue.RegLan
+              (native_re_concat native_re_allchar
+                (native_str_to_re [])) := by
+        change __smtx_model_eval M
+            (SmtTerm.re_concat SmtTerm.re_allchar
+              (SmtTerm.str_to_re (SmtTerm.String []))) = _
+        simp [__smtx_model_eval, __smtx_model_eval_re_concat,
+          __smtx_model_eval_str_to_re,
+         ]
+      have hEpsEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (Term.Apply (Term.UOp UserOp.str_to_re)
+                  (Term.String []))) =
+            SmtValue.RegLan (native_str_to_re []) := by
+        change __smtx_model_eval M
+            (SmtTerm.str_to_re (SmtTerm.String [])) = _
+        simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
+         ]
+      rcases StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local M r2 _ rvU
+          hRvU with ⟨⟨newAccV, hNewAccEval⟩, C, hTrans⟩
+      rcases hTrans _ _ hAccEval2 with ⟨v1, hv1, hRel1⟩
+      injection hRvU.symm.trans hv1 with hV1
+      subst hV1
+      rw [show native_re_concat native_re_allchar (native_str_to_re []) =
+          native_re_allchar from rfl] at hRel1
+      rcases hTrans _ _ hEpsEval with ⟨rvU2, hRvU2, hRel2⟩
+      rw [show native_re_concat C (native_str_to_re []) = C from by
+        cases C <;> rfl] at hRel2
+      have hRvURel :
+          RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
+            (SmtValue.RegLan
+              (native_re_concat rvU2 native_re_allchar)) :=
+        RuleProofs.smt_value_rel_trans _ _ _ hRel1
+          (smt_value_rel_re_concat_consume_local
+            (RuleProofs.smt_value_rel_symm _ _ hRel2)
+            (RuleProofs.smt_value_rel_refl _))
+      simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+      rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 _ hSsU with
+        ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+      rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+        ⟨ss1', hss1', hUnp1⟩
+      injection hS1V.symm.trans hss1' with hEq1
+      have hS1W : native_unpack_string s1V = [c] := by
+        rw [hEq1]
+        exact hUnp1
+      have hS1Valid : native_string_valid [c] = true :=
+        native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
+      have hCValid : native_char_valid c = true := by
+        simpa [native_string_valid] using hS1Valid
+      have hLen1 :
+          ∀ x : native_String,
+            nativeListInRe x native_re_allchar = true ->
+              x.length = 1 :=
+        fun x hx => ((nativeListInRe_allchar_true_iff x).1 hx).1
+      have hCin :
+          native_str_in_re [c] native_re_allchar = true := by
+        have hL := (nativeListInRe_allchar_true_iff [c]).2
+          ⟨rfl, by simp [hCValid]⟩
+        simpa [native_str_in_re, native_string_valid, hCValid,
+          nativeListInRe] using hL
+      have hIH :=
+        (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm rfl
+          (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2
+          ssU2 (by
+            simp only [StrInReConsumeInternal.consume_unrev_str_local]
+            exact hSsU2)).1 rvU2 (by
+          simp only [StrInReConsumeInternal.consume_unrev_re_local]
+          exact hRvU2)
+      rcases hIH with ⟨_hNe2, hSuf2⟩
+      constructor
+      · rw [hUnp, hS1W]
+        exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
+      · intro pre suf hApp
+        rw [hUnp, hS1W] at hApp
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          hRvURel suf]
+        exact StrInReConsumeInternal.native_str_in_re_snoc_len_one_suffixes_false_local
+          (native_unpack_string ssU2) [c] rvU2 native_re_allchar
+          hLen1 rfl hSuf2 pre suf hApp
+    · exfalso
+      rw [hCondF] at hIteFalse
+      simp only [eo_ite_false] at hIteFalse
+      simp at hIteFalse
+  · -- residual component
+    intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
+    have hS1Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
+    have hS2Ty :=
+      (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
+    have hR2Ty :=
+      (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+        (Term.UOp UserOp.re_allchar) r2 hRTy).2
+    rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
+    have hSideNe : side ≠ Term.Stuck := by
+      intro hBad
+      rw [hBad] at hMemEps
+      simp [__str_membership_re] at hMemEps
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [← hSide]
+          exact hSideNe) with hCondT | hCondF
+    · rcases str_re_consume_string_singleton_of_seq_type_len_one s1
+          hS1Ty hCondT with ⟨c, rfl⟩
+      have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
+        rw [hSide, hCondT, eo_ite_true]
+      rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
+          (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
+          (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
+        ⟨hMemTyRaw, hMemTy, hRest⟩
+      refine ⟨hMemTyRaw, hMemTy, ?_⟩
+      intro ssU ssR hSsU hSsR
+      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+      intro rvU hRvU
+      simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
+      rw [re_rev_map_rev_re_concat_eq
+        (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
+        (Term.UOp UserOp.re_allchar) r2 (by
+          intro h
+          cases h)] at hRvU
+      have hAccEval2 :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (__eo_mk_apply
+                  (__eo_mk_apply (Term.UOp UserOp.re_concat)
+                    (__re_rev_comp (Term.UOp UserOp.re_allchar)))
+                  (Term.Apply (Term.UOp UserOp.str_to_re)
+                    (Term.String [])))) =
+            SmtValue.RegLan
+              (native_re_concat native_re_allchar
+                (native_str_to_re [])) := by
+        change __smtx_model_eval M
+            (SmtTerm.re_concat SmtTerm.re_allchar
+              (SmtTerm.str_to_re (SmtTerm.String []))) = _
+        simp [__smtx_model_eval, __smtx_model_eval_re_concat,
+          __smtx_model_eval_str_to_re,
+         ]
+      have hEpsEval :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (Term.Apply (Term.UOp UserOp.str_to_re)
+                  (Term.String []))) =
+            SmtValue.RegLan (native_str_to_re []) := by
+        change __smtx_model_eval M
+            (SmtTerm.str_to_re (SmtTerm.String [])) = _
+        simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
+         ]
+      rcases StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local M r2 _ rvU
+          hRvU with ⟨⟨newAccV, hNewAccEval⟩, C, hTrans⟩
+      rcases hTrans _ _ hAccEval2 with ⟨v1, hv1, hRel1⟩
+      injection hRvU.symm.trans hv1 with hV1
+      subst hV1
+      rw [show native_re_concat native_re_allchar (native_str_to_re []) =
+          native_re_allchar from rfl] at hRel1
+      rcases hTrans _ _ hEpsEval with ⟨rvU2, hRvU2, hRel2⟩
+      rw [show native_re_concat C (native_str_to_re []) = C from by
+        cases C <;> rfl] at hRel2
+      have hRvURel :
+          RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
+            (SmtValue.RegLan
+              (native_re_concat rvU2 native_re_allchar)) :=
+        RuleProofs.smt_value_rel_trans _ _ _ hRel1
+          (smt_value_rel_re_concat_consume_local
+            (RuleProofs.smt_value_rel_symm _ _ hRel2)
+            (RuleProofs.smt_value_rel_refl _))
+      simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
+      rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 _ hSsU with
+        ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
+      rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
+        ⟨ss1', hss1', hUnp1⟩
+      injection hS1V.symm.trans hss1' with hEq1
+      have hS1W : native_unpack_string s1V = [c] := by
+        rw [hEq1]
+        exact hUnp1
+      have hS1Valid : native_string_valid [c] = true :=
+        native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
+      have hCValid : native_char_valid c = true := by
+        simpa [native_string_valid] using hS1Valid
+      have hLen1 :
+          ∀ x : native_String,
+            nativeListInRe x native_re_allchar = true ->
+              x.length = 1 :=
+        fun x hx => ((nativeListInRe_allchar_true_iff x).1 hx).1
+      have hCin :
+          native_str_in_re [c] native_re_allchar = true := by
+        have hL := (nativeListInRe_allchar_true_iff [c]).2
+          ⟨rfl, by simp [hCValid]⟩
+        simpa [native_str_in_re, native_string_valid, hCValid,
+          nativeListInRe] using hL
+      rcases hRest ssU2 ssR (by
+          simp only [StrInReConsumeInternal.consume_unrev_str_local]
+          exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
+      rcases hChainR rvU2 (by
+          simp only [StrInReConsumeInternal.consume_unrev_re_local]
+          exact hRvU2) with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
+      constructor
+      · refine ⟨u ++ [c], ?_, ?_⟩
+        · rw [hUnp, hS1W, hUdec, List.append_assoc]
+        · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+            hRvURel]
+          exact native_str_in_re_re_concat_intro u [c] rvU2
+            native_re_allchar hUmem hCin
+      · intro q qv hQv
+        rw [hUnp, hS1W]
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          (smt_value_rel_re_concat_consume_local
+            (RuleProofs.smt_value_rel_refl _) hRvURel) _]
+        rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          (smt_value_rel_re_concat_assoc_consume_local qv rvU2
+            native_re_allchar) _]
+        rw [StrInReConsumeInternal.native_str_in_re_snoc_len_one_eq_consume_local
+          (native_unpack_string ssU2) [c] (native_re_concat qv rvU2)
+          native_re_allchar hLen1 rfl hCin]
+        exact hQ q qv hQv
+    · exfalso
+      have hSide2 : side =
+          Term.Apply
+            (Term.Apply (Term.UOp UserOp.str_in_re)
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.re_concat)
+                (Term.UOp UserOp.re_allchar))
+              r2) := by
+        rw [hSide, hCondF, eo_ite_false]
+      rw [hSide2] at hMemEps
+      simp [__str_membership_re] at hMemEps
+
+/--
+Unrev semantic case for a `re_mult` head with concat fuel: star cores and
+retry composition, from the IHs on the body, the tail and the retry residual.
+-/
+private theorem StrInReConsumeInternal.str_re_consume_rec_unrev_mult_head_from_ih_local
+    (M : SmtModel) (hM : model_wf M) (s1 s2 r3 r2 fc fr : Term)
+    (ihLeft :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r3
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r3
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))
+    (ihRight :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r2
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r2
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr))
+    (ihResidual :
+      StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+          (__str_membership_str
+            (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r3
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr)))
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+            (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2) fr ∧
+        StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+          (__str_membership_str
+            (__str_re_consume_rec (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2) r3
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr)))
+          (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+            (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2) fr) :
+    StrInReConsumeInternal.str_re_consume_rec_unrev_no_suffix_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) ∧
+      StrInReConsumeInternal.str_re_consume_rec_unrev_residual_motive M
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat)
+          (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)
+        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) fc) fr) := by
+  have hMultTy : ∀ (hRTy : __smtx_typeof
+      (__eo_to_smt
+        (Term.Apply
+          (Term.Apply (Term.UOp UserOp.re_concat)
+            (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)) =
+      SmtType.RegLan),
+      __smtx_typeof
+          (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) r3)) =
+        SmtType.RegLan ∧
+      __smtx_typeof (__eo_to_smt r2) = SmtType.RegLan ∧
+      __smtx_typeof (__eo_to_smt r3) = SmtType.RegLan := by
+    intro hRTy
+    have h1 := (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
+      (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 hRTy)
+    exact ⟨h1.1, h1.2,
+      RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_arg_of_reglan
+        r3 h1.1⟩
+  constructor
+  · -- no-suffix component
+    intro side hSTy hRTy hSide hFalse hWf ssU hSsU
+    rcases hMultTy hRTy with ⟨hStarTy, hR2Ty, hR3Ty⟩
+    have hWfParts := StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf
+    have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
+      StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
+    have hWfR2 := hWfParts.2
+    rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
+    have hIteFalse := hSide.symm.trans hFalse
+    refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+    intro rvU hRvU
+    rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M hM
+        (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU hStarTy
+        hRvU with ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
+    rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV hStarTy
+        hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
+    subst hHeadVEq
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [hIteFalse]
+          intro h
+          cases h) with hC1T | hC1F
+    · -- star-body consume failed: side = right = false
+      rw [hC1T] at hIteFalse
+      simp only [eo_ite_true] at hIteFalse
+      have hLeftF :
+          __str_re_consume_rec
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
+                s1) s2) r3
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
+                fc) fr) = Term.Boolean false :=
+        (eq_of_eo_eq_true _ _ hC1T).symm
+      rcases (ihLeft.1 (Term.Boolean false) hSTy hR3Ty hLeftF.symm
+          rfl hWfR3 ssU hSsU).1 v3B hV3Eval with ⟨_hNeB, hSufB⟩
+      rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
+          hIteFalse.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
+        ⟨hNeA, hSufA⟩
+      refine ⟨hNeA, ?_⟩
+      intro pre suf hApp
+      rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+        hRvURel0 suf]
+      exact StrInReConsumeInternal.native_str_in_re_concat_star_suffixes_false_local
+        (native_unpack_string ssU) rvU2 v3B hSufA hSufB pre suf
+        hApp
+    · rw [hC1F] at hIteFalse
+      simp only [eo_ite_false] at hIteFalse
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [hIteFalse]
+            intro h
+            cases h) with hC2T | hC2F
+      · rw [hC2T] at hIteFalse
+        simp only [eo_ite_true] at hIteFalse
+        rcases eo_ite_cases_of_ne_stuck _ _ _
+            (by
+              rw [hIteFalse]
+              intro h
+              cases h) with hC3T | hC3F
+        · rw [hC3T] at hIteFalse
+          simp only [eo_ite_true] at hIteFalse
+          rcases eo_ite_cases_of_ne_stuck _ _ _
+              (by
+                rw [hIteFalse]
+                intro h
+                cases h) with hC4T | hC4F
+          · exfalso
+            rw [hC4T] at hIteFalse
+            simp only [eo_ite_true] at hIteFalse
+            cases hIteFalse
+          · -- retry consume returned false
+            rw [hC4F] at hIteFalse
+            simp only [eo_ite_false] at hIteFalse
+            have hMemEpsL :
+                __str_membership_re
+                    (__str_re_consume_rec
+                      (Term.Apply
+                        (Term.Apply (Term.UOp UserOp.str_concat)
+                          s1) s2) r3
+                      (Term.Apply
+                        (Term.Apply (Term.UOp UserOp.str_concat)
+                          fc) fr)) =
+                  StrInReConsumeInternal.re_empty_string_re_consume_local :=
+              (eq_of_eo_eq_true _ _ hC2T).symm
+            have hRightF :=
+              eq_of_eo_is_eq_true_consume_local _ _ hC3T
+            have hUnrevNeS :=
+              StrInReConsumeInternal.consume_unrev_str_ne_stuck_of_eval_local M _ ssU hSsU
+            rcases ihLeft.2 _ hSTy hR3Ty rfl hMemEpsL hUnrevNeS
+                hWfR3 with ⟨hMemTyRawL, hMemTyL, hRestL⟩
+            rcases
+              smt_eval_seq_char_of_smt_type_seq_char_consume_local
+                M hM _ hMemTyL with ⟨ssR', hSsR'⟩
+            rcases hRestL ssU ssR' hSsU hSsR' with ⟨hChainL, _⟩
+            rcases hChainL v3B hV3Eval with
+              ⟨⟨u, hUdec, hUmem⟩, hQ1⟩
+            rcases (ihResidual.1 (Term.Boolean false) hMemTyRawL
+                hRTy hIteFalse.symm rfl hWf ssR' hSsR').1 rvU
+                hRvU with ⟨_hNeR, hSufRetry0⟩
+            rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
+                hRightF.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
+              ⟨hNeA, hSufA⟩
+            have hSufRetry :
+                ∀ p s : native_String,
+                  p ++ s = native_unpack_string ssR' ->
+                    native_str_in_re s
+                        (native_re_concat rvU2
+                          (native_re_mult v3B)) = false := by
+              intro p s hps
+              rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+                hRvURel0 s]
+              exact hSufRetry0 p s hps
+            have hUnrevTy :
+                __smtx_typeof
+                    (__eo_to_smt
+                      (StrInReConsumeInternal.consume_unrev_str_local
+                        (Term.Apply
+                          (Term.Apply (Term.UOp UserOp.str_concat)
+                            s1) s2))) =
+                  SmtType.Seq SmtType.Char := by
+              simp only [StrInReConsumeInternal.consume_unrev_str_local]
+              exact smt_typeof_list_rev_str_concat_of_seq _
+                SmtType.Char
+                (eo_list_rev_is_list_true_of_ne_stuck _ _
+                  (by simpa [StrInReConsumeInternal.consume_unrev_str_local] using
+                    hUnrevNeS))
+                hSTy
+                (by simpa [StrInReConsumeInternal.consume_unrev_str_local] using hUnrevNeS)
+            have hWValid :
+                native_string_valid (native_unpack_string ssU) =
+                  true := by
+              have h := smt_model_eval_preserves_type_of_non_none M
+                hM
+                (__eo_to_smt
+                  (StrInReConsumeInternal.consume_unrev_str_local
+                    (Term.Apply
+                      (Term.Apply (Term.UOp UserOp.str_concat) s1)
+                      s2)))
+                (by
+                  unfold term_has_non_none_type
+                  rw [hUnrevTy]
+                  simp)
+              rw [hSsU, hUnrevTy] at h
+              exact native_unpack_string_valid_of_typeof_seq_char h
+            refine ⟨hNeA, ?_⟩
+            intro pre suf hApp
+            rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+              hRvURel0 suf]
+            have hApp' :
+                pre ++ suf = native_unpack_string ssR' ++ u := by
+              rw [← hUdec]
+              exact hApp
+            have hNoSufA' :
+                ∀ p s : native_String,
+                  p ++ s = native_unpack_string ssR' ++ u ->
+                    native_str_in_re s rvU2 = false := by
+              intro p s hps
+              exact hSufA p s (by
+                rw [hUdec]
+                exact hps)
+            have hQ1' :
+                ∀ q qv,
+                  __smtx_model_eval M (__eo_to_smt q) =
+                    SmtValue.RegLan qv ->
+                    native_str_in_re
+                        (native_unpack_string ssR' ++ u)
+                        (native_re_concat qv v3B) =
+                      native_str_in_re (native_unpack_string ssR')
+                        qv := by
+              intro q qv hq
+              have h := hQ1 q qv hq
+              rw [hUdec] at h
+              exact h
+            have hWValid' :
+                native_string_valid
+                    (native_unpack_string ssR' ++ u) = true := by
+              rw [← hUdec]
+              exact hWValid
+            exact StrInReConsumeInternal.consume_mult_retry_no_suffix_local M
+              (native_unpack_string ssR') u rvU2 v3B r2
+              (__re_rev_comp (Term.Apply (Term.UOp UserOp.re_mult)
+                r3))
+              hRvU2 hCompEval hWValid' hNoSufA' hSufRetry hQ1'
+              pre suf hApp'
+        · exfalso
+          rw [hC3F] at hIteFalse
+          simp only [eo_ite_false] at hIteFalse
+          cases hIteFalse
+      · exfalso
+        rw [hC2F] at hIteFalse
+        simp only [eo_ite_false] at hIteFalse
+        cases hIteFalse
+  · -- residual component
+    intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
+    rcases hMultTy hRTy with ⟨hStarTy, hR2Ty, hR3Ty⟩
+    have hWfParts := StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf
+    have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
+      StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
+    have hWfR2 := hWfParts.2
+    rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
+    have hSideNe : side ≠ Term.Stuck := by
+      intro hBad
+      rw [hBad] at hMemEps
+      simp [__str_membership_re] at hMemEps
+    rcases eo_ite_cases_of_ne_stuck _ _ _
+        (by
+          rw [← hSide]
+          exact hSideNe) with hC1T | hC1F
+    · -- side is the right (tail) consume result
+      rw [hC1T] at hSide
+      simp only [eo_ite_true] at hSide
+      have hLeftF :
+          __str_re_consume_rec
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
+                s1) s2) r3
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
+                fc) fr) = Term.Boolean false :=
+        (eq_of_eo_eq_true _ _ hC1T).symm
+      rcases ihRight.2 side hSTy hR2Ty hSide hMemEps hUnrevNe
+          hWfR2 with ⟨hMemTyRaw, hMemTy, hRest⟩
+      refine ⟨hMemTyRaw, hMemTy, ?_⟩
+      intro ssU ssR hSsU hSsR
+      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
+      intro rvU hRvU
+      rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M hM
+          (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU hStarTy
+          hRvU with ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
+      rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV hStarTy
+          hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
+      subst hHeadVEq
+      rcases (ihLeft.1 (Term.Boolean false) hSTy hR3Ty hLeftF.symm
+          rfl hWfR3 ssU hSsU).1 v3B hV3Eval with ⟨_hNeB, hSufB⟩
+      rcases (hRest ssU ssR hSsU hSsR).1 rvU2 hRvU2 with
+        ⟨⟨u2, hU2dec, hU2mem⟩, hQ⟩
+      constructor
+      · refine ⟨u2, hU2dec, ?_⟩
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          hRvURel0]
+        have h := native_str_in_re_re_concat_intro u2 [] rvU2
+          (native_re_mult v3B) hU2mem
+          (native_str_in_re_re_mult_empty_local v3B)
+        simpa using h
+      · intro q qv hQv
+        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+          (smt_value_rel_re_concat_consume_local
+            (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
+        exact StrInReConsumeInternal.consume_mult_left_false_residual_eq_local
+          (native_unpack_string ssU) (native_unpack_string ssR) qv
+          rvU2 v3B hSufB (hQ q qv hQv)
+    · rw [hC1F] at hSide
+      simp only [eo_ite_false] at hSide
+      rcases eo_ite_cases_of_ne_stuck _ _ _
+          (by
+            rw [← hSide]
+            exact hSideNe) with hC2T | hC2F
+      · rw [hC2T] at hSide
+        simp only [eo_ite_true] at hSide
+        rcases eo_ite_cases_of_ne_stuck _ _ _
+            (by
+              rw [← hSide]
+              exact hSideNe) with hC3T | hC3F
+        · rw [hC3T] at hSide
+          simp only [eo_ite_true] at hSide
+          rcases eo_ite_cases_of_ne_stuck _ _ _
+              (by
+                rw [← hSide]
+                exact hSideNe) with hC4T | hC4F
+          · -- rebuilt fallback: residual regex is not eps
+            exfalso
+            rw [hC4T] at hSide
+            simp only [eo_ite_true] at hSide
+            rw [hSide] at hMemEps
+            simp [__str_membership_re] at hMemEps
+          · -- side is the RETRY result
+            rw [hC4F] at hSide
+            simp only [eo_ite_false] at hSide
+            have hMemEpsL :
+                __str_membership_re
+                    (__str_re_consume_rec
+                      (Term.Apply
+                        (Term.Apply (Term.UOp UserOp.str_concat)
+                          s1) s2) r3
+                      (Term.Apply
+                        (Term.Apply (Term.UOp UserOp.str_concat)
+                          fc) fr)) =
+                  StrInReConsumeInternal.re_empty_string_re_consume_local :=
+              (eq_of_eo_eq_true _ _ hC2T).symm
+            have hRightF :=
+              eq_of_eo_is_eq_true_consume_local _ _ hC3T
+            rcases ihLeft.2 _ hSTy hR3Ty rfl hMemEpsL hUnrevNe
+                hWfR3 with ⟨hMemTyRawL, hMemTyL, hRestL⟩
+            have hMemTransNeL :
+                StrInReConsumeInternal.consume_unrev_str_local
+                    (__str_membership_str
+                      (__str_re_consume_rec
+                        (Term.Apply
+                          (Term.Apply (Term.UOp UserOp.str_concat)
+                            s1) s2) r3
+                        (Term.Apply
+                          (Term.Apply (Term.UOp UserOp.str_concat)
+                            fc) fr))) ≠ Term.Stuck := by
+              intro hBad
+              rw [hBad] at hMemTyL
+              rw [show __eo_to_smt Term.Stuck = SmtTerm.None from
+                rfl] at hMemTyL
+              rw [TranslationProofs.smtx_typeof_none] at hMemTyL
+              cases hMemTyL
+            rcases ihResidual.2 side hMemTyRawL hRTy hSide hMemEps
+                hMemTransNeL hWf with
+              ⟨hMemTyRawR, hMemTyR, hRestR⟩
+            refine ⟨hMemTyRawR, hMemTyR, ?_⟩
+            intro ssU ssR hSsU hSsR
+            refine ⟨?_, fun hNotConcat =>
+              ((hNotConcat _ _ rfl).elim)⟩
+            intro rvU hRvU
+            rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M
+                hM (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU
+                hStarTy hRvU with
+              ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
+            rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV
+                hStarTy hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
+            subst hHeadVEq
+            rcases
+              smt_eval_seq_char_of_smt_type_seq_char_consume_local
+                M hM _ hMemTyL with ⟨ssR', hSsR'⟩
+            rcases hRestL ssU ssR' hSsU hSsR' with ⟨hChainL, _⟩
+            rcases hChainL v3B hV3Eval with
+              ⟨⟨u, hUdec, hUmem⟩, hQ1⟩
+            rcases hRestR ssR' ssR hSsR' hSsR with ⟨hChainR, _⟩
+            rcases hChainR rvU hRvU with
+              ⟨⟨u2, hU2dec, hU2mem0⟩, hQ2⟩
+            have hU2mem :
+                native_str_in_re u2
+                    (native_re_concat rvU2 (native_re_mult v3B)) =
+                  true := by
+              rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+                hRvURel0]
+              exact hU2mem0
+            rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
+                hRightF.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
+              ⟨_hNeA, hSufA⟩
+            constructor
+            · refine ⟨u2 ++ u, ?_, ?_⟩
+              · rw [hUdec, hU2dec, List.append_assoc]
+              · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+                  hRvURel0]
+                exact StrInReConsumeInternal.native_str_in_re_concat_star_absorb_local u2
+                  u rvU2 v3B hU2mem hUmem
+            · intro q qv hQv
+              rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+                (smt_value_rel_re_concat_consume_local
+                  (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
+              have hNoSufA' :
+                  ∀ p s : native_String,
+                    p ++ s =
+                      native_unpack_string ssR' ++ u ->
+                      native_str_in_re s rvU2 = false := by
+                intro p s hps
+                exact hSufA p s (by
+                  rw [hUdec]
+                  exact hps)
+              have hQ1' :
+                  ∀ q0 qv0,
+                    __smtx_model_eval M (__eo_to_smt q0) =
+                      SmtValue.RegLan qv0 ->
+                      native_str_in_re
+                          (native_unpack_string ssR' ++ u)
+                          (native_re_concat qv0 v3B) =
+                        native_str_in_re
+                          (native_unpack_string ssR') qv0 := by
+                intro q0 qv0 hq0
+                have h := hQ1 q0 qv0 hq0
+                rw [hUdec] at h
+                exact h
+              have hQ2' :
+                  ∀ q0 qv0,
+                    __smtx_model_eval M (__eo_to_smt q0) =
+                      SmtValue.RegLan qv0 ->
+                      native_str_in_re
+                          (native_unpack_string ssR')
+                          (native_re_concat qv0
+                            (native_re_concat rvU2
+                              (native_re_mult v3B))) =
+                        native_str_in_re
+                          (native_unpack_string ssR) qv0 := by
+                intro q0 qv0 hq0
+                have h := hQ2 q0 qv0 hq0
+                rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
+                  (smt_value_rel_re_concat_consume_local
+                    (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
+                  at h
+                exact h
+              have hGoal := StrInReConsumeInternal.consume_mult_retry_residual_eq_local M
+                (native_unpack_string ssR') u u2
+                (native_unpack_string ssR) rvU2 v3B r2
+                (__re_rev_comp
+                  (Term.Apply (Term.UOp UserOp.re_mult) r3))
+                hRvU2 hCompEval hNoSufA' hUmem hU2dec hU2mem hQ1'
+                hQ2' q qv hQv
+              rw [hUdec]
+              exact hGoal
+        · exfalso
+          rw [hC3F] at hSide
+          simp only [eo_ite_false] at hSide
+          rw [hSide] at hMemEps
+          simp [__str_membership_re] at hMemEps
+      · exfalso
+        rw [hC2F] at hSide
+        simp only [eo_ite_false] at hSide
+        rw [hSide] at hMemEps
+        simp [__str_membership_re] at hMemEps
+
+/--
 Combined unrev semantic induction (no-suffix ∧ residual), to be proven
 by ONE `__str_re_consume_rec.induct` with the union/inter companion
 motive pairs: the `re_mult` residual-retry branch of the no-suffix
@@ -4861,1216 +6143,21 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_semantic_local
         cases h) hFuel ih
   · -- str_to_re head: snoc view + keystone + exact-word cores.
     intro s1 s2 s3 r2 fuel hFuel hS3Ne ih
-    have hHeadCompEq :
-        __re_rev_comp (Term.Apply (Term.UOp UserOp.str_to_re) s3) =
-          Term.Apply (Term.UOp UserOp.str_to_re) s3 := rfl
-    constructor
-    · -- no-suffix component
-      intro side hSTy hRTy hSide hFalse hWf ssU hSsU
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hHeadTy :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).1
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
-      have hS3Ty :
-          __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char := by
-        have hNN : term_has_non_none_type
-            (SmtTerm.str_to_re (__eo_to_smt s3)) := by
-          unfold term_has_non_none_type
-          change __smtx_typeof
-              (__eo_to_smt
-                (Term.Apply (Term.UOp UserOp.str_to_re) s3)) ≠
-            SmtType.None
-          rw [hHeadTy]
-          simp
-        exact seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
-          (typeof_str_to_re_eq (__eo_to_smt s3)) hNN
-      rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
-        at hSide
-      have hIteFalse := hSide.symm.trans hFalse
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [hIteFalse]
-            intro h
-            cases h) with hEqT | hEqF
-      · -- s1 = s3 syntactically: head consumed the exact word of s1
-        have hS1Eq : s1 = s3 := (eq_of_eo_eq_true s1 s3 hEqT).symm
-        subst hS1Eq
-        rw [hEqT] at hIteFalse
-        simp only [eo_ite_true] at hIteFalse
-        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-        intro rvU hRvU
-        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M s1 s2 ssU
-            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-        have hCompEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (__re_rev_comp
-                    (Term.Apply (Term.UOp UserOp.str_to_re) s1))) =
-              SmtValue.RegLan
-                (native_str_to_re (native_unpack_string s1V)) := by
-          rw [hHeadCompEq]
-          change __smtx_model_eval M
-              (SmtTerm.str_to_re (__eo_to_smt s1)) = _
-          simp [__smtx_model_eval, __smtx_model_eval_str_to_re, hS1V,
-            StrInReConsumeInternal.typed_seq_unpack_values_of_eval_local
-              M hM s1 s1V hS1Ty hS1V]
-        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-        rcases (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm
-            rfl (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 ssU2 (by
-              simp only [StrInReConsumeInternal.consume_unrev_str_local]
-              exact hSsU2)).1 rvU2 hRvU2 with ⟨hNe2, hSuf2⟩
-        constructor
-        · rw [hUnp]
-          exact StrInReConsumeInternal.list_append_ne_nil_left_consume_local _ _ hNe2
-        · intro pre suf hApp
-          rw [hUnp] at hApp
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            hRvURel suf]
-          exact StrInReConsumeInternal.native_str_in_re_snoc_word_suffixes_false_local
-            (native_unpack_string ssU2) (native_unpack_string s1V)
-            rvU2 hSuf2 pre suf hApp
-      · rw [hEqF] at hIteFalse
-        simp only [eo_ite_false] at hIteFalse
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [hIteFalse]
-              intro h
-              cases h) with hLenT | hLenF
-        · -- definite length-1 mismatch: last character clash
-          rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hS3Len⟩
-          rcases str_re_consume_string_singleton_of_seq_type_len_one
-              s1 hS1Ty hS1Len with ⟨c, rfl⟩
-          rcases str_re_consume_string_singleton_of_seq_type_len_one
-              s3 hS3Ty hS3Len with ⟨d, rfl⟩
-          have hCharNe : c ≠ d := by
-            intro hcd
-            subst hcd
-            simp [__eo_eq, native_teq] at hEqF
-          refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-          intro rvU hRvU
-          simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-          rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
-              hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-          rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-            ⟨ss1', hss1', hUnp1⟩
-          injection hS1V.symm.trans hss1' with hEq1
-          have hS1W : native_unpack_string s1V = [c] := by
-            rw [hEq1]
-            exact hUnp1
-          have hCompEval :
-              __smtx_model_eval M
-                  (__eo_to_smt
-                    (__re_rev_comp
-                      (Term.Apply (Term.UOp UserOp.str_to_re)
-                        (Term.String [d])))) =
-                SmtValue.RegLan (native_str_to_re [d]) := by
-            change __smtx_model_eval M
-                (SmtTerm.str_to_re (SmtTerm.String [d])) = _
-            simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
-             ]
-          rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-              hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-          constructor
-          · rw [hUnp, hS1W]
-            exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
-          · intro pre suf hApp
-            rw [hUnp, hS1W] at hApp
-            rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              hRvURel suf]
-            exact StrInReConsumeInternal.native_str_in_re_snoc_word_mismatch_suffixes_false_local
-              (native_unpack_string ssU2) c d rvU2 hCharNe pre suf hApp
-        · -- fallback rebuild cannot be `false`
-          exfalso
-          rw [hLenF] at hIteFalse
-          simp only [eo_ite_false] at hIteFalse
-          simp at hIteFalse
-    · -- residual component
-      intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.UOp UserOp.str_to_re) s3) r2 hRTy).2
-      rw [str_re_consume_rec_str_concat_str_to_re_eq s1 s2 s3 r2 fuel hS3Ne hFuel]
-        at hSide
-      have hSideNe : side ≠ Term.Stuck := by
-        intro hBad
-        rw [hBad] at hMemEps
-        simp [__str_membership_re] at hMemEps
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [← hSide]
-            exact hSideNe) with hEqT | hEqF
-      · -- s1 = s3: compose the tail residual with the exact-word snoc
-        have hS1Eq : s1 = s3 := (eq_of_eo_eq_true s1 s3 hEqT).symm
-        subst hS1Eq
-        have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
-          rw [hSide, hEqT, eo_ite_true]
-        rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
-            (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
-            (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
-          ⟨hMemTyRaw, hMemTy, hRest⟩
-        refine ⟨hMemTyRaw, hMemTy, ?_⟩
-        intro ssU ssR hSsU hSsR
-        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-        intro rvU hRvU
-        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M s1 s2 ssU
-            hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-        have hCompEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (__re_rev_comp
-                    (Term.Apply (Term.UOp UserOp.str_to_re) s1))) =
-              SmtValue.RegLan
-                (native_str_to_re (native_unpack_string s1V)) := by
-          rw [hHeadCompEq]
-          change __smtx_model_eval M
-              (SmtTerm.str_to_re (__eo_to_smt s1)) = _
-          simp [__smtx_model_eval, __smtx_model_eval_str_to_re, hS1V,
-            StrInReConsumeInternal.typed_seq_unpack_values_of_eval_local
-              M hM s1 s1V hS1Ty hS1V]
-        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-            hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-        have hS1ValTy :
-            __smtx_typeof_value (SmtValue.Seq s1V) =
-              SmtType.Seq SmtType.Char := by
-          have h := smt_model_eval_preserves_type_of_non_none M hM
-            (__eo_to_smt s1) (by
-              unfold term_has_non_none_type
-              rw [hS1Ty]
-              simp)
-          rw [hS1V, hS1Ty] at h
-          exact h
-        have hW1Valid :
-            native_string_valid (native_unpack_string s1V) = true :=
-          native_unpack_string_valid_of_typeof_seq_char hS1ValTy
-        rcases hRest ssU2 ssR (by
-            simp only [StrInReConsumeInternal.consume_unrev_str_local]
-            exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
-        rcases hChainR rvU2 hRvU2 with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
-        constructor
-        · refine ⟨u ++ native_unpack_string s1V, ?_, ?_⟩
-          · rw [hUnp, hUdec, List.append_assoc]
-          · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              hRvURel]
-            exact native_str_in_re_re_concat_intro u
-              (native_unpack_string s1V) rvU2
-              (native_str_to_re (native_unpack_string s1V)) hUmem
-              (native_str_in_re_str_to_re_self_local _ hW1Valid)
-        · intro q qv hQv
-          rw [hUnp]
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            (smt_value_rel_re_concat_consume_local
-              (RuleProofs.smt_value_rel_refl _) hRvURel) _]
-          rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            (smt_value_rel_re_concat_assoc_consume_local qv rvU2
-              (native_str_to_re (native_unpack_string s1V))) _]
-          rw [StrInReConsumeInternal.native_str_in_re_snoc_word_eq_consume_local
-            (native_unpack_string ssU2) (native_unpack_string s1V)
-            (native_re_concat qv rvU2) hW1Valid]
-          exact hQ q qv hQv
-      · rw [hEqF] at hSide
-        simp only [eo_ite_false] at hSide
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [← hSide]
-              exact hSideNe) with hLenT | hLenF
-        · exfalso
-          rw [hLenT] at hSide
-          simp only [eo_ite_true] at hSide
-          rw [hSide] at hMemEps
-          simp [__str_membership_re] at hMemEps
-        · exfalso
-          rw [hLenF] at hSide
-          simp only [eo_ite_false] at hSide
-          rw [hSide] at hMemEps
-          simp [__str_membership_re] at hMemEps
+    exact StrInReConsumeInternal.str_re_consume_rec_unrev_str_to_re_head_from_ih_local M hM
+      s1 s2 s3 r2 fuel hFuel hS3Ne ih
   · -- range head: snoc view + keystone + length-1-class cores.
     intro s1 s2 s3 s5 r2 fuel hFuel ih
-    constructor
-    · -- no-suffix component
-      intro side hSTy hRTy hSide hFalse hWf ssU hSsU
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hRangeTy :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
-          r2 hRTy).1
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
-          r2 hRTy).2
-      have hRangeArgs :
-          __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char ∧
-            __smtx_typeof (__eo_to_smt s5) = SmtType.Seq SmtType.Char := by
-        have hNN : term_has_non_none_type
-            (SmtTerm.re_range (__eo_to_smt s3) (__eo_to_smt s5)) := by
-          unfold term_has_non_none_type
-          change __smtx_typeof
-              (__eo_to_smt
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) ≠
-            SmtType.None
-          rw [hRangeTy]
-          simp
-        exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
-          (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-      rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
-      have hIteFalse := hSide.symm.trans hFalse
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [hIteFalse]
-            intro h
-            cases h) with hLenT | hLenF
-      · rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hRangeLens⟩
-        rcases eo_and_eq_true_local _ _ hRangeLens with ⟨hS3Len, hS5Len⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s1
-            hS1Ty hS1Len with ⟨c, rfl⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s3
-            hRangeArgs.1 hS3Len with ⟨lo, rfl⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s5
-            hRangeArgs.2 hS5Len with ⟨hi, rfl⟩
-        rw [hLenT] at hIteFalse
-        simp only [eo_ite_true] at hIteFalse
-        have hCValidString : native_string_valid [c] = true :=
-          native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
-        have hLen1 :
-            ∀ x : native_String,
-              nativeListInRe x (native_re_range [lo] [hi]) = true ->
-                x.length = 1 := by
-          intro x hx
-          exact StrInReConsumeInternal.nativeListInRe_range_length_one_consume_local x lo hi
-            (by simpa [native_re_range] using hx)
-        have hCompEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (__re_rev_comp
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.re_range)
-                        (Term.String [lo]))
-                      (Term.String [hi])))) =
-              SmtValue.RegLan (native_re_range [lo] [hi]) := by
-          change __smtx_model_eval M
-              (SmtTerm.re_range (SmtTerm.String [lo])
-                (SmtTerm.String [hi])) = _
-          simp [__smtx_model_eval, __smtx_model_eval_re_range,
-           ]
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [hIteFalse]
-              intro h
-              cases h) with hMatchT | hMatchF
-        · -- head matched: recursion produced false
-          rw [hMatchT] at hIteFalse
-          simp only [eo_ite_true] at hIteFalse
-          refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-          intro rvU hRvU
-          simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-          rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
-              hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-          rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-            ⟨ss1', hss1', hUnp1⟩
-          injection hS1V.symm.trans hss1' with hEq1
-          have hS1W : native_unpack_string s1V = [c] := by
-            rw [hEq1]
-            exact hUnp1
-          rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-              hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-          rcases (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm
-              rfl (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 ssU2 (by
-                simp only [StrInReConsumeInternal.consume_unrev_str_local]
-                exact hSsU2)).1 rvU2 hRvU2 with ⟨hNe2, hSuf2⟩
-          constructor
-          · rw [hUnp, hS1W]
-            exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
-          · intro pre suf hApp
-            rw [hUnp, hS1W] at hApp
-            rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              hRvURel suf]
-            exact StrInReConsumeInternal.native_str_in_re_snoc_len_one_suffixes_false_local
-              (native_unpack_string ssU2) [c] rvU2
-              (native_re_range [lo] [hi]) hLen1 rfl hSuf2 pre suf hApp
-        · -- head mismatched: definite last-character clash
-          have hNotIn :
-              native_str_in_re [c] (native_re_range [lo] [hi]) =
-                false :=
-            str_re_consume_range_head_native_eq_of_match_local M hM
-              c lo hi false hCValidString hRangeTy hMatchF
-          refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-          intro rvU hRvU
-          simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-          rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
-              hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-          rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-            ⟨ss1', hss1', hUnp1⟩
-          injection hS1V.symm.trans hss1' with hEq1
-          have hS1W : native_unpack_string s1V = [c] := by
-            rw [hEq1]
-            exact hUnp1
-          rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-              hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-          constructor
-          · rw [hUnp, hS1W]
-            exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
-          · intro pre suf hApp
-            rw [hUnp, hS1W] at hApp
-            rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              hRvURel suf]
-            exact StrInReConsumeInternal.native_str_in_re_snoc_mismatch_suffixes_false_local
-              (native_unpack_string ssU2) c rvU2
-              (native_re_range [lo] [hi]) hLen1 hNotIn pre suf hApp
-      · -- fallback rebuild cannot be `false`
-        exfalso
-        rw [hLenF] at hIteFalse
-        simp only [eo_ite_false] at hIteFalse
-        simp at hIteFalse
-    · -- residual component
-      intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hRangeTy :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
-          r2 hRTy).1
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.Apply (Term.Apply (Term.UOp UserOp.re_range) s3) s5)
-          r2 hRTy).2
-      have hRangeArgs :
-          __smtx_typeof (__eo_to_smt s3) = SmtType.Seq SmtType.Char ∧
-            __smtx_typeof (__eo_to_smt s5) = SmtType.Seq SmtType.Char := by
-        have hNN : term_has_non_none_type
-            (SmtTerm.re_range (__eo_to_smt s3) (__eo_to_smt s5)) := by
-          unfold term_has_non_none_type
-          change __smtx_typeof
-              (__eo_to_smt
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.re_range) s3) s5)) ≠
-            SmtType.None
-          rw [hRangeTy]
-          simp
-        exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
-          (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-      rw [str_re_consume_rec_str_concat_re_range_eq s1 s2 s3 s5 r2 fuel hFuel] at hSide
-      have hSideNe : side ≠ Term.Stuck := by
-        intro hBad
-        rw [hBad] at hMemEps
-        simp [__str_membership_re] at hMemEps
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [← hSide]
-            exact hSideNe) with hLenT | hLenF
-      · rcases eo_and_eq_true_local _ _ hLenT with ⟨hS1Len, hRangeLens⟩
-        rcases eo_and_eq_true_local _ _ hRangeLens with ⟨hS3Len, hS5Len⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s1
-            hS1Ty hS1Len with ⟨c, rfl⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s3
-            hRangeArgs.1 hS3Len with ⟨lo, rfl⟩
-        rcases str_re_consume_string_singleton_of_seq_type_len_one s5
-            hRangeArgs.2 hS5Len with ⟨hi, rfl⟩
-        rw [hLenT] at hSide
-        simp only [eo_ite_true] at hSide
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [← hSide]
-              exact hSideNe) with hMatchT | hMatchF
-        · -- head matched: compose the tail residual with the snoc core
-          have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
-            rw [hSide, hMatchT, eo_ite_true]
-          have hCValidString : native_string_valid [c] = true :=
-            native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
-          have hLen1 :
-              ∀ x : native_String,
-                nativeListInRe x (native_re_range [lo] [hi]) = true ->
-                  x.length = 1 := by
-            intro x hx
-            exact StrInReConsumeInternal.nativeListInRe_range_length_one_consume_local x lo hi
-              (by simpa [native_re_range] using hx)
-          have hCin :
-              native_str_in_re [c] (native_re_range [lo] [hi]) =
-                true :=
-            str_re_consume_range_head_native_eq_of_match_local M hM
-              c lo hi true hCValidString hRangeTy hMatchT
-          have hCompEval :
-              __smtx_model_eval M
-                  (__eo_to_smt
-                    (__re_rev_comp
-                      (Term.Apply
-                        (Term.Apply (Term.UOp UserOp.re_range)
-                          (Term.String [lo]))
-                        (Term.String [hi])))) =
-                SmtValue.RegLan (native_re_range [lo] [hi]) := by
-            change __smtx_model_eval M
-                (SmtTerm.re_range (SmtTerm.String [lo])
-                  (SmtTerm.String [hi])) = _
-            simp [__smtx_model_eval, __smtx_model_eval_re_range,
-             ]
-          rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
-              (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
-              (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
-            ⟨hMemTyRaw, hMemTy, hRest⟩
-          refine ⟨hMemTyRaw, hMemTy, ?_⟩
-          intro ssU ssR hSsU hSsR
-          refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-          intro rvU hRvU
-          simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-          rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 ssU
-              hSsU with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-          rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-            ⟨ss1', hss1', hUnp1⟩
-          injection hS1V.symm.trans hss1' with hEq1
-          have hS1W : native_unpack_string s1V = [c] := by
-            rw [hEq1]
-            exact hUnp1
-          rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_local M _ r2 rvU _
-              hCompEval hRvU with ⟨rvU2, hRvU2, hRvURel⟩
-          rcases hRest ssU2 ssR (by
-              simp only [StrInReConsumeInternal.consume_unrev_str_local]
-              exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
-          rcases hChainR rvU2 hRvU2 with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
-          constructor
-          · refine ⟨u ++ [c], ?_, ?_⟩
-            · rw [hUnp, hS1W, hUdec, List.append_assoc]
-            · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                hRvURel]
-              exact native_str_in_re_re_concat_intro u [c] rvU2
-                (native_re_range [lo] [hi]) hUmem hCin
-          · intro q qv hQv
-            rw [hUnp, hS1W]
-            rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              (smt_value_rel_re_concat_consume_local
-                (RuleProofs.smt_value_rel_refl _) hRvURel) _]
-            rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              (smt_value_rel_re_concat_assoc_consume_local qv rvU2
-                (native_re_range [lo] [hi])) _]
-            rw [StrInReConsumeInternal.native_str_in_re_snoc_len_one_eq_consume_local
-              (native_unpack_string ssU2) [c]
-              (native_re_concat qv rvU2) (native_re_range [lo] [hi])
-              hLen1 rfl hCin]
-            exact hQ q qv hQv
-        · -- head mismatched: the result is `false`, no residual
-          exfalso
-          rw [hMatchF] at hSide
-          simp only [eo_ite_false] at hSide
-          rw [hSide] at hMemEps
-          simp [__str_membership_re] at hMemEps
-      · -- fallback rebuild: residual regex is not eps
-        exfalso
-        rw [hLenF] at hSide
-        simp only [eo_ite_false] at hSide
-        rw [hSide] at hMemEps
-        simp [__str_membership_re] at hMemEps
-  · intro s1 s2 r2 fuel hFuel ih
-    constructor
-    · -- no-suffix component
-      intro side hSTy hRTy hSide hFalse hWf ssU hSsU
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.UOp UserOp.re_allchar) r2 hRTy).2
-      rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
-      have hIteFalse := hSide.symm.trans hFalse
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [hIteFalse]
-            intro h
-            cases h) with hCondT | hCondF
-      · rcases str_re_consume_string_singleton_of_seq_type_len_one s1
-            hS1Ty hCondT with ⟨c, rfl⟩
-        rw [hCondT] at hIteFalse
-        simp only [eo_ite_true] at hIteFalse
-        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-        intro rvU hRvU
-        simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
-        rw [re_rev_map_rev_re_concat_eq
-          (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
-          (Term.UOp UserOp.re_allchar) r2 (by
-            intro h
-            cases h)] at hRvU
-        have hAccEval2 :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (__eo_mk_apply
-                    (__eo_mk_apply (Term.UOp UserOp.re_concat)
-                      (__re_rev_comp (Term.UOp UserOp.re_allchar)))
-                    (Term.Apply (Term.UOp UserOp.str_to_re)
-                      (Term.String [])))) =
-              SmtValue.RegLan
-                (native_re_concat native_re_allchar
-                  (native_str_to_re [])) := by
-          change __smtx_model_eval M
-              (SmtTerm.re_concat SmtTerm.re_allchar
-                (SmtTerm.str_to_re (SmtTerm.String []))) = _
-          simp [__smtx_model_eval, __smtx_model_eval_re_concat,
-            __smtx_model_eval_str_to_re,
-           ]
-        have hEpsEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.UOp UserOp.str_to_re)
-                    (Term.String []))) =
-              SmtValue.RegLan (native_str_to_re []) := by
-          change __smtx_model_eval M
-              (SmtTerm.str_to_re (SmtTerm.String [])) = _
-          simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
-           ]
-        rcases StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local M r2 _ rvU
-            hRvU with ⟨⟨newAccV, hNewAccEval⟩, C, hTrans⟩
-        rcases hTrans _ _ hAccEval2 with ⟨v1, hv1, hRel1⟩
-        injection hRvU.symm.trans hv1 with hV1
-        subst hV1
-        rw [show native_re_concat native_re_allchar (native_str_to_re []) =
-            native_re_allchar from rfl] at hRel1
-        rcases hTrans _ _ hEpsEval with ⟨rvU2, hRvU2, hRel2⟩
-        rw [show native_re_concat C (native_str_to_re []) = C from by
-          cases C <;> rfl] at hRel2
-        have hRvURel :
-            RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
-              (SmtValue.RegLan
-                (native_re_concat rvU2 native_re_allchar)) :=
-          RuleProofs.smt_value_rel_trans _ _ _ hRel1
-            (smt_value_rel_re_concat_consume_local
-              (RuleProofs.smt_value_rel_symm _ _ hRel2)
-              (RuleProofs.smt_value_rel_refl _))
-        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 _ hSsU with
-          ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-          ⟨ss1', hss1', hUnp1⟩
-        injection hS1V.symm.trans hss1' with hEq1
-        have hS1W : native_unpack_string s1V = [c] := by
-          rw [hEq1]
-          exact hUnp1
-        have hS1Valid : native_string_valid [c] = true :=
-          native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
-        have hCValid : native_char_valid c = true := by
-          simpa [native_string_valid] using hS1Valid
-        have hLen1 :
-            ∀ x : native_String,
-              nativeListInRe x native_re_allchar = true ->
-                x.length = 1 :=
-          fun x hx => ((nativeListInRe_allchar_true_iff x).1 hx).1
-        have hCin :
-            native_str_in_re [c] native_re_allchar = true := by
-          have hL := (nativeListInRe_allchar_true_iff [c]).2
-            ⟨rfl, by simp [hCValid]⟩
-          simpa [native_str_in_re, native_string_valid, hCValid,
-            nativeListInRe] using hL
-        have hIH :=
-          (ih.1 (Term.Boolean false) hS2Ty hR2Ty hIteFalse.symm rfl
-            (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2
-            ssU2 (by
-              simp only [StrInReConsumeInternal.consume_unrev_str_local]
-              exact hSsU2)).1 rvU2 (by
-            simp only [StrInReConsumeInternal.consume_unrev_re_local]
-            exact hRvU2)
-        rcases hIH with ⟨_hNe2, hSuf2⟩
-        constructor
-        · rw [hUnp, hS1W]
-          exact StrInReConsumeInternal.list_append_ne_nil_right_consume_local _ _ (by simp)
-        · intro pre suf hApp
-          rw [hUnp, hS1W] at hApp
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            hRvURel suf]
-          exact StrInReConsumeInternal.native_str_in_re_snoc_len_one_suffixes_false_local
-            (native_unpack_string ssU2) [c] rvU2 native_re_allchar
-            hLen1 rfl hSuf2 pre suf hApp
-      · exfalso
-        rw [hCondF] at hIteFalse
-        simp only [eo_ite_false] at hIteFalse
-        simp at hIteFalse
-    · -- residual component
-      intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
-      have hS1Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).1
-      have hS2Ty :=
-        (str_concat_args_of_seq_type s1 s2 SmtType.Char hSTy).2
-      have hR2Ty :=
-        (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-          (Term.UOp UserOp.re_allchar) r2 hRTy).2
-      rw [str_re_consume_rec_str_concat_re_allchar_eq s1 s2 r2 fuel hFuel] at hSide
-      have hSideNe : side ≠ Term.Stuck := by
-        intro hBad
-        rw [hBad] at hMemEps
-        simp [__str_membership_re] at hMemEps
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [← hSide]
-            exact hSideNe) with hCondT | hCondF
-      · rcases str_re_consume_string_singleton_of_seq_type_len_one s1
-            hS1Ty hCondT with ⟨c, rfl⟩
-        have hSide2 : side = __str_re_consume_rec s2 r2 fuel := by
-          rw [hSide, hCondT, eo_ite_true]
-        rcases ih.2 side hS2Ty hR2Ty hSide2 hMemEps
-            (StrInReConsumeInternal.consume_unrev_str_tail_ne_stuck_local _ s2 hUnrevNe)
-            (StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf).2 with
-          ⟨hMemTyRaw, hMemTy, hRest⟩
-        refine ⟨hMemTyRaw, hMemTy, ?_⟩
-        intro ssU ssR hSsU hSsR
-        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-        intro rvU hRvU
-        simp only [StrInReConsumeInternal.consume_unrev_re_local] at hRvU
-        rw [re_rev_map_rev_re_concat_eq
-          (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []))
-          (Term.UOp UserOp.re_allchar) r2 (by
-            intro h
-            cases h)] at hRvU
-        have hAccEval2 :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (__eo_mk_apply
-                    (__eo_mk_apply (Term.UOp UserOp.re_concat)
-                      (__re_rev_comp (Term.UOp UserOp.re_allchar)))
-                    (Term.Apply (Term.UOp UserOp.str_to_re)
-                      (Term.String [])))) =
-              SmtValue.RegLan
-                (native_re_concat native_re_allchar
-                  (native_str_to_re [])) := by
-          change __smtx_model_eval M
-              (SmtTerm.re_concat SmtTerm.re_allchar
-                (SmtTerm.str_to_re (SmtTerm.String []))) = _
-          simp [__smtx_model_eval, __smtx_model_eval_re_concat,
-            __smtx_model_eval_str_to_re,
-           ]
-        have hEpsEval :
-            __smtx_model_eval M
-                (__eo_to_smt
-                  (Term.Apply (Term.UOp UserOp.str_to_re)
-                    (Term.String []))) =
-              SmtValue.RegLan (native_str_to_re []) := by
-          change __smtx_model_eval M
-              (SmtTerm.str_to_re (SmtTerm.String [])) = _
-          simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
-           ]
-        rcases StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local M r2 _ rvU
-            hRvU with ⟨⟨newAccV, hNewAccEval⟩, C, hTrans⟩
-        rcases hTrans _ _ hAccEval2 with ⟨v1, hv1, hRel1⟩
-        injection hRvU.symm.trans hv1 with hV1
-        subst hV1
-        rw [show native_re_concat native_re_allchar (native_str_to_re []) =
-            native_re_allchar from rfl] at hRel1
-        rcases hTrans _ _ hEpsEval with ⟨rvU2, hRvU2, hRel2⟩
-        rw [show native_re_concat C (native_str_to_re []) = C from by
-          cases C <;> rfl] at hRel2
-        have hRvURel :
-            RuleProofs.smt_value_rel (SmtValue.RegLan rvU)
-              (SmtValue.RegLan
-                (native_re_concat rvU2 native_re_allchar)) :=
-          RuleProofs.smt_value_rel_trans _ _ _ hRel1
-            (smt_value_rel_re_concat_consume_local
-              (RuleProofs.smt_value_rel_symm _ _ hRel2)
-              (RuleProofs.smt_value_rel_refl _))
-        simp only [StrInReConsumeInternal.consume_unrev_str_local] at hSsU
-        rcases StrInReConsumeInternal.eval_list_rev_snoc_view_consume_local M _ s2 _ hSsU with
-          ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
-        rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
-          ⟨ss1', hss1', hUnp1⟩
-        injection hS1V.symm.trans hss1' with hEq1
-        have hS1W : native_unpack_string s1V = [c] := by
-          rw [hEq1]
-          exact hUnp1
-        have hS1Valid : native_string_valid [c] = true :=
-          native_string_valid_of_smtx_typeof_eo_string [c] hS1Ty
-        have hCValid : native_char_valid c = true := by
-          simpa [native_string_valid] using hS1Valid
-        have hLen1 :
-            ∀ x : native_String,
-              nativeListInRe x native_re_allchar = true ->
-                x.length = 1 :=
-          fun x hx => ((nativeListInRe_allchar_true_iff x).1 hx).1
-        have hCin :
-            native_str_in_re [c] native_re_allchar = true := by
-          have hL := (nativeListInRe_allchar_true_iff [c]).2
-            ⟨rfl, by simp [hCValid]⟩
-          simpa [native_str_in_re, native_string_valid, hCValid,
-            nativeListInRe] using hL
-        rcases hRest ssU2 ssR (by
-            simp only [StrInReConsumeInternal.consume_unrev_str_local]
-            exact hSsU2) hSsR with ⟨hChainR, _hChunkR⟩
-        rcases hChainR rvU2 (by
-            simp only [StrInReConsumeInternal.consume_unrev_re_local]
-            exact hRvU2) with ⟨⟨u, hUdec, hUmem⟩, hQ⟩
-        constructor
-        · refine ⟨u ++ [c], ?_, ?_⟩
-          · rw [hUnp, hS1W, hUdec, List.append_assoc]
-          · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-              hRvURel]
-            exact native_str_in_re_re_concat_intro u [c] rvU2
-              native_re_allchar hUmem hCin
-        · intro q qv hQv
-          rw [hUnp, hS1W]
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            (smt_value_rel_re_concat_consume_local
-              (RuleProofs.smt_value_rel_refl _) hRvURel) _]
-          rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            (smt_value_rel_re_concat_assoc_consume_local qv rvU2
-              native_re_allchar) _]
-          rw [StrInReConsumeInternal.native_str_in_re_snoc_len_one_eq_consume_local
-            (native_unpack_string ssU2) [c] (native_re_concat qv rvU2)
-            native_re_allchar hLen1 rfl hCin]
-          exact hQ q qv hQv
-      · exfalso
-        have hSide2 : side =
-            Term.Apply
-              (Term.Apply (Term.UOp UserOp.str_in_re)
-                (Term.Apply
-                  (Term.Apply (Term.UOp UserOp.str_concat) s1) s2))
-              (Term.Apply
-                (Term.Apply (Term.UOp UserOp.re_concat)
-                  (Term.UOp UserOp.re_allchar))
-                r2) := by
-          rw [hSide, hCondF, eo_ite_false]
-        rw [hSide2] at hMemEps
-        simp [__str_membership_re] at hMemEps
+    exact StrInReConsumeInternal.str_re_consume_rec_unrev_range_head_from_ih_local M hM
+      s1 s2 s3 s5 r2 fuel hFuel ih
+  · -- re_allchar head: one-character cores.
+    intro s1 s2 r2 fuel hFuel ih
+    exact StrInReConsumeInternal.str_re_consume_rec_unrev_allchar_head_from_ih_local M hM
+      s1 s2 r2 fuel hFuel ih
   · -- re_mult head with concat fuel: star cores + retry composition.
     intro s1 s2 r3 r2 fc fr _v0 _v1 _v3 _v4 _v5
       ihLeft ihRight _ihLeftAgain ihResidual
-    have hMultTy : ∀ (hRTy : __smtx_typeof
-        (__eo_to_smt
-          (Term.Apply
-            (Term.Apply (Term.UOp UserOp.re_concat)
-              (Term.Apply (Term.UOp UserOp.re_mult) r3)) r2)) =
-        SmtType.RegLan),
-        __smtx_typeof
-            (__eo_to_smt (Term.Apply (Term.UOp UserOp.re_mult) r3)) =
-          SmtType.RegLan ∧
-        __smtx_typeof (__eo_to_smt r2) = SmtType.RegLan ∧
-        __smtx_typeof (__eo_to_smt r3) = SmtType.RegLan := by
-      intro hRTy
-      have h1 := (StrInReConsumeInternal.re_concat_arg_types_of_reglan_consume_local
-        (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 hRTy)
-      exact ⟨h1.1, h1.2,
-        RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_arg_of_reglan
-          r3 h1.1⟩
-    constructor
-    · -- no-suffix component
-      intro side hSTy hRTy hSide hFalse hWf ssU hSsU
-      rcases hMultTy hRTy with ⟨hStarTy, hR2Ty, hR3Ty⟩
-      have hWfParts := StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf
-      have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
-        StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
-      have hWfR2 := hWfParts.2
-      rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
-      have hIteFalse := hSide.symm.trans hFalse
-      refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-      intro rvU hRvU
-      rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M hM
-          (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU hStarTy
-          hRvU with ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
-      rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV hStarTy
-          hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
-      subst hHeadVEq
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [hIteFalse]
-            intro h
-            cases h) with hC1T | hC1F
-      · -- star-body consume failed: side = right = false
-        rw [hC1T] at hIteFalse
-        simp only [eo_ite_true] at hIteFalse
-        have hLeftF :
-            __str_re_consume_rec
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
-                  s1) s2) r3
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
-                  fc) fr) = Term.Boolean false :=
-          (eq_of_eo_eq_true _ _ hC1T).symm
-        rcases (ihLeft.1 (Term.Boolean false) hSTy hR3Ty hLeftF.symm
-            rfl hWfR3 ssU hSsU).1 v3B hV3Eval with ⟨_hNeB, hSufB⟩
-        rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
-            hIteFalse.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
-          ⟨hNeA, hSufA⟩
-        refine ⟨hNeA, ?_⟩
-        intro pre suf hApp
-        rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-          hRvURel0 suf]
-        exact StrInReConsumeInternal.native_str_in_re_concat_star_suffixes_false_local
-          (native_unpack_string ssU) rvU2 v3B hSufA hSufB pre suf
-          hApp
-      · rw [hC1F] at hIteFalse
-        simp only [eo_ite_false] at hIteFalse
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [hIteFalse]
-              intro h
-              cases h) with hC2T | hC2F
-        · rw [hC2T] at hIteFalse
-          simp only [eo_ite_true] at hIteFalse
-          rcases eo_ite_cases_of_ne_stuck _ _ _
-              (by
-                rw [hIteFalse]
-                intro h
-                cases h) with hC3T | hC3F
-          · rw [hC3T] at hIteFalse
-            simp only [eo_ite_true] at hIteFalse
-            rcases eo_ite_cases_of_ne_stuck _ _ _
-                (by
-                  rw [hIteFalse]
-                  intro h
-                  cases h) with hC4T | hC4F
-            · exfalso
-              rw [hC4T] at hIteFalse
-              simp only [eo_ite_true] at hIteFalse
-              cases hIteFalse
-            · -- retry consume returned false
-              rw [hC4F] at hIteFalse
-              simp only [eo_ite_false] at hIteFalse
-              have hMemEpsL :
-                  __str_membership_re
-                      (__str_re_consume_rec
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_concat)
-                            s1) s2) r3
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_concat)
-                            fc) fr)) =
-                    StrInReConsumeInternal.re_empty_string_re_consume_local :=
-                (eq_of_eo_eq_true _ _ hC2T).symm
-              have hRightF :=
-                eq_of_eo_is_eq_true_consume_local _ _ hC3T
-              have hUnrevNeS :=
-                StrInReConsumeInternal.consume_unrev_str_ne_stuck_of_eval_local M _ ssU hSsU
-              rcases ihLeft.2 _ hSTy hR3Ty rfl hMemEpsL hUnrevNeS
-                  hWfR3 with ⟨hMemTyRawL, hMemTyL, hRestL⟩
-              rcases
-                smt_eval_seq_char_of_smt_type_seq_char_consume_local
-                  M hM _ hMemTyL with ⟨ssR', hSsR'⟩
-              rcases hRestL ssU ssR' hSsU hSsR' with ⟨hChainL, _⟩
-              rcases hChainL v3B hV3Eval with
-                ⟨⟨u, hUdec, hUmem⟩, hQ1⟩
-              rcases (ihResidual.1 (Term.Boolean false) hMemTyRawL
-                  hRTy hIteFalse.symm rfl hWf ssR' hSsR').1 rvU
-                  hRvU with ⟨_hNeR, hSufRetry0⟩
-              rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
-                  hRightF.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
-                ⟨hNeA, hSufA⟩
-              have hSufRetry :
-                  ∀ p s : native_String,
-                    p ++ s = native_unpack_string ssR' ->
-                      native_str_in_re s
-                          (native_re_concat rvU2
-                            (native_re_mult v3B)) = false := by
-                intro p s hps
-                rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                  hRvURel0 s]
-                exact hSufRetry0 p s hps
-              have hUnrevTy :
-                  __smtx_typeof
-                      (__eo_to_smt
-                        (StrInReConsumeInternal.consume_unrev_str_local
-                          (Term.Apply
-                            (Term.Apply (Term.UOp UserOp.str_concat)
-                              s1) s2))) =
-                    SmtType.Seq SmtType.Char := by
-                simp only [StrInReConsumeInternal.consume_unrev_str_local]
-                exact smt_typeof_list_rev_str_concat_of_seq _
-                  SmtType.Char
-                  (eo_list_rev_is_list_true_of_ne_stuck _ _
-                    (by simpa [StrInReConsumeInternal.consume_unrev_str_local] using
-                      hUnrevNeS))
-                  hSTy
-                  (by simpa [StrInReConsumeInternal.consume_unrev_str_local] using hUnrevNeS)
-              have hWValid :
-                  native_string_valid (native_unpack_string ssU) =
-                    true := by
-                have h := smt_model_eval_preserves_type_of_non_none M
-                  hM
-                  (__eo_to_smt
-                    (StrInReConsumeInternal.consume_unrev_str_local
-                      (Term.Apply
-                        (Term.Apply (Term.UOp UserOp.str_concat) s1)
-                        s2)))
-                  (by
-                    unfold term_has_non_none_type
-                    rw [hUnrevTy]
-                    simp)
-                rw [hSsU, hUnrevTy] at h
-                exact native_unpack_string_valid_of_typeof_seq_char h
-              refine ⟨hNeA, ?_⟩
-              intro pre suf hApp
-              rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                hRvURel0 suf]
-              have hApp' :
-                  pre ++ suf = native_unpack_string ssR' ++ u := by
-                rw [← hUdec]
-                exact hApp
-              have hNoSufA' :
-                  ∀ p s : native_String,
-                    p ++ s = native_unpack_string ssR' ++ u ->
-                      native_str_in_re s rvU2 = false := by
-                intro p s hps
-                exact hSufA p s (by
-                  rw [hUdec]
-                  exact hps)
-              have hQ1' :
-                  ∀ q qv,
-                    __smtx_model_eval M (__eo_to_smt q) =
-                      SmtValue.RegLan qv ->
-                      native_str_in_re
-                          (native_unpack_string ssR' ++ u)
-                          (native_re_concat qv v3B) =
-                        native_str_in_re (native_unpack_string ssR')
-                          qv := by
-                intro q qv hq
-                have h := hQ1 q qv hq
-                rw [hUdec] at h
-                exact h
-              have hWValid' :
-                  native_string_valid
-                      (native_unpack_string ssR' ++ u) = true := by
-                rw [← hUdec]
-                exact hWValid
-              exact StrInReConsumeInternal.consume_mult_retry_no_suffix_local M
-                (native_unpack_string ssR') u rvU2 v3B r2
-                (__re_rev_comp (Term.Apply (Term.UOp UserOp.re_mult)
-                  r3))
-                hRvU2 hCompEval hWValid' hNoSufA' hSufRetry hQ1'
-                pre suf hApp'
-          · exfalso
-            rw [hC3F] at hIteFalse
-            simp only [eo_ite_false] at hIteFalse
-            cases hIteFalse
-        · exfalso
-          rw [hC2F] at hIteFalse
-          simp only [eo_ite_false] at hIteFalse
-          cases hIteFalse
-    · -- residual component
-      intro side hSTy hRTy hSide hMemEps hUnrevNe hWf
-      rcases hMultTy hRTy with ⟨hStarTy, hR2Ty, hR3Ty⟩
-      have hWfParts := StrInReConsumeInternal.consume_wf_chain_concat_parts_local hWf
-      have hWfR3 : StrInReConsumeInternal.consume_wf_chain_local r3 :=
-        StrInReConsumeInternal.consume_wf_chain_mult_body_local hWfParts.1
-      have hWfR2 := hWfParts.2
-      rw [str_re_consume_rec_str_concat_re_mult_concat_fuel_eq s1 s2 r3 r2 fc fr] at hSide
-      have hSideNe : side ≠ Term.Stuck := by
-        intro hBad
-        rw [hBad] at hMemEps
-        simp [__str_membership_re] at hMemEps
-      rcases eo_ite_cases_of_ne_stuck _ _ _
-          (by
-            rw [← hSide]
-            exact hSideNe) with hC1T | hC1F
-      · -- side is the right (tail) consume result
-        rw [hC1T] at hSide
-        simp only [eo_ite_true] at hSide
-        have hLeftF :
-            __str_re_consume_rec
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
-                  s1) s2) r3
-                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat)
-                  fc) fr) = Term.Boolean false :=
-          (eq_of_eo_eq_true _ _ hC1T).symm
-        rcases ihRight.2 side hSTy hR2Ty hSide hMemEps hUnrevNe
-            hWfR2 with ⟨hMemTyRaw, hMemTy, hRest⟩
-        refine ⟨hMemTyRaw, hMemTy, ?_⟩
-        intro ssU ssR hSsU hSsR
-        refine ⟨?_, fun hNotConcat => ((hNotConcat _ _ rfl).elim)⟩
-        intro rvU hRvU
-        rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M hM
-            (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU hStarTy
-            hRvU with ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
-        rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV hStarTy
-            hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
-        subst hHeadVEq
-        rcases (ihLeft.1 (Term.Boolean false) hSTy hR3Ty hLeftF.symm
-            rfl hWfR3 ssU hSsU).1 v3B hV3Eval with ⟨_hNeB, hSufB⟩
-        rcases (hRest ssU ssR hSsU hSsR).1 rvU2 hRvU2 with
-          ⟨⟨u2, hU2dec, hU2mem⟩, hQ⟩
-        constructor
-        · refine ⟨u2, hU2dec, ?_⟩
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            hRvURel0]
-          have h := native_str_in_re_re_concat_intro u2 [] rvU2
-            (native_re_mult v3B) hU2mem
-            (native_str_in_re_re_mult_empty_local v3B)
-          simpa using h
-        · intro q qv hQv
-          rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-            (smt_value_rel_re_concat_consume_local
-              (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
-          exact StrInReConsumeInternal.consume_mult_left_false_residual_eq_local
-            (native_unpack_string ssU) (native_unpack_string ssR) qv
-            rvU2 v3B hSufB (hQ q qv hQv)
-      · rw [hC1F] at hSide
-        simp only [eo_ite_false] at hSide
-        rcases eo_ite_cases_of_ne_stuck _ _ _
-            (by
-              rw [← hSide]
-              exact hSideNe) with hC2T | hC2F
-        · rw [hC2T] at hSide
-          simp only [eo_ite_true] at hSide
-          rcases eo_ite_cases_of_ne_stuck _ _ _
-              (by
-                rw [← hSide]
-                exact hSideNe) with hC3T | hC3F
-          · rw [hC3T] at hSide
-            simp only [eo_ite_true] at hSide
-            rcases eo_ite_cases_of_ne_stuck _ _ _
-                (by
-                  rw [← hSide]
-                  exact hSideNe) with hC4T | hC4F
-            · -- rebuilt fallback: residual regex is not eps
-              exfalso
-              rw [hC4T] at hSide
-              simp only [eo_ite_true] at hSide
-              rw [hSide] at hMemEps
-              simp [__str_membership_re] at hMemEps
-            · -- side is the RETRY result
-              rw [hC4F] at hSide
-              simp only [eo_ite_false] at hSide
-              have hMemEpsL :
-                  __str_membership_re
-                      (__str_re_consume_rec
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_concat)
-                            s1) s2) r3
-                        (Term.Apply
-                          (Term.Apply (Term.UOp UserOp.str_concat)
-                            fc) fr)) =
-                    StrInReConsumeInternal.re_empty_string_re_consume_local :=
-                (eq_of_eo_eq_true _ _ hC2T).symm
-              have hRightF :=
-                eq_of_eo_is_eq_true_consume_local _ _ hC3T
-              rcases ihLeft.2 _ hSTy hR3Ty rfl hMemEpsL hUnrevNe
-                  hWfR3 with ⟨hMemTyRawL, hMemTyL, hRestL⟩
-              have hMemTransNeL :
-                  StrInReConsumeInternal.consume_unrev_str_local
-                      (__str_membership_str
-                        (__str_re_consume_rec
-                          (Term.Apply
-                            (Term.Apply (Term.UOp UserOp.str_concat)
-                              s1) s2) r3
-                          (Term.Apply
-                            (Term.Apply (Term.UOp UserOp.str_concat)
-                              fc) fr))) ≠ Term.Stuck := by
-                intro hBad
-                rw [hBad] at hMemTyL
-                rw [show __eo_to_smt Term.Stuck = SmtTerm.None from
-                  rfl] at hMemTyL
-                rw [TranslationProofs.smtx_typeof_none] at hMemTyL
-                cases hMemTyL
-              rcases ihResidual.2 side hMemTyRawL hRTy hSide hMemEps
-                  hMemTransNeL hWf with
-                ⟨hMemTyRawR, hMemTyR, hRestR⟩
-              refine ⟨hMemTyRawR, hMemTyR, ?_⟩
-              intro ssU ssR hSsU hSsR
-              refine ⟨?_, fun hNotConcat =>
-                ((hNotConcat _ _ rfl).elim)⟩
-              intro rvU hRvU
-              rcases StrInReConsumeInternal.eval_unrev_re_concat_head_bridge_exists_local M
-                  hM (Term.Apply (Term.UOp UserOp.re_mult) r3) r2 rvU
-                  hStarTy hRvU with
-                ⟨rvU2, headV, hCompEval, hRvU2, hRvURel0⟩
-              rcases StrInReConsumeInternal.re_rev_comp_mult_decomp_local M hM r3 headV
-                  hStarTy hCompEval with ⟨v3B, hV3Eval, hHeadVEq⟩
-              subst hHeadVEq
-              rcases
-                smt_eval_seq_char_of_smt_type_seq_char_consume_local
-                  M hM _ hMemTyL with ⟨ssR', hSsR'⟩
-              rcases hRestL ssU ssR' hSsU hSsR' with ⟨hChainL, _⟩
-              rcases hChainL v3B hV3Eval with
-                ⟨⟨u, hUdec, hUmem⟩, hQ1⟩
-              rcases hRestR ssR' ssR hSsR' hSsR with ⟨hChainR, _⟩
-              rcases hChainR rvU hRvU with
-                ⟨⟨u2, hU2dec, hU2mem0⟩, hQ2⟩
-              have hU2mem :
-                  native_str_in_re u2
-                      (native_re_concat rvU2 (native_re_mult v3B)) =
-                    true := by
-                rw [← StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                  hRvURel0]
-                exact hU2mem0
-              rcases (ihRight.1 (Term.Boolean false) hSTy hR2Ty
-                  hRightF.symm rfl hWfR2 ssU hSsU).1 rvU2 hRvU2 with
-                ⟨_hNeA, hSufA⟩
-              constructor
-              · refine ⟨u2 ++ u, ?_, ?_⟩
-                · rw [hUdec, hU2dec, List.append_assoc]
-                · rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                    hRvURel0]
-                  exact StrInReConsumeInternal.native_str_in_re_concat_star_absorb_local u2
-                    u rvU2 v3B hU2mem hUmem
-              · intro q qv hQv
-                rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                  (smt_value_rel_re_concat_consume_local
-                    (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
-                have hNoSufA' :
-                    ∀ p s : native_String,
-                      p ++ s =
-                        native_unpack_string ssR' ++ u ->
-                        native_str_in_re s rvU2 = false := by
-                  intro p s hps
-                  exact hSufA p s (by
-                    rw [hUdec]
-                    exact hps)
-                have hQ1' :
-                    ∀ q0 qv0,
-                      __smtx_model_eval M (__eo_to_smt q0) =
-                        SmtValue.RegLan qv0 ->
-                        native_str_in_re
-                            (native_unpack_string ssR' ++ u)
-                            (native_re_concat qv0 v3B) =
-                          native_str_in_re
-                            (native_unpack_string ssR') qv0 := by
-                  intro q0 qv0 hq0
-                  have h := hQ1 q0 qv0 hq0
-                  rw [hUdec] at h
-                  exact h
-                have hQ2' :
-                    ∀ q0 qv0,
-                      __smtx_model_eval M (__eo_to_smt q0) =
-                        SmtValue.RegLan qv0 ->
-                        native_str_in_re
-                            (native_unpack_string ssR')
-                            (native_re_concat qv0
-                              (native_re_concat rvU2
-                                (native_re_mult v3B))) =
-                          native_str_in_re
-                            (native_unpack_string ssR) qv0 := by
-                  intro q0 qv0 hq0
-                  have h := hQ2 q0 qv0 hq0
-                  rw [StrInReConsumeInternal.native_str_in_re_congr_of_reglan_rel_consume_local
-                    (smt_value_rel_re_concat_consume_local
-                      (RuleProofs.smt_value_rel_refl _) hRvURel0) _]
-                    at h
-                  exact h
-                have hGoal := StrInReConsumeInternal.consume_mult_retry_residual_eq_local M
-                  (native_unpack_string ssR') u u2
-                  (native_unpack_string ssR) rvU2 v3B r2
-                  (__re_rev_comp
-                    (Term.Apply (Term.UOp UserOp.re_mult) r3))
-                  hRvU2 hCompEval hNoSufA' hUmem hU2dec hU2mem hQ1'
-                  hQ2' q qv hQv
-                rw [hUdec]
-                exact hGoal
-          · exfalso
-            rw [hC3F] at hSide
-            simp only [eo_ite_false] at hSide
-            rw [hSide] at hMemEps
-            simp [__str_membership_re] at hMemEps
-        · exfalso
-          rw [hC2F] at hSide
-          simp only [eo_ite_false] at hSide
-          rw [hSide] at hMemEps
-          simp [__str_membership_re] at hMemEps
+    exact StrInReConsumeInternal.str_re_consume_rec_unrev_mult_head_from_ih_local M hM
+      s1 s2 r3 r2 fc fr ihLeft ihRight ihResidual
   · intro s1 s2 r3 r2 fuel hFuel hNotFuelConcat
     have hEq :=
       str_re_consume_rec_str_concat_re_mult_non_concat_fuel_eq
@@ -7254,7 +7341,7 @@ theorem StrInReConsumeInternal.str_re_consume_rec_unrev_model_rel_local
           hSsU' with ⟨ssU2, s1V, hSsU2, hS1V, hUnp⟩
       rcases StrInReConsumeInternal.eval_string_unpack_consume_local M [c] with
         ⟨ss1', hss1', hUnp1⟩
-      injection hS1V.symm.trans hss1' with hEq1
+      have hEq1 := SmtValue.Seq.inj (hS1V.symm.trans hss1')
       have hS1W : native_unpack_string s1V = [c] := by
         rw [hEq1]
         exact hUnp1

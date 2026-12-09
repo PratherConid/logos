@@ -20,36 +20,22 @@ namespace StrEqReplSupport
 theorem eo_typeof_eq_nonstuck_bool (A B : Term)
     (h : __eo_typeof_eq A B ≠ Term.Stuck) :
     __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at h ⊢
-  all_goals assumption
+  by_cases hA : A = Term.Stuck
+  · simp [__eo_typeof_eq, hA] at h
+  by_cases hB : B = Term.Stuck
+  · simp [__eo_typeof_eq, hB] at h
+  simpa [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
+    native_not] using h
 
 theorem eo_and_eq_true_left {x y : Term}
     (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
+    x = Term.Boolean true :=
+  (RuleProofs.eo_and_eq_true_args x y h).1
 
 theorem eo_and_eq_true_right {x y : Term}
     (h : __eo_and x y = Term.Boolean true) :
-    y = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
+    y = Term.Boolean true :=
+  (RuleProofs.eo_and_eq_true_args x y h).2
 
 theorem eqs_of_requires3_and_eq_true_not_stuck
     {x1 y1 x2 y2 x3 y3 body : Term}
@@ -77,31 +63,11 @@ theorem eo_typeof_str_replace_args_of_ne_stuck
     (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
       C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
+  unfold __eo_typeof_str_replace at h
+  split at h
+  · rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h with ⟨rfl, rfl⟩
+    exact ⟨_, rfl, rfl, rfl⟩
+  · exact absurd rfl h
 
 theorem eo_typeof_str_replace_result_of_seq_args
     (T : Term)

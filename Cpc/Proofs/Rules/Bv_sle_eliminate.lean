@@ -4,6 +4,8 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.TypePreservation.BitVecCmp
 import all Cpc.Proofs.TypePreservation.BitVecCmp
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -23,38 +25,8 @@ private theorem prog_bv_sle_eliminate_eq_of_ne_stuck (x1 y1 : Term) :
         (Term.Apply Term.not
           (Term.Apply (Term.Apply (Term.UOp UserOp.bvslt) y1) x1)) := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_bv_sle_eliminate] at hX1 hY1 ⊢
-
-private theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
-    __eo_requires (__eo_eq x y) (Term.Boolean true) B ≠ Term.Stuck ->
-    y = x := by
-  intro hProg
-  -- v4.33 `simp` unfolds `__eo_eq` under `decide` and desyncs the
-  -- `Decidable` instance, so derive the guard by contradiction instead.
-  have hEq : __eo_eq x y = Term.Boolean true := by
-    apply Classical.byContradiction
-    intro hne
-    apply hProg
-    simp [__eo_requires, native_ite, native_teq, hne]
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at hEq
-  · by_cases hy : y = Term.Stuck
-    · subst y
-      simp [__eo_eq] at hEq
-    · have hDec : native_teq y x = true := by
-        simpa [__eo_eq, hx, hy] using hEq
-      simpa [native_teq] using hDec
-
-private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
-    x ≠ y ->
-    __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck := by
-  intro hNe
-  by_cases hReq :
-      __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck
-  · exact hReq
-  · have hEq : y = x := eq_of_requires_eq_true_not_stuck x y B hReq
-    exact False.elim (hNe hEq.symm)
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hX1` and `hY1`.
+  simp only [__eo_prog_bv_sle_eliminate]
 
 private theorem typeof_args_of_prog_bv_sle_eliminate_bool (x1 y1 : Term) :
     __eo_typeof (__eo_prog_bv_sle_eliminate x1 y1) = Term.Bool ->
@@ -80,89 +52,10 @@ private theorem typeof_args_of_prog_bv_sle_eliminate_bool (x1 y1 : Term) :
           (__eo_typeof_bvult (__eo_typeof x1) (__eo_typeof y1))
           (__eo_typeof_not (__eo_typeof_bvult (__eo_typeof y1) (__eo_typeof x1))) =
         Term.Bool at hTy
-      cases hXTy : __eo_typeof x1 with
-      | Apply fx wx =>
-          cases fx with
-          | UOp opx =>
-              cases opx
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · cases hYTy : __eo_typeof y1 with
-                | Apply fy wy =>
-                    cases fy with
-                    | UOp opy =>
-                        cases opy
-                        · exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvult,
-                            __eo_typeof_not, __eo_requires, __eo_eq,
-                            native_ite, native_teq, native_not, hXTy, hYTy] using hTy
-                        · exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvult,
-                            __eo_typeof_not, __eo_requires, __eo_eq,
-                            native_ite, native_teq, native_not, hXTy, hYTy] using hTy
-                        · by_cases hEq : wx = wy
-                          · subst wy
-                            exact ⟨wx, by simpa [hXTy], by simpa [hYTy], by
-                              intro hW
-                              subst wx
-                              simp [__eo_typeof_eq, __eo_typeof_bvult,
-                                __eo_typeof_not, __eo_requires, __eo_eq,
-                                native_ite, native_teq, native_not, hXTy, hYTy] at hTy⟩
-                          · exfalso
-                            have hLeftStuck :
-                                __eo_typeof_bvult
-                                    (Term.Apply (Term.UOp UserOp.BitVec) wx)
-                                    (Term.Apply (Term.UOp UserOp.BitVec) wy) =
-                                  Term.Stuck := by
-                              simpa [__eo_typeof_bvult] using
-                                requires_eq_true_stuck_of_ne wx wy Term.Bool hEq
-                            have hOuterBool :
-                                __eo_typeof_eq
-                                    (__eo_typeof_bvult
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wx)
-                                      (Term.Apply (Term.UOp UserOp.BitVec) wy))
-                                    (__eo_typeof_not
-                                      (__eo_typeof_bvult
-                                        (Term.Apply (Term.UOp UserOp.BitVec) wy)
-                                        (Term.Apply (Term.UOp UserOp.BitVec) wx))) =
-                                  Term.Bool := by
-                              simpa [__eo_typeof_bvult, hXTy, hYTy] using hTy
-                            rw [hLeftStuck] at hOuterBool
-                            simp [__eo_typeof_eq] at hOuterBool
-                        all_goals
-                          exfalso
-                          simpa [__eo_typeof_eq, __eo_typeof_bvult,
-                            __eo_typeof_not, __eo_requires, __eo_eq,
-                            native_ite, native_teq, native_not, hXTy, hYTy] using hTy
-                    | _ =>
-                        exfalso
-                        simpa [__eo_typeof_eq, __eo_typeof_bvult,
-                          __eo_typeof_not, __eo_requires, __eo_eq,
-                          native_ite, native_teq, native_not, hXTy, hYTy] using hTy
-                | _ =>
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-                      __eo_requires, __eo_eq, native_ite, native_teq,
-                      native_not, hXTy, hYTy] using hTy
-              all_goals
-                exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-                  __eo_requires, __eo_eq, native_ite, native_teq,
-                  native_not, hXTy] using hTy
-          | _ =>
-              simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hXTy] at hTy
-      | _ =>
-          simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not,
-            __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-            hXTy] at hTy
+      -- No case split on the types is needed: the `bvsle` side's type check is
+      -- not stuck, so both operands are bit-vectors of one width.
+      exact RuleProofs.eo_typeof_bvult_args_of_ne_stuck _ _
+        (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :
@@ -276,18 +169,9 @@ private theorem smtx_model_eval_bvsle_not_bvslt_swap_binary
     __smtx_model_eval__, __smtx_bv_sizeof_value, native_binary_extract,
     native_zlt, native_veq, native_not, native_and, native_or, native_zplus,
     native_zneg, hWExpr]
-  generalize hsx :
-      decide
-        (native_mod_total (native_div_total x (native_int_pow2 (w + -1)))
-          (native_int_pow2 1) = 1) = sx
-  generalize hsy :
-      decide
-        (native_mod_total (native_div_total y (native_int_pow2 (w + -1)))
-          (native_int_pow2 1) = 1) = sy
-  cases sx <;> cases sy <;>
-    by_cases hxy : x < y <;>
-    by_cases hyx : y < x <;>
-    simp [hxy, hyx, Int.ne_of_lt, Int.ne_of_gt] <;> grind
+  -- A Boolean identity in the two sign bits and the order of `x` and `y`: `grind` splits on
+  -- them itself, faster than 16 goals of `cases`/`by_cases`.
+  grind
 
 private theorem eval_bvsle_matches_not_bvslt_swap
     (M : SmtModel) (hM : model_wf M) (x1 y1 : Term) :

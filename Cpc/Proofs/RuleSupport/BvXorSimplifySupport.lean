@@ -89,10 +89,9 @@ private theorem zero_smt_type (w : Nat) :
 
 private theorem zero_is_list (w : Nat) :
     __eo_is_list op (zero w) = Term.Boolean true := by
-  simp [op, zero, __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-    __eo_is_list_nil_bvxor, __eo_to_z, __eo_is_eq, __eo_is_ok,
-    __eo_requires, native_ite, native_and, native_not, native_teq,
-    native_zeq, __eo_and, __eo_is_bin, __eo_is_bin_internal]
+  -- Closed by evaluation: `simp [__eo_is_list_nil]` would make all of that
+  -- function's equation lemmas in this module.
+  rfl
 
 @[simp] private theorem zero_concat_rec (w : Nat) (tail : Term) :
     __eo_list_concat_rec (zero w) tail = tail := by
@@ -673,7 +672,8 @@ private theorem mk_apply_eq_apply_of_args_ne_stuck
     x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro hF hX
-  cases f <;> cases x <;> simp_all [__eo_mk_apply]
+  -- `simp only` discharges the `Stuck` arms from `hF` and `hX`.
+  simp only [__eo_mk_apply]
 
 private theorem list_concat_rec_right_type
     (a z width : Term) :
@@ -705,8 +705,7 @@ private theorem list_concat_rec_right_type
           (__eo_list_concat_rec xs z) width (by simpa [xor, op] using hTy)).2
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hTy
 
 private theorem list_concat_rec_right_type_ne_stuck
@@ -744,8 +743,7 @@ private theorem list_concat_rec_right_type_ne_stuck
       exact ih hTailList hTailTyNe
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hTyNe
 
 private theorem list_concat_rec_result_type
@@ -813,8 +811,7 @@ private theorem list_concat_rec_result_type
         native_teq, native_not, hWidthNe]
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hZTy
 
 private theorem list_smt_type_or_nil_of_concat_type
@@ -887,8 +884,10 @@ private theorem list_smt_type_or_nil_of_concat_type
   | case4 nil z hNil hZ hNot =>
       apply Or.inr
       intro tail
-      unfold __eo_list_concat_rec
-      split <;> simp_all
+      by_cases hTail : tail = Term.Stuck
+      · subst tail
+        simp only [__eo_list_concat_rec]
+      · simp only [__eo_list_concat_rec]
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x w : Term) :

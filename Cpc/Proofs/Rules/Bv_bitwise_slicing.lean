@@ -1016,7 +1016,7 @@ private theorem concat_rempty (m p : Nat) (h : p < 2^m) :
 
 private theorem eo_mk_apply_ne {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  simp only [__eo_mk_apply]
 
 private theorem eo_mk_apply_left_ne_stuck_of_ne {f x : Term}
     (h : __eo_mk_apply f x ≠ Term.Stuck) : f ≠ Term.Stuck := by
@@ -1219,7 +1219,7 @@ private theorem eo_ite_false (X Y : Term) : __eo_ite (Term.Boolean false) X Y = 
   simp [__eo_ite, native_teq, native_ite]
 private theorem eo_eq_ne {b bn : Term} (hb : b ≠ Term.Stuck) (hbn : bn ≠ Term.Stuck) :
     __eo_eq b bn = Term.Boolean (native_teq bn b) := by
-  cases b <;> cases bn <;> simp [__eo_eq] at hb hbn ⊢
+  simp only [__eo_eq]
 
 private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
     __eo_requires x y z ≠ Term.Stuck -> x = y := by
@@ -1246,11 +1246,11 @@ private theorem eo_requires_payload_ne_stuck {x y z : Term} :
 private theorem gnr_cons (f g x y : Term) (hf : f ≠ Term.Stuck) :
     __eo_get_nil_rec f (Term.Apply (Term.Apply g x) y)
       = __eo_requires f g (__eo_get_nil_rec f y) := by
-  generalize hz : __eo_get_nil_rec f y = z
-  unfold __eo_get_nil_rec; split <;> simp_all
+  -- Every head but `Stuck` takes the cons arm by `rfl`.
+  cases f <;> first | rfl | exact absurd rfl hf
 
 private theorem gnr_stuck (f : Term) : __eo_get_nil_rec f Term.Stuck = Term.Stuck := by
-  unfold __eo_get_nil_rec; split <;> simp_all
+  cases f <;> rfl
 
 -- In a homogeneous op-list, the head operator is `op.f` and the tail is again a list.
 private theorem is_list_cons_inv_gen (f g x y : Term) (hfne : f ≠ Term.Stuck)
@@ -1262,8 +1262,8 @@ private theorem is_list_cons_inv_gen (f g x y : Term) (hfne : f ≠ Term.Stuck)
   have hgy : __eo_get_nil_rec f y ≠ Term.Stuck := eo_requires_payload_ne_stuck hZ
   have hyne : y ≠ Term.Stuck := by rintro rfl; exact hgy (gnr_stuck f)
   refine ⟨(eo_requires_arg_eq_of_ne_stuck hZ).symm, ?_⟩
-  rw [eo_is_list_other_eq f y hfne hyne, __eo_is_ok]
-  simp [native_not, native_teq, hgy]
+  rw [eo_is_list_other_eq f y hfne hyne]
+  simp [__eo_is_ok, native_not, native_teq, hgy]
 
 private theorem is_list_cons_inv (op : BvOpSpec) (g x y : Term)
     (h : __eo_is_list op.f (Term.Apply (Term.Apply g x) y) = Term.Boolean true) :
@@ -2183,7 +2183,8 @@ private theorem rec_bs_arg_ne_stuck {f c a bs bn start stop : Term}
   subst bs
   apply h
   rw [__bv_mk_bitwise_slicing_rec.eq_def]
-  split <;> simp_all
+  -- Every arm that `Stuck` can reach gives `Stuck`.
+  split <;> first | rfl | contradiction
 
 private theorem bitwise_guard_true_cases (f : Term) :
     __eo_or (__eo_or (__eo_eq f (Term.UOp UserOp.bvand))
@@ -2200,16 +2201,12 @@ private theorem bitwise_guard_true_cases (f : Term) :
   by_cases hXor : f = Term.UOp UserOp.bvxor
   · exact Or.inr (Or.inr hXor)
   exfalso
-  cases f with
-  | UOp u =>
-      cases u <;>
-        first
-        | exact hAnd rfl
-        | exact hOr rfl
-        | exact hXor rfl
-        | simp [__eo_eq, __eo_or, native_teq, native_or, SmtEval.native_or] at h
-  | _ =>
-      simp [__eo_eq, __eo_or, native_teq, native_or, SmtEval.native_or] at h
+  -- `simp` discharges the `Stuck` arms of `__eo_eq` from `hF`; no split on `f`'s operator.
+  by_cases hF : f = Term.Stuck
+  · subst f
+    simp [__eo_eq, __eo_or] at h
+  · simp [__eo_eq, __eo_or, native_teq, native_or, SmtEval.native_or, eq_comm (b := f),
+      hAnd, hOr, hXor] at h
 
 private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
     (M : SmtModel) (hM : model_wf M) (a1 a2 : Term)
@@ -2307,8 +2304,12 @@ private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
     have hBsNe : bs ≠ Term.Stuck := rec_bs_arg_ne_stuck hRecNe
     by_contra hW
     apply hBsNe
+    -- The two arms that pass `Stuck` on, by `rfl`: `simp [__iota_rec,
+    -- __bv_const_to_bitlist_rec]` would make all their equation lemmas.
+    have hIota : __iota_rec Term.Stuck (Term.Numeral 0) = Term.Stuck := rfl
+    have hBits : __bv_const_to_bitlist_rec (Term.Binary ↑W cn) Term.Stuck = Term.Stuck := rfl
     simp [bs, hcEq, hWidth, __eo_list_repeat, native_ite, native_and, native_zleq,
-      native_zlt_eq, hW, __iota_rec, __eo_requires, __eo_is_neg, __bv_const_to_bitlist_rec,
+      native_zlt_eq, hW, hIota, __eo_requires, __eo_is_neg, hBits,
       __eo_list_rev, __eo_is_list, native_teq, native_not, SmtEval.native_not]
   have hBsFB : FB bs W := by
     simpa [bs, hcEq, hWidth] using bitlist_FB W cn hW32

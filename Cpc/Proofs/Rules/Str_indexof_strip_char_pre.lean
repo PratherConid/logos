@@ -79,11 +79,6 @@ private abbrev stripCharGeneratedConclusion (c t ts s : Term) : Term :=
       (stripCharIdx (stripCharWhole c t ts) s))
     (stripCharGeneratedRhs t ts s)
 
-private theorem mk_apply_eq (f a : Term)
-    (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
-
 private theorem generated_flat_ne_stuck
     (c t ts s : Term)
     (hGenerated :
@@ -108,11 +103,11 @@ private theorem generated_conclusion_eq
   have hIdx1 :
       __eo_mk_apply (Term.UOp UserOp.str_indexof) (stripCharFlatTail t ts) =
         Term.Apply (Term.UOp UserOp.str_indexof) (stripCharFlatTail t ts) :=
-    mk_apply_eq _ _ (by simp) hFlat
+    CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) hFlat
   have hIdx : stripCharGeneratedIdx t ts s =
       stripCharIdx (stripCharFlatTail t ts) s := by
-    rw [stripCharGeneratedIdx, hIdx1, mk_apply_eq _ _ (by simp) hS]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    rw [stripCharGeneratedIdx, hIdx1, CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) hS]
+    exact CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) (by simp)
   have hRhs : stripCharGeneratedRhs t ts s = stripCharRhs t ts s := by
     have hInner :
         __eo_mk_apply
@@ -128,24 +123,13 @@ private theorem generated_conclusion_eq
               (stripCharIdx (stripCharFlatTail t ts) s) =
             Term.Apply (Term.UOp UserOp.plus)
               (stripCharIdx (stripCharFlatTail t ts) s) :=
-        mk_apply_eq _ _ (by simp) (by simp)
+        CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) (by simp)
       rw [hP1]
-      exact mk_apply_eq _ _ (by simp) (by simp)
+      exact CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) (by simp)
     rw [stripCharGeneratedRhs, hIdx, hInner]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) (by simp)
   rw [stripCharGeneratedConclusion, hRhs]
-  exact mk_apply_eq _ _ (by simp) (by simp)
-
-private theorem eo_and_eq_true_parts
-    (A B : Term)
-    (h : __eo_and A B = Term.Boolean true) :
-    A = Term.Boolean true ∧ B = Term.Boolean true := by
-  cases A <;> cases B <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean => exact h
-  case Binary.Binary w₁ n₁ w₂ n₂ =>
-    by_cases hw : w₁ = w₂ <;>
-      simp [__eo_requires, hw, native_teq, native_ite,
-        SmtEval.native_not] at h
+  exact CongSupport.eo_mk_apply_eq_of_ne_stuck _ _ (by simp) (by simp)
 
 private theorem prog_str_indexof_strip_char_pre_info
     (c t ts s P₁ P₂ P₃ : Term)
@@ -165,14 +149,14 @@ private theorem prog_str_indexof_strip_char_pre_info
     cases heq₂
     cases heq₃
     have hGuard := support_eo_requires_cond_eq_of_non_stuck hProg
-    have h8 := eo_and_eq_true_parts _ _ hGuard
-    have h7 := eo_and_eq_true_parts _ _ h8.1
-    have h6 := eo_and_eq_true_parts _ _ h7.1
-    have h5 := eo_and_eq_true_parts _ _ h6.1
-    have h4 := eo_and_eq_true_parts _ _ h5.1
-    have h3 := eo_and_eq_true_parts _ _ h4.1
-    have h2 := eo_and_eq_true_parts _ _ h3.1
-    have h1 := eo_and_eq_true_parts _ _ h2.1
+    have h8 := RuleProofs.eo_and_eq_true_args _ _ hGuard
+    have h7 := RuleProofs.eo_and_eq_true_args _ _ h8.1
+    have h6 := RuleProofs.eo_and_eq_true_args _ _ h7.1
+    have h5 := RuleProofs.eo_and_eq_true_args _ _ h6.1
+    have h4 := RuleProofs.eo_and_eq_true_args _ _ h5.1
+    have h3 := RuleProofs.eo_and_eq_true_args _ _ h4.1
+    have h2 := RuleProofs.eo_and_eq_true_args _ _ h3.1
+    have h1 := RuleProofs.eo_and_eq_true_args _ _ h2.1
     have e1 := RuleProofs.eq_of_eo_eq_true _ _ h1.1
     have e2 := RuleProofs.eq_of_eo_eq_true _ _ h1.2
     have e3 := RuleProofs.eq_of_eo_eq_true _ _ h2.2

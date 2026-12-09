@@ -19,7 +19,7 @@ private theorem prog_bool_impl_elim_eq_of_ne_stuck (t1 s1 : Term) :
         (Term.Apply (Term.Apply Term.or (Term.Apply Term.not t1))
           (Term.Apply (Term.Apply Term.or s1) (Term.Boolean false))) := by
   intro hT1 hS1
-  cases t1 <;> cases s1 <;> simp [__eo_prog_bool_impl_elim] at hT1 hS1 ⊢
+  simp only [__eo_prog_bool_impl_elim]
 
 private theorem typeof_args_of_prog_bool_impl_elim_bool (t1 s1 : Term) :
     __eo_typeof (__eo_prog_bool_impl_elim t1 s1) = Term.Bool ->
@@ -47,9 +47,13 @@ private theorem typeof_args_of_prog_bool_impl_elim_bool (t1 s1 : Term) :
         (__eo_typeof_or (__eo_typeof t1) (__eo_typeof s1))
         (__eo_typeof_or (__eo_typeof_not (__eo_typeof t1))
           (__eo_typeof_or (__eo_typeof s1) Term.Bool)) = Term.Bool at hTy
-      cases hTT : __eo_typeof t1 <;> cases hTS : __eo_typeof s1 <;>
-        simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_not, __eo_requires, __eo_eq,
-          native_ite, native_teq, native_not, hTT, hTS] at hTy ⊢
+      -- No case split on the two types: off `Bool`, the left `__eo_typeof_or` is `Stuck`, and
+      -- then so is `__eo_typeof_eq`.
+      constructor
+      · by_contra hT
+        simp [__eo_typeof_or, __eo_typeof_eq, hT] at hTy
+      · by_contra hS
+        simp [__eo_typeof_or, __eo_typeof_eq, hS] at hTy
 
 private theorem typed___eo_prog_bool_impl_elim_impl (t1 s1 : Term) :
   RuleProofs.eo_has_smt_translation t1 ->

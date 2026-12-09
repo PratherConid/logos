@@ -303,9 +303,13 @@ private theorem rotate_lhs_type_eq_x_of_ne_stuck
       (__eo_typeof x) = __eo_typeof x
   all_goals
     unfold __eo_typeof_rotate_left at h ⊢
-    split at h <;> simp_all
-    have hGuard := support_eo_requires_cond_eq_of_non_stuck h
-    simp [__eo_requires, hGuard, native_ite, native_teq, native_not]
+    -- The `Stuck` arm and the catch-all leave `h : Term.Stuck ≠ Term.Stuck`.
+    split at h
+    · exact absurd rfl h
+    · rename_i hX _
+      have hGuard := support_eo_requires_cond_eq_of_non_stuck h
+      simp [__eo_requires, hGuard, hX, native_ite, native_teq, native_not]
+    · exact absurd rfl h
 
 theorem bv_rotate_decomp_context
     (k : BvRotateElimKind) (x amount u1 u2 l1 : Term) :
@@ -1455,26 +1459,6 @@ theorem bv_rotate_right_decomp_shape_of_ne_stuck
           exact hShape ⟨pa1, px1, pu1, pa2, px2, pu2, px3, pl1,
             pa3, px4, rfl, rfl, rfl, rfl⟩)))
 
-private theorem rotate_eo_and_eq_true_args (a b : Term) :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_ite, native_teq,
-      native_not, SmtEval.native_not, native_and, SmtEval.native_and]
-      at h ⊢
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hW : w1 = w2
-    · subst w2
-      simp at h
-    · have hNumNe : Term.Numeral w1 ≠ Term.Numeral w2 := by
-        intro hEq
-        cases hEq
-        exact hW rfl
-      simp [hW] at h
-
 def bvRotateLeftDecompGuard
     (x amount u1 u2 l1 pa1 px1 pu1 px2 pa2 px3 pu2 px4 pl1 px5 pa3 px6 : Term) : Term :=
   __eo_and
@@ -1534,17 +1518,17 @@ theorem bv_rotate_left_decomp_guard_eqs
           pa2 px3 pu2 px4 pl1 px5 pa3 px6 = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvRotateLeftDecompGuard at hGuard
-  rcases rotate_eo_and_eq_true_args _ _ hGuard with ⟨h11, h12⟩
-  rcases rotate_eo_and_eq_true_args _ _ h11 with ⟨h10, h11'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h10 with ⟨h9, h10'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h9 with ⟨h8, h9'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h8 with ⟨h7, h8'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h7 with ⟨h6, h7'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h6 with ⟨h5, h6'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h5 with ⟨h4, h5'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h4 with ⟨h3, h4'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h3 with ⟨h2, h3'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h2 with ⟨h1a, h1b⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨h11, h12⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h11 with ⟨h10, h11'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h10 with ⟨h9, h10'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h9 with ⟨h8, h9'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h8 with ⟨h7, h8'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h7 with ⟨h6, h7'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h6 with ⟨h5, h6'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h5 with ⟨h4, h5'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h4 with ⟨h3, h4'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h3 with ⟨h2, h3'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h2 with ⟨h1a, h1b⟩
   exact ⟨support_eq_of_eo_eq_true amount pa1 h1a,
     support_eq_of_eo_eq_true x px1 h1b,
     support_eq_of_eo_eq_true u1 pu1 h3',
@@ -1573,15 +1557,15 @@ theorem bv_rotate_right_decomp_guard_eqs
           px2 pu2 px3 pl1 pa3 px4 = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvRotateRightDecompGuard at hGuard
-  rcases rotate_eo_and_eq_true_args _ _ hGuard with ⟨h9, h10⟩
-  rcases rotate_eo_and_eq_true_args _ _ h9 with ⟨h8, h9'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h8 with ⟨h7, h8'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h7 with ⟨h6, h7'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h6 with ⟨h5, h6'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h5 with ⟨h4, h5'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h4 with ⟨h3, h4'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h3 with ⟨h2, h3'⟩
-  rcases rotate_eo_and_eq_true_args _ _ h2 with ⟨h1a, h1b⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨h9, h10⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h9 with ⟨h8, h9'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h8 with ⟨h7, h8'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h7 with ⟨h6, h7'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h6 with ⟨h5, h6'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h5 with ⟨h4, h5'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h4 with ⟨h3, h4'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h3 with ⟨h2, h3'⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h2 with ⟨h1a, h1b⟩
   exact ⟨support_eq_of_eo_eq_true amount pa1 h1a,
     support_eq_of_eo_eq_true x px1 h1b,
     support_eq_of_eo_eq_true u1 pu1 h3',

@@ -836,6 +836,7 @@ private theorem eo_datatype_decl_lookup_valid
         simpa [__eo_dd_lookup, hEq, native_ite] using hTail
       · simpa [__eo_dd_lookup, hEq, native_ite] using hD
 termination_by dd _ _ => sizeOf dd
+decreasing_by simp +arith
 
 /-- Resolving a valid declaration lookup removes all in-scope references. -/
 private theorem eo_datatype_decl_resolve_valid

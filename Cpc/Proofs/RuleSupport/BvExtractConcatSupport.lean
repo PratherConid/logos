@@ -336,18 +336,28 @@ private theorem bv_concat_nil_width_zero
       · exact absurd hList (by simp [__eo_is_list_nil, hbn])
     · exact absurd hList (by simp [__eo_is_list_nil, hbw])
 
+/-- The nil test of `concat` accepts only the empty bit-vector. -/
+private theorem bv_concat_nil_unique :
+    ∀ t, __eo_is_list_nil (Term.UOp UserOp.concat) t = Term.Boolean true ->
+      t = Term.Binary 0 0 := by
+  intro t h
+  by_cases hT : t = Term.Binary 0 0
+  · exact hT
+  · -- Every other nil test of `concat` is stuck or `false`.
+    have hStuck : t ≠ Term.Stuck := by
+      rintro rfl
+      cases h
+    simp [__eo_is_list_nil, hStuck, hT] at h
+
 private theorem bv_concat_nil_width_zero_of_nil_true
     (nil : Term) (w : Nat) :
     __eo_is_list_nil (Term.UOp UserOp.concat) nil = Term.Boolean true ->
     __smtx_typeof (__eo_to_smt nil) = SmtType.BitVec w ->
     w = 0 := by
   intro hNil hTy
-  cases nil <;> simp [__eo_is_list_nil] at hNil hTy ⊢
-  case Binary bw bn =>
-    split at hNil <;> simp_all
-    rw [smt_typeof_concat_empty] at hTy
-    injection hTy with hW
-    exact hW.symm
+  rw [bv_concat_nil_unique nil hNil, smt_typeof_concat_empty] at hTy
+  injection hTy with hW
+  exact hW.symm
 
 private theorem bv_concat_is_list_nil_boolean_of_ne_stuck (t : Term) :
     t ≠ Term.Stuck ->
@@ -436,14 +446,6 @@ private theorem smt_typeof_list_concat_rec_bv
       SmtType.BitVec (wa + wz) :=
   smt_typeof_list_concat_rec_bv_aux
     (Term.UOp UserOp.concat) a z rfl wa wz
-
-/-- The nil test of `concat` accepts only the empty bit-vector. -/
-private theorem bv_concat_nil_unique :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.concat) t = Term.Boolean true ->
-      t = Term.Binary 0 0 := by
-  intro t h
-  unfold __eo_is_list_nil at h
-  split at h <;> first | rfl | simp_all
 
 /-- A `concat` list ends in the empty bit-vector. -/
 private theorem bv_concat_get_nil_eq {t : Term}
@@ -582,112 +584,7 @@ private theorem smt_typeof_concat_list_of_translation
             native_not, SmtEval.native_not] at hList
   | Stuck =>
       simp [__eo_is_list] at hList
-  | UOp op =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | UOp1 op a =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | UOp2 op a b =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | UOp3 op a b c =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | __eo_List =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | __eo_List_nil =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | __eo_List_cons =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | Bool =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | Boolean b =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | Numeral n =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | Rational r =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | String s =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | «Type» =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | FunType =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | Var s T =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | DatatypeType s d =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | DatatypeTypeRef s =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | DtcAppType a b =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | DtCons s d i =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | DtSel s d i j =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | USort s =>
-      exfalso
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_requires, __eo_is_ok, native_ite, native_teq,
-        native_not, SmtEval.native_not] at hList
-  | UConst i T =>
+  | _ =>
       exfalso
       simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
         __eo_requires, __eo_is_ok, native_ite, native_teq,
@@ -1643,14 +1540,8 @@ private theorem eo_mk_apply_args_ne_stuck
     {f x : Term} :
     __eo_mk_apply f x ≠ Term.Stuck -> f ≠ Term.Stuck ∧ x ≠ Term.Stuck := by
   intro h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
-
-private theorem eo_mk_apply_eq_apply_of_ne_stuck_local
-    {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck ->
-    __eo_mk_apply f x = Term.Apply f x := by
-  intro h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
+  exact ⟨eo_mk_apply_fun_ne_stuck_of_ne_stuck f x h,
+    eo_mk_apply_arg_ne_stuck_of_ne_stuck f x h⟩
 
 private theorem bvExtractConcat4Tail_ne_of_body_bool
     (x y xs i j : Term) :
@@ -1723,20 +1614,20 @@ theorem bvExtractConcat4ProgramBody_eq_term_of_type_bool
     (eo_mk_apply_args_ne_stuck hRhsNe).2
   have hOuterEq :
       __eo_mk_apply eqHead rhs = Term.Apply eqHead rhs :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hBodyNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hBodyNe
   have hEqHeadEq :
       eqHead = Term.Apply (Term.UOp UserOp.eq) lhs :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hEqHeadNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hEqHeadNe
   have hLhsEq : lhs = Term.Apply ext inner :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hLhsNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hLhsNe
   have hInnerEq :
       inner = Term.Apply (Term.Apply (Term.UOp UserOp.concat) x) tail :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hInnerNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hInnerNe
   have hRhsEq :
       rhs =
         Term.Apply ext
           (__eo_list_singleton_elim (Term.UOp UserOp.concat) tail) :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hRhsNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hRhsNe
   calc
     bvExtractConcat4ProgramBody x y xs i j =
         __eo_mk_apply eqHead rhs := by
@@ -1806,12 +1697,12 @@ theorem bvExtractConcat1ProgramBody_eq_term_of_type_bool
     (eo_mk_apply_args_ne_stuck hEqHeadNe).2
   have hOuterEq :
       __eo_mk_apply eqHead rhs = Term.Apply eqHead rhs :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hBodyNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hBodyNe
   have hEqHeadEq :
       eqHead = Term.Apply (Term.UOp UserOp.eq) lhs :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hEqHeadNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hEqHeadNe
   have hLhsEq : lhs = Term.Apply ext whole :=
-    eo_mk_apply_eq_apply_of_ne_stuck_local hLhsNe
+    eo_mk_apply_eq_apply_of_ne_stuck _ _ hLhsNe
   calc
     bvExtractConcat1ProgramBody x xs y i j =
         __eo_mk_apply eqHead rhs := by
@@ -2175,34 +2066,13 @@ private theorem bvConcatListCanonical_of_smt_type
           simpa [BvConcatListCanonical] using
             bvEvalCanonical_of_smt_type M hM _ w hTy
 
-private theorem concat_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.concat) t = Term.Boolean b := by
-  intro hNe
-  cases t
-  case Stuck =>
-    exact False.elim (hNe rfl)
-  case Binary w n =>
-    by_cases h : w = 0 ∧ n = 0
-    · rcases h with ⟨rfl, rfl⟩
-      exact ⟨true, by simp [__eo_is_list_nil]⟩
-    · have hTerm : Term.Binary w n ≠ Term.Binary 0 0 := by
-        intro hEq
-        cases hEq
-        exact h ⟨rfl, rfl⟩
-      exact ⟨false, by simp [__eo_is_list_nil, hTerm]⟩
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
-
 private theorem concat_nil_eval_binary_zero_of_is_list_nil_true
     (M : SmtModel) (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.concat) nil = Term.Boolean true) :
     __smtx_model_eval M (__eo_to_smt nil) = SmtValue.Binary 0 0 := by
-  cases nil <;> simp [__eo_is_list_nil] at hNil ⊢
-  case Binary w n =>
-    split at hNil <;> simp_all
-    rfl
+  rw [bv_concat_nil_unique nil hNil]
+  rfl
 
 private theorem bvConcat_right_empty_rel_of_canonical
     (M : SmtModel) (x nil : Term)
@@ -2237,8 +2107,9 @@ private theorem bvConcatListCanonical_eval
           | Apply g x =>
               cases g with
               | UOp op =>
-                  cases op
-                  case concat =>
+                  -- Only `concat` is a cons cell; split on it, not on every operator.
+                  by_cases hOp : op = UserOp.concat
+                  · subst hOp
                     rcases h.1 with ⟨wx, nx, hxEval, hx0, hx1⟩
                     rcases bvConcatListCanonical_eval M xs h.2 with
                       ⟨wxs, nxs, hXsEval, hxs0, hxs1⟩
@@ -2288,8 +2159,7 @@ private theorem bvConcatListCanonical_eval
                           (native_binary_concat (↑wx) nx (↑wxs) nxs)
                       simpa [natpow2_eq] using
                         (bitvec_payload_range_of_canonical hWidth0 hCan).2
-                  all_goals
-                    simpa [BvConcatListCanonical] using h
+                  · simpa [BvConcatListCanonical, hOp] using h
               | _ =>
                   simpa [BvConcatListCanonical] using h
           | _ =>
@@ -2334,7 +2204,7 @@ theorem bvConcatSingletonElimEvalRel
             intro h
             subst tail
             simp [__eo_is_list] at hTailList
-          rcases concat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases bv_concat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
             ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
@@ -3063,12 +2933,12 @@ private theorem bvExtractConcat2ProgramBody_eq_term_of_type_bool
   have hRhsNe := (eo_mk_apply_args_ne_stuck hBodyNe).2
   have hConcatHeadNe := (eo_mk_apply_args_ne_stuck hRhsNe).1
   have hHighNe := (eo_mk_apply_args_ne_stuck hConcatHeadNe).2
-  have hOuterEq := eo_mk_apply_eq_apply_of_ne_stuck_local hBodyNe
-  have hEqHeadEq := eo_mk_apply_eq_apply_of_ne_stuck_local hEqHeadNe
-  have hLhsEq := eo_mk_apply_eq_apply_of_ne_stuck_local hLhsNe
-  have hRhsEq := eo_mk_apply_eq_apply_of_ne_stuck_local hRhsNe
-  have hConcatHeadEq := eo_mk_apply_eq_apply_of_ne_stuck_local hConcatHeadNe
-  have hHighEq := eo_mk_apply_eq_apply_of_ne_stuck_local hHighNe
+  have hOuterEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hBodyNe
+  have hEqHeadEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hEqHeadNe
+  have hLhsEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hLhsNe
+  have hRhsEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hRhsNe
+  have hConcatHeadEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcatHeadNe
+  have hHighEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hHighNe
   calc
     bvExtractConcat2ProgramBody x xs y i j u1 u2 =
         __eo_mk_apply eqHead rhs := by
@@ -3415,10 +3285,10 @@ private theorem bvExtractConcat3ProgramBody_eq_term_of_type_bool
   have hEqHeadNe := (eo_mk_apply_args_ne_stuck hBodyNe).1
   have hLhsNe := (eo_mk_apply_args_ne_stuck hEqHeadNe).2
   have hRhsNe := (eo_mk_apply_args_ne_stuck hBodyNe).2
-  have hOuterEq := eo_mk_apply_eq_apply_of_ne_stuck_local hBodyNe
-  have hEqHeadEq := eo_mk_apply_eq_apply_of_ne_stuck_local hEqHeadNe
-  have hLhsEq := eo_mk_apply_eq_apply_of_ne_stuck_local hLhsNe
-  have hRhsEq := eo_mk_apply_eq_apply_of_ne_stuck_local hRhsNe
+  have hOuterEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hBodyNe
+  have hEqHeadEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hEqHeadNe
+  have hLhsEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hLhsNe
+  have hRhsEq := eo_mk_apply_eq_apply_of_ne_stuck _ _ hRhsNe
   calc
     bvExtractConcat3ProgramBody x y xs i j u l =
         __eo_mk_apply eqHead rhs := by
@@ -3976,10 +3846,8 @@ theorem bvConcat_singleton_elim_eo_type_inv
             native_teq] at hTy
           cases b
           · simpa [bvConcatTerm] using hTy
-          · have hTailEq : tail = Term.Binary 0 0 := by
-              cases tail <;> simp [__eo_is_list_nil] at hNil ⊢
-              case Binary bw bn =>
-                split at hNil <;> simp_all
+          · have hTailEq : tail = Term.Binary 0 0 :=
+              bv_concat_nil_unique tail hNil
             subst tail
             have hHeadTy : __eo_typeof head =
                 Term.Apply (Term.UOp UserOp.BitVec)
@@ -4129,9 +3997,8 @@ private theorem extractLsb'_append_straddle
   by_cases hLow : k < W - I
   · have hY : I + k < W := by omega
     have hLowExtract : k < W - I := hLow
-    simp [hLow, BitVec.getElem_extractLsb' hLowExtract,
+    simp [hLow, hY, BitVec.getElem_extractLsb' hLowExtract,
       BitVec.getLsbD_eq_getElem hY]
-    split <;> simp_all
   · have hHead : k - (W - I) < DH := by omega
     have hHeadX : k - (W - I) < T := by omega
     have hNotWholeLow : ¬ I + k < W := by omega

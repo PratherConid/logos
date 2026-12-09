@@ -25,47 +25,11 @@ theorem eo_typeof_re_range_arg_types_of_ne_stuck
     (h : __eo_typeof_re_range A B ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) ∧
       B = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | Seq =>
-              cases n with
-              | UOp innerA =>
-                  cases innerA with
-                  | Char =>
-                      cases B with
-                      | Apply g m =>
-                          cases g with
-                          | UOp opB =>
-                              cases opB with
-                              | Seq =>
-                                  cases m with
-                                  | UOp innerB =>
-                                      cases innerB with
-                                      | Char =>
-                                          exact ⟨rfl, rfl⟩
-                                      | _ =>
-                                          simp [__eo_typeof_re_range] at h
-                                  | _ =>
-                                      simp [__eo_typeof_re_range] at h
-                              | _ =>
-                                  simp [__eo_typeof_re_range] at h
-                          | _ =>
-                              simp [__eo_typeof_re_range] at h
-                      | _ =>
-                          simp [__eo_typeof_re_range] at h
-                  | _ =>
-                      simp [__eo_typeof_re_range] at h
-              | _ =>
-                  simp [__eo_typeof_re_range] at h
-          | _ =>
-              simp [__eo_typeof_re_range] at h
-      | _ =>
-          simp [__eo_typeof_re_range] at h
-  | _ =>
-      simp [__eo_typeof_re_range] at h
+  -- Only the `Seq Char, Seq Char` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_re_range at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_re_range_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -143,35 +107,11 @@ theorem eo_typeof_str_in_re_arg_types_of_ne_stuck
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) ∧
       B = Term.UOp UserOp.RegLan := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | Seq =>
-              cases n with
-              | UOp innerA =>
-                  cases innerA with
-                  | Char =>
-                      cases B with
-                      | UOp opB =>
-                          cases opB with
-                          | RegLan =>
-                              exact ⟨rfl, rfl⟩
-                          | _ =>
-                              simp [__eo_typeof_str_in_re] at h
-                      | _ =>
-                          simp [__eo_typeof_str_in_re] at h
-                  | _ =>
-                      simp [__eo_typeof_str_in_re] at h
-              | _ =>
-                  simp [__eo_typeof_str_in_re] at h
-          | _ =>
-              simp [__eo_typeof_str_in_re] at h
-      | _ =>
-          simp [__eo_typeof_str_in_re] at h
-  | _ =>
-      simp [__eo_typeof_str_in_re] at h
+  -- Only the `Seq Char, RegLan` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_str_in_re at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_str_in_re_args_not_stuck_of_ne_stuck
     {A B : Term}

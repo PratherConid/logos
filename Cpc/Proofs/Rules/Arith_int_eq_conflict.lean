@@ -112,15 +112,10 @@ private theorem c_real_of_result_bool
       (__eo_typeof_eq (__eo_typeof_to_real (__eo_typeof t)) (__eo_typeof c))
       Term.Bool = Term.Bool at hTy
   rw [hTInt] at hTy
-  cases hc : __eo_typeof c with
-  | UOp op =>
-      cases op <;> simp [__eo_typeof_eq, __eo_typeof_to_real,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not, hc] at hTy ⊢
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_to_real, __eo_requires,
-        __is_arith_type, __eo_eq, native_ite, native_teq, native_not,
-        SmtEval.native_not, hc] at hTy
+  -- `to_real` of `Int` is `Real`, and both equality checks pass only for equal
+  -- types: no split on `c`'s type and its operator.
+  have hInner := support_eo_typeof_eq_bool_operands_eq _ _ hTy
+  exact (support_eo_typeof_eq_bool_operands_eq _ _ hInner).symm
 
 private theorem typed___eo_prog_arith_int_eq_conflict_impl
     (t c P : Term) :

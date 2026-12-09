@@ -1255,10 +1255,15 @@ theorem contains_atomic_term_list_free_rec_var_false_cases
       (__eo_list_find Term.__eo_List_cons bound (Term.Var name T)) =
       Term.Boolean false :=
 by
-  cases except <;> cases bound <;>
-    simp [__contains_atomic_term_list_free_rec] at hNoFree ⊢
-  all_goals
-    exact eo_ite_false_eq_false_cases hNoFree
+  -- A `Stuck` list makes the function `Stuck`; otherwise the variable arm applies.
+  by_cases hExcept : except = Term.Stuck
+  · subst hExcept
+    simp [__contains_atomic_term_list_free_rec] at hNoFree
+  by_cases hBound : bound = Term.Stuck
+  · subst hBound
+    simp [__contains_atomic_term_list_free_rec] at hNoFree
+  simp only [__contains_atomic_term_list_free_rec] at hNoFree
+  exact eo_ite_false_eq_false_cases hNoFree
 
 theorem native_model_var_lookup_eq_of_contains_atomic_term_list_free_rec_var_false
     {s : native_String} {T except bound : Term}
@@ -1382,10 +1387,15 @@ theorem contains_atomic_term_list_free_rec_list_branch_false_body
         (Term.Apply (Term.Apply Term.__eo_List_cons x) ys) bound) =
     Term.Boolean false :=
 by
-  cases except <;> cases bound <;>
-    simp [__contains_atomic_term_list_free_rec] at hNoFree ⊢
-  all_goals
-    exact hNoFree
+  -- A `Stuck` list makes the function `Stuck`; otherwise the list-binder arm applies.
+  by_cases hExcept : except = Term.Stuck
+  · subst hExcept
+    simp [__contains_atomic_term_list_free_rec] at hNoFree
+  by_cases hBound : bound = Term.Stuck
+  · subst hBound
+    simp [__contains_atomic_term_list_free_rec] at hNoFree
+  simp only [__contains_atomic_term_list_free_rec] at hNoFree
+  exact hNoFree
 
 /--
 The ordinary application branch checks both the head and the argument.
@@ -6307,36 +6317,37 @@ by
             hExcept' hBound' hTrans' hNoFree' hAgree'
       cases t
       case Apply f x =>
+        -- The catch-alls below recurse into `f` and `x` once per constructor of
+        -- the head: prove the two size bounds once, before the splits.
+        have hFLt : sizeOf f < sizeOf (Term.Apply f x) := by
+          simp <;> omega
+        have hXLt : sizeOf x < sizeOf (Term.Apply f x) := by
+          simp <;> omega
         cases f
         case UOp op =>
           exact
             smt_model_eval_apply_uop_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              (Term.Apply (Term.UOp op) x) (by
-                simp <;> omega)
+              (Term.Apply (Term.UOp op) x) hXLt
               hExcept hBound hTrans hNoFree hAgree hRec
         case UOp1 op idx =>
           exact
             smt_model_eval_apply_uop1_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              (Term.Apply (Term.UOp1 op idx) x) (by
-                simp <;> omega)
+              (Term.Apply (Term.UOp1 op idx) x) hXLt
               hExcept hBound hTrans hNoFree hAgree hRec
         case UOp2 op i j =>
           exact
             smt_model_eval_apply_uop2_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              (Term.Apply (Term.UOp2 op i j) x) (by
-                simp <;> omega)
+              (Term.Apply (Term.UOp2 op i j) x) hXLt
               hExcept hBound hTrans hNoFree hAgree hRec
         case UOp3 op a b c =>
           exact
             smt_model_eval_apply_uop3_any_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              (Term.Apply (Term.UOp3 op a b c) x) (by
-                simp <;> omega)
+              (Term.Apply (Term.UOp3 op a b c) x) hXLt
               hExcept hBound hTrans hNoFree hAgree hRec
         case DtSel s d i j =>
           exact
             smt_model_eval_apply_dt_sel_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              (Term.Apply (Term.DtSel s d i j) x) (by
-                simp <;> omega)
+              (Term.Apply (Term.DtSel s d i j) x) hXLt
               hExcept hBound hTrans hNoFree hAgree hRec
         case Apply g y =>
           cases g
@@ -6346,8 +6357,7 @@ by
                 (Term.Apply (Term.Apply (Term.UOp op) y) x)
                 (by
                   simp <;> omega)
-                (by
-                  simp <;> omega)
+                hXLt
                 hExcept hBound hTrans hNoFree hAgree hRec
           case UOp1 op idx =>
             exact
@@ -6355,8 +6365,7 @@ by
                 (Term.Apply (Term.Apply (Term.UOp1 op idx) y) x)
                 (by
                   simp <;> omega)
-                (by
-                  simp <;> omega)
+                hXLt
                 hExcept hBound hTrans hNoFree hAgree hRec
           case Apply h z =>
             cases h
@@ -6369,8 +6378,7 @@ by
                     simp <;> omega)
                   (by
                     simp <;> omega)
-                  (by
-                    simp <;> omega)
+                  hXLt
                   hExcept hBound hTrans hNoFree hAgree hRec
             case Apply f4 w =>
               cases f4
@@ -6397,8 +6405,7 @@ by
                         simp <;> omega)
                       (by
                         simp <;> omega)
-                      (by
-                        simp <;> omega)
+                      hXLt
                       hExcept hBound hTrans
                       (by
                         intro h
@@ -6430,8 +6437,7 @@ by
                         simp <;> omega)
                       (by
                         simp <;> omega)
-                      (by
-                        simp <;> omega)
+                      hXLt
                       hExcept hBound hTrans
                       (by
                         intro h
@@ -6473,14 +6479,10 @@ by
                     hTrans hNoFree hAgree
                     (by
                       intro hFTrans hBound' hFNoFree M' N' hAgree'
-                      exact hRec (by
-                        simp <;> omega) hExcept hBound'
-                        hFTrans hFNoFree hAgree')
+                      exact hRec hFLt hExcept hBound' hFTrans hFNoFree hAgree')
                     (by
                       intro hXTrans hBound' hXNoFree M' N' hAgree'
-                      exact hRec (by
-                        simp <;> omega) hExcept hBound'
-                        hXTrans hXNoFree hAgree')
+                      exact hRec hXLt hExcept hBound' hXTrans hXNoFree hAgree')
               all_goals
                     refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
                       hExcept hBound hTrans hNoFree hAgree hRec ?_
@@ -6511,14 +6513,10 @@ by
                         hTrans hNoFree hAgree
                         (by
                           intro hFTrans hBound' hFNoFree M' N' hAgree'
-                          exact hRec (by
-                            simp <;> omega) hExcept hBound'
-                            hFTrans hFNoFree hAgree')
+                          exact hRec hFLt hExcept hBound' hFTrans hFNoFree hAgree')
                         (by
                           intro hXTrans hBound' hXNoFree M' N' hAgree'
-                          exact hRec (by
-                            simp <;> omega) hExcept hBound'
-                            hXTrans hXNoFree hAgree')
+                          exact hRec hXLt hExcept hBound' hXTrans hXNoFree hAgree')
             all_goals
               refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
                 hExcept hBound hTrans hNoFree hAgree hRec ?_
@@ -6549,14 +6547,10 @@ by
                   hTrans hNoFree hAgree
                   (by
                     intro hFTrans hBound' hFNoFree M' N' hAgree'
-                    exact hRec (by
-                      simp <;> omega) hExcept hBound'
-                      hFTrans hFNoFree hAgree')
+                    exact hRec hFLt hExcept hBound' hFTrans hFNoFree hAgree')
                   (by
                     intro hXTrans hBound' hXNoFree M' N' hAgree'
-                    exact hRec (by
-                      simp <;> omega) hExcept hBound'
-                      hXTrans hXNoFree hAgree')
+                    exact hRec hXLt hExcept hBound' hXTrans hXNoFree hAgree')
           all_goals
             refine smt_model_eval_apply_generic_or_spine_eq_of_contains_atomic_term_list_free_rec_false_mapped
               hExcept hBound hTrans hNoFree hAgree hRec ?_
@@ -6587,14 +6581,10 @@ by
                 hTrans hNoFree hAgree
                 (by
                   intro hFTrans hBound' hFNoFree M' N' hAgree'
-                  exact hRec (by
-                    simp <;> omega) hExcept hBound'
-                    hFTrans hFNoFree hAgree')
+                  exact hRec hFLt hExcept hBound' hFTrans hFNoFree hAgree')
                 (by
                   intro hXTrans hBound' hXNoFree M' N' hAgree'
-                  exact hRec (by
-                    simp <;> omega) hExcept hBound'
-                    hXTrans hXNoFree hAgree')
+                  exact hRec hXLt hExcept hBound' hXTrans hXNoFree hAgree')
         all_goals
           exact
             smt_model_eval_apply_generic_eq_of_contains_atomic_term_list_free_rec_false_mapped
@@ -6619,14 +6609,10 @@ by
               hTrans hNoFree hAgree
               (by
                 intro hFTrans hBound' hFNoFree M' N' hAgree'
-                exact hRec (by
-                  simp <;> omega) hExcept hBound'
-                  hFTrans hFNoFree hAgree')
+                exact hRec hFLt hExcept hBound' hFTrans hFNoFree hAgree')
               (by
                 intro hXTrans hBound' hXNoFree M' N' hAgree'
-                exact hRec (by
-                  simp <;> omega) hExcept hBound'
-                  hXTrans hXNoFree hAgree')
+                exact hRec hXLt hExcept hBound' hXTrans hXNoFree hAgree')
       all_goals
         exact
           smt_model_eval_eq_of_contains_atomic_term_list_free_rec_non_apply_false_mapped

@@ -516,13 +516,13 @@ private theorem typeof_ite_inv_nonstuck (C A B T : Term) :
     exact False.elim (hT h.symm)
   · by_cases hB : B = Term.Stuck
     · subst B
-      cases C <;> cases A <;> simp [__eo_typeof_ite] at h hA
-      all_goals exact False.elim (hT h.symm)
+      simp [__eo_typeof_ite, hA] at h
+      exact False.elim (hT h.symm)
     · by_cases hC : C = Term.Bool
       · subst C
         have hRed : __eo_typeof_ite Term.Bool A B =
             __eo_requires (__eo_eq A B) (Term.Boolean true) A := by
-          cases A <;> cases B <;> simp_all [__eo_typeof_ite]
+          simp [__eo_typeof_ite, hA, hB]
         rw [hRed] at h
         have hReqNe :
             __eo_requires (__eo_eq A B) (Term.Boolean true) A ≠ Term.Stuck := by
@@ -533,13 +533,10 @@ private theorem typeof_ite_inv_nonstuck (C A B T : Term) :
           SmtEval.native_not] at hReq'
         have hBA : B = A := eo_eq_true_eq hReq'.1
         subst B
-        have hAEq : __eo_requires (__eo_eq A A) (Term.Boolean true) A = A := by
-          cases A <;> simp [__eo_requires, __eo_eq, native_ite, native_teq,
-            native_not, SmtEval.native_not] at hA ⊢
-        rw [hAEq] at h
+        rw [TranslationProofs.eo_requires_eo_eq_self_of_non_stuck A A hA] at h
         exact ⟨rfl, h, h⟩
       · have hStuck : __eo_typeof_ite C A B = Term.Stuck := by
-          cases C <;> simp_all [__eo_typeof_ite]
+          simp [__eo_typeof_ite, hA, hB, hC]
         rw [hStuck] at h
         exact False.elim (hT h.symm)
 

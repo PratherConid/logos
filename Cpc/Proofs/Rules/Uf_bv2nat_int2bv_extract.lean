@@ -83,17 +83,15 @@ private theorem args_ne_stuck_of_prog_not_stuck
     (h : __eo_prog_uf_bv2nat_int2bv_extract w t wm
       (Proof.pf p1) (Proof.pf p2) ≠ Term.Stuck) :
     w ≠ Term.Stuck ∧ t ≠ Term.Stuck ∧ wm ≠ Term.Stuck := by
-  constructor
-  · intro hW
-    subst w
-    simp [__eo_prog_uf_bv2nat_int2bv_extract] at h
-  constructor
-  · intro hT
-    subst t
-    cases w <;> simp [__eo_prog_uf_bv2nat_int2bv_extract] at h
-  · intro hWm
-    subst wm
-    cases w <;> cases t <;> simp [__eo_prog_uf_bv2nat_int2bv_extract] at h
+  -- Splitting reuses the program's splitter (made above) instead of making its equation
+  -- lemmas. The one arm that is not stuck has the three not-stuck guards as hypotheses.
+  unfold __eo_prog_uf_bv2nat_int2bv_extract at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact ⟨‹_›, ‹_›, ‹_›⟩
+  · exact absurd rfl h
 
 private theorem shape_of_prog_uf_bv2nat_int2bv_extract_not_stuck
     (w t wm p1 p2 : Term)
@@ -208,34 +206,26 @@ private theorem requires4_and_eq_self_true_body
 
 private theorem typeof_eq_bool_inv (A B : Term)
     (h : __eo_typeof_eq A B = Term.Bool) :
-    B = A := by
-  have hNeStuck : __eo_typeof_eq A B ≠ Term.Stuck := by
-    rw [h]; intro hc; cases hc
-  by_cases hAStuck : A = Term.Stuck
-  · subst A; simp [__eo_typeof_eq] at hNeStuck
-  · by_cases hBStuck : B = Term.Stuck
-    · subst B
-      cases A <;> simp [__eo_typeof_eq] at hNeStuck
-    · have hReqEq : __eo_typeof_eq A B =
-          __eo_requires (__eo_eq A B) (Term.Boolean true) Term.Bool := by
-        cases A <;> cases B <;> simp_all [__eo_typeof_eq]
-      rw [hReqEq] at hNeStuck
-      have hReq' := hNeStuck
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at hReq'
-      exact eq_of_eo_eq_true A B hReq'.1
+    B = A :=
+  (RuleProofs.eo_typeof_eq_bool_operands_eq A B h).symm
 
 private theorem typeof_int_to_bv_stuck_of_width_ty_ne_int (A w B : Term)
     (hA : A ≠ Term.UOp UserOp.Int) :
     __eo_typeof_int_to_bv A w B = Term.Stuck := by
   unfold __eo_typeof_int_to_bv
-  split <;> simp_all
+  split
+  · rfl
+  · exact absurd rfl hA
+  · rfl
 
 private theorem typeof_int_to_bv_stuck_of_arg_ty_ne_int (A w B : Term)
     (hB : B ≠ Term.UOp UserOp.Int) :
     __eo_typeof_int_to_bv A w B = Term.Stuck := by
   unfold __eo_typeof_int_to_bv
-  split <;> simp_all
+  split
+  · rfl
+  · exact absurd rfl hB
+  · rfl
 
 private theorem int_to_bv_type_nonstuck_inv (A w B : Term)
     (h : __eo_typeof_int_to_bv A w B ≠ Term.Stuck) :

@@ -20,7 +20,7 @@ private theorem prog_bool_not_eq_elim2_eq_of_ne_stuck (x1 y1 : Term) :
         (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq x1) y1)))
         (Term.Apply (Term.Apply Term.eq x1) (Term.Apply Term.not y1)) := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_bool_not_eq_elim2] at hX1 hY1 ⊢
+  simp only [__eo_prog_bool_not_eq_elim2]
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->

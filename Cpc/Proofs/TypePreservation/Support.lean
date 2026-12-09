@@ -927,12 +927,9 @@ theorem generic_apply_type_of_non_datatype_head
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
     generic_apply_type f x := by
   unfold generic_apply_type
-  -- Every other head takes the generic `Apply` arm by definition.
-  cases f <;>
-    first
-    | exact absurd rfl (hSel _ _ _ _)
-    | exact absurd rfl (hTester _ _ _)
-    | rfl
+  -- The generic `Apply` arm's equation (made in `ModelEval`) applies: the simp discharger
+  -- proves its side conditions from `hSel` and `hTester`.
+  simp only [__smtx_typeof]
 
 /-- Computes generic application evaluation for application heads that are not datatype selectors or testers. -/
 theorem generic_apply_eval_of_non_datatype_head
@@ -942,12 +939,9 @@ theorem generic_apply_eval_of_non_datatype_head
     generic_apply_eval f x := by
   unfold generic_apply_eval
   intro M
-  -- Every other head takes the generic `Apply` arm by definition.
-  cases f <;>
-    first
-    | exact absurd rfl (hSel _ _ _ _)
-    | exact absurd rfl (hTester _ _ _)
-    | rfl
+  -- The generic `Apply` arm's equation (made in `ModelEval`) applies: the simp discharger
+  -- proves its side conditions from `hSel` and `hTester`.
+  simp only [__smtx_model_eval]
 
 /-- Builds support for generic applications whose heads are not datatype selectors or testers. -/
 theorem supported_apply_of_non_datatype_head

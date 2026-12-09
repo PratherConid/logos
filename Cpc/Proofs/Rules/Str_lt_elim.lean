@@ -16,25 +16,12 @@ private theorem eo_typeof_str_lt_args_of_ne_stuck
     (T U : Term)
     (h : __eo_typeof_str_lt T U ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧ U = Term.Apply Term.Seq Term.Char := by
-  cases T <;> simp [__eo_typeof_str_lt] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases x <;> simp at h ⊢
-        case UOp opx =>
-          cases opx <;> simp at h ⊢
-          case Char =>
-            cases U <;> simp [__eo_typeof_str_lt] at h ⊢
-            case Apply g y =>
-              cases g <;> simp at h ⊢
-              case UOp opg =>
-                cases opg <;> simp at h ⊢
-                case Seq =>
-                  cases y <;> simp at h ⊢
-                  case UOp opy =>
-                    cases opy <;> simp at h ⊢
+  -- Only the `Seq Char, Seq Char` arm avoids `Stuck`: split on the arms rather than on
+  -- each argument and its operator.
+  unfold __eo_typeof_str_lt at h
+  split at h
+  next => exact ⟨rfl, rfl⟩
+  next => exact absurd rfl h
 
 /-- Translates the SMT type of an EO term with `Seq Char` type. -/
 private theorem smtx_typeof_of_eo_seq_char
@@ -87,16 +74,20 @@ private theorem str_lt_elim_value_identity (vs vt : SmtValue) :
         (__smtx_model_eval_and
           (__smtx_model_eval_str_leq vs vt)
           (SmtValue.Boolean true)) := by
-  cases vs <;> cases vt <;>
-    simp [__smtx_model_eval_str_lt, __smtx_model_eval_str_leq,
-      __smtx_model_eval_or, __smtx_model_eval_and, __smtx_model_eval_not,
+  -- Split on the arms of `str_lt` (two sequences, or not), rather than on both values.
+  unfold __smtx_model_eval_str_leq __smtx_model_eval_str_lt
+  split
+  next a b =>
+    simp [__smtx_model_eval_or, __smtx_model_eval_and, __smtx_model_eval_not,
       __smtx_model_eval_eq, native_veq, SmtEval.native_and, SmtEval.native_or,
       SmtEval.native_not]
-  case Seq.Seq a b =>
     by_cases hEq : a = b
     · subst b
       simp [native_str_lt_self]
     · simp [hEq, native_veq]
+  next =>
+    rcases RuleProofs.eval_eq_boolean vs vt with ⟨b, hb⟩
+    simp [hb, __smtx_model_eval_or, __smtx_model_eval_and, __smtx_model_eval_not]
 
 /-- The rewritten right-hand side as an explicit `Term`. -/
 private def str_lt_elim_rhs (s t : Term) : Term :=
@@ -111,10 +102,9 @@ private theorem prog_str_lt_elim_eq_of_ne_stuck (s t : Term)
     __eo_prog_str_lt_elim s t =
       Term.Apply (Term.Apply Term.eq (Term.Apply (Term.Apply Term.str_lt s) t))
         (str_lt_elim_rhs s t) := by
-  cases hS : s <;> cases hT : t <;> first
-    | exact False.elim (hs hS)
-    | exact False.elim (ht hT)
-    | rfl
+  -- `simp only` passes the program's `Stuck` arms with `hs` and `ht`.
+  simp only [__eo_prog_str_lt_elim]
+  rfl
 
 /-- `str_leq s t` has Boolean type whenever its operands are `Seq Char`. -/
 private theorem eo_has_bool_type_str_leq_of_seq_char (s t : Term)

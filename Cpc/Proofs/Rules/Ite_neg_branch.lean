@@ -37,39 +37,15 @@ private theorem shape_of_prog_ite_neg_branch_not_stuck
     __eo_prog_ite_neg_branch c1 x1 y1 (Proof.pf p) ≠ Term.Stuck ->
     p = Term.Apply (Term.Apply Term.eq (Term.Apply Term.not y1)) x1 := by
   intro hC1 hX1 hY1 hProg
-  cases p with
-  | Apply f pX =>
-      cases f with
-      | Apply g pNot =>
-          cases g with
-          | UOp op =>
-              cases op <;> try (simp [__eo_prog_ite_neg_branch] at hProg)
-              case eq =>
-                cases pNot with
-                | Apply nOp pY =>
-                    cases nOp with
-                    | UOp opN =>
-                        cases opN <;> try (simp at hProg)
-                        case not =>
-                          rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                              y1 x1 pY pX
-                              (Term.Apply (Term.Apply Term.eq
-                                (Term.Apply (Term.Apply (Term.Apply Term.ite c1) x1) y1))
-                                (Term.Apply (Term.Apply Term.eq c1) x1)) hProg with
-                            ⟨hPY, hPX⟩
-                          subst pY
-                          subst pX
-                          rfl
-                    | _ =>
-                        simp at hProg
-                | _ =>
-                    simp at hProg
-          | _ =>
-              simp [__eo_prog_ite_neg_branch] at hProg
-      | _ =>
-          simp [__eo_prog_ite_neg_branch] at hProg
-  | _ =>
-      simp [__eo_prog_ite_neg_branch] at hProg
+  unfold __eo_prog_ite_neg_branch at hProg
+  -- The `Stuck` arms and the fall-through contradict the hypotheses.
+  split at hProg <;> try contradiction
+  -- The arm left matched the premise's shape; its check names the operands.
+  rename_i heq
+  cases heq
+  rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg with
+    ⟨rfl, rfl⟩
+  rfl
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->

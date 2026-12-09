@@ -750,6 +750,12 @@ private theorem typed_arith_reduction_qdiv
       native_ite, native_Teq,
       hArgs.1, hArgs.2]
 
+/-- The neutral element of `mult` at `Real`, by `rfl`: `simp [__eo_nil]` would make
+the equation lemmas of its large match. -/
+private theorem eo_nil_mult_real :
+    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Real) =
+      Term.Rational (native_mk_rational 1 1) := rfl
+
 private theorem typed_arith_reduction_qdiv_total
     (u v : Term)
     (hTrans :
@@ -784,8 +790,7 @@ private theorem typed_arith_reduction_qdiv_total
       rfl
     unfold RuleProofs.eo_has_bool_type
     simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-      native_teq, native_ite, hUEoTy, hVEoTy, __eo_nil, __eo_nil_mult,
-      __arith_mk_one, hVToRealTy]
+      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real, hVToRealTy]
     change
       __smtx_typeof
           (SmtTerm.and
@@ -838,8 +843,7 @@ private theorem typed_arith_reduction_qdiv_total
       RuleProofs.term_ne_stuck_of_has_smt_translation v hVTrans
     unfold RuleProofs.eo_has_bool_type
     simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-      native_teq, native_ite, hUEoTy, hVEoTy, __eo_nil, __eo_nil_mult,
-      __arith_mk_one]
+      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real]
     change
       __smtx_typeof
           (SmtTerm.and
@@ -1991,8 +1995,7 @@ private theorem facts_arith_reduction_qdiv_total
               (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) u) v))) =
           SmtValue.Boolean true
       simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-        native_teq, native_ite, hUEoTy, hVEoTy, __eo_nil, __eo_nil_mult,
-        __arith_mk_one, hVToRealTy]
+        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real, hVToRealTy]
       change
         __smtx_model_eval M
             (SmtTerm.and
@@ -2080,8 +2083,7 @@ private theorem facts_arith_reduction_qdiv_total
               (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) u) v))) =
           SmtValue.Boolean true
       simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-        native_teq, native_ite, hUEoTy, hVEoTy, __eo_nil, __eo_nil_mult,
-        __arith_mk_one]
+        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real]
       change
         __smtx_model_eval M
             (SmtTerm.and

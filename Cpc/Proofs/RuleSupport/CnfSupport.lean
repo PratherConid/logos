@@ -204,6 +204,17 @@ theorem eq_args_have_translation_of_translation (A B : Term) :
     all_goals
       simp [hA, hB, native_ite, native_Teq] at hEqNN
 
+/-- A non-`None` `ite` type has a Boolean condition and equal, non-`None` branch types. -/
+private theorem smtx_typeof_ite_ne_none {c t e : SmtType} :
+    __smtx_typeof_ite c t e ≠ SmtType.None ->
+    c = SmtType.Bool ∧ t = e ∧ t ≠ SmtType.None := by
+  intro h
+  cases c <;> simp [__smtx_typeof_ite] at h
+  by_cases hte : t = e
+  · subst hte
+    simpa [native_ite, native_Teq] using h
+  · simp [native_ite, native_Teq, hte] at h
+
 /-- A translated Boolean `ite` has translated subterms. -/
 theorem ite_args_have_translation_of_translation (C T E : Term) :
     RuleProofs.eo_has_smt_translation
@@ -222,12 +233,9 @@ theorem ite_args_have_translation_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
+  rcases smtx_typeof_ite_ne_none hIteNN with ⟨hC, hTE, hT⟩
   unfold RuleProofs.eo_has_smt_translation
-  cases hC : __smtx_typeof (__eo_to_smt C) <;>
-    cases hT : __smtx_typeof (__eo_to_smt T) <;>
-    cases hE : __smtx_typeof (__eo_to_smt E) <;>
-    simp [__smtx_typeof_ite, hC, hT, hE, native_ite, native_Teq] at hIteNN ⊢
-  all_goals assumption
+  exact ⟨by simp [hC], hT, hTE ▸ hT⟩
 
 /-- A translated EO `ite` has a Boolean condition. -/
 theorem ite_cond_has_bool_type_of_translation (C T E : Term) :
@@ -245,11 +253,7 @@ theorem ite_cond_has_bool_type_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
-  unfold RuleProofs.eo_has_bool_type
-  cases hC : __smtx_typeof (__eo_to_smt C) <;>
-    cases hT : __smtx_typeof (__eo_to_smt T) <;>
-    cases hE : __smtx_typeof (__eo_to_smt E) <;>
-    simp [__smtx_typeof_ite, hC, hT, hE, native_ite, native_Teq] at hIteNN ⊢
+  exact (smtx_typeof_ite_ne_none hIteNN).1
 
 /-- A translated EO `ite` has equal SMT types for its branches. -/
 theorem ite_branches_same_smt_type_of_translation (C T E : Term) :
@@ -267,11 +271,7 @@ theorem ite_branches_same_smt_type_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
-  cases hC : __smtx_typeof (__eo_to_smt C) <;>
-    cases hT : __smtx_typeof (__eo_to_smt T) <;>
-    cases hE : __smtx_typeof (__eo_to_smt E) <;>
-    simp [__smtx_typeof_ite, hC, hT, hE, native_ite, native_Teq] at hIteNN ⊢
-  all_goals assumption
+  exact (smtx_typeof_ite_ne_none hIteNN).2.1
 
 /-- In a translated `ite`, a Boolean then-branch makes the else-branch Boolean. -/
 theorem ite_else_has_bool_type_of_then_bool (C T E : Term) :
@@ -818,19 +818,19 @@ private theorem andList_of_is_list_true {c : Term} :
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | and =>
-                  unfold __eo_is_list at hList
-                  unfold __eo_is_ok at hList
-                  unfold __eo_get_nil_rec at hList
-                  unfold __eo_requires at hList
-                  simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
-                  exact AndList.cons x a
-                    (andList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
-              | _ =>
-                  simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-                    native_ite, native_teq, native_not,
-                    SmtEval.native_not] at hList
+              -- Only `and` heads an `and`-list; one `simp` rejects every other operator.
+              by_cases hOp : UserOp.and = op
+              · subst hOp
+                unfold __eo_is_list at hList
+                unfold __eo_is_ok at hList
+                unfold __eo_get_nil_rec at hList
+                unfold __eo_requires at hList
+                simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
+                exact AndList.cons x a
+                  (andList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
+              · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
+                  native_ite, native_teq, native_not,
+                  SmtEval.native_not, hOp] at hList
           | _ =>
               simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
                 native_ite, native_teq, native_not,
@@ -1015,19 +1015,19 @@ private theorem orList_of_is_list_true {c : Term} :
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | or =>
-                  unfold __eo_is_list at hList
-                  unfold __eo_is_ok at hList
-                  unfold __eo_get_nil_rec at hList
-                  unfold __eo_requires at hList
-                  simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
-                  exact OrList.cons x a
-                    (orList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
-              | _ =>
-                  simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-                    native_ite, native_teq, native_not,
-                    SmtEval.native_not] at hList
+              -- Only `or` heads an `or`-list; one `simp` rejects every other operator.
+              by_cases hOp : UserOp.or = op
+              · subst hOp
+                unfold __eo_is_list at hList
+                unfold __eo_is_ok at hList
+                unfold __eo_get_nil_rec at hList
+                unfold __eo_requires at hList
+                simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
+                exact OrList.cons x a
+                  (orList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
+              · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
+                  native_ite, native_teq, native_not,
+                  SmtEval.native_not, hOp] at hList
           | _ =>
               simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
                 native_ite, native_teq, native_not,

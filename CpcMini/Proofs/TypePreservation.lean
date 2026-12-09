@@ -258,14 +258,16 @@ private theorem mini_model_eval_not_canonical (v : SmtValue) :
 /-- Value-level Boolean disjunction always returns a canonical value. -/
 private theorem mini_model_eval_or_canonical (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_or v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_or, value_canonical, __smtx_value_canonical]
+  -- Both arms return a `Boolean` or `NotValue`, which are canonical.
+  unfold __smtx_model_eval_or
+  split <;> rfl
 
 /-- Value-level Boolean conjunction always returns a canonical value. -/
 private theorem mini_model_eval_and_canonical (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_and v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_and, value_canonical, __smtx_value_canonical]
+  -- Both arms return a `Boolean` or `NotValue`, which are canonical.
+  unfold __smtx_model_eval_and
+  split <;> rfl
 
 /-- Value-level implication always returns a canonical value. -/
 private theorem mini_model_eval_imp_canonical (v1 v2 : SmtValue) :
@@ -276,8 +278,9 @@ private theorem mini_model_eval_imp_canonical (v1 v2 : SmtValue) :
 /-- Value-level SMT equality always returns a canonical Boolean value. -/
 private theorem mini_model_eval_eq_canonical (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_eq v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_eq, value_canonical, __smtx_value_canonical]
+  -- Both arms return a `Boolean`, which is canonical.
+  unfold __smtx_model_eval_eq
+  split <;> rfl
 
 /-- Applying a function-typed value to an argument of the domain type yields a
 canonical value. -/
@@ -350,14 +353,15 @@ private theorem mini_model_eval_apply_canonical
       rcases fun_value_canonical hFun with ⟨fid, rfl⟩
       exact mini_model_eval_apply_fun_canonical M hM fid A B x hxTy (hFunWF rfl)
   | inr hDtc =>
-      cases f <;> cases x <;>
-        simp [__smtx_model_eval_apply, __smtx_typeof_value,
-          value_canonical, __smtx_value_canonical,
-          SmtEval.native_and] at hDtc hf hx ⊢
-      all_goals
-        first
-        | assumption
-        | (constructor <;> assumption)
+      unfold __smtx_model_eval_apply
+      split
+      · exact mini_value_canonical_notValue
+      · simpa [value_canonical, __smtx_value_canonical, SmtEval.native_and] using hx
+      · simp only [value_canonical, __smtx_value_canonical, SmtEval.native_and] at hf hx ⊢
+        simp [hf, hx]
+      · -- A function value has a `FunType`, not a `DtcAppType`.
+        simp [__smtx_typeof_value] at hDtc
+      · exact mini_value_canonical_notValue
 
 /-- Selecting the `n`-th applied argument of a canonical value yields a canonical value. -/
 private theorem mini_vsm_apply_arg_nth_canonical :
@@ -734,7 +738,7 @@ private theorem tp_ret_typeof_sel_rec_resolve_ne_reglan_of_dt_wf
       __smtx_dt_wf_rec dd d = true →
         __smtx_ret_typeof_sel_rec (__smtx_dt_resolve d dd) i j ≠ SmtType.RegLan
   | SmtDatatype.null, i, j, _ => by
-      cases i <;> cases j <;> simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
+      simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
   | SmtDatatype.sum c d, native_nat_zero, j, h => by
       have hCons := tp_dt_wf_cons_of_wf h
       simpa [__smtx_dt_resolve] using
@@ -785,8 +789,7 @@ private theorem tp_ret_typeof_sel_rec_resolve_ne_funtype_of_dt_wf
       __smtx_dt_wf_rec dd d = true → ∀ A B : SmtType,
         __smtx_ret_typeof_sel_rec (__smtx_dt_resolve d dd) i j ≠ SmtType.FunType A B
   | SmtDatatype.null, i, j, _ => by
-      intro A B; cases i <;> cases j <;>
-        simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
+      intro A B; simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
   | SmtDatatype.sum c d, native_nat_zero, j, h => by
       have hCons := tp_dt_wf_cons_of_wf h
       simpa [__smtx_dt_resolve] using

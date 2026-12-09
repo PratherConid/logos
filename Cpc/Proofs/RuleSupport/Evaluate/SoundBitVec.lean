@@ -2672,8 +2672,11 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_repeat_core
       __run_evaluate
           (Term.Apply (Term.UOp1 UserOp1.repeat (Term.Numeral i)) x) =
         runRepeat := by
-    dsimp [runRepeat]
-    simp [__run_evaluate, __eo_is_z, __eo_is_z_internal,
+    -- Unfold the one `repeat` arm by `show`: `simp [__run_evaluate]` would make all of its
+    -- equation lemmas in this module.
+    show __eo_ite (__eo_and (__eo_is_z (Term.Numeral i))
+        (__eo_not (__eo_is_neg (Term.Numeral i)))) runRepeat _ = runRepeat
+    simp [__eo_is_z, __eo_is_z_internal,
       __eo_is_neg, __eo_not, __eo_and, __eo_ite, native_ite,
       native_teq, native_and, native_not, SmtEval.native_not, hiNotNeg]
   have hRunRepeatNe : runRepeat ≠ Term.Stuck := by
@@ -5094,6 +5097,65 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvurem_core
       simp [__eo_to_z, __eo_eq, __eo_ite, native_teq, native_ite]
     exact False.elim (hRunRemNe hRunRemStuck)
 
+/-- A term of bit-vector SMT type whose integer value is not stuck is a binary literal:
+`__eo_to_z` is stuck on every other term but a numeral, a rational or a string, whose SMT types
+are not bit-vectors. It reaches the binary case without a split on every `Term` constructor. -/
+private theorem EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck
+    {x : Term} {w : native_Nat}
+    (hTy : __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w)
+    (hNe : __eo_to_z x ≠ Term.Stuck) :
+    ∃ wx nx : native_Int, x = Term.Binary wx nx := by
+  cases x
+  case Binary wx nx => exact ⟨wx, nx, rfl⟩
+  case Numeral n =>
+    change __smtx_typeof (SmtTerm.Numeral n) = SmtType.BitVec w at hTy
+    rw [typeof_numeral_eq] at hTy
+    cases hTy
+  case Rational q =>
+    change __smtx_typeof (SmtTerm.Rational q) = SmtType.BitVec w at hTy
+    rw [typeof_rational_eq] at hTy
+    cases hTy
+  case String s =>
+    change __smtx_typeof (SmtTerm.String s) = SmtType.BitVec w at hTy
+    rw [typeof_string_eq] at hTy
+    cases hValid : native_string_valid s <;> simp [native_ite, hValid] at hTy
+  all_goals exact absurd rfl hNe
+
+/-- Two terms whose `__eo_gt` is not stuck, the first of bit-vector SMT type, are binary
+literals: `__eo_gt` compares only two numerals, two rationals or two binaries. It reaches the
+binary case without a split on every `Term` constructor. -/
+private theorem EvaluateProofInternal.eq_binary_of_eo_gt_ne_stuck
+    {x y : Term} {w : native_Nat}
+    (hTy : __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w)
+    (hNe : __eo_gt x y ≠ Term.Stuck) :
+    (∃ wx nx : native_Int, x = Term.Binary wx nx) ∧
+      ∃ wy ny : native_Int, y = Term.Binary wy ny := by
+  unfold __eo_gt at hNe
+  split at hNe
+  · change __smtx_typeof (SmtTerm.Numeral _) = SmtType.BitVec w at hTy
+    rw [typeof_numeral_eq] at hTy
+    cases hTy
+  · change __smtx_typeof (SmtTerm.Rational _) = SmtType.BitVec w at hTy
+    rw [typeof_rational_eq] at hTy
+    cases hTy
+  · exact ⟨⟨_, _, rfl⟩, _, _, rfl⟩
+  · exact absurd rfl hNe
+
+/-- A term of bit-vector SMT type whose signed value is not stuck is a binary literal:
+`eo_signed_bv_value` is stuck on every other term but a string, whose SMT type is not a
+bit-vector. It reaches the binary case without a split on every `Term` constructor. -/
+private theorem EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck
+    {x : Term} {w : native_Nat}
+    (hTy : __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w)
+    (hNe : EvaluateProofInternal.eo_signed_bv_value x ≠ Term.Stuck) :
+    ∃ wx nx : native_Int, x = Term.Binary wx nx := by
+  refine Classical.byContradiction fun hNotBinary => hNe ?_
+  refine EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary x hNotBinary ?_
+  rintro ⟨s, rfl⟩
+  change __smtx_typeof (SmtTerm.String s) = SmtType.BitVec w at hTy
+  rw [typeof_string_eq] at hTy
+  cases hValid : native_string_valid s <;> simp [native_ite, hValid] at hTy
+
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvult_core
     (M : SmtModel) (hM : model_wf M)
     (a b : Term)
@@ -5192,14 +5254,14 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvult_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvult) a) b)
         runCmp hEvalEqTy
     exact hEq.symm.trans hBvUltEoType
-  have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    have hToZNe : __eo_to_z (__run_evaluate b) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_gt_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZNe
-  have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-    have hToZNe : __eo_to_z (__run_evaluate a) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_gt_right_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZNe
+  have hToZBNe : __eo_to_z (__run_evaluate b) ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
+  have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZBNe
+  have hToZANe : __eo_to_z (__run_evaluate a) ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_right_ne_stuck (by simpa [runCmp] using hRunCmpNe)
+  have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZANe
   have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
       hRunANe
@@ -5227,128 +5289,78 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvult_core
         (__smtx_model_eval M
           (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      have hARelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary runWA runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt (Term.Binary runWA runA) =
-            SmtTerm.Binary runWA runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary runWB runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt (Term.Binary runWB runB) =
-            SmtTerm.Binary runWB runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary runWA runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary runWB runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b)) runWB runB hBRelValue
-      constructor
-      · rw [show __eo_to_smt runCmp =
-            SmtTerm.Boolean (native_zlt runA runB) by
-          dsimp [runCmp]
-          rw [hRunA, hRunB]
-          simp [__eo_to_z, __eo_gt]]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [typeof_bvult_eq]]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvult
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [model_eval_bvult_eq]]
-        rw [hAEval, hBEval]
-        rw [show __eo_to_smt runCmp =
-            SmtTerm.Boolean (native_zlt runA runB) by
-          dsimp [runCmp]
-          rw [hRunA, hRunB]
-          simp [__eo_to_z, __eo_gt]]
-        change
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval_bvugt
-              (SmtValue.Binary runWB runB) (SmtValue.Binary runWA runA))
-            (__smtx_model_eval M
-              (SmtTerm.Boolean (native_zlt runA runB)))
-        simp [__smtx_model_eval_bvugt]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunCmpStuck : runCmp = Term.Stuck := by
-        dsimp [runCmp]
-        rw [hRunA, hRunB]
-        simp [__eo_to_z, __eo_gt]
-      exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunCmpStuck : runCmp = Term.Stuck := by
+  obtain ⟨runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunASmtTy hToZANe
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunBSmtTy hToZBNe
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary runWA runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt (Term.Binary runWA runA) =
+        SmtTerm.Binary runWA runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary runWB runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt (Term.Binary runWB runB) =
+        SmtTerm.Binary runWB runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary runWA runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary runWB runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b)) runWB runB hBRelValue
+  constructor
+  · rw [show __eo_to_smt runCmp =
+        SmtTerm.Boolean (native_zlt runA runB) by
       dsimp [runCmp]
-      rw [hRunA]
-      simp [__eo_to_z, __eo_gt]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+      rw [hRunA, hRunB]
+      simp [__eo_to_z, __eo_gt]]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [typeof_bvult_eq]]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvult
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [model_eval_bvult_eq]]
+    rw [hAEval, hBEval]
+    rw [show __eo_to_smt runCmp =
+        SmtTerm.Boolean (native_zlt runA runB) by
+      dsimp [runCmp]
+      rw [hRunA, hRunB]
+      simp [__eo_to_z, __eo_gt]]
+    change
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval_bvugt
+          (SmtValue.Binary runWB runB) (SmtValue.Binary runWA runA))
+        (__smtx_model_eval M
+          (SmtTerm.Boolean (native_zlt runA runB)))
+    simp [__smtx_model_eval_bvugt]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvugt_core
     (M : SmtModel) (hM : model_wf M)
@@ -5631,16 +5643,13 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvuge_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvuge) a) b)
         runCmp hEvalEqTy
     exact hEq.symm.trans hBvUgeEoType
-  have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-    have hGtNe :
-        __eo_gt (__run_evaluate a) (__run_evaluate b) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_gt_left_ne_stuck hGtNe
-  have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    have hGtNe :
-        __eo_gt (__run_evaluate a) (__run_evaluate b) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_gt_right_ne_stuck hGtNe
+  have hGtNe :
+      __eo_gt (__run_evaluate a) (__run_evaluate b) ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
+  have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_left_ne_stuck hGtNe
+  have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_right_ne_stuck hGtNe
   have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
       hRunANe
@@ -5668,146 +5677,94 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvuge_core
         (__smtx_model_eval M
           (SmtTerm.bvuge (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      have hWidthEq : runWA = runWB := by
-        by_cases hWidth : runWA = runWB
-        · exact hWidth
-        · have hRunCmpStuck : runCmp = Term.Stuck := by
-            dsimp [runCmp]
-            rw [hRunA, hRunB]
-            simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
-              native_teq, hWidth]
-          exact False.elim (hRunCmpNe hRunCmpStuck)
-      subst runWB
-      let cmpBool :=
-        native_or (native_zlt runB runA)
-          (native_veq (SmtValue.Binary runWA runA)
-            (SmtValue.Binary runWA runB))
-      have hRunCmpSmt :
-          __eo_to_smt runCmp = SmtTerm.Boolean cmpBool := by
-        dsimp [runCmp, cmpBool]
-        rw [hRunA, hRunB]
-        by_cases hEq : runA = runB
-        · subst runB
-          simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
-            native_teq, native_not, native_veq]
-        · have hEq' : runB ≠ runA := by
-            intro hBA
-            exact hEq hBA.symm
-          simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
-            native_teq, native_not, native_veq, hEq, hEq']
-      have hARelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary runWA runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt (Term.Binary runWA runA) =
-            SmtTerm.Binary runWA runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary runWA runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt (Term.Binary runWA runB) =
-            SmtTerm.Binary runWA runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary runWA runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary runWA runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b)) runWA runB hBRelValue
-      constructor
-      · rw [hRunCmpSmt]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvuge (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [typeof_bvuge_eq]]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvuge (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvuge
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [model_eval_bvuge_eq]]
-        rw [hAEval, hBEval]
-        rw [hRunCmpSmt]
-        change
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval_bvuge
-              (SmtValue.Binary runWA runA) (SmtValue.Binary runWA runB))
-            (__smtx_model_eval M (SmtTerm.Boolean cmpBool))
-        simp [__smtx_model_eval_bvuge, __smtx_model_eval_bvugt, cmpBool]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunCmpStuck : runCmp = Term.Stuck := by
+  obtain ⟨⟨runWA, runA, hRunA⟩, runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_gt_ne_stuck hRunASmtTy hGtNe
+  have hWidthEq : runWA = runWB := by
+    by_cases hWidth : runWA = runWB
+    · exact hWidth
+    · have hRunCmpStuck : runCmp = Term.Stuck := by
         dsimp [runCmp]
         rw [hRunA, hRunB]
-        simp [__eo_or, __eo_gt, __eo_eq]
+        simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
+          native_teq, hWidth]
       exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunCmpStuck : runCmp = Term.Stuck := by
-      dsimp [runCmp]
-      rw [hRunA]
-      simp [__eo_or, __eo_gt, __eo_eq]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+  subst runWB
+  let cmpBool :=
+    native_or (native_zlt runB runA)
+      (native_veq (SmtValue.Binary runWA runA)
+        (SmtValue.Binary runWA runB))
+  have hRunCmpSmt :
+      __eo_to_smt runCmp = SmtTerm.Boolean cmpBool := by
+    dsimp [runCmp, cmpBool]
+    rw [hRunA, hRunB]
+    by_cases hEq : runA = runB
+    · subst runB
+      simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
+        native_teq, native_not, native_veq]
+    · have hEq' : runB ≠ runA := by
+        intro hBA
+        exact hEq hBA.symm
+      simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
+        native_teq, native_not, native_veq, hEq, hEq']
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary runWA runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt (Term.Binary runWA runA) =
+        SmtTerm.Binary runWA runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary runWA runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt (Term.Binary runWA runB) =
+        SmtTerm.Binary runWA runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary runWA runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary runWA runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b)) runWA runB hBRelValue
+  constructor
+  · rw [hRunCmpSmt]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvuge (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [typeof_bvuge_eq]]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvuge (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvuge
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [model_eval_bvuge_eq]]
+    rw [hAEval, hBEval]
+    rw [hRunCmpSmt]
+    change
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval_bvuge
+          (SmtValue.Binary runWA runA) (SmtValue.Binary runWA runB))
+        (__smtx_model_eval M (SmtTerm.Boolean cmpBool))
+    simp [__smtx_model_eval_bvuge, __smtx_model_eval_bvugt, cmpBool]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvule_core
     (M : SmtModel) (hM : model_wf M)
@@ -5909,16 +5866,13 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvule_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvule) a) b)
         runCmp hEvalEqTy
     exact hEq.symm.trans hBvUleEoType
-  have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    have hGtNe :
-        __eo_gt (__run_evaluate b) (__run_evaluate a) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_gt_left_ne_stuck hGtNe
-  have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-    have hGtNe :
-        __eo_gt (__run_evaluate b) (__run_evaluate a) ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
-    exact EvaluateProofInternal.eo_gt_right_ne_stuck hGtNe
+  have hGtNe :
+      __eo_gt (__run_evaluate b) (__run_evaluate a) ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_or_left_ne_stuck (by simpa [runCmp] using hRunCmpNe)
+  have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_left_ne_stuck hGtNe
+  have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_right_ne_stuck hGtNe
   have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
       hRunANe
@@ -5946,140 +5900,88 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvule_core
         (__smtx_model_eval M
           (SmtTerm.bvule (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      have hWidthEq : runWB = runWA := by
-        by_cases hWidth : runWB = runWA
-        · exact hWidth
-        · have hRunCmpStuck : runCmp = Term.Stuck := by
-            dsimp [runCmp]
-            rw [hRunA, hRunB]
-            simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
-              native_teq, hWidth]
-          exact False.elim (hRunCmpNe hRunCmpStuck)
-      subst runWB
-      let cmpBool :=
-        native_or (native_zlt runA runB)
-          (native_veq (SmtValue.Binary runWA runB)
-            (SmtValue.Binary runWA runA))
-      have hRunCmpSmt :
-          __eo_to_smt runCmp = SmtTerm.Boolean cmpBool := by
-        dsimp [runCmp, cmpBool]
-        rw [hRunA, hRunB]
-        simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
-          native_teq, native_not, native_veq]
-      have hARelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary runWA runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt (Term.Binary runWA runA) =
-            SmtTerm.Binary runWA runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary runWA runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt (Term.Binary runWA runB) =
-            SmtTerm.Binary runWA runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary runWA runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary runWA runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b)) runWA runB hBRelValue
-      constructor
-      · rw [hRunCmpSmt]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvule (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [typeof_bvule_eq]]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvule (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvule
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [model_eval_bvule_eq]]
-        rw [hAEval, hBEval]
-        rw [hRunCmpSmt]
-        change
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval_bvule
-              (SmtValue.Binary runWA runA) (SmtValue.Binary runWA runB))
-            (__smtx_model_eval M (SmtTerm.Boolean cmpBool))
-        simp [__smtx_model_eval_bvule, __smtx_model_eval_bvuge,
-          __smtx_model_eval_bvugt, cmpBool]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunCmpStuck : runCmp = Term.Stuck := by
+  obtain ⟨⟨runWB, runB, hRunB⟩, runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_gt_ne_stuck hRunBSmtTy hGtNe
+  have hWidthEq : runWB = runWA := by
+    by_cases hWidth : runWB = runWA
+    · exact hWidth
+    · have hRunCmpStuck : runCmp = Term.Stuck := by
         dsimp [runCmp]
         rw [hRunA, hRunB]
-        simp [__eo_or, __eo_gt, __eo_eq]
+        simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
+          native_teq, hWidth]
       exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunCmpStuck : runCmp = Term.Stuck := by
-      dsimp [runCmp]
-      rw [hRunA]
-      simp [__eo_or, __eo_gt, __eo_eq]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+  subst runWB
+  let cmpBool :=
+    native_or (native_zlt runA runB)
+      (native_veq (SmtValue.Binary runWA runB)
+        (SmtValue.Binary runWA runA))
+  have hRunCmpSmt :
+      __eo_to_smt runCmp = SmtTerm.Boolean cmpBool := by
+    dsimp [runCmp, cmpBool]
+    rw [hRunA, hRunB]
+    simp [__eo_or, __eo_gt, __eo_eq, __eo_requires, native_ite,
+      native_teq, native_not, native_veq]
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary runWA runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt (Term.Binary runWA runA) =
+        SmtTerm.Binary runWA runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary runWA runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt (Term.Binary runWA runB) =
+        SmtTerm.Binary runWA runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary runWA runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a)) runWA runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary runWA runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b)) runWA runB hBRelValue
+  constructor
+  · rw [hRunCmpSmt]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvule (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [typeof_bvule_eq]]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvule (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvule
+            (__smtx_model_eval M (__eo_to_smt a))
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [model_eval_bvule_eq]]
+    rw [hAEval, hBEval]
+    rw [hRunCmpSmt]
+    change
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval_bvule
+          (SmtValue.Binary runWA runA) (SmtValue.Binary runWA runB))
+        (__smtx_model_eval M (SmtTerm.Boolean cmpBool))
+    simp [__smtx_model_eval_bvule, __smtx_model_eval_bvuge,
+      __smtx_model_eval_bvugt, cmpBool]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsgt_core
     (M : SmtModel) (hM : model_wf M)
@@ -6217,189 +6119,102 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsgt_core
         (__smtx_model_eval M
           (SmtTerm.bvsgt (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Binary runWA runA) =
-      SmtType.BitVec w at hRunASmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-      ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
-    have hRunWAEq : runWA = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-    subst runWA
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Binary runWB runB) =
-        SmtType.BitVec w at hRunBSmtTy
-      rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-        ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-      have hRunWBEq : runWB = native_nat_to_int w :=
-        EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-      subst runWB
-      have hRunCmpSmt :
-          __eo_to_smt runCmp =
-            SmtTerm.Boolean
-              (native_zlt
-                (native_binary_uts (native_nat_to_int w) runB)
-                (native_binary_uts (native_nat_to_int w) runA)) := by
-        dsimp [runCmp]
-        rw [hRunA, hRunB]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runA)
-          hRunWANonneg hRunACanon
-          (by rw [← hRunA]; exact hSignedANe)]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runB)
-          hRunWBNonneg hRunBCanon
-          (by rw [← hRunB]; exact hSignedBNe)]
-        simp [__eo_gt]
-      have hARelValue :
-          RuleProofs.smt_value_rel
+  obtain ⟨runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunASmtTy hSignedANe
+  rw [hRunA] at hRunASmtTy
+  change __smtx_typeof (SmtTerm.Binary runWA runA) =
+    SmtType.BitVec w at hRunASmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+    ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
+  have hRunWAEq : runWA = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+  subst runWA
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunBSmtTy hSignedBNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  have hRunCmpSmt :
+      __eo_to_smt runCmp =
+        SmtTerm.Boolean
+          (native_zlt
+            (native_binary_uts (native_nat_to_int w) runB)
+            (native_binary_uts (native_nat_to_int w) runA)) := by
+    dsimp [runCmp]
+    rw [hRunA, hRunB]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runA)
+      hRunWANonneg hRunACanon
+      (by rw [← hRunA]; exact hSignedANe)]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runB)
+      hRunWBNonneg hRunBCanon
+      (by rw [← hRunB]; exact hSignedBNe)]
+    simp [__eo_gt]
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary (native_nat_to_int w) runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runA) =
+        SmtTerm.Binary (native_nat_to_int w) runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runB) =
+        SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary (native_nat_to_int w) runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a))
+      (native_nat_to_int w) runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  constructor
+  · rw [hRunCmpSmt]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvsgt (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [__smtx_typeof.eq_def] <;> simp only]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvsgt (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvsgt
             (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary (native_nat_to_int w) runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runA) =
-            SmtTerm.Binary (native_nat_to_int w) runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary (native_nat_to_int w) runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary (native_nat_to_int w) runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a))
-          (native_nat_to_int w) runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary (native_nat_to_int w) runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b))
-          (native_nat_to_int w) runB hBRelValue
-      constructor
-      · rw [hRunCmpSmt]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvsgt (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvsgt (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvsgt
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        rw [hRunCmpSmt]
-        rw [EvaluateProofInternal.smtx_model_eval_bvsgt_binary_eq_uts
-          hRunWANonneg hRunACanon hRunBCanon]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunBNotBinary :
-          ¬ ∃ wb nb : native_Int,
-            __run_evaluate b = Term.Binary wb nb := by
-        intro h
-        rcases h with ⟨wb, nb, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hRunBNotString :
-          ¬ ∃ s : native_String,
-            __run_evaluate b = Term.String s := by
-        intro h
-        rcases h with ⟨s, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hSignedB :
-          EvaluateProofInternal.eo_signed_bv_value (__run_evaluate b) = Term.Stuck :=
-        EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-          (__run_evaluate b) hRunBNotBinary hRunBNotString
-      have hRunCmpStuck : runCmp = Term.Stuck := by
-        dsimp [runCmp]
-        rw [hSignedB]
-        cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) <;>
-          simp [__eo_gt]
-      exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunANotBinary :
-        ¬ ∃ wa na : native_Int,
-          __run_evaluate a = Term.Binary wa na := by
-      intro h
-      rcases h with ⟨wa, na, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hRunANotString :
-        ¬ ∃ s : native_String,
-          __run_evaluate a = Term.String s := by
-      intro h
-      rcases h with ⟨s, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hSignedA :
-        EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) = Term.Stuck :=
-      EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-        (__run_evaluate a) hRunANotBinary hRunANotString
-    have hRunCmpStuck : runCmp = Term.Stuck := by
-      dsimp [runCmp]
-      rw [hSignedA]
-      simp [__eo_gt]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [__smtx_model_eval.eq_def] <;> simp only]
+    rw [hAEval, hBEval]
+    rw [hRunCmpSmt]
+    rw [EvaluateProofInternal.smtx_model_eval_bvsgt_binary_eq_uts
+      hRunWANonneg hRunACanon hRunBCanon]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvslt_core
     (M : SmtModel) (hM : model_wf M)
@@ -6756,196 +6571,109 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsge_core
         (__smtx_model_eval M
           (SmtTerm.bvsge (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Binary runWA runA) =
-      SmtType.BitVec w at hRunASmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-      ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
-    have hRunWAEq : runWA = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-    subst runWA
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Binary runWB runB) =
-        SmtType.BitVec w at hRunBSmtTy
-      rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-        ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-      have hRunWBEq : runWB = native_nat_to_int w :=
-        EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-      subst runWB
-      let cmpBool :=
-        native_or
-          (native_zlt
-            (native_binary_uts (native_nat_to_int w) runB)
-            (native_binary_uts (native_nat_to_int w) runA))
-          (native_teq
-            (Term.Numeral
-              (native_binary_uts (native_nat_to_int w) runB))
-            (Term.Numeral
-              (native_binary_uts (native_nat_to_int w) runA)))
-      have hRunCmpSmt :
-          __eo_to_smt runCmp =
-            SmtTerm.Boolean cmpBool := by
-        dsimp [runCmp, cmpBool]
-        rw [hRunA, hRunB]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runA)
-          hRunWANonneg hRunACanon
-          (by rw [← hRunA]; exact hSignedANe)]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runB)
-          hRunWBNonneg hRunBCanon
-          (by rw [← hRunB]; exact hSignedBNe)]
-        simp [__eo_or, __eo_gt, __eo_eq]
-      have hARelValue :
-          RuleProofs.smt_value_rel
+  obtain ⟨runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunASmtTy hSignedANe
+  rw [hRunA] at hRunASmtTy
+  change __smtx_typeof (SmtTerm.Binary runWA runA) =
+    SmtType.BitVec w at hRunASmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+    ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
+  have hRunWAEq : runWA = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+  subst runWA
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunBSmtTy hSignedBNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  let cmpBool :=
+    native_or
+      (native_zlt
+        (native_binary_uts (native_nat_to_int w) runB)
+        (native_binary_uts (native_nat_to_int w) runA))
+      (native_teq
+        (Term.Numeral
+          (native_binary_uts (native_nat_to_int w) runB))
+        (Term.Numeral
+          (native_binary_uts (native_nat_to_int w) runA)))
+  have hRunCmpSmt :
+      __eo_to_smt runCmp =
+        SmtTerm.Boolean cmpBool := by
+    dsimp [runCmp, cmpBool]
+    rw [hRunA, hRunB]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runA)
+      hRunWANonneg hRunACanon
+      (by rw [← hRunA]; exact hSignedANe)]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runB)
+      hRunWBNonneg hRunBCanon
+      (by rw [← hRunB]; exact hSignedBNe)]
+    simp [__eo_or, __eo_gt, __eo_eq]
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary (native_nat_to_int w) runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runA) =
+        SmtTerm.Binary (native_nat_to_int w) runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runB) =
+        SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary (native_nat_to_int w) runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a))
+      (native_nat_to_int w) runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  constructor
+  · rw [hRunCmpSmt]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvsge (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [__smtx_typeof.eq_def] <;> simp only]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvsge (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvsge
             (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary (native_nat_to_int w) runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runA) =
-            SmtTerm.Binary (native_nat_to_int w) runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary (native_nat_to_int w) runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary (native_nat_to_int w) runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a))
-          (native_nat_to_int w) runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary (native_nat_to_int w) runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b))
-          (native_nat_to_int w) runB hBRelValue
-      constructor
-      · rw [hRunCmpSmt]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvsge (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvsge (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvsge
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        rw [hRunCmpSmt]
-        rw [EvaluateProofInternal.smtx_model_eval_bvsge_binary_eq_uts
-          hRunWANonneg hRunACanon hRunBCanon]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunBNotBinary :
-          ¬ ∃ wb nb : native_Int,
-            __run_evaluate b = Term.Binary wb nb := by
-        intro h
-        rcases h with ⟨wb, nb, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hRunBNotString :
-          ¬ ∃ s : native_String,
-            __run_evaluate b = Term.String s := by
-        intro h
-        rcases h with ⟨s, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hSignedB :
-          EvaluateProofInternal.eo_signed_bv_value (__run_evaluate b) = Term.Stuck :=
-        EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-          (__run_evaluate b) hRunBNotBinary hRunBNotString
-      have hRunCmpStuck : runCmp = Term.Stuck := by
-        dsimp [runCmp]
-        rw [hSignedB]
-        cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) <;>
-          simp [__eo_or, __eo_gt, __eo_eq]
-      exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunANotBinary :
-        ¬ ∃ wa na : native_Int,
-          __run_evaluate a = Term.Binary wa na := by
-      intro h
-      rcases h with ⟨wa, na, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hRunANotString :
-        ¬ ∃ s : native_String,
-          __run_evaluate a = Term.String s := by
-      intro h
-      rcases h with ⟨s, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hSignedA :
-        EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) = Term.Stuck :=
-      EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-        (__run_evaluate a) hRunANotBinary hRunANotString
-    have hRunCmpStuck : runCmp = Term.Stuck := by
-      dsimp [runCmp]
-      rw [hSignedA]
-      simp [__eo_or, __eo_gt, __eo_eq]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [__smtx_model_eval.eq_def] <;> simp only]
+    rw [hAEval, hBEval]
+    rw [hRunCmpSmt]
+    rw [EvaluateProofInternal.smtx_model_eval_bvsge_binary_eq_uts
+      hRunWANonneg hRunACanon hRunBCanon]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsle_core
     (M : SmtModel) (hM : model_wf M)
@@ -7094,197 +6822,109 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsle_core
         (__smtx_model_eval M
           (SmtTerm.bvsle (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runCmp))
-  cases hRunA : __run_evaluate a
-  case Binary runWA runA =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Binary runWA runA) =
-      SmtType.BitVec w at hRunASmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-      ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
-    have hRunWAEq : runWA = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-    subst runWA
-    cases hRunB : __run_evaluate b
-    case Binary runWB runB =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Binary runWB runB) =
-        SmtType.BitVec w at hRunBSmtTy
-      rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-        ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-      have hRunWBEq : runWB = native_nat_to_int w :=
-        EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-      subst runWB
-      let cmpBool :=
-        native_or
-          (native_zlt
-            (native_binary_uts (native_nat_to_int w) runA)
-            (native_binary_uts (native_nat_to_int w) runB))
-          (native_teq
-            (Term.Numeral
-              (native_binary_uts (native_nat_to_int w) runB))
-            (Term.Numeral
-              (native_binary_uts (native_nat_to_int w) runA)))
-      have hRunCmpSmt :
-          __eo_to_smt runCmp =
-            SmtTerm.Boolean cmpBool := by
-        dsimp [runCmp, cmpBool]
-        rw [hRunA, hRunB]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runA)
-          hRunWANonneg hRunACanon
-          (by rw [← hRunA]; exact hSignedANe)]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runB)
-          hRunWBNonneg hRunBCanon
-          (by rw [← hRunB]; exact hSignedBNe)]
-        simp [__eo_or, __eo_gt, __eo_eq]
-      have hARelValue :
-          RuleProofs.smt_value_rel
+  obtain ⟨runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunASmtTy hSignedANe
+  rw [hRunA] at hRunASmtTy
+  change __smtx_typeof (SmtTerm.Binary runWA runA) =
+    SmtType.BitVec w at hRunASmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+    ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
+  have hRunWAEq : runWA = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+  subst runWA
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunBSmtTy hSignedBNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  let cmpBool :=
+    native_or
+      (native_zlt
+        (native_binary_uts (native_nat_to_int w) runA)
+        (native_binary_uts (native_nat_to_int w) runB))
+      (native_teq
+        (Term.Numeral
+          (native_binary_uts (native_nat_to_int w) runB))
+        (Term.Numeral
+          (native_binary_uts (native_nat_to_int w) runA)))
+  have hRunCmpSmt :
+      __eo_to_smt runCmp =
+        SmtTerm.Boolean cmpBool := by
+    dsimp [runCmp, cmpBool]
+    rw [hRunA, hRunB]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runA)
+      hRunWANonneg hRunACanon
+      (by rw [← hRunA]; exact hSignedANe)]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runB)
+      hRunWBNonneg hRunBCanon
+      (by rw [← hRunB]; exact hSignedBNe)]
+    simp [__eo_or, __eo_gt, __eo_eq]
+  have hARelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt a))
+        (SmtValue.Binary (native_nat_to_int w) runA) := by
+    rw [hRunA] at hARel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runA) =
+        SmtTerm.Binary (native_nat_to_int w) runA by
+      rfl] at hARel
+    rw [model_eval_binary_eq] at hARel
+    exact hARel
+  have hBRelValue :
+      RuleProofs.smt_value_rel
+        (__smtx_model_eval M (__eo_to_smt b))
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show __eo_to_smt
+          (Term.Binary (native_nat_to_int w) runB) =
+        SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hAEval :
+      __smtx_model_eval M (__eo_to_smt a) =
+        SmtValue.Binary (native_nat_to_int w) runA :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt a))
+      (native_nat_to_int w) runA hARelValue
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  constructor
+  · rw [hRunCmpSmt]
+    rw [show
+        __smtx_typeof
+            (SmtTerm.bvsle (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2_ret
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
+      rw [__smtx_typeof.eq_def] <;> simp only]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
+    rw [RuleProofs.typeof_boolean_eq]
+  · rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvsle (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvsle
             (__smtx_model_eval M (__eo_to_smt a))
-            (SmtValue.Binary (native_nat_to_int w) runA) := by
-        rw [hRunA] at hARel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runA) =
-            SmtTerm.Binary (native_nat_to_int w) runA by
-          rfl] at hARel
-        rw [model_eval_binary_eq] at hARel
-        exact hARel
-      have hBRelValue :
-          RuleProofs.smt_value_rel
-            (__smtx_model_eval M (__eo_to_smt b))
-            (SmtValue.Binary (native_nat_to_int w) runB) := by
-        rw [hRunB] at hBRel
-        rw [show __eo_to_smt
-              (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-          rfl] at hBRel
-        rw [model_eval_binary_eq] at hBRel
-        exact hBRel
-      have hAEval :
-          __smtx_model_eval M (__eo_to_smt a) =
-            SmtValue.Binary (native_nat_to_int w) runA :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt a))
-          (native_nat_to_int w) runA hARelValue
-      have hBEval :
-          __smtx_model_eval M (__eo_to_smt b) =
-            SmtValue.Binary (native_nat_to_int w) runB :=
-        EvaluateProofInternal.smt_value_rel_binary_eq
-          (__smtx_model_eval M (__eo_to_smt b))
-          (native_nat_to_int w) runB hBRelValue
-      constructor
-      · rw [hRunCmpSmt]
-        rw [show
-            __smtx_typeof
-                (SmtTerm.bvsle (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2_ret
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) SmtType.Bool by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2_ret, native_ite, native_nateq]
-        rw [RuleProofs.typeof_boolean_eq]
-      · rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvsle (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvsle
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        rw [hRunCmpSmt]
-        rw [EvaluateProofInternal.smtx_model_eval_bvsle_binary_eq_uts
-          hRunWANonneg hRunACanon hRunBCanon]
-        rw [RuleProofs.model_eval_boolean_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_numeral_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case Rational runQ =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_rational_eq] at hRunBSmtTy
-      cases hRunBSmtTy
-    case String runS =>
-      rw [hRunB] at hRunBSmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunBSmtTy
-      rw [typeof_string_eq] at hRunBSmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunBSmtTy
-    all_goals
-      have hRunBNotBinary :
-          ¬ ∃ wb nb : native_Int,
-            __run_evaluate b = Term.Binary wb nb := by
-        intro h
-        rcases h with ⟨wb, nb, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hRunBNotString :
-          ¬ ∃ s : native_String,
-            __run_evaluate b = Term.String s := by
-        intro h
-        rcases h with ⟨s, hEq⟩
-        rw [hRunB] at hEq
-        cases hEq
-      have hSignedB :
-          EvaluateProofInternal.eo_signed_bv_value (__run_evaluate b) = Term.Stuck :=
-        EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-          (__run_evaluate b) hRunBNotBinary hRunBNotString
-      have hRunCmpStuck : runCmp = Term.Stuck := by
-        dsimp [runCmp]
-        rw [hSignedB]
-        cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) <;>
-          simp [__eo_or, __eo_gt, __eo_eq]
-      exact False.elim (hRunCmpNe hRunCmpStuck)
-  case Numeral runN =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_numeral_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case Rational runQ =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_rational_eq] at hRunASmtTy
-    cases hRunASmtTy
-  case String runS =>
-    rw [hRunA] at hRunASmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunASmtTy
-    rw [typeof_string_eq] at hRunASmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunASmtTy
-  all_goals
-    have hRunANotBinary :
-        ¬ ∃ wa na : native_Int,
-          __run_evaluate a = Term.Binary wa na := by
-      intro h
-      rcases h with ⟨wa, na, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hRunANotString :
-        ¬ ∃ s : native_String,
-          __run_evaluate a = Term.String s := by
-      intro h
-      rcases h with ⟨s, hEq⟩
-      rw [hRunA] at hEq
-      cases hEq
-    have hSignedA :
-        EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) = Term.Stuck :=
-      EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-        (__run_evaluate a) hRunANotBinary hRunANotString
-    have hRunCmpStuck : runCmp = Term.Stuck := by
-      dsimp [runCmp]
-      rw [hSignedA]
-      cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate b) <;>
-        simp [__eo_or, __eo_gt, __eo_eq]
-    exact False.elim (hRunCmpNe hRunCmpStuck)
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [__smtx_model_eval.eq_def] <;> simp only]
+    rw [hAEval, hBEval]
+    rw [hRunCmpSmt]
+    rw [EvaluateProofInternal.smtx_model_eval_bvsle_binary_eq_uts
+      hRunWANonneg hRunACanon hRunBCanon]
+    rw [RuleProofs.model_eval_boolean_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvshl_core
     (M : SmtModel) (hM : model_wf M)
@@ -7399,11 +7039,10 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvshl_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvshl) a) b)
         runShift hEvalEqTy
     exact hEq.symm.trans hBvShlEoType
+  have hRunAmtNe : runAmt ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_left_ne_stuck
+      (EvaluateProofInternal.eo_ite_cond_ne_stuck hRunShiftNe)
   have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    have hCondNe : __eo_gt runAmt widthTerm ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_ite_cond_ne_stuck hRunShiftNe
-    have hRunAmtNe : runAmt ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_gt_left_ne_stuck hCondNe
     simpa [runAmt] using EvaluateProofInternal.eo_to_z_arg_ne_stuck hRunAmtNe
   have hBProgTy : __eo_typeof (__eo_prog_evaluate b) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec b w hBTrans hBTy
@@ -7424,286 +7063,237 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvshl_core
         (__smtx_model_eval M
           (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runShift))
-  cases hRunB : __run_evaluate b
-  case Binary runWB runB =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Binary runWB runB) =
-      SmtType.BitVec w at hRunBSmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-      ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-    have hRunWBEq : runWB = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-    subst runWB
-    have hBRelValue :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt b))
-          (SmtValue.Binary (native_nat_to_int w) runB) := by
-      rw [hRunB] at hBRel
-      rw [show
-          __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-        rfl] at hBRel
-      rw [model_eval_binary_eq] at hBRel
-      exact hBRel
-    have hBEval :
-        __smtx_model_eval M (__eo_to_smt b) =
-          SmtValue.Binary (native_nat_to_int w) runB :=
-      EvaluateProofInternal.smt_value_rel_binary_eq
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunBSmtTy hRunAmtNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  have hBRelValue :
+      RuleProofs.smt_value_rel
         (__smtx_model_eval M (__eo_to_smt b))
-        (native_nat_to_int w) runB hBRelValue
-    by_cases hGt : native_zlt (native_nat_to_int w) runB = true
-    · have hGtInt : native_nat_to_int w < runB := by
-        simpa [native_zlt, SmtEval.native_zlt] using hGt
-      have hZeroTy :
-          __eo_typeof
-              (__eo_to_bin (Term.Numeral (native_nat_to_int w))
-                (Term.Numeral 0)) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) := by
-        dsimp [runShift, runAmt, widthTerm, powAmt] at hRunShiftEoBv
-        rw [hRunB] at hRunShiftEoBv
-        have hsimpa := hRunShiftEoBv
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq, hGt] at hsimpa ⊢
-        exact hsimpa
-      have hRunShiftEq :
-          runShift =
-            Term.Binary (native_nat_to_int w)
-              (native_mod_total 0
-                (native_int_pow2 (native_nat_to_int w))) := by
-        have hToBin :=
-          EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec 0
-            (native_nat_to_int w) (native_nat_to_int w) hZeroTy
-        dsimp [runShift, runAmt, widthTerm, powAmt]
-        rw [hRunB]
-        have hsimpa := hToBin
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq, hGt] at hsimpa ⊢
-        exact hsimpa
-      rw [hRunShiftEq]
-      constructor
-      · rw [show
-            __smtx_typeof
-                (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
-        change SmtType.BitVec w =
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show
+        __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
+          SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  by_cases hGt : native_zlt (native_nat_to_int w) runB = true
+  · have hGtInt : native_nat_to_int w < runB := by
+      simpa [native_zlt, SmtEval.native_zlt] using hGt
+    have hZeroTy :
+        __eo_typeof
+            (__eo_to_bin (Term.Numeral (native_nat_to_int w))
+              (Term.Numeral 0)) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) := by
+      dsimp [runShift, runAmt, widthTerm, powAmt] at hRunShiftEoBv
+      rw [hRunB] at hRunShiftEoBv
+      have hsimpa := hRunShiftEoBv
+      try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq,
+        hGt] at hsimpa ⊢
+      exact hsimpa
+    have hRunShiftEq :
+        runShift =
+          Term.Binary (native_nat_to_int w)
+            (native_mod_total 0
+              (native_int_pow2 (native_nat_to_int w))) := by
+      have hToBin :=
+        EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec 0
+          (native_nat_to_int w) (native_nat_to_int w) hZeroTy
+      dsimp [runShift, runAmt, widthTerm, powAmt]
+      rw [hRunB]
+      have hsimpa := hToBin
+      try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq,
+        hGt] at hsimpa ⊢
+      exact hsimpa
+    rw [hRunShiftEq]
+    constructor
+    · rw [show
           __smtx_typeof
+              (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_typeof_bv_op_2
+              (__smtx_typeof (__eo_to_smt a))
+              (__smtx_typeof (__eo_to_smt b)) by
+        rw [__smtx_typeof.eq_def] <;> simp only]
+      rw [hATy, hBTy]
+      simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
+      change SmtType.BitVec w =
+        __smtx_typeof
+          (SmtTerm.Binary (native_nat_to_int w)
+            (native_mod_total 0
+              (native_int_pow2 (native_nat_to_int w))))
+      rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
+    · rcases EvaluateProofInternal.model_eval_bitvec_term_binary M hM a w hATy with
+        ⟨evalA, hAEval, _hARange⟩
+      have hZeroMod :
+          native_mod_total
+              (native_zmult evalA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w)) =
+            0 :=
+        EvaluateProofInternal.native_mod_zmult_pow2_eq_zero_of_lt hWNonneg hGtInt
+      rw [show
+          __smtx_model_eval M
+              (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_model_eval_bvshl
+              (__smtx_model_eval M (__eo_to_smt a))
+              (__smtx_model_eval M (__eo_to_smt b)) by
+        rw [__smtx_model_eval.eq_def] <;> simp only]
+      rw [hAEval, hBEval]
+      change
+        RuleProofs.smt_value_rel
+          (SmtValue.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_zmult evalA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+          (__smtx_model_eval M
             (SmtTerm.Binary (native_nat_to_int w)
               (native_mod_total 0
-                (native_int_pow2 (native_nat_to_int w))))
-        rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
-      · rcases EvaluateProofInternal.model_eval_bitvec_term_binary M hM a w hATy with
-          ⟨evalA, hAEval, _hARange⟩
-        have hZeroMod :
-            native_mod_total
-                (native_zmult evalA (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w)) =
-              0 :=
-          EvaluateProofInternal.native_mod_zmult_pow2_eq_zero_of_lt hWNonneg hGtInt
-        rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvshl
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        change
-          RuleProofs.smt_value_rel
-            (SmtValue.Binary (native_nat_to_int w)
-              (native_mod_total
-                (native_zmult evalA (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w))))
-            (__smtx_model_eval M
-              (SmtTerm.Binary (native_nat_to_int w)
-                (native_mod_total 0
-                  (native_int_pow2 (native_nat_to_int w)))))
-        rw [hZeroMod]
-        rw [model_eval_binary_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    · have hGtFalse :
-          native_zlt (native_nat_to_int w) runB = false := by
-        cases h : native_zlt (native_nat_to_int w) runB <;> simp [h] at hGt ⊢
-      have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-        intro hRunAStuck
-        have hRunShiftStuck : runShift = Term.Stuck := by
-          dsimp [runShift, runAmt, widthTerm, powAmt]
-          rw [hRunAStuck, hRunB]
-          simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_mul, __eo_to_bin, native_ite, native_teq, hGtFalse]
-        exact hRunShiftNe hRunShiftStuck
-      have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
-        EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
-          hRunANe
-      rcases EvaluateProofInternal.run_evaluate_rec_apply_apply_arg M
-          (Term.UOp UserOp.bvshl) a b rec hATransA hAProgTy with
-        ⟨hASameTy, hARel⟩
-      have hRunASmtTy :
-          __smtx_typeof (__eo_to_smt (__run_evaluate a)) = SmtType.BitVec w := by
-        rw [← hASameTy]
-        exact hATy
-      cases hRunA : __run_evaluate a
-      case neg.Binary runWA runA =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Binary runWA runA) =
-          SmtType.BitVec w at hRunASmtTy
-        rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-          ⟨hRunWANonneg, _hRunACanon, hRunWANat⟩
-        have hRunWAEq : runWA = native_nat_to_int w :=
-          EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-        subst runWA
-        have hRunBLt : runB < 4294967296 := by
-          by_contra hGe
-          apply hRunShiftNe
-          dsimp [runShift, runAmt, widthTerm, powAmt]
-          rw [hRunA, hRunB]
-          rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
-            EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
-          simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_mul, __eo_to_bin, native_ite, native_teq, hGtFalse]
-        have hPowAmt : powAmt = Term.Numeral (native_int_pow2 runB) := by
-          dsimp [powAmt, runAmt]
-          rw [hRunB]
-          exact EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
-        have hProdTy :
-            __eo_typeof
-                (__eo_to_bin (Term.Numeral (native_nat_to_int w))
-                  (Term.Numeral
-                    (native_zmult runA (native_int_pow2 runB)))) =
-              Term.Apply (Term.UOp UserOp.BitVec)
-                (Term.Numeral (native_nat_to_int w)) := by
-          dsimp [runShift, runAmt, widthTerm] at hRunShiftEoBv
-          rw [hRunA, hRunB, hPowAmt] at hRunShiftEoBv
-          simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_mul, native_ite, native_teq, hGtFalse]
-            using hRunShiftEoBv
-        have hRunShiftEq :
-            runShift =
-              Term.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_zmult runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))) := by
-          have hToBin :=
-            EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
-              (native_zmult runA (native_int_pow2 runB))
-              (native_nat_to_int w) (native_nat_to_int w) hProdTy
-          dsimp [runShift, runAmt, widthTerm]
-          rw [hRunA, hRunB, hPowAmt]
-          simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_mul, native_ite, native_teq, hGtFalse]
-            using hToBin
-        rw [hRunShiftEq]
-        constructor
-        · rw [show
-              __smtx_typeof
-                  (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
-                __smtx_typeof_bv_op_2
-                  (__smtx_typeof (__eo_to_smt a))
-                  (__smtx_typeof (__eo_to_smt b)) by
-            rw [__smtx_typeof.eq_def] <;> simp only]
-          rw [hATy, hBTy]
-          simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
-          change SmtType.BitVec w =
-            __smtx_typeof
-              (SmtTerm.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_zmult runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))))
-          rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
-        · have hARelValue :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt a))
-                (SmtValue.Binary (native_nat_to_int w) runA) := by
-            rw [hRunA] at hARel
-            rw [show
-                __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
-                  SmtTerm.Binary (native_nat_to_int w) runA by
-              rfl] at hARel
-            rw [model_eval_binary_eq] at hARel
-            exact hARel
-          have hAEval :
-              __smtx_model_eval M (__eo_to_smt a) =
-                SmtValue.Binary (native_nat_to_int w) runA :=
-            EvaluateProofInternal.smt_value_rel_binary_eq
-              (__smtx_model_eval M (__eo_to_smt a))
-              (native_nat_to_int w) runA hARelValue
-          rw [show
-              __smtx_model_eval M
-                  (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
-                __smtx_model_eval_bvshl
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (__eo_to_smt b)) by
-            rw [__smtx_model_eval.eq_def] <;> simp only]
-          rw [hAEval, hBEval]
-          change
-            RuleProofs.smt_value_rel
-              (SmtValue.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_zmult runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))))
-              (__smtx_model_eval M
-                (SmtTerm.Binary (native_nat_to_int w)
-                  (native_mod_total
-                    (native_zmult runA (native_int_pow2 runB))
-                    (native_int_pow2 (native_nat_to_int w)))))
-          rw [model_eval_binary_eq]
-          exact RuleProofs.smt_value_rel_refl _
-      case neg.Numeral runN =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_numeral_eq] at hRunASmtTy
-        cases hRunASmtTy
-      case neg.Rational runQ =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_rational_eq] at hRunASmtTy
-        cases hRunASmtTy
-      case neg.String runS =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_string_eq] at hRunASmtTy
-        cases hValid : native_string_valid runS <;>
-          simp [native_ite, hValid] at hRunASmtTy
-      all_goals
-        have hRunShiftStuck : runShift = Term.Stuck := by
-            dsimp [runShift, runAmt, widthTerm, powAmt]
-            rw [hRunA, hRunB]
-            simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-              __eo_mul, __eo_to_bin, __eo_is_z, __eo_is_z_internal,
-              __eo_is_neg, native_ite, native_teq, hGtFalse]
-        exact False.elim (hRunShiftNe hRunShiftStuck)
-  case Numeral runN =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_numeral_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case Rational runQ =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_rational_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case String runS =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_string_eq] at hRunBSmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunBSmtTy
-  all_goals
-    have hRunShiftStuck : runShift = Term.Stuck := by
+                (native_int_pow2 (native_nat_to_int w)))))
+      rw [hZeroMod]
+      rw [model_eval_binary_eq]
+      exact RuleProofs.smt_value_rel_refl _
+  · have hGtFalse :
+        native_zlt (native_nat_to_int w) runB = false := by
+      cases h : native_zlt (native_nat_to_int w) runB <;> simp [h] at hGt ⊢
+    have hToZANe : __eo_to_z (__run_evaluate a) ≠ Term.Stuck := by
+      intro hToZAStuck
+      have hRunShiftStuck : runShift = Term.Stuck := by
         dsimp [runShift, runAmt, widthTerm, powAmt]
-        rw [hRunB]
+        rw [hToZAStuck, hRunB]
         simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-          native_ite, native_teq]
-    exact False.elim (hRunShiftNe hRunShiftStuck)
+          __eo_mul, __eo_to_bin, native_ite, native_teq, hGtFalse]
+      exact hRunShiftNe hRunShiftStuck
+    have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZANe
+    have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
+      EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
+        hRunANe
+    rcases EvaluateProofInternal.run_evaluate_rec_apply_apply_arg M
+        (Term.UOp UserOp.bvshl) a b rec hATransA hAProgTy with
+      ⟨hASameTy, hARel⟩
+    have hRunASmtTy :
+        __smtx_typeof (__eo_to_smt (__run_evaluate a)) = SmtType.BitVec w := by
+      rw [← hASameTy]
+      exact hATy
+    obtain ⟨runWA, runA, hRunA⟩ :=
+      EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunASmtTy hToZANe
+    rw [hRunA] at hRunASmtTy
+    change __smtx_typeof (SmtTerm.Binary runWA runA) =
+      SmtType.BitVec w at hRunASmtTy
+    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+      ⟨hRunWANonneg, _hRunACanon, hRunWANat⟩
+    have hRunWAEq : runWA = native_nat_to_int w :=
+      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+    subst runWA
+    have hRunBLt : runB < 4294967296 := by
+      by_contra hGe
+      apply hRunShiftNe
+      dsimp [runShift, runAmt, widthTerm, powAmt]
+      rw [hRunA, hRunB]
+      rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
+        EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
+      simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_mul, __eo_to_bin, native_ite, native_teq, hGtFalse]
+    have hPowAmt : powAmt = Term.Numeral (native_int_pow2 runB) := by
+      dsimp [powAmt, runAmt]
+      rw [hRunB]
+      exact EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
+    have hProdTy :
+        __eo_typeof
+            (__eo_to_bin (Term.Numeral (native_nat_to_int w))
+              (Term.Numeral
+                (native_zmult runA (native_int_pow2 runB)))) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) := by
+      dsimp [runShift, runAmt, widthTerm] at hRunShiftEoBv
+      rw [hRunA, hRunB, hPowAmt] at hRunShiftEoBv
+      simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_mul, native_ite, native_teq, hGtFalse]
+        using hRunShiftEoBv
+    have hRunShiftEq :
+        runShift =
+          Term.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_zmult runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))) := by
+      have hToBin :=
+        EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
+          (native_zmult runA (native_int_pow2 runB))
+          (native_nat_to_int w) (native_nat_to_int w) hProdTy
+      dsimp [runShift, runAmt, widthTerm]
+      rw [hRunA, hRunB, hPowAmt]
+      simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_mul, native_ite, native_teq, hGtFalse]
+        using hToBin
+    rw [hRunShiftEq]
+    constructor
+    · rw [show
+          __smtx_typeof
+              (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_typeof_bv_op_2
+              (__smtx_typeof (__eo_to_smt a))
+              (__smtx_typeof (__eo_to_smt b)) by
+        rw [__smtx_typeof.eq_def] <;> simp only]
+      rw [hATy, hBTy]
+      simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
+      change SmtType.BitVec w =
+        __smtx_typeof
+          (SmtTerm.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_zmult runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+      rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
+    · have hARelValue :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt a))
+            (SmtValue.Binary (native_nat_to_int w) runA) := by
+        rw [hRunA] at hARel
+        rw [show
+            __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
+              SmtTerm.Binary (native_nat_to_int w) runA by
+          rfl] at hARel
+        rw [model_eval_binary_eq] at hARel
+        exact hARel
+      have hAEval :
+          __smtx_model_eval M (__eo_to_smt a) =
+            SmtValue.Binary (native_nat_to_int w) runA :=
+        EvaluateProofInternal.smt_value_rel_binary_eq
+          (__smtx_model_eval M (__eo_to_smt a))
+          (native_nat_to_int w) runA hARelValue
+      rw [show
+          __smtx_model_eval M
+              (SmtTerm.bvshl (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_model_eval_bvshl
+              (__smtx_model_eval M (__eo_to_smt a))
+              (__smtx_model_eval M (__eo_to_smt b)) by
+        rw [__smtx_model_eval.eq_def] <;> simp only]
+      rw [hAEval, hBEval]
+      change
+        RuleProofs.smt_value_rel
+          (SmtValue.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_zmult runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+          (__smtx_model_eval M
+            (SmtTerm.Binary (native_nat_to_int w)
+              (native_mod_total
+                (native_zmult runA (native_int_pow2 runB))
+                (native_int_pow2 (native_nat_to_int w)))))
+      rw [model_eval_binary_eq]
+      exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvlshr_core
     (M : SmtModel) (hM : model_wf M)
@@ -7818,11 +7408,10 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvlshr_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvlshr) a) b)
         runShift hEvalEqTy
     exact hEq.symm.trans hBvLshrEoType
+  have hRunAmtNe : runAmt ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_gt_left_ne_stuck
+      (EvaluateProofInternal.eo_ite_cond_ne_stuck hRunShiftNe)
   have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    have hCondNe : __eo_gt runAmt widthTerm ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_ite_cond_ne_stuck hRunShiftNe
-    have hRunAmtNe : runAmt ≠ Term.Stuck :=
-      EvaluateProofInternal.eo_gt_left_ne_stuck hCondNe
     simpa [runAmt] using EvaluateProofInternal.eo_to_z_arg_ne_stuck hRunAmtNe
   have hBProgTy : __eo_typeof (__eo_prog_evaluate b) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec b w hBTrans hBTy
@@ -7843,295 +7432,246 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvlshr_core
         (__smtx_model_eval M
           (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runShift))
-  cases hRunB : __run_evaluate b
-  case Binary runWB runB =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Binary runWB runB) =
-      SmtType.BitVec w at hRunBSmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-      ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-    have hRunWBEq : runWB = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-    subst runWB
-    have hBRelValue :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt b))
-          (SmtValue.Binary (native_nat_to_int w) runB) := by
-      rw [hRunB] at hBRel
-      rw [show
-          __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-        rfl] at hBRel
-      rw [model_eval_binary_eq] at hBRel
-      exact hBRel
-    have hBEval :
-        __smtx_model_eval M (__eo_to_smt b) =
-          SmtValue.Binary (native_nat_to_int w) runB :=
-      EvaluateProofInternal.smt_value_rel_binary_eq
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunBSmtTy hRunAmtNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  have hBRelValue :
+      RuleProofs.smt_value_rel
         (__smtx_model_eval M (__eo_to_smt b))
-        (native_nat_to_int w) runB hBRelValue
-    by_cases hGt : native_zlt (native_nat_to_int w) runB = true
-    · have hGtInt : native_nat_to_int w < runB := by
-        simpa [native_zlt, SmtEval.native_zlt] using hGt
-      have hZeroTy :
-          __eo_typeof
-              (__eo_to_bin (Term.Numeral (native_nat_to_int w))
-                (Term.Numeral 0)) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) := by
-        dsimp [runShift, runAmt, widthTerm, powAmt] at hRunShiftEoBv
-        rw [hRunB] at hRunShiftEoBv
-        have hsimpa := hRunShiftEoBv
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq, hGt] at hsimpa ⊢
-        exact hsimpa
-      have hRunShiftEq :
-          runShift =
-            Term.Binary (native_nat_to_int w)
-              (native_mod_total 0
-                (native_int_pow2 (native_nat_to_int w))) := by
-        have hToBin :=
-          EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec 0
-            (native_nat_to_int w) (native_nat_to_int w) hZeroTy
-        dsimp [runShift, runAmt, widthTerm, powAmt]
-        rw [hRunB]
-        have hsimpa := hToBin
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq, hGt] at hsimpa ⊢
-        exact hsimpa
-      rw [hRunShiftEq]
-      constructor
-      · rw [show
-            __smtx_typeof
-                (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
-        change SmtType.BitVec w =
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show
+        __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
+          SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  by_cases hGt : native_zlt (native_nat_to_int w) runB = true
+  · have hGtInt : native_nat_to_int w < runB := by
+      simpa [native_zlt, SmtEval.native_zlt] using hGt
+    have hZeroTy :
+        __eo_typeof
+            (__eo_to_bin (Term.Numeral (native_nat_to_int w))
+              (Term.Numeral 0)) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) := by
+      dsimp [runShift, runAmt, widthTerm, powAmt] at hRunShiftEoBv
+      rw [hRunB] at hRunShiftEoBv
+      have hsimpa := hRunShiftEoBv
+      try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq,
+        hGt] at hsimpa ⊢
+      exact hsimpa
+    have hRunShiftEq :
+        runShift =
+          Term.Binary (native_nat_to_int w)
+            (native_mod_total 0
+              (native_int_pow2 (native_nat_to_int w))) := by
+      have hToBin :=
+        EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec 0
+          (native_nat_to_int w) (native_nat_to_int w) hZeroTy
+      dsimp [runShift, runAmt, widthTerm, powAmt]
+      rw [hRunB]
+      have hsimpa := hToBin
+      try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite, native_ite, native_teq,
+        hGt] at hsimpa ⊢
+      exact hsimpa
+    rw [hRunShiftEq]
+    constructor
+    · rw [show
           __smtx_typeof
+              (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_typeof_bv_op_2
+              (__smtx_typeof (__eo_to_smt a))
+              (__smtx_typeof (__eo_to_smt b)) by
+        rw [__smtx_typeof.eq_def] <;> simp only]
+      rw [hATy, hBTy]
+      simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
+      change SmtType.BitVec w =
+        __smtx_typeof
+          (SmtTerm.Binary (native_nat_to_int w)
+            (native_mod_total 0
+              (native_int_pow2 (native_nat_to_int w))))
+      rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
+    · rcases EvaluateProofInternal.model_eval_bitvec_term_binary M hM a w hATy with
+        ⟨evalA, hAEval, hARange⟩
+      have hZeroMod :
+          native_mod_total
+              (native_div_total evalA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w)) =
+            0 :=
+        EvaluateProofInternal.native_mod_div_pow2_eq_zero_of_lt hWNonneg hGtInt
+          hARange.1 hARange.2
+      rw [show
+          __smtx_model_eval M
+              (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_model_eval_bvlshr
+              (__smtx_model_eval M (__eo_to_smt a))
+              (__smtx_model_eval M (__eo_to_smt b)) by
+        rw [__smtx_model_eval.eq_def] <;> simp only]
+      rw [hAEval, hBEval]
+      change
+        RuleProofs.smt_value_rel
+          (SmtValue.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_div_total evalA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+          (__smtx_model_eval M
             (SmtTerm.Binary (native_nat_to_int w)
               (native_mod_total 0
-                (native_int_pow2 (native_nat_to_int w))))
-        rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
-      · rcases EvaluateProofInternal.model_eval_bitvec_term_binary M hM a w hATy with
-          ⟨evalA, hAEval, hARange⟩
-        have hZeroMod :
-            native_mod_total
-                (native_div_total evalA (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w)) =
-              0 :=
-          EvaluateProofInternal.native_mod_div_pow2_eq_zero_of_lt hWNonneg hGtInt
-            hARange.1 hARange.2
-        rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvlshr
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        change
-          RuleProofs.smt_value_rel
-            (SmtValue.Binary (native_nat_to_int w)
-              (native_mod_total
-                (native_div_total evalA (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w))))
-            (__smtx_model_eval M
-              (SmtTerm.Binary (native_nat_to_int w)
-                (native_mod_total 0
-                  (native_int_pow2 (native_nat_to_int w)))))
-        rw [hZeroMod]
-        rw [model_eval_binary_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    · have hGtFalse :
-          native_zlt (native_nat_to_int w) runB = false := by
-        cases h : native_zlt (native_nat_to_int w) runB <;> simp [h] at hGt ⊢
-      have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-        intro hRunAStuck
-        have hRunShiftStuck : runShift = Term.Stuck := by
-          dsimp [runShift, runAmt, widthTerm, powAmt]
-          rw [hRunAStuck, hRunB]
-          simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_zdiv, __eo_to_bin, native_ite, native_teq, hGtFalse]
-        exact hRunShiftNe hRunShiftStuck
-      have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
-        EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
-          hRunANe
-      rcases EvaluateProofInternal.run_evaluate_rec_apply_apply_arg M
-          (Term.UOp UserOp.bvlshr) a b rec hATransA hAProgTy with
-        ⟨hASameTy, hARel⟩
-      have hRunASmtTy :
-          __smtx_typeof (__eo_to_smt (__run_evaluate a)) = SmtType.BitVec w := by
-        rw [← hASameTy]
-        exact hATy
-      have hRunBRange :=
-        Smtm.bitvec_payload_range_of_canonical hRunWBNonneg hRunBCanon
-      have hPowZeroFalse :
-          native_zeq 0 (native_int_pow2 runB) = false := by
-        have hPowPos : 0 < native_int_pow2 runB :=
-          EvaluateProofInternal.native_int_pow2_pos_of_nonneg hRunBRange.1
-        simp [native_zeq, SmtEval.native_zeq]
-        exact Int.ne_of_lt hPowPos
-      cases hRunA : __run_evaluate a
-      case neg.Binary runWA runA =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Binary runWA runA) =
-          SmtType.BitVec w at hRunASmtTy
-        rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-          ⟨hRunWANonneg, _hRunACanon, hRunWANat⟩
-        have hRunWAEq : runWA = native_nat_to_int w :=
-          EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-        subst runWA
-        have hRunBLt : runB < 4294967296 := by
-          by_contra hGe
-          apply hRunShiftNe
-          dsimp [runShift, runAmt, widthTerm, powAmt]
-          rw [hRunA, hRunB]
-          rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
-            EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
-          simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_zdiv, __eo_to_bin, native_ite, native_teq, hGtFalse]
-        have hPowAmt : powAmt = Term.Numeral (native_int_pow2 runB) := by
-          dsimp [powAmt, runAmt]
-          rw [hRunB]
-          exact EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
-        have hDivTy :
-            __eo_typeof
-                (__eo_to_bin (Term.Numeral (native_nat_to_int w))
-                  (Term.Numeral
-                    (native_div_total runA (native_int_pow2 runB)))) =
-              Term.Apply (Term.UOp UserOp.BitVec)
-                (Term.Numeral (native_nat_to_int w)) := by
-          dsimp [runShift, runAmt, widthTerm] at hRunShiftEoBv
-          rw [hRunA, hRunB, hPowAmt] at hRunShiftEoBv
-          simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_zdiv, native_ite, native_teq, hGtFalse, hPowZeroFalse]
-            using hRunShiftEoBv
-        have hRunShiftEq :
-            runShift =
-              Term.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_div_total runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))) := by
-          have hToBin :=
-            EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
-              (native_div_total runA (native_int_pow2 runB))
-              (native_nat_to_int w) (native_nat_to_int w) hDivTy
-          dsimp [runShift, runAmt, widthTerm]
-          rw [hRunA, hRunB, hPowAmt]
-          simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-            __eo_zdiv, native_ite, native_teq, hGtFalse, hPowZeroFalse]
-            using hToBin
-        rw [hRunShiftEq]
-        constructor
-        · rw [show
-              __smtx_typeof
-                  (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
-                __smtx_typeof_bv_op_2
-                  (__smtx_typeof (__eo_to_smt a))
-                  (__smtx_typeof (__eo_to_smt b)) by
-            rw [__smtx_typeof.eq_def] <;> simp only]
-          rw [hATy, hBTy]
-          simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
-          change SmtType.BitVec w =
-            __smtx_typeof
-              (SmtTerm.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_div_total runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))))
-          rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
-        · have hARelValue :
-              RuleProofs.smt_value_rel
-                (__smtx_model_eval M (__eo_to_smt a))
-                (SmtValue.Binary (native_nat_to_int w) runA) := by
-            rw [hRunA] at hARel
-            rw [show
-                __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
-                  SmtTerm.Binary (native_nat_to_int w) runA by
-              rfl] at hARel
-            rw [model_eval_binary_eq] at hARel
-            exact hARel
-          have hAEval :
-              __smtx_model_eval M (__eo_to_smt a) =
-                SmtValue.Binary (native_nat_to_int w) runA :=
-            EvaluateProofInternal.smt_value_rel_binary_eq
-              (__smtx_model_eval M (__eo_to_smt a))
-              (native_nat_to_int w) runA hARelValue
-          rw [show
-              __smtx_model_eval M
-                  (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
-                __smtx_model_eval_bvlshr
-                  (__smtx_model_eval M (__eo_to_smt a))
-                  (__smtx_model_eval M (__eo_to_smt b)) by
-            rw [__smtx_model_eval.eq_def] <;> simp only]
-          rw [hAEval, hBEval]
-          change
-            RuleProofs.smt_value_rel
-              (SmtValue.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_div_total runA (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w))))
-              (__smtx_model_eval M
-                (SmtTerm.Binary (native_nat_to_int w)
-                  (native_mod_total
-                    (native_div_total runA (native_int_pow2 runB))
-                    (native_int_pow2 (native_nat_to_int w)))))
-          rw [model_eval_binary_eq]
-          exact RuleProofs.smt_value_rel_refl _
-      case neg.Numeral runN =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_numeral_eq] at hRunASmtTy
-        cases hRunASmtTy
-      case neg.Rational runQ =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_rational_eq] at hRunASmtTy
-        cases hRunASmtTy
-      case neg.String runS =>
-        rw [hRunA] at hRunASmtTy
-        change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-          at hRunASmtTy
-        rw [typeof_string_eq] at hRunASmtTy
-        cases hValid : native_string_valid runS <;>
-          simp [native_ite, hValid] at hRunASmtTy
-      all_goals
-        have hRunShiftStuck : runShift = Term.Stuck := by
-            dsimp [runShift, runAmt, widthTerm, powAmt]
-            rw [hRunA, hRunB]
-            simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-              __eo_zdiv, __eo_to_bin, __eo_is_z, __eo_is_z_internal,
-              __eo_is_neg, native_ite, native_teq, hGtFalse]
-        exact False.elim (hRunShiftNe hRunShiftStuck)
-  case Numeral runN =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_numeral_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case Rational runQ =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_rational_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case String runS =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_string_eq] at hRunBSmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunBSmtTy
-  all_goals
-    have hRunShiftStuck : runShift = Term.Stuck := by
+                (native_int_pow2 (native_nat_to_int w)))))
+      rw [hZeroMod]
+      rw [model_eval_binary_eq]
+      exact RuleProofs.smt_value_rel_refl _
+  · have hGtFalse :
+        native_zlt (native_nat_to_int w) runB = false := by
+      cases h : native_zlt (native_nat_to_int w) runB <;> simp [h] at hGt ⊢
+    have hToZANe : __eo_to_z (__run_evaluate a) ≠ Term.Stuck := by
+      intro hToZAStuck
+      have hRunShiftStuck : runShift = Term.Stuck := by
         dsimp [runShift, runAmt, widthTerm, powAmt]
-        rw [hRunB]
+        rw [hToZAStuck, hRunB]
         simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
-          native_ite, native_teq]
-    exact False.elim (hRunShiftNe hRunShiftStuck)
+          __eo_zdiv, __eo_to_bin, native_ite, native_teq, hGtFalse]
+      exact hRunShiftNe hRunShiftStuck
+    have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZANe
+    have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
+      EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
+        hRunANe
+    rcases EvaluateProofInternal.run_evaluate_rec_apply_apply_arg M
+        (Term.UOp UserOp.bvlshr) a b rec hATransA hAProgTy with
+      ⟨hASameTy, hARel⟩
+    have hRunASmtTy :
+        __smtx_typeof (__eo_to_smt (__run_evaluate a)) = SmtType.BitVec w := by
+      rw [← hASameTy]
+      exact hATy
+    have hRunBRange :=
+      Smtm.bitvec_payload_range_of_canonical hRunWBNonneg hRunBCanon
+    have hPowZeroFalse :
+        native_zeq 0 (native_int_pow2 runB) = false := by
+      have hPowPos : 0 < native_int_pow2 runB :=
+        EvaluateProofInternal.native_int_pow2_pos_of_nonneg hRunBRange.1
+      simp [native_zeq, SmtEval.native_zeq]
+      exact Int.ne_of_lt hPowPos
+    obtain ⟨runWA, runA, hRunA⟩ :=
+      EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunASmtTy hToZANe
+    rw [hRunA] at hRunASmtTy
+    change __smtx_typeof (SmtTerm.Binary runWA runA) =
+      SmtType.BitVec w at hRunASmtTy
+    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+      ⟨hRunWANonneg, _hRunACanon, hRunWANat⟩
+    have hRunWAEq : runWA = native_nat_to_int w :=
+      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+    subst runWA
+    have hRunBLt : runB < 4294967296 := by
+      by_contra hGe
+      apply hRunShiftNe
+      dsimp [runShift, runAmt, widthTerm, powAmt]
+      rw [hRunA, hRunB]
+      rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
+        EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
+      simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_zdiv, __eo_to_bin, native_ite, native_teq, hGtFalse]
+    have hPowAmt : powAmt = Term.Numeral (native_int_pow2 runB) := by
+      dsimp [powAmt, runAmt]
+      rw [hRunB]
+      exact EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
+    have hDivTy :
+        __eo_typeof
+            (__eo_to_bin (Term.Numeral (native_nat_to_int w))
+              (Term.Numeral
+                (native_div_total runA (native_int_pow2 runB)))) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) := by
+      dsimp [runShift, runAmt, widthTerm] at hRunShiftEoBv
+      rw [hRunA, hRunB, hPowAmt] at hRunShiftEoBv
+      simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_zdiv, native_ite, native_teq, hGtFalse, hPowZeroFalse]
+        using hRunShiftEoBv
+    have hRunShiftEq :
+        runShift =
+          Term.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_div_total runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))) := by
+      have hToBin :=
+        EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
+          (native_div_total runA (native_int_pow2 runB))
+          (native_nat_to_int w) (native_nat_to_int w) hDivTy
+      dsimp [runShift, runAmt, widthTerm]
+      rw [hRunA, hRunB, hPowAmt]
+      simpa [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_gt, __eo_ite,
+        __eo_zdiv, native_ite, native_teq, hGtFalse, hPowZeroFalse]
+        using hToBin
+    rw [hRunShiftEq]
+    constructor
+    · rw [show
+          __smtx_typeof
+              (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_typeof_bv_op_2
+              (__smtx_typeof (__eo_to_smt a))
+              (__smtx_typeof (__eo_to_smt b)) by
+        rw [__smtx_typeof.eq_def] <;> simp only]
+      rw [hATy, hBTy]
+      simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
+      change SmtType.BitVec w =
+        __smtx_typeof
+          (SmtTerm.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_div_total runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+      rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
+    · have hARelValue :
+          RuleProofs.smt_value_rel
+            (__smtx_model_eval M (__eo_to_smt a))
+            (SmtValue.Binary (native_nat_to_int w) runA) := by
+        rw [hRunA] at hARel
+        rw [show
+            __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
+              SmtTerm.Binary (native_nat_to_int w) runA by
+          rfl] at hARel
+        rw [model_eval_binary_eq] at hARel
+        exact hARel
+      have hAEval :
+          __smtx_model_eval M (__eo_to_smt a) =
+            SmtValue.Binary (native_nat_to_int w) runA :=
+        EvaluateProofInternal.smt_value_rel_binary_eq
+          (__smtx_model_eval M (__eo_to_smt a))
+          (native_nat_to_int w) runA hARelValue
+      rw [show
+          __smtx_model_eval M
+              (SmtTerm.bvlshr (__eo_to_smt a) (__eo_to_smt b)) =
+            __smtx_model_eval_bvlshr
+              (__smtx_model_eval M (__eo_to_smt a))
+              (__smtx_model_eval M (__eo_to_smt b)) by
+        rw [__smtx_model_eval.eq_def] <;> simp only]
+      rw [hAEval, hBEval]
+      change
+        RuleProofs.smt_value_rel
+          (SmtValue.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_div_total runA (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w))))
+          (__smtx_model_eval M
+            (SmtTerm.Binary (native_nat_to_int w)
+              (native_mod_total
+                (native_div_total runA (native_int_pow2 runB))
+                (native_int_pow2 (native_nat_to_int w)))))
+      rw [model_eval_binary_eq]
+      exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvashr_core
     (M : SmtModel) (hM : model_wf M)
@@ -8235,29 +7775,26 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvashr_core
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvashr) a) b)
         runShift hEvalEqTy
     exact hEq.symm.trans hBvAshrEoType
-  have hRunANe : __run_evaluate a ≠ Term.Stuck := by
-    intro hRunAStuck
-    have hSignedStuck :
-        EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) = Term.Stuck := by
-      rw [hRunAStuck]
-      simp [EvaluateProofInternal.eo_signed_bv_value, __eo_extract, __eo_eq, __eo_ite,
-        native_ite, native_teq]
+  have hSignedANe :
+      EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) ≠ Term.Stuck := by
+    intro hS
+    apply hRunShiftNe
+    dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
+    rw [hS]
+    simp [hAEoBv, __bv_bitwidth, __eo_zdiv, __eo_to_bin]
+  have hRunANe : __run_evaluate a ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_signed_bv_value_arg_ne_stuck hSignedANe
+  have hToZBNe : __eo_to_z (__run_evaluate b) ≠ Term.Stuck := by
+    intro hToZBStuck
     have hRunShiftStuck : runShift = Term.Stuck := by
       dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-      rw [hSignedStuck]
+      rw [hToZBStuck]
       simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv,
         __eo_to_bin, __eo_is_z, __eo_is_z_internal, __eo_is_neg,
         __eo_mk_apply, native_ite, native_teq]
     exact hRunShiftNe hRunShiftStuck
-  have hRunBNe : __run_evaluate b ≠ Term.Stuck := by
-    intro hRunBStuck
-    have hRunShiftStuck : runShift = Term.Stuck := by
-      dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-      rw [hRunBStuck]
-      simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv,
-        __eo_to_bin, __eo_is_z, __eo_is_z_internal, __eo_is_neg,
-        __eo_mk_apply, native_ite, native_teq]
-    exact hRunShiftNe hRunShiftStuck
+  have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
+    EvaluateProofInternal.eo_to_z_arg_ne_stuck hToZBNe
   have hAProgTy : __eo_typeof (__eo_prog_evaluate a) = Term.Bool :=
     EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_smt_type_bitvec a w hATransA hATy
       hRunANe
@@ -8285,246 +7822,177 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_bvashr_core
         (__smtx_model_eval M
           (SmtTerm.bvashr (__eo_to_smt a) (__eo_to_smt b)))
         (__smtx_model_eval M (__eo_to_smt runShift))
-  cases hRunB : __run_evaluate b
-  case Binary runWB runB =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Binary runWB runB) =
-      SmtType.BitVec w at hRunBSmtTy
-    rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
-      ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
-    have hRunWBEq : runWB = native_nat_to_int w :=
-      EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
-    subst runWB
-    have hBRelValue :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (__eo_to_smt b))
-          (SmtValue.Binary (native_nat_to_int w) runB) := by
-      rw [hRunB] at hBRel
-      rw [show
-          __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
-            SmtTerm.Binary (native_nat_to_int w) runB by
-        rfl] at hBRel
-      rw [model_eval_binary_eq] at hBRel
-      exact hBRel
-    have hBEval :
-        __smtx_model_eval M (__eo_to_smt b) =
-          SmtValue.Binary (native_nat_to_int w) runB :=
-      EvaluateProofInternal.smt_value_rel_binary_eq
+  obtain ⟨runWB, runB, hRunB⟩ :=
+    EvaluateProofInternal.eq_binary_of_eo_to_z_ne_stuck hRunBSmtTy hToZBNe
+  rw [hRunB] at hRunBSmtTy
+  change __smtx_typeof (SmtTerm.Binary runWB runB) =
+    SmtType.BitVec w at hRunBSmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunBSmtTy with
+    ⟨hRunWBNonneg, hRunBCanon, hRunWBNat⟩
+  have hRunWBEq : runWB = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWBNonneg hRunWBNat
+  subst runWB
+  have hBRelValue :
+      RuleProofs.smt_value_rel
         (__smtx_model_eval M (__eo_to_smt b))
-        (native_nat_to_int w) runB hBRelValue
-    have hRunBRange :=
-      Smtm.bitvec_payload_range_of_canonical hRunWBNonneg hRunBCanon
-    have hPowZeroFalse :
-        native_zeq 0 (native_int_pow2 runB) = false := by
-      have hPowPos : 0 < native_int_pow2 runB :=
-        EvaluateProofInternal.native_int_pow2_pos_of_nonneg hRunBRange.1
-      simp [native_zeq, SmtEval.native_zeq]
-      exact Int.ne_of_lt hPowPos
-    cases hRunA : __run_evaluate a
-    case Binary runWA runA =>
-      rw [hRunA] at hRunASmtTy
-      change __smtx_typeof (SmtTerm.Binary runWA runA) =
-        SmtType.BitVec w at hRunASmtTy
-      rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
-        ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
-      have hRunWAEq : runWA = native_nat_to_int w :=
-        EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
-      subst runWA
-      have hSignedANe :
-          EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) ≠ Term.Stuck := by
-        intro hS
-        apply hRunShiftNe
-        dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-        rw [hS]
-        simp [hAEoBv, __bv_bitwidth, __eo_zdiv, __eo_to_bin]
-      have hRunBLt : runB < 4294967296 := by
-        by_contra hGe
-        apply hRunShiftNe
-        dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-        rw [hRunB]
-        rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
-          EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
-        cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) <;>
-          simp [hAEoBv, __bv_bitwidth, __eo_zdiv, __eo_to_bin]
-      have hPowAmt :
-          __eo_ite (__eo_is_z (Term.Numeral runB))
-              (__eo_ite (__eo_is_neg (Term.Numeral runB)) (Term.Numeral 0)
-                (__eo_pow (Term.Numeral 2) (Term.Numeral runB)))
-              (__eo_mk_apply (Term.UOp UserOp.int_pow2)
-                (Term.Numeral runB)) =
-            Term.Numeral (native_int_pow2 runB) :=
-        EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
-      have hDivTy :
-          __eo_typeof
-              (__eo_to_bin (Term.Numeral (native_nat_to_int w))
-                (Term.Numeral
-                  (native_div_total
-                    (native_binary_uts (native_nat_to_int w) runA)
-                    (native_int_pow2 runB)))) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) := by
-        dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs] at hRunShiftEoBv
-        rw [hRunA, hRunB] at hRunShiftEoBv
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runA)
-          hRunWANonneg hRunACanon
-          (by rw [← hRunA]; exact hSignedANe)] at hRunShiftEoBv
-        simp [__eo_to_z] at hRunShiftEoBv
-        rw [hPowAmt] at hRunShiftEoBv
-        have hsimpa := hRunShiftEoBv
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv, hPowZeroFalse] at hsimpa ⊢
-        exact hsimpa
-      have hRunShiftEq :
-          runShift =
-            Term.Binary (native_nat_to_int w)
-              (native_mod_total
-                (native_div_total
-                  (native_binary_uts (native_nat_to_int w) runA)
-                  (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w))) := by
-        have hToBin :=
-          EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
+        (SmtValue.Binary (native_nat_to_int w) runB) := by
+    rw [hRunB] at hBRel
+    rw [show
+        __eo_to_smt (Term.Binary (native_nat_to_int w) runB) =
+          SmtTerm.Binary (native_nat_to_int w) runB by
+      rfl] at hBRel
+    rw [model_eval_binary_eq] at hBRel
+    exact hBRel
+  have hBEval :
+      __smtx_model_eval M (__eo_to_smt b) =
+        SmtValue.Binary (native_nat_to_int w) runB :=
+    EvaluateProofInternal.smt_value_rel_binary_eq
+      (__smtx_model_eval M (__eo_to_smt b))
+      (native_nat_to_int w) runB hBRelValue
+  have hRunBRange :=
+    Smtm.bitvec_payload_range_of_canonical hRunWBNonneg hRunBCanon
+  have hPowZeroFalse :
+      native_zeq 0 (native_int_pow2 runB) = false := by
+    have hPowPos : 0 < native_int_pow2 runB :=
+      EvaluateProofInternal.native_int_pow2_pos_of_nonneg hRunBRange.1
+    simp [native_zeq, SmtEval.native_zeq]
+    exact Int.ne_of_lt hPowPos
+  obtain ⟨runWA, runA, hRunA⟩ :=
+    EvaluateProofInternal.eq_binary_of_signed_bv_value_ne_stuck hRunASmtTy hSignedANe
+  rw [hRunA] at hRunASmtTy
+  change __smtx_typeof (SmtTerm.Binary runWA runA) =
+    SmtType.BitVec w at hRunASmtTy
+  rcases EvaluateProofInternal.smtx_typeof_binary_eq_bitvec_parts hRunASmtTy with
+    ⟨hRunWANonneg, hRunACanon, hRunWANat⟩
+  have hRunWAEq : runWA = native_nat_to_int w :=
+    EvaluateProofInternal.native_nat_to_int_of_int_to_nat_eq hRunWANonneg hRunWANat
+  subst runWA
+  have hRunBLt : runB < 4294967296 := by
+    by_contra hGe
+    apply hRunShiftNe
+    dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
+    rw [hRunB]
+    rw [show __eo_to_z (Term.Binary (native_nat_to_int w) runB) = Term.Numeral runB from rfl,
+      EvaluateProofInternal.eo_int_pow2_literal_stuck_of_ge runB hGe]
+    cases EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) <;>
+      simp [hAEoBv, __bv_bitwidth, __eo_zdiv, __eo_to_bin]
+  have hPowAmt :
+      __eo_ite (__eo_is_z (Term.Numeral runB))
+          (__eo_ite (__eo_is_neg (Term.Numeral runB)) (Term.Numeral 0)
+            (__eo_pow (Term.Numeral 2) (Term.Numeral runB)))
+          (__eo_mk_apply (Term.UOp UserOp.int_pow2)
+            (Term.Numeral runB)) =
+        Term.Numeral (native_int_pow2 runB) :=
+    EvaluateProofInternal.eo_int_pow2_literal_eq runB hRunBLt
+  have hDivTy :
+      __eo_typeof
+          (__eo_to_bin (Term.Numeral (native_nat_to_int w))
+            (Term.Numeral
+              (native_div_total
+                (native_binary_uts (native_nat_to_int w) runA)
+                (native_int_pow2 runB)))) =
+        Term.Apply (Term.UOp UserOp.BitVec)
+          (Term.Numeral (native_nat_to_int w)) := by
+    dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs] at hRunShiftEoBv
+    rw [hRunA, hRunB] at hRunShiftEoBv
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runA)
+      hRunWANonneg hRunACanon
+      (by rw [← hRunA]; exact hSignedANe)] at hRunShiftEoBv
+    simp [__eo_to_z] at hRunShiftEoBv
+    rw [hPowAmt] at hRunShiftEoBv
+    have hsimpa := hRunShiftEoBv
+    try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv, hPowZeroFalse] at hsimpa ⊢
+    exact hsimpa
+  have hRunShiftEq :
+      runShift =
+        Term.Binary (native_nat_to_int w)
+          (native_mod_total
             (native_div_total
               (native_binary_uts (native_nat_to_int w) runA)
               (native_int_pow2 runB))
-            (native_nat_to_int w) (native_nat_to_int w) hDivTy
-        dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-        rw [hRunA, hRunB]
-        rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
-          (w := native_nat_to_int w) (n := runA)
-          hRunWANonneg hRunACanon
-          (by rw [← hRunA]; exact hSignedANe)]
-        simp [__eo_to_z]
-        rw [hPowAmt]
-        have hsimpa := hToBin
-        try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv, hPowZeroFalse] at hsimpa ⊢
-        exact hsimpa
-      rw [hRunShiftEq]
-      constructor
-      · rw [show
-            __smtx_typeof
-                (SmtTerm.bvashr (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_typeof_bv_op_2
-                (__smtx_typeof (__eo_to_smt a))
-                (__smtx_typeof (__eo_to_smt b)) by
-          rw [__smtx_typeof.eq_def] <;> simp only]
-        rw [hATy, hBTy]
-        simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
-        change SmtType.BitVec w =
-          __smtx_typeof
-            (SmtTerm.Binary (native_nat_to_int w)
-              (native_mod_total
-                (native_div_total
-                  (native_binary_uts (native_nat_to_int w) runA)
-                  (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w))))
-        rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
-      · have hARelValue :
-            RuleProofs.smt_value_rel
-              (__smtx_model_eval M (__eo_to_smt a))
-              (SmtValue.Binary (native_nat_to_int w) runA) := by
-          rw [hRunA] at hARel
-          rw [show
-              __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
-                SmtTerm.Binary (native_nat_to_int w) runA by
-            rfl] at hARel
-          rw [model_eval_binary_eq] at hARel
-          exact hARel
-        have hAEval :
-            __smtx_model_eval M (__eo_to_smt a) =
-              SmtValue.Binary (native_nat_to_int w) runA :=
-          EvaluateProofInternal.smt_value_rel_binary_eq
+            (native_int_pow2 (native_nat_to_int w))) := by
+    have hToBin :=
+      EvaluateProofInternal.eo_to_bin_numeral_eq_of_typeof_bitvec
+        (native_div_total
+          (native_binary_uts (native_nat_to_int w) runA)
+          (native_int_pow2 runB))
+        (native_nat_to_int w) (native_nat_to_int w) hDivTy
+    dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
+    rw [hRunA, hRunB]
+    rw [EvaluateProofInternal.eo_signed_bv_value_binary_eq_uts
+      (w := native_nat_to_int w) (n := runA)
+      hRunWANonneg hRunACanon
+      (by rw [← hRunA]; exact hSignedANe)]
+    simp [__eo_to_z]
+    rw [hPowAmt]
+    have hsimpa := hToBin
+    try simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv, hPowZeroFalse] at hsimpa ⊢
+    exact hsimpa
+  rw [hRunShiftEq]
+  constructor
+  · rw [show
+        __smtx_typeof
+            (SmtTerm.bvashr (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_typeof_bv_op_2
+            (__smtx_typeof (__eo_to_smt a))
+            (__smtx_typeof (__eo_to_smt b)) by
+      rw [__smtx_typeof.eq_def] <;> simp only]
+    rw [hATy, hBTy]
+    simp [__smtx_typeof_bv_op_2, native_ite, native_nateq]
+    change SmtType.BitVec w =
+      __smtx_typeof
+        (SmtTerm.Binary (native_nat_to_int w)
+          (native_mod_total
+            (native_div_total
+              (native_binary_uts (native_nat_to_int w) runA)
+              (native_int_pow2 runB))
+            (native_int_pow2 (native_nat_to_int w))))
+    rw [EvaluateProofInternal.smtx_typeof_binary_mod_nat_to_int]
+  · have hARelValue :
+        RuleProofs.smt_value_rel
+          (__smtx_model_eval M (__eo_to_smt a))
+          (SmtValue.Binary (native_nat_to_int w) runA) := by
+      rw [hRunA] at hARel
+      rw [show
+          __eo_to_smt (Term.Binary (native_nat_to_int w) runA) =
+            SmtTerm.Binary (native_nat_to_int w) runA by
+        rfl] at hARel
+      rw [model_eval_binary_eq] at hARel
+      exact hARel
+    have hAEval :
+        __smtx_model_eval M (__eo_to_smt a) =
+          SmtValue.Binary (native_nat_to_int w) runA :=
+      EvaluateProofInternal.smt_value_rel_binary_eq
+        (__smtx_model_eval M (__eo_to_smt a))
+        (native_nat_to_int w) runA hARelValue
+    rw [show
+        __smtx_model_eval M
+            (SmtTerm.bvashr (__eo_to_smt a) (__eo_to_smt b)) =
+          __smtx_model_eval_bvashr
             (__smtx_model_eval M (__eo_to_smt a))
-            (native_nat_to_int w) runA hARelValue
-        rw [show
-            __smtx_model_eval M
-                (SmtTerm.bvashr (__eo_to_smt a) (__eo_to_smt b)) =
-              __smtx_model_eval_bvashr
-                (__smtx_model_eval M (__eo_to_smt a))
-                (__smtx_model_eval M (__eo_to_smt b)) by
-          rw [__smtx_model_eval.eq_def] <;> simp only]
-        rw [hAEval, hBEval]
-        rw [EvaluateProofInternal.smtx_model_eval_bvashr_binary_eq_signed_div
-          hRunWANonneg hRunACanon hRunBCanon]
-        change
-          RuleProofs.smt_value_rel
-            (SmtValue.Binary (native_nat_to_int w)
-              (native_mod_total
-                (native_div_total
-                  (native_binary_uts (native_nat_to_int w) runA)
-                  (native_int_pow2 runB))
-                (native_int_pow2 (native_nat_to_int w))))
-            (__smtx_model_eval M
-              (SmtTerm.Binary (native_nat_to_int w)
-                (native_mod_total
-                  (native_div_total
-                    (native_binary_uts (native_nat_to_int w) runA)
-                    (native_int_pow2 runB))
-                  (native_int_pow2 (native_nat_to_int w)))))
-        rw [model_eval_binary_eq]
-        exact RuleProofs.smt_value_rel_refl _
-    case Numeral runN =>
-      rw [hRunA] at hRunASmtTy
-      change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-        at hRunASmtTy
-      rw [typeof_numeral_eq] at hRunASmtTy
-      cases hRunASmtTy
-    case Rational runQ =>
-      rw [hRunA] at hRunASmtTy
-      change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-        at hRunASmtTy
-      rw [typeof_rational_eq] at hRunASmtTy
-      cases hRunASmtTy
-    case String runS =>
-      rw [hRunA] at hRunASmtTy
-      change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-        at hRunASmtTy
-      rw [typeof_string_eq] at hRunASmtTy
-      cases hValid : native_string_valid runS <;>
-        simp [native_ite, hValid] at hRunASmtTy
-    all_goals
-      have hSignedStuck :
-          EvaluateProofInternal.eo_signed_bv_value (__run_evaluate a) = Term.Stuck := by
-        rw [hRunA]
-        apply EvaluateProofInternal.eo_signed_bv_value_eq_stuck_of_not_binary
-        · rintro ⟨w, n, hEq⟩
-          cases hEq
-        · rintro ⟨s, hEq⟩
-          cases hEq
-      have hRunShiftStuck : runShift = Term.Stuck := by
-        dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-        rw [hRunB, hSignedStuck]
-        simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv,
-          __eo_to_bin, __eo_is_z, __eo_is_z_internal, __eo_is_neg,
-          native_ite, native_teq]
-      exact False.elim (hRunShiftNe hRunShiftStuck)
-  case Numeral runN =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Numeral runN) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_numeral_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case Rational runQ =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.Rational runQ) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_rational_eq] at hRunBSmtTy
-    cases hRunBSmtTy
-  case String runS =>
-    rw [hRunB] at hRunBSmtTy
-    change __smtx_typeof (SmtTerm.String runS) = SmtType.BitVec w
-      at hRunBSmtTy
-    rw [typeof_string_eq] at hRunBSmtTy
-    cases hValid : native_string_valid runS <;>
-      simp [native_ite, hValid] at hRunBSmtTy
-  all_goals
-    have hRunShiftStuck : runShift = Term.Stuck := by
-      dsimp [runShift, EvaluateProofInternal.eo_eval_bvashr_rhs]
-      rw [hRunB]
-      simp [hAEoBv, __bv_bitwidth, __eo_to_z, __eo_zdiv,
-        __eo_to_bin, __eo_is_z, __eo_is_z_internal, __eo_is_neg,
-        __eo_mk_apply, native_ite, native_teq]
-    exact False.elim (hRunShiftNe hRunShiftStuck)
+            (__smtx_model_eval M (__eo_to_smt b)) by
+      rw [__smtx_model_eval.eq_def] <;> simp only]
+    rw [hAEval, hBEval]
+    rw [EvaluateProofInternal.smtx_model_eval_bvashr_binary_eq_signed_div
+      hRunWANonneg hRunACanon hRunBCanon]
+    change
+      RuleProofs.smt_value_rel
+        (SmtValue.Binary (native_nat_to_int w)
+          (native_mod_total
+            (native_div_total
+              (native_binary_uts (native_nat_to_int w) runA)
+              (native_int_pow2 runB))
+            (native_int_pow2 (native_nat_to_int w))))
+        (__smtx_model_eval M
+          (SmtTerm.Binary (native_nat_to_int w)
+            (native_mod_total
+              (native_div_total
+                (native_binary_uts (native_nat_to_int w) runA)
+                (native_int_pow2 runB))
+              (native_int_pow2 (native_nat_to_int w)))))
+    rw [model_eval_binary_eq]
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.run_evaluate_sound_apply_bvsub_core
     (M : SmtModel) (hM : model_wf M)

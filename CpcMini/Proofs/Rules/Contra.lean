@@ -35,7 +35,7 @@ by
             have hContraFalse :
                 __eo_prog_contra (Proof.pf x1) (Proof.pf (Term.Apply (Term.UOp UserOp.not) x1)) =
                   Term.Boolean false := by
-              rw [__eo_prog_contra, hEqTerm]
+              simp only [__eo_prog_contra, hEqTerm]
               simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not]
             simp [RuleProofs.eo_has_bool_type, hContraFalse, __smtx_typeof]
           · have hEqNe : __eo_eq x1 a ≠ Term.Boolean true := by
@@ -51,7 +51,7 @@ by
             have hContraStuck :
                 __eo_prog_contra (Proof.pf x1) (Proof.pf (Term.Apply (Term.UOp UserOp.not) a)) =
                   Term.Stuck := by
-              rw [__eo_prog_contra]
+              simp only [__eo_prog_contra]
               simp [__eo_requires, native_teq, native_ite, hEqNe]
             exact False.elim (hProg hContraStuck)
           | _ =>

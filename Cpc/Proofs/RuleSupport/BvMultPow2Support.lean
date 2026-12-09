@@ -75,30 +75,6 @@ def bvMultPow2UpperPrem (size n u : Term) : Term :=
         (Term.Apply (Term.UOp UserOp.int_log2) (bvMultPow2Diff size n))))
       (Term.Numeral 1))
 
-private theorem eo_typeof_concat_args_bitvec_of_ne_stuck_mult_pow2
-    {A B : Term} (h : __eo_typeof_concat A B ≠ Term.Stuck) :
-    ∃ n m,
-      A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
-      B = Term.Apply (Term.UOp UserOp.BitVec) m := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec => exact ⟨n, m, rfl, rfl⟩
-                      | _ => simp [__eo_typeof_concat] at h
-                  | _ => simp [__eo_typeof_concat] at h
-              | _ => simp [__eo_typeof_concat] at h
-          | _ => simp [__eo_typeof_concat] at h
-      | _ => simp [__eo_typeof_concat] at h
-  | _ => simp [__eo_typeof_concat] at h
-
 private theorem bv_mult_pow2_context
     (z size n exponent u : Term) :
     RuleProofs.eo_has_smt_translation z ->
@@ -198,7 +174,7 @@ private theorem bv_mult_pow2_context
         (bvExtractTerm (Term.Apply (Term.UOp UserOp.bvneg) z)
           u (Term.Numeral 0)))
       (__eo_typeof (bvMultPow2Zeros exponent)) ≠ Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_mult_pow2 hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨extractWidth, zeroWidth, hExtractTy, hZerosTy⟩
   have hZerosNe : __eo_typeof (bvMultPow2Zeros exponent) ≠ Term.Stuck := by
     rw [hZerosTy]
@@ -207,7 +183,7 @@ private theorem bv_mult_pow2_context
   change __eo_typeof_concat
       (__eo_typeof (bvMultPow2Const exponent (Term.Numeral 0)))
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck at hZerosNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_mult_pow2 hZerosNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hZerosNe with
     ⟨exponentWidth, _emptyWidth, hZeroConstTy, _hEmptyTy⟩
   have hExponentNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation exponent hExponentTrans
@@ -377,7 +353,7 @@ private theorem bv_mult_pow2_direct_context
         (bvExtractTerm (Term.Apply (Term.UOp UserOp.bvneg) z)
           u (Term.Numeral 0)))
       (__eo_typeof (bvMultPow2Zeros exponent)) ≠ Term.Stuck at hRhsNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_mult_pow2 hRhsNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hRhsNe with
     ⟨extractWidth, zeroWidth, hExtractTy, hZerosTy⟩
   have hZerosNe : __eo_typeof (bvMultPow2Zeros exponent) ≠ Term.Stuck := by
     rw [hZerosTy]
@@ -386,7 +362,7 @@ private theorem bv_mult_pow2_direct_context
   change __eo_typeof_concat
       (__eo_typeof (bvMultPow2Const exponent (Term.Numeral 0)))
       (__eo_typeof (Term.Binary 0 0)) ≠ Term.Stuck at hZerosNe
-  rcases eo_typeof_concat_args_bitvec_of_ne_stuck_mult_pow2 hZerosNe with
+  rcases RuleProofs.eo_typeof_concat_args_bitvec_of_ne_stuck _ _ hZerosNe with
     ⟨exponentWidth, _emptyWidth, hZeroConstTy, _hEmptyTy⟩
   have hExponentNe :=
     RuleProofs.term_ne_stuck_of_has_smt_translation exponent hExponentTrans
@@ -848,7 +824,6 @@ private theorem eval_bv_mult_pow2_diff
   change __smtx_model_eval M
       (SmtTerm.neg (SmtTerm.int_pow2 (SmtTerm.Numeral W))
         (__eo_to_smt n)) = _
-  rw [__smtx_model_eval.eq_def] <;> simp only
   simp [__smtx_model_eval, hNEval, __smtx_model_eval__,
     __smtx_model_eval_int_pow2]
 
@@ -1549,18 +1524,6 @@ private def bvMultPow2ProgramSkeleton
           (bvMultPow2Nil z))))
     (bvMultPow2Rhs z exponent u)
 
-private theorem bv_mult_pow2_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 theorem bv_mult_pow2_guard_refs
     {size n exponent u sizeRef1 nRef1 exponentRef sizeRef2 nRef2 uRef
       sizeRef3 sizeRef4 nRef3 body : Term} :
@@ -1574,14 +1537,14 @@ theorem bv_mult_pow2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvMultPow2Guard at hGuard
-  rcases bv_mult_pow2_and_true hGuard with ⟨hG8, hN3⟩
-  rcases bv_mult_pow2_and_true hG8 with ⟨hG7, hSize4⟩
-  rcases bv_mult_pow2_and_true hG7 with ⟨hG6, hSize3⟩
-  rcases bv_mult_pow2_and_true hG6 with ⟨hG5, hU⟩
-  rcases bv_mult_pow2_and_true hG5 with ⟨hG4, hN2⟩
-  rcases bv_mult_pow2_and_true hG4 with ⟨hG3, hSize2⟩
-  rcases bv_mult_pow2_and_true hG3 with ⟨hG2, hExponent⟩
-  rcases bv_mult_pow2_and_true hG2 with ⟨hSize1, hN1⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨hG8, hN3⟩
+  rcases eo_and_eq_true_cases hG8 with ⟨hG7, hSize4⟩
+  rcases eo_and_eq_true_cases hG7 with ⟨hG6, hSize3⟩
+  rcases eo_and_eq_true_cases hG6 with ⟨hG5, hU⟩
+  rcases eo_and_eq_true_cases hG5 with ⟨hG4, hN2⟩
+  rcases eo_and_eq_true_cases hG4 with ⟨hG3, hSize2⟩
+  rcases eo_and_eq_true_cases hG3 with ⟨hG2, hExponent⟩
+  rcases eo_and_eq_true_cases hG2 with ⟨hSize1, hN1⟩
   exact ⟨support_eq_of_eo_eq_true size sizeRef1 hSize1,
     support_eq_of_eo_eq_true n nRef1 hN1,
     support_eq_of_eo_eq_true exponent exponentRef hExponent,

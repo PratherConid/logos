@@ -29,7 +29,6 @@ private theorem native_int_pow2_pos_nat (w : native_Nat) :
 private theorem native_to_int_to_real
     (n : native_Int) :
   native_to_int (native_to_real n) = n := by
-  rw [native_to_int, native_to_real, native_mk_rational]
   change Rat.floor ((n : Rat) / (1 : Rat)) = n
   have hDiv : ((n : Rat) / (1 : Rat)) = (n : Rat) := by
     change (n : Rat) * ((1 : Rat)⁻¹) = (n : Rat)
@@ -930,12 +929,12 @@ private theorem bv_poly_norm_rec_bvadd
   have hRec : __get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) =
       __poly_sum (Term.Apply (Term.Apply Term.__eo_List_cons (__get_bv_poly_norm_rec y))
         (__get_bv_poly_norm_summands x)) := by
-    rw [__get_bv_poly_norm_rec]
+    simp only [__get_bv_poly_norm_rec]
     simp [__eo_mk_apply]
   have hSum : __get_bv_poly_norm_summands (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x) =
       Term.Apply (Term.Apply Term.__eo_List_cons (__get_bv_poly_norm_rec y))
         (__get_bv_poly_norm_summands x) := by
-    rw [__get_bv_poly_norm_summands]
+    simp only [__get_bv_poly_norm_summands]
     simp [__eo_mk_apply]
   have hDen : bv_poly_denote M
       (__get_bv_poly_norm_rec (Term.Apply (Term.Apply (Term.UOp UserOp.bvadd) y) x)) =
@@ -1379,66 +1378,6 @@ private theorem bv_poly_norm_rec_sound
         exact bv_poly_int_wf_var hNotStuck
       · rw [hNorm, bv_poly_denote_var]
     cases hEq : t with
-    | UOp op =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | UOp1 op a =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | UOp2 op a b =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | UOp3 op a b c =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | __eo_List =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | __eo_List_nil =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | __eo_List_cons =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | Bool =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | Boolean b =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | Numeral n =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | Rational q =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | String s =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
     | Binary bw n =>
         by_cases hn : n = 0
         · subst n
@@ -1489,11 +1428,6 @@ private theorem bv_poly_norm_rec_sound
               rw [show __eo_to_smt (Term.Binary bw n) = SmtTerm.Binary bw n by rfl]
               rw [model_eval_binary_eq]
             rw [hDenP, hAtom]
-    | «Type» =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
     | Stuck =>
         exfalso
         have hBad : __smtx_typeof (__eo_to_smt Term.Stuck) = SmtType.BitVec w := by
@@ -1612,51 +1546,16 @@ private theorem bv_poly_norm_rec_sound
             simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
               __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
               SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | FunType =>
+    -- Any other term is an atom: the normalizer's last arm makes it a variable.
+    | _ =>
         simpa [hEq] using fallback (by
           simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
             __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
             SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | Var a b =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | DatatypeType s d =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | DatatypeTypeRef s =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | DtcAppType a b =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | DtCons s d i =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | DtSel s d i j =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | USort i =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
-    | UConst i a =>
-        simpa [hEq] using fallback (by
-          simp [hEq, __get_bv_poly_norm_rec, __eo_is_bin,
-            __eo_is_bin_internal, __eo_ite, native_ite, native_teq,
-            SmtEval.native_and, SmtEval.native_not, bv_var_poly])
+  -- The default `decreasing_tactic` is slow over the seven calls of `go`; each goal is a
+  -- subterm bound.
+  termination_by t
+  decreasing_by all_goals (subst_vars; simp +arith)
   exact fun t w hTy => (go t w hTy).1
 
 private theorem poly_mod_coeffs_ne_stuck_right

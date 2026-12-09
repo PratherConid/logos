@@ -26,7 +26,8 @@ private theorem prog_bv_ule_zero_eq_of_ne_stuck (x1 n1 : Term) :
         (Term.Apply (Term.Apply Term.eq x1)
           (Term.Apply (Term.UOp1 UserOp1.int_to_bv n1) (Term.Numeral 0))) := by
   intro hX1 hN1
-  cases x1 <;> cases n1 <;> simp [__eo_prog_bv_ule_zero] at hX1 hN1 ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hX1` and `hN1`.
+  simp only [__eo_prog_bv_ule_zero]
 
 private theorem typeof_args_of_prog_bv_ule_zero_bool (x1 n1 : Term) :
     __eo_typeof (__eo_prog_bv_ule_zero x1 n1) = Term.Bool ->

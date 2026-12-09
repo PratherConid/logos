@@ -24,9 +24,11 @@ private theorem smt_eval_and_eq_true
     __smtx_model_eval_and v₁ v₂ = SmtValue.Boolean true ->
     v₁ = SmtValue.Boolean true ∧ v₂ = SmtValue.Boolean true := by
   intro h
-  cases v₁ <;> cases v₂ <;> simp [__smtx_model_eval_and] at h
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp [SmtEval.native_and] at h ⊢
+  -- Split on the function's two arms, not on the two values (196 goals).
+  unfold __smtx_model_eval_and at h
+  split at h
+  next b₁ b₂ => simpa [SmtEval.native_and] using h
+  next => cases h
 
 private theorem smt_eval_not_eq_true
     {v : SmtValue} :
@@ -57,53 +59,50 @@ private theorem distinct_pairs_true_not_mem
   | Term.Apply f a, h => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [typedListEvalElems, typedListElems]
-          | _ =>
-              change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-              simp [__smtx_model_eval] at h
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [typedListEvalElems, typedListElems]
+          · simp [__eo_to_smt_distinct_pairs, hOp, __smtx_model_eval] at h
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (SmtTerm.not (SmtTerm.eq s (__eo_to_smt x)))
-                          (__eo_to_smt_distinct_pairs s a)) =
-                      SmtValue.Boolean true at h
-                  rw [RuleProofs.model_eval_and_eq] at h
-                  rcases smt_eval_and_eq_true h with ⟨hHead, hTail⟩
-                  rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq] at hHead
-                  have hEqFalse :
-                      __smtx_model_eval_eq
-                          (__smtx_model_eval M s)
-                          (__smtx_model_eval M (__eo_to_smt x)) =
-                        SmtValue.Boolean false :=
-                    smt_eval_not_eq_true hHead
-                  have hNe :
-                      __smtx_model_eval M s ≠
-                        __smtx_model_eval M (__eo_to_smt x) :=
-                    smt_eval_eq_false_implies_ne hEqFalse
-                  have hNotTail :
-                      __smtx_model_eval M s ∉ typedListEvalElems M a :=
-                    distinct_pairs_true_not_mem M s a hTail
-                  simp [typedListEvalElems, typedListElems, hNe]
-                  intro y hy hEq
-                  apply hNotTail
-                  rw [typedListEvalElems]
-                  have hyMap :
-                      __smtx_model_eval M (__eo_to_smt y) ∈
-                        (typedListElems a).map
-                          (fun x => __smtx_model_eval M (__eo_to_smt x)) :=
-                    List.mem_map_of_mem hy
-                  rw [hEq] at hyMap
-                  exact hyMap
-              | _ =>
-                  change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-                  simp [__smtx_model_eval] at h
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                change
+                  __smtx_model_eval M
+                      (SmtTerm.and
+                        (SmtTerm.not (SmtTerm.eq s (__eo_to_smt x)))
+                        (__eo_to_smt_distinct_pairs s a)) =
+                    SmtValue.Boolean true at h
+                rw [RuleProofs.model_eval_and_eq] at h
+                rcases smt_eval_and_eq_true h with ⟨hHead, hTail⟩
+                rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq] at hHead
+                have hEqFalse :
+                    __smtx_model_eval_eq
+                        (__smtx_model_eval M s)
+                        (__smtx_model_eval M (__eo_to_smt x)) =
+                      SmtValue.Boolean false :=
+                  smt_eval_not_eq_true hHead
+                have hNe :
+                    __smtx_model_eval M s ≠
+                      __smtx_model_eval M (__eo_to_smt x) :=
+                  smt_eval_eq_false_implies_ne hEqFalse
+                have hNotTail :
+                    __smtx_model_eval M s ∉ typedListEvalElems M a :=
+                  distinct_pairs_true_not_mem M s a hTail
+                simp [typedListEvalElems, typedListElems, hNe]
+                intro y hy hEq
+                apply hNotTail
+                rw [typedListEvalElems]
+                have hyMap :
+                    __smtx_model_eval M (__eo_to_smt y) ∈
+                      (typedListElems a).map
+                        (fun x => __smtx_model_eval M (__eo_to_smt x)) :=
+                  List.mem_map_of_mem hy
+                rw [hEq] at hyMap
+                exact hyMap
+              · simp [__eo_to_smt_distinct_pairs, hOp, __smtx_model_eval] at h
           | _ =>
               change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
               simp [__smtx_model_eval] at h
@@ -192,36 +191,33 @@ private theorem distinct_true_nodup
   | Term.Apply f a, h => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [typedListEvalElems, typedListElems]
-          | _ =>
-              change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-              simp [__smtx_model_eval] at h
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [typedListEvalElems, typedListElems]
+          · simp [__eo_to_smt_distinct, hOp, __smtx_model_eval] at h
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
-                          (__eo_to_smt_distinct a)) =
-                      SmtValue.Boolean true at h
-                  rw [RuleProofs.model_eval_and_eq] at h
-                  rcases smt_eval_and_eq_true h with ⟨hPairs, hTail⟩
-                  have hNotMem :
-                      __smtx_model_eval M (__eo_to_smt x) ∉
-                        typedListEvalElems M a :=
-                    distinct_pairs_true_not_mem M (__eo_to_smt x) a hPairs
-                  have hTailNodup : (typedListEvalElems M a).Nodup :=
-                    distinct_true_nodup M a hTail
-                  rw [typedListEvalElems, typedListElems]
-                  exact (Iff.mpr List.nodup_cons ⟨hNotMem, hTailNodup⟩)
-              | _ =>
-                  change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
-                  simp [__smtx_model_eval] at h
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                change
+                  __smtx_model_eval M
+                      (SmtTerm.and
+                        (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
+                        (__eo_to_smt_distinct a)) =
+                    SmtValue.Boolean true at h
+                rw [RuleProofs.model_eval_and_eq] at h
+                rcases smt_eval_and_eq_true h with ⟨hPairs, hTail⟩
+                have hNotMem :
+                    __smtx_model_eval M (__eo_to_smt x) ∉
+                      typedListEvalElems M a :=
+                  distinct_pairs_true_not_mem M (__eo_to_smt x) a hPairs
+                have hTailNodup : (typedListEvalElems M a).Nodup :=
+                  distinct_true_nodup M a hTail
+                rw [typedListEvalElems, typedListElems]
+                exact (Iff.mpr List.nodup_cons ⟨hNotMem, hTailNodup⟩)
+              · simp [__eo_to_smt_distinct, hOp, __smtx_model_eval] at h
           | _ =>
               change __smtx_model_eval M SmtTerm.None = SmtValue.Boolean true at h
               simp [__smtx_model_eval] at h
@@ -357,33 +353,32 @@ private theorem typed_list_is_list_true
   | Term.Apply f a, hNN => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [__eo_to_smt_typed_list_elem_type] at hNN
-              simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-                __eo_requires, __eo_is_list_nil,
-                __eo_is_list_nil__at__at_TypedList_cons, native_teq,
-                native_ite, native_not, SmtEval.native_not]
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hNN
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [__eo_to_smt_typed_list_elem_type] at hNN
+            simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
+              __eo_requires, __eo_is_list_nil,
+              __eo_is_list_nil__at__at_TypedList_cons, native_teq,
+              native_ite, native_not, SmtEval.native_not]
+          · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hNN with
-                    ⟨_hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
-                  have hTailList := typed_list_is_list_true a hTailNN
-                  have hTailGetNN :
-                      __eo_get_nil_rec
-                        (Term.UOp UserOp._at__at_TypedList_cons) a ≠
-                        Term.Stuck :=
-                    typed_list_cons_is_list_true_get_nil_ne_stuck hTailList
-                  simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-                    __eo_requires, hTailGetNN, native_teq, native_ite,
-                    native_not, SmtEval.native_not]
-              | _ =>
-                  simp [__eo_to_smt_typed_list_elem_type] at hNN
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                rcases typed_list_cons_type_parts x a hNN with
+                  ⟨_hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
+                have hTailList := typed_list_is_list_true a hTailNN
+                have hTailGetNN :
+                    __eo_get_nil_rec
+                      (Term.UOp UserOp._at__at_TypedList_cons) a ≠
+                      Term.Stuck :=
+                  typed_list_cons_is_list_true_get_nil_ne_stuck hTailList
+                simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
+                  __eo_requires, hTailGetNN, native_teq, native_ite,
+                  native_not, SmtEval.native_not]
+              · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
           | _ =>
               simp [__eo_to_smt_typed_list_elem_type] at hNN
       | _ =>
@@ -453,44 +448,43 @@ private theorem typed_list_erase_all_rec_eq_self_of_not_mem
   | Term.Apply f a, hNN, hNotMem => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [__eo_list_erase_all_rec]
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hNN
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [__eo_list_erase_all_rec]
+          · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
       | Apply g y =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts y a hNN with
-                    ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
-                  have hYNe : y ≠ Term.Stuck :=
-                    term_ne_stuck_of_smt_type_non_none y hHeadNN
-                  have hTailNe : a ≠ Term.Stuck := by
-                    intro hA
-                    subst a
-                    simp [__eo_to_smt_typed_list_elem_type] at hTailNN
-                  have hxy : x ≠ y := by
-                    intro hEq
-                    apply hNotMem
-                    simp [typedListElems, hEq]
-                  have hyx : y ≠ x := by
-                    intro hEq
-                    exact hxy hEq.symm
-                  have hTailNotMem : x ∉ typedListElems a := by
-                    intro hx
-                    apply hNotMem
-                    simp [typedListElems, hx]
-                  have hTail :=
-                    typed_list_erase_all_rec_eq_self_of_not_mem x hXNe
-                      a hTailNN hTailNotMem
-                  simp [__eo_list_erase_all_rec, __eo_eq,
-                    __eo_not, __eo_prepend_if,
-                    hyx, hTail, native_teq,
-                    native_not, SmtEval.native_not]
-              | _ =>
-                  simp [__eo_to_smt_typed_list_elem_type] at hNN
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                rcases typed_list_cons_type_parts y a hNN with
+                  ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
+                have hYNe : y ≠ Term.Stuck :=
+                  term_ne_stuck_of_smt_type_non_none y hHeadNN
+                have hTailNe : a ≠ Term.Stuck := by
+                  intro hA
+                  subst a
+                  simp [__eo_to_smt_typed_list_elem_type] at hTailNN
+                have hxy : x ≠ y := by
+                  intro hEq
+                  apply hNotMem
+                  simp [typedListElems, hEq]
+                have hyx : y ≠ x := by
+                  intro hEq
+                  exact hxy hEq.symm
+                have hTailNotMem : x ∉ typedListElems a := by
+                  intro hx
+                  apply hNotMem
+                  simp [typedListElems, hx]
+                have hTail :=
+                  typed_list_erase_all_rec_eq_self_of_not_mem x hXNe
+                    a hTailNN hTailNotMem
+                simp [__eo_list_erase_all_rec, __eo_eq,
+                  __eo_not, __eo_prepend_if,
+                  hyx, hTail, native_teq,
+                  native_not, SmtEval.native_not]
+              · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
           | _ =>
               simp [__eo_to_smt_typed_list_elem_type] at hNN
       | _ =>
@@ -528,39 +522,38 @@ private theorem typed_list_setof_rec_eq_self_of_nodup :
   | Term.Apply f a, hNN, hNodup => by
       cases f with
       | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              simp [__eo_list_setof_rec]
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hNN
+          -- Test the one operator that matters, not every `UserOp`.
+          by_cases hOp : op = UserOp._at__at_TypedList_nil
+          · subst hOp
+            simp [__eo_list_setof_rec]
+          · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
       | Apply g x =>
           cases g with
           | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hNN with
-                    ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
-                  rcases List.nodup_cons.mp (by
-                    simpa [typedListElems] using hNodup) with
-                    ⟨hNotMem, hTailNodup⟩
-                  have hXNe : x ≠ Term.Stuck :=
-                    term_ne_stuck_of_smt_type_non_none x hHeadNN
-                  have hTailNe : a ≠ Term.Stuck := by
-                    intro hA
-                    subst a
-                    simp [__eo_to_smt_typed_list_elem_type] at hTailNN
-                  have hSetTail :=
-                    typed_list_setof_rec_eq_self_of_nodup a hTailNN
-                      (by simpa [typedListElems] using hTailNodup)
-                  have hErase :
-                      __eo_list_erase_all_rec (__eo_list_setof_rec a) x = a := by
-                    rw [hSetTail]
-                    exact typed_list_erase_all_rec_eq_self_of_not_mem x hXNe
-                      a hTailNN hNotMem
-                  simp [__eo_list_setof_rec, __eo_mk_apply,
-                    hErase]
-              | _ =>
-                  simp [__eo_to_smt_typed_list_elem_type] at hNN
+              by_cases hOp : op = UserOp._at__at_TypedList_cons
+              · subst hOp
+                rcases typed_list_cons_type_parts x a hNN with
+                  ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
+                rcases List.nodup_cons.mp (by
+                  simpa [typedListElems] using hNodup) with
+                  ⟨hNotMem, hTailNodup⟩
+                have hXNe : x ≠ Term.Stuck :=
+                  term_ne_stuck_of_smt_type_non_none x hHeadNN
+                have hTailNe : a ≠ Term.Stuck := by
+                  intro hA
+                  subst a
+                  simp [__eo_to_smt_typed_list_elem_type] at hTailNN
+                have hSetTail :=
+                  typed_list_setof_rec_eq_self_of_nodup a hTailNN
+                    (by simpa [typedListElems] using hTailNodup)
+                have hErase :
+                    __eo_list_erase_all_rec (__eo_list_setof_rec a) x = a := by
+                  rw [hSetTail]
+                  exact typed_list_erase_all_rec_eq_self_of_not_mem x hXNe
+                    a hTailNN hNotMem
+                simp [__eo_list_setof_rec, __eo_mk_apply,
+                  hErase]
+              · simp [__eo_to_smt_typed_list_elem_type, hOp] at hNN
           | _ =>
               simp [__eo_to_smt_typed_list_elem_type] at hNN
       | _ =>
@@ -597,7 +590,7 @@ private theorem typed_list_setof_eq_self_of_nodup
     __eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons) xs = xs := by
   have hList := typed_list_is_list_true xs hNN
   have hSetRec := typed_list_setof_rec_eq_self_of_nodup xs hNN hNodup
-  rw [__eo_list_setof, hList, hSetRec]
+  simp only [__eo_list_setof, hList, hSetRec]
   simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not]
 
 private theorem distinct_false_shape_of_typeof_bool
@@ -616,75 +609,22 @@ private theorem distinct_false_shape_of_typeof_bool
   intro hTy
   have hProg : __eo_prog_distinct_false a1 ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
-  cases a1 with
-  | Apply f rhs =>
-      cases rhs with
-      | Boolean b =>
-          cases b with
-          | false =>
-              cases f with
-              | Apply g lhs =>
-                  cases g with
-                  | UOp op =>
-                      cases op with
-                      | eq =>
-                          cases lhs with
-                          | Apply d xs =>
-                              cases d with
-                              | UOp op =>
-                                  cases op with
-                                  | distinct =>
-                                      let guard :=
-                                        __eo_eq
-                                          (__eo_list_setof
-                                            (Term.UOp UserOp._at__at_TypedList_cons) xs)
-                                          xs
-                                      have hReq :
-                                          __eo_requires guard (Term.Boolean false)
-                                            (Term.Apply
-                                              (Term.Apply (Term.UOp UserOp.eq)
-                                                (Term.Apply (Term.UOp UserOp.distinct) xs))
-                                              (Term.Boolean false)) ≠
-                                            Term.Stuck := by
-                                        simpa [__eo_prog_distinct_false, guard] using hProg
-                                      have hGuard : guard = Term.Boolean false :=
-                                        eo_requires_arg_eq_of_ne_stuck hReq
-                                      refine ⟨xs, rfl, ?_, ?_⟩
-                                      · simpa [guard] using hGuard
-                                      · intro hStuck
-                                        have : guard = Term.Stuck := by
-                                          simpa [guard] using hStuck
-                                        rw [hGuard] at this
-                                        cases this
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | true =>
-              exfalso
-              apply hProg
-              cases f <;> simp [__eo_prog_distinct_false]
-      | _ =>
-          exfalso
-          apply hProg
-          cases f <;> simp [__eo_prog_distinct_false]
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Split on the program's two arms, not on every constructor of `a1`.
+  unfold __eo_prog_distinct_false at hProg
+  split at hProg
+  next xs =>
+    let guard :=
+      __eo_eq (__eo_list_setof (Term.UOp UserOp._at__at_TypedList_cons) xs) xs
+    have hGuard : guard = Term.Boolean false :=
+      eo_requires_arg_eq_of_ne_stuck hProg
+    refine ⟨xs, rfl, ?_, ?_⟩
+    · simpa [guard] using hGuard
+    · intro hStuck
+      have : guard = Term.Stuck := by
+        simpa [guard] using hStuck
+      rw [hGuard] at this
+      cases this
+  next => exact absurd rfl hProg
 
 private theorem prog_distinct_false_eq_arg_of_typeof_bool
     (a1 : Term) :

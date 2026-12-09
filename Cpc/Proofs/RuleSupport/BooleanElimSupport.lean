@@ -233,45 +233,35 @@ private theorem eq_args_bool_of_result_type
   exact ⟨RuleProofs.eo_typeof_bool_implies_has_bool_type A hATrans hATypeof,
     RuleProofs.eo_typeof_bool_implies_has_bool_type B hBTrans hBTypeof⟩
 
+/-- An `equiv_elim1` step that is not stuck has an equality as its premise. -/
+private theorem equiv_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2 := by
+  -- One split on the program, instead of a case split down to its catch-all arm.
+  unfold __eo_prog_equiv_elim1 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
+
 private theorem typed_equiv_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_typeof (__eo_prog_equiv_elim1 (Proof.pf x1)) = Term.Bool ->
     __eo_prog_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_equiv_elim1 (Proof.pf x1)) := by
   intro hX1Bool hResultTy hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  have hTyData := hResultTy
-                  simp [__eo_prog_equiv_elim1] at hTyData
-                  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
-                    (__eo_typeof_or (__eo_typeof F2) Term.Bool) = Term.Bool at hTyData
-                  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                    CnfSupport.typeof_not_eq_bool
-                      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
-                  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                    CnfSupport.typeof_clause2_right_eq_bool hTyData
-                  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
-                    ⟨hF1Bool, hF2Bool⟩
-                  exact clause2_has_bool_type (Term.Apply (Term.UOp UserOp.not) F1) F2
-                    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool) hF2Bool
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases equiv_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
+    (__eo_typeof_or (__eo_typeof F2) Term.Bool) = Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_clause2_right_eq_bool hTyData
+  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type (Term.Apply (Term.UOp UserOp.not) F1) F2
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool) hF2Bool
 
 private theorem facts_equiv_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -281,46 +271,35 @@ private theorem facts_equiv_elim1_impl
     __eo_prog_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_equiv_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hResultTy hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  have hTyData := hResultTy
-                  simp [__eo_prog_equiv_elim1] at hTyData
-                  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
-                    (__eo_typeof_or (__eo_typeof F2) Term.Bool) = Term.Bool at hTyData
-                  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                    CnfSupport.typeof_not_eq_bool
-                      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
-                  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                    CnfSupport.typeof_clause2_right_eq_bool hTyData
-                  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
-                    ⟨hF1Bool, hF2Bool⟩
-                  rcases eq_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
-                    hBothTrue | hBothFalse
-                  · exact CnfSupport.clause2_right_true M hM
-                      (Term.Apply (Term.UOp UserOp.not) F1) F2
-                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                      hBothTrue.2
-                  · exact CnfSupport.clause2_left_true M hM
-                      (Term.Apply (Term.UOp UserOp.not) F1) F2
-                      (RuleProofs.eo_interprets_not_of_false M F1 hBothFalse.1) hF2Bool
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases equiv_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
+    (__eo_typeof_or (__eo_typeof F2) Term.Bool) = Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_clause2_right_eq_bool hTyData
+  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  rcases eq_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
+    hBothTrue | hBothFalse
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1) F2
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+      hBothTrue.2
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1) F2
+      (RuleProofs.eo_interprets_not_of_false M F1 hBothFalse.1) hF2Bool
+
+/-- An `equiv_elim2` step that is not stuck has an equality as its premise. -/
+private theorem equiv_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2 := by
+  unfold __eo_prog_equiv_elim2 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_equiv_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
@@ -328,40 +307,20 @@ private theorem typed_equiv_elim2_impl (x1 : Term) :
     __eo_prog_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_equiv_elim2 (Proof.pf x1)) := by
   intro hX1Bool hResultTy hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  have hTyData := hResultTy
-                  simp [__eo_prog_equiv_elim2] at hTyData
-                  change __eo_typeof_or (__eo_typeof F1)
-                    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
-                      Term.Bool at hTyData
-                  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                    CnfSupport.typeof_clause2_left_eq_bool hTyData
-                  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                    CnfSupport.typeof_not_eq_bool
-                      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
-                  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
-                    ⟨hF1Bool, hF2Bool⟩
-                  exact clause2_has_bool_type F1 (Term.Apply (Term.UOp UserOp.not) F2)
-                    hF1Bool (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases equiv_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof F1)
+    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_clause2_left_eq_bool hTyData
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
+  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type F1 (Term.Apply (Term.UOp UserOp.not) F2)
+    hF1Bool (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 private theorem facts_equiv_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -371,46 +330,26 @@ private theorem facts_equiv_elim2_impl
     __eo_prog_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_equiv_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hResultTy hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  have hTyData := hResultTy
-                  simp [__eo_prog_equiv_elim2] at hTyData
-                  change __eo_typeof_or (__eo_typeof F1)
-                    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
-                      Term.Bool at hTyData
-                  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                    CnfSupport.typeof_clause2_left_eq_bool hTyData
-                  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                    CnfSupport.typeof_not_eq_bool
-                      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
-                  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
-                    ⟨hF1Bool, hF2Bool⟩
-                  rcases eq_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
-                    hBothTrue | hBothFalse
-                  · exact CnfSupport.clause2_left_true M hM F1
-                      (Term.Apply (Term.UOp UserOp.not) F2) hBothTrue.1
-                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                  · exact CnfSupport.clause2_right_true M hM F1
-                      (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
-                      (RuleProofs.eo_interprets_not_of_false M F2 hBothFalse.2)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases equiv_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof F1)
+    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_clause2_left_eq_bool hTyData
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
+  rcases eq_args_bool_of_result_type F1 F2 hX1Bool hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  rcases eq_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
+    hBothTrue | hBothFalse
+  · exact CnfSupport.clause2_left_true M hM F1
+      (Term.Apply (Term.UOp UserOp.not) F2) hBothTrue.1
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
+  · exact CnfSupport.clause2_right_true M hM F1
+      (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
+      (RuleProofs.eo_interprets_not_of_false M F2 hBothFalse.2)
 
 theorem cmd_step_and_elim_properties
     (M : SmtModel) (hM : model_wf M)
@@ -763,63 +702,38 @@ by
       change Term.Stuck ≠ Term.Stuck at hProg
       exact False.elim (hProg rfl)
 
+/-- A `not_equiv_elim1` step that is not stuck has a negated equality as its premise. -/
+private theorem not_equiv_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) := by
+  unfold __eo_prog_not_equiv_elim1 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
+
 private theorem typed_not_equiv_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_typeof (__eo_prog_not_equiv_elim1 (Proof.pf x1)) = Term.Bool ->
     __eo_prog_not_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_equiv_elim1 (Proof.pf x1)) := by
   intro hX1Bool hResultTy hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hEqBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              have hTyData := hResultTy
-                              simp [__eo_prog_not_equiv_elim1] at hTyData
-                              change __eo_typeof_or (__eo_typeof F1)
-                                (__eo_typeof_or (__eo_typeof F2) Term.Bool) =
-                                  Term.Bool at hTyData
-                              have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                                CnfSupport.typeof_clause2_left_eq_bool hTyData
-                              have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                                CnfSupport.typeof_clause2_right_eq_bool hTyData
-                              rcases eq_args_bool_of_result_type F1 F2 hEqBool
-                                  hF1Typeof hF2Typeof with
-                                ⟨hF1Bool, hF2Bool⟩
-                              exact clause2_has_bool_type F1 F2 hF1Bool hF2Bool
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_equiv_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hEqBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof F1)
+    (__eo_typeof_or (__eo_typeof F2) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_clause2_left_eq_bool hTyData
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_clause2_right_eq_bool hTyData
+  rcases eq_args_bool_of_result_type F1 F2 hEqBool
+      hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type F1 F2 hF1Bool hF2Bool
 
 private theorem facts_not_equiv_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -829,65 +743,40 @@ private theorem facts_not_equiv_elim1_impl
     __eo_prog_not_equiv_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_equiv_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hResultTy hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hEqBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              have hTyData := hResultTy
-                              simp [__eo_prog_not_equiv_elim1] at hTyData
-                              change __eo_typeof_or (__eo_typeof F1)
-                                (__eo_typeof_or (__eo_typeof F2) Term.Bool) =
-                                  Term.Bool at hTyData
-                              have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                                CnfSupport.typeof_clause2_left_eq_bool hTyData
-                              have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                                CnfSupport.typeof_clause2_right_eq_bool hTyData
-                              rcases eq_args_bool_of_result_type F1 F2 hEqBool
-                                  hF1Typeof hF2Typeof with
-                                ⟨hF1Bool, hF2Bool⟩
-                              have hEqFalse : eo_interprets M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) false :=
-                                RuleProofs.eo_interprets_not_true_implies_false M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2)
-                                  hX1True
-                              rcases eq_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hEqFalse with
-                                hTF | hFT
-                              · exact CnfSupport.clause2_left_true M hM F1 F2 hTF.1 hF2Bool
-                              · exact CnfSupport.clause2_right_true M hM F1 F2 hF1Bool hFT.2
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_equiv_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hEqBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof F1)
+    (__eo_typeof_or (__eo_typeof F2) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_clause2_left_eq_bool hTyData
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_clause2_right_eq_bool hTyData
+  rcases eq_args_bool_of_result_type F1 F2 hEqBool
+      hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  have hEqFalse : eo_interprets M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2)
+      hX1True
+  rcases eq_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hEqFalse with
+    hTF | hFT
+  · exact CnfSupport.clause2_left_true M hM F1 F2 hTF.1 hF2Bool
+  · exact CnfSupport.clause2_right_true M hM F1 F2 hF1Bool hFT.2
+
+/-- A `not_equiv_elim2` step that is not stuck has a negated equality as its premise. -/
+private theorem not_equiv_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) := by
+  unfold __eo_prog_not_equiv_elim2 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_not_equiv_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
@@ -895,63 +784,28 @@ private theorem typed_not_equiv_elim2_impl (x1 : Term) :
     __eo_prog_not_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_equiv_elim2 (Proof.pf x1)) := by
   intro hX1Bool hResultTy hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hEqBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              have hTyData := hResultTy
-                              simp [__eo_prog_not_equiv_elim2] at hTyData
-                              change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
-                                (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
-                                  Term.Bool at hTyData
-                              have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                                CnfSupport.typeof_not_eq_bool
-                                  (CnfSupport.typeof_clause2_left_eq_bool hTyData)
-                              have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                                CnfSupport.typeof_not_eq_bool
-                                  (CnfSupport.typeof_clause2_right_eq_bool hTyData)
-                              rcases eq_args_bool_of_result_type F1 F2 hEqBool
-                                  hF1Typeof hF2Typeof with
-                                ⟨hF1Bool, hF2Bool⟩
-                              exact clause2_has_bool_type
-                                (Term.Apply (Term.UOp UserOp.not) F1)
-                                (Term.Apply (Term.UOp UserOp.not) F2)
-                                (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                                (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_equiv_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hEqBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
+    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
+  rcases eq_args_bool_of_result_type F1 F2 hEqBool
+      hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type
+    (Term.Apply (Term.UOp UserOp.not) F1)
+    (Term.Apply (Term.UOp UserOp.not) F2)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 private theorem facts_not_equiv_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -961,75 +815,40 @@ private theorem facts_not_equiv_elim2_impl
     __eo_prog_not_equiv_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_equiv_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hResultTy hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hEqBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              have hTyData := hResultTy
-                              simp [__eo_prog_not_equiv_elim2] at hTyData
-                              change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
-                                (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
-                                  Term.Bool at hTyData
-                              have hF1Typeof : __eo_typeof F1 = Term.Bool :=
-                                CnfSupport.typeof_not_eq_bool
-                                  (CnfSupport.typeof_clause2_left_eq_bool hTyData)
-                              have hF2Typeof : __eo_typeof F2 = Term.Bool :=
-                                CnfSupport.typeof_not_eq_bool
-                                  (CnfSupport.typeof_clause2_right_eq_bool hTyData)
-                              rcases eq_args_bool_of_result_type F1 F2 hEqBool
-                                  hF1Typeof hF2Typeof with
-                                ⟨hF1Bool, hF2Bool⟩
-                              have hEqFalse : eo_interprets M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) false :=
-                                RuleProofs.eo_interprets_not_true_implies_false M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2)
-                                  hX1True
-                              rcases eq_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hEqFalse with
-                                hTF | hFT
-                              · exact CnfSupport.clause2_right_true M hM
-                                  (Term.Apply (Term.UOp UserOp.not) F1)
-                                  (Term.Apply (Term.UOp UserOp.not) F2)
-                                  (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                                  (RuleProofs.eo_interprets_not_of_false M F2 hTF.2)
-                              · exact CnfSupport.clause2_left_true M hM
-                                  (Term.Apply (Term.UOp UserOp.not) F1)
-                                  (Term.Apply (Term.UOp UserOp.not) F2)
-                                  (RuleProofs.eo_interprets_not_of_false M F1 hFT.1)
-                                  (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_equiv_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hEqBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  have hTyData := hResultTy
+  change __eo_typeof_or (__eo_typeof_not (__eo_typeof F1))
+    (__eo_typeof_or (__eo_typeof_not (__eo_typeof F2)) Term.Bool) =
+      Term.Bool at hTyData
+  have hF1Typeof : __eo_typeof F1 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_left_eq_bool hTyData)
+  have hF2Typeof : __eo_typeof F2 = Term.Bool :=
+    CnfSupport.typeof_not_eq_bool
+      (CnfSupport.typeof_clause2_right_eq_bool hTyData)
+  rcases eq_args_bool_of_result_type F1 F2 hEqBool
+      hF1Typeof hF2Typeof with
+    ⟨hF1Bool, hF2Bool⟩
+  have hEqFalse : eo_interprets M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2) false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.eq) F1) F2)
+      hX1True
+  rcases eq_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hEqFalse with
+    hTF | hFT
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (Term.Apply (Term.UOp UserOp.not) F2)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+      (RuleProofs.eo_interprets_not_of_false M F2 hTF.2)
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (Term.Apply (Term.UOp UserOp.not) F2)
+      (RuleProofs.eo_interprets_not_of_false M F1 hFT.1)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 theorem cmd_step_not_equiv_elim1_properties
     (M : SmtModel) (hM : model_wf M)
@@ -1131,33 +950,23 @@ by
       change Term.Stuck ≠ Term.Stuck at hProg
       exact False.elim (hProg rfl)
 
+/-- An `xor_elim1` step that is not stuck has an `xor` as its premise. -/
+private theorem xor_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_xor_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2 := by
+  unfold __eo_prog_xor_elim1 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
+
 private theorem typed_xor_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_xor_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_xor_elim1 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | xor =>
-                  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
-                  exact clause2_has_bool_type F1 F2 hF1Bool hF2Bool
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases xor_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type F1 F2 hF1Bool hF2Bool
 
 private theorem facts_xor_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1166,63 +975,34 @@ private theorem facts_xor_elim1_impl
     __eo_prog_xor_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_xor_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | xor =>
-                  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
-                  rcases xor_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
-                    hTF | hFT
-                  · exact CnfSupport.clause2_left_true M hM F1 F2 hTF.1 hF2Bool
-                  · exact CnfSupport.clause2_right_true M hM F1 F2 hF1Bool hFT.2
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases xor_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
+  rcases xor_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
+    hTF | hFT
+  · exact CnfSupport.clause2_left_true M hM F1 F2 hTF.1 hF2Bool
+  · exact CnfSupport.clause2_right_true M hM F1 F2 hF1Bool hFT.2
+
+/-- An `xor_elim2` step that is not stuck has an `xor` as its premise. -/
+private theorem xor_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_xor_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2 := by
+  unfold __eo_prog_xor_elim2 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_xor_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_xor_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_xor_elim2 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | xor =>
-                  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
-                  exact clause2_has_bool_type
-                    (Term.Apply (Term.UOp UserOp.not) F1)
-                    (Term.Apply (Term.UOp UserOp.not) F2)
-                    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases xor_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type
+    (Term.Apply (Term.UOp UserOp.not) F1)
+    (Term.Apply (Term.UOp UserOp.not) F2)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 private theorem facts_xor_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1231,88 +1011,45 @@ private theorem facts_xor_elim2_impl
     __eo_prog_xor_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_xor_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | xor =>
-                  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
-                  rcases xor_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
-                    hTF | hFT
-                  · exact CnfSupport.clause2_right_true M hM
-                      (Term.Apply (Term.UOp UserOp.not) F1)
-                      (Term.Apply (Term.UOp UserOp.not) F2)
-                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                      (RuleProofs.eo_interprets_not_of_false M F2 hTF.2)
-                  · exact CnfSupport.clause2_left_true M hM
-                      (Term.Apply (Term.UOp UserOp.not) F1)
-                      (Term.Apply (Term.UOp UserOp.not) F2)
-                      (RuleProofs.eo_interprets_not_of_false M F1 hFT.1)
-                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases xor_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  rcases xor_args_bool_of_xor_bool F1 F2 hX1Bool with ⟨hF1Bool, hF2Bool⟩
+  rcases xor_true_bool_cases M hM F1 F2 hF1Bool hF2Bool hX1True with
+    hTF | hFT
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (Term.Apply (Term.UOp UserOp.not) F2)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+      (RuleProofs.eo_interprets_not_of_false M F2 hTF.2)
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (Term.Apply (Term.UOp UserOp.not) F2)
+      (RuleProofs.eo_interprets_not_of_false M F1 hFT.1)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
+
+/-- A `not_xor_elim1` step that is not stuck has a negated `xor` as its premise. -/
+private theorem not_xor_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_xor_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) := by
+  unfold __eo_prog_not_xor_elim1 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_not_xor_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_not_xor_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_xor_elim1 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | xor =>
-                              have hXorBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
-                                ⟨hF1Bool, hF2Bool⟩
-                              exact clause2_has_bool_type F1
-                                (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
-                                (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_xor_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hXorBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type F1
+    (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 private theorem facts_not_xor_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1321,108 +1058,50 @@ private theorem facts_not_xor_elim1_impl
     __eo_prog_not_xor_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_xor_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | xor =>
-                              have hXorBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
-                                ⟨hF1Bool, hF2Bool⟩
-                              have hXorFalse : eo_interprets M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) false :=
-                                RuleProofs.eo_interprets_not_true_implies_false M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) hX1True
-                              rcases xor_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hXorFalse with
-                                hTT | hFF
-                              · exact CnfSupport.clause2_left_true M hM F1
-                                  (Term.Apply (Term.UOp UserOp.not) F2) hTT.1
-                                  (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                              · exact CnfSupport.clause2_right_true M hM F1
-                                  (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
-                                  (RuleProofs.eo_interprets_not_of_false M F2 hFF.2)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_xor_elim1_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hXorBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
+    ⟨hF1Bool, hF2Bool⟩
+  have hXorFalse : eo_interprets M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) hX1True
+  rcases xor_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hXorFalse with
+    hTT | hFF
+  · exact CnfSupport.clause2_left_true M hM F1
+      (Term.Apply (Term.UOp UserOp.not) F2) hTT.1
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
+  · exact CnfSupport.clause2_right_true M hM F1
+      (Term.Apply (Term.UOp UserOp.not) F2) hF1Bool
+      (RuleProofs.eo_interprets_not_of_false M F2 hFF.2)
+
+/-- A `not_xor_elim2` step that is not stuck has a negated `xor` as its premise. -/
+private theorem not_xor_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_xor_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) := by
+  unfold __eo_prog_not_xor_elim2 at hProg
+  split at hProg
+  next F1 F2 hx => cases hx; exact ⟨F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_not_xor_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_not_xor_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_xor_elim2 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | xor =>
-                              have hXorBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
-                                ⟨hF1Bool, hF2Bool⟩
-                              exact clause2_has_bool_type
-                                (Term.Apply (Term.UOp UserOp.not) F1) F2
-                                (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                                hF2Bool
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_xor_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hXorBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
+    ⟨hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type
+    (Term.Apply (Term.UOp UserOp.not) F1) F2
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+    hF2Bool
 
 private theorem facts_not_xor_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1431,95 +1110,46 @@ private theorem facts_not_xor_elim2_impl
     __eo_prog_not_xor_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_xor_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | UOp op' =>
-                          cases op' with
-                          | xor =>
-                              have hXorBool : RuleProofs.eo_has_bool_type
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
-                                RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                              rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
-                                ⟨hF1Bool, hF2Bool⟩
-                              have hXorFalse : eo_interprets M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) false :=
-                                RuleProofs.eo_interprets_not_true_implies_false M
-                                  (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) hX1True
-                              rcases xor_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hXorFalse with
-                                hTT | hFF
-                              · exact CnfSupport.clause2_right_true M hM
-                                  (Term.Apply (Term.UOp UserOp.not) F1) F2
-                                  (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                                  hTT.2
-                              · exact CnfSupport.clause2_left_true M hM
-                                  (Term.Apply (Term.UOp UserOp.not) F1) F2
-                                  (RuleProofs.eo_interprets_not_of_false M F1 hFF.1)
-                                  hF2Bool
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_xor_elim2_premise_shape hProg with ⟨F1, F2, rfl⟩
+  have hXorBool : RuleProofs.eo_has_bool_type
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases xor_args_bool_of_xor_bool F1 F2 hXorBool with
+    ⟨hF1Bool, hF2Bool⟩
+  have hXorFalse : eo_interprets M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply (Term.Apply (Term.UOp UserOp.xor) F1) F2) hX1True
+  rcases xor_false_bool_cases M hM F1 F2 hF1Bool hF2Bool hXorFalse with
+    hTT | hFF
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1) F2
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+      hTT.2
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) F1) F2
+      (RuleProofs.eo_interprets_not_of_false M F1 hFF.1)
+      hF2Bool
+
+/-- An `ite_elim1` step that is not stuck has an `ite` as its premise. -/
+private theorem ite_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_ite_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ C F1 F2, x1 = Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2 := by
+  unfold __eo_prog_ite_elim1 at hProg
+  split at hProg
+  next C F1 F2 hx => cases hx; exact ⟨C, F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_ite_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_ite_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_ite_elim1 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | Apply h C =>
-              cases h with
-              | UOp op =>
-                  cases op with
-                  | ite =>
-                      rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
-                        ⟨hCBool, hF1Bool, _hF2Bool⟩
-                      exact clause2_has_bool_type (Term.Apply (Term.UOp UserOp.not) C) F1
-                        (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool) hF1Bool
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases ite_elim1_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
+    ⟨hCBool, hF1Bool, _hF2Bool⟩
+  exact clause2_has_bool_type (Term.Apply (Term.UOp UserOp.not) C) F1
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool) hF1Bool
 
 private theorem facts_ite_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1528,75 +1158,36 @@ private theorem facts_ite_elim1_impl
     __eo_prog_ite_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_ite_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | Apply h C =>
-              cases h with
-              | UOp op =>
-                  cases op with
-                  | ite =>
-                      rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
-                        ⟨hCBool, hF1Bool, hF2Bool⟩
-                      rcases ite_true_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool hX1True with
-                        hCT | hCE
-                      · exact CnfSupport.clause2_right_true M hM
-                          (Term.Apply (Term.UOp UserOp.not) C) F1
-                          (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool) hCT.2
-                      · exact CnfSupport.clause2_left_true M hM
-                          (Term.Apply (Term.UOp UserOp.not) C) F1
-                          (RuleProofs.eo_interprets_not_of_false M C hCE.1) hF1Bool
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases ite_elim1_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
+    ⟨hCBool, hF1Bool, hF2Bool⟩
+  rcases ite_true_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool hX1True with
+    hCT | hCE
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) C) F1
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool) hCT.2
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) C) F1
+      (RuleProofs.eo_interprets_not_of_false M C hCE.1) hF1Bool
+
+/-- An `ite_elim2` step that is not stuck has an `ite` as its premise. -/
+private theorem ite_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_ite_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ C F1 F2, x1 = Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2 := by
+  unfold __eo_prog_ite_elim2 at hProg
+  split at hProg
+  next C F1 F2 hx => cases hx; exact ⟨C, F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_ite_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_ite_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_ite_elim2 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | Apply h C =>
-              cases h with
-              | UOp op =>
-                  cases op with
-                  | ite =>
-                      rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
-                        ⟨hCBool, _hF1Bool, hF2Bool⟩
-                      exact clause2_has_bool_type C F2 hCBool hF2Bool
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases ite_elim2_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
+    ⟨hCBool, _hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type C F2 hCBool hF2Bool
 
 private theorem facts_ite_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1605,94 +1196,41 @@ private theorem facts_ite_elim2_impl
     __eo_prog_ite_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_ite_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f F2 =>
-      cases f with
-      | Apply g F1 =>
-          cases g with
-          | Apply h C =>
-              cases h with
-              | UOp op =>
-                  cases op with
-                  | ite =>
-                      rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
-                        ⟨hCBool, hF1Bool, hF2Bool⟩
-                      rcases ite_true_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool hX1True with
-                        hCT | hCE
-                      · exact CnfSupport.clause2_left_true M hM C F2 hCT.1 hF2Bool
-                      · exact CnfSupport.clause2_right_true M hM C F2 hCBool hCE.2
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases ite_elim2_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  rcases ite_args_bool_of_ite_bool C F1 F2 hX1Bool with
+    ⟨hCBool, hF1Bool, hF2Bool⟩
+  rcases ite_true_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool hX1True with
+    hCT | hCE
+  · exact CnfSupport.clause2_left_true M hM C F2 hCT.1 hF2Bool
+  · exact CnfSupport.clause2_right_true M hM C F2 hCBool hCE.2
+
+/-- A `not_ite_elim1` step that is not stuck has a negated `ite` as its premise. -/
+private theorem not_ite_elim1_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_ite_elim1 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ C F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) := by
+  unfold __eo_prog_not_ite_elim1 at hProg
+  split at hProg
+  next C F1 F2 hx => cases hx; exact ⟨C, F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_not_ite_elim1_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_not_ite_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_ite_elim1 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | Apply k C =>
-                          cases k with
-                          | UOp op' =>
-                              cases op' with
-                              | ite =>
-                                  have hIteBool : RuleProofs.eo_has_bool_type
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
-                                    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                                  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
-                                    ⟨hCBool, hF1Bool, _hF2Bool⟩
-                                  exact clause2_has_bool_type
-                                    (Term.Apply (Term.UOp UserOp.not) C)
-                                    (Term.Apply (Term.UOp UserOp.not) F1)
-                                    (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool)
-                                    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_ite_elim1_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  have hIteBool : RuleProofs.eo_has_bool_type
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
+    ⟨hCBool, hF1Bool, _hF2Bool⟩
+  exact clause2_has_bool_type
+    (Term.Apply (Term.UOp UserOp.not) C)
+    (Term.Apply (Term.UOp UserOp.not) F1)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool)
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
 
 private theorem facts_not_ite_elim1_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1701,128 +1239,60 @@ private theorem facts_not_ite_elim1_impl
     __eo_prog_not_ite_elim1 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_ite_elim1 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | Apply k C =>
-                          cases k with
-                          | UOp op' =>
-                              cases op' with
-                              | ite =>
-                                  have hIteBool : RuleProofs.eo_has_bool_type
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
-                                    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                                  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
-                                    ⟨hCBool, hF1Bool, hF2Bool⟩
-                                  have hIteFalse : eo_interprets M
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
-                                      false :=
-                                    RuleProofs.eo_interprets_not_true_implies_false M
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
-                                      hX1True
-                                  rcases ite_false_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool
-                                      hIteFalse with
-                                    hCT | hCE
-                                  · exact CnfSupport.clause2_right_true M hM
-                                      (Term.Apply (Term.UOp UserOp.not) C)
-                                      (Term.Apply (Term.UOp UserOp.not) F1)
-                                      (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool)
-                                      (RuleProofs.eo_interprets_not_of_false M F1 hCT.2)
-                                  · exact CnfSupport.clause2_left_true M hM
-                                      (Term.Apply (Term.UOp UserOp.not) C)
-                                      (Term.Apply (Term.UOp UserOp.not) F1)
-                                      (RuleProofs.eo_interprets_not_of_false M C hCE.1)
-                                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_ite_elim1_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  have hIteBool : RuleProofs.eo_has_bool_type
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
+    ⟨hCBool, hF1Bool, hF2Bool⟩
+  have hIteFalse : eo_interprets M
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
+      false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
+      hX1True
+  rcases ite_false_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool
+      hIteFalse with
+    hCT | hCE
+  · exact CnfSupport.clause2_right_true M hM
+      (Term.Apply (Term.UOp UserOp.not) C)
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg C hCBool)
+      (RuleProofs.eo_interprets_not_of_false M F1 hCT.2)
+  · exact CnfSupport.clause2_left_true M hM
+      (Term.Apply (Term.UOp UserOp.not) C)
+      (Term.Apply (Term.UOp UserOp.not) F1)
+      (RuleProofs.eo_interprets_not_of_false M C hCE.1)
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F1 hF1Bool)
+
+/-- A `not_ite_elim2` step that is not stuck has a negated `ite` as its premise. -/
+private theorem not_ite_elim2_premise_shape {x1 : Term}
+    (hProg : __eo_prog_not_ite_elim2 (Proof.pf x1) ≠ Term.Stuck) :
+    ∃ C F1 F2, x1 = Term.Apply (Term.UOp UserOp.not)
+      (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) := by
+  unfold __eo_prog_not_ite_elim2 at hProg
+  split at hProg
+  next C F1 F2 hx => cases hx; exact ⟨C, F1, F2, rfl⟩
+  next => exact absurd rfl hProg
 
 private theorem typed_not_ite_elim2_impl (x1 : Term) :
     RuleProofs.eo_has_bool_type x1 ->
     __eo_prog_not_ite_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     RuleProofs.eo_has_bool_type (__eo_prog_not_ite_elim2 (Proof.pf x1)) := by
   intro hX1Bool hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | Apply k C =>
-                          cases k with
-                          | UOp op' =>
-                              cases op' with
-                              | ite =>
-                                  have hIteBool : RuleProofs.eo_has_bool_type
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
-                                    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                                  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
-                                    ⟨hCBool, _hF1Bool, hF2Bool⟩
-                                  exact clause2_has_bool_type C
-                                    (Term.Apply (Term.UOp UserOp.not) F2) hCBool
-                                    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_ite_elim2_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  have hIteBool : RuleProofs.eo_has_bool_type
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
+    ⟨hCBool, _hF1Bool, hF2Bool⟩
+  exact clause2_has_bool_type C
+    (Term.Apply (Term.UOp UserOp.not) F2) hCBool
+    (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
 
 private theorem facts_not_ite_elim2_impl
     (M : SmtModel) (hM : model_wf M) (x1 : Term) :
@@ -1831,69 +1301,30 @@ private theorem facts_not_ite_elim2_impl
     __eo_prog_not_ite_elim2 (Proof.pf x1) ≠ Term.Stuck ->
     eo_interprets M (__eo_prog_not_ite_elim2 (Proof.pf x1)) true := by
   intro hX1Bool hX1True hProg
-  cases x1 with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op with
-          | not =>
-              cases x with
-              | Apply g F2 =>
-                  cases g with
-                  | Apply h F1 =>
-                      cases h with
-                      | Apply k C =>
-                          cases k with
-                          | UOp op' =>
-                              cases op' with
-                              | ite =>
-                                  have hIteBool : RuleProofs.eo_has_bool_type
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
-                                    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
-                                  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
-                                    ⟨hCBool, hF1Bool, hF2Bool⟩
-                                  have hIteFalse : eo_interprets M
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
-                                      false :=
-                                    RuleProofs.eo_interprets_not_true_implies_false M
-                                      (Term.Apply
-                                        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
-                                      hX1True
-                                  rcases ite_false_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool
-                                      hIteFalse with
-                                    hCT | hCE
-                                  · exact CnfSupport.clause2_left_true M hM C
-                                      (Term.Apply (Term.UOp UserOp.not) F2) hCT.1
-                                      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
-                                  · exact CnfSupport.clause2_right_true M hM C
-                                      (Term.Apply (Term.UOp UserOp.not) F2) hCBool
-                                      (RuleProofs.eo_interprets_not_of_false M F2 hCE.2)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  rcases not_ite_elim2_premise_shape hProg with ⟨C, F1, F2, rfl⟩
+  have hIteBool : RuleProofs.eo_has_bool_type
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2) :=
+    RuleProofs.eo_has_bool_type_not_arg _ hX1Bool
+  rcases ite_args_bool_of_ite_bool C F1 F2 hIteBool with
+    ⟨hCBool, hF1Bool, hF2Bool⟩
+  have hIteFalse : eo_interprets M
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
+      false :=
+    RuleProofs.eo_interprets_not_true_implies_false M
+      (Term.Apply
+        (Term.Apply (Term.Apply (Term.UOp UserOp.ite) C) F1) F2)
+      hX1True
+  rcases ite_false_bool_cases M hM C F1 F2 hCBool hF1Bool hF2Bool
+      hIteFalse with
+    hCT | hCE
+  · exact CnfSupport.clause2_left_true M hM C
+      (Term.Apply (Term.UOp UserOp.not) F2) hCT.1
+      (RuleProofs.eo_has_bool_type_not_of_bool_arg F2 hF2Bool)
+  · exact CnfSupport.clause2_right_true M hM C
+      (Term.Apply (Term.UOp UserOp.not) F2) hCBool
+      (RuleProofs.eo_interprets_not_of_false M F2 hCE.2)
 
 theorem cmd_step_xor_elim1_properties
     (M : SmtModel) (hM : model_wf M)

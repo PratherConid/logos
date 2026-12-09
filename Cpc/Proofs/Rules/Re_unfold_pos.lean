@@ -143,8 +143,8 @@ private theorem native_str_in_re_re_diff
     (s : native_String) (r₁ r₂ : SmtRegLan) :
     native_str_in_re s (native_re_diff r₁ r₂) =
       (native_str_in_re s r₁ && Bool.not (native_str_in_re s r₂)) := by
-  rw [native_re_diff, RuleProofs.native_str_in_re_mk_inter,
-    RuleProofs.native_str_in_re_mk_comp]
+  simp only [native_re_diff]
+  rw [RuleProofs.native_str_in_re_mk_inter, RuleProofs.native_str_in_re_mk_comp]
   cases hValid : native_string_valid s <;>
     simp [native_str_in_re, hValid]
 
@@ -668,7 +668,7 @@ private theorem native_str_indexof_re_split_aux_spec
       · cases suf with
         | nil =>
             rcases hExists with ⟨mid, right, hAppend, hLeft, hRight⟩
-            cases mid <;> cases right <;> simp at hAppend
+            obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hAppend
             have hLeftPre : native_str_in_re pre r1 = true := by
               simpa using hLeft
             have hBoth :
@@ -764,6 +764,11 @@ private theorem native_str_indexof_re_split_aux_spec
             exact hCur
           exact split_aux_of_cond_true r1 r2 _ _ _ hCondTrue
 termination_by pre suf _ _ _ => suf.length
+decreasing_by
+  -- `subst_vars` puts in the shape of `suf` found above; the recursive call is on
+  -- its tail.
+  subst_vars
+  simp
 
 private theorem native_str_indexof_re_split_spec
     (s : native_String) (r1 r2 : SmtRegLan) :
@@ -1049,7 +1054,8 @@ private theorem eo_mk_apply_ne_stuck_of_ne_stuck (f x : Term) :
     x ≠ Term.Stuck ->
     __eo_mk_apply f x ≠ Term.Stuck := by
   intro hf hx
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp [__eo_mk_apply]
 
 private theorem native_unpack_string_substr_left
     (ss : SmtSeq) (left right : native_String)
@@ -1109,7 +1115,7 @@ private theorem native_unpack_string_substr_right
   have hLenSub :
       native_seq_len (native_unpack_seq ss) - Int.ofNat left.length =
         Int.ofNat ((native_unpack_seq ss).length - left.length) := by
-    rw [native_seq_len]
+    simp only [native_seq_len]
     exact (Int.ofNat_sub hLenLe).symm
   have hExtract :
       native_seq_extract (native_unpack_seq ss) (Int.ofNat left.length)
@@ -1248,8 +1254,18 @@ private theorem re_unfold_pos_concat_rec_tail_ne_of_ne
           (__eo_add (idxTerm idx) (Term.Numeral 1)) = Term.Stuck := by
     simpa [idxTerm, __eo_add, SmtEval.native_zplus] using hTail
   unfold __re_unfold_pos_concat_rec
-  split <;> simp_all [idxTerm, __eo_add, SmtEval.native_zplus, __pair_first,
-    __pair_second, __eo_mk_apply]
+  -- The `str_to_re` arm doesn't match a `re_concat`, both `re_concat` arms are
+  -- stuck on the stuck tail `hTail'`, and the other arms are `Stuck`.
+  split
+  · rfl
+  · rfl
+  · rfl
+  · cases ‹_ = Term.Apply _ _›
+  · cases ‹_ = Term.Apply _ _›
+    simp [hTail', __pair_first, __pair_second, __eo_mk_apply]
+  · cases ‹_ = Term.Apply _ _›
+    simp [hTail', __pair_first, __pair_second, __eo_mk_apply]
+  · rfl
 
 /-- Only the empty `str_to_re` and a `re_concat` avoid the stuck arms of
 `__re_unfold_pos_concat_rec`. -/
@@ -1259,7 +1275,8 @@ private theorem re_unfold_pos_concat_rec_shape_of_ne_stuck (t r ro i : Term) :
       ∃ r1 r2, r = Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2 := by
   intro h
   unfold __re_unfold_pos_concat_rec at h
-  split at h <;> simp_all
+  split at h <;>
+    first | exact absurd rfl h | exact Or.inl rfl | exact Or.inr ⟨_, _, rfl⟩
 
 private theorem re_unfold_pos_concat_rec_eval_true
     (M : SmtModel) (hM : model_wf M)
@@ -1315,11 +1332,10 @@ private theorem re_unfold_pos_concat_rec_eval_true
           intro hro
           apply hRecNe
           subst ro
-          unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+          simp [__re_unfold_pos_concat_rec]
         refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_, ?_, ?_⟩
-        · unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+        · -- `htNe` and `hroNe` discharge the side conditions of the `str_to_re` arm.
+          simp [__re_unfold_pos_concat_rec]
         · change __smtx_model_eval M (SmtTerm.String []) =
             SmtValue.Seq ss
           simp [__smtx_model_eval, hss]
@@ -1461,8 +1477,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
           intro hro
           apply hRecNe
           subst ro
-          unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+          simp [__re_unfold_pos_concat_rec]
         by_cases hLit : ∃ s1, r1 = mkStrToRe s1
         · rcases hLit with ⟨s1, rfl⟩
           have hs1Ty :
@@ -1536,13 +1551,12 @@ private theorem re_unfold_pos_concat_rec_eval_true
             change __smtx_model_eval M (__eo_to_smt first) =
               SmtValue.Seq ss
             rw [hConcatEvalFirst]
-            congr
-            exact
-              native_seq_concat_eq_of_unpack_string ss s1Seq rightSeq
+            exact congrArg SmtValue.Seq
+              (native_seq_concat_eq_of_unpack_string ss s1Seq rightSeq
                 (native_unpack_string s1Seq) right
                 hSeqTy hs1SeqTy hRightSeqTy
                 (by simpa [hLeftEq] using hAppend.symm)
-                rfl hRightUnpack
+                rfl hRightUnpack)
         · have hComponent0 := hComponent 0
           let comp :=
             mkAtReUnfoldPosComponent t ro (idxTerm idx)
@@ -1697,11 +1711,10 @@ private theorem re_unfold_pos_concat_rec_eval_true
             change __smtx_model_eval M (__eo_to_smt first) =
               SmtValue.Seq ss
             rw [hConcatEvalFirst]
-            congr
-            exact
-              native_seq_concat_eq_of_unpack_string ss leftSeq rightSeq
+            exact congrArg SmtValue.Seq
+              (native_seq_concat_eq_of_unpack_string ss leftSeq rightSeq
                 left right hSeqTy hLeftSeqTy hRightSeqTy
-                hAppend.symm hLeftUnpack hRightUnpack
+                hAppend.symm hLeftUnpack hRightUnpack)
 termination_by r idx curS ss rv hComponent hCurTy hCurEval hrTy hrEval hMem
     hRecNe => sizeOf r
 decreasing_by
@@ -1738,11 +1751,10 @@ private theorem re_unfold_pos_concat_rec_types
           intro hro
           apply hRecNe
           subst ro
-          unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+          simp [__re_unfold_pos_concat_rec]
         refine ⟨Term.String [], Term.Boolean true, ?_, ?_, ?_⟩
-        · unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+        · -- `htNe` and `hroNe` discharge the side conditions of the `str_to_re` arm.
+          simp [__re_unfold_pos_concat_rec]
         · change __smtx_typeof (SmtTerm.String []) =
             SmtType.Seq SmtType.Char
           simp [__smtx_typeof, native_string_valid, native_ite]
@@ -1814,8 +1826,7 @@ private theorem re_unfold_pos_concat_rec_types
           intro hro
           apply hRecNe
           subst ro
-          unfold __re_unfold_pos_concat_rec
-          split <;> simp_all [idxTerm]
+          simp [__re_unfold_pos_concat_rec]
         by_cases hLit : ∃ s1, r1 = mkStrToRe s1
         · rcases hLit with ⟨s1, rfl⟩
           have hs1Ty :
@@ -1980,18 +1991,11 @@ theorem re_unfold_pos_nonstuck_shape (p : Term) :
       p = mkStrInRe t r ∧
       __eo_prog_re_unfold_pos (Proof.pf p) = __mk_re_unfold_pos t r := by
   intro h
-  cases p with
-  | Apply f r =>
-      cases f with
-      | Apply op t =>
-          cases op with
-          | UOp op =>
-              cases op <;> try (simp [__eo_prog_re_unfold_pos] at h)
-              case str_in_re =>
-                exact ⟨t, r, rfl, rfl⟩
-          | _ => simp [__eo_prog_re_unfold_pos] at h
-      | _ => simp [__eo_prog_re_unfold_pos] at h
-  | _ => simp [__eo_prog_re_unfold_pos] at h
+  unfold __eo_prog_re_unfold_pos at h
+  split at h
+  · obtain rfl := Proof.pf.inj ‹_›
+    exact ⟨_, _, rfl, rfl⟩
+  · exact absurd rfl h
 
 theorem re_unfold_pos_concat_rec_ne_of_mk_ne (t r1 r2 : Term) :
     __mk_re_unfold_pos t (mkReConcat r1 r2) ≠ Term.Stuck ->
@@ -2825,7 +2829,11 @@ private theorem mk_re_unfold_pos_shape_of_ne_stuck (t r : Term) :
       ∃ r1 r2, r = Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2 := by
   intro h
   unfold __mk_re_unfold_pos at h
-  split at h <;> simp_all
+  split at h
+  · exact absurd rfl h
+  · exact Or.inl ⟨_, rfl⟩
+  · exact Or.inr ⟨_, _, rfl⟩
+  · exact absurd rfl h
 
 public theorem cmd_step_re_unfold_pos_properties
     (M : SmtModel) (hM : model_wf M)

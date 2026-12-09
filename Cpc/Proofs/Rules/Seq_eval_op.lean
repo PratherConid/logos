@@ -26,6 +26,15 @@ private theorem seq_eval_op_shape {t u : Term}
     eo_requires_eq_result_of_ne_stuck (__seq_eval t) u
       (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) h⟩
 
+/-- The program is stuck unless its argument is an equality. -/
+private theorem prog_seq_eval_op_arg_eq_of_ne_stuck (a1 : Term)
+    (h : __eo_prog_seq_eval_op a1 ≠ Term.Stuck) :
+    ∃ t u, a1 = Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u := by
+  unfold __eo_prog_seq_eval_op at h
+  split at h
+  · exact ⟨_, _, rfl⟩
+  · exact absurd rfl h
+
 private theorem term_ne_stuck_of_eo_is_list_true (f x : Term)
     (h : __eo_is_list f x = Term.Boolean true) :
     x ≠ Term.Stuck := by
@@ -152,14 +161,15 @@ private theorem int_args_numerals_of_eo_gt_bool (n m : Term)
     (hGt : __eo_gt n m = Term.Boolean b) :
     ∃ i j, n = Term.Numeral i ∧ m = Term.Numeral j ∧
       native_zlt j i = b := by
-  cases n <;> cases m <;> simp [__eo_gt] at hGt
-  case Numeral.Numeral i j =>
-    exact ⟨i, j, rfl, rfl, by simpa using hGt⟩
-  case Rational.Rational r q =>
+  -- Split on the arms of `__eo_gt`, not on both arguments.
+  unfold __eo_gt at hGt
+  split at hGt
+  · exact ⟨_, _, rfl, rfl, by simpa using hGt⟩
+  · rename_i r q
     change __smtx_typeof (SmtTerm.Rational r) = SmtType.Int at hnTy
     rw [typeof_rational_eq] at hnTy
     cases hnTy
-  case Binary.Binary w1 n1 w2 n2 =>
+  · rename_i w1 n1 w2 n2
     change __smtx_typeof (SmtTerm.Binary w1 n1) = SmtType.Int at hnTy
     by_cases hg :
         native_and (native_zleq 0 w1)
@@ -167,6 +177,7 @@ private theorem int_args_numerals_of_eo_gt_bool (n m : Term)
           true
     · simp [__smtx_typeof, native_ite, hg] at hnTy
     · simp [__smtx_typeof, native_ite, hg] at hnTy
+  · cases hGt
 
 private theorem eo_gt_right_ne_stuck_of_bool (n m : Term)
     (b : native_Bool)
@@ -298,11 +309,12 @@ private theorem smt_value_rel_model_eval_str_prefixof_of_rel
   by_cases hRegA :
       ∃ r1 r2, a = SmtValue.RegLan r1 ∧ c = SmtValue.RegLan r2
   · rcases hRegA with ⟨r1, r2, rfl, rfl⟩
+    -- No case split on `b` and `d`: a regular language has no length, so
+    -- both sides are `false` whatever they are.
     unfold RuleProofs.smt_value_rel
-    cases b <;> cases d <;>
-      simp [__smtx_model_eval_str_prefixof, __smtx_model_eval_str_len,
-        __smtx_model_eval_str_substr, __smtx_model_eval_eq,
-        native_veq]
+    simp [__smtx_model_eval_str_prefixof, __smtx_model_eval_str_len,
+      __smtx_model_eval_str_substr, __smtx_model_eval_eq,
+      native_veq]
   · have hAEq := (RuleProofs.smt_value_rel_iff_eq a c hRegA).mp hRelA
     subst c
     by_cases hRegB :
@@ -343,8 +355,9 @@ private theorem smt_value_rel_model_eval_str_substr_of_rel
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        -- Likewise for a regular-language length, once `a` and `b` are known.
-        cases a <;> cases b <;> exact RuleProofs.smt_value_rel_refl _
+        -- Likewise for a regular-language length, whatever `a` and `b` are.
+        simp only [__smtx_model_eval_str_substr]
+        exact RuleProofs.smt_value_rel_refl _
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -445,8 +458,8 @@ private theorem mk_seq_empty_typeof (x : Term) (T : SmtType)
     __eo_mk_uop1 UserOp1.seq_empty (__eo_typeof x) =
       Term.UOp1 UserOp1.seq_empty (__eo_typeof x) := by
   have hne := typeof_ne_stuck_of_seq x T hxTy
-  unfold __eo_mk_uop1
-  split <;> simp_all
+  -- `simp only` passes the `Stuck` arm with `hne`.
+  simp only [__eo_mk_uop1]
 
 private theorem smt_typeof_mk_seq_empty_typeof
     (x : Term) (T : SmtType)
@@ -765,19 +778,22 @@ private theorem eo_add_int_args_numerals_of_ne_stuck
       n = Term.Numeral i ∧
         m = Term.Numeral j ∧
           __eo_add n m = Term.Numeral (native_zplus i j) := by
-  cases n <;> cases m <;>
-    simp [__eo_add] at hAddNe ⊢
-  case Rational.Rational r _ =>
+  -- Split on the arms of `__eo_add`, not on both arguments.
+  unfold __eo_add at hAddNe
+  split at hAddNe
+  · exact ⟨_, _, rfl, rfl, rfl⟩
+  · rename_i r _
     change __smtx_typeof (SmtTerm.Rational r) = SmtType.Int at hnTy
     rw [typeof_rational_eq] at hnTy
     cases hnTy
-  case Binary.Binary w n _ _ =>
+  · rename_i w n _ _
     change __smtx_typeof (SmtTerm.Binary w n) = SmtType.Int at hnTy
     rw [typeof_binary_eq] at hnTy
     cases hValid :
         (native_and (native_zleq 0 w)
           (native_zeq n (native_mod_total n (native_int_pow2 w)))) <;>
       simp [native_ite, hValid] at hnTy
+  · exact absurd rfl hAddNe
 
 private theorem seq_find_left_ne_stuck_of_ne_stuck (a b n : Term)
     (h : __seq_find a b n ≠ Term.Stuck) :
@@ -847,81 +863,8 @@ private theorem smt_typeof_l1_seq_find_of_seq :
       __eo_l_1___seq_find a b n ≠ Term.Stuck ->
       __smtx_typeof (__eo_to_smt (__eo_l_1___seq_find a b n)) =
         SmtType.Int
-  | _, Term.Stuck, _, T, _ha, _hb, _hn, hNe => by
-      exact False.elim
-        ((l1_seq_find_right_ne_stuck_of_ne_stuck _ _ _ hNe) rfl)
-  | _, _, Term.Stuck, T, _ha, _hb, _hn, hNe => by
-      exact False.elim
-        ((l1_seq_find_index_ne_stuck_of_ne_stuck _ _ _ hNe) rfl)
-  | Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U),
-      s, n, T, _ha, _hb, _hn, _hNe => by
-      have hRightNe :
-          s ≠ Term.Stuck :=
-        l1_seq_find_right_ne_stuck_of_ne_stuck
-          (Term.UOp1 UserOp1.seq_empty ((Term.UOp UserOp.Seq).Apply U))
-          s n _hNe
-      have hIndexNe :
-          n ≠ Term.Stuck :=
-        l1_seq_find_index_ne_stuck_of_ne_stuck
-          (Term.UOp1 UserOp1.seq_empty ((Term.UOp UserOp.Seq).Apply U))
-          s n _hNe
-      rw [l1_seq_find_empty_eq_of_args_ne_stuck s n U hRightNe hIndexNe]
-      change __smtx_typeof (SmtTerm.Numeral (-1 : native_Int)) = SmtType.Int
-      rw [typeof_numeral_eq]
-  | Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts,
-      s, n', T, ha, hb, hn, hNe => by
-    let whole := mkConcat t ts
-    let next := __seq_find ts s (__eo_add n' (Term.Numeral 1))
-    have hRightNe :
-        s ≠ Term.Stuck :=
-      l1_seq_find_right_ne_stuck_of_ne_stuck
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts)
-        s n' hNe
-    have hIndexNe :
-        n' ≠ Term.Stuck :=
-      l1_seq_find_index_ne_stuck_of_ne_stuck
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts)
-        s n' hNe
-    have hL1Eq :
-        __eo_l_1___seq_find
-            (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t) ts)
-            s n' =
-          __eo_ite (__seq_is_prefix s whole) n' next := by
-      simpa [whole, next] using
-        l1_seq_find_concat_eq_of_args_ne_stuck t ts s n'
-          hRightNe hIndexNe
-    rw [hL1Eq] at hNe ⊢
-    change __smtx_typeof (__eo_to_smt
-        (__eo_ite (__seq_is_prefix s whole) n' next)) = SmtType.Int
-    rcases eo_ite_cases_of_ne_stuck (__seq_is_prefix s whole) n' next
-        hNe with hCond | hCond
-    · rw [hCond, eo_ite_true]
-      exact hn
-    · have hNextNe : next ≠ Term.Stuck := by
-        simpa [hCond, eo_ite_false] using hNe
-      have hAddNe : __eo_add n' (Term.Numeral 1) ≠ Term.Stuck :=
-        seq_find_index_ne_stuck_of_ne_stuck ts s
-          (__eo_add n' (Term.Numeral 1)) hNextNe
-      have hOneTy :
-          __smtx_typeof (__eo_to_smt (Term.Numeral 1)) = SmtType.Int := by
-        change __smtx_typeof (SmtTerm.Numeral (1 : native_Int)) =
-          SmtType.Int
-        rw [typeof_numeral_eq]
-      rcases eo_add_int_args_numerals_of_ne_stuck n' (Term.Numeral 1)
-          hn hOneTy hAddNe with ⟨i, j, hnEq, hOneEq, hAddEq⟩
-      have hAddTy :
-          __smtx_typeof (__eo_to_smt (__eo_add n' (Term.Numeral 1))) =
-            SmtType.Int := by
-        rw [hAddEq]
-        change __smtx_typeof (SmtTerm.Numeral (native_zplus i j)) =
-          SmtType.Int
-        rw [typeof_numeral_eq]
-      obtain ⟨_hHeadTy, hTailTy⟩ :=
-        strConcat_args_of_seq_type t ts T (by simpa [whole, mkConcat] using ha)
-      rw [hCond, eo_ite_false]
-      exact smt_typeof_seq_find_of_seq ts s (__eo_add n' (Term.Numeral 1))
-        T hTailTy hb hAddTy (by simpa [next] using hNextNe)
   | a, b, n, T, ha, hb, hn, hNe => by
+      -- One split on the arms of `__eo_l_1___seq_find` covers every case.
       rw [__eo_l_1___seq_find.eq_def] at hNe
       split at hNe
       · simp at hNe
@@ -975,6 +918,10 @@ private theorem smt_typeof_l1_seq_find_of_seq :
           exact smt_typeof_seq_find_of_seq ts b (__eo_add n (Term.Numeral 1))
             T hTailTy hb hAddTy (by simpa [next] using hNextNe)
       · simp at hNe
+-- `smt_typeof_seq_find_of_seq` calls this theorem on the same list, so this
+-- one gets the smaller measure.
+termination_by a _ _ _ _ _ _ _ => 2 * sizeOf a
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smt_typeof_seq_find_of_seq :
     ∀ a b n T,
@@ -1016,6 +963,8 @@ private theorem smt_typeof_seq_find_of_seq :
       rw [hCond, eo_ite_false]
       exact smt_typeof_l1_seq_find_of_seq t s n' T ha hb hn
         (by simpa [l1] using hL1Ne)
+termination_by a _ _ _ _ _ _ _ => 2 * sizeOf a + 1
+decreasing_by all_goals (subst_vars; simp +arith)
 
 end
 
@@ -1918,11 +1867,11 @@ private theorem seq_element_of_unit_eq_of_ne_stuck (x : Term)
     (h : __seq_element_of_unit x ≠ Term.Stuck) :
     ∃ e, x = Term.Apply (Term.UOp UserOp.seq_unit) e ∧
       __seq_element_of_unit x = e := by
-  cases x <;> simp [__seq_element_of_unit] at h ⊢
-  case Apply f e =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Split on the arms of `__seq_element_of_unit`, not on the constructors.
+  unfold __seq_element_of_unit at h
+  split at h
+  · exact ⟨_, rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem eo_list_nth_eq_rec_of_ne_stuck (f a n : Term)
     (h : __eo_list_nth f a n ≠ Term.Stuck) :
@@ -1948,26 +1897,13 @@ private theorem eo_list_nth_rec_ne_stuck_of_ne_stuck (f a n : Term)
   exact eo_requires_result_ne_stuck_of_ne_stuck (__eo_is_list f a)
     (Term.Boolean true) (__eo_list_nth_rec a n) h
 
-private theorem eo_is_list_str_concat_cons_fun_eq (g x y : Term)
-    (h :
-      __eo_is_list (Term.UOp UserOp.str_concat)
-          (Term.Apply (Term.Apply g x) y) =
-        Term.Boolean true) :
-    g = Term.UOp UserOp.str_concat := by
-  cases g <;>
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_requires,
-      __eo_is_ok, native_teq, native_ite, SmtEval.native_not] at h ⊢
-  case UOp op =>
-    cases op <;>
-      simp at h ⊢
-
 private theorem eo_get_nil_rec_stuck_of_is_list_false (f x : Term)
     (h : __eo_is_list f x = Term.Boolean false) :
     __eo_get_nil_rec f x = Term.Stuck := by
-  cases f <;> cases x <;>
-    simp [__eo_is_list, __eo_is_ok, native_teq, SmtEval.native_not] at h ⊢
-  all_goals
-    exact h
+  -- A non-stuck `__eo_get_nil_rec` would make the list check true.
+  by_contra hNe
+  rw [eo_is_list_true_of_get_nil_rec_ne_stuck f x hNe] at h
+  cases h
 
 private theorem eo_is_list_str_concat_cons_false_of_tail_false
     (x y : Term)
@@ -2005,45 +1941,15 @@ private theorem list_nth_rec_stuck_left (i : Term) :
 private theorem list_nth_rec_eo_nil_str_concat_stuck (A i : Term) :
     __eo_list_nth_rec (__eo_nil (Term.UOp UserOp.str_concat) A) i =
       Term.Stuck := by
-  cases A <;> try
-    (simpa [__eo_nil, __eo_nil_str_concat] using
-      list_nth_rec_stuck_left i)
-  case Apply f x =>
-    cases f <;> try
-      (simpa [__eo_nil, __eo_nil_str_concat] using
-        list_nth_rec_stuck_left i)
-    case UOp op =>
-      cases op <;> try
-        (simpa [__eo_nil, __eo_nil_str_concat] using
-          list_nth_rec_stuck_left i)
-      case Seq =>
-        cases x <;>
-          simp [__eo_nil, __eo_nil_str_concat, __seq_empty]
-        case UOp op =>
-          cases op <;>
-            simp
-          case Char =>
-            exact list_nth_rec_non_cons_stuck (Term.String []) i
-              (by
-                intro f a b h
-                cases h)
-          all_goals
-            exact list_nth_rec_non_cons_stuck
-              _ i
-              (by
-                intro f a b h
-                cases h)
-        all_goals
-          first
-          | exact list_nth_rec_non_cons_stuck (Term.String []) i
-              (by
-                intro f a b h
-                cases h)
-          | exact list_nth_rec_non_cons_stuck
-              _ i
-              (by
-                intro f a b h
-                cases h)
+  -- The nil is `Stuck` or `__seq_empty A`, and neither is a list cell.
+  by_cases hNil : __eo_nil (Term.UOp UserOp.str_concat) A = Term.Stuck
+  · rw [hNil]
+    exact list_nth_rec_stuck_left i
+  rw [strConcat_nil_eq_seq_empty_of_ne_stuck A hNil]
+  apply list_nth_rec_non_cons_stuck
+  intro f a b h
+  unfold __seq_empty at h
+  split at h <;> cases h
 
 private theorem list_nth_rec_intro_seqUnit_concat_eq_unit_tail_list
     (head tail n e : Term)
@@ -2070,76 +1976,65 @@ private theorem list_nth_rec_intro_seqUnit_concat_eq_unit_tail_list
       __eo_nil (Term.UOp UserOp.str_concat)
         (__eo_typeof
           (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail))
-    cases hNilList :
-        __eo_is_list (Term.UOp UserOp.str_concat) nil with
-    | Boolean nilList =>
-        cases nilList
-        · have hIntro :
-              __str_nary_intro
-                  (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail) =
-                Term.Stuck := by
-            simp [__str_nary_intro, __eo_list_singleton_intro, hConcatList,
-              eo_ite_false, nil, hNilList, __eo_requires, native_teq,
-              native_ite, SmtEval.native_ite]
-          rw [hIntro] at hNth
-          cases n <;> simp [__eo_list_nth_rec] at hNth
-        · have hMk :
-              __eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.str_concat)
-                    (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
-                      tail))
-                  nil =
-                mkConcat
-                  (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
-                    tail)
-                  nil := by
-            have hNilNe : nil ≠ Term.Stuck := by
-              intro hNilStuck
-              rw [hNilStuck] at hNilList
-              simp [__eo_is_list] at hNilList
-            have hMkNe :
-                __eo_mk_apply
-                    (Term.Apply (Term.UOp UserOp.str_concat)
-                      (mkConcat
-                        (Term.Apply (Term.UOp UserOp.seq_unit) head) tail))
-                    nil ≠ Term.Stuck := by
-              cases hNilCases : nil <;>
-                simp [__eo_mk_apply, hNilCases] at hNilNe ⊢
-            exact eo_mk_apply_eq_apply_of_ne_stuck
+    -- Only a list nil makes the intro, and so `nth`, non-stuck.
+    by_cases hNilList :
+        __eo_is_list (Term.UOp UserOp.str_concat) nil = Term.Boolean true
+    · have hMk :
+          __eo_mk_apply
               (Term.Apply (Term.UOp UserOp.str_concat)
                 (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
                   tail))
-              nil hMkNe
-          have hIntro :
-              __str_nary_intro
-                  (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail) =
-                mkConcat
-                  (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail)
-                  nil := by
-            simp [__str_nary_intro, __eo_list_singleton_intro, hConcatList,
-              eo_ite_false, nil, hNilList, __eo_requires, hMk, native_teq,
-              native_ite, SmtEval.native_ite, SmtEval.native_not]
-          rw [hIntro] at hNth
-          cases n <;> simp [__eo_list_nth_rec, __eo_add, mkConcat] at hNth
-          case Numeral i =>
-            by_cases hi : i = 0 <;>
-              simp [__eo_list_nth_rec, __eo_add, hi] at hNth
-            rw [list_nth_rec_eo_nil_str_concat_stuck
-              (__eo_typeof
-                (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
-                  tail))
-              (Term.Numeral (native_zplus i (-1)))] at hNth
-            simp at hNth
-    | _ =>
-        have hIntro :
-            __str_nary_intro
-                (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail) =
-              Term.Stuck := by
-          simp [__str_nary_intro, __eo_list_singleton_intro, hConcatList,
-            eo_ite_false, nil, hNilList, __eo_requires, native_teq,
-            native_ite, SmtEval.native_ite]
-        rw [hIntro] at hNth
-        cases n <;> simp [__eo_list_nth_rec] at hNth
+              nil =
+            mkConcat
+              (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
+                tail)
+              nil := by
+        have hNilNe : nil ≠ Term.Stuck := by
+          intro hNilStuck
+          rw [hNilStuck] at hNilList
+          simp [__eo_is_list] at hNilList
+        have hMkNe :
+            __eo_mk_apply
+                (Term.Apply (Term.UOp UserOp.str_concat)
+                  (mkConcat
+                    (Term.Apply (Term.UOp UserOp.seq_unit) head) tail))
+                nil ≠ Term.Stuck := by
+          cases hNilCases : nil <;>
+            simp [__eo_mk_apply, hNilCases] at hNilNe ⊢
+        exact eo_mk_apply_eq_apply_of_ne_stuck
+          (Term.Apply (Term.UOp UserOp.str_concat)
+            (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
+              tail))
+          nil hMkNe
+      have hIntro :
+          __str_nary_intro
+              (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail) =
+            mkConcat
+              (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail)
+              nil := by
+        simp [__str_nary_intro, __eo_list_singleton_intro, hConcatList,
+          eo_ite_false, nil, hNilList, __eo_requires, hMk, native_teq,
+          native_ite, SmtEval.native_ite, SmtEval.native_not]
+      rw [hIntro] at hNth
+      cases n <;> simp [__eo_list_nth_rec, __eo_add, mkConcat] at hNth
+      case Numeral i =>
+        by_cases hi : i = 0 <;>
+          simp [__eo_list_nth_rec, __eo_add, hi] at hNth
+        rw [list_nth_rec_eo_nil_str_concat_stuck
+          (__eo_typeof
+            (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head)
+              tail))
+          (Term.Numeral (native_zplus i (-1)))] at hNth
+        simp at hNth
+    · have hIntro :
+          __str_nary_intro
+              (mkConcat (Term.Apply (Term.UOp UserOp.seq_unit) head) tail) =
+            Term.Stuck := by
+        simp [__str_nary_intro, __eo_list_singleton_intro, hConcatList,
+          eo_ite_false, nil, hNilList, __eo_requires, native_teq,
+          native_ite, SmtEval.native_ite]
+      rw [hIntro, list_nth_rec_stuck_left] at hNth
+      cases hNth
   · simpa using hTailList
 
 private theorem smt_typeof_list_nth_rec_str_concat_of_seq :
@@ -2157,14 +2052,14 @@ private theorem smt_typeof_list_nth_rec_str_concat_of_seq :
   | case2 f x y =>
       intro T hList hTy _hNe
       have hF : f = Term.UOp UserOp.str_concat :=
-        eo_is_list_str_concat_cons_fun_eq f x y hList
+        eo_is_list_cons_head_eq_of_true (Term.UOp UserOp.str_concat) f x y hList
       subst f
       exact (strConcat_args_of_seq_type x y T
         (by simpa [mkConcat] using hTy)).1
   | case3 f x y n _hnStuck hnZero ih =>
       intro T hList hTy hNe
       have hF : f = Term.UOp UserOp.str_concat :=
-        eo_is_list_str_concat_cons_fun_eq f x y hList
+        eo_is_list_cons_head_eq_of_true (Term.UOp UserOp.str_concat) f x y hList
       subst f
       have hTailList :
           __eo_is_list (Term.UOp UserOp.str_concat) y = Term.Boolean true :=
@@ -2289,7 +2184,7 @@ private theorem smt_value_rel_list_nth_rec_ssm_of_value_len
   | case2 f x y =>
       intro e T sx i d hList hTy _hLen hNth hEvalA hEvalN
       have hF : f = Term.UOp UserOp.str_concat :=
-        eo_is_list_str_concat_cons_fun_eq f x y hList
+        eo_is_list_cons_head_eq_of_true (Term.UOp UserOp.str_concat) f x y hList
       subst f
       have hx : x = Term.Apply (Term.UOp UserOp.seq_unit) e := by
         simpa [__eo_list_nth_rec] using hNth
@@ -2321,7 +2216,7 @@ private theorem smt_value_rel_list_nth_rec_ssm_of_value_len
   | case3 f x y n _hnStuck hnZero ih =>
       intro e T sx i d hList hTy hLen hNth hEvalA hEvalN
       have hF : f = Term.UOp UserOp.str_concat :=
-        eo_is_list_str_concat_cons_fun_eq f x y hList
+        eo_is_list_cons_head_eq_of_true (Term.UOp UserOp.str_concat) f x y hList
       subst f
       rcases str_value_len_concat_head_seq_unit x y
           (by simpa [mkConcat] using hLen) with ⟨e0, hx⟩
@@ -2454,11 +2349,15 @@ private theorem seq_element_list_nth_seq_empty_stuck
           (Term.UOp1 UserOp1.seq_empty
             (Term.Apply (Term.UOp UserOp.Seq) U)) n) =
       Term.Stuck := by
-  cases n <;>
-    simp [__eo_list_nth, __eo_list_nth_rec, __eo_requires,
-      __eo_is_list, __eo_get_nil_rec, __eo_is_ok, __eo_is_list_nil,
-      __eo_is_list_nil_str_concat, __seq_element_of_unit, native_teq,
-      native_ite, SmtEval.native_not]
+  -- No case split on `n`: `nth` of the empty sequence is stuck at every index.
+  have hNth :
+      __eo_list_nth_rec
+          (Term.UOp1 UserOp1.seq_empty (Term.Apply (Term.UOp UserOp.Seq) U)) n =
+        Term.Stuck :=
+    list_nth_rec_non_cons_stuck _ n (by
+      intro f a b h
+      cases h)
+  simp [__eo_list_nth, hNth, __eo_requires, native_ite, __seq_element_of_unit]
 
 private theorem seq_element_list_nth_intro_seq_empty_stuck
     (U n : Term) :
@@ -2848,7 +2747,8 @@ private theorem seq_prefix_eq_bool_native
       __seq_is_prefix a b =
         __eo_ite (__eo_eq a b) (Term.Boolean true)
           (__eo_l_1___seq_is_prefix a b) := by
-    cases a <;> cases b <;> simp [__seq_is_prefix] at hA hB ⊢
+    -- `hA` and `hB` pass the two `Stuck` arms.
+    simp only [__seq_is_prefix]
   have hNeIte :
       __eo_ite (__eo_eq a b) (Term.Boolean true)
           (__eo_l_1___seq_is_prefix a b) ≠ Term.Stuck := by
@@ -4955,13 +4855,8 @@ private theorem seq_find_empty_string_tail_contra
       simpa [hEq, eo_ite_false] using hFindNe
     have hL1Stuck :
         __eo_l_1___seq_find (Term.String []) b n = Term.Stuck := by
-      cases b
-      case Stuck => exact False.elim (hRightNe rfl)
-      all_goals
-        cases n
-        case Stuck => exact False.elim (hIndexNe rfl)
-        all_goals
-          rw [__eo_l_1___seq_find.eq_def]
+      -- The catch-all arm: `hRightNe` and `hIndexNe` pass the `Stuck` arms.
+      simp only [__eo_l_1___seq_find]
     exact hL1Ne hL1Stuck
 
 private theorem seq_find_str_nary_intro_guarded_eq_native_indexof_offset
@@ -5316,6 +5211,7 @@ private theorem str_value_len_eval_seq_length
     rw [hUnp]
     simp
 termination_by x
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smt_typeof_str_rev_of_seq (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
@@ -5797,6 +5693,7 @@ private theorem smt_value_rel_elim_rev_seq_unit_list
       native_ite, SmtEval.native_ite, native_not, SmtEval.native_not]
       at hTailList
 termination_by ss
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smt_value_rel_elim_rev_str_nary_intro_to_str_rev
     (M : SmtModel) (hM : model_wf M)
@@ -9370,76 +9267,59 @@ by
           | nil =>
               change __eo_typeof (__eo_prog_seq_eval_op a1) = Term.Bool at hResultTy
               change __eo_prog_seq_eval_op a1 ≠ Term.Stuck at hProg
-              cases a1 with
-              | Apply f u =>
-                  cases f with
-                  | Apply eqop t =>
-                      cases eqop with
-                      | UOp op =>
-                          cases op with
-                          | eq =>
-                              obtain ⟨hReqEq, hProgEq⟩ := seq_eval_op_shape hProg
-                              have hArgTrans :
-                                  RuleProofs.eo_has_smt_translation
-                                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) := by
-                                simpa [RuleProofs.eo_has_smt_translation,
-                                  eoHasSmtTranslation] using hCmdTrans.args.1
-                              have hBodyTy :
-                                  __eo_typeof
-                                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) =
-                                    Term.Bool := by
-                                rw [← hProgEq]
-                                exact hResultTy
-                              have hEqBool :
-                                  RuleProofs.eo_has_bool_type
-                                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) :=
-                                RuleProofs.eo_typeof_bool_implies_has_bool_type _
-                                  hArgTrans hBodyTy
-                              refine ⟨?_, ?_⟩
-                              · intro _hTrue
-                                change eo_interprets M
-                                  (__eo_prog_seq_eval_op
-                                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u))
-                                  true
-                                rw [hProgEq]
-                                subst u
-                                exact RuleProofs.eo_interprets_eq_of_rel M t
-                                  (__seq_eval t) hEqBool <| by
-                                    exact RuleProofs.smt_value_rel_symm
-                                      (__smtx_model_eval M (__eo_to_smt (__seq_eval t)))
-                                      (__smtx_model_eval M (__eo_to_smt t))
-                                      (seq_eval_smt_value_rel M hM t
-                                        (by
-                                          intro hStuck
-                                          rw [hStuck] at hEqBool
-                                          rcases
-                                            RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                              t Term.Stuck hEqBool with
-                                            ⟨hSame, hNN⟩
-                                          have hStuckTy :
-                                              __smtx_typeof (__eo_to_smt Term.Stuck) =
-                                                SmtType.None := by
-                                            change __smtx_typeof SmtTerm.None = SmtType.None
-                                            exact TranslationProofs.smtx_typeof_none
-                                          rw [hStuckTy] at hSame
-                                          exact hNN hSame)
-                                        ((RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                          t (__seq_eval t) hEqBool).2))
-                              · change RuleProofs.eo_has_smt_translation
-                                  (__eo_prog_seq_eval_op
-                                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u))
-                                rw [hProgEq]
-                                exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                                  hEqBool
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
+              -- The program is stuck unless `a1` is an equality: get that shape
+              -- from `hProg` instead of splitting on every constructor.
+              obtain ⟨t, u, rfl⟩ := prog_seq_eval_op_arg_eq_of_ne_stuck a1 hProg
+              obtain ⟨hReqEq, hProgEq⟩ := seq_eval_op_shape hProg
+              have hArgTrans :
+                  RuleProofs.eo_has_smt_translation
+                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) := by
+                simpa [RuleProofs.eo_has_smt_translation,
+                  eoHasSmtTranslation] using hCmdTrans.args.1
+              have hBodyTy :
+                  __eo_typeof
+                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) =
+                    Term.Bool := by
+                rw [← hProgEq]
+                exact hResultTy
+              have hEqBool :
+                  RuleProofs.eo_has_bool_type
+                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u) :=
+                RuleProofs.eo_typeof_bool_implies_has_bool_type _
+                  hArgTrans hBodyTy
+              refine ⟨?_, ?_⟩
+              · intro _hTrue
+                change eo_interprets M
+                  (__eo_prog_seq_eval_op
+                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u))
+                  true
+                rw [hProgEq]
+                subst u
+                exact RuleProofs.eo_interprets_eq_of_rel M t
+                  (__seq_eval t) hEqBool <| by
+                    exact RuleProofs.smt_value_rel_symm
+                      (__smtx_model_eval M (__eo_to_smt (__seq_eval t)))
+                      (__smtx_model_eval M (__eo_to_smt t))
+                      (seq_eval_smt_value_rel M hM t
+                        (by
+                          intro hStuck
+                          rw [hStuck] at hEqBool
+                          rcases
+                            RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                              t Term.Stuck hEqBool with
+                            ⟨hSame, hNN⟩
+                          have hStuckTy :
+                              __smtx_typeof (__eo_to_smt Term.Stuck) =
+                                SmtType.None := by
+                            change __smtx_typeof SmtTerm.None = SmtType.None
+                            exact TranslationProofs.smtx_typeof_none
+                          rw [hStuckTy] at hSame
+                          exact hNN hSame)
+                        ((RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                          t (__seq_eval t) hEqBool).2))
+              · change RuleProofs.eo_has_smt_translation
+                  (__eo_prog_seq_eval_op
+                    (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) u))
+                rw [hProgEq]
+                exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                  hEqBool

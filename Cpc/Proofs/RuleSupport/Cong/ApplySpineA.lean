@@ -133,7 +133,10 @@ private theorem smt_app_spine_type_eq_and_rel_of_listRel_true_dt_sel
           have hTypeEq :
               __smtx_typeof (SmtTerm.Apply F X) =
                 __smtx_typeof (SmtTerm.Apply F Y) := by
-            cases F <;> simp [__smtx_typeof, hArgTy]
+            subst F
+            rw [TranslationProofs.eo_to_smt_term_dt_sel]
+            cases TranslationProofs.__eo_reserved_datatype_name s <;>
+              simp [native_ite, __smtx_typeof, hArgTy]
           have hXNN :
               __smtx_typeof (SmtTerm.Apply F X) ≠ SmtType.None := by
             simpa [F, X, mkSmtAppSpineRev] using hNN
@@ -162,7 +165,7 @@ private theorem smt_app_spine_type_eq_and_rel_of_listRel_true_dt_sel
             rw [TranslationProofs.eo_to_smt_term_dt_sel]
             cases hRes : TranslationProofs.__eo_reserved_datatype_name s
             · simp [native_ite]
-              rw [__smtx_model_eval, __smtx_model_eval, hEvalArg]
+              simp only [__smtx_model_eval, hEvalArg]
               exact (RuleProofs.smt_value_rel_iff_model_eval_eq_true _ _).mp
                 (RuleProofs.smt_value_rel_refl _)
             · simp [native_ite, __smtx_model_eval]
@@ -1789,56 +1792,22 @@ theorem congTrueSpine_var_apply_apply_eq_true
         (Term.Apply (Term.Apply (Term.Var (Term.String s) T) x₁) x₂)
         (Term.Apply (Term.Apply (Term.Var (Term.String s) T) y₁) y₂)
         hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hInnerNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [__smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-        (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂))
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-        hOuterAppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₂ (ListRel.cons hArg₁ ListRel.nil))
+        hLeftNN).2
 
 theorem congTrueSpine_uconst_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)
@@ -1864,56 +1833,22 @@ theorem congTrueSpine_uconst_apply_apply_eq_true
       RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
         (Term.Apply (Term.Apply (Term.UConst i T) x₁) x₂)
         (Term.Apply (Term.Apply (Term.UConst i T) y₁) y₂) hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hInnerNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [__smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-        (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂))
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-        hOuterAppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₂ (ListRel.cons hArg₁ ListRel.nil))
+        hLeftNN).2
 
 theorem congTrueSpine_var_apply_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)
@@ -1954,89 +1889,24 @@ theorem congTrueSpine_var_apply_apply_apply_eq_true
         (Term.Apply
           (Term.Apply (Term.Apply (Term.Var (Term.String s) T) y₁) y₂)
           y₃) hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) ≠
-          SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₃, X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-            (__smtx_typeof X₃) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgTy₃ : __smtx_typeof X₃ = __smtx_typeof Y₃ := by
-      exact smt_type_eq_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₃ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₃) (__smtx_model_eval M Y₃) := by
-      exact smt_value_rel_of_eq_true_or_same M x₃ y₃ hArg₃
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M
-          (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-        (__smtx_model_eval M
-          (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃))
-    have hMidNN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMidAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hMidNN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hMidAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [F, __smtx_typeof] using hInnerNN
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [F, __smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [F, __smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
-    have hMidTy :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) =
-          __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) := by
-      simp [__smtx_typeof, hInnerTy, hArgTy₂]
-    have hMidRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-          hMidAppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂)
-        (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) X₃ Y₃
-        hOuterAppNN hMidTy hArgTy₃ hMidRel hArgRel₃
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₃, X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₃, Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₃
+          (ListRel.cons hArg₂
+            (ListRel.cons hArg₁ ListRel.nil)))
+        hLeftNN).2
 
 theorem congTrueSpine_uconst_apply_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)
@@ -2072,89 +1942,24 @@ theorem congTrueSpine_uconst_apply_apply_apply_eq_true
         (Term.Apply (Term.Apply (Term.Apply (Term.UConst i T) x₁) x₂) x₃)
         (Term.Apply (Term.Apply (Term.Apply (Term.UConst i T) y₁) y₂) y₃)
         hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) ≠
-          SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₃, X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-            (__smtx_typeof X₃) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgTy₃ : __smtx_typeof X₃ = __smtx_typeof Y₃ := by
-      exact smt_type_eq_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₃ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₃) (__smtx_model_eval M Y₃) := by
-      exact smt_value_rel_of_eq_true_or_same M x₃ y₃ hArg₃
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M
-          (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-        (__smtx_model_eval M
-          (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃))
-    have hMidNN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMidAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hMidNN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hMidAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [F, __smtx_typeof] using hInnerNN
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [F, __smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [F, __smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
-    have hMidTy :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) =
-          __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) := by
-      simp [__smtx_typeof, hInnerTy, hArgTy₂]
-    have hMidRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-          hMidAppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂)
-        (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) X₃ Y₃
-        hOuterAppNN hMidTy hArgTy₃ hMidRel hArgRel₃
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₃, X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₃, Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₃
+          (ListRel.cons hArg₂
+            (ListRel.cons hArg₁ ListRel.nil)))
+        hLeftNN).2
 
 theorem congTrueSpine_var_apply_apply_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)
@@ -2202,130 +2007,25 @@ theorem congTrueSpine_var_apply_apply_apply_apply_eq_true
           (Term.Apply
             (Term.Apply (Term.Apply (Term.Var (Term.String s) T) y₁) y₂)
             y₃) y₄) hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof
-            (SmtTerm.Apply
-              (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-              X₄) ≠ SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₄, X₃, X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof
-              (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-            (__smtx_typeof X₄) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgTy₃ : __smtx_typeof X₃ = __smtx_typeof Y₃ := by
-      exact smt_type_eq_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgTy₄ : __smtx_typeof X₄ = __smtx_typeof Y₄ := by
-      exact smt_type_eq_of_eq_true_or_same M x₄ y₄ hArg₄
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₃ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₃) (__smtx_model_eval M Y₃) := by
-      exact smt_value_rel_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgRel₄ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₄) (__smtx_model_eval M Y₄) := by
-      exact smt_value_rel_of_eq_true_or_same M x₄ y₄ hArg₄
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M
-          (SmtTerm.Apply
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-            X₄))
-        (__smtx_model_eval M
-          (SmtTerm.Apply
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)
-            Y₄))
-    have hMid3NN :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMid3AppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-            (__smtx_typeof X₃) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hMid3NN
-    have hMid2NN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hMid3AppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMid2AppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hMid2NN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hMid2AppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [F, __smtx_typeof] using hInnerNN
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [F, __smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [F, __smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
-    have hMid2Ty :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) =
-          __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) := by
-      simp [__smtx_typeof, hInnerTy, hArgTy₂]
-    have hMid2Rel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-          hMid2AppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
-    have hMid3Ty :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) =
-          __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃) := by
-      simp [__smtx_typeof, hArgTy₁, hArgTy₂, hArgTy₃]
-    have hMid3Rel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-          (__smtx_model_eval M
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂)
-          (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) X₃ Y₃
-          hMid3AppNN hMid2Ty hArgTy₃ hMid2Rel hArgRel₃
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-        (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)
-        X₄ Y₄ hOuterAppNN hMid3Ty hArgTy₄ hMid3Rel hArgRel₄
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₄, X₃, X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₄, Y₃, Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₄
+          (ListRel.cons hArg₃
+            (ListRel.cons hArg₂
+              (ListRel.cons hArg₁ ListRel.nil))))
+        hLeftNN).2
 
 theorem congTrueSpine_uconst_apply_apply_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)
@@ -2369,130 +2069,25 @@ theorem congTrueSpine_uconst_apply_apply_apply_apply_eq_true
         (Term.Apply
           (Term.Apply (Term.Apply (Term.Apply (Term.UConst i T) y₁) y₂)
             y₃) y₄) hEqBool
-    have hOuterLeftNN :
-        __smtx_typeof
-            (SmtTerm.Apply
-              (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-              X₄) ≠ SmtType.None := by
+    have hLeftNN :
+        __smtx_typeof (mkSmtAppSpineRev F [X₄, X₃, X₂, X₁]) ≠ SmtType.None := by
       exact hTypes.2
-    have hOuterAppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof
-              (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-            (__smtx_typeof X₄) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hOuterLeftNN
-    have hArgTy₁ : __smtx_typeof X₁ = __smtx_typeof Y₁ := by
-      exact smt_type_eq_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgTy₂ : __smtx_typeof X₂ = __smtx_typeof Y₂ := by
-      exact smt_type_eq_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgTy₃ : __smtx_typeof X₃ = __smtx_typeof Y₃ := by
-      exact smt_type_eq_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgTy₄ : __smtx_typeof X₄ = __smtx_typeof Y₄ := by
-      exact smt_type_eq_of_eq_true_or_same M x₄ y₄ hArg₄
-    have hArgRel₁ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₁) (__smtx_model_eval M Y₁) := by
-      exact smt_value_rel_of_eq_true_or_same M x₁ y₁ hArg₁
-    have hArgRel₂ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₂) (__smtx_model_eval M Y₂) := by
-      exact smt_value_rel_of_eq_true_or_same M x₂ y₂ hArg₂
-    have hArgRel₃ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₃) (__smtx_model_eval M Y₃) := by
-      exact smt_value_rel_of_eq_true_or_same M x₃ y₃ hArg₃
-    have hArgRel₄ :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M X₄) (__smtx_model_eval M Y₄) := by
-      exact smt_value_rel_of_eq_true_or_same M x₄ y₄ hArg₄
     change
       RuleProofs.smt_value_rel
-        (__smtx_model_eval M
-          (SmtTerm.Apply
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-            X₄))
-        (__smtx_model_eval M
-          (SmtTerm.Apply
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)
-            Y₄))
-    have hMid3NN :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hOuterAppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMid3AppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-            (__smtx_typeof X₃) ≠ SmtType.None := by
-      simpa [__smtx_typeof] using hMid3NN
-    have hMid2NN :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) ≠
-          SmtType.None := by
-      rcases typeof_apply_non_none_cases hMid3AppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hMid2AppNN :
-        __smtx_typeof_apply
-            (__smtx_typeof (SmtTerm.Apply F X₁)) (__smtx_typeof X₂) ≠
-          SmtType.None := by
-      simpa [__smtx_typeof] using hMid2NN
-    have hInnerNN :
-        __smtx_typeof (SmtTerm.Apply F X₁) ≠ SmtType.None := by
-      rcases typeof_apply_non_none_cases hMid2AppNN with
-        ⟨A, B, hHead, _hX, _hA, _hB⟩
-      exact smt_type_ne_none_of_apply_head hHead
-    have hInnerAppNN :
-        __smtx_typeof_apply (__smtx_typeof F) (__smtx_typeof X₁) ≠
-          SmtType.None := by
-      simpa [F, __smtx_typeof] using hInnerNN
-    have hInnerTy :
-        __smtx_typeof (SmtTerm.Apply F X₁) =
-          __smtx_typeof (SmtTerm.Apply F Y₁) := by
-      simp [F, __smtx_typeof, hArgTy₁]
-    have hInnerRel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply F X₁))
-          (__smtx_model_eval M (SmtTerm.Apply F Y₁)) := by
-      simpa [F, __smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM F F X₁ Y₁
-          hInnerAppNN rfl hArgTy₁
-          (RuleProofs.smt_value_rel_refl _) hArgRel₁
-    have hMid2Ty :
-        __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) =
-          __smtx_typeof (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) := by
-      simp [__smtx_typeof, hInnerTy, hArgTy₂]
-    have hMid2Rel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂))
-          (__smtx_model_eval M (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply F X₁) (SmtTerm.Apply F Y₁) X₂ Y₂
-          hMid2AppNN hInnerTy hArgTy₂ hInnerRel hArgRel₂
-    have hMid3Ty :
-        __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃) =
-          __smtx_typeof
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃) := by
-      simp [__smtx_typeof, hArgTy₁, hArgTy₂, hArgTy₃]
-    have hMid3Rel :
-        RuleProofs.smt_value_rel
-          (__smtx_model_eval M
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃))
-          (__smtx_model_eval M
-            (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)) := by
-      simpa [__smtx_model_eval] using
-        smt_value_rel_model_eval_apply_of_rel_core M hM
-          (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂)
-          (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) X₃ Y₃
-          hMid3AppNN hMid2Ty hArgTy₃ hMid2Rel hArgRel₃
-    simpa [__smtx_model_eval] using
-      smt_value_rel_model_eval_apply_of_rel_core M hM
-        (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F X₁) X₂) X₃)
-        (SmtTerm.Apply (SmtTerm.Apply (SmtTerm.Apply F Y₁) Y₂) Y₃)
-        X₄ Y₄ hOuterAppNN hMid3Ty hArgTy₄ hMid3Rel hArgRel₄
+        (__smtx_model_eval M (mkSmtAppSpineRev F [X₄, X₃, X₂, X₁]))
+        (__smtx_model_eval M (mkSmtAppSpineRev F [Y₄, Y₃, Y₂, Y₁]))
+    exact
+      (smt_app_spine_type_eq_and_rel_of_listRel_true M hM rfl
+        (RuleProofs.smt_value_rel_refl _)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (by intro s d i j h; simp [F] at h)
+        (by intro s d i h; simp [F] at h)
+        (ListRel.cons hArg₄
+          (ListRel.cons hArg₃
+            (ListRel.cons hArg₂
+              (ListRel.cons hArg₁ ListRel.nil))))
+        hLeftNN).2
 
 theorem congTrueSpine_var_apply_apply_apply_apply_apply_eq_true
     (M : SmtModel) (hM : model_wf M)

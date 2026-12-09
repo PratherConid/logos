@@ -72,9 +72,10 @@ theorem prog_bv_nego_eliminate_eq_of_ne_stuck (x n : Term) :
   unfold bvNegoPrem
   simp only [__eo_prog_bv_nego_eliminate]
   unfold bvNegoTerm bvNegoMin
-  cases x <;> cases n <;>
-    simp [__eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
-      native_not, SmtEval.native_not, SmtEval.native_and] at hX hN ⊢
+  -- A non-stuck term is `__eo_eq` to itself, so no case split on `x` and `n` is needed.
+  rw [RuleProofs.eo_eq_self_of_ne_stuck n hN, RuleProofs.eo_eq_self_of_ne_stuck x hX]
+  simp [__eo_requires, __eo_and, native_ite, native_teq,
+    native_not, SmtEval.native_not, SmtEval.native_and]
 
 theorem bv_nego_shape_of_ne_stuck (x n P : Term) :
     __eo_prog_bv_nego_eliminate x n (Proof.pf P) ≠ Term.Stuck ->

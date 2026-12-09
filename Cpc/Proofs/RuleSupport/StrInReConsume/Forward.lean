@@ -167,16 +167,8 @@ theorem StrInReConsumeInternal.re_concat_nil_eq_eps_of_is_list_nil_true_local
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil =
         Term.Boolean true) :
-    nil = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) := by
-  cases nil <;> simp [__eo_is_list_nil] at hNil ⊢
-  case Apply f x =>
-    cases f <;> simp at hNil ⊢
-    case UOp op =>
-      cases op <;> simp at hNil ⊢
-      case str_to_re =>
-        cases x <;> simp at hNil ⊢
-        case String s =>
-          cases s <;> simp at hNil ⊢
+    nil = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) :=
+  reConcat_nil_eq_empty_of_is_list_nil_true hNil
 
 theorem StrInReConsumeInternal.smt_typeof_re_concat_nil_of_is_list_nil_true_local
     (nil : Term)
@@ -1367,96 +1359,38 @@ theorem StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local
     (hf : f ≠ Term.Stuck)
     (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x ≠ Term.Stuck := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- The simp discharger proves the `Apply` arm's side conditions from `hf` and `hx`.
+  simp [__eo_mk_apply]
 
 theorem StrInReConsumeInternal.re_action_frontier_true_rev_map_ne_stuck_local :
     ∀ t acc,
       StrInReConsumeInternal.re_action_frontier_true_local t ->
       acc ≠ Term.Stuck ->
-        __re_rev_map_rev t acc ≠ Term.Stuck
-  | Term.Stuck, _acc, hFrontier, _hAcc => by
-      cases hFrontier
-  | Term.Apply (Term.UOp op) x, acc, hFrontier, hAcc => by
-      by_cases hop : op = UserOp.str_to_re
-      · subst op
-        cases x <;>
-          simp [StrInReConsumeInternal.re_action_frontier_true_local]
-            at hFrontier ⊢
-        all_goals
-          try
-            rename_i w
-            cases w <;>
-              simp [StrInReConsumeInternal.re_action_frontier_true_local, __re_rev_map_rev]
-                at hFrontier ⊢
-        all_goals try assumption
-      · exfalso
-        cases op <;> simp [StrInReConsumeInternal.re_action_frontier_true_local] at hFrontier hop
-  | Term.Apply (Term.Apply (Term.UOp op) head) tail, acc,
-      hFrontier, hAcc => by
-      by_cases hop : op = UserOp.re_concat
-      · subst op
-        rcases hFrontier with ⟨_hHeadNorm, hHeadComp, hTail⟩
-        let inner :=
-          __eo_mk_apply (Term.UOp UserOp.re_concat) (__re_rev_comp head)
-        let newAcc := __eo_mk_apply inner acc
-        have hInnerNe : inner ≠ Term.Stuck :=
-          StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local
-            (Term.UOp UserOp.re_concat) (__re_rev_comp head)
-            (by simp) hHeadComp
-        have hNewAccNe : newAcc ≠ Term.Stuck :=
-          StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local inner acc hInnerNe hAcc
-        have hTailRev :
-            __re_rev_map_rev tail newAcc ≠ Term.Stuck :=
-          StrInReConsumeInternal.re_action_frontier_true_rev_map_ne_stuck_local tail newAcc
-            hTail hNewAccNe
-        simpa [__re_rev_map_rev, inner, newAcc] using hTailRev
-      · exfalso
-        cases op <;> simp [StrInReConsumeInternal.re_action_frontier_true_local] at hFrontier hop
-  | t, acc, hFrontier, hAcc => by
-      cases t <;> try cases hFrontier
-      case Apply f x =>
-        cases f <;> try cases hFrontier
-        case UOp op =>
-          by_cases hop : op = UserOp.str_to_re
-          · subst op
-            cases x <;>
-              simp [StrInReConsumeInternal.re_action_frontier_true_local]
-                at hFrontier ⊢
-            all_goals
-              try
-                rename_i w
-                cases w <;>
-                  simp [StrInReConsumeInternal.re_action_frontier_true_local, __re_rev_map_rev]
-                    at hFrontier ⊢
-            all_goals try assumption
-          · exfalso
-            cases op <;>
-              simp [StrInReConsumeInternal.re_action_frontier_true_local] at hFrontier hop
-        case Apply f' y =>
-          cases f' <;> try cases hFrontier
-          case UOp op =>
-            by_cases hop : op = UserOp.re_concat
-            · subst op
-              rcases hFrontier with ⟨_hHeadNorm, hHeadComp, hTail⟩
-              let inner :=
-                __eo_mk_apply (Term.UOp UserOp.re_concat)
-                  (__re_rev_comp y)
-              let newAcc := __eo_mk_apply inner acc
-              have hInnerNe : inner ≠ Term.Stuck :=
-                StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local
-                  (Term.UOp UserOp.re_concat) (__re_rev_comp y)
-                  (by simp) hHeadComp
-              have hNewAccNe : newAcc ≠ Term.Stuck :=
-                StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local inner acc hInnerNe hAcc
-              have hTailRev :
-                  __re_rev_map_rev x newAcc ≠ Term.Stuck :=
-                StrInReConsumeInternal.re_action_frontier_true_rev_map_ne_stuck_local x newAcc
-                  hTail hNewAccNe
-              simpa [__re_rev_map_rev, inner, newAcc] using hTailRev
-            · exfalso
-              cases op <;>
-                simp [StrInReConsumeInternal.re_action_frontier_true_local] at hFrontier hop
+        __re_rev_map_rev t acc ≠ Term.Stuck := by
+  intro t acc hFrontier hAcc
+  unfold StrInReConsumeInternal.re_action_frontier_true_local at hFrontier
+  split at hFrontier
+  · exact hFrontier.elim
+  · simpa [__re_rev_map_rev] using hAcc
+  · next head tail =>
+    rcases hFrontier with ⟨_hHeadNorm, hHeadComp, hTail⟩
+    let inner :=
+      __eo_mk_apply (Term.UOp UserOp.re_concat) (__re_rev_comp head)
+    let newAcc := __eo_mk_apply inner acc
+    have hInnerNe : inner ≠ Term.Stuck :=
+      StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local
+        (Term.UOp UserOp.re_concat) (__re_rev_comp head)
+        (by simp) hHeadComp
+    have hNewAccNe : newAcc ≠ Term.Stuck :=
+      StrInReConsumeInternal.eo_mk_apply_ne_stuck_of_args_local inner acc hInnerNe hAcc
+    have hTailRev :
+        __re_rev_map_rev tail newAcc ≠ Term.Stuck :=
+      StrInReConsumeInternal.re_action_frontier_true_rev_map_ne_stuck_local tail newAcc
+        hTail hNewAccNe
+    simpa [__re_rev_map_rev, inner, newAcc] using hTailRev
+  · exact hFrontier.elim
 termination_by t acc _ _ => sizeOf t
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local
     (f x : Term)
@@ -4124,7 +4058,9 @@ theorem StrInReConsumeInternal.native_str_in_re_eq_of_double_rev_eval_values_con
 
 theorem StrInReConsumeInternal.eo_mk_apply_ne_boolean_false_local (f x : Term) :
     __eo_mk_apply f x ≠ Term.Boolean false := by
-  cases f <;> cases x <;> simp [__eo_mk_apply]
+  intro h
+  unfold __eo_mk_apply at h
+  split at h <;> cases h
 
 theorem StrInReConsumeInternal.str_re_consume_candidate_false_cases_local
     (first second final : Term)

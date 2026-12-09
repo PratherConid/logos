@@ -139,7 +139,12 @@ theorem uaddo_nil_ne (x y n : Term) :
     Term.Stuck
   simp [__eo_typeof_bvand]
   unfold __eo_typeof_extract
-  split <;> simp_all
+  split
+  · rfl
+  · rfl
+  · -- The `BitVec` arm needs a `BitVec` last argument, which is `Stuck` here.
+    contradiction
+  · rfl
 
 theorem uaddo_nil_eq_zero (x : Term) (w : Nat)
     (hExtTy : __eo_typeof (uaddoExt x) =

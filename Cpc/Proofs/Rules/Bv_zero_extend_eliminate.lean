@@ -35,9 +35,8 @@ private theorem prog_bv_zero_extend_eliminate_eq_of_ne_stuck
     __eo_prog_bv_zero_extend_eliminate x n =
       bvZeroExtendElimTerm x n := by
   intro hX hN
-  cases x <;> cases n <;>
-    simp [__eo_prog_bv_zero_extend_eliminate, bvZeroExtendElimTerm,
-      bvZeroExtendElimRhs] at hX hN ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hX` and `hN`.
+  simp only [__eo_prog_bv_zero_extend_eliminate, bvZeroExtendElimTerm, bvZeroExtendElimRhs]
 
 private theorem eo_typeof_eq_left_stuck (T : Term) :
     __eo_typeof_eq Term.Stuck T = Term.Stuck := by
@@ -75,7 +74,13 @@ private theorem eo_typeof_zero_extend_requires_of_ne_stuck
         (__eo_mk_apply (Term.UOp UserOp.BitVec) (__eo_add w idx)) ≠
       Term.Stuck := by
   unfold __eo_typeof_zero_extend at h
-  split at h <;> simp_all
+  split at h
+  next => contradiction
+  next hW _ =>
+    -- The `BitVec` arm matched `w` itself.
+    cases hW
+    exact h
+  next => contradiction
 
 private theorem typeof_args_of_bv_zero_extend_elim_term_bool
     (x n : Term) :

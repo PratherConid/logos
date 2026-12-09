@@ -37,6 +37,16 @@ private theorem eo_prog_skolem_intro_purify_eq (x : Term) :
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) (Term._at_purify x)) x := by
   simp [__eo_prog_skolem_intro]
 
+/-- Only a purify application has a non-stuck `skolem_intro` program. -/
+private theorem eo_prog_skolem_intro_purify_of_ne_stuck (a : Term) :
+    __eo_prog_skolem_intro a ≠ Term.Stuck ->
+    ∃ x, a = Term._at_purify x := by
+  intro h
+  unfold __eo_prog_skolem_intro at h
+  split at h
+  · exact ⟨_, rfl⟩
+  · exact absurd rfl h
+
 /-- Shows that the EO program for `skolem_intro` is well typed. -/
 theorem typed___eo_prog_skolem_intro_impl (x1 : Term) :
   RuleProofs.eo_has_smt_translation x1 ->
@@ -84,35 +94,22 @@ by
       | nil =>
           cases premises with
           | nil =>
-          cases a1 with
-              | Apply f x1 =>
-                  cases f with
-                  | UOp op =>
-                      cases op with
-                      | _at_purify =>
-                          have hATransPair : RuleProofs.eo_has_smt_translation (Term._at_purify x1) ∧ True := by
-                            simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans
-                          have hXTrans : RuleProofs.eo_has_smt_translation x1 := by
-                            simpa [RuleProofs.eo_has_smt_translation,
-                              smtx_typeof_eo_to_smt_purify_eq] using
-                              hATransPair.1
-                          have hProgIntro : __eo_prog_skolem_intro (Term._at_purify x1) ≠ Term.Stuck := by
-                            change __eo_prog_skolem_intro (Term._at_purify x1) ≠ Term.Stuck at hProg
-                            exact hProg
-                          refine ⟨?_, ?_⟩
-                          · intro _hTrue
-                            exact facts___eo_prog_skolem_intro_impl M hM x1 hXTrans hProgIntro
-                          · exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                              (typed___eo_prog_skolem_intro_impl x1 hXTrans hProgIntro)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
+              change __eo_prog_skolem_intro a1 ≠ Term.Stuck at hProg
+              -- Only a purify application is not stuck: no case split on `a1` (and its
+              -- 170 operators, each reducing the checker to `Stuck`).
+              obtain ⟨x1, rfl⟩ := eo_prog_skolem_intro_purify_of_ne_stuck a1 hProg
+              have hATransPair :
+                  RuleProofs.eo_has_smt_translation (Term._at_purify x1) ∧ True := by
+                simpa [cmdTranslationOk, cArgListTranslationOk] using hCmdTrans
+              have hXTrans : RuleProofs.eo_has_smt_translation x1 := by
+                simpa [RuleProofs.eo_has_smt_translation,
+                  smtx_typeof_eo_to_smt_purify_eq] using
+                  hATransPair.1
+              refine ⟨?_, ?_⟩
+              · intro _hTrue
+                exact facts___eo_prog_skolem_intro_impl M hM x1 hXTrans hProg
+              · exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                  (typed___eo_prog_skolem_intro_impl x1 hXTrans hProg)
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

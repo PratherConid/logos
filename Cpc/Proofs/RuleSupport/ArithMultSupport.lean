@@ -73,8 +73,9 @@ abbrev negConclusion (r m a b : Term) : Term :=
 
 private theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
+    __eo_mk_apply f x = Term.Apply f x :=
+  CnfSupport.mk_apply_eq_apply (CnfSupport.mk_apply_ne_stuck_left h)
+    (CnfSupport.mk_apply_ne_stuck_right h)
 
 private theorem eo_mk_apply_fun_ne_stuck_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
@@ -110,14 +111,16 @@ private theorem arith_rel_inv_left_ne_stuck_of_ne_stuck (r x y : Term)
     x ≠ Term.Stuck := by
   intro hx
   subst x
-  cases r <;> cases y <;> simp [__arith_rel_inv] at h
+  simp [__arith_rel_inv] at h
 
 private theorem arith_rel_inv_right_ne_stuck_of_ne_stuck (r x y : Term)
     (h : __arith_rel_inv r x y ≠ Term.Stuck) :
     y ≠ Term.Stuck := by
   intro hy
   subst y
-  cases r <;> cases x <;> simp [__arith_rel_inv] at h
+  -- The `Stuck` arm on `y` needs `x ≠ Stuck` for simp's discharger.
+  have hx := arith_rel_inv_left_ne_stuck_of_ne_stuck r x Term.Stuck h
+  simp [__arith_rel_inv] at h
 
 private theorem mk_arith_mult_pos_unfold_of_rel
     (m r a b : Term)
@@ -1799,9 +1802,13 @@ private theorem neg_mk_ne_stuck_args
 private theorem eo_typeof_lt_bool_operands_not_stuck (A B : Term)
     (h : __eo_typeof_lt A B = Term.Bool) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_lt, __eo_requires, __eo_eq, __is_arith_type, native_teq,
-      native_ite, native_not, SmtEval.native_not] at h ⊢
+  have hA : A ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_lt] at h
+  refine ⟨hA, ?_⟩
+  -- With `hA` in context, simp takes the `Stuck` arm on `B`.
+  rintro rfl
+  simp [__eo_typeof_lt] at h
 
 private theorem pos_conclusion_scale_not_stuck
     (r m a b : Term) :
@@ -2011,9 +2018,14 @@ private theorem get_nil_ne_of_is_list_true (f xs : Term) :
     __eo_is_list f xs = Term.Boolean true ->
     __eo_get_nil_rec f xs ≠ Term.Stuck := by
   intro h hs
-  cases f <;> cases xs <;>
-    simp [__eo_is_list, __eo_is_ok, hs, native_teq, native_not,
-      SmtEval.native_not] at h
+  by_cases hf : f = Term.Stuck
+  · subst f
+    simp [__eo_is_list] at h
+  by_cases hxs : xs = Term.Stuck
+  · subst xs
+    simp [__eo_is_list] at h
+  simp [__eo_is_list, __eo_is_ok, hs, native_teq, native_not,
+    SmtEval.native_not] at h
 
 private theorem list_concat_rec_nil_of_ne_stuck {b : Term}
     (hb : b ≠ Term.Stuck) :
@@ -2050,15 +2062,8 @@ private theorem eo_type_real_of_smt_type_real (t : Term)
   exact TranslationProofs.eo_to_smt_type_eq_real hEoSmt
 
 private theorem eq_of_eo_eq_true {a b : Term} :
-    __eo_eq a b = Term.Boolean true -> a = b := by
-  intro h
-  have hba : b = a := by
-    cases a <;> cases b <;> simpa [__eo_eq, native_teq] using h
-  exact hba.symm
-
-private theorem eo_eq_self_of_ne_stuck {t : Term} (h : t ≠ Term.Stuck) :
-    __eo_eq t t = Term.Boolean true := by
-  cases t <;> simp [__eo_eq, native_teq] at h ⊢
+    __eo_eq a b = Term.Boolean true -> a = b := fun h =>
+  (support_eq_of_eo_eq_true a b h).symm
 
 private theorem bool_of_false_eval
     {M : SmtModel} {t : Term} {b : Bool} :
@@ -3046,11 +3051,13 @@ private theorem eo_typeof_lt_bool_abs_args (A B : Term) :
     intro hb
     rw [hb] at h
     cases __eo_typeof_abs A <;> simp [__eo_typeof_lt] at h
+  -- Mixed `Int`/`Real` operands evaluate to a failed type check.
   rcases eo_typeof_abs_nonstuck_arg_arith A hANe with rfl | rfl <;>
-    rcases eo_typeof_abs_nonstuck_arg_arith B hBNe with rfl | rfl <;>
-      simp [__eo_typeof_abs, __eo_typeof_lt, __eo_requires, __eo_eq,
-        __is_arith_type, native_ite, native_teq, native_not,
-        SmtEval.native_not] at h ⊢
+    rcases eo_typeof_abs_nonstuck_arg_arith B hBNe with rfl | rfl
+  · exact Or.inl ⟨rfl, rfl⟩
+  · exact absurd h (by decide)
+  · exact absurd h (by decide)
+  · exact Or.inr ⟨rfl, rfl⟩
 
 private theorem eo_abs_rel_args_of_typeof_bool (r a b : Term)
     (hr : r = Term.UOp UserOp.gt ∨ r = Term.UOp UserOp.eq)
@@ -4230,7 +4237,7 @@ private theorem facts_arith_mult_abs_comparison_rec
               rw [htTy]
               cases nt <;> simp [ArithValue.smtType])
           have hEqSelf : __eo_eq t t = Term.Boolean true :=
-            eo_eq_self_of_ne_stuck htNe
+            RuleProofs.eo_eq_self_of_ne_stuck t htNe
           -- state this in the folded shape: v4.33 keeps `__eo_eq` folded in the
           -- `ite` guard, and the unfolded `match` form is a distinct (dependent)
           -- matcher that no longer converts.

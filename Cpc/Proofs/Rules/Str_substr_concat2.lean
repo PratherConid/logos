@@ -139,7 +139,7 @@ private theorem prog_str_substr_concat2_info
       __str_nary_elim (substrConcat2Tail s2 s3) ≠ Term.Stuck ∧
       __eo_prog_str_substr_concat2 s1 s2 s3 n m (Proof.pf P) =
         substrConcat2Conclusion s1 s2 s3 n m := by
-  unfold __eo_prog_str_substr_concat2 at hProg
+  unfold __eo_prog_str_substr_concat2 at hProg ⊢
   split at hProg <;> try contradiction
   next heq =>
     cases heq
@@ -149,16 +149,17 @@ private theorem prog_str_substr_concat2_info
     have hBodyNe := eo_requires_result_ne_stuck_of_ne_stuck
       _ _ _ hProg
     have hRhsNe := CnfSupport.mk_apply_ne_stuck_right hBodyNe
+    have hMNe := CnfSupport.mk_apply_ne_stuck_right hRhsNe
     have hRhsFn2Ne := CnfSupport.mk_apply_ne_stuck_left hRhsNe
     have hRhsFn1Ne := CnfSupport.mk_apply_ne_stuck_left hRhsFn2Ne
     have hElimNe := CnfSupport.mk_apply_ne_stuck_right hRhsFn1Ne
     refine ⟨_, _, rfl, rfl, rfl, hElimNe, ?_⟩
-    simp_all [__eo_prog_str_substr_concat2, __eo_requires,
+    simp [__eo_requires,
       __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, substrConcat2Conclusion,
       substrConcat2Lhs, substrConcat2Rhs,
       substrConcat2Concat, substrConcat2Tail, substrConcat2Offset,
-      __eo_mk_apply, __eo_list_singleton_elim]
+      CnfSupport.mk_apply_eq_apply, hElimNe, hMNe]
 
 private theorem typed___eo_prog_str_substr_concat2_impl
     (s1 s2 s3 n m P : Term)

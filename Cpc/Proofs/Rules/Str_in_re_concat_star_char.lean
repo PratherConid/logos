@@ -723,13 +723,14 @@ private theorem eo_add_eq_numeral_cases (x y : Term) (n : native_Int) :
     ∃ m k : native_Int,
       x = Term.Numeral m ∧ y = Term.Numeral k ∧ native_zplus m k = n := by
   intro h
-  cases x <;> cases y <;>
-    simp [__eo_add, __eo_requires, native_ite, native_teq, native_not,
-      SmtEval.native_not] at h
-  case Numeral.Numeral m k =>
-    exact ⟨m, k, rfl, rfl, h⟩
-  case Binary.Binary =>
-    split at h <;> simp at h
+  -- Only the numeral arm of `__eo_add` gives a numeral.
+  unfold __eo_add at h
+  split at h
+  · exact ⟨_, _, rfl, rfl, Term.Numeral.inj h⟩
+  · cases h
+  · simp [__eo_requires, native_ite, native_teq, native_not] at h
+    split at h <;> cases h
+  · cases h
 
 private theorem fixed_len_re_union_right_not_none
     (r₁ r₂ : Term) (n : native_Int)
@@ -741,15 +742,12 @@ private theorem fixed_len_re_union_right_not_none
         (__str_fixed_len_re r₁) =
       Term.Numeral n := by
   intro h
-  cases r₂ <;>
-    simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq
-      ] at h hNone ⊢
-  all_goals try exact h
-  case UOp op =>
-    cases op <;>
-      simp [__str_fixed_len_re
-        ] at h hNone ⊢
-    all_goals try exact h
+  -- No case split on `r₂`: `__eo_eq` is `Stuck` or decides `r₂ = re_none`.
+  simp only [__str_fixed_len_re] at h
+  by_cases hR₂ : r₂ = Term.Stuck
+  · subst r₂
+    simp [__eo_eq, native_ite, native_teq] at h
+  · simpa [__eo_eq, native_ite, native_teq, hR₂, Ne.symm hNone] using h
 
 private theorem fixed_len_re_inter_right_not_all
     (r₁ r₂ : Term) (n : native_Int)
@@ -761,15 +759,12 @@ private theorem fixed_len_re_inter_right_not_all
         (__str_fixed_len_re r₁) =
       Term.Numeral n := by
   intro h
-  cases r₂ <;>
-    simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq
-      ] at h hAll ⊢
-  all_goals try exact h
-  case UOp op =>
-    cases op <;>
-      simp [__str_fixed_len_re
-        ] at h hAll ⊢
-    all_goals try exact h
+  -- No case split on `r₂`: `__eo_eq` is `Stuck` or decides `r₂ = re_all`.
+  simp only [__str_fixed_len_re] at h
+  by_cases hR₂ : r₂ = Term.Stuck
+  · subst r₂
+    simp [__eo_eq, native_ite, native_teq] at h
+  · simpa [__eo_eq, native_ite, native_teq, hR₂, Ne.symm hAll] using h
 
 private theorem fixed_len_re_sound
     (M : SmtModel) :
@@ -777,487 +772,259 @@ private theorem fixed_len_re_sound
       __str_fixed_len_re r = Term.Numeral n ->
       __smtx_model_eval M (__eo_to_smt r) = SmtValue.RegLan rv ->
       ∀ xs : List native_Char, nativeListInRe xs rv = true -> Int.ofNat xs.length = n
-  | Term.UOp UserOp.re_allchar, rv, n, hFixed, hEval, xs, hIn => by
-      simp [__str_fixed_len_re] at hFixed
-      subst n
-      change __smtx_model_eval M SmtTerm.re_allchar = SmtValue.RegLan rv at hEval
-      rw [model_eval_re_allchar_eq] at hEval
-      simp at hEval
-      subst rv
-      have hLen := nativeListInRe_allchar_true_length xs hIn
-      rw [hLen]
-      rfl
-  | Term.Apply (Term.UOp UserOp.str_to_re) (Term.String pat), rv, n, hFixed, hEval, xs, hIn => by
-      simp [__str_fixed_len_re, __eo_len] at hFixed
-      subst n
-      change __smtx_model_eval M (SmtTerm.str_to_re (SmtTerm.String pat)) =
-        SmtValue.RegLan rv at hEval
-      rw [model_eval_str_to_re_eq, model_eval_string_eq] at hEval
-      simp [__smtx_model_eval_str_to_re, native_pack_string,
-        native_unpack_seq_pack] at hEval
-      subst rv
-      have hIn' : nativeListInRe xs (native_str_to_re pat) = true := by
-        have hMap :
-            List.map (impl_native_ssm_char_of_value ∘ SmtValue.Char) pat = pat := by
-          clear hIn
-          induction pat with
-          | nil => rfl
-          | cons c cs ih =>
-              simp [Function.comp, impl_native_ssm_char_of_value, ih]
-        exact hIn
-      have hLen := nativeListInRe_str_to_re_true_length pat xs hIn'
-      simpa [native_str_len] using congrArg Int.ofNat hLen
-  | Term.Apply (Term.Apply (Term.UOp UserOp.re_range) lo) hi, rv, n, hFixed, hEval, xs, hIn => by
-      simp [__str_fixed_len_re] at hFixed
-      subst n
-      change __smtx_model_eval M (SmtTerm.re_range (__eo_to_smt lo) (__eo_to_smt hi)) =
-        SmtValue.RegLan rv at hEval
-      rw [model_eval_re_range_eq] at hEval
-      cases hlo : __smtx_model_eval M (__eo_to_smt lo) with
-      | Seq slo =>
-          cases hhi : __smtx_model_eval M (__eo_to_smt hi) with
-          | Seq shi =>
-              simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-              subst rv
-              have hLen := nativeListInRe_re_range_true_length xs
-                (native_unpack_seq slo) (native_unpack_seq shi) hIn
-              rw [hLen]
-              rfl
-          | _ =>
-              simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-      | _ =>
-          cases hhi : __smtx_model_eval M (__eo_to_smt hi) <;>
-            simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-  | Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r₁) r₂, rv, n, hFixed, hEval, xs, hIn => by
-      change __eo_add (__str_fixed_len_re r₁) (__str_fixed_len_re r₂) =
-        Term.Numeral n at hFixed
-      rcases eo_add_eq_numeral_cases (__str_fixed_len_re r₁)
-          (__str_fixed_len_re r₂) n hFixed with
-        ⟨n₁, n₂, hFixed₁, hFixed₂, hAdd⟩
-      change __smtx_model_eval M
-          (SmtTerm.re_concat (__eo_to_smt r₁) (__eo_to_smt r₂)) =
-        SmtValue.RegLan rv at hEval
-      rw [model_eval_re_concat_eq] at hEval
-      cases hEval₁ : __smtx_model_eval M (__eo_to_smt r₁) with
-      | RegLan rv₁ =>
-          cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) with
-          | RegLan rv₂ =>
-              simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-              subst rv
-              rcases (nativeListInRe_mk_concat_true_iff_exists_append xs rv₁ rv₂).1
-                  (by exact hIn) with
-                ⟨left, right, hAppend, hLeft, hRight⟩
-              have hLeftLen :=
-                fixed_len_re_sound M r₁ rv₁ n₁ hFixed₁ hEval₁ left hLeft
-              have hRightLen :=
-                fixed_len_re_sound M r₂ rv₂ n₂ hFixed₂ hEval₂ right hRight
-              calc
-                Int.ofNat xs.length = Int.ofNat (left ++ right).length := by
-                  rw [hAppend]
-                _ = Int.ofNat left.length + Int.ofNat right.length := by
-                  simp
-                _ = n₁ + n₂ := by
-                  rw [hLeftLen, hRightLen]
-                _ = n := by
-                  simpa [native_zplus] using hAdd
-          | _ =>
-              simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-      | _ =>
-          cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) <;>
-            simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-  | Term.Apply (Term.Apply (Term.UOp UserOp.re_union) r₁) r₂, rv, n, hFixed, hEval, xs, hIn => by
-      by_cases hNone : r₂ = Term.UOp UserOp.re_none
-      · subst r₂
-        simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
-        change __smtx_model_eval M
-            (SmtTerm.re_union (__eo_to_smt r₁) SmtTerm.re_none) =
-          SmtValue.RegLan rv at hEval
-        rw [model_eval_re_union_eq, model_eval_re_none_eq] at hEval
-        cases hEval₁ : __smtx_model_eval M (__eo_to_smt r₁) with
-        | RegLan rv₁ =>
-            simp [__smtx_model_eval_re_union, hEval₁] at hEval
-            subst rv
-            have hInLeft : nativeListInRe xs rv₁ = true := by
-              have hMk : native_re_mk_union rv₁ SmtRegLan.empty = rv₁ := by
-                cases rv₁ <;> simp [native_re_mk_union, native_re_union, native_re_union]
-              change nativeListInRe xs
-                (native_re_mk_union rv₁ SmtRegLan.empty) = true at hIn
-              rwa [hMk] at hIn
-            exact fixed_len_re_sound M r₁ rv₁ n hFixed hEval₁ xs
-              hInLeft
-        | _ =>
-            simp [__smtx_model_eval_re_union, hEval₁] at hEval
-      · have hFixed' :=
-          fixed_len_re_union_right_not_none r₁ r₂ n hNone hFixed
-        let len₁ := __str_fixed_len_re r₁
-        let req := __eo_requires (__str_fixed_len_re r₂) len₁ len₁
-        change req = Term.Numeral n at hFixed'
-        have hReqNe : req ≠ Term.Stuck := by
-          intro h
-          rw [h] at hFixed'
-          simp at hFixed'
-        have hReqResult : req = len₁ :=
-          eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re r₂) len₁ len₁ hReqNe
-        have hReqEq : __str_fixed_len_re r₂ = len₁ :=
-          eo_requires_eq_of_ne_stuck (__str_fixed_len_re r₂) len₁ len₁ hReqNe
-        have hFixed₁ : __str_fixed_len_re r₁ = Term.Numeral n := by
-          simpa [len₁, req, hReqResult] using hFixed'
-        have hFixed₂ : __str_fixed_len_re r₂ = Term.Numeral n := by
-          rw [hReqEq]
-          exact hFixed₁
-        change __smtx_model_eval M
-            (SmtTerm.re_union (__eo_to_smt r₁) (__eo_to_smt r₂)) =
-          SmtValue.RegLan rv at hEval
-        rw [model_eval_re_union_eq] at hEval
-        cases hEval₁ : __smtx_model_eval M (__eo_to_smt r₁) with
-        | RegLan rv₁ =>
-            cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) with
-            | RegLan rv₂ =>
-                simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-                subst rv
-                have hUnion := nativeListInRe_mk_union xs rv₁ rv₂
-                change nativeListInRe xs
-                  (native_re_mk_union rv₁ rv₂) = true at hIn
-                rw [hUnion] at hIn
-                have hOr :
-                    nativeListInRe xs rv₁ = true ∨
-                      nativeListInRe xs rv₂ = true := by
-                  simpa [Bool.or_eq_true] using hIn
-                rcases hOr with hLeft | hRight
-                · exact fixed_len_re_sound M r₁ rv₁ n hFixed₁ hEval₁ xs hLeft
-                · exact fixed_len_re_sound M r₂ rv₂ n hFixed₂ hEval₂ xs hRight
-            | _ =>
-                simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-        | _ =>
-            cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) <;>
-              simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-  | Term.Apply (Term.Apply (Term.UOp UserOp.re_inter) r₁) r₂, rv, n, hFixed, hEval, xs, hIn => by
-      by_cases hAll : r₂ = Term.UOp UserOp.re_all
-      · subst r₂
-        simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
-        change __smtx_model_eval M
-            (SmtTerm.re_inter (__eo_to_smt r₁) SmtTerm.re_all) =
-          SmtValue.RegLan rv at hEval
-        rw [model_eval_re_inter_eq, model_eval_re_all_eq] at hEval
-        cases hEval₁ : __smtx_model_eval M (__eo_to_smt r₁) with
-        | RegLan rv₁ =>
-            simp [__smtx_model_eval_re_inter, hEval₁] at hEval
-            subst rv
-            have hInter := nativeListInRe_mk_inter xs rv₁ native_re_all
-            change nativeListInRe xs
-              (native_re_mk_inter rv₁ native_re_all) = true at hIn
-            rw [hInter] at hIn
-            have hPair :
-                nativeListInRe xs rv₁ = true ∧
-                  nativeListInRe xs native_re_all = true := by
-              simpa [Bool.and_eq_true] using hIn
-            exact fixed_len_re_sound M r₁ rv₁ n hFixed hEval₁ xs
-              hPair.1
-        | _ =>
-            simp [__smtx_model_eval_re_inter, hEval₁] at hEval
-      · have hFixed' :=
-          fixed_len_re_inter_right_not_all r₁ r₂ n hAll hFixed
-        let len₁ := __str_fixed_len_re r₁
-        let req := __eo_requires (__str_fixed_len_re r₂) len₁ len₁
-        change req = Term.Numeral n at hFixed'
-        have hReqNe : req ≠ Term.Stuck := by
-          intro h
-          rw [h] at hFixed'
-          simp at hFixed'
-        have hReqResult : req = len₁ :=
-          eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re r₂) len₁ len₁ hReqNe
-        have hReqEq : __str_fixed_len_re r₂ = len₁ :=
-          eo_requires_eq_of_ne_stuck (__str_fixed_len_re r₂) len₁ len₁ hReqNe
-        have hFixed₁ : __str_fixed_len_re r₁ = Term.Numeral n := by
-          simpa [len₁, req, hReqResult] using hFixed'
-        have hFixed₂ : __str_fixed_len_re r₂ = Term.Numeral n := by
-          rw [hReqEq]
-          exact hFixed₁
-        change __smtx_model_eval M
-            (SmtTerm.re_inter (__eo_to_smt r₁) (__eo_to_smt r₂)) =
-          SmtValue.RegLan rv at hEval
-        rw [model_eval_re_inter_eq] at hEval
-        cases hEval₁ : __smtx_model_eval M (__eo_to_smt r₁) with
-        | RegLan rv₁ =>
-            cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) with
-            | RegLan rv₂ =>
-                simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
-                subst rv
-                have hInter := nativeListInRe_mk_inter xs rv₁ rv₂
-                change nativeListInRe xs
-                  (native_re_mk_inter rv₁ rv₂) = true at hIn
-                rw [hInter] at hIn
-                have hPair :
-                    nativeListInRe xs rv₁ = true ∧
-                      nativeListInRe xs rv₂ = true := by
-                  simpa [Bool.and_eq_true] using hIn
-                exact fixed_len_re_sound M r₁ rv₁ n hFixed₁ hEval₁ xs
-                  hPair.1
-            | _ =>
-                simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
-        | _ =>
-            cases hEval₂ : __smtx_model_eval M (__eo_to_smt r₂) <;>
-              simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
   | r, rv, n, hFixed, hEval, xs, hIn => by
-      cases r with
-      | UOp op =>
-          cases op <;> simp [__str_fixed_len_re] at hFixed
-          case re_allchar =>
-            subst n
-            change __smtx_model_eval M SmtTerm.re_allchar = SmtValue.RegLan rv at hEval
-            rw [model_eval_re_allchar_eq] at hEval
-            simp at hEval
-            subst rv
-            have hLen := nativeListInRe_allchar_true_length xs hIn
-            rw [hLen]
-            rfl
-      | Apply f x =>
-          cases f with
-          | UOp op =>
-              cases op <;> simp [__str_fixed_len_re, __eo_len] at hFixed
-              case str_to_re =>
-                cases x <;> simp at hFixed
-                case String pat =>
-                  subst n
-                  change __smtx_model_eval M (SmtTerm.str_to_re (SmtTerm.String pat)) =
-                    SmtValue.RegLan rv at hEval
-                  rw [model_eval_str_to_re_eq, model_eval_string_eq] at hEval
-                  simp [__smtx_model_eval_str_to_re, native_pack_string,
-                    native_unpack_seq_pack] at hEval
-                  subst rv
-                  have hIn' : nativeListInRe xs (native_str_to_re pat) = true := by
-                    have hMap :
-                        List.map (impl_native_ssm_char_of_value ∘ SmtValue.Char) pat = pat := by
-                      clear hIn
-                      induction pat with
-                      | nil => rfl
-                      | cons c cs ih =>
-                          simp [Function.comp, impl_native_ssm_char_of_value, ih]
-                    exact hIn
-                  have hLen := nativeListInRe_str_to_re_true_length pat xs hIn'
-                  simpa [native_str_len] using congrArg Int.ofNat hLen
-                case Binary w bits =>
-                  subst n
-                  change __smtx_model_eval M
-                      (SmtTerm.str_to_re (SmtTerm.Binary w bits)) =
-                    SmtValue.RegLan rv at hEval
-                  rw [model_eval_str_to_re_eq, model_eval_binary_eq] at hEval
-                  simp [__smtx_model_eval_str_to_re] at hEval
-          | Apply g y =>
-              cases g with
-              | UOp op =>
-                  cases op <;> simp [__str_fixed_len_re] at hFixed
-                  case re_range =>
-                    subst n
-                    change __smtx_model_eval M
-                        (SmtTerm.re_range (__eo_to_smt y) (__eo_to_smt x)) =
-                      SmtValue.RegLan rv at hEval
-                    rw [model_eval_re_range_eq] at hEval
-                    cases hlo : __smtx_model_eval M (__eo_to_smt y) with
-                    | Seq slo =>
-                        cases hhi : __smtx_model_eval M (__eo_to_smt x) with
-                        | Seq shi =>
-                            simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-                            subst rv
-                            have hLen := nativeListInRe_re_range_true_length xs
-                              (native_unpack_seq slo) (native_unpack_seq shi) hIn
-                            rw [hLen]
-                            rfl
-                        | _ =>
-                            simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-                    | _ =>
-                        cases hhi : __smtx_model_eval M (__eo_to_smt x) <;>
-                          simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
-                  case re_concat =>
-                    change __eo_add (__str_fixed_len_re y) (__str_fixed_len_re x) =
-                      Term.Numeral n at hFixed
-                    rcases eo_add_eq_numeral_cases (__str_fixed_len_re y)
-                        (__str_fixed_len_re x) n hFixed with
-                      ⟨n₁, n₂, hFixed₁, hFixed₂, hAdd⟩
-                    change __smtx_model_eval M
-                        (SmtTerm.re_concat (__eo_to_smt y) (__eo_to_smt x)) =
-                      SmtValue.RegLan rv at hEval
-                    rw [model_eval_re_concat_eq] at hEval
-                    cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
-                    | RegLan rv₁ =>
-                        cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
-                        | RegLan rv₂ =>
-                            simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-                            subst rv
-                            rcases (nativeListInRe_mk_concat_true_iff_exists_append xs rv₁ rv₂).1
-                                (by exact hIn) with
-                              ⟨left, right, hAppend, hLeft, hRight⟩
-                            have hLeftLen :=
-                              fixed_len_re_sound M y rv₁ n₁ hFixed₁ hEval₁ left hLeft
-                            have hRightLen :=
-                              fixed_len_re_sound M x rv₂ n₂ hFixed₂ hEval₂ right hRight
-                            calc
-                              Int.ofNat xs.length = Int.ofNat (left ++ right).length := by
-                                rw [hAppend]
-                              _ = Int.ofNat left.length + Int.ofNat right.length := by
-                                simp
-                              _ = n₁ + n₂ := by
-                                rw [hLeftLen, hRightLen]
-                              _ = n := by
-                                simpa [native_zplus] using hAdd
-                        | _ =>
-                            simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-                    | _ =>
-                        cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) <;>
-                          simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
-                  case re_union =>
-                    by_cases hNone : x = Term.UOp UserOp.re_none
-                    · subst x
-                      simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
-                      change __smtx_model_eval M
-                          (SmtTerm.re_union (__eo_to_smt y) SmtTerm.re_none) =
-                        SmtValue.RegLan rv at hEval
-                      rw [model_eval_re_union_eq, model_eval_re_none_eq] at hEval
-                      cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
-                      | RegLan rv₁ =>
-                          simp [__smtx_model_eval_re_union, hEval₁] at hEval
-                          subst rv
-                          have hInLeft : nativeListInRe xs rv₁ = true := by
-                            have hMk : native_re_mk_union rv₁ SmtRegLan.empty = rv₁ := by
-                              cases rv₁ <;> simp [native_re_mk_union, native_re_union, native_re_union]
-                            change nativeListInRe xs
-                              (native_re_mk_union rv₁ SmtRegLan.empty) = true at hIn
-                            rwa [hMk] at hIn
-                          exact fixed_len_re_sound M y rv₁ n hFixed hEval₁ xs hInLeft
-                      | _ =>
-                          simp [__smtx_model_eval_re_union, hEval₁] at hEval
-                    · have hFixed' :=
-                        fixed_len_re_union_right_not_none y x n hNone hFixed
-                      let len₁ := __str_fixed_len_re y
-                      let req := __eo_requires (__str_fixed_len_re x) len₁ len₁
-                      change req = Term.Numeral n at hFixed'
-                      have hReqNe : req ≠ Term.Stuck := by
-                        intro h
-                        rw [h] at hFixed'
-                        simp at hFixed'
-                      have hReqResult : req = len₁ :=
-                        eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
-                      have hReqEq : __str_fixed_len_re x = len₁ :=
-                        eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
-                      have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
-                        simpa [len₁, req, hReqResult] using hFixed'
-                      have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
-                        rw [hReqEq]
-                        exact hFixed₁
-                      change __smtx_model_eval M
-                          (SmtTerm.re_union (__eo_to_smt y) (__eo_to_smt x)) =
-                        SmtValue.RegLan rv at hEval
-                      rw [model_eval_re_union_eq] at hEval
-                      cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
-                      | RegLan rv₁ =>
-                          cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
-                          | RegLan rv₂ =>
-                              simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-                              subst rv
-                              have hUnion := nativeListInRe_mk_union xs rv₁ rv₂
-                              change nativeListInRe xs
-                                (native_re_mk_union rv₁ rv₂) = true at hIn
-                              rw [hUnion] at hIn
-                              have hOr :
-                                  nativeListInRe xs rv₁ = true ∨
-                                    nativeListInRe xs rv₂ = true := by
-                                simpa [Bool.or_eq_true] using hIn
-                              rcases hOr with hLeft | hRight
-                              · exact fixed_len_re_sound M y rv₁ n hFixed₁ hEval₁ xs hLeft
-                              · exact fixed_len_re_sound M x rv₂ n hFixed₂ hEval₂ xs hRight
-                          | _ =>
-                              simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-                      | _ =>
-                          cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) <;>
-                            simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
-                  case re_inter =>
-                    by_cases hAll : x = Term.UOp UserOp.re_all
-                    · subst x
-                      simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
-                      change __smtx_model_eval M
-                          (SmtTerm.re_inter (__eo_to_smt y) SmtTerm.re_all) =
-                        SmtValue.RegLan rv at hEval
-                      rw [model_eval_re_inter_eq, model_eval_re_all_eq] at hEval
-                      cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
-                      | RegLan rv₁ =>
-                          simp [__smtx_model_eval_re_inter, hEval₁] at hEval
-                          subst rv
-                          have hInter := nativeListInRe_mk_inter xs rv₁ native_re_all
-                          change nativeListInRe xs
-                            (native_re_mk_inter rv₁ native_re_all) = true at hIn
-                          rw [hInter] at hIn
-                          have hPair :
-                              nativeListInRe xs rv₁ = true ∧
-                                nativeListInRe xs native_re_all = true := by
-                            simpa [Bool.and_eq_true] using hIn
-                          exact fixed_len_re_sound M y rv₁ n hFixed hEval₁ xs
-                            hPair.1
-                      | _ =>
-                          simp [__smtx_model_eval_re_inter, hEval₁] at hEval
-                    · have hFixed' :=
-                        fixed_len_re_inter_right_not_all y x n hAll hFixed
-                      let len₁ := __str_fixed_len_re y
-                      let req := __eo_requires (__str_fixed_len_re x) len₁ len₁
-                      change req = Term.Numeral n at hFixed'
-                      have hReqNe : req ≠ Term.Stuck := by
-                        intro h
-                        rw [h] at hFixed'
-                        simp at hFixed'
-                      have hReqResult : req = len₁ :=
-                        eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
-                      have hReqEq : __str_fixed_len_re x = len₁ :=
-                        eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
-                      have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
-                        simpa [len₁, req, hReqResult] using hFixed'
-                      have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
-                        rw [hReqEq]
-                        exact hFixed₁
-                      change __smtx_model_eval M
-                          (SmtTerm.re_inter (__eo_to_smt y) (__eo_to_smt x)) =
-                        SmtValue.RegLan rv at hEval
-                      rw [model_eval_re_inter_eq] at hEval
-                      cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
-                      | RegLan rv₁ =>
-                          cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
-                          | RegLan rv₂ =>
-                              simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
-                              subst rv
-                              have hInter := nativeListInRe_mk_inter xs rv₁ rv₂
-                              change nativeListInRe xs
-                                (native_re_mk_inter rv₁ rv₂) = true at hIn
-                              rw [hInter] at hIn
-                              have hPair :
-                                  nativeListInRe xs rv₁ = true ∧
-                                    nativeListInRe xs rv₂ = true := by
-                                simpa [Bool.and_eq_true] using hIn
-                              exact fixed_len_re_sound M y rv₁ n hFixed₁ hEval₁ xs
-                                hPair.1
-                          | _ =>
-                              simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
-                      | _ =>
-                          cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) <;>
-                            simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
-              | Apply h z =>
-                  cases h <;> simp [__str_fixed_len_re] at hFixed
-              | UOp1 op a =>
-                  cases op <;> simp [__str_fixed_len_re] at hFixed
-              | UOp2 op a b =>
-                  cases op <;> simp [__str_fixed_len_re] at hFixed
-              | UOp3 op a b c =>
-                  cases op <;> simp [__str_fixed_len_re] at hFixed
-              | _ =>
-                  simp [__str_fixed_len_re] at hFixed
-          | UOp1 op a =>
-              cases op <;> simp [__str_fixed_len_re] at hFixed
-          | UOp2 op a b =>
-              cases op <;> simp [__str_fixed_len_re] at hFixed
-          | UOp3 op a b c =>
-              cases op <;> simp [__str_fixed_len_re] at hFixed
+      -- One split on the arms of `__str_fixed_len_re`; its catch-all is `Stuck`.
+      unfold __str_fixed_len_re at hFixed
+      split at hFixed
+      -- `re_concat`
+      next y x =>
+        rcases eo_add_eq_numeral_cases (__str_fixed_len_re y)
+            (__str_fixed_len_re x) n hFixed with
+          ⟨n₁, n₂, hFixed₁, hFixed₂, hAdd⟩
+        change __smtx_model_eval M
+            (SmtTerm.re_concat (__eo_to_smt y) (__eo_to_smt x)) =
+          SmtValue.RegLan rv at hEval
+        rw [model_eval_re_concat_eq] at hEval
+        cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
+        | RegLan rv₁ =>
+            cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
+            | RegLan rv₂ =>
+                simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
+                subst rv
+                rcases (nativeListInRe_mk_concat_true_iff_exists_append xs rv₁ rv₂).1
+                    (by exact hIn) with
+                  ⟨left, right, hAppend, hLeft, hRight⟩
+                have hLeftLen :=
+                  fixed_len_re_sound M y rv₁ n₁ hFixed₁ hEval₁ left hLeft
+                have hRightLen :=
+                  fixed_len_re_sound M x rv₂ n₂ hFixed₂ hEval₂ right hRight
+                calc
+                  Int.ofNat xs.length = Int.ofNat (left ++ right).length := by
+                    rw [hAppend]
+                  _ = Int.ofNat left.length + Int.ofNat right.length := by
+                    simp
+                  _ = n₁ + n₂ := by
+                    rw [hLeftLen, hRightLen]
+                  _ = n := by
+                    simpa [native_zplus] using hAdd
+            | _ =>
+                simp [__smtx_model_eval_re_concat, hEval₁, hEval₂] at hEval
+        | _ =>
+            simp [__smtx_model_eval_re_concat, hEval₁] at hEval
+      -- `re_allchar`
+      next =>
+        cases hFixed
+        change __smtx_model_eval M SmtTerm.re_allchar = SmtValue.RegLan rv at hEval
+        rw [model_eval_re_allchar_eq] at hEval
+        simp at hEval
+        subst rv
+        have hLen := nativeListInRe_allchar_true_length xs hIn
+        rw [hLen]
+        rfl
+      -- `re_range`
+      next y x =>
+        cases hFixed
+        change __smtx_model_eval M
+            (SmtTerm.re_range (__eo_to_smt y) (__eo_to_smt x)) =
+          SmtValue.RegLan rv at hEval
+        rw [model_eval_re_range_eq] at hEval
+        cases hlo : __smtx_model_eval M (__eo_to_smt y) with
+        | Seq slo =>
+            cases hhi : __smtx_model_eval M (__eo_to_smt x) with
+            | Seq shi =>
+                simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
+                subst rv
+                have hLen := nativeListInRe_re_range_true_length xs
+                  (native_unpack_seq slo) (native_unpack_seq shi) hIn
+                rw [hLen]
+                rfl
+            | _ =>
+                simp [__smtx_model_eval_re_range, hlo, hhi] at hEval
+        | _ =>
+            simp [__smtx_model_eval_re_range, hlo] at hEval
+      -- `str_to_re`
+      next x =>
+        unfold __eo_len at hFixed
+        split at hFixed
+        -- a string literal
+        next pat =>
+          cases hFixed
+          change __smtx_model_eval M (SmtTerm.str_to_re (SmtTerm.String pat)) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_str_to_re_eq, model_eval_string_eq] at hEval
+          simp [__smtx_model_eval_str_to_re, native_pack_string,
+            native_unpack_seq_pack] at hEval
+          subst rv
+          have hIn' : nativeListInRe xs (native_str_to_re pat) = true := by
+            have hMap :
+                List.map (impl_native_ssm_char_of_value ∘ SmtValue.Char) pat = pat := by
+              clear hIn
+              induction pat with
+              | nil => rfl
+              | cons c cs ih =>
+                  simp [Function.comp, impl_native_ssm_char_of_value, ih]
+            exact hIn
+          have hLen := nativeListInRe_str_to_re_true_length pat xs hIn'
+          simpa [native_str_len] using congrArg Int.ofNat hLen
+        -- a binary: its `str_to_re` does not evaluate to a regular expression
+        next w bits =>
+          change __smtx_model_eval M
+              (SmtTerm.str_to_re (SmtTerm.Binary w bits)) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_str_to_re_eq, model_eval_binary_eq] at hEval
+          simp [__smtx_model_eval_str_to_re] at hEval
+        -- any other argument: `Stuck`
+        next => cases hFixed
+      -- `re_union`
+      next y x =>
+        by_cases hNone : x = Term.UOp UserOp.re_none
+        · subst x
+          simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
+          change __smtx_model_eval M
+              (SmtTerm.re_union (__eo_to_smt y) SmtTerm.re_none) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_re_union_eq, model_eval_re_none_eq] at hEval
+          cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
+          | RegLan rv₁ =>
+              simp [__smtx_model_eval_re_union, hEval₁] at hEval
+              subst rv
+              have hInLeft : nativeListInRe xs rv₁ = true := by
+                have hMk : native_re_mk_union rv₁ SmtRegLan.empty = rv₁ := by
+                  cases rv₁ <;> simp [native_re_mk_union, native_re_union, native_re_union]
+                change nativeListInRe xs
+                  (native_re_mk_union rv₁ SmtRegLan.empty) = true at hIn
+                rwa [hMk] at hIn
+              exact fixed_len_re_sound M y rv₁ n hFixed hEval₁ xs hInLeft
           | _ =>
-              simp [__str_fixed_len_re] at hFixed
-      | _ =>
-          simp [__str_fixed_len_re] at hFixed
+              simp [__smtx_model_eval_re_union, hEval₁] at hEval
+        · have hFixed' :=
+            fixed_len_re_union_right_not_none y x n hNone hFixed
+          let len₁ := __str_fixed_len_re y
+          let req := __eo_requires (__str_fixed_len_re x) len₁ len₁
+          change req = Term.Numeral n at hFixed'
+          have hReqNe : req ≠ Term.Stuck := by
+            intro h
+            rw [h] at hFixed'
+            simp at hFixed'
+          have hReqResult : req = len₁ :=
+            eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+          have hReqEq : __str_fixed_len_re x = len₁ :=
+            eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+          have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
+            simpa [len₁, req, hReqResult] using hFixed'
+          have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
+            rw [hReqEq]
+            exact hFixed₁
+          change __smtx_model_eval M
+              (SmtTerm.re_union (__eo_to_smt y) (__eo_to_smt x)) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_re_union_eq] at hEval
+          cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
+          | RegLan rv₁ =>
+              cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
+              | RegLan rv₂ =>
+                  simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
+                  subst rv
+                  have hUnion := nativeListInRe_mk_union xs rv₁ rv₂
+                  change nativeListInRe xs
+                    (native_re_mk_union rv₁ rv₂) = true at hIn
+                  rw [hUnion] at hIn
+                  have hOr :
+                      nativeListInRe xs rv₁ = true ∨
+                        nativeListInRe xs rv₂ = true := by
+                    simpa [Bool.or_eq_true] using hIn
+                  rcases hOr with hLeft | hRight
+                  · exact fixed_len_re_sound M y rv₁ n hFixed₁ hEval₁ xs hLeft
+                  · exact fixed_len_re_sound M x rv₂ n hFixed₂ hEval₂ xs hRight
+              | _ =>
+                  simp [__smtx_model_eval_re_union, hEval₁, hEval₂] at hEval
+          | _ =>
+              simp [__smtx_model_eval_re_union, hEval₁] at hEval
+      -- `re_inter`
+      next y x =>
+        by_cases hAll : x = Term.UOp UserOp.re_all
+        · subst x
+          simp [__str_fixed_len_re, __eo_eq, native_ite, native_teq] at hFixed
+          change __smtx_model_eval M
+              (SmtTerm.re_inter (__eo_to_smt y) SmtTerm.re_all) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_re_inter_eq, model_eval_re_all_eq] at hEval
+          cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
+          | RegLan rv₁ =>
+              simp [__smtx_model_eval_re_inter, hEval₁] at hEval
+              subst rv
+              have hInter := nativeListInRe_mk_inter xs rv₁ native_re_all
+              change nativeListInRe xs
+                (native_re_mk_inter rv₁ native_re_all) = true at hIn
+              rw [hInter] at hIn
+              have hPair :
+                  nativeListInRe xs rv₁ = true ∧
+                    nativeListInRe xs native_re_all = true := by
+                simpa [Bool.and_eq_true] using hIn
+              exact fixed_len_re_sound M y rv₁ n hFixed hEval₁ xs
+                hPair.1
+          | _ =>
+              simp [__smtx_model_eval_re_inter, hEval₁] at hEval
+        · have hFixed' :=
+            fixed_len_re_inter_right_not_all y x n hAll hFixed
+          let len₁ := __str_fixed_len_re y
+          let req := __eo_requires (__str_fixed_len_re x) len₁ len₁
+          change req = Term.Numeral n at hFixed'
+          have hReqNe : req ≠ Term.Stuck := by
+            intro h
+            rw [h] at hFixed'
+            simp at hFixed'
+          have hReqResult : req = len₁ :=
+            eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+          have hReqEq : __str_fixed_len_re x = len₁ :=
+            eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+          have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
+            simpa [len₁, req, hReqResult] using hFixed'
+          have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
+            rw [hReqEq]
+            exact hFixed₁
+          change __smtx_model_eval M
+              (SmtTerm.re_inter (__eo_to_smt y) (__eo_to_smt x)) =
+            SmtValue.RegLan rv at hEval
+          rw [model_eval_re_inter_eq] at hEval
+          cases hEval₁ : __smtx_model_eval M (__eo_to_smt y) with
+          | RegLan rv₁ =>
+              cases hEval₂ : __smtx_model_eval M (__eo_to_smt x) with
+              | RegLan rv₂ =>
+                  simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
+                  subst rv
+                  have hInter := nativeListInRe_mk_inter xs rv₁ rv₂
+                  change nativeListInRe xs
+                    (native_re_mk_inter rv₁ rv₂) = true at hIn
+                  rw [hInter] at hIn
+                  have hPair :
+                      nativeListInRe xs rv₁ = true ∧
+                        nativeListInRe xs rv₂ = true := by
+                    simpa [Bool.and_eq_true] using hIn
+                  exact fixed_len_re_sound M y rv₁ n hFixed₁ hEval₁ xs
+                    hPair.1
+              | _ =>
+                  simp [__smtx_model_eval_re_inter, hEval₁, hEval₂] at hEval
+          | _ =>
+              simp [__smtx_model_eval_re_inter, hEval₁] at hEval
+      -- the catch-all: `Stuck`
+      next => cases hFixed
 termination_by r => r
+decreasing_by all_goals (subst_vars; simp +arith)
+
+/-- Only the empty string and a `str_concat` avoid the stuck arms of
+`__str_mk_str_in_re_concat_star_char`. -/
+private theorem str_mk_str_in_re_concat_star_char_shape_of_ne_stuck (s r : Term) :
+    __str_mk_str_in_re_concat_star_char s r ≠ Term.Stuck ->
+    s = Term.String [] ∨
+      ∃ s1 s2, s = Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2 := by
+  intro h
+  unfold __str_mk_str_in_re_concat_star_char at h
+  split at h
+  · exact absurd rfl h
+  · exact Or.inr ⟨_, _, rfl⟩
+  · exact Or.inl rfl
+  · exact absurd rfl h
 
 private theorem smtx_model_eval_str_in_re_concat_star_char_side
     (M : SmtModel) (hM : model_wf M) :
@@ -1275,283 +1042,195 @@ private theorem smtx_model_eval_str_in_re_concat_star_char_side
             (Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s)
               (Term.Apply (Term.UOp UserOp.re_mult) r))) =
         __smtx_model_eval M (__eo_to_smt side)
-  | Term.String str, r, side, _ss, rv, _hSTy, _hSEval, hREval, _hLen, hSide, hSideNe => by
-      cases str with
-      | nil =>
-          subst side
-          change __smtx_model_eval M
-              (SmtTerm.str_in_re (SmtTerm.String [])
-                (SmtTerm.re_mult (__eo_to_smt r))) =
-            __smtx_model_eval M (SmtTerm.Boolean true)
-          rw [model_eval_str_in_re_eq, model_eval_string_eq,
-            model_eval_re_mult_eq, model_eval_boolean_eq, hREval]
-          simp [__smtx_model_eval_str_in_re, __smtx_model_eval_re_mult,
-            Smtm.native_str_in_re, Smtm.native_re_str_valid,
-            native_pack_string,
-            native_pack_seq, native_unpack_seq
-            ]
-          cases rv <;> simp [native_re_mult, native_re_nullable]
-      | cons _ _ =>
-          subst side
-          simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Apply f s2, r, side, ss, rv, hSTy, hSEval, hREval, hLen, hSide, hSideNe => by
-      cases f with
-      | Apply g s1 =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | str_concat =>
-                  subst side
-                  let reStar := Term.Apply (Term.UOp UserOp.re_mult) r
-                  let leftIn := Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s1) reStar
-                  let tail := __str_mk_str_in_re_concat_star_char s2 reStar
-                  have hTailNe : tail ≠ Term.Stuck :=
-                    eo_mk_apply_right_ne_stuck_of_ne_stuck
-                      (Term.Apply (Term.UOp UserOp.and) leftIn) tail (by
-                        simpa [__str_mk_str_in_re_concat_star_char, reStar, leftIn, tail]
-                          using hSideNe)
-                  have hConcatNN :
-                      term_has_non_none_type
-                        (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) := by
-                    unfold term_has_non_none_type
-                    change __smtx_typeof
-                        (__eo_to_smt
-                          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)) ≠
-                      SmtType.None
-                    rw [hSTy]
-                    simp
-                  rcases seq_binop_args_of_non_none
-                      (op := SmtTerm.str_concat)
-                      (t1 := __eo_to_smt s1) (t2 := __eo_to_smt s2)
-                      (typeof_str_concat_eq (__eo_to_smt s1) (__eo_to_smt s2))
-                      hConcatNN with
-                    ⟨T, hS1TyRaw, hS2TyRaw⟩
-                  have hT : T = SmtType.Char := by
-                    change __smtx_typeof
-                        (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) =
-                      SmtType.Seq SmtType.Char at hSTy
-                    rw [typeof_str_concat_eq, hS1TyRaw, hS2TyRaw] at hSTy
-                    simpa [__smtx_typeof_seq_op_2, native_ite, native_Teq] using hSTy
-                  subst T
-                  have hS1Ty : __smtx_typeof (__eo_to_smt s1) =
-                      SmtType.Seq SmtType.Char := hS1TyRaw
-                  have hS2Ty : __smtx_typeof (__eo_to_smt s2) =
-                      SmtType.Seq SmtType.Char := hS2TyRaw
+  | s, r, side, ss, rv, hSTy, hSEval, hREval, hLen, hSide, hSideNe => by
+      subst side
+      -- No case split on `s`: only the empty string and a `str_concat` are not stuck.
+      rcases str_mk_str_in_re_concat_star_char_shape_of_ne_stuck s _ hSideNe with
+        rfl | ⟨s1, s2, rfl⟩
+      · change __smtx_model_eval M
+            (SmtTerm.str_in_re (SmtTerm.String [])
+              (SmtTerm.re_mult (__eo_to_smt r))) =
+          __smtx_model_eval M (SmtTerm.Boolean true)
+        rw [model_eval_str_in_re_eq, model_eval_string_eq,
+          model_eval_re_mult_eq, model_eval_boolean_eq, hREval]
+        simp [__smtx_model_eval_str_in_re, __smtx_model_eval_re_mult,
+          Smtm.native_str_in_re, Smtm.native_re_str_valid,
+          native_pack_string,
+          native_pack_seq, native_unpack_seq
+          ]
+        cases rv <;> simp [native_re_mult, native_re_nullable]
+      · let reStar := Term.Apply (Term.UOp UserOp.re_mult) r
+        let leftIn := Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s1) reStar
+        let tail := __str_mk_str_in_re_concat_star_char s2 reStar
+        have hTailNe : tail ≠ Term.Stuck :=
+          eo_mk_apply_right_ne_stuck_of_ne_stuck
+            (Term.Apply (Term.UOp UserOp.and) leftIn) tail (by
+              simpa [__str_mk_str_in_re_concat_star_char, reStar, leftIn, tail]
+                using hSideNe)
+        have hConcatNN :
+            term_has_non_none_type
+              (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) := by
+          unfold term_has_non_none_type
+          change __smtx_typeof
+              (__eo_to_smt
+                (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2)) ≠
+            SmtType.None
+          rw [hSTy]
+          simp
+        rcases seq_binop_args_of_non_none
+            (op := SmtTerm.str_concat)
+            (t1 := __eo_to_smt s1) (t2 := __eo_to_smt s2)
+            (typeof_str_concat_eq (__eo_to_smt s1) (__eo_to_smt s2))
+            hConcatNN with
+          ⟨T, hS1TyRaw, hS2TyRaw⟩
+        have hT : T = SmtType.Char := by
+          change __smtx_typeof
+              (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) =
+            SmtType.Seq SmtType.Char at hSTy
+          rw [typeof_str_concat_eq, hS1TyRaw, hS2TyRaw] at hSTy
+          simpa [__smtx_typeof_seq_op_2, native_ite, native_Teq] using hSTy
+        subst T
+        have hS1Ty : __smtx_typeof (__eo_to_smt s1) =
+            SmtType.Seq SmtType.Char := hS1TyRaw
+        have hS2Ty : __smtx_typeof (__eo_to_smt s2) =
+            SmtType.Seq SmtType.Char := hS2TyRaw
+        change __smtx_model_eval M
+            (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) =
+          SmtValue.Seq ss at hSEval
+        rw [model_eval_str_concat_eq] at hSEval
+        cases hS1Eval : __smtx_model_eval M (__eo_to_smt s1) with
+        | Seq ss1 =>
+            cases hS2Eval : __smtx_model_eval M (__eo_to_smt s2) with
+            | Seq ss2 =>
+                simp [__smtx_model_eval_str_concat, hS1Eval, hS2Eval] at hSEval
+                subst ss
+                have hS1EvalTy :
+                    __smtx_typeof_value (SmtValue.Seq ss1) =
+                      SmtType.Seq SmtType.Char := by
+                  simpa [hS1Ty, hS1Eval] using
+                    smt_model_eval_preserves_type_of_non_none M hM
+                      (__eo_to_smt s1) (by
+                        unfold term_has_non_none_type
+                        rw [hS1Ty]
+                        simp)
+                have hS2EvalTy :
+                    __smtx_typeof_value (SmtValue.Seq ss2) =
+                      SmtType.Seq SmtType.Char := by
+                  simpa [hS2Ty, hS2Eval] using
+                    smt_model_eval_preserves_type_of_non_none M hM
+                      (__eo_to_smt s2) (by
+                        unfold term_has_non_none_type
+                        rw [hS2Ty]
+                        simp)
+                have hS1Valid : native_string_valid (native_unpack_string ss1) = true :=
+                  native_unpack_string_valid_of_typeof_seq_char hS1EvalTy
+                have hS2Valid : native_string_valid (native_unpack_string ss2) = true :=
+                  native_unpack_string_valid_of_typeof_seq_char hS2EvalTy
+                have hS1Unpack :
+                    native_unpack_seq ss1 =
+                      impl_native_string_to_values (native_unpack_string ss1) :=
+                  native_unpack_seq_eq_string_to_values_of_typeof_seq_char
+                    hS1EvalTy
+                have hS2Unpack :
+                    native_unpack_seq ss2 =
+                      impl_native_string_to_values (native_unpack_string ss2) :=
+                  native_unpack_seq_eq_string_to_values_of_typeof_seq_char
+                    hS2EvalTy
+                have hLeftEval :
+                    __smtx_model_eval M (__eo_to_smt leftIn) =
+                      SmtValue.Boolean
+                        (native_str_in_re (native_unpack_string ss1)
+                          (native_re_mult rv)) := by
                   change __smtx_model_eval M
-                      (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2)) =
-                    SmtValue.Seq ss at hSEval
-                  rw [model_eval_str_concat_eq] at hSEval
-                  cases hS1Eval : __smtx_model_eval M (__eo_to_smt s1) with
-                  | Seq ss1 =>
-                      cases hS2Eval : __smtx_model_eval M (__eo_to_smt s2) with
-                      | Seq ss2 =>
-                          simp [__smtx_model_eval_str_concat, hS1Eval, hS2Eval] at hSEval
-                          subst ss
-                          have hS1EvalTy :
-                              __smtx_typeof_value (SmtValue.Seq ss1) =
-                                SmtType.Seq SmtType.Char := by
-                            simpa [hS1Ty, hS1Eval] using
-                              smt_model_eval_preserves_type_of_non_none M hM
-                                (__eo_to_smt s1) (by
-                                  unfold term_has_non_none_type
-                                  rw [hS1Ty]
-                                  simp)
-                          have hS2EvalTy :
-                              __smtx_typeof_value (SmtValue.Seq ss2) =
-                                SmtType.Seq SmtType.Char := by
-                            simpa [hS2Ty, hS2Eval] using
-                              smt_model_eval_preserves_type_of_non_none M hM
-                                (__eo_to_smt s2) (by
-                                  unfold term_has_non_none_type
-                                  rw [hS2Ty]
-                                  simp)
-                          have hS1Valid : native_string_valid (native_unpack_string ss1) = true :=
-                            native_unpack_string_valid_of_typeof_seq_char hS1EvalTy
-                          have hS2Valid : native_string_valid (native_unpack_string ss2) = true :=
-                            native_unpack_string_valid_of_typeof_seq_char hS2EvalTy
-                          have hS1Unpack :
-                              native_unpack_seq ss1 =
-                                impl_native_string_to_values (native_unpack_string ss1) :=
-                            native_unpack_seq_eq_string_to_values_of_typeof_seq_char
-                              hS1EvalTy
-                          have hS2Unpack :
-                              native_unpack_seq ss2 =
-                                impl_native_string_to_values (native_unpack_string ss2) :=
-                            native_unpack_seq_eq_string_to_values_of_typeof_seq_char
-                              hS2EvalTy
-                          have hLeftEval :
-                              __smtx_model_eval M (__eo_to_smt leftIn) =
-                                SmtValue.Boolean
-                                  (native_str_in_re (native_unpack_string ss1)
-                                    (native_re_mult rv)) := by
-                            change __smtx_model_eval M
-                                (SmtTerm.str_in_re (__eo_to_smt s1)
-                                  (SmtTerm.re_mult (__eo_to_smt r))) =
-                              SmtValue.Boolean
-                                (native_str_in_re (native_unpack_string ss1)
-                                  (native_re_mult rv))
-                            rw [model_eval_str_in_re_eq, model_eval_re_mult_eq,
-                              hS1Eval, hREval]
-                            simp only [__smtx_model_eval_str_in_re,
-                              __smtx_model_eval_re_mult]
-                            rw [hS1Unpack, ← native_str_in_re_eq_model]
-                          have hTailEq :
-                              __smtx_model_eval M
-                                  (__eo_to_smt
-                                    (Term.Apply
-                                      (Term.Apply (Term.UOp UserOp.str_in_re) s2)
-                                      (Term.Apply (Term.UOp UserOp.re_mult) r))) =
-                                __smtx_model_eval M (__eo_to_smt tail) :=
-                            smtx_model_eval_str_in_re_concat_star_char_side M hM
-                              s2 r tail ss2 rv hS2Ty hS2Eval hREval hLen rfl hTailNe
-                          have hTailEval :
-                              __smtx_model_eval M (__eo_to_smt tail) =
-                                SmtValue.Boolean
-                                  (native_str_in_re (native_unpack_string ss2)
-                                    (native_re_mult rv)) := by
-                            rw [← hTailEq]
-                            change __smtx_model_eval M
-                                (SmtTerm.str_in_re (__eo_to_smt s2)
-                                  (SmtTerm.re_mult (__eo_to_smt r))) =
-                              SmtValue.Boolean
-                                (native_str_in_re (native_unpack_string ss2)
-                                  (native_re_mult rv))
-                            rw [model_eval_str_in_re_eq, model_eval_re_mult_eq,
-                              hS2Eval, hREval]
-                            simp only [__smtx_model_eval_str_in_re,
-                              __smtx_model_eval_re_mult]
-                            rw [hS2Unpack, ← native_str_in_re_eq_model]
-                          have hSideEval :
-                              __smtx_model_eval M
-                                  (__eo_to_smt
-                                    (__eo_mk_apply
-                                      (Term.Apply (Term.UOp UserOp.and) leftIn) tail)) =
-                                SmtValue.Boolean
-                                  (native_str_in_re (native_unpack_string ss1)
-                                      (native_re_mult rv) &&
-                                    native_str_in_re (native_unpack_string ss2)
-                                      (native_re_mult rv)) := by
-                            have hMk :
-                                __eo_mk_apply (Term.Apply (Term.UOp UserOp.and) leftIn) tail =
-                                  Term.Apply (Term.Apply (Term.UOp UserOp.and) leftIn) tail := by
-                              simp [__eo_mk_apply]
-                            rw [hMk]
-                            change __smtx_model_eval M
-                                (SmtTerm.and (__eo_to_smt leftIn) (__eo_to_smt tail)) =
-                              SmtValue.Boolean
-                                (native_str_in_re (native_unpack_string ss1)
-                                    (native_re_mult rv) &&
-                                  native_str_in_re (native_unpack_string ss2)
-                                    (native_re_mult rv))
-                            rw [model_eval_and_eq, hLeftEval, hTailEval]
-                            simp [__smtx_model_eval_and, native_and]
-                          change __smtx_model_eval M
-                              (SmtTerm.str_in_re
-                                (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2))
-                                (SmtTerm.re_mult (__eo_to_smt r))) =
-                            __smtx_model_eval M
-                              (__eo_to_smt
-                                (__eo_mk_apply
-                                  (Term.Apply (Term.UOp UserOp.and) leftIn) tail))
-                          rw [hSideEval]
-                          rw [model_eval_str_in_re_eq, model_eval_str_concat_eq,
-                            model_eval_re_mult_eq, hS1Eval, hS2Eval, hREval]
-                          simp [__smtx_model_eval_str_concat, __smtx_model_eval_str_in_re,
-                            __smtx_model_eval_re_mult, native_unpack_seq_pack,
-                            hS1Unpack, hS2Unpack, impl_native_string_to_values]
-                          rw [native_seq_concat, ← List.map_append]
-                          change Smtm.native_str_in_re
-                              (impl_native_string_to_values
-                                (native_unpack_string ss1 ++ native_unpack_string ss2))
-                              (native_re_mult rv) = _
-                          rw [← native_str_in_re_eq_model]
-                          exact native_str_in_re_re_mult_append rv hLen
-                            (native_unpack_string ss1) (native_unpack_string ss2)
-                            hS1Valid hS2Valid
-                      | _ =>
-                          simp [__smtx_model_eval_str_concat, hS1Eval, hS2Eval] at hSEval
-                  | _ =>
-                      cases hS2Eval : __smtx_model_eval M (__eo_to_smt s2) <;>
-                        simp [__smtx_model_eval_str_concat, hS1Eval, hS2Eval] at hSEval
-              | _ =>
-                  subst side
-                  simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-          | _ =>
-              subst side
-              simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-      | _ =>
-          subst side
-          simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.UOp _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.UOp1 _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.UOp2 _ _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.UOp3 _ _ _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.__eo_List, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.__eo_List_nil, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.__eo_List_cons, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Bool, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Boolean _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Numeral _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Rational _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Binary _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Type, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Stuck, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.FunType, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.Var _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.DatatypeType _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.DatatypeTypeRef _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.DtcAppType _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.DtCons _ _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.DtSel _ _ _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.USort _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
-  | Term.UConst _ _, r, side, _ss, _rv, _hSTy, _hSEval, _hREval, _hLen, hSide, hSideNe => by
-      subst side
-      simp [__str_mk_str_in_re_concat_star_char] at hSideNe
+                      (SmtTerm.str_in_re (__eo_to_smt s1)
+                        (SmtTerm.re_mult (__eo_to_smt r))) =
+                    SmtValue.Boolean
+                      (native_str_in_re (native_unpack_string ss1)
+                        (native_re_mult rv))
+                  rw [model_eval_str_in_re_eq, model_eval_re_mult_eq,
+                    hS1Eval, hREval]
+                  simp only [__smtx_model_eval_str_in_re,
+                    __smtx_model_eval_re_mult]
+                  rw [hS1Unpack, ← native_str_in_re_eq_model]
+                have hTailEq :
+                    __smtx_model_eval M
+                        (__eo_to_smt
+                          (Term.Apply
+                            (Term.Apply (Term.UOp UserOp.str_in_re) s2)
+                            (Term.Apply (Term.UOp UserOp.re_mult) r))) =
+                      __smtx_model_eval M (__eo_to_smt tail) :=
+                  smtx_model_eval_str_in_re_concat_star_char_side M hM
+                    s2 r tail ss2 rv hS2Ty hS2Eval hREval hLen rfl hTailNe
+                have hTailEval :
+                    __smtx_model_eval M (__eo_to_smt tail) =
+                      SmtValue.Boolean
+                        (native_str_in_re (native_unpack_string ss2)
+                          (native_re_mult rv)) := by
+                  rw [← hTailEq]
+                  change __smtx_model_eval M
+                      (SmtTerm.str_in_re (__eo_to_smt s2)
+                        (SmtTerm.re_mult (__eo_to_smt r))) =
+                    SmtValue.Boolean
+                      (native_str_in_re (native_unpack_string ss2)
+                        (native_re_mult rv))
+                  rw [model_eval_str_in_re_eq, model_eval_re_mult_eq,
+                    hS2Eval, hREval]
+                  simp only [__smtx_model_eval_str_in_re,
+                    __smtx_model_eval_re_mult]
+                  rw [hS2Unpack, ← native_str_in_re_eq_model]
+                have hSideEval :
+                    __smtx_model_eval M
+                        (__eo_to_smt
+                          (__eo_mk_apply
+                            (Term.Apply (Term.UOp UserOp.and) leftIn) tail)) =
+                      SmtValue.Boolean
+                        (native_str_in_re (native_unpack_string ss1)
+                            (native_re_mult rv) &&
+                          native_str_in_re (native_unpack_string ss2)
+                            (native_re_mult rv)) := by
+                  have hMk :
+                      __eo_mk_apply (Term.Apply (Term.UOp UserOp.and) leftIn) tail =
+                        Term.Apply (Term.Apply (Term.UOp UserOp.and) leftIn) tail := by
+                    simp [__eo_mk_apply]
+                  rw [hMk]
+                  change __smtx_model_eval M
+                      (SmtTerm.and (__eo_to_smt leftIn) (__eo_to_smt tail)) =
+                    SmtValue.Boolean
+                      (native_str_in_re (native_unpack_string ss1)
+                          (native_re_mult rv) &&
+                        native_str_in_re (native_unpack_string ss2)
+                          (native_re_mult rv))
+                  rw [model_eval_and_eq, hLeftEval, hTailEval]
+                  simp [__smtx_model_eval_and, native_and]
+                change __smtx_model_eval M
+                    (SmtTerm.str_in_re
+                      (SmtTerm.str_concat (__eo_to_smt s1) (__eo_to_smt s2))
+                      (SmtTerm.re_mult (__eo_to_smt r))) =
+                  __smtx_model_eval M
+                    (__eo_to_smt
+                      (__eo_mk_apply
+                        (Term.Apply (Term.UOp UserOp.and) leftIn) tail))
+                rw [hSideEval]
+                rw [model_eval_str_in_re_eq, model_eval_str_concat_eq,
+                  model_eval_re_mult_eq, hS1Eval, hS2Eval, hREval]
+                simp [__smtx_model_eval_str_concat, __smtx_model_eval_str_in_re,
+                  __smtx_model_eval_re_mult, native_unpack_seq_pack,
+                  hS1Unpack, hS2Unpack, impl_native_string_to_values]
+                simp only [native_seq_concat, ← List.map_append]
+                change Smtm.native_str_in_re
+                    (impl_native_string_to_values
+                      (native_unpack_string ss1 ++ native_unpack_string ss2))
+                    (native_re_mult rv) = _
+                rw [← native_str_in_re_eq_model]
+                exact native_str_in_re_re_mult_append rv hLen
+                  (native_unpack_string ss1) (native_unpack_string ss2)
+                  hS1Valid hS2Valid
+            | _ =>
+                simp [__smtx_model_eval_str_concat, hS1Eval, hS2Eval] at hSEval
+        | _ =>
+            simp [__smtx_model_eval_str_concat, hS1Eval] at hSEval
 termination_by s => s
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem str_in_re_concat_star_char_valid_properties
     (M : SmtModel) (hM : model_wf M)

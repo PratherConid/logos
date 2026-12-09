@@ -94,16 +94,6 @@ private theorem requires_guard_true_of_not_stuck (A B : Term) :
     SmtEval.native_not] at h
   exact h.1
 
-private theorem eo_and_eq_true (A B : Term) :
-    __eo_and A B = Term.Boolean true ->
-    A = Term.Boolean true ∧ B = Term.Boolean true := by
-  intro h
-  cases A <;> cases B <;>
-    simp [__eo_and, __eo_requires, __eo_eq, native_and, native_ite,
-      native_teq, native_not, SmtEval.native_not] at h ⊢
-  · exact h
-  · split at h <;> cases h
-
 private theorem eqs_of_eo_and4_eq_true
     (x1 y1 x2 y2 x3 y3 x4 y4 : Term)
     (h : __eo_and
@@ -111,9 +101,9 @@ private theorem eqs_of_eo_and4_eq_true
           (__eo_eq x3 y3))
         (__eo_eq x4 y4) = Term.Boolean true) :
     y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 := by
-  rcases eo_and_eq_true _ _ h with ⟨h123, h4⟩
-  rcases eo_and_eq_true _ _ h123 with ⟨h12, h3⟩
-  rcases eo_and_eq_true _ _ h12 with ⟨h1, h2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h with ⟨h123, h4⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h123 with ⟨h12, h3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h12 with ⟨h1, h2⟩
   exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
     RuleProofs.eq_of_eo_eq_true x2 y2 h2,
     RuleProofs.eq_of_eo_eq_true x3 y3 h3,
@@ -129,8 +119,12 @@ private theorem prog_arith_int_geq_tighten_info
       c0 = c ∧ c1 = c ∧ cc0 = cc ∧ c2 = c ∧
       __eo_prog_arith_int_geq_tighten t c cc
         (Proof.pf P1) (Proof.pf P2) = conclusionTerm t c cc := by
-  unfold __eo_prog_arith_int_geq_tighten at hProg
-  split at hProg <;> try contradiction
+  -- Name the program's value, so that the one split below gives both the
+  -- premise shapes and the value, without making its equation lemmas.
+  generalize hE : __eo_prog_arith_int_geq_tighten t c cc
+    (Proof.pf P1) (Proof.pf P2) = e at hProg ⊢
+  unfold __eo_prog_arith_int_geq_tighten at hE
+  split at hE <;> subst hE <;> try contradiction
   next h1 h2 h3 heq1 heq2 =>
     rename_i tArg cArg ccArg _ _ _ _ _ c0 c1 cc0 c2
     injection heq1 with hP1Eq
@@ -142,10 +136,9 @@ private theorem prog_arith_int_geq_tighten_info
       ?_⟩
     · simpa [nonIntPremise, eqTerm, toRealTerm, toIntTerm] using hP1Eq
     · simpa [ccPremise, ccRhs, eqTerm, plusTerm, toIntTerm] using hP2Eq
-    · rw [hP1Eq, hP2Eq, hc0, hc1, hcc0, hc2]
-      simp [__eo_prog_arith_int_geq_tighten, __eo_requires, __eo_and,
-        __eo_eq, native_ite, native_teq, native_not, SmtEval.native_not,
-        native_and, conclusionTerm, geqTerm, toRealTerm, eqTerm]
+    · -- The guard holds, so `__eo_requires` returns the conclusion.
+      rw [hGuard]
+      rfl
 
 /-- Since `to_real` accepts `Int` only, a well-typed conclusion forces `t : Int`. -/
 private theorem eo_typeof_int_of_to_real_ne_stuck {A : Term}

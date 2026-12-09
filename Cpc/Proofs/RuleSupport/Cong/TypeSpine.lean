@@ -66,6 +66,1000 @@ theorem congTypeSpine_lam_spine_eq_has_bool_type (t rhs : Term)
   obtain ⟨us, body, r, hs⟩ := hSpine
   exact absurd hs.smtx_typeof_none hTrans
 
+/-- `congTypeSpine_eq_has_bool_type` for an operator with its own unary SMT
+translation, applied to one argument. -/
+private theorem congTypeSpine_uop_unary_apply_eq_has_bool_type
+    (op : UserOp) (x g y : Term)
+    (hUnary : uopHasUnarySmtTranslation op = true)
+    (hTrans : RuleProofs.eo_has_smt_translation (Term.Apply (Term.UOp op) x))
+    (hApp : CongTypeSpine (Term.Apply (Term.UOp op) x) (Term.Apply g y))
+    (hArg : RuleProofs.eo_has_bool_type (mkEq x y)) :
+    RuleProofs.eo_has_bool_type
+      (mkEq (Term.Apply (Term.UOp op) x) (Term.Apply g y)) := by
+  -- `cases hUnary` computes `uopHasUnarySmtTranslation` to rule
+  -- out the other operators (no equation lemmas needed).
+  cases op <;> cases hUnary
+  case not =>
+    exact congTypeSpine_not_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case _at_purify =>
+    exact congTypeSpine_purify_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case to_real =>
+    exact congTypeSpine_to_real_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case to_int =>
+    exact congTypeSpine_to_int_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case is_int =>
+    exact congTypeSpine_is_int_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case abs =>
+    exact congTypeSpine_abs_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case __eoo_neg_2 =>
+    exact congTypeSpine_uneg_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case int_pow2 =>
+    exact congTypeSpine_int_pow2_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case int_log2 =>
+    exact congTypeSpine_int_log2_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case int_ispow2 =>
+    exact congTypeSpine_int_ispow2_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case _at_int_div_by_zero =>
+    exact congTypeSpine_int_div_by_zero_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case _at_mod_by_zero =>
+    exact congTypeSpine_mod_by_zero_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case _at_bvsize =>
+    exact congTypeSpine_bvsize_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case str_len =>
+    exact congTypeSpine_seq_unop_ret_eq_has_bool_type
+      UserOp.str_len SmtTerm.str_len SmtType.Int
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_len_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_rev =>
+    exact congTypeSpine_seq_unop_eq_has_bool_type
+      UserOp.str_rev SmtTerm.str_rev
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_rev_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_to_lower =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_to_lower SmtTerm.str_to_lower
+      (SmtType.Seq SmtType.Char)
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_lower_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_to_upper =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_to_upper SmtTerm.str_to_upper
+      (SmtType.Seq SmtType.Char)
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_upper_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_to_code =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_to_code SmtTerm.str_to_code SmtType.Int
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_code_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_from_code =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.str_from_code SmtTerm.str_from_code
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [typeof_str_from_code_eq,
+          typeof_str_from_code_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case str_is_digit =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_is_digit SmtTerm.str_is_digit
+      SmtType.Bool
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_is_digit_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_to_int =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_to_int SmtTerm.str_to_int SmtType.Int
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_int_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case str_from_int =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.str_from_int SmtTerm.str_from_int
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [typeof_str_from_int_eq,
+          typeof_str_from_int_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case str_to_re =>
+    exact congTypeSpine_seq_char_unop_eq_has_bool_type
+      UserOp.str_to_re SmtTerm.str_to_re SmtType.RegLan
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_re_eq a)
+      x (Term.Apply g y) hTrans hApp
+  case _at_strings_stoi_non_digit =>
+    exact
+      congTypeSpine_strings_stoi_non_digit_eq_has_bool_type
+        x (Term.Apply g y) hTrans hApp
+  case re_mult =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.re_mult SmtTerm.re_mult
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [typeof_re_mult_eq, typeof_re_mult_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case re_plus =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.re_plus SmtTerm.re_plus
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [typeof_re_plus_eq, typeof_re_plus_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case re_opt =>
+    exact congTypeSpine_re_opt_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case re_comp =>
+    exact congTypeSpine_re_comp_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case seq_unit =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.seq_unit SmtTerm.seq_unit
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [smtx_typeof_seq_unit_term_eq,
+          smtx_typeof_seq_unit_term_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case set_is_empty =>
+    exact congTypeSpine_set_is_empty_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case set_singleton =>
+    exact congTypeSpine_typecongr_unop_eq_has_bool_type
+      UserOp.set_singleton SmtTerm.set_singleton
+      (by intro a; rfl)
+      (by
+        intro a b h
+        rw [smtx_typeof_set_singleton_term_eq,
+          smtx_typeof_set_singleton_term_eq, h])
+      x (Term.Apply g y) hTrans hApp
+  case set_choose =>
+    exact
+      congTypeSpine_typecongr_eotype_unop_eq_has_bool_type
+        UserOp.set_choose
+        (by
+          intro a b hSmt hEo
+          have hChooseTy :
+              __eo_typeof
+                  (Term.Apply
+                    (Term.UOp UserOp.set_choose) a) =
+                __eo_typeof
+                  (Term.Apply
+                    (Term.UOp UserOp.set_choose) b) := by
+            change __eo_typeof_set_choose (__eo_typeof a) =
+              __eo_typeof_set_choose (__eo_typeof b)
+            rw [hEo]
+          change
+            __smtx_typeof
+                (SmtTerm.map_diff (__eo_to_smt a)
+                  (SmtTerm.set_empty
+                    (__eo_to_smt_set_elem_type
+                      (__smtx_typeof (__eo_to_smt a))))) =
+              __smtx_typeof
+                (SmtTerm.map_diff (__eo_to_smt b)
+                  (SmtTerm.set_empty
+                    (__eo_to_smt_set_elem_type
+                      (__smtx_typeof (__eo_to_smt b)))))
+          rw [typeof_map_diff_eq, typeof_map_diff_eq,
+            hSmt])
+        x (Term.Apply g y) hTrans hApp
+  case set_is_singleton =>
+    exact
+      congTypeSpine_typecongr_eotype_unop_eq_has_bool_type
+        UserOp.set_is_singleton
+        (by
+          intro a b hSmt hEo
+          have hChooseTy :
+              __eo_typeof
+                  (Term.Apply
+                    (Term.UOp UserOp.set_choose) a) =
+                __eo_typeof
+                  (Term.Apply
+                    (Term.UOp UserOp.set_choose) b) := by
+            change __eo_typeof_set_choose (__eo_typeof a) =
+              __eo_typeof_set_choose (__eo_typeof b)
+            rw [hEo]
+          let T₁ :=
+            __eo_to_smt_set_elem_type
+              (__smtx_typeof (__eo_to_smt a))
+          let T₂ :=
+            __eo_to_smt_set_elem_type
+              (__smtx_typeof (__eo_to_smt b))
+          have hT : T₁ = T₂ := by
+            dsimp [T₁, T₂]
+            rw [hSmt]
+          change
+            __smtx_typeof
+                (SmtTerm.eq (__eo_to_smt a)
+                  (SmtTerm.set_singleton
+                    (SmtTerm.map_diff (__eo_to_smt a)
+                      (SmtTerm.set_empty T₁)))) =
+              __smtx_typeof
+                (SmtTerm.eq (__eo_to_smt b)
+                  (SmtTerm.set_singleton
+                    (SmtTerm.map_diff (__eo_to_smt b)
+                      (SmtTerm.set_empty T₂))))
+          rw [hT, typeof_eq_eq, typeof_eq_eq,
+            smtx_typeof_set_singleton_term_eq, smtx_typeof_set_singleton_term_eq,
+            typeof_map_diff_eq, typeof_map_diff_eq,
+            hSmt])
+        x (Term.Apply g y) hTrans hApp
+  case _at_div_by_zero =>
+    exact congTypeSpine_qdiv_by_zero_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case bvredand =>
+    exact congTypeSpine_bvredand_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case bvredor =>
+    exact congTypeSpine_bvredor_eq_has_bool_type
+      x (Term.Apply g y) hTrans hApp
+  case bvnot =>
+    exact congTypeSpine_bv_unop_eq_has_bool_type
+      UserOp.bvnot SmtTerm.bvnot
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      x (Term.Apply g y) hTrans hApp
+  case bvneg =>
+    exact congTypeSpine_bv_unop_eq_has_bool_type
+      UserOp.bvneg SmtTerm.bvneg
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      x (Term.Apply g y) hTrans hApp
+  case bvnego =>
+    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
+      UserOp.bvnego SmtTerm.bvnego SmtType.Bool
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      x (Term.Apply g y) hTrans hApp
+  case ubv_to_int =>
+    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
+      UserOp.ubv_to_int SmtTerm.ubv_to_int SmtType.Int
+      (by intro a; rfl)
+      (by intro a; rw [smtx_typeof_ubv_to_int_term_eq])
+      x (Term.Apply g y) hTrans hApp
+  case sbv_to_int =>
+    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
+      UserOp.sbv_to_int SmtTerm.sbv_to_int SmtType.Int
+      (by intro a; rfl)
+      (by intro a; rw [smtx_typeof_sbv_to_int_term_eq])
+      x (Term.Apply g y) hTrans hApp
+  case distinct =>
+    exact False.elim
+      (no_bool_eq_arg_of_distinct_translation
+        x y hTrans hArg)
+
+/-- `congTypeSpine_eq_has_bool_type` for an application `f' z x` whose head
+`f' z` has no SMT translation: `f'` is then an operator whose translation takes
+two or more arguments at once. -/
+private theorem congTypeSpine_untranslated_head_apply_eq_has_bool_type
+    (f' z x g y : Term)
+    (hTrans : RuleProofs.eo_has_smt_translation ((Term.Apply f' z).Apply x))
+    (hApp : CongTypeSpine ((Term.Apply f' z).Apply x) (Term.Apply g y))
+    (hNotGeneric :
+      __eo_to_smt ((Term.Apply f' z).Apply x) ≠
+        SmtTerm.Apply (__eo_to_smt (Term.Apply f' z)) (__eo_to_smt x)) :
+    RuleProofs.eo_has_bool_type
+      (mkEq ((Term.Apply f' z).Apply x) (Term.Apply g y)) := by
+  -- The operators with their own translation come first, each by its `case`;
+  -- `hNotGeneric rfl` closes the rest (trying it on the former fails slowly).
+  match f' with
+  | Term.UOp op =>
+      cases op
+      case lambda =>
+        exact congTypeSpine_lam_spine_eq_has_bool_type _ _
+          ⟨_, _, _, TranslationProofs.LamSpine.lam _ _⟩ hTrans hApp
+      case eq =>
+        exact congTypeSpine_eq_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case and =>
+        exact congTypeSpine_and_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case or =>
+        exact congTypeSpine_or_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case imp =>
+        exact congTypeSpine_imp_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case xor =>
+        exact congTypeSpine_xor_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case plus =>
+        exact congTypeSpine_plus_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case neg =>
+        exact congTypeSpine_neg_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case mult =>
+        exact congTypeSpine_mult_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case lt =>
+        exact congTypeSpine_lt_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case leq =>
+        exact congTypeSpine_leq_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case gt =>
+        exact congTypeSpine_gt_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case geq =>
+        exact congTypeSpine_geq_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case div =>
+        exact congTypeSpine_div_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case mod =>
+        exact congTypeSpine_mod_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case div_total =>
+        exact congTypeSpine_div_total_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case mod_total =>
+        exact congTypeSpine_mod_total_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case divisible =>
+        exact congTypeSpine_divisible_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case select =>
+        exact
+          congTypeSpine_typecongr_binop_eq_has_bool_type
+            UserOp.select SmtTerm.select
+            (by intro a b; rfl)
+            (by
+              intro a b a' b' ha hb
+              rw [typeof_select_eq, typeof_select_eq,
+                ha, hb])
+            z x (Term.Apply g y) hTrans hApp
+      case concat =>
+        exact congTypeSpine_bv_concat_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case qdiv =>
+        exact congTypeSpine_qdiv_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case qdiv_total =>
+        exact congTypeSpine_qdiv_total_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case str_concat =>
+        exact
+          congTypeSpine_seq_binop_eq_has_bool_type
+            UserOp.str_concat SmtTerm.str_concat
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_concat_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case str_contains =>
+        exact
+          congTypeSpine_seq_binop_ret_eq_has_bool_type
+            UserOp.str_contains SmtTerm.str_contains
+            SmtType.Bool
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_contains_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case str_at =>
+        exact
+          congTypeSpine_typecongr_binop_eq_has_bool_type
+            UserOp.str_at SmtTerm.str_at
+            (by intro a b; rfl)
+            (by
+              intro a b a' b' ha hb
+              rw [typeof_str_at_eq, typeof_str_at_eq,
+                ha, hb])
+            z x (Term.Apply g y) hTrans hApp
+      case str_prefixof =>
+        exact
+          congTypeSpine_seq_binop_ret_eq_has_bool_type
+            UserOp.str_prefixof SmtTerm.str_prefixof
+            SmtType.Bool
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_prefixof_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case str_suffixof =>
+        exact
+          congTypeSpine_seq_binop_ret_eq_has_bool_type
+            UserOp.str_suffixof SmtTerm.str_suffixof
+            SmtType.Bool
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_suffixof_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case str_lt =>
+        exact
+          congTypeSpine_seq_char_binop_eq_has_bool_type
+            UserOp.str_lt SmtTerm.str_lt SmtType.Bool
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_lt_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case str_leq =>
+        exact
+          congTypeSpine_seq_char_binop_eq_has_bool_type
+            UserOp.str_leq SmtTerm.str_leq SmtType.Bool
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_str_leq_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case seq_nth =>
+        exact
+          congTypeSpine_typecongr_binop_eq_has_bool_type
+            UserOp.seq_nth SmtTerm.seq_nth
+            (by intro a b; rfl)
+            (by
+              intro a b a' b' ha hb
+              rw [typeof_seq_nth_eq, typeof_seq_nth_eq,
+                ha, hb])
+            z x (Term.Apply g y) hTrans hApp
+      case _at_array_deq_diff =>
+        exact
+          congTypeSpine_array_deq_diff_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case _at_strings_deq_diff =>
+        exact
+          congTypeSpine_strings_deq_diff_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case _at_strings_num_occur =>
+        exact congTypeSpine_strings_num_occur_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case _at_strings_num_occur_re =>
+        exact
+          congTypeSpine_strings_num_occur_re_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case _at_strings_stoi_result =>
+        exact
+          congTypeSpine_strings_stoi_result_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case _at_strings_itos_result =>
+        exact
+          congTypeSpine_strings_itos_result_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case re_range =>
+        exact
+          congTypeSpine_seq_char_binop_eq_has_bool_type
+            UserOp.re_range SmtTerm.re_range
+            SmtType.RegLan
+            (by intro a b; rfl)
+            (by intro a b; exact typeof_re_range_eq a b)
+            z x (Term.Apply g y) hTrans hApp
+      case re_concat =>
+        exact congTypeSpine_re_concat_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case re_union =>
+        exact congTypeSpine_re_union_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case re_inter =>
+        exact congTypeSpine_re_inter_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case re_diff =>
+        exact congTypeSpine_re_diff_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case str_in_re =>
+        exact congTypeSpine_str_in_re_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case set_union =>
+        exact congTypeSpine_set_binop_eq_has_bool_type
+          UserOp.set_union SmtTerm.set_union
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_union_eq a b)
+          z x (Term.Apply g y) hTrans hApp
+      case set_inter =>
+        exact congTypeSpine_set_binop_eq_has_bool_type
+          UserOp.set_inter SmtTerm.set_inter
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_inter_eq a b)
+          z x (Term.Apply g y) hTrans hApp
+      case set_minus =>
+        exact congTypeSpine_set_binop_eq_has_bool_type
+          UserOp.set_minus SmtTerm.set_minus
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_minus_eq a b)
+          z x (Term.Apply g y) hTrans hApp
+      case set_member =>
+        exact
+          congTypeSpine_typecongr_binop_eq_has_bool_type
+            UserOp.set_member SmtTerm.set_member
+            (by intro a b; rfl)
+            (by
+              intro a b a' b' ha hb
+              rw [typeof_set_member_eq,
+                typeof_set_member_eq, ha, hb])
+            z x (Term.Apply g y) hTrans hApp
+      case set_subset =>
+        exact congTypeSpine_set_binop_ret_eq_has_bool_type
+          UserOp.set_subset SmtTerm.set_subset
+          SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_subset_eq a b)
+          z x (Term.Apply g y) hTrans hApp
+      case _at_sets_deq_diff =>
+        exact
+          congTypeSpine_sets_deq_diff_eq_has_bool_type
+            z x (Term.Apply g y) hTrans hApp
+      case _at_from_bools =>
+        exact congTypeSpine_bv_from_bools_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case bvand =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvand SmtTerm.bvand
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvor =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvor SmtTerm.bvor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvnand =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvnand SmtTerm.bvnand
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvnor =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvnor SmtTerm.bvnor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvxor =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvxor SmtTerm.bvxor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvxnor =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvxnor SmtTerm.bvxnor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvcomp =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvcomp SmtTerm.bvcomp
+          (SmtType.BitVec 1)
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvadd =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvadd SmtTerm.bvadd
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvmul =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvmul SmtTerm.bvmul
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvudiv =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvudiv SmtTerm.bvudiv
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvurem =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvurem SmtTerm.bvurem
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsub =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvsub SmtTerm.bvsub
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsdiv =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvsdiv SmtTerm.bvsdiv
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsrem =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvsrem SmtTerm.bvsrem
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsmod =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvsmod SmtTerm.bvsmod
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvult =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvult SmtTerm.bvult SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvule =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvule SmtTerm.bvule SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvugt =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvugt SmtTerm.bvugt SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvuge =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvuge SmtTerm.bvuge SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvslt =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvslt SmtTerm.bvslt SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsle =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsle SmtTerm.bvsle SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsgt =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsgt SmtTerm.bvsgt SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsge =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsge SmtTerm.bvsge SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvshl =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvshl SmtTerm.bvshl
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvlshr =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvlshr SmtTerm.bvlshr
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvashr =>
+        exact congTypeSpine_bv_binop_eq_has_bool_type
+          UserOp.bvashr SmtTerm.bvashr
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvuaddo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvuaddo SmtTerm.bvuaddo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsaddo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsaddo SmtTerm.bvsaddo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvumulo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvumulo SmtTerm.bvumulo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsmulo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsmulo SmtTerm.bvsmulo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvusubo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvusubo SmtTerm.bvusubo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvssubo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvssubo SmtTerm.bvssubo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsdivo =>
+        exact congTypeSpine_bv_binop_ret_eq_has_bool_type
+          UserOp.bvsdivo SmtTerm.bvsdivo SmtType.Bool
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvultbv =>
+        exact congTypeSpine_bv_pred_to_bv_eq_has_bool_type
+          UserOp.bvultbv SmtTerm.bvult
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case bvsltbv =>
+        exact congTypeSpine_bv_pred_to_bv_eq_has_bool_type
+          UserOp.bvsltbv SmtTerm.bvslt
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          z x (Term.Apply g y) hTrans hApp
+      case tuple =>
+        exact congTypeSpine_tuple_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case set_insert =>
+        exact congTypeSpine_set_insert_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case «forall» =>
+        exact congTypeSpine_forall_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      case «exists» =>
+        exact congTypeSpine_exists_eq_has_bool_type
+          z x (Term.Apply g y) hTrans hApp
+      all_goals exact (hNotGeneric rfl).elim
+  | Term.UOp1 op i =>
+      cases op
+      case update =>
+        exact
+          congTypeSpine_typecongr_indexed_binary_uop1_eq_has_bool_type
+            UserOp1.update i
+            (fun a b =>
+              __eo_to_smt_updater (__eo_to_smt i) a b)
+            (by intro a b; rfl)
+            (by
+              intro a b a' b' ha hb
+              exact eo_to_smt_updater_type_congr
+                (__eo_to_smt i) a b a' b' ha hb)
+            z x (Term.Apply g y) hTrans hApp
+      case tuple_update =>
+        exact congTypeSpine_tuple_update_eq_has_bool_type
+          i z x (Term.Apply g y) hTrans hApp
+      all_goals exact (hNotGeneric rfl).elim
+  | Term.UOp2 op i j =>
+      exact (hNotGeneric rfl).elim
+  | Term.UOp3 op i j k =>
+      exact (hNotGeneric rfl).elim
+  | Term.__eo_List =>
+      exact (hNotGeneric rfl).elim
+  | Term.__eo_List_nil =>
+      exact (hNotGeneric rfl).elim
+  | Term.__eo_List_cons =>
+      exact (hNotGeneric rfl).elim
+  | Term.Bool =>
+      exact (hNotGeneric rfl).elim
+  | Term.Boolean b =>
+      exact (hNotGeneric rfl).elim
+  | Term.Numeral n =>
+      exact (hNotGeneric rfl).elim
+  | Term.Rational r =>
+      exact (hNotGeneric rfl).elim
+  | Term.String s =>
+      exact (hNotGeneric rfl).elim
+  | Term.Binary w n =>
+      exact (hNotGeneric rfl).elim
+  | Term.Type =>
+      exact (hNotGeneric rfl).elim
+  | Term.Stuck =>
+      exact (hNotGeneric rfl).elim
+  | Term.Apply f0 a =>
+      cases f0
+      case UOp op =>
+        cases op
+        case ite =>
+          exact congTypeSpine_ite_eq_has_bool_type
+            a z x (Term.Apply g y) hTrans hApp
+        case bvite =>
+          exact congTypeSpine_bvite_eq_has_bool_type
+            a z x (Term.Apply g y) hTrans hApp
+        case store =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.store SmtTerm.store
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_store_eq, typeof_store_eq,
+                  ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_substr =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_substr SmtTerm.str_substr
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_substr_eq,
+                  typeof_str_substr_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case _at_strings_occur_index =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp._at_strings_occur_index
+              SmtTerm._at_strings_occur_index
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_at_strings_occur_index_eq,
+                  typeof_at_strings_occur_index_eq,
+                  ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case _at_strings_occur_index_re =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp._at_strings_occur_index_re
+              SmtTerm._at_strings_occur_index_re
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_at_strings_occur_index_re_eq,
+                  typeof_at_strings_occur_index_re_eq,
+                  ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_replace =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_replace SmtTerm.str_replace
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_replace_eq,
+                  typeof_str_replace_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_indexof =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_indexof SmtTerm.str_indexof
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_indexof_eq,
+                  typeof_str_indexof_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_update =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_update SmtTerm.str_update
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_update_eq,
+                  typeof_str_update_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_replace_all =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_replace_all SmtTerm.str_replace_all
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_replace_all_eq,
+                  typeof_str_replace_all_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_replace_re =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_replace_re SmtTerm.str_replace_re
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_replace_re_eq,
+                  typeof_str_replace_re_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_replace_re_all =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_replace_re_all
+              SmtTerm.str_replace_re_all
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_replace_re_all_eq,
+                  typeof_str_replace_re_all_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        case str_indexof_re =>
+          exact
+            congTypeSpine_typecongr_ternop_eq_has_bool_type
+              UserOp.str_indexof_re SmtTerm.str_indexof_re
+              (by intro a b c; rfl)
+              (by
+                intro a b c a' b' c' ha hb hc
+                rw [typeof_str_indexof_re_eq,
+                  typeof_str_indexof_re_eq, ha, hb, hc])
+              a z x (Term.Apply g y) hTrans hApp
+        all_goals exact (hNotGeneric rfl).elim
+      case Apply f1 b =>
+        cases f1
+        case UOp op =>
+          cases op
+          case _at_strings_replace_all_result =>
+            exact
+              congTypeSpine_typecongr_quadop_eq_has_bool_type
+                UserOp._at_strings_replace_all_result
+                (fun a b c d =>
+                  SmtTerm.str_replace_all
+                    (SmtTerm.str_substr a
+                      (SmtTerm._at_strings_occur_index
+                        a b d)
+                      (SmtTerm.str_len a))
+                    b c)
+                (by intro a b c d; rfl)
+                (by
+                  intro a b c d a' b' c' d' ha hb hc hd
+                  rw [typeof_str_replace_all_eq,
+                    typeof_str_replace_all_eq,
+                    typeof_str_substr_eq,
+                    typeof_str_substr_eq,
+                    typeof_str_len_eq,
+                    typeof_str_len_eq,
+                    typeof_at_strings_occur_index_eq,
+                    typeof_at_strings_occur_index_eq,
+                    ha, hb, hc, hd])
+                b a z x (Term.Apply g y) hTrans hApp
+          case _at_strings_replace_re_all_result =>
+            exact
+              congTypeSpine_typecongr_quadop_eq_has_bool_type
+                UserOp._at_strings_replace_re_all_result
+                (fun a b c d =>
+                  SmtTerm.str_replace_re_all
+                    (SmtTerm.str_substr a
+                      (SmtTerm._at_strings_occur_index_re
+                        a b d)
+                      (SmtTerm.str_len a))
+                    b c)
+                (by intro a b c d; rfl)
+                (by
+                  intro a b c d a' b' c' d' ha hb hc hd
+                  rw [typeof_str_replace_re_all_eq,
+                    typeof_str_replace_re_all_eq,
+                    typeof_str_substr_eq,
+                    typeof_str_substr_eq,
+                    typeof_str_len_eq,
+                    typeof_str_len_eq,
+                    typeof_at_strings_occur_index_re_eq,
+                    typeof_at_strings_occur_index_re_eq,
+                    ha, hb, hc, hd])
+                b a z x (Term.Apply g y) hTrans hApp
+          all_goals exact (hNotGeneric rfl).elim
+        all_goals exact (hNotGeneric rfl).elim
+      all_goals exact (hNotGeneric rfl).elim
+  | Term.FunType =>
+      exact (hNotGeneric rfl).elim
+  | Term.Var name T =>
+      exact (hNotGeneric rfl).elim
+  | Term.DatatypeType s d =>
+      exact (hNotGeneric rfl).elim
+  | Term.DatatypeTypeRef s =>
+      exact (hNotGeneric rfl).elim
+  | Term.DtcAppType T U =>
+      exact (hNotGeneric rfl).elim
+  | Term.DtCons s d i =>
+      exact (hNotGeneric rfl).elim
+  | Term.DtSel s d i j =>
+      exact (hNotGeneric rfl).elim
+  | Term.USort u =>
+      exact (hNotGeneric rfl).elim
+  | Term.UConst u T =>
+      exact (hNotGeneric rfl).elim
+
 theorem congTypeSpine_eq_has_bool_type (t rhs : Term) :
   RuleProofs.eo_has_smt_translation t ->
   CongTypeSpine t rhs ->
@@ -131,278 +1125,8 @@ theorem congTypeSpine_eq_has_bool_type (t rhs : Term) :
                     congTypeSpine_uop_apply_not_unary_eq_has_bool_type
                       op x (Term.Apply g y) hUnary hTrans
               | true =>
-                  -- `cases hUnary` computes `uopHasUnarySmtTranslation` to rule
-                  -- out the other operators (no equation lemmas needed).
-                  cases op <;> cases hUnary
-                  case not =>
-                    exact congTypeSpine_not_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case _at_purify =>
-                    exact congTypeSpine_purify_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case to_real =>
-                    exact congTypeSpine_to_real_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case to_int =>
-                    exact congTypeSpine_to_int_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case is_int =>
-                    exact congTypeSpine_is_int_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case abs =>
-                    exact congTypeSpine_abs_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case __eoo_neg_2 =>
-                    exact congTypeSpine_uneg_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case int_pow2 =>
-                    exact congTypeSpine_int_pow2_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case int_log2 =>
-                    exact congTypeSpine_int_log2_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case int_ispow2 =>
-                    exact congTypeSpine_int_ispow2_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case _at_int_div_by_zero =>
-                    exact congTypeSpine_int_div_by_zero_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case _at_mod_by_zero =>
-                    exact congTypeSpine_mod_by_zero_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case _at_bvsize =>
-                    exact congTypeSpine_bvsize_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case str_len =>
-                    exact congTypeSpine_seq_unop_ret_eq_has_bool_type
-                      UserOp.str_len SmtTerm.str_len SmtType.Int
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_len_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_rev =>
-                    exact congTypeSpine_seq_unop_eq_has_bool_type
-                      UserOp.str_rev SmtTerm.str_rev
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_rev_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_to_lower =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_to_lower SmtTerm.str_to_lower
-                      (SmtType.Seq SmtType.Char)
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_lower_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_to_upper =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_to_upper SmtTerm.str_to_upper
-                      (SmtType.Seq SmtType.Char)
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_upper_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_to_code =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_to_code SmtTerm.str_to_code SmtType.Int
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_code_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_from_code =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.str_from_code SmtTerm.str_from_code
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [typeof_str_from_code_eq,
-                          typeof_str_from_code_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case str_is_digit =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_is_digit SmtTerm.str_is_digit
-                      SmtType.Bool
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_is_digit_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_to_int =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_to_int SmtTerm.str_to_int SmtType.Int
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_int_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case str_from_int =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.str_from_int SmtTerm.str_from_int
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [typeof_str_from_int_eq,
-                          typeof_str_from_int_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case str_to_re =>
-                    exact congTypeSpine_seq_char_unop_eq_has_bool_type
-                      UserOp.str_to_re SmtTerm.str_to_re SmtType.RegLan
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_re_eq a)
-                      x (Term.Apply g y) hTrans hApp
-                  case _at_strings_stoi_non_digit =>
-                    exact
-                      congTypeSpine_strings_stoi_non_digit_eq_has_bool_type
-                        x (Term.Apply g y) hTrans hApp
-                  case re_mult =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.re_mult SmtTerm.re_mult
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [typeof_re_mult_eq, typeof_re_mult_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case re_plus =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.re_plus SmtTerm.re_plus
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [typeof_re_plus_eq, typeof_re_plus_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case re_opt =>
-                    exact congTypeSpine_re_opt_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case re_comp =>
-                    exact congTypeSpine_re_comp_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case seq_unit =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.seq_unit SmtTerm.seq_unit
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [smtx_typeof_seq_unit_term_eq,
-                          smtx_typeof_seq_unit_term_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case set_is_empty =>
-                    exact congTypeSpine_set_is_empty_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case set_singleton =>
-                    exact congTypeSpine_typecongr_unop_eq_has_bool_type
-                      UserOp.set_singleton SmtTerm.set_singleton
-                      (by intro a; rfl)
-                      (by
-                        intro a b h
-                        rw [smtx_typeof_set_singleton_term_eq,
-                          smtx_typeof_set_singleton_term_eq, h])
-                      x (Term.Apply g y) hTrans hApp
-                  case set_choose =>
-                    exact
-                      congTypeSpine_typecongr_eotype_unop_eq_has_bool_type
-                        UserOp.set_choose
-                        (by
-                          intro a b hSmt hEo
-                          have hChooseTy :
-                              __eo_typeof
-                                  (Term.Apply
-                                    (Term.UOp UserOp.set_choose) a) =
-                                __eo_typeof
-                                  (Term.Apply
-                                    (Term.UOp UserOp.set_choose) b) := by
-                            change __eo_typeof_set_choose (__eo_typeof a) =
-                              __eo_typeof_set_choose (__eo_typeof b)
-                            rw [hEo]
-                          change
-                            __smtx_typeof
-                                (SmtTerm.map_diff (__eo_to_smt a)
-                                  (SmtTerm.set_empty
-                                    (__eo_to_smt_set_elem_type
-                                      (__smtx_typeof (__eo_to_smt a))))) =
-                              __smtx_typeof
-                                (SmtTerm.map_diff (__eo_to_smt b)
-                                  (SmtTerm.set_empty
-                                    (__eo_to_smt_set_elem_type
-                                      (__smtx_typeof (__eo_to_smt b)))))
-                          rw [typeof_map_diff_eq, typeof_map_diff_eq,
-                            hSmt])
-                        x (Term.Apply g y) hTrans hApp
-                  case set_is_singleton =>
-                    exact
-                      congTypeSpine_typecongr_eotype_unop_eq_has_bool_type
-                        UserOp.set_is_singleton
-                        (by
-                          intro a b hSmt hEo
-                          have hChooseTy :
-                              __eo_typeof
-                                  (Term.Apply
-                                    (Term.UOp UserOp.set_choose) a) =
-                                __eo_typeof
-                                  (Term.Apply
-                                    (Term.UOp UserOp.set_choose) b) := by
-                            change __eo_typeof_set_choose (__eo_typeof a) =
-                              __eo_typeof_set_choose (__eo_typeof b)
-                            rw [hEo]
-                          let T₁ :=
-                            __eo_to_smt_set_elem_type
-                              (__smtx_typeof (__eo_to_smt a))
-                          let T₂ :=
-                            __eo_to_smt_set_elem_type
-                              (__smtx_typeof (__eo_to_smt b))
-                          have hT : T₁ = T₂ := by
-                            dsimp [T₁, T₂]
-                            rw [hSmt]
-                          change
-                            __smtx_typeof
-                                (SmtTerm.eq (__eo_to_smt a)
-                                  (SmtTerm.set_singleton
-                                    (SmtTerm.map_diff (__eo_to_smt a)
-                                      (SmtTerm.set_empty T₁)))) =
-                              __smtx_typeof
-                                (SmtTerm.eq (__eo_to_smt b)
-                                  (SmtTerm.set_singleton
-                                    (SmtTerm.map_diff (__eo_to_smt b)
-                                      (SmtTerm.set_empty T₂))))
-                          rw [hT, typeof_eq_eq, typeof_eq_eq,
-                            smtx_typeof_set_singleton_term_eq, smtx_typeof_set_singleton_term_eq,
-                            typeof_map_diff_eq, typeof_map_diff_eq,
-                            hSmt])
-                        x (Term.Apply g y) hTrans hApp
-                  case _at_div_by_zero =>
-                    exact congTypeSpine_qdiv_by_zero_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case bvredand =>
-                    exact congTypeSpine_bvredand_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case bvredor =>
-                    exact congTypeSpine_bvredor_eq_has_bool_type
-                      x (Term.Apply g y) hTrans hApp
-                  case bvnot =>
-                    exact congTypeSpine_bv_unop_eq_has_bool_type
-                      UserOp.bvnot SmtTerm.bvnot
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      x (Term.Apply g y) hTrans hApp
-                  case bvneg =>
-                    exact congTypeSpine_bv_unop_eq_has_bool_type
-                      UserOp.bvneg SmtTerm.bvneg
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      x (Term.Apply g y) hTrans hApp
-                  case bvnego =>
-                    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
-                      UserOp.bvnego SmtTerm.bvnego SmtType.Bool
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      x (Term.Apply g y) hTrans hApp
-                  case ubv_to_int =>
-                    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
-                      UserOp.ubv_to_int SmtTerm.ubv_to_int SmtType.Int
-                      (by intro a; rfl)
-                      (by intro a; rw [smtx_typeof_ubv_to_int_term_eq])
-                      x (Term.Apply g y) hTrans hApp
-                  case sbv_to_int =>
-                    exact congTypeSpine_bv_unop_ret_eq_has_bool_type
-                      UserOp.sbv_to_int SmtTerm.sbv_to_int SmtType.Int
-                      (by intro a; rfl)
-                      (by intro a; rw [smtx_typeof_sbv_to_int_term_eq])
-                      x (Term.Apply g y) hTrans hApp
-                  case distinct =>
-                    exact False.elim
-                      (no_bool_eq_arg_of_distinct_translation
-                        x y hTrans hArg)
+                  exact congTypeSpine_uop_unary_apply_eq_has_bool_type
+                    op x g y hUnary hTrans hApp hArg
           | Term.__eo_List =>
               exact False.elim
                 (no_translation_of_eo_apply_type_none
@@ -490,9 +1214,7 @@ theorem congTypeSpine_eq_has_bool_type (t rhs : Term) :
                         (SmtTerm.Apply (SmtTerm.String s)
                           (__eo_to_smt x)) = SmtType.None
                     cases hValid : native_string_valid s <;>
-                      cases __smtx_typeof (__eo_to_smt x) <;>
-                        simp [__smtx_typeof, __smtx_typeof_apply,
-                          hValid])
+                      simp [__smtx_typeof, __smtx_typeof_apply, hValid])
                   hTrans)
           | Term.Binary w n =>
               exact False.elim
@@ -882,807 +1604,8 @@ theorem congTypeSpine_eq_has_bool_type (t rhs : Term) :
                       fun hGen => hHeadTrans
                         (eo_apply_apply_head_has_translation_of_generic_apply_translation
                           f' z x hGen hTrans)
-                    match f' with
-                    | Term.UOp op =>
-                        cases op <;> try exact (hNotGeneric rfl).elim
-                        case lambda =>
-                          exact congTypeSpine_lam_spine_eq_has_bool_type _ _ ⟨_, _, _, TranslationProofs.LamSpine.lam _ _⟩ hTrans hApp
-                        case eq =>
-                          exact congTypeSpine_eq_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case and =>
-                          exact congTypeSpine_and_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case or =>
-                          exact congTypeSpine_or_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case imp =>
-                          exact congTypeSpine_imp_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case xor =>
-                          exact congTypeSpine_xor_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case plus =>
-                          exact congTypeSpine_plus_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case neg =>
-                          exact congTypeSpine_neg_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case mult =>
-                          exact congTypeSpine_mult_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case lt =>
-                          exact congTypeSpine_lt_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case leq =>
-                          exact congTypeSpine_leq_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case gt =>
-                          exact congTypeSpine_gt_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case geq =>
-                          exact congTypeSpine_geq_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case div =>
-                          exact congTypeSpine_div_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case mod =>
-                          exact congTypeSpine_mod_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case div_total =>
-                          exact congTypeSpine_div_total_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case mod_total =>
-                          exact congTypeSpine_mod_total_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case divisible =>
-                          exact congTypeSpine_divisible_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case select =>
-                          exact
-                            congTypeSpine_typecongr_binop_eq_has_bool_type
-                              UserOp.select SmtTerm.select
-                              (by intro a b; rfl)
-                              (by
-                                intro a b a' b' ha hb
-                                rw [typeof_select_eq, typeof_select_eq,
-                                  ha, hb])
-                              z x (Term.Apply g y) hTrans hApp
-                        case concat =>
-                          exact congTypeSpine_bv_concat_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case qdiv =>
-                          exact congTypeSpine_qdiv_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case qdiv_total =>
-                          exact congTypeSpine_qdiv_total_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case str_concat =>
-                          exact
-                            congTypeSpine_seq_binop_eq_has_bool_type
-                              UserOp.str_concat SmtTerm.str_concat
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_concat_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_contains =>
-                          exact
-                            congTypeSpine_seq_binop_ret_eq_has_bool_type
-                              UserOp.str_contains SmtTerm.str_contains
-                              SmtType.Bool
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_contains_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_at =>
-                          exact
-                            congTypeSpine_typecongr_binop_eq_has_bool_type
-                              UserOp.str_at SmtTerm.str_at
-                              (by intro a b; rfl)
-                              (by
-                                intro a b a' b' ha hb
-                                rw [typeof_str_at_eq, typeof_str_at_eq,
-                                  ha, hb])
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_prefixof =>
-                          exact
-                            congTypeSpine_seq_binop_ret_eq_has_bool_type
-                              UserOp.str_prefixof SmtTerm.str_prefixof
-                              SmtType.Bool
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_prefixof_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_suffixof =>
-                          exact
-                            congTypeSpine_seq_binop_ret_eq_has_bool_type
-                              UserOp.str_suffixof SmtTerm.str_suffixof
-                              SmtType.Bool
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_suffixof_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_lt =>
-                          exact
-                            congTypeSpine_seq_char_binop_eq_has_bool_type
-                              UserOp.str_lt SmtTerm.str_lt SmtType.Bool
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_lt_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case str_leq =>
-                          exact
-                            congTypeSpine_seq_char_binop_eq_has_bool_type
-                              UserOp.str_leq SmtTerm.str_leq SmtType.Bool
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_str_leq_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case seq_nth =>
-                          exact
-                            congTypeSpine_typecongr_binop_eq_has_bool_type
-                              UserOp.seq_nth SmtTerm.seq_nth
-                              (by intro a b; rfl)
-                              (by
-                                intro a b a' b' ha hb
-                                rw [typeof_seq_nth_eq, typeof_seq_nth_eq,
-                                  ha, hb])
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_array_deq_diff =>
-                          exact
-                            congTypeSpine_array_deq_diff_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_strings_deq_diff =>
-                          exact
-                            congTypeSpine_strings_deq_diff_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_strings_num_occur =>
-                          exact congTypeSpine_strings_num_occur_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case _at_strings_num_occur_re =>
-                          exact
-                            congTypeSpine_strings_num_occur_re_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_strings_stoi_result =>
-                          exact
-                            congTypeSpine_strings_stoi_result_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_strings_itos_result =>
-                          exact
-                            congTypeSpine_strings_itos_result_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case re_range =>
-                          exact
-                            congTypeSpine_seq_char_binop_eq_has_bool_type
-                              UserOp.re_range SmtTerm.re_range
-                              SmtType.RegLan
-                              (by intro a b; rfl)
-                              (by intro a b; exact typeof_re_range_eq a b)
-                              z x (Term.Apply g y) hTrans hApp
-                        case re_concat =>
-                          exact congTypeSpine_re_concat_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case re_union =>
-                          exact congTypeSpine_re_union_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case re_inter =>
-                          exact congTypeSpine_re_inter_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case re_diff =>
-                          exact congTypeSpine_re_diff_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case str_in_re =>
-                          exact congTypeSpine_str_in_re_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case set_union =>
-                          exact congTypeSpine_set_binop_eq_has_bool_type
-                            UserOp.set_union SmtTerm.set_union
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_union_eq a b)
-                            z x (Term.Apply g y) hTrans hApp
-                        case set_inter =>
-                          exact congTypeSpine_set_binop_eq_has_bool_type
-                            UserOp.set_inter SmtTerm.set_inter
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_inter_eq a b)
-                            z x (Term.Apply g y) hTrans hApp
-                        case set_minus =>
-                          exact congTypeSpine_set_binop_eq_has_bool_type
-                            UserOp.set_minus SmtTerm.set_minus
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_minus_eq a b)
-                            z x (Term.Apply g y) hTrans hApp
-                        case set_member =>
-                          exact
-                            congTypeSpine_typecongr_binop_eq_has_bool_type
-                              UserOp.set_member SmtTerm.set_member
-                              (by intro a b; rfl)
-                              (by
-                                intro a b a' b' ha hb
-                                rw [typeof_set_member_eq,
-                                  typeof_set_member_eq, ha, hb])
-                              z x (Term.Apply g y) hTrans hApp
-                        case set_subset =>
-                          exact congTypeSpine_set_binop_ret_eq_has_bool_type
-                            UserOp.set_subset SmtTerm.set_subset
-                            SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_subset_eq a b)
-                            z x (Term.Apply g y) hTrans hApp
-                        case _at_sets_deq_diff =>
-                          exact
-                            congTypeSpine_sets_deq_diff_eq_has_bool_type
-                              z x (Term.Apply g y) hTrans hApp
-                        case _at_from_bools =>
-                          exact congTypeSpine_bv_from_bools_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvand =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvand SmtTerm.bvand
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvor =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvor SmtTerm.bvor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvnand =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvnand SmtTerm.bvnand
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvnor =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvnor SmtTerm.bvnor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvxor =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvxor SmtTerm.bvxor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvxnor =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvxnor SmtTerm.bvxnor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvcomp =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvcomp SmtTerm.bvcomp
-                            (SmtType.BitVec 1)
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvadd =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvadd SmtTerm.bvadd
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvmul =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvmul SmtTerm.bvmul
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvudiv =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvudiv SmtTerm.bvudiv
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvurem =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvurem SmtTerm.bvurem
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsub =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvsub SmtTerm.bvsub
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsdiv =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvsdiv SmtTerm.bvsdiv
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsrem =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvsrem SmtTerm.bvsrem
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsmod =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvsmod SmtTerm.bvsmod
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvult =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvult SmtTerm.bvult SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvule =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvule SmtTerm.bvule SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvugt =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvugt SmtTerm.bvugt SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvuge =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvuge SmtTerm.bvuge SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvslt =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvslt SmtTerm.bvslt SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsle =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsle SmtTerm.bvsle SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsgt =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsgt SmtTerm.bvsgt SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsge =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsge SmtTerm.bvsge SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvshl =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvshl SmtTerm.bvshl
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvlshr =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvlshr SmtTerm.bvlshr
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvashr =>
-                          exact congTypeSpine_bv_binop_eq_has_bool_type
-                            UserOp.bvashr SmtTerm.bvashr
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvuaddo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvuaddo SmtTerm.bvuaddo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsaddo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsaddo SmtTerm.bvsaddo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvumulo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvumulo SmtTerm.bvumulo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsmulo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsmulo SmtTerm.bvsmulo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvusubo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvusubo SmtTerm.bvusubo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvssubo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvssubo SmtTerm.bvssubo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsdivo =>
-                          exact congTypeSpine_bv_binop_ret_eq_has_bool_type
-                            UserOp.bvsdivo SmtTerm.bvsdivo SmtType.Bool
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvultbv =>
-                          exact congTypeSpine_bv_pred_to_bv_eq_has_bool_type
-                            UserOp.bvultbv SmtTerm.bvult
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case bvsltbv =>
-                          exact congTypeSpine_bv_pred_to_bv_eq_has_bool_type
-                            UserOp.bvsltbv SmtTerm.bvslt
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            z x (Term.Apply g y) hTrans hApp
-                        case tuple =>
-                          exact congTypeSpine_tuple_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case set_insert =>
-                          exact congTypeSpine_set_insert_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case «forall» =>
-                          exact congTypeSpine_forall_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                        case «exists» =>
-                          exact congTypeSpine_exists_eq_has_bool_type
-                            z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.ite) c =>
-                        exact congTypeSpine_ite_eq_has_bool_type
-                          c z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.bvite) c =>
-                        exact congTypeSpine_bvite_eq_has_bool_type
-                          c z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.store) a =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.store SmtTerm.store
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_store_eq, typeof_store_eq,
-                                ha, hb, hc])
-                            a z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_substr) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_substr SmtTerm.str_substr
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_substr_eq,
-                                typeof_str_substr_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_replace SmtTerm.str_replace
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_replace_eq,
-                                typeof_str_replace_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_indexof) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_indexof SmtTerm.str_indexof
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_indexof_eq,
-                                typeof_str_indexof_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_update) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_update SmtTerm.str_update
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_update_eq,
-                                typeof_str_update_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_all) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_replace_all SmtTerm.str_replace_all
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_replace_all_eq,
-                                typeof_str_replace_all_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_re) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_replace_re SmtTerm.str_replace_re
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_replace_re_eq,
-                                typeof_str_replace_re_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_re_all) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_replace_re_all
-                            SmtTerm.str_replace_re_all
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_replace_re_all_eq,
-                                typeof_str_replace_re_all_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.Apply (Term.UOp UserOp.str_indexof_re) s =>
-                        exact
-                          congTypeSpine_typecongr_ternop_eq_has_bool_type
-                            UserOp.str_indexof_re SmtTerm.str_indexof_re
-                            (by intro a b c; rfl)
-                            (by
-                              intro a b c a' b' c' ha hb hc
-                              rw [typeof_str_indexof_re_eq,
-                                typeof_str_indexof_re_eq, ha, hb, hc])
-                            s z x (Term.Apply g y) hTrans hApp
-                    | Term.UOp1 UserOp1.update i =>
-                        exact
-                          congTypeSpine_typecongr_indexed_binary_uop1_eq_has_bool_type
-                            UserOp1.update i
-                            (fun a b =>
-                              __eo_to_smt_updater (__eo_to_smt i) a b)
-                            (by intro a b; rfl)
-                            (by
-                              intro a b a' b' ha hb
-                              exact eo_to_smt_updater_type_congr
-                                (__eo_to_smt i) a b a' b' ha hb)
-                            z x (Term.Apply g y) hTrans hApp
-                    | Term.UOp1 UserOp1.tuple_update i =>
-                        exact congTypeSpine_tuple_update_eq_has_bool_type
-                          i z x (Term.Apply g y) hTrans hApp
-                    | Term.UOp1 op i =>
-                        cases op <;> try exact (hNotGeneric rfl).elim
-                        case update =>
-                          exact
-                            congTypeSpine_typecongr_indexed_binary_uop1_eq_has_bool_type
-                              UserOp1.update i
-                              (fun a b =>
-                                __eo_to_smt_updater (__eo_to_smt i) a b)
-                              (by intro a b; rfl)
-                              (by
-                                intro a b a' b' ha hb
-                                exact eo_to_smt_updater_type_congr
-                                  (__eo_to_smt i) a b a' b' ha hb)
-                              z x (Term.Apply g y) hTrans hApp
-                        case tuple_update =>
-                          exact congTypeSpine_tuple_update_eq_has_bool_type
-                            i z x (Term.Apply g y) hTrans hApp
-                    | Term.UOp2 op i j =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.UOp3 op i j k =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List_nil =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List_cons =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Bool =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Boolean b =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Numeral n =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Rational r =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.String s =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Binary w n =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Type =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Stuck =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Apply f0 a =>
-                        cases f0 <;> try exact (hNotGeneric rfl).elim
-                        case UOp op =>
-                          cases op <;> try exact (hNotGeneric rfl).elim
-                          case ite =>
-                            exact congTypeSpine_ite_eq_has_bool_type
-                              a z x (Term.Apply g y) hTrans hApp
-                          case bvite =>
-                            exact congTypeSpine_bvite_eq_has_bool_type
-                              a z x (Term.Apply g y) hTrans hApp
-                          case store =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.store SmtTerm.store
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_store_eq, typeof_store_eq,
-                                    ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_substr =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_substr SmtTerm.str_substr
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_substr_eq,
-                                    typeof_str_substr_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case _at_strings_occur_index =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp._at_strings_occur_index
-                                SmtTerm._at_strings_occur_index
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_at_strings_occur_index_eq,
-                                    typeof_at_strings_occur_index_eq,
-                                    ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case _at_strings_occur_index_re =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp._at_strings_occur_index_re
-                                SmtTerm._at_strings_occur_index_re
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_at_strings_occur_index_re_eq,
-                                    typeof_at_strings_occur_index_re_eq,
-                                    ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_replace =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_replace SmtTerm.str_replace
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_replace_eq,
-                                    typeof_str_replace_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_indexof =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_indexof SmtTerm.str_indexof
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_indexof_eq,
-                                    typeof_str_indexof_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_update =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_update SmtTerm.str_update
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_update_eq,
-                                    typeof_str_update_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_replace_all =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_replace_all SmtTerm.str_replace_all
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_replace_all_eq,
-                                    typeof_str_replace_all_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_replace_re =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_replace_re SmtTerm.str_replace_re
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_replace_re_eq,
-                                    typeof_str_replace_re_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_replace_re_all =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_replace_re_all
-                                SmtTerm.str_replace_re_all
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_replace_re_all_eq,
-                                    typeof_str_replace_re_all_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                          case str_indexof_re =>
-                            exact
-                              congTypeSpine_typecongr_ternop_eq_has_bool_type
-                                UserOp.str_indexof_re SmtTerm.str_indexof_re
-                                (by intro a b c; rfl)
-                                (by
-                                  intro a b c a' b' c' ha hb hc
-                                  rw [typeof_str_indexof_re_eq,
-                                    typeof_str_indexof_re_eq, ha, hb, hc])
-                                a z x (Term.Apply g y) hTrans hApp
-                        case Apply f1 b =>
-                          cases f1 <;> try exact (hNotGeneric rfl).elim
-                          case UOp op =>
-                            cases op <;> try exact (hNotGeneric rfl).elim
-                            case _at_strings_replace_all_result =>
-                              exact
-                                congTypeSpine_typecongr_quadop_eq_has_bool_type
-                                  UserOp._at_strings_replace_all_result
-                                  (fun a b c d =>
-                                    SmtTerm.str_replace_all
-                                      (SmtTerm.str_substr a
-                                        (SmtTerm._at_strings_occur_index
-                                          a b d)
-                                        (SmtTerm.str_len a))
-                                      b c)
-                                  (by intro a b c d; rfl)
-                                  (by
-                                    intro a b c d a' b' c' d' ha hb hc hd
-                                    rw [typeof_str_replace_all_eq,
-                                      typeof_str_replace_all_eq,
-                                      typeof_str_substr_eq,
-                                      typeof_str_substr_eq,
-                                      typeof_str_len_eq,
-                                      typeof_str_len_eq,
-                                      typeof_at_strings_occur_index_eq,
-                                      typeof_at_strings_occur_index_eq,
-                                      ha, hb, hc, hd])
-                                  b a z x (Term.Apply g y) hTrans hApp
-                            case _at_strings_replace_re_all_result =>
-                              exact
-                                congTypeSpine_typecongr_quadop_eq_has_bool_type
-                                  UserOp._at_strings_replace_re_all_result
-                                  (fun a b c d =>
-                                    SmtTerm.str_replace_re_all
-                                      (SmtTerm.str_substr a
-                                        (SmtTerm._at_strings_occur_index_re
-                                          a b d)
-                                        (SmtTerm.str_len a))
-                                      b c)
-                                  (by intro a b c d; rfl)
-                                  (by
-                                    intro a b c d a' b' c' d' ha hb hc hd
-                                    rw [typeof_str_replace_re_all_eq,
-                                      typeof_str_replace_re_all_eq,
-                                      typeof_str_substr_eq,
-                                      typeof_str_substr_eq,
-                                      typeof_str_len_eq,
-                                      typeof_str_len_eq,
-                                      typeof_at_strings_occur_index_re_eq,
-                                      typeof_at_strings_occur_index_re_eq,
-                                      ha, hb, hc, hd])
-                                  b a z x (Term.Apply g y) hTrans hApp
-                    | Term.FunType =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Var name T =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DatatypeType s d =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DatatypeTypeRef s =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtcAppType T U =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtCons s d i =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtSel s d i j =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.USort u =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.UConst u T =>
-                        exact (hNotGeneric rfl).elim
+                    exact congTypeSpine_untranslated_head_apply_eq_has_bool_type
+                      f' z x g y hTrans hApp hNotGeneric
 
 /--
 The remaining semantic core for congruence: a syntactic congruence spine

@@ -136,13 +136,11 @@ theorem EvaluateProofInternal.eo_eq_typeof_bool_of_args_real
     (hX : __eo_typeof x = Term.UOp UserOp.Real)
     (hY : __eo_typeof y = Term.UOp UserOp.Real) :
     __eo_typeof (__eo_eq x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_eq] at hX hY ⊢
-  all_goals
-    first
-    | contradiction
-    | rfl
-    | cases hY
-    | cases hX
+  -- `hX` and `hY` rule out the `Stuck` arms of `__eo_eq`, without `cases` on both terms.
+  have hXNe : x ≠ Term.Stuck := by rintro rfl; cases hX
+  have hYNe : y ≠ Term.Stuck := by rintro rfl; cases hY
+  simp only [__eo_eq, hXNe, hYNe]
+  rfl
 
 theorem EvaluateProofInternal.eo_ite_typeof_of_branches_same
     (c t e T : Term)
@@ -161,55 +159,74 @@ theorem EvaluateProofInternal.eo_ite_typeof_of_branches_same
   all_goals
     contradiction
 
+theorem EvaluateProofInternal.eo_zdiv_typeof_int_of_right_int_and_ne_stuck
+    (x y : Term)
+    (hY : __eo_typeof y = Term.UOp UserOp.Int)
+    (hNe : __eo_zdiv x y ≠ Term.Stuck) :
+    __eo_typeof (__eo_zdiv x y) = Term.UOp UserOp.Int := by
+  -- `split` on the arms of `__eo_zdiv` instead of `cases` on both operands: `hY` rules out
+  -- the `Binary` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_zdiv at hNe'
+  split at hNe'
+  next nx ny =>
+    cases hZero : native_zeq 0 ny <;>
+      simp [__eo_zdiv, hZero, native_ite] at hNe ⊢
+    rfl
+  next => cases hY
+  next => exact absurd rfl hNe'
+
 theorem EvaluateProofInternal.eo_zdiv_typeof_int_of_args_int_and_ne_stuck
     (x y : Term)
     (hX : __eo_typeof x = Term.UOp UserOp.Int)
     (hY : __eo_typeof y = Term.UOp UserOp.Int)
     (hNe : __eo_zdiv x y ≠ Term.Stuck) :
-    __eo_typeof (__eo_zdiv x y) = Term.UOp UserOp.Int := by
-  cases x <;> cases y <;> simp [__eo_zdiv] at hX hY hNe ⊢
-  case Numeral.Numeral nx ny =>
+    __eo_typeof (__eo_zdiv x y) = Term.UOp UserOp.Int :=
+  EvaluateProofInternal.eo_zdiv_typeof_int_of_right_int_and_ne_stuck x y hY hNe
+
+theorem EvaluateProofInternal.eo_zmod_typeof_int_of_right_int_and_ne_stuck
+    (x y : Term)
+    (hY : __eo_typeof y = Term.UOp UserOp.Int)
+    (hNe : __eo_zmod x y ≠ Term.Stuck) :
+    __eo_typeof (__eo_zmod x y) = Term.UOp UserOp.Int := by
+  -- `split` on the arms of `__eo_zmod` instead of `cases` on both operands: `hY` rules out
+  -- the `Binary` arm, `hNe` the catch-all.
+  have hNe' := hNe
+  unfold __eo_zmod at hNe'
+  split at hNe'
+  next nx ny =>
     cases hZero : native_zeq 0 ny <;>
-      simp [hZero, native_ite] at hNe ⊢
+      simp [__eo_zmod, hZero, native_ite] at hNe ⊢
     rfl
-  all_goals
-    first
-    | cases hX
-    | cases hY
-    | contradiction
+  next => cases hY
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_zmod_typeof_int_of_args_int_and_ne_stuck
     (x y : Term)
     (hX : __eo_typeof x = Term.UOp UserOp.Int)
     (hY : __eo_typeof y = Term.UOp UserOp.Int)
     (hNe : __eo_zmod x y ≠ Term.Stuck) :
-    __eo_typeof (__eo_zmod x y) = Term.UOp UserOp.Int := by
-  cases x <;> cases y <;> simp [__eo_zmod] at hX hY hNe ⊢
-  case Numeral.Numeral nx ny =>
-    cases hZero : native_zeq 0 ny <;>
-      simp [hZero, native_ite] at hNe ⊢
-    rfl
-  all_goals
-    first
-    | cases hX
-    | cases hY
-    | contradiction
+    __eo_typeof (__eo_zmod x y) = Term.UOp UserOp.Int :=
+  EvaluateProofInternal.eo_zmod_typeof_int_of_right_int_and_ne_stuck x y hY hNe
 
 theorem EvaluateProofInternal.eo_qdiv_typeof_real_of_ne_stuck
     (x y : Term)
     (hNe : __eo_qdiv x y ≠ Term.Stuck) :
     __eo_typeof (__eo_qdiv x y) = Term.UOp UserOp.Real := by
-  cases x <;> cases y <;> simp [__eo_qdiv] at hNe ⊢
-  case Numeral.Numeral nx ny =>
+  -- `split` on the arms of `__eo_qdiv` instead of `cases` on both operands: `hNe` rules
+  -- out the catch-all.
+  have hNe' := hNe
+  unfold __eo_qdiv at hNe'
+  split at hNe'
+  next nx ny =>
     cases hZero : native_zeq 0 ny <;>
-      simp [hZero, native_ite] at hNe ⊢
+      simp [__eo_qdiv, hZero, native_ite] at hNe ⊢
     rfl
-  case Rational.Rational qx qy =>
+  next qx qy =>
     cases hZero : native_qeq (native_mk_rational 0 1) qy <;>
-      simp [hZero, native_ite] at hNe ⊢
+      simp [__eo_qdiv, hZero, native_ite] at hNe ⊢
     rfl
-  all_goals
-    contradiction
+  next => exact absurd rfl hNe'
 
 theorem EvaluateProofInternal.eo_zdiv_left_ne_stuck {a b : Term} :
     __eo_zdiv a b ≠ Term.Stuck -> a ≠ Term.Stuck := by
@@ -362,40 +379,6 @@ theorem EvaluateProofInternal.eo_leq_body_typeof_bool_of_real_args
     EvaluateProofInternal.eo_or_typeof_bool_of_args_bool (__eo_is_neg d)
       (__eo_eq (__eo_to_q d)
         (Term.Rational (native_mk_rational 0 1))) hIsNeg hEq hOrNe
-
-theorem EvaluateProofInternal.eo_zdiv_typeof_int_of_right_int_and_ne_stuck
-    (x y : Term)
-    (hY : __eo_typeof y = Term.UOp UserOp.Int)
-    (hNe : __eo_zdiv x y ≠ Term.Stuck) :
-    __eo_typeof (__eo_zdiv x y) = Term.UOp UserOp.Int := by
-  cases y <;> simp [__eo_zdiv] at hY hNe ⊢
-  case Numeral ny =>
-    cases x <;> simp [__eo_zdiv] at hNe ⊢
-    case Numeral nx =>
-      cases hZero : native_zeq 0 ny <;>
-        simp [hZero, native_ite] at hNe ⊢
-      rfl
-    all_goals
-      contradiction
-  all_goals
-    cases hY
-
-theorem EvaluateProofInternal.eo_zmod_typeof_int_of_right_int_and_ne_stuck
-    (x y : Term)
-    (hY : __eo_typeof y = Term.UOp UserOp.Int)
-    (hNe : __eo_zmod x y ≠ Term.Stuck) :
-    __eo_typeof (__eo_zmod x y) = Term.UOp UserOp.Int := by
-  cases y <;> simp [__eo_zmod] at hY hNe ⊢
-  case Numeral ny =>
-    cases x <;> simp [__eo_zmod] at hNe ⊢
-    case Numeral nx =>
-      cases hZero : native_zeq 0 ny <;>
-        simp [hZero, native_ite] at hNe ⊢
-      rfl
-    all_goals
-      contradiction
-  all_goals
-    cases hY
 
 theorem EvaluateProofInternal.eo_div_total_body_typeof_int_of_right_int
     (x y : Term)

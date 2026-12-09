@@ -176,8 +176,9 @@ theorem bvAdd_nil_eq_zero_of_type
           Term.Stuck := by
       have hBoundFalse : ¬ native_nat_to_int w < 4294967296 := by
         simpa [native_zlt_eq] using hBound
-      simp [__eo_nil, __eo_nil_bvadd, __eo_to_bin, hBoundFalse,
-        native_ite, native_zleq, native_and, native_zlt_eq]
+      -- `change` unfolds the `__eo_nil` arm: `simp [__eo_nil]` makes all its equation lemmas.
+      change __eo_to_bin (Term.Numeral (native_nat_to_int w)) (Term.Numeral 0) = Term.Stuck
+      simp [__eo_to_bin, hBoundFalse, native_ite, native_zleq, native_and, native_zlt_eq]
     exact False.elim (hNe hStuck)
 
 theorem smt_typeof_bvadd_nil
@@ -440,9 +441,10 @@ private theorem bvSubElimProgram_eq_skeleton_of_ne_stuck
     y ≠ Term.Stuck ->
     bvSubElimProgram x y = bvSubElimProgramSkeleton x y := by
   intro hXNe hYNe
-  cases x <;> cases y <;>
-    simp [bvSubElimProgram, bvSubElimProgramSkeleton, __eo_prog_bv_sub_eliminate,
-      bvSubElimLhs] at hXNe hYNe ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hYNe`.
+  simp [bvSubElimProgram, bvSubElimProgramSkeleton, __eo_prog_bv_sub_eliminate,
+    bvSubElimLhs]
 
 theorem bvSubElimProgram_eq_term_of_type_bool (x y : Term) :
     RuleProofs.eo_has_smt_translation x ->
@@ -798,9 +800,10 @@ private theorem bvCommutativeAddProgram_eq_skeleton_of_ne_stuck
     y ≠ Term.Stuck ->
     bvCommutativeAddProgram x y = bvCommutativeAddProgramSkeleton x y := by
   intro hXNe hYNe
-  cases x <;> cases y <;>
-    simp [bvCommutativeAddProgram, bvCommutativeAddProgramSkeleton,
-      __eo_prog_bv_commutative_add] at hXNe hYNe ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hYNe`.
+  simp [bvCommutativeAddProgram, bvCommutativeAddProgramSkeleton,
+    __eo_prog_bv_commutative_add]
 
 theorem bvCommutativeAddProgram_eq_term_of_type_bool
     (x y : Term) :

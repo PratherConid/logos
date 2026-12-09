@@ -115,7 +115,10 @@ private theorem prog_str_leq_concat_false_info
             (Proof.pf (leqConcatFalseLenPremise T S))
             (Proof.pf (leqConcatFalseLeqPremise T S)) =
           rawLeqConcatFalseConclusion left right := by
-      simp_all [__eo_prog_str_leq_concat_false, __eo_requires, __eo_eq,
+      -- Unfold the program rather than give it to `simp_all`, which would make
+      -- all of its equation lemmas (slower).
+      unfold __eo_prog_str_leq_concat_false
+      simp_all [__eo_requires, __eo_eq,
         __eo_and, SmtEval.native_ite, native_teq, native_and,
         SmtEval.native_not, rawLeqConcatFalseConclusion, left, right,
         Pfx, T, S, TTail, STail,

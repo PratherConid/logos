@@ -2,6 +2,8 @@ module
 
 public import Cpc.Proofs.RuleSupport.CnfSupport
 import all Cpc.Proofs.RuleSupport.CnfSupport
+public import Cpc.Proofs.RuleSupport.TypeInversionSupport
+import all Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -18,7 +20,7 @@ private theorem prog_ite_then_lookahead_self_eq_of_ne_stuck (c1 x1 : Term) :
         (Term.Apply (Term.Apply (Term.Apply Term.ite c1) c1) x1))
         (Term.Apply (Term.Apply (Term.Apply Term.ite c1) (Term.Boolean true)) x1) := by
   intro hC1 hX1
-  cases c1 <;> cases x1 <;> simp [__eo_prog_ite_then_lookahead_self] at hC1 hX1 ⊢
+  simp only [__eo_prog_ite_then_lookahead_self]
 
 private theorem typeof_args_of_prog_ite_then_lookahead_self_bool (c1 x1 : Term) :
     __eo_typeof (__eo_prog_ite_then_lookahead_self c1 x1) = Term.Bool ->
@@ -41,9 +43,11 @@ private theorem typeof_args_of_prog_ite_then_lookahead_self_bool (c1 x1 : Term) 
           (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof c1) (__eo_typeof x1))
           (__eo_typeof_ite (__eo_typeof c1) Term.Bool (__eo_typeof x1)) =
         Term.Bool at hTy
-      cases hC : __eo_typeof c1 <;> cases hX : __eo_typeof x1 <;>
-        simp [__eo_typeof_eq, __eo_typeof_ite, __eo_requires,
-          __eo_eq, native_ite, native_teq, native_not, hC, hX] at hTy ⊢
+      -- Invert both type checks with the shared lemmas, not a split on both types.
+      rcases RuleProofs.eo_typeof_eq_bool_same _ _ hTy with ⟨_hSame, hIteNe⟩
+      rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck _ _ _ hIteNe with
+        ⟨hC, hCX, _hCNe⟩
+      exact ⟨hC, hCX.symm.trans hC⟩
 
 private theorem typed___eo_prog_ite_then_lookahead_self_impl (c1 x1 : Term) :
   RuleProofs.eo_has_smt_translation c1 ->

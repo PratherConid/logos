@@ -205,7 +205,12 @@ theorem sign_extend_index_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_add (Term.Numeral w) k)) ≠ Term.Stuck := by
     unfold __eo_typeof_zero_extend at hSignNe
-    split at hSignNe <;> simp_all
+    split at hSignNe
+    · exact absurd rfl hSignNe
+    · rename_i hm hk
+      cases hm
+      exact ⟨hk, hSignNe⟩
+    · exact absurd rfl hSignNe
   have hGuard :
       __eo_gt k (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2

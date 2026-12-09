@@ -2520,7 +2520,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_str_update_core
             (__eo_to_smt repl) SmtType.Char (by simpa using hReplTySeq) with
           ⟨replSeq, hReplEval⟩
         have hLenLe : Int.ofNat str.length ≤ i := by
-          rw [native_str_len] at hLenLt
+          simp only [native_str_len] at hLenLt
           exact Int.le_of_lt hLenLt
         have hEvalRunUpdate :
             __smtx_model_eval_str_update
@@ -3373,21 +3373,26 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_str_replace_all_core
       RuleProofs.smt_value_rel
         (__smtx_model_eval M (__eo_to_smt whole))
         (__smtx_model_eval M (__eo_to_smt (__run_evaluate whole)))
-  cases s <;>
-    simp [__run_evaluate, whole, __eo_is_str, __eo_is_str_internal,
-      __eo_and, __eo_ite, native_and, native_ite, native_teq, native_not]
-        at hActive
-  rename_i str
-  cases pat <;>
-    simp [__run_evaluate, whole, __eo_is_str, __eo_is_str_internal,
-      __eo_and, __eo_ite, native_and, native_ite, native_teq, native_not]
-        at hActive
-  rename_i patStr
-  cases repl <;>
-    simp [__run_evaluate, whole, __eo_is_str, __eo_is_str_internal,
-      __eo_and, __eo_ite, native_and, native_ite, native_teq, native_not]
-        at hActive
-  rename_i replStr
+  -- `__run_evaluate whole` is `whole` unless `s`, `pat` and `repl` are strings. Unfold its one
+  -- `str_replace_all` arm by `change`: `simp [__run_evaluate]` would make all of its equation
+  -- lemmas in this module.
+  change __eo_ite (__eo_and (__eo_and (__eo_is_str s) (__eo_is_str pat)) (__eo_is_str repl))
+    _ whole ≠ whole at hActive
+  obtain ⟨str, rfl⟩ : ∃ str, s = Term.String str := by
+    refine Classical.byContradiction fun hNot => ?_
+    rw [EvaluateProofInternal.eo_is_str_false_of_not_string s
+      fun x hx => hNot ⟨x, hx⟩] at hActive
+    simp [__eo_is_str, __eo_and, __eo_ite, native_and, native_ite, native_teq] at hActive
+  obtain ⟨patStr, rfl⟩ : ∃ patStr, pat = Term.String patStr := by
+    refine Classical.byContradiction fun hNot => ?_
+    rw [EvaluateProofInternal.eo_is_str_false_of_not_string pat
+      fun x hx => hNot ⟨x, hx⟩] at hActive
+    simp [__eo_is_str, __eo_and, __eo_ite, native_and, native_ite, native_teq] at hActive
+  obtain ⟨replStr, rfl⟩ : ∃ replStr, repl = Term.String replStr := by
+    refine Classical.byContradiction fun hNot => ?_
+    rw [EvaluateProofInternal.eo_is_str_false_of_not_string repl
+      fun x hx => hNot ⟨x, hx⟩] at hActive
+    simp [__eo_is_str, __eo_and, __eo_ite, native_and, native_ite, native_teq] at hActive
   have hReplaceNN :
       term_has_non_none_type
         (SmtTerm.str_replace_all (SmtTerm.String str)

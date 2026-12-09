@@ -76,43 +76,20 @@ private theorem typeof_args_of_prog_arith_int_div_total_neg_bool
         Term.Bool) :
     __eo_typeof t = Term.Int ∧ __eo_typeof s = Term.Int := by
   rw [hProgEq] at hResultTy
-  change __eo_typeof_eq (__eo_typeof (divTotalTerm t s))
+  change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
       (__eo_typeof (negTerm (divTotalTerm t (negTerm s)))) = Term.Bool
     at hResultTy
-  change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
-      (__eo_typeof_abs (__eo_typeof (divTotalTerm t (negTerm s)))) =
-        Term.Bool at hResultTy
-  change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
-      (__eo_typeof_abs
-        (__eo_typeof_div (__eo_typeof t) (__eo_typeof (negTerm s)))) =
-        Term.Bool at hResultTy
-  change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
-      (__eo_typeof_abs
-        (__eo_typeof_div (__eo_typeof t)
-          (__eo_typeof_abs (__eo_typeof s)))) = Term.Bool at hResultTy
-  cases ht : __eo_typeof t with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-          __eo_requires, __is_arith_type, __eo_eq, native_ite,
-          native_teq, native_not, SmtEval.native_not, ht] at hResultTy ⊢
-      case Int =>
-        cases hs : __eo_typeof s with
-        | UOp op2 =>
-            cases op2 <;>
-              simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-                __eo_requires, __is_arith_type, __eo_eq, native_ite,
-                native_teq, native_not, SmtEval.native_not, ht, hs]
-                at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-              __eo_requires, __is_arith_type, __eo_eq, native_ite,
-              native_teq, native_not, SmtEval.native_not, ht, hs]
-              at hResultTy
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite,
-        native_teq, native_not, SmtEval.native_not, ht] at hResultTy
+  -- The left type is not `Stuck`, and only the `Int, Int` arm of
+  -- `__eo_typeof_div` avoids `Stuck`: split on its arms rather than on both
+  -- argument types and their operators.
+  have hDiv : __eo_typeof_div (__eo_typeof t) (__eo_typeof s) ≠ Term.Stuck := by
+    intro h
+    rw [h] at hResultTy
+    simp [__eo_typeof_eq] at hResultTy
+  unfold __eo_typeof_div at hDiv
+  split at hDiv
+  next ht hs => exact ⟨ht, hs⟩
+  next => contradiction
 
 private theorem int_uneg_smt_type
     (t : Term)

@@ -112,9 +112,8 @@ theorem eo_to_smt_typeof_dt_sel_return :
       __eo_to_smt_type (__eo_typeof_dt_sel_return d i j) =
         __smtx_ret_typeof_sel_rec (__eo_to_smt_datatype d) i j
   | Datatype.null, i, j => by
-      cases i <;> cases j <;>
-        simp [__eo_typeof_dt_sel_return, __eo_to_smt_type, __eo_to_smt_datatype,
-          __smtx_ret_typeof_sel_rec]
+      simp [__eo_typeof_dt_sel_return, __eo_to_smt_type, __eo_to_smt_datatype,
+        __smtx_ret_typeof_sel_rec]
   | Datatype.sum DatatypeCons.unit d, native_nat_zero, j => by
       cases j <;>
         simp [__eo_typeof_dt_sel_return, __eo_to_smt_type, __eo_to_smt_datatype,

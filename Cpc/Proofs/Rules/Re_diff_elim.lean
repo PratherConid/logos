@@ -35,7 +35,8 @@ private theorem smt_value_rel_re_diff_elim (r s : SmtRegLan) :
             RuleProofs.native_str_in_re str
               (native_re_inter r (native_re_inter (native_re_comp s) native_re_all)) := by
     intro str hValid
-    rw [native_re_diff, RuleProofs.native_str_in_re_mk_inter,
+    simp only [native_re_diff]
+    rw [RuleProofs.native_str_in_re_mk_inter,
       RuleProofs.native_str_in_re_re_inter,
       RuleProofs.native_str_in_re_re_inter,
       RuleProofs.native_str_in_re_mk_comp,
@@ -125,10 +126,8 @@ private theorem typed___eo_prog_re_diff_elim_impl
               (Term.Apply
                 (Term.Apply Term.re_inter (Term.Apply Term.re_comp a2))
                 Term.re_all)) := by
-      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-        | exact False.elim (hA1NotStuck hA1)
-        | exact False.elim (hA2NotStuck hA2)
-        | rfl
+      -- `simp` discharges the main arm's side conditions with `hA1NotStuck`, `hA2NotStuck`.
+      simp only [__eo_prog_re_diff_elim]
     simpa [lhs, rhs, inner, comp] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -167,10 +166,8 @@ private theorem facts___eo_prog_re_diff_elim_impl
               (Term.Apply
                 (Term.Apply Term.re_inter (Term.Apply Term.re_comp a2))
                 Term.re_all)) := by
-      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-        | exact False.elim (hA1NotStuck hA1)
-        | exact False.elim (hA2NotStuck hA2)
-        | rfl
+      -- `simp` discharges the main arm's side conditions with `hA1NotStuck`, `hA2NotStuck`.
+      simp only [__eo_prog_re_diff_elim]
     simpa [lhs, rhs, inner, comp] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by

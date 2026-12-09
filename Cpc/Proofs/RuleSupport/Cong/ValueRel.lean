@@ -868,7 +868,7 @@ private theorem native_re_scan_ends_aux_congr_valid :
       rfl
   | succ fuel ih =>
       intro s pos r r' hValid hExt
-      rw [impl_native_re_scan_ends_aux, impl_native_re_scan_ends_aux,
+      simp only [impl_native_re_scan_ends_aux,
         native_re_find_nonempty_idx_from_congr_valid r r' s pos hValid hExt]
       cases impl_native_re_find_nonempty_idx_from r'
           (impl_native_string_to_values s) pos with
@@ -1609,23 +1609,17 @@ private theorem smtx_tuple_select_type_congr_local
     (hTy : __smtx_typeof x = __smtx_typeof y) :
     __smtx_typeof (__eo_to_smt_tuple_select T idx x) =
       __smtx_typeof (__eo_to_smt_tuple_select T idx y) := by
-  cases T <;> cases idx <;>
-    try simp [__eo_to_smt_tuple_select]
-  case Datatype.Numeral s dd n =>
-    cases dd with
-    | nil =>
-        simp
-    | cons s2 body rest =>
-        cases rest with
-        | nil =>
-            by_cases hCond :
-                (s = native_string_lit "@Tuple" ∧
-                  s2 = native_string_lit "@Tuple") ∧
-                    native_zleq 0 n = true
-            · simp [hCond, __smtx_typeof, hTy]
-            · simp [hCond]
-        | cons s3 body3 rest3 =>
-            simp
+  -- Both sides take the same arm of `__eo_to_smt_tuple_select`; the catch-all is `None`.
+  unfold __eo_to_smt_tuple_select
+  split
+  · rename_i s s2 body n
+    by_cases hCond :
+        (s = native_string_lit "@Tuple" ∧
+          s2 = native_string_lit "@Tuple") ∧
+            native_zleq 0 n = true
+    · simp [hCond, __smtx_typeof, hTy]
+    · simp [hCond]
+  · rfl
 
 private theorem tuple_select_type_congr
     (idx x y : Term)
@@ -1708,24 +1702,17 @@ private theorem smtx_tuple_select_eval_congr_local
     (hEval : __smtx_model_eval M x = __smtx_model_eval M y) :
     __smtx_model_eval M (__eo_to_smt_tuple_select T idx x) =
       __smtx_model_eval M (__eo_to_smt_tuple_select T idx y) := by
-  cases T <;> cases idx <;>
-    try simp [__eo_to_smt_tuple_select]
-  case Datatype.Numeral s dd n =>
-    cases dd with
-    | nil =>
-        simp
-    | cons s2 body rest =>
-        cases rest with
-        | nil =>
-            by_cases hCond :
-                (s = native_string_lit "@Tuple" ∧
-                  s2 = native_string_lit "@Tuple") ∧
-                    native_zleq 0 n = true
-            · simp [hCond,
-                __smtx_model_eval, hEval]
-            · simp [hCond]
-        | cons s3 body3 rest3 =>
-            simp
+  -- Both sides take the same arm of `__eo_to_smt_tuple_select`; the catch-all is `None`.
+  unfold __eo_to_smt_tuple_select
+  split
+  · rename_i s s2 body n
+    by_cases hCond :
+        (s = native_string_lit "@Tuple" ∧
+          s2 = native_string_lit "@Tuple") ∧
+            native_zleq 0 n = true
+    · simp [hCond, __smtx_model_eval, hEval]
+    · simp [hCond]
+  · rfl
 
 private theorem tuple_select_eval_congr
     (M : SmtModel) (idx x y : Term)
@@ -2581,90 +2568,54 @@ theorem generic_apply_eval_of_has_smt_translation
     (smt_term_ne_dt_sel_of_non_none_type hF)
     (smt_term_ne_dt_tester_of_non_none_type hF)
 
-private theorem eo_typeof_apply_arg_stuck (F : Term) :
-    __eo_typeof_apply F Term.Stuck = Term.Stuck := by
-  cases F <;> rfl
-
-private theorem eo_typeof_apply_dtc_eq_of_arg_ne_stuck
-    (T U X : Term)
-    (hX : X ≠ Term.Stuck) :
-    __eo_typeof_apply (Term.DtcAppType T U) X =
-      __eo_requires T X U := by
-  cases X <;> simp [__eo_typeof_apply] at hX ⊢
-
-private theorem eo_typeof_apply_fun_eq_of_arg_ne_stuck
-    (T U X : Term)
-    (hX : X ≠ Term.Stuck) :
-    __eo_typeof_apply (Term.Apply (Term.Apply Term.FunType T) U) X =
-      __eo_requires T X U := by
-  cases X <;> simp [__eo_typeof_apply] at hX ⊢
-
 private theorem smtx_typeof_apply_non_none_of_eo_typeof_apply_non_stuck
     (F X : Term)
     (hFValid : TranslationProofs.eo_type_valid F)
     (hApp : __eo_typeof_apply F X ≠ Term.Stuck) :
     __smtx_typeof_apply (__eo_to_smt_type F) (__eo_to_smt_type X) ≠
       SmtType.None := by
-  cases F with
-  | DtcAppType T U =>
-      have hXNN : X ≠ Term.Stuck := by
-        intro hX
-        subst X
-        exact hApp (eo_typeof_apply_arg_stuck _)
-      rw [eo_typeof_apply_dtc_eq_of_arg_ne_stuck T U X hXNN] at hApp
-      have hAppReq : __eo_requires T X U ≠ Term.Stuck := hApp
-      have hX : T = X := eo_requires_arg_eq_of_ne_stuck hAppReq
-      subst X
-      have hTransNN :
-          __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.None :=
-        TranslationProofs.eo_type_valid_non_none hFValid
-      have hTNN : __eo_to_smt_type T ≠ SmtType.None := by
-        intro hT
-        apply hTransNN
-        simp [__eo_to_smt_type, hT, __smtx_typeof_guard]
-      have hUNN : __eo_to_smt_type U ≠ SmtType.None := by
-        intro hU
-        apply hTransNN
-        simp [__eo_to_smt_type, hU, __smtx_typeof_guard]
-      simp [__eo_to_smt_type, __smtx_typeof_apply, __smtx_typeof_guard,
-        native_ite, native_Teq, hTNN, hUNN]
-  | Apply f U =>
-      cases f with
-      | Apply f' T =>
-          cases f' with
-          | FunType =>
-              have hXNN : X ≠ Term.Stuck := by
-                intro hX
-                subst X
-                exact hApp (eo_typeof_apply_arg_stuck _)
-              rw [eo_typeof_apply_fun_eq_of_arg_ne_stuck T U X hXNN] at hApp
-              have hAppReq : __eo_requires T X U ≠ Term.Stuck := hApp
-              have hX : T = X := eo_requires_arg_eq_of_ne_stuck hAppReq
-              subst X
-              have hTransNN :
-                  __eo_to_smt_type
-                      (Term.Apply (Term.Apply Term.FunType T) U) ≠
-                    SmtType.None :=
-                TranslationProofs.eo_type_valid_non_none hFValid
-              have hTNN : __eo_to_smt_type T ≠ SmtType.None := by
-                intro hT
-                apply hTransNN
-                simp [TranslationProofs.eo_to_smt_type_fun, hT,
-                  __smtx_typeof_guard]
-              have hUNN : __eo_to_smt_type U ≠ SmtType.None := by
-                intro hU
-                apply hTransNN
-                simp [TranslationProofs.eo_to_smt_type_fun, hU,
-                  __smtx_typeof_guard]
-              simp [TranslationProofs.eo_to_smt_type_fun,
-                __smtx_typeof_apply, __smtx_typeof_guard, native_ite,
-                native_Teq, hTNN, hUNN]
-          | _ =>
-              exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
-      | _ =>
-          exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
-  | _ =>
-      exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
+  -- One goal per arm of `__eo_typeof_apply`; its `Stuck` arms contradict `hApp`.
+  unfold __eo_typeof_apply at hApp
+  split at hApp
+  · exact absurd rfl hApp
+  · rename_i T U _
+    have hX : T = X := eo_requires_arg_eq_of_ne_stuck hApp
+    subst X
+    have hTransNN :
+        __eo_to_smt_type
+            (Term.Apply (Term.Apply Term.FunType T) U) ≠
+          SmtType.None :=
+      TranslationProofs.eo_type_valid_non_none hFValid
+    have hTNN : __eo_to_smt_type T ≠ SmtType.None := by
+      intro hT
+      apply hTransNN
+      simp [TranslationProofs.eo_to_smt_type_fun, hT,
+        __smtx_typeof_guard]
+    have hUNN : __eo_to_smt_type U ≠ SmtType.None := by
+      intro hU
+      apply hTransNN
+      simp [TranslationProofs.eo_to_smt_type_fun, hU,
+        __smtx_typeof_guard]
+    simp [TranslationProofs.eo_to_smt_type_fun,
+      __smtx_typeof_apply, __smtx_typeof_guard, native_ite,
+      native_Teq, hTNN, hUNN]
+  · rename_i T U _
+    have hX : T = X := eo_requires_arg_eq_of_ne_stuck hApp
+    subst X
+    have hTransNN :
+        __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.None :=
+      TranslationProofs.eo_type_valid_non_none hFValid
+    have hTNN : __eo_to_smt_type T ≠ SmtType.None := by
+      intro hT
+      apply hTransNN
+      simp [__eo_to_smt_type, hT, __smtx_typeof_guard]
+    have hUNN : __eo_to_smt_type U ≠ SmtType.None := by
+      intro hU
+      apply hTransNN
+      simp [__eo_to_smt_type, hU, __smtx_typeof_guard]
+    simp [__eo_to_smt_type, __smtx_typeof_apply, __smtx_typeof_guard,
+      native_ite, native_Teq, hTNN, hUNN]
+  · exact absurd rfl hApp
 
 theorem smt_apply_type_none_of_arg_none
     (f x : SmtTerm) :
@@ -2931,28 +2882,18 @@ theorem eo_to_smt_exists_type_none_of_body_none :
       __smtx_typeof body = SmtType.None ->
       __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.None := by
   intro xs body hBody
-  cases xs <;> try simp [__eo_to_smt_exists]
-  case __eo_List_nil =>
-    exact hBody
-  case Apply f tail =>
-    cases f <;> try simp [__eo_to_smt_exists]
-    case Apply f' head =>
-      cases f' <;> try simp [__eo_to_smt_exists]
-      case __eo_List_cons =>
-        cases head <;> try simp [__eo_to_smt_exists]
-        case Var name T =>
-          cases name <;> try simp [__eo_to_smt_exists]
-          case String s =>
-            have hTail : __smtx_typeof (__eo_to_smt_exists tail body) =
-                SmtType.None :=
-              eo_to_smt_exists_type_none_of_body_none tail body hBody
-            change
-              __smtx_typeof
-                  (SmtTerm.exists s (__eo_to_smt_type T)
-                    (__eo_to_smt_exists tail body)) = SmtType.None
-            rw [smtx_typeof_exists_term_eq, hTail]
-            rfl
+  unfold __eo_to_smt_exists
+  split
+  · exact hBody
+  · rename_i s T tail
+    have hTail : __smtx_typeof (__eo_to_smt_exists tail body) =
+        SmtType.None :=
+      eo_to_smt_exists_type_none_of_body_none tail body hBody
+    rw [smtx_typeof_exists_term_eq, hTail]
+    rfl
+  · exact TranslationProofs.smtx_typeof_none
 termination_by xs body _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem eo_to_smt_forall_type_none_of_body_none
     (xs body : Term) :
@@ -2979,72 +2920,39 @@ theorem eo_to_smt_apply_generic_of_has_smt_translation
     __eo_to_smt (Term.Apply f x) =
       SmtTerm.Apply (__eo_to_smt f) (__eo_to_smt x) := by
   unfold RuleProofs.eo_has_smt_translation at hTransF
+  -- `__eo_to_smt` matches heads up to three applications deep. A head with its own arm
+  -- translates to `None` (applied to the translated arguments), against `hTransF`.
   cases f <;> try rfl
   case UOp op =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case UOp1 op i =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case UOp2 op i j =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case Apply f a =>
     cases f <;> try rfl
     case UOp op =>
       cases op <;> try rfl
-      all_goals
-        exfalso
-        apply hTransF
-        change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt a)) =
-          SmtType.None
-        simp [__smtx_typeof, __smtx_typeof_apply]
+      all_goals exact absurd (TranslationProofs.typeof_apply_none_eq _) hTransF
     case UOp1 op i =>
       cases op <;> try rfl
-      all_goals
-        exfalso
-        apply hTransF
-        change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt a)) =
-          SmtType.None
-        simp [__smtx_typeof, __smtx_typeof_apply]
+      all_goals exact absurd (TranslationProofs.typeof_apply_none_eq _) hTransF
     case Apply f' b =>
       cases f' <;> try rfl
       case UOp op =>
         cases op <;> try rfl
         all_goals
-          exfalso
-          apply hTransF
-          change
-            __smtx_typeof
-              (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None (__eo_to_smt b))
-                (__eo_to_smt a)) = SmtType.None
-          simp [__smtx_typeof, __smtx_typeof_apply]
+          exact absurd (TranslationProofs.typeof_apply_apply_none_head_eq _ _) hTransF
       case Apply f'' c =>
         cases f'' <;> try rfl
         case UOp op =>
           cases op <;> try rfl
           all_goals
-            exfalso
-            apply hTransF
-            change
-              __smtx_typeof
-                (SmtTerm.Apply
-                  (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None (__eo_to_smt c))
-                    (__eo_to_smt b))
-                  (__eo_to_smt a)) = SmtType.None
-            simp [__smtx_typeof, __smtx_typeof_apply]
+            exact absurd
+              (TranslationProofs.typeof_apply_apply_apply_none_head_eq _ _ _) hTransF
 
 theorem eo_typeof_apply_eq_of_has_smt_translation
     (f x : Term)
@@ -3086,10 +2994,10 @@ theorem eo_has_smt_translation_apply_of_head_arg_translation_and_type
 theorem eq_typeof_bool_left_ne_stuck (x y : Term) :
     __eo_typeof (mkEq x y) = Term.Bool ->
     __eo_typeof x ≠ Term.Stuck := by
-  intro h
+  intro h hx
   change __eo_typeof_eq (__eo_typeof x) (__eo_typeof y) = Term.Bool at h
-  cases hx : __eo_typeof x <;>
-    cases hy : __eo_typeof y <;>
-      simp [__eo_typeof_eq, hx, hy] at h ⊢
+  -- `__eo_typeof_eq Term.Stuck _` reduces to `Term.Stuck`.
+  rw [hx] at h
+  cases h
 
 end CongSupport

@@ -65,10 +65,10 @@ def llen : Term -> Nat
   | _ => 0
 
 theorem PW.ne_stuck {MW : Term -> Prop} {p : Term} (h : PW MW p) : p ≠ Term.Stuck := by
-  intro hSt; cases h <;> cases hSt
+  rintro rfl; cases h
 
 theorem PL.ne_stuck {S : PolyAlg α} {ps : Term} (h : PL S ps) : ps ≠ Term.Stuck := by
-  intro hSt; cases h <;> cases hSt
+  rintro rfl; cases h
 
 theorem merge_pairs_spec :
     ∀ {ps : Term}, PL S ps ->
@@ -77,19 +77,23 @@ theorem merge_pairs_spec :
         2 * llen (__poly_merge_pairs ps) ≤ llen ps + 1
   | _, .nil => by
       refine ⟨?_, ?_, ?_⟩ <;> simp [__poly_merge_pairs, PL.nil, llen]
-  | _, .cons (q := q) hq .nil => by
-      have hq' := hq.ne_stuck
-      refine ⟨?_, ?_, ?_⟩ <;> simp [__poly_merge_pairs, llen]
-      exact PL.cons hq PL.nil
-  | _, .cons (q := q1) hq1 (.cons (q := q2) (ps := ps) hq2 hps) => by
-      obtain ⟨ihL, ihS, ihN⟩ := merge_pairs_spec hps
-      have hAdd := S.addW hq1 hq2
-      have hAddNe := hAdd.ne_stuck
-      have hMNe := ihL.ne_stuck
-      simp only [__poly_merge_pairs, __eo_mk_apply]
-      refine ⟨PL.cons hAdd ihL, ?_, ?_⟩
-      · simp [lsum, ihS, S.addD hq1 hq2, add_assoc]
-      · simp only [llen]; omega
+  | _, .cons (q := q1) hq1 hrest => by
+      -- `cases` on the tail, not a nested `.cons` pattern: compiling nested patterns against
+      -- the `Term` indices of `PL` splits on `Term`'s constructors and takes seconds.
+      cases hrest with
+      | nil =>
+          have hq' := hq1.ne_stuck
+          refine ⟨?_, ?_, ?_⟩ <;> simp [__poly_merge_pairs, llen]
+          exact PL.cons hq1 PL.nil
+      | cons hq2 hps =>
+          obtain ⟨ihL, ihS, ihN⟩ := merge_pairs_spec hps
+          have hAdd := S.addW hq1 hq2
+          have hAddNe := hAdd.ne_stuck
+          have hMNe := ihL.ne_stuck
+          simp only [__poly_merge_pairs, __eo_mk_apply]
+          refine ⟨PL.cons hAdd ihL, ?_, ?_⟩
+          · simp [lsum, ihS, S.addD hq1 hq2, add_assoc]
+          · simp only [llen]; omega
 
 theorem poly_sum_rec_spec :
     ∀ {f : Term}, PL S f -> ∀ {ps : Term}, PL S ps -> llen ps ≤ llen f + 1 ->

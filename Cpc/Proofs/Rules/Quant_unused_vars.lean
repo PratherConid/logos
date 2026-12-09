@@ -601,19 +601,16 @@ private theorem eo_or_eq_true_cases_local (x y : Term) :
     __eo_or x y = Term.Boolean true ->
     x = Term.Boolean true ∨ y = Term.Boolean true := by
   intro h
-  cases x <;> cases y <;> simp [__eo_or] at h ⊢
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp [native_or] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hW : w1 = w2
-    · subst w2
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at h
-    · have hNumNe : Term.Numeral w1 ≠ Term.Numeral w2 := by
-        intro hEq
-        cases hEq
-        exact hW rfl
-      simp [__eo_requires, hNumNe, native_ite, native_teq] at h
+  -- Split on the arms of `__eo_or`: only two Booleans give a Boolean.
+  unfold __eo_or at h
+  split at h
+  next b1 b2 => simpa [native_or] using h
+  next w1 n1 w2 n2 =>
+    have hW : Term.Numeral w1 = Term.Numeral w2 :=
+      support_eo_requires_cond_eq_of_non_stuck (by rw [h]; simp)
+    cases hW
+    simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at h
+  next => cases h
 
 private theorem eo_requires_true_nonstuck_eq
     {c r : Term}
@@ -634,24 +631,22 @@ private theorem eo_l1_get_unused_vars_nonstuck_eq
     __eo_requires (__eo_eq F G) (Term.Boolean true)
       (__eo_list_setof Term.__eo_List_cons x) :=
 by
-  cases G <;> simp [__eo_l_1___get_unused_vars] at hG ⊢
+  -- `simp`'s discharger takes the second arm past the `Stuck` arm with `hG`.
+  simp [__eo_l_1___get_unused_vars]
 
 private theorem eo_eq_self_true
     {t : Term}
     (hT : t ≠ Term.Stuck) :
   __eo_eq t t = Term.Boolean true :=
 by
-  cases t <;> simp [__eo_eq, native_teq] at hT ⊢
+  -- `simp`'s discharger takes the last arm past the `Stuck` arms with `hT`.
+  simp [__eo_eq, native_teq]
 
 private theorem eo_eq_true_eq
     {a b : Term}
     (hEq : __eo_eq a b = Term.Boolean true) :
   a = b :=
-by
-  have hEqSymm : b = a := by
-    cases a <;> cases b <;> simp [__eo_eq, native_teq] at hEq ⊢
-    all_goals exact hEq
-  exact hEqSymm.symm
+  (support_eq_of_eo_eq_true a b hEq).symm
 
 private theorem eo_eq_false_of_ne_local
     {x y : Term}
@@ -663,9 +658,8 @@ by
   have hNeSymm : y ≠ x := by
     intro h
     exact hNe h.symm
-  cases x <;> cases y <;>
-    simp [__eo_eq, native_teq, hNe, hNeSymm] at hX hY ⊢
-  all_goals exact False.elim (hNe rfl)
+  -- The `Stuck` arms of `__eo_eq` are discharged from `hX` and `hY`.
+  simp [__eo_eq, native_teq, hNeSymm]
 
 private theorem eo_prepend_if_true_eq_local
     {f x res : Term}
@@ -1000,7 +994,8 @@ private theorem eo_minclude_rec_true_flag_true
         __eo_not (__eo_eq y orig) = Term.Boolean false := by
       simp [__eo_not, hEqTerm, native_not]
     rw [hFlag] at hIncl
-    cases y <;> cases z <;> simp [__eo_list_minclude_rec] at hIncl hY hZ
+    -- `simp`'s discharger takes the `false`-flag arm past the `Stuck` arms with `hY`, `hZ`.
+    simp [__eo_list_minclude_rec] at hIncl
   · have hEqTerm : __eo_eq y orig = Term.Boolean false :=
       eo_eq_false_of_ne_local hEq hY hOrig
     simp [__eo_not, hEqTerm, native_not]
@@ -1244,7 +1239,12 @@ private theorem eo_ite_nonstuck_guard_cases
     (hNonstuck : __eo_ite c t e ≠ Term.Stuck) :
   c = Term.Boolean true ∨ c = Term.Boolean false :=
 by
-  cases c <;> simp [__eo_ite, native_ite, native_teq] at hNonstuck ⊢
+  -- `__eo_ite` is `Stuck` unless `c` is a Boolean.
+  by_cases hT : c = Term.Boolean true
+  · exact Or.inl hT
+  · by_cases hF : c = Term.Boolean false
+    · exact Or.inr hF
+    · simp [__eo_ite, native_ite, native_teq, hT, hF] at hNonstuck
 
 private theorem get_unused_vars_same_quant_body_eq
     {Q x F y : Term}
@@ -1343,7 +1343,9 @@ private theorem contains_atomic_term_list_free_rec_false_except_ne_stuck
 by
   intro hExcept
   subst except
-  cases t <;> simp [__contains_atomic_term_list_free_rec] at hNoFree
+  -- The `Stuck` arms give `Stuck`, not `false`, and the other arms need `except ≠ Stuck`.
+  unfold __contains_atomic_term_list_free_rec at hNoFree
+  split at hNoFree <;> first | cases hNoFree | contradiction
 
 private theorem eo_var_env_of_get_unused_vars_same_quant_body_of_contains_false
     {Q x F y : Term} {xVars yVars : List EoVarKey}
@@ -1468,12 +1470,13 @@ private theorem get_unused_vars_fallback_eq_of_not_quant_branch
   __get_unused_vars (Term.Apply (Term.Apply Q x) F) G =
     __eo_l_1___get_unused_vars (Term.Apply (Term.Apply Q x) F) G :=
 by
-  cases G <;> simp [__get_unused_vars] at hG hNotQuant ⊢
-  case Apply f a =>
-    cases f <;> simp at hNotQuant ⊢
-    all_goals
-      exfalso
-      exact hNotQuant _ _ rfl
+  -- Only the catch-all arm is left once `G` is neither `Stuck` nor a quantifier.
+  unfold __get_unused_vars
+  split
+  next hStuck => cases hStuck
+  · exact absurd rfl hG
+  · exact absurd rfl (hNotQuant _ _ _)
+  · rfl
 
 private theorem eo_var_env_of_get_unused_vars_of_contains_false
     {Q x F G : Term} {xVars : List EoVarKey}
@@ -2218,6 +2221,24 @@ private theorem smtx_model_eval_not_not_true_iff
       v = SmtValue.Boolean true := by
   cases v <;> simp [__smtx_model_eval_not, SmtEval.native_not]
 
+/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
+and any other term, which translates to `None` whatever the body. -/
+private theorem eo_to_smt_exists_cases (xs : Term) :
+    xs = Term.__eo_List_nil ∨
+      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
+      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
+  by_cases hNil : xs = Term.__eo_List_nil
+  · exact Or.inl hNil
+  by_cases hCons :
+      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
+  · exact Or.inr (Or.inl hCons)
+  refine Or.inr (Or.inr fun F => ?_)
+  unfold __eo_to_smt_exists
+  split
+  · exact absurd rfl hNil
+  · exact absurd ⟨_, _, _, rfl⟩ hCons
+  · rfl
+
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
     (M : SmtModel) (xs : Term) (body : SmtTerm) :
     __smtx_model_eval M
@@ -2227,76 +2248,49 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
         SmtValue.Boolean true := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  cases hxs : xs
-  case __eo_List_nil =>
-    subst hxs
-    simpa [__eo_to_smt_exists, __smtx_model_eval] using
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · simpa [__eo_to_smt_exists, __smtx_model_eval] using
       smtx_model_eval_not_not_true_iff (__smtx_model_eval M body)
-  case Apply f a =>
-    subst hxs
-    cases hf : f
-    case Apply g y =>
-      subst hf
-      cases hg : g
-      case __eo_List_cons =>
-        subst hg
-        cases hy : y
-        case Var name T =>
-          subst hy
-          cases hname : name
-          case String s =>
-            subst hname
-            classical
-            let P : Prop :=
-              ∃ v : SmtValue,
-                __smtx_typeof_value v = __eo_to_smt_type T ∧
-                  __smtx_value_canonical M.usortDom v = true ∧
-                  __smtx_model_eval
-                      (native_model_push M s (__eo_to_smt_type T) v)
-                      (__eo_to_smt_exists a
-                        (SmtTerm.not (SmtTerm.not body))) =
-                    SmtValue.Boolean true
-            let Q : Prop :=
-              ∃ v : SmtValue,
-                __smtx_typeof_value v = __eo_to_smt_type T ∧
-                  __smtx_value_canonical M.usortDom v = true ∧
-                  __smtx_model_eval
-                      (native_model_push M s (__eo_to_smt_type T) v)
-                      (__eo_to_smt_exists a body) =
-                    SmtValue.Boolean true
-            have hPQ : P ↔ Q := by
-              constructor
-              · intro hSat
-                rcases hSat with ⟨v, hv, hCan, hEval⟩
-                refine ⟨v, hv, hCan, ?_⟩
-                exact
-                  (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
-                    (native_model_push M s (__eo_to_smt_type T) v)
-                    a body).1 hEval
-              · intro hSat
-                rcases hSat with ⟨v, hv, hCan, hEval⟩
-                refine ⟨v, hv, hCan, ?_⟩
-                exact
-                  (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
-                    (native_model_push M s (__eo_to_smt_type T) v)
-                    a body).2 hEval
-            have hPropEq : P = Q := propext hPQ
-            simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
-          all_goals
-            subst hname
-            exact Iff.rfl
-        all_goals
-          subst hy
-          exact Iff.rfl
-      all_goals
-        subst hg
-        exact Iff.rfl
-    all_goals
-      subst hf
-      exact Iff.rfl
-  all_goals
-    subst hxs
-    exact Iff.rfl
+  · classical
+    let P : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a
+                (SmtTerm.not (SmtTerm.not body))) =
+            SmtValue.Boolean true
+    let Q : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a body) =
+            SmtValue.Boolean true
+    have hPQ : P ↔ Q := by
+      constructor
+      · intro hSat
+        rcases hSat with ⟨v, hv, hCan, hEval⟩
+        refine ⟨v, hv, hCan, ?_⟩
+        exact
+          (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            a body).1 hEval
+      · intro hSat
+        rcases hSat with ⟨v, hv, hCan, hEval⟩
+        refine ⟨v, hv, hCan, ?_⟩
+        exact
+          (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            a body).2 hEval
+    have hPropEq : P = Q := propext hPQ
+    simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
+  · rw [hNone, hNone]
+-- The shape lemma hides the structural recursion: the call is on the tail of `xs`.
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
     (M : SmtModel) (hM : model_wf M)
@@ -2307,77 +2301,47 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
       __smtx_model_eval M (__eo_to_smt_exists xs body) := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  cases hxs : xs
-  case __eo_List_nil =>
-    subst hxs
-    rcases smt_model_eval_bool_is_boolean M hM body hBody with ⟨b, hb⟩
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · rcases smt_model_eval_bool_is_boolean M hM body hBody with ⟨b, hb⟩
     simp [__eo_to_smt_exists, __smtx_model_eval, hb, __smtx_model_eval_not,
       SmtEval.native_not]
-  case Apply f a =>
-    subst hxs
-    cases hf : f
-    case Apply g y =>
-      subst hf
-      cases hg : g
-      case __eo_List_cons =>
-        subst hg
-        cases hy : y
-        case Var name T =>
-          subst hy
-          cases hname : name
-          case String s =>
-            subst hname
-            classical
-            let P : Prop :=
-              ∃ v : SmtValue,
-                __smtx_typeof_value v = __eo_to_smt_type T ∧
-                  __smtx_value_canonical M.usortDom v = true ∧
-                  __smtx_model_eval
-                      (native_model_push M s (__eo_to_smt_type T) v)
-                      (__eo_to_smt_exists a
-                        (SmtTerm.not (SmtTerm.not body))) =
-                    SmtValue.Boolean true
-            let Q : Prop :=
-              ∃ v : SmtValue,
-                __smtx_typeof_value v = __eo_to_smt_type T ∧
-                  __smtx_value_canonical M.usortDom v = true ∧
-                  __smtx_model_eval
-                      (native_model_push M s (__eo_to_smt_type T) v)
-                      (__eo_to_smt_exists a body) =
-                    SmtValue.Boolean true
-            have hPQ : P ↔ Q := by
-              constructor
-              · intro hSat
-                rcases hSat with ⟨v, hv, hCan, hEval⟩
-                refine ⟨v, hv, hCan, ?_⟩
-                exact
-                  (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
-                    (native_model_push M s (__eo_to_smt_type T) v)
-                    a body).1 hEval
-              · intro hSat
-                rcases hSat with ⟨v, hv, hCan, hEval⟩
-                refine ⟨v, hv, hCan, ?_⟩
-                exact
-                  (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
-                    (native_model_push M s (__eo_to_smt_type T) v)
-                    a body).2 hEval
-            have hPropEq : P = Q := propext hPQ
-            simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
-          all_goals
-            subst hname
-            rfl
-        all_goals
-          subst hy
-          rfl
-      all_goals
-        subst hg
-        rfl
-    all_goals
-      subst hf
-      rfl
-  all_goals
-    subst hxs
-    rfl
+  · classical
+    let P : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a
+                (SmtTerm.not (SmtTerm.not body))) =
+            SmtValue.Boolean true
+    let Q : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a body) =
+            SmtValue.Boolean true
+    have hPQ : P ↔ Q := by
+      constructor
+      · intro hSat
+        rcases hSat with ⟨v, hv, hCan, hEval⟩
+        refine ⟨v, hv, hCan, ?_⟩
+        exact
+          (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            a body).1 hEval
+      · intro hSat
+        rcases hSat with ⟨v, hv, hCan, hEval⟩
+        refine ⟨v, hv, hCan, ?_⟩
+        exact
+          (smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            a body).2 hEval
+    have hPropEq : P = Q := propext hPQ
+    simp [P, Q, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
+  · rw [hNone, hNone]
 
 private theorem smtx_model_eval_eo_to_smt_forall_encoding_eq_base_of_body_eval_eq
     {xs : Term} {vars : List EoVarKey} {except : List SmtVarKey}
@@ -2652,98 +2616,66 @@ private theorem quant_unused_vars_shape_of_not_stuck
         Term.Boolean false ∧
       __eo_prog_quant_unused_vars x1 = qeq (qterm Q x F) G := by
   intro hProg
-  cases x1 with
-  | Apply lhs G =>
-      cases lhs with
-      | Apply eqHead lhsArg =>
-          cases eqHead with
-          | UOp opEq =>
-              cases opEq with
-              | eq =>
-                  cases lhsArg with
-                  | Apply qHead F =>
-                      cases qHead with
-                      | Apply Q x =>
-                          let v0 := qterm Q x F
-                          let inner :=
-                            __eo_requires
-                              (__contains_atomic_term_list_free_rec G
-                                (__get_unused_vars v0 G)
-                                Term.__eo_List_nil)
-                              (Term.Boolean false)
-                              (qeq v0 G)
-                          have hReq :
-                              __eo_requires
-                                  (__eo_or (__eo_eq Q (Term.UOp UserOp.forall))
-                                    (__eo_eq Q (Term.UOp UserOp.exists)))
-                                  (Term.Boolean true) inner ≠ Term.Stuck := by
-                            simpa [qeq, qterm, v0, inner,
-                              __eo_prog_quant_unused_vars] using hProg
-                          have hGuard :
-                              __eo_or (__eo_eq Q (Term.UOp UserOp.forall))
-                                  (__eo_eq Q (Term.UOp UserOp.exists)) =
-                                Term.Boolean true :=
-                            eo_requires_arg_eq_of_ne_stuck hReq
-                          have hInnerNe : inner ≠ Term.Stuck :=
-                            body_ne_stuck_of_requires_ne_stuck hReq
-                          have hNoFree :
-                              __contains_atomic_term_list_free_rec G
-                                  (__get_unused_vars v0 G)
-                                  Term.__eo_List_nil =
-                                Term.Boolean false :=
-                            eo_requires_arg_eq_of_ne_stuck hInnerNe
-                          have hOuterEq :
-                              __eo_requires
-                                  (__eo_or (__eo_eq Q (Term.UOp UserOp.forall))
-                                    (__eo_eq Q (Term.UOp UserOp.exists)))
-                                  (Term.Boolean true) inner =
-                                inner :=
-                            eo_requires_result_eq_of_ne_stuck hReq
-                          have hInnerEq :
-                              inner = qeq v0 G := by
-                            exact eo_requires_result_eq_of_ne_stuck hInnerNe
-                          rcases eo_or_eq_true_cases_local
-                              (__eo_eq Q (Term.UOp UserOp.forall))
-                              (__eo_eq Q (Term.UOp UserOp.exists)) hGuard with
-                            hForall | hExists
-                          · have hQ : Q = Term.UOp UserOp.forall :=
-                              eo_eq_true_eq hForall
-                            subst Q
-                            refine
-                              ⟨Term.UOp UserOp.forall, x, F, G, rfl,
-                                Or.inl rfl, ?_, ?_⟩
-                            · simpa [v0, qterm] using hNoFree
-                            · change __eo_prog_quant_unused_vars
-                                (qeq (qterm (Term.UOp UserOp.forall) x F) G) =
-                                  qeq (qterm (Term.UOp UserOp.forall) x F) G
-                              simpa [qeq, qterm, v0,
-                                __eo_prog_quant_unused_vars, hOuterEq,
-                                hInnerEq]
-                          · have hQ : Q = Term.UOp UserOp.exists :=
-                              eo_eq_true_eq hExists
-                            subst Q
-                            refine
-                              ⟨Term.UOp UserOp.exists, x, F, G, rfl,
-                                Or.inr rfl, ?_, ?_⟩
-                            · simpa [v0, qterm] using hNoFree
-                            · change __eo_prog_quant_unused_vars
-                                (qeq (qterm (Term.UOp UserOp.exists) x F) G) =
-                                  qeq (qterm (Term.UOp UserOp.exists) x F) G
-                              simpa [qeq, qterm, v0,
-                                __eo_prog_quant_unused_vars, hOuterEq,
-                                hInnerEq]
-                      | _ =>
-                          simp [__eo_prog_quant_unused_vars] at hProg
-                  | _ =>
-                      simp [__eo_prog_quant_unused_vars] at hProg
-              | _ =>
-                  simp [__eo_prog_quant_unused_vars] at hProg
-          | _ =>
-              simp [__eo_prog_quant_unused_vars] at hProg
-      | _ =>
-          simp [__eo_prog_quant_unused_vars] at hProg
-  | _ =>
-      simp [__eo_prog_quant_unused_vars] at hProg
+  -- Only the equation of an application `Q x F` avoids the program's `Stuck` fall-through.
+  -- Splitting the program's own match avoids a `cases` on every constructor.
+  obtain ⟨Q, x, F, G, rfl⟩ : ∃ Q x F G, x1 = qeq (qterm Q x F) G := by
+    have hProg' := hProg
+    unfold __eo_prog_quant_unused_vars at hProg'
+    split at hProg'
+    · exact ⟨_, _, _, _, rfl⟩
+    · exact absurd rfl hProg'
+  let v0 := qterm Q x F
+  let inner :=
+    __eo_requires
+      (__contains_atomic_term_list_free_rec G
+        (__get_unused_vars v0 G)
+        Term.__eo_List_nil)
+      (Term.Boolean false)
+      (qeq v0 G)
+  -- The program's first arm, by definition.
+  have hReq :
+      __eo_requires
+          (__eo_or (__eo_eq Q (Term.UOp UserOp.forall))
+            (__eo_eq Q (Term.UOp UserOp.exists)))
+          (Term.Boolean true) inner ≠ Term.Stuck := hProg
+  have hGuard :
+      __eo_or (__eo_eq Q (Term.UOp UserOp.forall))
+          (__eo_eq Q (Term.UOp UserOp.exists)) =
+        Term.Boolean true :=
+    eo_requires_arg_eq_of_ne_stuck hReq
+  have hInnerNe : inner ≠ Term.Stuck :=
+    body_ne_stuck_of_requires_ne_stuck hReq
+  have hNoFree :
+      __contains_atomic_term_list_free_rec G
+          (__get_unused_vars v0 G)
+          Term.__eo_List_nil =
+        Term.Boolean false :=
+    eo_requires_arg_eq_of_ne_stuck hInnerNe
+  have hOuterEq :
+      __eo_requires
+          (__eo_or (__eo_eq Q (Term.UOp UserOp.forall))
+            (__eo_eq Q (Term.UOp UserOp.exists)))
+          (Term.Boolean true) inner =
+        inner :=
+    eo_requires_result_eq_of_ne_stuck hReq
+  have hInnerEq :
+      inner = qeq v0 G := by
+    exact eo_requires_result_eq_of_ne_stuck hInnerNe
+  rcases eo_or_eq_true_cases_local
+      (__eo_eq Q (Term.UOp UserOp.forall))
+      (__eo_eq Q (Term.UOp UserOp.exists)) hGuard with
+    hForall | hExists
+  · have hQ : Q = Term.UOp UserOp.forall :=
+      eo_eq_true_eq hForall
+    subst Q
+    -- The program's first arm, by definition.
+    exact ⟨Term.UOp UserOp.forall, x, F, G, rfl, Or.inl rfl, hNoFree,
+      hOuterEq.trans hInnerEq⟩
+  · have hQ : Q = Term.UOp UserOp.exists :=
+      eo_eq_true_eq hExists
+    subst Q
+    exact ⟨Term.UOp UserOp.exists, x, F, G, rfl, Or.inr rfl, hNoFree,
+      hOuterEq.trans hInnerEq⟩
 
 private theorem quant_unused_vars_eval
     (M : SmtModel) (hM : model_wf M)

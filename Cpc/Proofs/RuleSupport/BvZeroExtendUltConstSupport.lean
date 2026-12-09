@@ -104,26 +104,14 @@ def bvZeroExtendEqConstLower
     (x c nm nm2 : Term) : Term :=
   bvZeroExtendEqConstEq x (bvZeroExtendUltConstLow c nm nm2)
 
-private theorem eo_typeof_eq_bool_of_ne_stuck_zero_extend_local
-    (A B : Term) (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite,
-      native_teq, native_not] at h ⊢
-  all_goals
-    assumption
-
-private theorem typeof_or_bool_args_zero_extend_local (A B : Term) :
-    __eo_typeof_or A B = Term.Bool -> A = Term.Bool ∧ B = Term.Bool := by
-  intro h
-  cases A <;> cases B <;> simp [__eo_typeof_or] at h ⊢
-
 private theorem typeof_or_args_bool_of_ne_stuck_zero_extend_local
     (A B : Term) (h : __eo_typeof_or A B ≠ Term.Stuck) :
     A = Term.Bool ∧ B = Term.Bool := by
-  have hBool : __eo_typeof_or A B = Term.Bool := by
-    cases A <;> cases B <;> simp [__eo_typeof_or] at h ⊢
-  exact typeof_or_bool_args_zero_extend_local A B hBool
+  -- Split on the function's two arms instead of on both operands.
+  unfold __eo_typeof_or at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem mk_apply_bitvec_shape_of_ne_stuck_local
     (width : Term)
@@ -144,10 +132,14 @@ private theorem typeof_extract_result_bitvec_of_ne_stuck_local
   change ∃ width,
     __eo_typeof_extract (__eo_typeof hi) hi (__eo_typeof lo) lo
       (__eo_typeof x) = Term.Apply (Term.UOp UserOp.BitVec) width
-  unfold __eo_typeof_extract at h ⊢
-  split at h <;> simp_all [__eo_requires, __eo_mk_apply, native_ite,
-    native_teq, native_not]
-  exact mk_apply_bitvec_shape_of_ne_stuck_local _ h
+  -- Only the main arm is not stuck, and its result is a `BitVec` application.
+  revert h
+  unfold __eo_typeof_extract
+  split
+  · intro h; exact absurd rfl h
+  · intro h; exact absurd rfl h
+  · exact mk_apply_bitvec_shape_of_ne_stuck_local _
+  · intro h; exact absurd rfl h
 
 private theorem typeof_bvult_arg_types_of_ne_stuck_local
     {A B : Term}
@@ -1429,10 +1421,17 @@ private theorem typeof_sign_extend_result_bitvec_of_ne_stuck_local
   change ∃ width,
     __eo_typeof_zero_extend (__eo_typeof m) m (__eo_typeof x) =
       Term.Apply (Term.UOp UserOp.BitVec) width
-  unfold __eo_typeof_zero_extend at h ⊢
-  split at h <;> simp_all [__eo_requires, __eo_mk_apply, native_ite,
-    native_teq, native_not]
-  exact mk_apply_bitvec_shape_of_ne_stuck_local _ h.2
+  -- Only the main arm is not stuck; its guard holds, so it is a `BitVec` application.
+  revert h
+  unfold __eo_typeof_zero_extend
+  split
+  · intro h; exact absurd rfl h
+  · intro h
+    have hGuard := bv_extract_support_requires_guard h
+    rw [hGuard, TranslationProofs.eo_requires_self_of_non_stuck
+      (Term.Boolean true) _ nofun] at h ⊢
+    exact mk_apply_bitvec_shape_of_ne_stuck_local _ h
+  · intro h; exact absurd rfl h
 
 private theorem smt_typeof_bvnot_same_local
     (a : SmtTerm) (n : native_Int) :
@@ -1488,7 +1487,7 @@ private theorem bv_sign_extend_eq_const_rhs_types
     have hsimpa := hTailTy
     try simp [bvZeroExtendEqConstAnd] at hsimpa ⊢
     exact hsimpa
-  have hLowerTy := (typeof_or_bool_args_zero_extend_local _ _ hTailTy').1
+  have hLowerTy := (RuleProofs.eo_typeof_or_bool_args _ _ hTailTy').1
   have hUpperTy' :
       __eo_typeof_or
           (__eo_typeof (bvSignExtendEqConstUpperZero mp c nm nm2 nmm1))
@@ -1499,7 +1498,7 @@ private theorem bv_sign_extend_eq_const_rhs_types
     have hsimpa := hUpperTy
     try simp [bvSignExtendEqConstUpper, bvSignExtendEqConstOr] at hsimpa ⊢
     exact hsimpa
-  rcases typeof_or_bool_args_zero_extend_local _ _ hUpperTy' with
+  rcases RuleProofs.eo_typeof_or_bool_args _ _ hUpperTy' with
     ⟨hUpperZeroTy, hUpperTailTy⟩
   have hUpperTailTy' :
       __eo_typeof_or
@@ -1509,7 +1508,7 @@ private theorem bv_sign_extend_eq_const_rhs_types
     try simp [bvSignExtendEqConstOr] at hsimpa ⊢
     exact hsimpa
   have hUpperOnesTy :=
-    (typeof_or_bool_args_zero_extend_local _ _ hUpperTailTy').1
+    (RuleProofs.eo_typeof_or_bool_args _ _ hUpperTailTy').1
   exact ⟨hUpperTy, hUpperZeroTy, hUpperOnesTy, hLowerTy⟩
 
 private theorem bv_sign_extend_eq_const_1_type_parts
@@ -1543,7 +1542,7 @@ private theorem bv_sign_extend_eq_const_1_type_parts
     have hsimpa := hLhsNe
     try simp [bvSignExtendEqConst1Lhs, bvZeroExtendEqConstEq] at hsimpa ⊢
     exact hsimpa
-  have hWideTy := eo_typeof_eq_bool_of_ne_stuck_zero_extend_local _ _ hWideNe
+  have hWideTy := RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hWideNe
   have hWideTypesEq := RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hWideTy
   have hWideSides :=
     RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hWideTy
@@ -1604,7 +1603,7 @@ private theorem bv_sign_extend_eq_const_2_type_parts
     have hsimpa := hLhsNe
     try simp [bvSignExtendEqConst2Lhs, bvZeroExtendEqConstEq] at hsimpa ⊢
     exact hsimpa
-  have hWideTy := eo_typeof_eq_bool_of_ne_stuck_zero_extend_local _ _ hWideNe
+  have hWideTy := RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hWideNe
   have hWideTypesEq := RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hWideTy
   have hWideSides :=
     RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hWideTy
@@ -3493,7 +3492,7 @@ private theorem bv_sign_extend_ult_const_2_context
     ⟨hLhsNe, hRhsNe⟩
   rcases typeof_bvult_arg_types_of_ne_stuck_local hLhsNe with
     ⟨wideTerm, hSignEoTy, hConstEoTy⟩
-  have hRhsTy := eo_typeof_eq_bool_of_ne_stuck_zero_extend_local _ _ hRhsNe
+  have hRhsTy := RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hRhsNe
   have hRhsSides := RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hRhsTy
   have hBitNe :
       __eo_typeof (bvSignExtendUltConstSignBit x nm2) ≠ Term.Stuck :=
@@ -4109,9 +4108,10 @@ private theorem sign_extend_ult_const_2_eval_eq
         SmtValue.Binary (Int.ofNat (WN + AN))
           (Int.ofNat cBV.toNat) by
       simpa only [← hWideCast] using hConstEvalBV]
-    simp [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
-      SmtEval.native_zlt]
-    norm_cast
+    -- Compare the casts directly: after `simp` pushes them into `2 ^ _`,
+    -- `norm_cast` leaves a goal that its closing `trivial` takes about 1 s on.
+    simp only [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
+      SmtEval.native_zlt, Int.ofNat_eq_natCast, Int.ofNat_lt]
   rw [hLowerCmpEval] at hLowerRel
   have hLowerValueEq :
       SmtValue.Boolean (decide (2 ^ (WN - 1) < cBV.toNat)) =
@@ -4771,7 +4771,7 @@ private theorem bv_sign_extend_ult_const_4_context
     ⟨hLhsNe, hRhsNe⟩
   rcases typeof_bvult_arg_types_of_ne_stuck_local hLhsNe with
     ⟨wideTerm, hConstEoTy, hSignEoTy⟩
-  have hRhsTy := eo_typeof_eq_bool_of_ne_stuck_zero_extend_local _ _ hRhsNe
+  have hRhsTy := RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hRhsNe
   have hRhsSides := RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hRhsTy
   have hBitNe :
       __eo_typeof (bvSignExtendUltConstSignBit x nm2) ≠ Term.Stuck :=
@@ -6340,8 +6340,7 @@ private theorem sign_extend_ult_const_1_eval_eq
   have hOutsideDec :
       (decide (cBV.toNat ≤ 2 ^ (WN - 1)) ||
           decide (2 ^ (WN + AN) - 2 ^ (WN - 1) ≤ cBV.toNat)) = true := by
-    injection hOutsideEq with h
-    simpa only [Bool.or_false] using h
+    simpa only [Bool.or_false] using SmtValue.Boolean.inj hOutsideEq
   have hOutside :
       cBV.toNat ≤ 2 ^ (WN - 1) ∨
         2 ^ (WN + AN) - 2 ^ (WN - 1) ≤ cBV.toNat := by
@@ -6370,9 +6369,10 @@ private theorem sign_extend_ult_const_1_eval_eq
           (decide (xBV.toNat < (cBV.extractLsb' 0 WN).toNat)) := by
     unfold bvSignExtendUltConst1Rhs
     rw [eval_bvult_term_local, hXEval, hLowEval]
-    simp [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
-      SmtEval.native_zlt]
-    norm_cast
+    -- Compare the casts directly: `norm_cast` after `simp` leaves a goal that its
+    -- closing `trivial` takes about 2 s on.
+    simp only [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
+      SmtEval.native_zlt, Int.ofNat_eq_natCast, Int.ofNat_lt]
   rw [hLhsEval, hRhsEval,
     sign_extend_ult_outside xBV cBV hWNatPos hOutside]
 
@@ -6493,8 +6493,7 @@ private theorem sign_extend_ult_const_3_eval_eq
       (decide (cBV.toNat < 2 ^ (WN - 1)) ||
         decide
           (2 ^ (WN + AN) - 2 ^ (WN - 1) - 1 ≤ cBV.toNat)) = true := by
-    injection hOutsideEq with h
-    simpa only [Bool.or_false] using h
+    simpa only [Bool.or_false] using SmtValue.Boolean.inj hOutsideEq
   have hOutside :
       cBV.toNat < 2 ^ (WN - 1) ∨
         2 ^ (WN + AN) - 2 ^ (WN - 1) - 1 ≤ cBV.toNat := by
@@ -6523,9 +6522,10 @@ private theorem sign_extend_ult_const_3_eval_eq
           (decide ((cBV.extractLsb' 0 WN).toNat < xBV.toNat)) := by
     unfold bvSignExtendUltConst3Rhs
     rw [eval_bvult_term_local, hLowEval, hXEval]
-    simp [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
-      SmtEval.native_zlt]
-    norm_cast
+    -- Compare the casts directly: `norm_cast` after `simp` leaves a goal that its
+    -- closing `trivial` takes about 2 s on.
+    simp only [__smtx_model_eval_bvult, __smtx_model_eval_bvugt,
+      SmtEval.native_zlt, Int.ofNat_eq_natCast, Int.ofNat_lt]
   rw [hLhsEval, hRhsEval,
     sign_extend_ult_outside_rev xBV cBV hWNatPos hOutside]
 

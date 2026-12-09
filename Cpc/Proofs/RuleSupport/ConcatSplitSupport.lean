@@ -171,12 +171,11 @@ theorem eo_prog_concat_split_eq_of_ne_stuck
       __eo_prog_concat_split rev (Proof.pf (mkEq t s))
           (Proof.pf (mkNot (mkEq (mkStrLen tc) (mkStrLen sc)))) =
         concatSplitBody rev t s tc sc := by
-    cases rev
-    case Stuck =>
-      exact False.elim (hProg rfl)
-    all_goals
-      simp [__eo_prog_concat_split, concatSplitBody, concatSplitFormula,
-        concatSplitHead, concatSplitNormalize, concatSplitTerm, concatSplitRaw]
+    have hRev : rev ≠ Term.Stuck := by
+      rintro rfl
+      exact hProg rfl
+    -- `hRev` discharges the program's `Stuck` arm.
+    simp only [__eo_prog_concat_split]
   have hBodyNe : concatSplitBody rev t s tc sc ≠ Term.Stuck := by
     simpa [hProgBody] using hProg
   have hHeadT :
@@ -242,27 +241,27 @@ theorem list_nth_zero_eq_cons_of_ne_stuck (f a x : Term)
     eo_requires_eq_result_of_ne_stuck (__eo_is_list f a)
       (Term.Boolean true) (__eo_list_nth_rec a (Term.Numeral 0)) hReq
   have hRecEq : __eo_list_nth_rec a (Term.Numeral 0) = x := by
-    rw [__eo_list_nth] at hNthEq
+    simp only [__eo_list_nth] at hNthEq
     rw [hReqEq] at hNthEq
     exact hNthEq
-  cases a with
-  | Stuck =>
-      simp [__eo_list_nth_rec] at hRecNe
-  | Apply g tail =>
-      cases g with
-      | Apply f' head =>
-          have hHead : head = x := by
-            simpa [__eo_list_nth_rec] using hRecEq
-          have hFEq : f' = f :=
-            eo_is_list_cons_head_eq_of_true f f' head tail hList
-          subst head
-          subst f'
-          exact ⟨tail, rfl,
-            eo_is_list_tail_true_of_cons_self f x tail hList⟩
-      | _ =>
-          simp [__eo_list_nth_rec] at hRecNe
-  | _ =>
-      simp [__eo_list_nth_rec] at hRecNe
+  by_cases hCons : ∃ g head tail, a = Term.Apply (Term.Apply g head) tail
+  · rcases hCons with ⟨f', head, tail, rfl⟩
+    -- Element `0` of a cons is its head.
+    have hHead : head = x := hRecEq
+    have hFEq : f' = f :=
+      eo_is_list_cons_head_eq_of_true f f' head tail hList
+    subst head
+    subst f'
+    exact ⟨tail, rfl,
+      eo_is_list_tail_true_of_cons_self f x tail hList⟩
+  · -- Off a cons, `__eo_list_nth_rec` is stuck: its `Stuck` arm and catch-all leave
+    -- `hRecNe : Term.Stuck ≠ Term.Stuck`.
+    unfold __eo_list_nth_rec at hRecNe
+    split at hRecNe
+    · exact absurd rfl hRecNe
+    · exact absurd ⟨_, _, _, rfl⟩ hCons
+    · exact absurd ⟨_, _, _, rfl⟩ hCons
+    · exact absurd rfl hRecNe
 
 theorem len_eq_seq_types_of_bool (x y : Term)
     (hLenBool : RuleProofs.eo_has_bool_type (mkEq (mkStrLen x) (mkStrLen y))) :
@@ -356,36 +355,19 @@ theorem eo_is_list_nil_str_concat_of_list_true_not_concat
     (hNotConcat : ¬ ∃ head tail : Term, x = mkConcat head tail) :
     __eo_is_list_nil (Term.UOp UserOp.str_concat) x =
       Term.Boolean true := by
-  cases x with
-  | Stuck =>
+  have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true _ _ hList
+  by_cases hCons : ∃ g a y, x = Term.Apply (Term.Apply g a) y
+  · -- a cons in a `str.++` list has `str.++` at its head
+    rcases hCons with ⟨g, a, y, rfl⟩
+    cases eo_is_list_cons_head_eq_of_true _ _ _ _ hList
+    exact False.elim (hNotConcat ⟨a, y, rfl⟩)
+  · -- a list that is not a cons is its own nil
+    have hX : x ≠ Term.Stuck := by
+      rintro rfl
       simp [__eo_is_list] at hList
-  | Apply f a =>
-      cases f with
-      | Apply g b =>
-          by_cases hg : g = Term.UOp UserOp.str_concat
-          · subst g
-            exact False.elim (hNotConcat ⟨b, a, rfl⟩)
-          · simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-              __eo_requires, native_ite, SmtEval.native_not, native_teq] at hList
-            exact False.elim (hg hList.1.symm)
-      | _ =>
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-            __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-            native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList
-  | String s =>
-      simpa [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-        native_ite, SmtEval.native_not, native_teq, __eo_eq] using hList
-  | UOp1 op A =>
-      -- a list that is not a cons is its own nil
-      have hNe := eo_get_nil_rec_ne_stuck_of_is_list_true _ _ hList
-      rw [eo_get_nil_rec_eq_requires_of_not_cons _ _ (by simp) (by simp)
-        (by intro _ _ _ h; cases h)] at hNe
-      exact eo_requires_eq_of_ne_stuck _ _ _ hNe
-  | _ =>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok,
-        __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_requires,
-        native_ite, SmtEval.native_not, native_teq, __eo_eq] at hList ⊢
+    rw [eo_get_nil_rec_eq_requires_of_not_cons _ _ (by simp) hX
+      (fun g a y h => hCons ⟨g, a, y, h⟩)] at hNe
+    exact eo_requires_eq_of_ne_stuck _ _ _ hNe
 
 theorem str_nary_intro_rev_cons_seq_types_of_head_seq
     (x head tail : Term) (T : SmtType)
@@ -578,18 +560,16 @@ theorem concatSplitRaw_false_eq_of_ne_stuck
     (htNe : tHead ≠ Term.Stuck) (hsNe : sHead ≠ Term.Stuck) :
     concatSplitRaw tHead sHead (Term.Boolean false) =
       concatSplitRawFalseBody tHead sHead := by
-  cases tHead <;> cases sHead <;>
-    simp [concatSplitRaw, concatSplitRawFalseBody, __str_unify_split,
-      mkIte, mkGeq, mkNeg, mkSubstr, mkStrLen] at htNe hsNe ⊢
+  -- `htNe` and `hsNe` discharge the `Stuck` arms.
+  simp only [concatSplitRaw, __str_unify_split]
 
 theorem concatSplitRaw_true_eq_of_ne_stuck
     (tHead sHead : Term)
     (htNe : tHead ≠ Term.Stuck) (hsNe : sHead ≠ Term.Stuck) :
     concatSplitRaw tHead sHead (Term.Boolean true) =
       concatSplitRawTrueBody tHead sHead := by
-  cases tHead <;> cases sHead <;>
-    simp [concatSplitRaw, concatSplitRawTrueBody, __str_unify_split,
-      mkIte, mkGeq, mkNeg, mkSubstr, mkStrLen] at htNe hsNe ⊢
+  -- `htNe` and `hsNe` discharge the `Stuck` arms.
+  simp only [concatSplitRaw, __str_unify_split]
 
 theorem smt_typeof_concatSplitTerm_false
     (tHead sHead : Term) (T : SmtType)

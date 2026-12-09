@@ -590,6 +590,7 @@ theorem nonunit_typed_canonical_nondefault_value (huc : usort_dom_wf uc)
   | DtcAppType T U =>
       simp [__smtx_type_wf_rec] at _hRec
 termination_by sizeOf A
+decreasing_by all_goals (subst_vars; simp +arith)
 
 -- === fresh typed canonical value for infinite types ===
 
@@ -685,9 +686,7 @@ theorem fresh_typed_canonical_value_for_infinite_type (huc : usort_dom_wf uc)
               __smtx_is_finite_type uc T = false := by
           have h := _hInfinite
           rw [is_finite_map_eq] at h
-          cases hUnit : __smtx_is_unit_type uc U <;>
-            cases hTFin : __smtx_is_finite_type uc T <;>
-              simp [hUnit, hTFin, hUFinite, native_or, native_and] at h ⊢
+          simpa [hUFinite, native_or, native_and] using h
         rcases fresh_typed_canonical_value_for_infinite_type huc
             T hRecParts.1 hRecParts.2.1 hFiniteParts.2
               (smt_map_head_keys avoid) with
@@ -780,6 +779,7 @@ theorem fresh_typed_canonical_value_for_infinite_type (huc : usort_dom_wf uc)
   | DtcAppType T U =>
       simp [__smtx_type_wf_rec] at _hRec
 termination_by sizeOf A
+decreasing_by all_goals (subst_vars; simp +arith)
 
 -- === map-lookup freshness + the consumed deliverable ===
 

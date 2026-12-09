@@ -28,7 +28,8 @@ private theorem prog_ite_expand_eq_of_ne_stuck (c1 x1 y1 : Term) :
             (Term.Boolean true))) := by
   intro hC1 hX1 hY1
   unfold __eo_prog_ite_expand
-  split <;> simp_all
+  -- The three `Stuck` arms contradict the hypotheses; the last arm is the result.
+  split <;> first | rfl | contradiction
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->
@@ -49,7 +50,11 @@ private theorem eo_typeof_ite_bool_self (X : Term) (hX : X ≠ Term.Stuck) :
 
 private theorem eo_typeof_or_bool_or_stuck (A B : Term) :
     __eo_typeof_or A B = Term.Bool ∨ __eo_typeof_or A B = Term.Stuck := by
-  cases A <;> cases B <;> simp [__eo_typeof_or]
+  -- Split on the function's two arms, not on both arguments.
+  unfold __eo_typeof_or
+  split
+  · exact Or.inl rfl
+  · exact Or.inr rfl
 
 private theorem typeof_args_of_prog_ite_expand_bool (c1 x1 y1 : Term) :
     c1 ≠ Term.Stuck ->

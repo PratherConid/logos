@@ -22,7 +22,8 @@ private theorem prog_bv_shl_by_const_0_eq_of_ne_stuck (x1 sz1 : Term) :
         (Term.Apply (Term.Apply (Term.UOp UserOp.bvshl) x1)
           (Term.Apply (Term.UOp1 UserOp1.int_to_bv sz1) (Term.Numeral 0)))) x1 := by
   intro hX1 hSz1
-  cases x1 <;> cases sz1 <;> simp [__eo_prog_bv_shl_by_const_0] at hX1 hSz1 ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hX1` and `hSz1`.
+  simp only [__eo_prog_bv_shl_by_const_0]
 
 private theorem typeof_args_of_prog_bv_shl_by_const_0_bool (x1 sz1 : Term) :
     __eo_typeof (__eo_prog_bv_shl_by_const_0 x1 sz1) = Term.Bool ->
@@ -49,52 +50,20 @@ private theorem typeof_args_of_prog_bv_shl_by_const_0_bool (x1 sz1 : Term) :
             (__eo_typeof_int_to_bv (__eo_typeof sz1) sz1 (Term.UOp UserOp.Int)))
           (__eo_typeof x1) =
         Term.Bool at hTy
-      cases hXTy : __eo_typeof x1 with
-      | Apply f w =>
-          cases f with
-          | UOp op =>
-              cases op
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-              · cases hSzTy : __eo_typeof sz1 with
-                | UOp nop =>
-                    cases nop
-                    · have hEq : sz1 = w :=
-                        bv_width_eq_of_typeof_bvand_at_bv_right_bool w sz1 hSz1 hSzTy
-                          (by simpa [hXTy] using hTy)
-                      have hWNotStuck : w ≠ Term.Stuck := by
-                        intro hW
-                        exact hSz1 (hEq.trans hW)
-                      exact ⟨w, by simpa [hXTy], hEq, hWNotStuck⟩
-                    all_goals
-                      exfalso
-                      simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                        __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                        hXTy, hSzTy] using hTy
-                | _ =>
-                    exfalso
-                    simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                      __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                      hXTy, hSzTy] using hTy
-              all_goals
-                exfalso
-                simpa [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                  __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                  hXTy] using hTy
-          | _ =>
-              simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hXTy] at hTy
-      | _ =>
-          simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv,
-            __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-            hXTy] at hTy
+      -- No case split on the types is needed. Only a `BitVec` type for `x1`
+      -- avoids the catch-all arm of `__eo_typeof_bvand`.
+      obtain ⟨w, hXTy⟩ : ∃ w, __eo_typeof x1 = Term.Apply (Term.UOp UserOp.BitVec) w := by
+        by_contra hXTy
+        simp [__eo_typeof_eq, __eo_typeof_bvand, not_exists.mp hXTy] at hTy
+      -- Only an `Int` type for `sz1` avoids the catch-all arm of `__eo_typeof_int_to_bv`.
+      have hSzTy : __eo_typeof sz1 = Term.UOp UserOp.Int := by
+        by_contra hSzTy
+        simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv, hXTy, hSzTy,
+          hSz1] at hTy
+      have hEq : sz1 = w :=
+        bv_width_eq_of_typeof_bvand_at_bv_right_bool w sz1 hSz1 hSzTy
+          (by simpa [hXTy] using hTy)
+      exact ⟨w, hXTy, hEq, fun hW => hSz1 (hEq.trans hW)⟩
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :

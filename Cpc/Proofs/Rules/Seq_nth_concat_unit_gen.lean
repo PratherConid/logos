@@ -16,14 +16,10 @@ set_option maxHeartbeats 10000000
 private theorem nth_arg_types (A B : Term)
     (h : __eo_typeof_seq_nth A B ≠ Term.Stuck) :
     ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Int := by
-  cases A <;> simp [__eo_typeof_seq_nth] at h ⊢
-  case Apply f t =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp op => cases op <;> simp at h ⊢
+  unfold __eo_typeof_seq_nth at h
+  split at h
+  · exact ⟨_, rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem unit_arg_type (A T : Term)
     (h : __eo_typeof_seq_unit A = Term.Apply Term.Seq T) : A = T := by
@@ -74,9 +70,13 @@ private theorem nthConcatProgram (t ts x ys n P : Term)
     P = nthConcatPremise t ts n ∧
       __eo_prog_seq_nth_concat_unit_gen t ts x ys n (Proof.pf P) =
         nthConcatConclusion t ts x ys n := by
-  unfold __eo_prog_seq_nth_concat_unit_gen at h
-  split at h <;> try contradiction
+  -- Split a copy of the program once, so that this module makes only its splitter, not its
+  -- equation lemmas: the main arm gives the program's value, the other arms are `Stuck`.
+  generalize hR : __eo_prog_seq_nth_concat_unit_gen t ts x ys n (Proof.pf P) = R at h ⊢
+  unfold __eo_prog_seq_nth_concat_unit_gen at hR
+  split at hR <;> try (subst hR; contradiction)
   next he =>
+    subst hR
     cases he
     have hg := support_eo_requires_cond_eq_of_non_stuck h
     have hn' := RuleProofs.eq_of_eo_eq_true _ _ (StrEqReplSupport.eo_and_eq_true_right hg)
@@ -89,10 +89,16 @@ private theorem nthConcatProgram (t ts x ys n P : Term)
     have ht2 := RuleProofs.eq_of_eo_eq_true _ _ (StrEqReplSupport.eo_and_eq_true_left hg)
     subst_vars
     refine ⟨rfl, ?_⟩
-    simp_all [__eo_prog_seq_nth_concat_unit_gen, __eo_requires, __eo_eq, __eo_and,
-      native_ite, native_teq, native_and, SmtEval.native_not, __eo_mk_apply,
-      nthConcatConclusion, nthConcatLhs, nthConcatTail, mkConcat]
-    all_goals repeat (first | (split <;> simp_all [__eo_mk_apply]) | assumption)
+    have hReq := eo_requires_eq_result_of_ne_stuck _ _ _ h
+    rw [hReq] at h ⊢
+    -- The body is not stuck, so neither is any `__eo_mk_apply` in it.
+    have hEq := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
+    have hNth := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hEq
+    have hNthFun := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hNth
+    have hConcat := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hNthFun
+    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h, eo_mk_apply_eq_apply_of_ne_stuck _ _ hEq,
+      eo_mk_apply_eq_apply_of_ne_stuck _ _ hNth, eo_mk_apply_eq_apply_of_ne_stuck _ _ hNthFun,
+      eo_mk_apply_eq_apply_of_ne_stuck _ _ hConcat]
 
 private theorem nthConcatPremiseTypes (t ts n : Term)
     (hBool : RuleProofs.eo_has_bool_type (nthConcatPremise t ts n)) :

@@ -804,48 +804,55 @@ private theorem eo_to_smt_type_fun_ne_typeref
 private theorem eo_to_smt_type_dtc_app_ne_bitvec
     (T U : Term) (w : native_Nat) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.BitVec w := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for datatype-constructor application types. -/
 private theorem eo_to_smt_type_dtc_app_ne_seq
     (T U : Term) (V : SmtType) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.Seq V := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for datatype-constructor application types. -/
 private theorem eo_to_smt_type_dtc_app_ne_set
     (T U : Term) (V : SmtType) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.Set V := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for datatype-constructor application types. -/
 private theorem eo_to_smt_type_dtc_app_ne_map
     (T U : Term) (V W : SmtType) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.Map V W := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for datatype-constructor application types. -/
 private theorem eo_to_smt_type_dtc_app_ne_fun
     (T U : Term) (V W : SmtType) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.FunType V W := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 private theorem eo_to_smt_type_dtc_app_ne_usort
     (T U : Term) (i : native_Nat) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.USort i := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for datatype-constructor application types. -/
 private theorem eo_to_smt_type_dtc_app_ne_typeref
     (T U : Term) (s : native_String) :
     __eo_to_smt_type (Term.DtcAppType T U) ≠ SmtType.TypeRef s := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq, hT, hU]
 
 /-- Simplifies EO-to-SMT type translation for `seq_inner`. -/
@@ -853,27 +860,28 @@ private theorem eo_to_smt_type_seq_inner
     (T : Term) {U : SmtType}
     (h : __eo_to_smt_type (Term.Apply (Term.UOp UserOp.Seq) T) = SmtType.Seq U) :
     __eo_to_smt_type T = U := by
-  cases hT : __eo_to_smt_type T <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
     simp [__smtx_typeof_guard, native_ite, native_Teq, hT] at h
-  all_goals exact h
+  exact h
 
 /-- Simplifies EO-to-SMT type translation for `set_inner`. -/
 private theorem eo_to_smt_type_set_inner
     (T : Term) {U : SmtType}
     (h : __eo_to_smt_type (Term.Apply (Term.UOp UserOp.Set) T) = SmtType.Set U) :
     __eo_to_smt_type T = U := by
-  cases hT : __eo_to_smt_type T <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
     simp [__smtx_typeof_guard, native_ite, native_Teq, hT] at h
-  all_goals exact h
+  exact h
 
 /-- Simplifies EO-to-SMT type translation for `array_inners`. -/
 private theorem eo_to_smt_type_array_inners
     (T U : Term) {A B : SmtType}
     (h : __eo_to_smt_type (Term.Apply (Term.Apply (Term.UOp UserOp.Array) T) U) = SmtType.Map A B) :
     __eo_to_smt_type T = A ∧ __eo_to_smt_type U = B := by
-  cases hT : __eo_to_smt_type T <;> cases hU : __eo_to_smt_type U <;>
+  by_cases hT : __eo_to_smt_type T = SmtType.None <;>
+    by_cases hU : __eo_to_smt_type U = SmtType.None <;>
     simp [__smtx_typeof_guard, native_ite, native_Teq, hT, hU] at h
-  all_goals exact h
+  exact h
 
 /-- Simplifies EO-to-SMT type translation for `eq_bool`. -/
 theorem eo_to_smt_type_eq_bool
@@ -886,7 +894,8 @@ theorem eo_to_smt_type_eq_bool
   | UOp op =>
       cases op <;> simp [__eo_to_smt_type] at h
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
           ha, hb] at h
   | Apply f x =>
@@ -894,10 +903,10 @@ theorem eo_to_smt_type_eq_bool
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -915,7 +924,8 @@ theorem eo_to_smt_type_eq_bool
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_bool (__eo_to_smt_type y) (__eo_to_smt_type x) h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -937,7 +947,8 @@ theorem eo_to_smt_type_eq_int
       case Int =>
           rfl
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
           ha, hb] at h
   | Apply f x =>
@@ -945,10 +956,10 @@ theorem eo_to_smt_type_eq_int
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -966,7 +977,8 @@ theorem eo_to_smt_type_eq_int
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_int (__eo_to_smt_type y) (__eo_to_smt_type x) h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -988,7 +1000,8 @@ theorem eo_to_smt_type_eq_real
       case Real =>
           rfl
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
           ha, hb] at h
   | Apply f x =>
@@ -996,10 +1009,10 @@ theorem eo_to_smt_type_eq_real
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1017,7 +1030,8 @@ theorem eo_to_smt_type_eq_real
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_real (__eo_to_smt_type y) (__eo_to_smt_type x) h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1039,7 +1053,8 @@ theorem eo_to_smt_type_eq_reglan
       case RegLan =>
           rfl
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
           ha, hb] at h
   | Apply f x =>
@@ -1047,10 +1062,10 @@ theorem eo_to_smt_type_eq_reglan
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1068,7 +1083,8 @@ theorem eo_to_smt_type_eq_reglan
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_reglan (__eo_to_smt_type y) (__eo_to_smt_type x) h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1090,7 +1106,8 @@ theorem eo_to_smt_type_eq_char
       case Char =>
           rfl
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
           ha, hb] at h
   | Apply f x =>
@@ -1098,10 +1115,10 @@ theorem eo_to_smt_type_eq_char
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1119,7 +1136,8 @@ theorem eo_to_smt_type_eq_char
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_char (__eo_to_smt_type y) (__eo_to_smt_type x) h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1145,10 +1163,10 @@ theorem eo_to_smt_type_eq_bitvec
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1174,7 +1192,8 @@ theorem eo_to_smt_type_eq_bitvec
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_bitvec (__eo_to_smt_type y) (__eo_to_smt_type x) w h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1202,7 +1221,7 @@ theorem eo_to_smt_type_eq_seq
           case Seq =>
               exact ⟨x, rfl, eo_to_smt_type_seq_inner x h⟩
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1220,7 +1239,8 @@ theorem eo_to_smt_type_eq_seq
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_seq (__eo_to_smt_type y) (__eo_to_smt_type x) U h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1254,7 +1274,7 @@ theorem eo_to_smt_type_eq_set
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
               exact ⟨x, rfl, eo_to_smt_type_set_inner x h⟩
@@ -1274,7 +1294,8 @@ theorem eo_to_smt_type_eq_set
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_set (__eo_to_smt_type y) (__eo_to_smt_type x) U h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1301,10 +1322,10 @@ theorem eo_to_smt_type_eq_map
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1349,10 +1370,10 @@ theorem eo_to_smt_type_eq_fun
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1380,7 +1401,8 @@ theorem eo_to_smt_type_eq_fun
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_fun (__eo_to_smt_type y) (__eo_to_smt_type x) A B h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1401,20 +1423,21 @@ theorem eo_to_smt_type_eq_dtc_app
       cases op <;> simp [__eo_to_smt_type] at h
   | DtcAppType U V =>
       have hParts : __eo_to_smt_type U = A ∧ __eo_to_smt_type V = B := by
-        cases hU : __eo_to_smt_type U <;> cases hV : __eo_to_smt_type V <;>
+        by_cases hU : __eo_to_smt_type U = SmtType.None <;>
+          by_cases hV : __eo_to_smt_type V = SmtType.None <;>
           simp [eo_to_smt_type_dtc_app, __smtx_typeof_guard, native_ite, native_Teq,
             hU, hV] at h
-        all_goals exact h
+        exact h
       exact ⟨U, V, rfl, hParts.1, hParts.2⟩
   | Apply f x =>
       cases f with
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x <;> try simp [__eo_to_smt_type] at h
@@ -1432,7 +1455,8 @@ theorem eo_to_smt_type_eq_dtc_app
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_dtc_app (__eo_to_smt_type y) (__eo_to_smt_type x) A B h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1470,10 +1494,10 @@ theorem eo_to_smt_type_eq_usort
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1491,7 +1515,8 @@ theorem eo_to_smt_type_eq_usort
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_usort (__eo_to_smt_type y) (__eo_to_smt_type x) i h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1527,10 +1552,10 @@ theorem eo_to_smt_type_eq_typeref
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-              cases hx : __eo_to_smt_type x <;>
+              by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
               cases x with
@@ -1548,7 +1573,8 @@ theorem eo_to_smt_type_eq_typeref
                   exact
                     (eo_to_smt_type_guarded_tuple_ne_typeref (__eo_to_smt_type y) (__eo_to_smt_type x) s h).elim
               case Array =>
-                  cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                  by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                    by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                     simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ =>
               simp [__eo_to_smt_type] at h
@@ -1601,7 +1627,8 @@ theorem eo_to_smt_type_eq_datatype_non_tuple
           | UOp op =>
               cases op <;> try simp [__eo_to_smt_type] at h
               case Array =>
-                cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                  by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                   simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
               case Tuple =>
                 have hRaw :
@@ -1621,16 +1648,17 @@ theorem eo_to_smt_type_eq_datatype_non_tuple
                     injection hTuple
                   exact False.elim (hName hs)
           | FunType =>
-              cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+              by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
           | _ => simp [__eo_to_smt_type] at h
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-            cases hx : __eo_to_smt_type x <;>
+            by_cases hx : __eo_to_smt_type x = SmtType.None <;>
               simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-            cases hx : __eo_to_smt_type x <;>
+            by_cases hx : __eo_to_smt_type x = SmtType.None <;>
               simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
             cases x with
@@ -1644,7 +1672,8 @@ theorem eo_to_smt_type_eq_datatype_non_tuple
       · simp [__eo_to_smt_type, native_ite, hReserved] at h
       · simp [__eo_to_smt_type, native_ite, hReserved] at h
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [__eo_to_smt_type, __smtx_typeof_guard, native_ite, native_Teq, ha, hb] at h
   | _ =>
       simp [__eo_to_smt_type] at h
@@ -1711,7 +1740,8 @@ theorem eo_to_smt_type_eq_tuple_datatype
           | UOp op =>
               cases op <;> try simp [__eo_to_smt_type] at h
               case Array =>
-                cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+                by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                  by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                   simp [__smtx_typeof_guard, native_ite, native_Teq, hy, hx] at h
               case Tuple =>
                 have hRaw :
@@ -1726,17 +1756,18 @@ theorem eo_to_smt_type_eq_tuple_datatype
                   ⟨c, hx, hd⟩
                 exact Or.inr ⟨y, x, c, rfl, hx, hd⟩
           | FunType =>
-              cases hy : __eo_to_smt_type y <;> cases hx : __eo_to_smt_type x <;>
+              by_cases hy : __eo_to_smt_type y = SmtType.None <;>
+                by_cases hx : __eo_to_smt_type x = SmtType.None <;>
                 simp [__eo_to_smt_type, __smtx_typeof_guard,
                   native_ite, native_Teq, hy, hx] at h
           | _ => simp [__eo_to_smt_type] at h
       | UOp op =>
           cases op <;> try simp [__eo_to_smt_type] at h
           case Seq =>
-            cases hx : __eo_to_smt_type x <;>
+            by_cases hx : __eo_to_smt_type x = SmtType.None <;>
               simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case Set =>
-            cases hx : __eo_to_smt_type x <;>
+            by_cases hx : __eo_to_smt_type x = SmtType.None <;>
               simp [__smtx_typeof_guard, native_ite, native_Teq, hx] at h
           case BitVec =>
             cases x with
@@ -1758,7 +1789,8 @@ theorem eo_to_smt_type_eq_tuple_datatype
       by_cases hr : __eo_reserved_datatype_name s = true <;>
         simp [__eo_to_smt_type, native_ite, hr] at h
   | DtcAppType a b =>
-      cases ha : __eo_to_smt_type a <;> cases hb : __eo_to_smt_type b <;>
+      by_cases ha : __eo_to_smt_type a = SmtType.None <;>
+        by_cases hb : __eo_to_smt_type b = SmtType.None <;>
         simp [__eo_to_smt_type, __smtx_typeof_guard, native_ite, native_Teq, ha, hb] at h
   | _ => simp [__eo_to_smt_type] at h
 
@@ -2768,6 +2800,7 @@ theorem eo_typeof_type_of_smt_type_wf_rec :
   | Term.UConst i T, hWF => by
       simp [__eo_to_smt_type, __smtx_type_wf_rec] at hWF
 termination_by T => sizeOf T
+decreasing_by all_goals (subst_vars; simp +arith)
 
 /-- A term translating to the private tuple datatype is an EO tuple type. -/
 theorem eo_typeof_type_of_smt_tuple :
@@ -2824,6 +2857,7 @@ theorem eo_typeof_type_of_smt_tuple :
         rw [hyType, hxType]
         rfl
 termination_by T => sizeOf T
+decreasing_by all_goals (subst_vars; simp +arith)
 
 end
 
@@ -2851,6 +2885,7 @@ theorem eo_typeof_type_of_smt_type_wf
             native_and] at h hReg hFun ⊢
         all_goals first | contradiction | exact h.2 | exact h.1.2)
 termination_by T
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem eo_typeof_type_of_smt_type_field_wf_rec
     (T : Term) (refs : RefList)
@@ -3209,6 +3244,9 @@ private theorem injTyNoNone :
       · rcases eo_to_smt_type_eq_datatype_non_tuple hs hT with ⟨dT, rfl, hdT⟩
         rcases eo_to_smt_type_eq_datatype_non_tuple hs hU with ⟨dU, rfl, hdU⟩
         rw [injDeclNoNone dT dU dd (by simpa [noNoneTy] using hN) hdT hdU]
+-- On the EO term: the tuple case recurses at a type that is not a subterm of `A`.
+termination_by T => sizeOf T
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem injDeclNoNone :
     ∀ (d e : DatatypeDecl) (D : SmtDatatypeDecl),
@@ -3238,6 +3276,8 @@ private theorem injDeclNoNone :
               subst d'
               subst dd'
               rfl
+termination_by d => sizeOf d
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem injDtNoNone :
     ∀ (d e : Datatype) (D : SmtDatatype),
@@ -3262,6 +3302,8 @@ private theorem injDtNoNone :
               subst c'
               subst d'
               rfl
+termination_by d => sizeOf d
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem injDtcNoNone :
     ∀ (c e : DatatypeCons) (C : SmtDatatypeCons),
@@ -3287,6 +3329,8 @@ private theorem injDtcNoNone :
               subst U
               subst cu
               rfl
+termination_by c => sizeOf c
+decreasing_by all_goals (subst_vars; simp +arith)
 
 end
 
@@ -3342,6 +3386,7 @@ theorem noNoneTy_of_type_wf
         exact hp.2
       exact noNoneTy_of_wf A hRec
 termination_by A
+decreasing_by all_goals (subst_vars; simp +arith)
 
 /-- EO type translation is injective under the public top-level SMT
 well-formedness predicate. -/

@@ -33,15 +33,12 @@ private theorem eo_typeof_str_indexof_self_args_of_ne_stuck
     (T N : Term)
     (h : __eo_typeof_str_indexof T T N ≠ Term.Stuck) :
     ∃ U, T = Term.Apply Term.Seq U ∧ N = Term.Int := by
-  cases T <;> simp [__eo_typeof_str_indexof] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases N <;> simp at h ⊢
-        case UOp opn =>
-          cases opn <;> simp at h ⊢
+  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_indexof at h
+  split at h
+  next => exact ⟨_, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem prog_str_indexof_self_eq_of_seq
     (t n U : Term) (ht : t ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -60,9 +57,9 @@ private theorem prog_str_indexof_self_eq_of_seq
   · contradiction
   · next heq =>
       cases heq
-      cases U <;> simp [__eo_mk_apply, __seq_empty]
-      case UOp op =>
-        cases op <;> simp [__eo_mk_apply, __seq_empty]
+      -- `__seq_empty` of a sequence type is not `Stuck`, so each `__eo_mk_apply` applies.
+      have hE := seq_empty_ne_stuck_of_ne_stuck (Term.Apply Term.Seq U) nofun
+      simp only [__eo_mk_apply]
   · next hno =>
       exact False.elim (hno U rfl)
 
@@ -137,7 +134,8 @@ private theorem smt_typeof_seq_empty_of_wf_type
     · subst A
       simp [__eo_to_smt_type] at hA
     · have hDefault : __seq_empty A = Term.seq_empty A := by
-        cases A <;> simp [__seq_empty] at hStuck hSpecial ⊢
+        -- `hStuck` and `hSpecial` discharge the first two arms.
+        simp only [__seq_empty]
       rw [hDefault]
       change __smtx_typeof (__eo_to_smt_seq_empty (__eo_to_smt_type A)) ≠
         SmtType.None

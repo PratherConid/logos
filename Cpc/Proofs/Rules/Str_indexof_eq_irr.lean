@@ -53,18 +53,6 @@ private abbrev indexofEqIrrConclusion (t s r n : Term) : Term :=
     (Term.Apply Term.eq (indexofEqIrrInner t s r n))
     (Term.Boolean true)
 
-private theorem eo_and_eq_true_parts
-    (A B : Term)
-    (h : __eo_and A B = Term.Boolean true) :
-    A = Term.Boolean true ∧ B = Term.Boolean true := by
-  cases A <;> cases B <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean =>
-    exact h
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;>
-      simp [__eo_requires, hw, native_teq, native_ite,
-        SmtEval.native_not] at h
-
 private theorem eqs10_of_requires_nested_and_eq_true_not_stuck
     (x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 x6 y6 x7 y7 x8 y8
       x9 y9 x10 y10 B : Term)
@@ -90,18 +78,16 @@ private theorem eqs10_of_requires_nested_and_eq_true_not_stuck
         (Term.Boolean true) B ≠ Term.Stuck) :
     y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 ∧ y5 = x5 ∧
       y6 = x6 ∧ y7 = x7 ∧ y8 = x8 ∧ y9 = x9 ∧ y10 = x10 := by
-  have hProg := h
-  simp [__eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not] at hProg
-  have h10 := eo_and_eq_true_parts _ _ hProg.1
-  have h9 := eo_and_eq_true_parts _ _ h10.1
-  have h8 := eo_and_eq_true_parts _ _ h9.1
-  have h7 := eo_and_eq_true_parts _ _ h8.1
-  have h6 := eo_and_eq_true_parts _ _ h7.1
-  have h5 := eo_and_eq_true_parts _ _ h6.1
-  have h4 := eo_and_eq_true_parts _ _ h5.1
-  have h3 := eo_and_eq_true_parts _ _ h4.1
-  have h2 := eo_and_eq_true_parts _ _ h3.1
+  have h10 := RuleProofs.eo_and_eq_true_args _ _
+    (support_eo_requires_cond_eq_of_non_stuck h)
+  have h9 := RuleProofs.eo_and_eq_true_args _ _ h10.1
+  have h8 := RuleProofs.eo_and_eq_true_args _ _ h9.1
+  have h7 := RuleProofs.eo_and_eq_true_args _ _ h8.1
+  have h6 := RuleProofs.eo_and_eq_true_args _ _ h7.1
+  have h5 := RuleProofs.eo_and_eq_true_args _ _ h6.1
+  have h4 := RuleProofs.eo_and_eq_true_args _ _ h5.1
+  have h3 := RuleProofs.eo_and_eq_true_args _ _ h4.1
+  have h2 := RuleProofs.eo_and_eq_true_args _ _ h3.1
   exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h2.1,
     RuleProofs.eq_of_eo_eq_true x2 y2 h2.2,
     RuleProofs.eq_of_eo_eq_true x3 y3 h3.2,
@@ -118,28 +104,16 @@ private theorem eo_typeof_str_indexof_args_of_ne_stuck
     (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
     ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
       C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_indexof] at h ⊢
-  case Apply fA aA =>
-    cases fA <;> simp at h ⊢
-    case UOp opA =>
-      cases opA <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply fB aB =>
-          cases fB <;> simp at h ⊢
-          case UOp opB =>
-            cases opB <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case UOp opC =>
-                cases opC <;> simp at h ⊢
-                case Int =>
-                  have hCond : __eo_eq aA aB = Term.Boolean true :=
-                    support_eo_requires_cond_eq_of_non_stuck h
-                  have hBA : aB = aA :=
-                    support_eq_of_eo_eq_true aA aB hCond
-                  subst aB
-                  simp
+  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_indexof at h
+  split at h
+  next T U =>
+    have hUT : U = T :=
+      support_eq_of_eo_eq_true T U (support_eo_requires_cond_eq_of_non_stuck h)
+    subst U
+    exact ⟨T, rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -232,12 +206,17 @@ private theorem prog_str_indexof_eq_irr_info
       __eo_prog_str_indexof_eq_irr t s r n
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) =
         indexofEqIrrConclusion t s r n := by
-  unfold __eo_prog_str_indexof_eq_irr at hProg
-  split at hProg <;> try contradiction
+  -- Name the program's value, so that the one split below gives both the premise
+  -- shapes and the value, without making the program's equation lemmas.
+  generalize hE : __eo_prog_str_indexof_eq_irr t s r n
+    (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) = e at hProg ⊢
+  unfold __eo_prog_str_indexof_eq_irr at hE
+  split at hE <;> subst hE <;> try contradiction
   next hP1 hP2 hP3 =>
     cases hP1
     cases hP2
     cases hP3
+    have hGuard := support_eo_requires_cond_eq_of_non_stuck hProg
     rcases eqs10_of_requires_nested_and_eq_true_not_stuck
         _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hProg with
       ⟨hnT, htLen, hnR, hrLen, htSub, hnSubT, htSubLen,
@@ -245,10 +224,9 @@ private theorem prog_str_indexof_eq_irr_info
     subst_vars
     refine ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_indexof_eq_irr, __eo_requires, __eo_eq,
-      __eo_and, SmtEval.native_ite, native_teq, native_and,
-      SmtEval.native_not, indexofEqIrrConclusion, indexofEqIrrInner,
-      indexofEqIrrLeft, indexofEqIrrRight]
+    -- The guard holds, so `__eo_requires` returns the conclusion.
+    rw [hGuard]
+    rfl
 
 private theorem typed___eo_prog_str_indexof_eq_irr_impl
     (t s r n P1 P2 P3 : Term)

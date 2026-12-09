@@ -215,13 +215,16 @@ theorem eo_and_true
   __eo_and x y = Term.Boolean true ->
   x = Term.Boolean true ∧ y = Term.Boolean true := by
   intro h
-  cases x <;> cases y <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
+  -- Only the Boolean arm of `__eo_and` can give `true`: split on its arms, not on
+  -- every pair of `Term` constructors.
+  unfold __eo_and at h
+  split at h
+  · rename_i b1 b2
+    cases b1 <;> cases b2 <;> simp [SmtEval.native_and] at h ⊢
+  · rename_i w1 n1 w2 n2
+    by_cases hw : w1 = w2 <;>
+      simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not, hw] at h
+  · cases h
 
 theorem eo_eq_true_eq
     {x y : Term} :
@@ -289,8 +292,7 @@ theorem native_to_real_add
     (n1 n2 : native_Int) :
   native_to_real (native_zplus n1 n2) =
     native_qplus (native_to_real n1) (native_to_real n2) := by
-  rw [native_to_real, native_to_real, native_to_real, native_qplus, native_zplus,
-    native_mk_rational, native_mk_rational, native_mk_rational]
+  simp only [native_to_real, native_qplus, native_zplus, native_mk_rational]
   rw [← Rat.divInt_eq_div, ← Rat.divInt_eq_div, ← Rat.divInt_eq_div]
   simp
 
@@ -304,8 +306,7 @@ theorem native_to_real_mul
     (n1 n2 : native_Int) :
   native_to_real (native_zmult n1 n2) =
     native_qmult (native_to_real n1) (native_to_real n2) := by
-  rw [native_to_real, native_to_real, native_to_real, native_qmult, native_zmult,
-    native_mk_rational, native_mk_rational, native_mk_rational]
+  simp only [native_to_real, native_qmult, native_zmult, native_mk_rational]
   simp
 
 theorem arith_atom_denote_real_of_to_real

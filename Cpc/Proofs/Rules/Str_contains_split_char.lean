@@ -77,7 +77,8 @@ private abbrev containsSplitCharGeneratedConclusion
 private theorem mk_apply_eq (f a : Term)
     (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
     __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
+  -- `hF` and `hA` discharge the `Stuck` arms.
+  simp only [__eo_mk_apply]
 
 private theorem generated_conclusion_eq
     (x y z w : Term)
@@ -153,26 +154,6 @@ private theorem generated_flat_ne_stuck
   exact eo_mk_apply_arg_ne_stuck_of_ne_stuck
     (Term.UOp UserOp.str_contains) _ hContainsHead
 
-private theorem eo_typeof_contains_split_char_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
-
 private theorem smtx_typeof_contains_split_char_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -189,14 +170,17 @@ private theorem prog_str_contains_split_char_info
       P = containsSplitCharPremise w₀ ∧ w₀ = w ∧
       __eo_prog_str_contains_split_char x y z w (Proof.pf P) =
         containsSplitCharGeneratedConclusion x y z w := by
-  unfold __eo_prog_str_contains_split_char at hProg
-  split at hProg <;> try contradiction
+  -- Split with `hProg` reverted, so that the goal's copy of the program becomes the arm too,
+  -- without the program's equation lemmas.
+  revert hProg
+  unfold __eo_prog_str_contains_split_char
+  split <;> intro hProg <;> try contradiction
   next heq =>
     cases heq
     have hW := RuleProofs.eq_of_requires_eq_true_not_stuck _ _ _ hProg
     subst_vars
     refine ⟨_, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_contains_split_char, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       SmtEval.native_ite, native_teq, SmtEval.native_not,
       containsSplitCharGeneratedConclusion,
       containsSplitCharGeneratedRhs,
@@ -507,7 +491,7 @@ by
                               change __eo_typeof_str_contains
                                   (__eo_typeof (containsSplitCharWhole x y z))
                                   (__eo_typeof w) ≠ Term.Stuck at hLhsNN
-                              rcases eo_typeof_contains_split_char_args_of_ne_stuck
+                              rcases eo_typeof_str_contains_args_of_ne_stuck
                                   (__eo_typeof (containsSplitCharWhole x y z))
                                   (__eo_typeof w) hLhsNN with
                                 ⟨T, hWholeTy, hWTy⟩

@@ -96,10 +96,6 @@ private theorem operand_types_of_prog_distinct_binary_elim_bool
   exact ⟨RuleProofs.eo_typeof_eq_bool_operands_eq
     (__eo_typeof t1) (__eo_typeof s1) hEqTyBool, hT1TypeNotStuck⟩
 
-private theorem smtx_model_eval_eq_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b := by
-  cases v1 <;> cases v2 <;> simp [__smtx_model_eval_eq]
-
 private theorem eo_to_smt_distinct_eq_of_elem_type_ne_none (xs : Term) :
     __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
     __eo_to_smt (Term.Apply Term.distinct xs) = __eo_to_smt_distinct xs := by
@@ -267,7 +263,7 @@ private theorem facts___eo_prog_distinct_binary_elim_impl
     rw [show __eo_to_smt notEq =
         SmtTerm.not (SmtTerm.eq (__eo_to_smt t1) (__eo_to_smt s1)) by
       simp [notEq, eqTerm, RuleProofs.eo_to_smt_not_eq, RuleProofs.eo_to_smt_eq_eq]]
-    rcases smtx_model_eval_eq_boolean
+    rcases RuleProofs.eval_eq_boolean
         (__smtx_model_eval M (__eo_to_smt t1))
         (__smtx_model_eval M (__eo_to_smt s1)) with
       ⟨b, hEqEval⟩

@@ -170,8 +170,7 @@ theorem dt_cons_applied_type_rec_zero
     (s : native_String) (d0 : SmtDatatypeDecl) (d : SmtDatatype) (i : Nat) :
     dt_cons_applied_type_rec s d0 d i 0 =
       __smtx_typeof_dt_cons_value_rec (SmtType.Datatype s d0) d i := by
-  cases d <;> cases i <;>
-    simp [dt_cons_applied_type_rec, __smtx_typeof_dt_cons_value_rec]
+  simp only [dt_cons_applied_type_rec]
 
 /-- Applying one argument consumes the leading field of a constructor. -/
 theorem dt_cons_applied_type_rec_cons_succ
@@ -186,8 +185,7 @@ theorem dt_cons_applied_type_rec_cons_succ
 theorem dt_cons_applied_type_rec_null
     (s : native_String) (d0 : SmtDatatypeDecl) (i n : Nat) :
     dt_cons_applied_type_rec s d0 SmtDatatype.null i n = SmtType.None := by
-  cases i <;> cases n <;>
-    simp [dt_cons_applied_type_rec, __smtx_typeof_dt_cons_value_rec]
+  cases n <;> simp [dt_cons_applied_type_rec, __smtx_typeof_dt_cons_value_rec]
 
 /-- Rewrites constructor-type lookup past an outer constructor when the index is positive. -/
 theorem dt_cons_applied_type_rec_succ
@@ -416,7 +414,7 @@ theorem ret_typeof_sel_rec_non_none_implies_lt :
       __smtx_ret_typeof_sel_rec d i j ≠ SmtType.None ->
       j < __smtx_dt_num_sels d i
   | SmtDatatype.null, i, j, h => by
-      cases i <;> cases j <;> simp [__smtx_ret_typeof_sel_rec] at h
+      simp [__smtx_ret_typeof_sel_rec] at h
   | SmtDatatype.sum SmtDatatypeCons.unit d, 0, j, h => by
       cases j <;> simp [__smtx_ret_typeof_sel_rec] at h
   | SmtDatatype.sum (SmtDatatypeCons.cons T c) d, 0, 0, h => by

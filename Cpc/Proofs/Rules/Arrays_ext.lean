@@ -29,15 +29,28 @@ private theorem eo_to_smt_type_array_components_non_none
     (I E : Term)
     (h : __eo_to_smt_type (Term.Apply (Term.Apply Term.Array I) E) ≠ SmtType.None) :
     __eo_to_smt_type I ≠ SmtType.None ∧ __eo_to_smt_type E ≠ SmtType.None := by
-  cases hI : __eo_to_smt_type I <;> cases hE : __eo_to_smt_type E <;>
-    simp [TranslationProofs.eo_to_smt_type_array, __smtx_typeof_guard,
-      native_ite, native_Teq, hI, hE] at h ⊢
+  -- Either component being `None` makes a guard, and so the array type, `None`.
+  rw [TranslationProofs.eo_to_smt_type_array] at h
+  constructor
+  · intro hI
+    simp [hI, __smtx_typeof_guard, native_ite, native_Teq] at h
+  · intro hE
+    simp [hE, __smtx_typeof_guard, native_ite, native_Teq] at h
 
 private theorem cmd_step_arrays_ext_one_eq
     (s : CState) (n : CIndex) :
     __eo_cmd_step_proven s CRule.arrays_ext CArgList.nil (CIndexList.cons n CIndexList.nil) =
       __eo_prog_arrays_ext (Proof.pf (__eo_state_proven_nth s n)) := by
   rfl
+
+/-- The program is stuck unless its premise is a negated equality. -/
+private theorem prog_arrays_ext_premise_of_ne_stuck (P : Term)
+    (h : __eo_prog_arrays_ext (Proof.pf P) ≠ Term.Stuck) :
+    ∃ a b, P = Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b) := by
+  unfold __eo_prog_arrays_ext at h
+  split at h
+  next a b heq => exact ⟨a, b, Proof.pf.inj heq⟩
+  next => contradiction
 
 private theorem arrays_ext_array_types_of_result_bool
     (a b : Term)
@@ -376,106 +389,40 @@ by
               have hPremBoolState :
                   RuleProofs.eo_has_bool_type (__eo_state_proven_nth s n) :=
                 hPremisesBool (__eo_state_proven_nth s n) (by simp [premiseTermList])
-              cases hp : __eo_state_proven_nth s n with
-              | Apply f pArg =>
-                  cases f with
-                  | UOp op =>
-                      cases op with
-                      | not =>
-                          cases pArg with
-                          | Apply fEq b =>
-                              cases fEq with
-                              | Apply gEq a =>
-                                  cases gEq with
-                                  | UOp opEq =>
-                                      by_cases hOpEq : opEq = UserOp.eq
-                                      · subst opEq
-                                        have hPremBool :
-                                            RuleProofs.eo_has_bool_type
-                                              (Term.Apply Term.not
-                                                (Term.Apply (Term.Apply Term.eq a) b)) := by
-                                          simpa [hp] using hPremBoolState
-                                        have hResultTyAB :
-                                            __eo_typeof
-                                                (__eo_prog_arrays_ext
-                                                  (Proof.pf
-                                                    (Term.Apply Term.not
-                                                      (Term.Apply (Term.Apply Term.eq a) b)))) =
-                                              Term.Bool := by
-                                          simpa [cmd_step_arrays_ext_one_eq, hp] using hResultTy
-                                        refine ⟨?_, ?_⟩
-                                        · intro hPremTrue
-                                          have hStatePremTrue :
-                                              eo_interprets M (__eo_state_proven_nth s n) true :=
-                                            hPremTrue (__eo_state_proven_nth s n)
-                                              (by simp [premiseTermList])
-                                          have hThisPremTrue :
-                                              eo_interprets M
-                                                (Term.Apply Term.not
-                                                  (Term.Apply (Term.Apply Term.eq a) b)) true :=
-                                            by simpa [hp] using hStatePremTrue
-                                          simpa [cmd_step_arrays_ext_one_eq, hp] using
-                                            facts___eo_prog_arrays_ext_impl M hM a b
-                                              hPremBool hResultTyAB hThisPremTrue
-                                        · simpa [cmd_step_arrays_ext_one_eq, hp] using
-                                            RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                                              (typed___eo_prog_arrays_ext_impl a b
-                                                hPremBool hResultTyAB)
-                                      · have hBad :
-                                            __eo_cmd_step_proven s CRule.arrays_ext
-                                                CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                              Term.Stuck := by
-                                          rw [cmd_step_arrays_ext_one_eq, hp]
-                                          simp [__eo_prog_arrays_ext, hOpEq]
-                                        exact False.elim (hProg hBad)
-                                  | _ =>
-                                      have hBad :
-                                          __eo_cmd_step_proven s CRule.arrays_ext
-                                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                            Term.Stuck := by
-                                        rw [cmd_step_arrays_ext_one_eq, hp]
-                                        simp [__eo_prog_arrays_ext]
-                                      exact False.elim (hProg hBad)
-                              | _ =>
-                                  have hBad :
-                                      __eo_cmd_step_proven s CRule.arrays_ext
-                                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                        Term.Stuck := by
-                                    rw [cmd_step_arrays_ext_one_eq, hp]
-                                    simp [__eo_prog_arrays_ext]
-                                  exact False.elim (hProg hBad)
-                          | _ =>
-                              have hBad :
-                                  __eo_cmd_step_proven s CRule.arrays_ext
-                                      CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                    Term.Stuck := by
-                                rw [cmd_step_arrays_ext_one_eq, hp]
-                                simp [__eo_prog_arrays_ext]
-                              exact False.elim (hProg hBad)
-                      | _ =>
-                          have hBad :
-                              __eo_cmd_step_proven s CRule.arrays_ext
-                                  CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                Term.Stuck := by
-                            rw [cmd_step_arrays_ext_one_eq, hp]
-                            simp [__eo_prog_arrays_ext]
-                          exact False.elim (hProg hBad)
-                  | _ =>
-                      have hBad :
-                          __eo_cmd_step_proven s CRule.arrays_ext
-                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                            Term.Stuck := by
-                        rw [cmd_step_arrays_ext_one_eq, hp]
-                        simp [__eo_prog_arrays_ext]
-                      exact False.elim (hProg hBad)
-              | _ =>
-                  have hBad :
-                      __eo_cmd_step_proven s CRule.arrays_ext
-                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                        Term.Stuck := by
-                    rw [cmd_step_arrays_ext_one_eq, hp]
-                    simp [__eo_prog_arrays_ext]
-                  exact False.elim (hProg hBad)
+              -- The program is stuck unless the premise is `not (eq a b)`: get that
+              -- shape from `hProg` instead of splitting on every constructor.
+              rw [cmd_step_arrays_ext_one_eq] at hProg
+              obtain ⟨a, b, hp⟩ := prog_arrays_ext_premise_of_ne_stuck _ hProg
+              have hPremBool :
+                  RuleProofs.eo_has_bool_type
+                    (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b)) := by
+                simpa [hp] using hPremBoolState
+              have hResultTyAB :
+                  __eo_typeof
+                      (__eo_prog_arrays_ext
+                        (Proof.pf
+                          (Term.Apply Term.not
+                            (Term.Apply (Term.Apply Term.eq a) b)))) =
+                    Term.Bool := by
+                simpa [cmd_step_arrays_ext_one_eq, hp] using hResultTy
+              refine ⟨?_, ?_⟩
+              · intro hPremTrue
+                have hStatePremTrue :
+                    eo_interprets M (__eo_state_proven_nth s n) true :=
+                  hPremTrue (__eo_state_proven_nth s n)
+                    (by simp [premiseTermList])
+                have hThisPremTrue :
+                    eo_interprets M
+                      (Term.Apply Term.not
+                        (Term.Apply (Term.Apply Term.eq a) b)) true :=
+                  by simpa [hp] using hStatePremTrue
+                simpa [cmd_step_arrays_ext_one_eq, hp] using
+                  facts___eo_prog_arrays_ext_impl M hM a b
+                    hPremBool hResultTyAB hThisPremTrue
+              · simpa [cmd_step_arrays_ext_one_eq, hp] using
+                  RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                    (typed___eo_prog_arrays_ext_impl a b
+                      hPremBool hResultTyAB)
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

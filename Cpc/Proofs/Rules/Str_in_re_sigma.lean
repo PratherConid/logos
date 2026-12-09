@@ -134,10 +134,8 @@ private theorem str_in_re_sigma_rec_empty_false_eq
         (Term.Apply (Term.UOp UserOp.geq)
         (Term.Apply (Term.UOp UserOp.str_len) s))
         (Term.Numeral (Int.ofNat n)) := by
-  cases hs : s <;>
-    first | exact False.elim (hSNe hs) |
-      simp [__str_mk_str_in_re_sigma_rec, __eo_ite, native_teq,
-        native_ite, native_string_lit]
+  -- No case split on `s`: `simp` discharges the `Stuck` arm's side condition from `hSNe`.
+  simp [__str_mk_str_in_re_sigma_rec, __eo_ite, native_teq, native_ite, native_string_lit]
 
 private theorem str_in_re_sigma_rec_empty_true_eq
     (s : Term) (n : Nat) (hSNe : s ≠ Term.Stuck) :
@@ -148,22 +146,8 @@ private theorem str_in_re_sigma_rec_empty_true_eq
         (Term.Apply (Term.UOp UserOp.eq)
         (Term.Apply (Term.UOp UserOp.str_len) s))
         (Term.Numeral (Int.ofNat n)) := by
-  cases hs : s <;>
-    first | exact False.elim (hSNe hs) |
-      simp [__str_mk_str_in_re_sigma_rec, __eo_ite, native_teq,
-        native_ite, native_string_lit]
-
-private theorem str_in_re_sigma_rec_str_to_re_nonempty_eq_stuck
-    (s : Term) (str : native_String) (n : Nat) (exact : Bool)
-    (hStr : str ≠ native_string_lit "") :
-    __str_mk_str_in_re_sigma_rec s
-        (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String str))
-        (Term.Numeral (Int.ofNat n)) (Term.Boolean exact) =
-      Term.Stuck := by
-  have hStrNil : str ≠ ([] : native_String) := by
-    simpa [native_string_lit_empty] using hStr
-  cases s <;> unfold __str_mk_str_in_re_sigma_rec <;>
-    simp [hStrNil]
+  -- No case split on `s`: `simp` discharges the `Stuck` arm's side condition from `hSNe`.
+  simp [__str_mk_str_in_re_sigma_rec, __eo_ite, native_teq, native_ite, native_string_lit]
 
 private theorem str_in_re_sigma_rec_allchar_eq
     (s r : Term) (n : Nat) (exact : Bool) (hSNe : s ≠ Term.Stuck) :
@@ -329,6 +313,7 @@ private theorem smtx_model_eval_str_in_re_sigma_rec
         simp [__smtx_model_eval_re_concat,
           hTailEval] at hREval
 termination_by r
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
     __eo_requires x y z ≠ Term.Stuck ->

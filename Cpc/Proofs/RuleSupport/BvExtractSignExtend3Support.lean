@@ -55,7 +55,10 @@ private theorem repeat_amount_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_mul rn widthTerm)) ≠ Term.Stuck := by
     unfold __eo_typeof_repeat at hRepeatNe
-    split at hRepeatNe <;> simp_all
+    split at hRepeatNe
+    next => exact absurd rfl hRepeatNe
+    next hW hT => cases hW; exact ⟨hT, hRepeatNe⟩
+    next => exact absurd rfl hRepeatNe
   have hGuard :
       __eo_gt rn (Term.Numeral 0) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2
@@ -542,7 +545,7 @@ private theorem eval_repeat_rec_zero_bit_3 :
       simp [__smtx_repeat_rec, native_nat_to_int,
         SmtEval.native_nat_to_int]
   | Nat.succ n => by
-      rw [__smtx_repeat_rec, eval_repeat_rec_zero_bit_3 n]
+      simp only [__smtx_repeat_rec, eval_repeat_rec_zero_bit_3 n]
       have hWidth :
           native_zplus (1 : native_Int) (native_nat_to_int n) =
             native_nat_to_int (Nat.succ n) := by
@@ -565,7 +568,7 @@ private theorem eval_repeat_rec_one_bit_3 :
       simp [__smtx_repeat_rec, native_nat_to_int,
         SmtEval.native_nat_to_int, native_int_pow2, native_zexp_total]
   | Nat.succ n => by
-      rw [__smtx_repeat_rec, eval_repeat_rec_one_bit_3 n]
+      simp only [__smtx_repeat_rec, eval_repeat_rec_one_bit_3 n]
       have hPowSucc :
           native_int_pow2 (native_nat_to_int (Nat.succ n)) =
             2 * native_int_pow2 (native_nat_to_int n) := by

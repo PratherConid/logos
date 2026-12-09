@@ -36,10 +36,16 @@ abbrev strConcatUnifyConclusion
 theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
     (h : __eo_typeof_eq A B ≠ Term.Stuck) :
     __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at h ⊢
-  all_goals assumption
+  have hA : A ≠ Term.Stuck := by
+    rintro rfl
+    exact h rfl
+  have hB : B ≠ Term.Stuck := by
+    rintro rfl
+    simp [__eo_typeof_eq] at h
+  -- `hA` and `hB` discharge the `Stuck` arms of `__eo_typeof_eq`.
+  simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
+    native_not] at h ⊢
+  exact h
 
 theorem eo_typeof_str_concat_result_of_args
     (a b U : Term)
@@ -353,10 +359,7 @@ theorem eo_typeof_seq_empty_seq_of_ne_stuck
   · have hDefault :
         strConcatUnifyBaseEmpty A =
           Term.seq_empty (Term.Apply Term.Seq A) := by
-      cases A <;> simp [strConcatUnifyBaseEmpty, __seq_empty] at hChar ⊢
-      case UOp op =>
-        cases op <;>
-          simp [strConcatUnifyBaseEmpty, __seq_empty] at hChar ⊢
+      simp [strConcatUnifyBaseEmpty, __seq_empty, hChar]
     rw [hDefault] at h
     rw [hDefault]
     change
@@ -390,10 +393,7 @@ theorem smt_typeof_seq_empty_of_eo_type_wf
   · have hDefault :
         strConcatUnifyBaseEmpty A =
           Term.seq_empty (Term.Apply Term.Seq A) := by
-      cases A <;> simp [strConcatUnifyBaseEmpty, __seq_empty] at hSpecial ⊢
-      case UOp op =>
-        cases op <;>
-          simp [strConcatUnifyBaseEmpty, __seq_empty] at hSpecial ⊢
+      simp [strConcatUnifyBaseEmpty, __seq_empty, hSpecial]
     rw [hDefault]
     change __smtx_typeof
         (__eo_to_smt_seq_empty

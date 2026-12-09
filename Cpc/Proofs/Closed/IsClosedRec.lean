@@ -68,6 +68,8 @@ theorem smtx_typeof_uop_eo_list_cons_apply_eq_none
           body)) =
     SmtType.None :=
 by
+  have hNeg : native_zleq 0 (native_zneg 1) = false := by
+    decide +kernel
   cases op
   case «forall» =>
     exact False.elim (hForall rfl)
@@ -76,9 +78,11 @@ by
   case lambda =>
     exact (TranslationProofs.LamSpine.lam _ body).smtx_typeof_none
   all_goals
-    have hNeg : native_zleq 0 (native_zneg 1) = false := by
-      decide +kernel
     try dsimp only [__eo_to_smt]
+  -- Most heads type to `None` by evaluation alone, which is much cheaper than
+  -- building the simp set below again for each of them.
+  all_goals try rfl
+  all_goals
     simp [smtx_typeof_unfolded_eo_list_cons_eq_none, __smtx_typeof,
       __smtx_typeof_apply, __smtx_typeof_eq, __smtx_typeof_guard,
       __smtx_typeof_guard_wf, __smtx_typeof_ite, __smtx_typeof_bv_op_1,
@@ -1041,12 +1045,15 @@ theorem eo_type_valid_rec_fun_args
     TranslationProofs.eo_type_valid_rec [] y ∧
       TranslationProofs.eo_type_valid_rec [] x := by
   unfold TranslationProofs.eo_type_valid_rec at h ⊢
-  cases hy : __eo_to_smt_type y <;>
-    cases hx : __eo_to_smt_type x <;>
-      simp [__eo_to_smt_type, hy, hx, TranslationProofs.noNoneTy,
-        __smtx_typeof_guard,
-        native_ite, native_Teq, native_and] at h ⊢
-  all_goals assumption
+  -- Each guard is `None` exactly when its component is.
+  by_cases hy : __eo_to_smt_type y = SmtType.None
+  · simp [hy, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  by_cases hx : __eo_to_smt_type x = SmtType.None
+  · simp [hx, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  simpa [hy, hx, __smtx_typeof_guard, native_ite, native_Teq,
+    TranslationProofs.noNoneTy, native_and] using h
 
 theorem eo_type_valid_rec_array_args
     {refs : List native_String} {x y : Term}
@@ -1056,12 +1063,15 @@ theorem eo_type_valid_rec_array_args
     TranslationProofs.eo_type_valid_rec [] y ∧
       TranslationProofs.eo_type_valid_rec [] x := by
   unfold TranslationProofs.eo_type_valid_rec at h ⊢
-  cases hy : __eo_to_smt_type y <;>
-    cases hx : __eo_to_smt_type x <;>
-      simp [__eo_to_smt_type, hy, hx, TranslationProofs.noNoneTy,
-        __smtx_typeof_guard,
-        native_ite, native_Teq, native_and] at h ⊢
-  all_goals assumption
+  -- Each guard is `None` exactly when its component is.
+  by_cases hy : __eo_to_smt_type y = SmtType.None
+  · simp [hy, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  by_cases hx : __eo_to_smt_type x = SmtType.None
+  · simp [hx, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  simpa [hy, hx, __smtx_typeof_guard, native_ite, native_Teq,
+    TranslationProofs.noNoneTy, native_and] using h
 
 theorem eo_type_valid_rec_tuple_args
     {refs : List native_String} {x y : Term}
@@ -1213,6 +1223,11 @@ theorem eo_type_valid_rec_tuple_args
                           TranslationProofs.noNoneTy, native_streq,
                           native_and, native_ite] at hRNoNone
 
+/-- A well-formed EO variable environment is never `Stuck`. -/
+private theorem EoSmtVarEnv.ne_stuck {env : Term} {vars : List SmtVarKey}
+    (hEnv : EoSmtVarEnv env vars) : env ≠ Term.Stuck := by
+  cases hEnv <;> simp
+
 theorem eo_is_closed_rec_eq_true_of_eo_type_valid_rec
     {refs : List native_String} {T env : Term} {vars : List SmtVarKey}
     (hEnv : EoSmtVarEnv env vars)
@@ -1226,127 +1241,78 @@ by
             __eo_is_closed_rec T env = Term.Boolean true :=
   by
     intro refs env vars hEnv hValid
+    have hEnvNe := hEnv.ne_stuck
     cases T with
     | Bool =>
-        cases hEnv <;> simp [__eo_is_closed_rec]
+        simp [__eo_is_closed_rec, hEnvNe]
     | DatatypeType s d =>
-        cases hEnv <;> simp [__eo_is_closed_rec]
+        simp [__eo_is_closed_rec, hEnvNe]
     | DatatypeTypeRef s =>
-        cases hEnv <;> simp [__eo_is_closed_rec]
+        simp [__eo_is_closed_rec, hEnvNe]
     | DtcAppType T U =>
-        cases hEnv <;> simp [__eo_is_closed_rec]
+        simp [__eo_is_closed_rec, hEnvNe]
     | USort i =>
-        cases hEnv <;> simp [__eo_is_closed_rec]
+        simp [__eo_is_closed_rec, hEnvNe]
     | UOp op =>
-        cases op <;> cases hEnv <;>
-          simp [TranslationProofs.eo_type_valid_rec,
-            __eo_is_closed_rec] at hValid ⊢
+        simp [__eo_is_closed_rec, hEnvNe]
     | Apply f x =>
         cases f with
         | UOp op =>
             cases op <;>
-              cases hEnv <;>
-                simp [TranslationProofs.eo_type_valid_rec,
-                  __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __eo_is_closed_rec, native_ite] at hValid ⊢
-            case BitVec.nil =>
+              simp [TranslationProofs.eo_type_valid_rec,
+                __eo_to_smt_type, TranslationProofs.noNoneTy,
+                __eo_is_closed_rec, native_ite, hEnvNe] at hValid ⊢
+            case BitVec =>
               cases x <;>
                 simp [TranslationProofs.eo_type_valid_rec,
                   __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __eo_is_closed_rec, __eo_and, native_ite, native_and] at hValid ⊢
-            case BitVec.cons =>
-              cases x <;>
-                simp [TranslationProofs.eo_type_valid_rec,
-                  __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __eo_is_closed_rec, __eo_and, native_ite, native_and] at hValid ⊢
-            case Seq.nil =>
-              have hx := go x EoSmtVarEnv.nil
+                  __eo_is_closed_rec, __eo_and, native_ite, native_and,
+                  hEnvNe] at hValid ⊢
+            case Seq =>
+              have hx := go x hEnv
                 (eo_type_valid_rec_seq_arg (refs := refs) hValid)
-              simp [__eo_is_closed_rec, hx, eo_and_true_true]
-            case Seq.cons hTail =>
-              rename_i s' T' env' vars'
-              have hEnvCons := EoSmtVarEnv.cons (s := s') (T := T') hTail
-              have hx := go x hEnvCons
-                (eo_type_valid_rec_seq_arg (refs := refs) hValid)
-              simp [__eo_is_closed_rec, hx, eo_and_true_true]
-            case Set.nil =>
-              have hx := go x EoSmtVarEnv.nil
+              simp [__eo_is_closed_rec, hx, eo_and_true_true, hEnvNe]
+            case Set =>
+              have hx := go x hEnv
                 (eo_type_valid_rec_set_arg (refs := refs) hValid)
-              simp [__eo_is_closed_rec, hx, eo_and_true_true]
-            case Set.cons hTail =>
-              rename_i s' T' env' vars'
-              have hEnvCons := EoSmtVarEnv.cons (s := s') (T := T') hTail
-              have hx := go x hEnvCons
-                (eo_type_valid_rec_set_arg (refs := refs) hValid)
-              simp [__eo_is_closed_rec, hx, eo_and_true_true]
+              simp [__eo_is_closed_rec, hx, eo_and_true_true, hEnvNe]
         | Apply g y =>
             cases g with
             | FunType =>
                 rcases eo_type_valid_rec_fun_args (refs := refs) hValid with
                   ⟨hyValid, hxValid⟩
-                cases hEnv with
-                | nil =>
-                    have hy := go y EoSmtVarEnv.nil hyValid
-                    have hx := go x EoSmtVarEnv.nil hxValid
-                    simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
-                | cons hTail =>
-                    rename_i s' T' env' vars'
-                    have hEnvCons :=
-                      EoSmtVarEnv.cons (s := s') (T := T') hTail
-                    have hy := go y hEnvCons hyValid
-                    have hx := go x hEnvCons hxValid
-                    simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
+                have hy := go y hEnv hyValid
+                have hx := go x hEnv hxValid
+                simp [__eo_is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
             | UOp op =>
                 cases op <;>
-                  cases hEnv <;>
-                    simp [TranslationProofs.eo_type_valid_rec,
-                      __eo_to_smt_type, TranslationProofs.noNoneTy,
-                      __eo_is_closed_rec, native_ite] at hValid ⊢
-                case Array.nil =>
-                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid⟩
-                  have hy := go y EoSmtVarEnv.nil hyValid
-                  have hx := go x EoSmtVarEnv.nil hxValid
-                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
-                case Array.cons hTail =>
-                  rename_i s' T' env' vars'
-                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid⟩
-                  have hEnvCons :=
-                    EoSmtVarEnv.cons (s := s') (T := T') hTail
-                  have hy := go y hEnvCons hyValid
-                  have hx := go x hEnvCons hxValid
-                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
-                case Tuple.nil =>
-                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid, _hWf⟩
-                  have hy := go y EoSmtVarEnv.nil hyValid
-                  have hx := go x EoSmtVarEnv.nil hxValid
-                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
-                case Tuple.cons hTail =>
-                  rename_i s' T' env' vars'
-                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid, _hWf⟩
-                  have hEnvCons :=
-                    EoSmtVarEnv.cons (s := s') (T := T') hTail
-                  have hy := go y hEnvCons hyValid
-                  have hx := go x hEnvCons hxValid
-                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true]
-            | _ =>
-                cases hEnv <;>
                   simp [TranslationProofs.eo_type_valid_rec,
                     __eo_to_smt_type, TranslationProofs.noNoneTy,
-                    __eo_is_closed_rec, native_ite] at hValid
+                    __eo_is_closed_rec, native_ite, hEnvNe] at hValid ⊢
+                case Array =>
+                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
+                    ⟨hyValid, hxValid⟩
+                  have hy := go y hEnv hyValid
+                  have hx := go x hEnv hxValid
+                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
+                case Tuple =>
+                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
+                    ⟨hyValid, hxValid, _hWf⟩
+                  have hy := go y hEnv hyValid
+                  have hx := go x hEnv hxValid
+                  simp [__eo_is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
+            | _ =>
+                simp [TranslationProofs.eo_type_valid_rec,
+                  __eo_to_smt_type, TranslationProofs.noNoneTy,
+                  __eo_is_closed_rec, native_ite] at hValid
         | _ =>
-            cases hEnv <;>
-              simp [TranslationProofs.eo_type_valid_rec,
-                __eo_to_smt_type, TranslationProofs.noNoneTy,
-                __eo_is_closed_rec, native_ite] at hValid
+            simp [TranslationProofs.eo_type_valid_rec,
+              __eo_to_smt_type, TranslationProofs.noNoneTy,
+              __eo_is_closed_rec, native_ite] at hValid
     | _ =>
-        cases hEnv <;>
-          simp [TranslationProofs.eo_type_valid_rec,
-            __eo_to_smt_type, TranslationProofs.noNoneTy,
-            __eo_is_closed_rec, native_ite] at hValid
+        simp [TranslationProofs.eo_type_valid_rec,
+          __eo_to_smt_type, TranslationProofs.noNoneTy,
+          __eo_is_closed_rec, native_ite] at hValid
   exact go T hEnv hValid
 
 theorem eo_is_closed_rec_eq_true_of_eo_type_valid
@@ -1382,7 +1348,10 @@ theorem is_closed_rec_apply_eq_of_not_list_branch
   __is_closed_rec (Term.Apply f x) env =
     __eo_and (__is_closed_rec f env) (__is_closed_rec x env) :=
 by
-  cases hEnv <;> cases f <;> simp [__is_closed_rec]
+  -- The generic `Apply` arm applies: its side conditions follow from
+  -- `hNotList` and `env ≠ Stuck`.
+  have hEnvNe := hEnv.ne_stuck
+  simp [__is_closed_rec, hEnvNe, hNotList]
 
 theorem eo_type_valid_rec_not_eo_list_cons
     {refs : List native_String} {T : Term}
@@ -1418,253 +1387,141 @@ by
             __is_closed_rec T env = Term.Boolean true :=
   by
     intro refs env vars hEnv hValid
+    have hEnvNe := hEnv.ne_stuck
     cases T with
     | Bool =>
-        cases hEnv <;> simp [__is_closed_rec]
+        simp [__is_closed_rec, hEnvNe]
     | DatatypeType s d =>
-        cases hEnv <;> simp [__is_closed_rec]
+        simp [__is_closed_rec, hEnvNe]
     | DatatypeTypeRef s =>
-        cases hEnv <;> simp [__is_closed_rec]
+        simp [__is_closed_rec, hEnvNe]
     | DtcAppType T U =>
-        cases hEnv <;> simp [__is_closed_rec]
+        simp [__is_closed_rec, hEnvNe]
     | USort i =>
-        cases hEnv <;> simp [__is_closed_rec]
+        simp [__is_closed_rec, hEnvNe]
     | UOp op =>
-        cases op <;> cases hEnv <;>
-          simp [TranslationProofs.eo_type_valid_rec,
-            __is_closed_rec] at hValid ⊢
+        simp [__is_closed_rec, hEnvNe]
     | Apply f x =>
         cases f with
         | UOp op =>
             cases op <;>
-              cases hEnv <;>
-                simp [TranslationProofs.eo_type_valid_rec,
-                  __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __is_closed_rec, native_ite] at hValid ⊢
-            case BitVec.nil =>
+              simp [TranslationProofs.eo_type_valid_rec,
+                __eo_to_smt_type, TranslationProofs.noNoneTy,
+                __is_closed_rec, native_ite, hEnvNe] at hValid ⊢
+            case BitVec =>
               cases x <;>
                 simp [TranslationProofs.eo_type_valid_rec,
                   __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __is_closed_rec, __eo_and, native_ite, native_and] at hValid ⊢
-            case BitVec.cons =>
-              cases x <;>
-                simp [TranslationProofs.eo_type_valid_rec,
-                  __eo_to_smt_type, TranslationProofs.noNoneTy,
-                  __is_closed_rec, __eo_and, native_ite, native_and] at hValid ⊢
-            case Seq.nil =>
-              have hx := go x EoSmtVarEnv.nil
+                  __is_closed_rec, __eo_and, native_ite, native_and,
+                  hEnvNe] at hValid ⊢
+            case Seq =>
+              have hx := go x hEnv
                 (eo_type_valid_rec_seq_arg (refs := refs) hValid)
-              simp [__is_closed_rec, hx, eo_and_true_true]
-            case Seq.cons hTail =>
-              rename_i s' T' env' vars'
-              have hEnvCons := EoSmtVarEnv.cons (s := s') (T := T') hTail
-              have hx := go x hEnvCons
-                (eo_type_valid_rec_seq_arg (refs := refs) hValid)
-              simp [__is_closed_rec, hx, eo_and_true_true]
-            case Set.nil =>
-              have hx := go x EoSmtVarEnv.nil
+              simp [__is_closed_rec, hx, eo_and_true_true, hEnvNe]
+            case Set =>
+              have hx := go x hEnv
                 (eo_type_valid_rec_set_arg (refs := refs) hValid)
-              simp [__is_closed_rec, hx, eo_and_true_true]
-            case Set.cons hTail =>
-              rename_i s' T' env' vars'
-              have hEnvCons := EoSmtVarEnv.cons (s := s') (T := T') hTail
-              have hx := go x hEnvCons
-                (eo_type_valid_rec_set_arg (refs := refs) hValid)
-              simp [__is_closed_rec, hx, eo_and_true_true]
+              simp [__is_closed_rec, hx, eo_and_true_true, hEnvNe]
         | Apply g y =>
             cases g with
             | FunType =>
                 rcases eo_type_valid_rec_fun_args (refs := refs) hValid with
                   ⟨hyValid, hxValid⟩
-                cases hEnv with
-                | nil =>
-                    have hy := go y EoSmtVarEnv.nil hyValid
-                    have hx := go x EoSmtVarEnv.nil hxValid
-                    have hyNotList :=
-                      eo_type_valid_rec_not_eo_list_cons hyValid
-                    have hOuterNotList :
-                        ∀ q v vs,
-                          Term.Apply Term.FunType y ≠
-                            Term.Apply q
-                              (Term.Apply
-                                (Term.Apply Term.__eo_List_cons v) vs) :=
-                      apply_head_not_list_branch_of_arg_not_list hyNotList
-                    have hInnerNotList :
-                        ∀ q v vs,
-                          Term.FunType ≠
-                            Term.Apply q
-                              (Term.Apply
-                                (Term.Apply Term.__eo_List_cons v) vs) := by
-                      intro q v vs hEq
-                      cases hEq
-                    rw [is_closed_rec_apply_eq_of_not_list_branch
-                      EoSmtVarEnv.nil hOuterNotList]
-                    rw [is_closed_rec_apply_eq_of_not_list_branch
-                      EoSmtVarEnv.nil hInnerNotList]
-                    simp [__is_closed_rec, hy, hx, eo_and_true_true]
-                | cons hTail =>
-                    rename_i s' T' env' vars'
-                    have hEnvCons :=
-                      EoSmtVarEnv.cons (s := s') (T := T') hTail
-                    have hy := go y hEnvCons hyValid
-                    have hx := go x hEnvCons hxValid
-                    have hyNotList :=
-                      eo_type_valid_rec_not_eo_list_cons hyValid
-                    have hOuterNotList :
-                        ∀ q v vs,
-                          Term.Apply Term.FunType y ≠
-                            Term.Apply q
-                              (Term.Apply
-                                (Term.Apply Term.__eo_List_cons v) vs) :=
-                      apply_head_not_list_branch_of_arg_not_list hyNotList
-                    have hInnerNotList :
-                        ∀ q v vs,
-                          Term.FunType ≠
-                            Term.Apply q
-                              (Term.Apply
-                                (Term.Apply Term.__eo_List_cons v) vs) := by
-                      intro q v vs hEq
-                      cases hEq
-                    rw [is_closed_rec_apply_eq_of_not_list_branch
-                      hEnvCons hOuterNotList]
-                    rw [is_closed_rec_apply_eq_of_not_list_branch
-                      hEnvCons hInnerNotList]
-                    simp [__is_closed_rec, hy, hx, eo_and_true_true]
+                have hy := go y hEnv hyValid
+                have hx := go x hEnv hxValid
+                have hyNotList :=
+                  eo_type_valid_rec_not_eo_list_cons hyValid
+                have hOuterNotList :
+                    ∀ q v vs,
+                      Term.Apply Term.FunType y ≠
+                        Term.Apply q
+                          (Term.Apply
+                            (Term.Apply Term.__eo_List_cons v) vs) :=
+                  apply_head_not_list_branch_of_arg_not_list hyNotList
+                have hInnerNotList :
+                    ∀ q v vs,
+                      Term.FunType ≠
+                        Term.Apply q
+                          (Term.Apply
+                            (Term.Apply Term.__eo_List_cons v) vs) := by
+                  intro q v vs hEq
+                  cases hEq
+                rw [is_closed_rec_apply_eq_of_not_list_branch
+                  hEnv hOuterNotList]
+                rw [is_closed_rec_apply_eq_of_not_list_branch
+                  hEnv hInnerNotList]
+                simp [__is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
             | UOp op =>
                 cases op <;>
-                  cases hEnv <;>
-                    simp [TranslationProofs.eo_type_valid_rec,
-                      __eo_to_smt_type, TranslationProofs.noNoneTy,
-                      __is_closed_rec, native_ite] at hValid ⊢
-                case Array.nil =>
-                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid⟩
-                  have hy := go y EoSmtVarEnv.nil hyValid
-                  have hx := go x EoSmtVarEnv.nil hxValid
-                  have hyNotList :=
-                    eo_type_valid_rec_not_eo_list_cons hyValid
-                  have hOuterNotList :
-                      ∀ q v vs,
-                        Term.Apply (Term.UOp UserOp.Array) y ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) :=
-                    apply_head_not_list_branch_of_arg_not_list hyNotList
-                  have hInnerNotList :
-                      ∀ q v vs,
-                        Term.UOp UserOp.Array ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) := by
-                    intro q v vs hEq
-                    cases hEq
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    EoSmtVarEnv.nil hOuterNotList]
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    EoSmtVarEnv.nil hInnerNotList]
-                  simp [__is_closed_rec, hy, hx, eo_and_true_true]
-                case Array.cons hTail =>
-                  rename_i s' T' env' vars'
-                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid⟩
-                  have hEnvCons :=
-                    EoSmtVarEnv.cons (s := s') (T := T') hTail
-                  have hy := go y hEnvCons hyValid
-                  have hx := go x hEnvCons hxValid
-                  have hyNotList :=
-                    eo_type_valid_rec_not_eo_list_cons hyValid
-                  have hOuterNotList :
-                      ∀ q v vs,
-                        Term.Apply (Term.UOp UserOp.Array) y ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) :=
-                    apply_head_not_list_branch_of_arg_not_list hyNotList
-                  have hInnerNotList :
-                      ∀ q v vs,
-                        Term.UOp UserOp.Array ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) := by
-                    intro q v vs hEq
-                    cases hEq
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    hEnvCons hOuterNotList]
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    hEnvCons hInnerNotList]
-                  simp [__is_closed_rec, hy, hx, eo_and_true_true]
-                case Tuple.nil =>
-                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid, _hWf⟩
-                  have hy := go y EoSmtVarEnv.nil hyValid
-                  have hx := go x EoSmtVarEnv.nil hxValid
-                  have hyNotList :=
-                    eo_type_valid_rec_not_eo_list_cons hyValid
-                  have hOuterNotList :
-                      ∀ q v vs,
-                        Term.Apply (Term.UOp UserOp.Tuple) y ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) :=
-                    apply_head_not_list_branch_of_arg_not_list hyNotList
-                  have hInnerNotList :
-                      ∀ q v vs,
-                        Term.UOp UserOp.Tuple ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) := by
-                    intro q v vs hEq
-                    cases hEq
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    EoSmtVarEnv.nil hOuterNotList]
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    EoSmtVarEnv.nil hInnerNotList]
-                  simp [__is_closed_rec, hy, hx, eo_and_true_true]
-                case Tuple.cons hTail =>
-                  rename_i s' T' env' vars'
-                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
-                    ⟨hyValid, hxValid, _hWf⟩
-                  have hEnvCons :=
-                    EoSmtVarEnv.cons (s := s') (T := T') hTail
-                  have hy := go y hEnvCons hyValid
-                  have hx := go x hEnvCons hxValid
-                  have hyNotList :=
-                    eo_type_valid_rec_not_eo_list_cons hyValid
-                  have hOuterNotList :
-                      ∀ q v vs,
-                        Term.Apply (Term.UOp UserOp.Tuple) y ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) :=
-                    apply_head_not_list_branch_of_arg_not_list hyNotList
-                  have hInnerNotList :
-                      ∀ q v vs,
-                        Term.UOp UserOp.Tuple ≠
-                          Term.Apply q
-                            (Term.Apply
-                              (Term.Apply Term.__eo_List_cons v) vs) := by
-                    intro q v vs hEq
-                    cases hEq
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    hEnvCons hOuterNotList]
-                  rw [is_closed_rec_apply_eq_of_not_list_branch
-                    hEnvCons hInnerNotList]
-                  simp [__is_closed_rec, hy, hx, eo_and_true_true]
-            | _ =>
-                cases hEnv <;>
                   simp [TranslationProofs.eo_type_valid_rec,
                     __eo_to_smt_type, TranslationProofs.noNoneTy,
-                    __is_closed_rec, native_ite] at hValid
+                    __is_closed_rec, native_ite, hEnvNe] at hValid ⊢
+                case Array =>
+                  rcases eo_type_valid_rec_array_args (refs := refs) hValid with
+                    ⟨hyValid, hxValid⟩
+                  have hy := go y hEnv hyValid
+                  have hx := go x hEnv hxValid
+                  have hyNotList :=
+                    eo_type_valid_rec_not_eo_list_cons hyValid
+                  have hOuterNotList :
+                      ∀ q v vs,
+                        Term.Apply (Term.UOp UserOp.Array) y ≠
+                          Term.Apply q
+                            (Term.Apply
+                              (Term.Apply Term.__eo_List_cons v) vs) :=
+                    apply_head_not_list_branch_of_arg_not_list hyNotList
+                  have hInnerNotList :
+                      ∀ q v vs,
+                        Term.UOp UserOp.Array ≠
+                          Term.Apply q
+                            (Term.Apply
+                              (Term.Apply Term.__eo_List_cons v) vs) := by
+                    intro q v vs hEq
+                    cases hEq
+                  rw [is_closed_rec_apply_eq_of_not_list_branch
+                    hEnv hOuterNotList]
+                  rw [is_closed_rec_apply_eq_of_not_list_branch
+                    hEnv hInnerNotList]
+                  simp [__is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
+                case Tuple =>
+                  rcases eo_type_valid_rec_tuple_args (refs := refs) hValid with
+                    ⟨hyValid, hxValid, _hWf⟩
+                  have hy := go y hEnv hyValid
+                  have hx := go x hEnv hxValid
+                  have hyNotList :=
+                    eo_type_valid_rec_not_eo_list_cons hyValid
+                  have hOuterNotList :
+                      ∀ q v vs,
+                        Term.Apply (Term.UOp UserOp.Tuple) y ≠
+                          Term.Apply q
+                            (Term.Apply
+                              (Term.Apply Term.__eo_List_cons v) vs) :=
+                    apply_head_not_list_branch_of_arg_not_list hyNotList
+                  have hInnerNotList :
+                      ∀ q v vs,
+                        Term.UOp UserOp.Tuple ≠
+                          Term.Apply q
+                            (Term.Apply
+                              (Term.Apply Term.__eo_List_cons v) vs) := by
+                    intro q v vs hEq
+                    cases hEq
+                  rw [is_closed_rec_apply_eq_of_not_list_branch
+                    hEnv hOuterNotList]
+                  rw [is_closed_rec_apply_eq_of_not_list_branch
+                    hEnv hInnerNotList]
+                  simp [__is_closed_rec, hy, hx, eo_and_true_true, hEnvNe]
+            | _ =>
+                simp [TranslationProofs.eo_type_valid_rec,
+                  __eo_to_smt_type, TranslationProofs.noNoneTy,
+                  __is_closed_rec, native_ite] at hValid
         | _ =>
-            cases hEnv <;>
-              simp [TranslationProofs.eo_type_valid_rec,
-                __eo_to_smt_type, TranslationProofs.noNoneTy,
-                __is_closed_rec, native_ite] at hValid
+            simp [TranslationProofs.eo_type_valid_rec,
+              __eo_to_smt_type, TranslationProofs.noNoneTy,
+              __is_closed_rec, native_ite] at hValid
     | _ =>
-        cases hEnv <;>
-          simp [TranslationProofs.eo_type_valid_rec,
-            __eo_to_smt_type, TranslationProofs.noNoneTy,
-            __is_closed_rec, native_ite] at hValid
+        simp [TranslationProofs.eo_type_valid_rec,
+          __eo_to_smt_type, TranslationProofs.noNoneTy,
+          __is_closed_rec, native_ite] at hValid
   exact go T hEnv hValid
 
 theorem is_closed_rec_eq_true_of_eo_type_valid
@@ -4668,24 +4525,25 @@ by
         (SmtTerm.re_exp (__eo_to_smt idx) (__eo_to_smt x)) := by
     unfold term_has_non_none_type
     exact hTrans
-  cases hIdx : __eo_to_smt idx with
-  | Numeral i =>
-      have hNN' :
-          term_has_non_none_type
-            (SmtTerm.re_exp (SmtTerm.Numeral i) (__eo_to_smt x)) := by
-        simpa [hIdx] using hNN
-      rcases re_exp_arg_of_non_none hNN' with ⟨hi, hXTy⟩
-      constructor
-      · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hIdx hi
-      · unfold eoHasSmtTranslation
-        rw [hXTy]
-        intro h
-        cases h
-  | _ =>
-      exfalso
-      unfold term_has_non_none_type at hNN
-      exact hNN (by
-        simp [hIdx, __smtx_typeof, __smtx_typeof_re_exp])
+  -- Only a numeral exponent types `re_exp`: split on the arms of
+  -- `__smtx_typeof_re_exp`, not on every shape of the index's translation.
+  obtain ⟨i, hIdx⟩ : ∃ i, __eo_to_smt idx = SmtTerm.Numeral i := by
+    rw [typeof_re_exp_eq] at hTrans
+    unfold __smtx_typeof_re_exp at hTrans
+    split at hTrans
+    · next i hIdx _ => exact ⟨i, hIdx⟩
+    · exact absurd rfl hTrans
+  have hNN' :
+      term_has_non_none_type
+        (SmtTerm.re_exp (SmtTerm.Numeral i) (__eo_to_smt x)) := by
+    simpa [hIdx] using hNN
+  rcases re_exp_arg_of_non_none hNN' with ⟨hi, hXTy⟩
+  constructor
+  · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hIdx hi
+  · unfold eoHasSmtTranslation
+    rw [hXTy]
+    intro h
+    cases h
 
 theorem at_bit_index_nat_valid_and_arg_has_smt_translation
     {idx x : Term}
@@ -4775,67 +4633,22 @@ by
             (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt idx)
             (__eo_to_smt x)) ≠
         SmtType.None at hTrans
-  cases hTy : __smtx_typeof (__eo_to_smt x) with
-  | Datatype s dd =>
-      cases dd with
-      | nil =>
-          exfalso
-          exact hTrans (by
-            rw [hTy]
-            cases __eo_to_smt idx <;>
-              simp [__eo_to_smt_tuple_select])
-      | cons s2 d rest =>
-          cases rest with
-          | cons s3 d3 rest3 =>
-              exfalso
-              exact hTrans (by
-                rw [hTy]
-                cases __eo_to_smt idx <;>
-                  simp [__eo_to_smt_tuple_select])
-          | nil =>
-              by_cases hTuple : s = native_string_lit "@Tuple"
-              · subst s
-                by_cases hTupleDecl :
-                    s2 = native_string_lit "@Tuple"
-                · subst s2
-                  cases hIdx : __eo_to_smt idx with
-                  | Numeral n =>
-                      cases hNonneg : native_zleq 0 n
-                      · exfalso
-                        exact hTrans (by
-                          rw [hTy, hIdx]
-                          simp [__eo_to_smt_tuple_select, hNonneg,
-                            native_streq, native_and, native_ite])
-                      · constructor
-                        · exact
-                            eo_to_smt_nat_is_valid_of_smt_numeral_nonneg
-                              hIdx hNonneg
-                        · unfold eoHasSmtTranslation
-                          rw [hTy]
-                          intro h
-                          cases h
-                  | _ =>
-                      exfalso
-                      exact hTrans (by
-                        rw [hTy, hIdx]
-                        simp [__eo_to_smt_tuple_select])
-                · exfalso
-                  exact hTrans (by
-                    rw [hTy]
-                    cases __eo_to_smt idx <;>
-                      simp [__eo_to_smt_tuple_select, hTupleDecl,
-                        native_streq, native_and, native_ite])
-              · exfalso
-                exact hTrans (by
-                  rw [hTy]
-                  cases __eo_to_smt idx <;>
-                    simp [__eo_to_smt_tuple_select, hTuple,
-                      native_streq, native_and, native_ite])
-  | _ =>
-      exfalso
-      exact hTrans (by
+  -- Only the tuple arm of `__eo_to_smt_tuple_select` gives a typed term: split
+  -- on its arms, not on every shape of the argument's type and of the index.
+  unfold __eo_to_smt_tuple_select native_ite at hTrans
+  split at hTrans
+  next s s2 d n hTy hIdx =>
+    split at hTrans
+    next hCond =>
+      simp only [native_and, Bool.and_eq_true] at hCond
+      constructor
+      · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hIdx hCond.2
+      · unfold eoHasSmtTranslation
         rw [hTy]
-        simp [__eo_to_smt_tuple_select])
+        intro h
+        cases h
+    next => simp at hTrans
+  next => simp at hTrans
 
 theorem tuple_update_index_nat_valid_and_args_have_smt_translation
     {idx x y : Term}
@@ -4852,156 +4665,111 @@ by
             (__smtx_typeof (__eo_to_smt x)) (__eo_to_smt idx)
             (__eo_to_smt x) (__eo_to_smt y)) ≠
         SmtType.None at hTrans
-  cases hTy : __smtx_typeof (__eo_to_smt x) with
-  | Datatype s dd =>
-      cases dd with
-      | nil =>
-          exfalso
-          exact hTrans (by
-            rw [hTy]
-            cases __eo_to_smt idx <;>
-              simp [__eo_to_smt_tuple_update])
-      | cons s2 d rest =>
-          cases rest with
-          | cons s3 d3 rest3 =>
-              exfalso
-              exact hTrans (by
-                rw [hTy]
-                cases __eo_to_smt idx <;>
-                  simp [__eo_to_smt_tuple_update])
-          | nil =>
-              by_cases hTuple : s = native_string_lit "@Tuple"
-              · subst s
-                by_cases hTupleDecl :
-                    s2 = native_string_lit "@Tuple"
-                · subst s2
-                  let tupleDecl := __eo_to_smt_tuple_decl d
-                  cases hIdx : __eo_to_smt idx with
-                  | Numeral n =>
-                      cases hNonneg : native_zleq 0 n
-                      · exfalso
-                        exact hTrans (by
-                          rw [hTy, hIdx]
-                          simp [__eo_to_smt_tuple_update, hNonneg,
-                            native_streq, native_and, native_ite])
-                      · have hUpdaterNN :
-                            __smtx_typeof
-                                (__eo_to_smt_updater
-                                  (SmtTerm.DtSel
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero
-                                    (native_int_to_nat n))
-                                  (__eo_to_smt x) (__eo_to_smt y)) ≠
-                              SmtType.None := by
-                          simpa [tupleDecl, __eo_to_smt_tuple_update,
-                            hTy, hIdx, hNonneg, native_streq, native_and,
-                            native_ite] using hTrans
-                        have hIdxLt :
-                            native_zlt
-                                (native_nat_to_int (native_int_to_nat n))
-                                (native_nat_to_int
-                                  (__smtx_dt_num_sels
-                                    (__smtx_dd_lookup
-                                      (native_string_lit "@Tuple")
-                                      tupleDecl)
-                                    native_nat_zero)) =
-                              true :=
-                          TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
-                            (native_string_lit "@Tuple") tupleDecl
-                            native_nat_zero (native_int_to_nat n)
-                            (__eo_to_smt x) (__eo_to_smt y) hUpdaterNN
-                        have hIteNN :
-                            term_has_non_none_type
-                              (SmtTerm.ite
-                                (SmtTerm.Apply
-                                  (SmtTerm.DtTester
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero)
-                                  (__eo_to_smt x))
-                                (__eo_to_smt_updater_rec
-                                  (SmtTerm.DtSel
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero
-                                    (native_int_to_nat n))
-                                  (__smtx_dt_num_sels
-                                    (__smtx_dd_lookup
-                                      (native_string_lit "@Tuple")
-                                      tupleDecl)
-                                    native_nat_zero)
-                                  (__eo_to_smt x) (__eo_to_smt y)
-                                  (SmtTerm.DtCons
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero))
-                                (__eo_to_smt x)) := by
-                          unfold term_has_non_none_type
-                          simpa [__eo_to_smt_updater, native_ite,
-                            hIdxLt] using hUpdaterNN
-                        rcases ite_args_of_non_none hIteNN with
-                          ⟨T, _hCond, hThen, _hElse, hT⟩
-                        have hRecNN :
-                            __smtx_typeof
-                                (__eo_to_smt_updater_rec
-                                  (SmtTerm.DtSel
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero
-                                    (native_int_to_nat n))
-                                  (__smtx_dt_num_sels
-                                    (__smtx_dd_lookup
-                                      (native_string_lit "@Tuple")
-                                      tupleDecl)
-                                    native_nat_zero)
-                                  (__eo_to_smt x) (__eo_to_smt y)
-                                  (SmtTerm.DtCons
-                                    (native_string_lit "@Tuple")
-                                    tupleDecl native_nat_zero)) ≠
-                              SmtType.None := by
-                          rw [hThen]
-                          exact hT
-                        refine ⟨?_, ?_, ?_⟩
-                        · exact
-                            eo_to_smt_nat_is_valid_of_smt_numeral_nonneg
-                              hIdx hNonneg
-                        · unfold eoHasSmtTranslation
-                          rw [hTy]
-                          intro h
-                          cases h
-                        · exact
-                            TranslationProofs.eo_to_smt_updater_rec_update_arg_non_none_of_non_none
-                              (native_string_lit "@Tuple") tupleDecl
-                              native_nat_zero (native_int_to_nat n)
-                              (__smtx_dt_num_sels
-                                (__smtx_dd_lookup
-                                  (native_string_lit "@Tuple") tupleDecl)
-                                native_nat_zero)
-                              (__eo_to_smt x) (__eo_to_smt y)
-                              (SmtTerm.DtCons
-                                (native_string_lit "@Tuple") tupleDecl
-                                native_nat_zero)
-                              (by intro s d i j h; cases h)
-                              (by intro s d i h; cases h)
-                              hIdxLt hRecNN
-                  | _ =>
-                      exfalso
-                      exact hTrans (by
-                        rw [hTy, hIdx]
-                        simp [__eo_to_smt_tuple_update])
-                · exfalso
-                  exact hTrans (by
-                    rw [hTy]
-                    cases __eo_to_smt idx <;>
-                      simp [__eo_to_smt_tuple_update, hTupleDecl,
-                        native_streq, native_and, native_ite])
-              · exfalso
-                exact hTrans (by
-                  rw [hTy]
-                  cases __eo_to_smt idx <;>
-                    simp [__eo_to_smt_tuple_update, hTuple,
-                      native_streq, native_and, native_ite])
-  | _ =>
-      exfalso
-      exact hTrans (by
+  -- Only the tuple arm of `__eo_to_smt_tuple_update` gives a typed term: split
+  -- on its arms, not on every shape of the argument's type and of the index.
+  unfold __eo_to_smt_tuple_update native_ite at hTrans
+  split at hTrans
+  next s s2 d n hTy hIdx =>
+    split at hTrans
+    next hCond =>
+      simp only [native_and, Bool.and_eq_true] at hCond
+      have hNonneg := hCond.2
+      let tupleDecl := __eo_to_smt_tuple_decl d
+      have hUpdaterNN :
+          __smtx_typeof
+              (__eo_to_smt_updater
+                (SmtTerm.DtSel
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero
+                  (native_int_to_nat n))
+                (__eo_to_smt x) (__eo_to_smt y)) ≠
+            SmtType.None := hTrans
+      have hIdxLt :
+          native_zlt
+              (native_nat_to_int (native_int_to_nat n))
+              (native_nat_to_int
+                (__smtx_dt_num_sels
+                  (__smtx_dd_lookup
+                    (native_string_lit "@Tuple")
+                    tupleDecl)
+                  native_nat_zero)) =
+            true :=
+        TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
+          (native_string_lit "@Tuple") tupleDecl
+          native_nat_zero (native_int_to_nat n)
+          (__eo_to_smt x) (__eo_to_smt y) hUpdaterNN
+      have hIteNN :
+          term_has_non_none_type
+            (SmtTerm.ite
+              (SmtTerm.Apply
+                (SmtTerm.DtTester
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero)
+                (__eo_to_smt x))
+              (__eo_to_smt_updater_rec
+                (SmtTerm.DtSel
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero
+                  (native_int_to_nat n))
+                (__smtx_dt_num_sels
+                  (__smtx_dd_lookup
+                    (native_string_lit "@Tuple")
+                    tupleDecl)
+                  native_nat_zero)
+                (__eo_to_smt x) (__eo_to_smt y)
+                (SmtTerm.DtCons
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero))
+              (__eo_to_smt x)) := by
+        unfold term_has_non_none_type
+        simpa [__eo_to_smt_updater, native_ite,
+          hIdxLt] using hUpdaterNN
+      rcases ite_args_of_non_none hIteNN with
+        ⟨T, _hCond, hThen, _hElse, hT⟩
+      have hRecNN :
+          __smtx_typeof
+              (__eo_to_smt_updater_rec
+                (SmtTerm.DtSel
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero
+                  (native_int_to_nat n))
+                (__smtx_dt_num_sels
+                  (__smtx_dd_lookup
+                    (native_string_lit "@Tuple")
+                    tupleDecl)
+                  native_nat_zero)
+                (__eo_to_smt x) (__eo_to_smt y)
+                (SmtTerm.DtCons
+                  (native_string_lit "@Tuple")
+                  tupleDecl native_nat_zero)) ≠
+            SmtType.None := by
+        rw [hThen]
+        exact hT
+      refine ⟨?_, ?_, ?_⟩
+      · exact
+          eo_to_smt_nat_is_valid_of_smt_numeral_nonneg
+            hIdx hNonneg
+      · unfold eoHasSmtTranslation
         rw [hTy]
-        simp [__eo_to_smt_tuple_update])
+        intro h
+        cases h
+      · exact
+          TranslationProofs.eo_to_smt_updater_rec_update_arg_non_none_of_non_none
+            (native_string_lit "@Tuple") tupleDecl
+            native_nat_zero (native_int_to_nat n)
+            (__smtx_dt_num_sels
+              (__smtx_dd_lookup
+                (native_string_lit "@Tuple") tupleDecl)
+              native_nat_zero)
+            (__eo_to_smt x) (__eo_to_smt y)
+            (SmtTerm.DtCons
+              (native_string_lit "@Tuple") tupleDecl
+              native_nat_zero)
+            (by intro s d i j h; cases h)
+            (by intro s d i h; cases h)
+            hIdxLt hRecNN
+    next => simp at hTrans
+  next => simp at hTrans
 
 theorem update_index_sel_and_args_have_smt_translation
     {idx x y : Term}
@@ -5405,33 +5173,29 @@ by
           (__eo_to_smt x)) := by
     unfold term_has_non_none_type
     exact hTrans
-  cases hLo : __eo_to_smt lo with
-  | Numeral n1 =>
-      cases hHi : __eo_to_smt hi with
-      | Numeral n2 =>
-          have hNN' :
-              term_has_non_none_type
-                (SmtTerm.re_loop (SmtTerm.Numeral n1)
-                  (SmtTerm.Numeral n2) (__eo_to_smt x)) := by
-            simpa [hLo, hHi] using hNN
-          rcases re_loop_arg_of_non_none hNN' with ⟨hn1, hn2, hXTy⟩
-          refine ⟨?_, ?_, ?_⟩
-          · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hLo hn1
-          · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hHi hn2
-          · unfold eoHasSmtTranslation
-            rw [hXTy]
-            intro h
-            cases h
-      | _ =>
-          exfalso
-          unfold term_has_non_none_type at hNN
-          exact hNN (by
-            simp [hLo, hHi, __smtx_typeof, __smtx_typeof_re_loop])
-  | _ =>
-      exfalso
-      unfold term_has_non_none_type at hNN
-      exact hNN (by
-        simp [hLo, __smtx_typeof, __smtx_typeof_re_loop])
+  -- Only numeral bounds type `re_loop`: split on the arms of
+  -- `__smtx_typeof_re_loop`, not on every shape of the bounds' translations.
+  obtain ⟨n1, n2, hLo, hHi⟩ :
+      ∃ n1 n2, __eo_to_smt lo = SmtTerm.Numeral n1 ∧
+        __eo_to_smt hi = SmtTerm.Numeral n2 := by
+    rw [typeof_re_loop_eq] at hTrans
+    unfold __smtx_typeof_re_loop at hTrans
+    split at hTrans
+    · next n1 n2 hLo hHi _ => exact ⟨n1, n2, hLo, hHi⟩
+    · exact absurd rfl hTrans
+  have hNN' :
+      term_has_non_none_type
+        (SmtTerm.re_loop (SmtTerm.Numeral n1)
+          (SmtTerm.Numeral n2) (__eo_to_smt x)) := by
+    simpa [hLo, hHi] using hNN
+  rcases re_loop_arg_of_non_none hNN' with ⟨hn1, hn2, hXTy⟩
+  refine ⟨?_, ?_, ?_⟩
+  · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hLo hn1
+  · exact eo_to_smt_nat_is_valid_of_smt_numeral_nonneg hHi hn2
+  · unfold eoHasSmtTranslation
+    rw [hXTy]
+    intro h
+    cases h
 
 theorem is_closed_rec_apply_extract_eq_and_bool_of_has_smt_translation
     {hi lo x env : Term} {vars : List SmtVarKey}
@@ -5498,13 +5262,10 @@ theorem eo_is_closed_rec_apply_eq_of_not_quantifier
   __eo_is_closed_rec (Term.Apply f x) env =
     __eo_and (__eo_is_closed_rec f env) (__eo_is_closed_rec x env) :=
 by
-  cases hEnv <;> cases f <;> try simp [__eo_is_closed_rec]
-  all_goals
-    rename_i g vs
-    cases g <;> try simp [__eo_is_closed_rec]
-  all_goals
-    rename_i op
-    cases op <;> simp_all [__eo_is_closed_rec]
+  -- The generic `Apply` arm applies: its side conditions follow from the
+  -- three binder hypotheses and `env ≠ Stuck`.
+  have hEnvNe := hEnv.ne_stuck
+  simp [__eo_is_closed_rec, hEnvNe, hNotForall, hNotExists, hNotLambda]
 
 theorem is_closed_rec_apply_generic_eq_and_bool_of_parts
     {f x env : Term} {vars : List SmtVarKey}
@@ -5643,11 +5404,17 @@ by
   | zero =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> simp_all
+      -- Each arm equates distinct constructors (of `SmtTerm` or of `Nat`).
+      split at h <;> contradiction
   | succ k ih =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> first | exact ih _ _ h | simp_all
+      split at h
+      · contradiction
+      · next n hn =>
+          cases hn
+          exact ih _ _ h
+      · contradiction
 
 theorem eo_to_smt_quant_skolemize_ne_dt_tester_closed
     (vs : Term) (G : SmtTerm) (n : native_Nat) (s : native_String)
@@ -5658,11 +5425,17 @@ by
   | zero =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> simp_all
+      -- Each arm equates distinct constructors (of `SmtTerm` or of `Nat`).
+      split at h <;> contradiction
   | succ k ih =>
       intro h
       unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h <;> first | exact ih _ _ h | simp_all
+      split at h
+      · contradiction
+      · next n hn =>
+          cases hn
+          exact ih _ _ h
+      · contradiction
 
 theorem eo_to_smt_quant_skolemize_top_ne_dt_sel_closed
     (q idx : Term) (s : native_String) (d : SmtDatatypeDecl)
@@ -5731,18 +5504,10 @@ theorem quant_skolemize_apply_generic_type
         (__smtx_typeof (__eo_to_smt (Term._at_quantifiers_skolemize q idx)))
         (__smtx_typeof (__eo_to_smt x)) :=
 by
-  change
-    generic_apply_type (__eo_to_smt (Term._at_quantifiers_skolemize q idx))
-      (__eo_to_smt x)
-  unfold generic_apply_type
-  cases hHead : __eo_to_smt (Term._at_quantifiers_skolemize q idx)
-  <;> simp [__smtx_typeof]
-  · exact
-      (eo_to_smt_quant_skolemize_top_ne_dt_sel_closed q idx _ _ _ _
-        hHead).elim
-  · exact
-      (eo_to_smt_quant_skolemize_top_ne_dt_tester_closed q idx _ _ _
-        hHead).elim
+  -- The head is neither a selector nor a tester, so the generic arm applies.
+  exact generic_apply_type_of_non_datatype_head
+    (eo_to_smt_quant_skolemize_top_ne_dt_sel_closed q idx)
+    (eo_to_smt_quant_skolemize_top_ne_dt_tester_closed q idx)
 
 theorem at_const_apply_generic_type
     (i j x : Term) :
@@ -5753,16 +5518,10 @@ theorem at_const_apply_generic_type
         (__smtx_typeof (__eo_to_smt (Term.UOp2 UserOp2._at_const i j)))
         (__smtx_typeof (__eo_to_smt x)) :=
 by
-  change
-    generic_apply_type (__eo_to_smt (Term.UOp2 UserOp2._at_const i j))
-      (__eo_to_smt x)
-  unfold generic_apply_type
-  cases hHead : __eo_to_smt (Term.UOp2 UserOp2._at_const i j)
-  <;> simp [__smtx_typeof]
-  · exact
-      (TranslationProofs.eo_to_smt_at_const_ne_dt_sel i j _ _ _ _ hHead).elim
-  · exact
-      (TranslationProofs.eo_to_smt_at_const_ne_dt_tester i j _ _ _ hHead).elim
+  -- The head is neither a selector nor a tester, so the generic arm applies.
+  exact generic_apply_type_of_non_datatype_head
+    (TranslationProofs.eo_to_smt_at_const_ne_dt_sel i j)
+    (TranslationProofs.eo_to_smt_at_const_ne_dt_tester i j)
 
 theorem false_of_apply_uop2_translate_apply_none {P : Prop}
     {op : UserOp2} {i j x : Term}
@@ -5836,11 +5595,7 @@ theorem generic_apply_type_of_non_special_head_closed
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
     generic_apply_type f x :=
 by
-  unfold generic_apply_type
-  cases f
-  case DtSel s d i j => exact absurd rfl (hSel s d i j)
-  case DtTester s d i => exact absurd rfl (hTester s d i)
-  all_goals simp [__smtx_typeof]
+  exact generic_apply_type_of_non_datatype_head hSel hTester
 
 theorem typeof_generic_apply_non_function_head_eq_none_closed
     (f x : SmtTerm)
@@ -5889,10 +5644,19 @@ theorem smtx_typeof_smt_apply_arg_none_eq_none_closed
     (hx : __smtx_typeof x = SmtType.None) :
     __smtx_typeof (SmtTerm.Apply f x) = SmtType.None :=
 by
-  cases f <;>
-    simp [__smtx_typeof, hx, smtx_typeof_apply_arg_none_eq_none_closed,
-      smtx_typeof_guard_none_eq_none_closed,
+  -- Selector and tester heads have their own typing arms; every other head
+  -- types generically, from the argument's type `None`.
+  by_cases hSel : ∃ s d i j, f = SmtTerm.DtSel s d i j
+  · obtain ⟨s, d, i, j, rfl⟩ := hSel
+    rw [typeof_dt_sel_apply_eq, hx, smtx_typeof_apply_arg_none_eq_none_closed,
       smtx_typeof_guard_wf_none_eq_none_closed]
+  by_cases hTester : ∃ s d i, f = SmtTerm.DtTester s d i
+  · obtain ⟨s, d, i, rfl⟩ := hTester
+    rw [typeof_dt_tester_apply_eq, hx, smtx_typeof_apply_arg_none_eq_none_closed,
+      smtx_typeof_guard_none_eq_none_closed]
+  simp only [not_exists] at hSel hTester
+  rw [generic_apply_type_of_non_datatype_head hSel hTester, hx,
+    smtx_typeof_apply_arg_none_eq_none_closed]
 
 theorem false_of_apply_apply_generic_raw_list_has_smt_translation
     {P : Prop} {q v vs body : Term}
@@ -6466,11 +6230,8 @@ theorem eo_list_concat_nil_left_eq_of_env
     (hEnv : EoSmtVarEnv env vars) :
   __eo_list_concat Term.__eo_List_cons Term.__eo_List_nil env = env :=
 by
-  have hNilList :
-      __eo_is_list Term.__eo_List_cons Term.__eo_List_nil =
-        Term.Boolean true := by
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-      __eo_requires, __eo_is_ok, native_ite, native_teq, native_not]
+  -- The empty environment is a list: no need to unfold `__eo_is_list_nil`.
+  have hNilList := (EoSmtVarEnv.nil).is_list
   have hEnvList := hEnv.is_list
   have hEnvNil := hEnv.get_nil_eq
   have hNilNil := (EoSmtVarEnv.nil).get_nil_eq
@@ -16410,6 +16171,38 @@ theorem is_closed_rec_apply_apply_apply_apply_uop_any_eq_and_bool_of_has_smt_tra
           env =
         Term.Boolean b :=
 by
+  -- Every operator but the three below takes the generic arm. Its proof does not
+  -- depend on the operator, so build it once rather than in each goal of `cases op`.
+  have hGeneric := fun (hTranslate : _) =>
+    is_closed_rec_apply_generic_eq_and_bool_of_has_smt_translation
+      hEnv
+      (by
+        intro q v vs hEq
+        cases hEq
+        rcases
+            is_closed_rec_list_branch_head_term_quantifier_of_has_smt_translation
+              hTrans with hForall | hExists
+        · cases hForall
+        · cases hExists)
+      (by intro vs hEq; cases hEq)
+      (by intro vs hEq; cases hEq)
+      hTranslate
+      (generic_apply_type_of_non_special_head_closed _ _
+        (by
+          intro s d i j hSel
+          exact
+            TranslationProofs.eo_to_smt_apply_ne_dt_sel
+              _ _ s d i j hSel)
+        (by
+          intro s d i hTester
+          exact
+            TranslationProofs.eo_to_smt_apply_ne_dt_tester
+              _ _ s d i hTester))
+      hTrans
+      (fun hFTrans =>
+        is_closed_rec_apply_apply_apply_uop_any_eq_and_bool_of_has_smt_translation
+          root hEnv hWLt hZLt hYLt hFTrans ih)
+      (fun hXTrans => ih hXLt hEnv hXTrans)
   cases op
   case lambda =>
     exact is_closed_rec_lam_spine_eq_and_bool
@@ -16445,37 +16238,7 @@ by
         hWTrans hZTrans hYTrans hXTrans
         (fun hw => ih hWLt hEnv hw) (fun hz => ih hZLt hEnv hz)
         (fun hy => ih hYLt hEnv hy) (fun hx => ih hXLt hEnv hx)
-  all_goals
-    exact
-      is_closed_rec_apply_generic_eq_and_bool_of_has_smt_translation
-        hEnv
-        (by
-          intro q v vs hEq
-          cases hEq
-          rcases
-              is_closed_rec_list_branch_head_term_quantifier_of_has_smt_translation
-                hTrans with hForall | hExists
-          · cases hForall
-          · cases hExists)
-        (by intro vs hEq; cases hEq)
-        (by intro vs hEq; cases hEq)
-        (by rfl)
-        (generic_apply_type_of_non_special_head_closed _ _
-          (by
-            intro s d i j hSel
-            exact
-              TranslationProofs.eo_to_smt_apply_ne_dt_sel
-                _ _ s d i j hSel)
-          (by
-            intro s d i hTester
-            exact
-              TranslationProofs.eo_to_smt_apply_ne_dt_tester
-                _ _ s d i hTester))
-        hTrans
-        (fun hFTrans =>
-          is_closed_rec_apply_apply_apply_uop_any_eq_and_bool_of_has_smt_translation
-            root hEnv hWLt hZLt hYLt hFTrans ih)
-        (fun hXTrans => ih hXLt hEnv hXTrans)
+  all_goals exact hGeneric rfl
 
 theorem apply_dt_sel_arg_has_smt_translation_of_has_smt_translation
     {s : native_String} {d : DatatypeDecl} {i j : native_Nat} {x : Term}
@@ -16783,9 +16546,11 @@ by
       case Var name T =>
         exact is_closed_rec_var_eq_and_bool_any hEnv name T
       all_goals
+        -- Both functions return `true` on the remaining atoms once `env` is
+        -- known not to be `Stuck`.
         refine ⟨?_, ?_⟩
-        · cases hEnv <;> simp [__is_closed_rec, __eo_is_closed_rec]
-        · exact ⟨true, by cases hEnv <;> simp [__eo_is_closed_rec]⟩
+        · simp [__is_closed_rec, __eo_is_closed_rec, hEnv.ne_stuck]
+        · exact ⟨true, by simp [__eo_is_closed_rec, hEnv.ne_stuck]⟩
 termination_by n
 decreasing_by
   all_goals omega

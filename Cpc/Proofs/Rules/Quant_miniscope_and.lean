@@ -78,9 +78,12 @@ private theorem smtx_typeof_and_args_of_bool
       __smtx_typeof B = SmtType.Bool := by
   intro hTy
   rw [typeof_and_eq] at hTy
-  cases hA : __smtx_typeof A <;>
-    cases hB : __smtx_typeof B <;>
-    simp [hA, hB, native_ite, native_Teq] at hTy ⊢
+  -- Each operand that is not `Bool` makes the `and` `None`.
+  by_cases hA : __smtx_typeof A = SmtType.Bool
+  · by_cases hB : __smtx_typeof B = SmtType.Bool
+    · exact ⟨hA, hB⟩
+    · simp [hA, hB, native_ite, native_Teq] at hTy
+  · simp [hA, native_ite, native_Teq] at hTy
 
 private theorem smtx_typeof_exists_tail_bool_of_cons_bool
     (s : native_String) (T xs : Term) (body : SmtTerm) :
@@ -128,53 +131,52 @@ private theorem smtx_type_wf_of_exists_cons_bool
   exact smtx_typeof_guard_wf_wf_of_non_none
     (__eo_to_smt_type T) SmtType.Bool hGuardNN
 
+/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
+and any other term, which translates to `None` whatever the body. -/
+private theorem eo_to_smt_exists_cases (xs : Term) :
+    xs = Term.__eo_List_nil ∨
+      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
+      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
+  by_cases hNil : xs = Term.__eo_List_nil
+  · exact Or.inl hNil
+  by_cases hCons :
+      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
+  · exact Or.inr (Or.inl hCons)
+  refine Or.inr (Or.inr fun F => ?_)
+  unfold __eo_to_smt_exists
+  split
+  · exact absurd rfl hNil
+  · exact absurd ⟨_, _, _, rfl⟩ hCons
+  · rfl
+
 private theorem smtx_typeof_eo_to_smt_exists_same_binders
     (xs : Term) (body body' : SmtTerm) :
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __smtx_typeof body' = SmtType.Bool ->
     __smtx_typeof (__eo_to_smt_exists xs body') = SmtType.Bool := by
   intro hTy hBody'
-  cases hxs : xs
-  case __eo_List_nil =>
-      subst hxs
-      simpa [__eo_to_smt_exists] using hBody'
-  case Apply f a =>
-      subst hxs
-      cases f with
-      | Apply g y =>
-          cases g with
-          | __eo_List_cons =>
-              cases y with
-              | Var name T =>
-                  cases name with
-                  | String s =>
-                      have hTail :
-                          __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
-                        smtx_typeof_exists_tail_bool_of_cons_bool s T a body hTy
-                      have hTail' :
-                          __smtx_typeof (__eo_to_smt_exists a body') = SmtType.Bool :=
-                        smtx_typeof_eo_to_smt_exists_same_binders a body body'
-                          hTail hBody'
-                      have hWF :
-                          __smtx_type_wf (__eo_to_smt_type T) = true :=
-                        smtx_type_wf_of_exists_cons_bool s T a body hTy
-                      change
-                        __smtx_typeof
-                          (SmtTerm.exists s (__eo_to_smt_type T)
-                            (__eo_to_smt_exists a body')) = SmtType.Bool
-                      rw [smtx_typeof_exists_term_eq, hTail']
-                      simp [native_ite, native_Teq, __smtx_typeof_guard_wf, hWF]
-                  | _ =>
-                      simp [__eo_to_smt_exists] at hTy
-              | _ =>
-                  simp [__eo_to_smt_exists] at hTy
-          | _ =>
-              simp [__eo_to_smt_exists] at hTy
-      | _ =>
-          simp [__eo_to_smt_exists] at hTy
-  all_goals
-      subst hxs
-      simp [__eo_to_smt_exists] at hTy
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · simpa [__eo_to_smt_exists] using hBody'
+  · have hTail :
+        __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
+      smtx_typeof_exists_tail_bool_of_cons_bool s T a body hTy
+    have hTail' :
+        __smtx_typeof (__eo_to_smt_exists a body') = SmtType.Bool :=
+      smtx_typeof_eo_to_smt_exists_same_binders a body body' hTail hBody'
+    have hWF :
+        __smtx_type_wf (__eo_to_smt_type T) = true :=
+      smtx_type_wf_of_exists_cons_bool s T a body hTy
+    change
+      __smtx_typeof
+        (SmtTerm.exists s (__eo_to_smt_type T)
+          (__eo_to_smt_exists a body')) = SmtType.Bool
+    rw [smtx_typeof_exists_term_eq, hTail']
+    simp [native_ite, native_Teq, __smtx_typeof_guard_wf, hWF]
+  · rw [hNone] at hTy
+    exact False.elim (TranslationProofs.smtx_typeof_none_ne_bool hTy)
+-- The shape lemma hides the structural recursion: the call is on the tail of `xs`.
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem false_of_smtx_typeof_none_bool :
     __smtx_typeof SmtTerm.None = SmtType.Bool -> False := by
@@ -259,239 +261,131 @@ private theorem smtx_model_eval_exists_not_and_true_iff
       __smtx_model_eval M (__eo_to_smt_exists xs (SmtTerm.not A)) =
           SmtValue.Boolean true ∨
         __smtx_model_eval M (__eo_to_smt_exists xs (SmtTerm.not B)) =
-          SmtValue.Boolean true)
-  | Term.__eo_List_nil, A, B => by
-      intro hA hB
-      have hANot : __smtx_typeof (SmtTerm.not A) = SmtType.Bool := by
-        simpa [__eo_to_smt_exists] using hA
-      have hBNot : __smtx_typeof (SmtTerm.not B) = SmtType.Bool := by
-        simpa [__eo_to_smt_exists] using hB
-      have hATy : __smtx_typeof A = SmtType.Bool :=
-        smtx_typeof_not_arg_of_bool A hANot
-      have hBTy : __smtx_typeof B = SmtType.Bool :=
-        smtx_typeof_not_arg_of_bool B hBNot
-      rcases smt_model_eval_bool_is_boolean M hM A hATy with ⟨a, ha⟩
-      rcases smt_model_eval_bool_is_boolean M hM B hBTy with ⟨b, hb⟩
-      cases a <;> cases b <;>
-        simp [__eo_to_smt_exists, __smtx_model_eval, ha, hb,
-          __smtx_model_eval_not, __smtx_model_eval_and, SmtEval.native_not,
-          SmtEval.native_and]
-  | Term.Apply f a, A, B => by
-      intro hA hB
-      cases f with
-      | Apply g y =>
-          cases g with
-          | __eo_List_cons =>
-              cases y with
-              | Var name T =>
-                  cases name with
-                  | String s =>
-                      have hTailA :
-                          __smtx_typeof
-                              (__eo_to_smt_exists a (SmtTerm.not A)) =
-                            SmtType.Bool :=
-                        smtx_typeof_exists_tail_bool_of_cons_bool s T a
-                          (SmtTerm.not A) hA
-                      have hTailB :
-                          __smtx_typeof
-                              (__eo_to_smt_exists a (SmtTerm.not B)) =
-                            SmtType.Bool :=
-                        smtx_typeof_exists_tail_bool_of_cons_bool s T a
-                          (SmtTerm.not B) hB
-                      have hWF :
-                          __smtx_type_wf (__eo_to_smt_type T) = true :=
-                        smtx_type_wf_of_exists_cons_bool s T a
-                          (SmtTerm.not A) hA
-                      classical
-                      let P : Prop :=
-                        ∃ v : SmtValue,
-                          __smtx_typeof_value v = __eo_to_smt_type T ∧
-                            __smtx_value_canonical M.usortDom v = true ∧
-                            __smtx_model_eval
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                (__eo_to_smt_exists a
-                                  (SmtTerm.not (SmtTerm.and A B))) =
-                              SmtValue.Boolean true
-                      let Q : Prop :=
-                        ∃ v : SmtValue,
-                          __smtx_typeof_value v = __eo_to_smt_type T ∧
-                            __smtx_value_canonical M.usortDom v = true ∧
-                            __smtx_model_eval
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                (__eo_to_smt_exists a (SmtTerm.not A)) =
-                              SmtValue.Boolean true
-                      let R : Prop :=
-                        ∃ v : SmtValue,
-                          __smtx_typeof_value v = __eo_to_smt_type T ∧
-                            __smtx_value_canonical M.usortDom v = true ∧
-                            __smtx_model_eval
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                (__eo_to_smt_exists a (SmtTerm.not B)) =
-                              SmtValue.Boolean true
-                      have hPQR : P ↔ Q ∨ R := by
-                        constructor
-                        · intro hSat
-                          rcases hSat with ⟨v, hv, hCan, hEval⟩
-                          have hPush :
-                              model_wf
-                                (native_model_push M s (__eo_to_smt_type T) v) :=
-                            model_total_typed_push hM s (__eo_to_smt_type T) v hWF
-                              hv (by
-                                rw [value_canonical_bool_eq_true]
-                                exact hCan)
-                          have hRec :=
-                            smtx_model_eval_exists_not_and_true_iff
-                              (native_model_push M s (__eo_to_smt_type T) v)
-                              hPush a A B hTailA hTailB
-                          rcases hRec.1 hEval with hLeft | hRight
-                          · exact Or.inl ⟨v, hv, hCan, hLeft⟩
-                          · exact Or.inr ⟨v, hv, hCan, hRight⟩
-                        · intro hSat
-                          rcases hSat with hLeft | hRight
-                          · rcases hLeft with ⟨v, hv, hCan, hEval⟩
-                            refine ⟨v, hv, hCan, ?_⟩
-                            have hPush :
-                                model_wf
-                                  (native_model_push M s (__eo_to_smt_type T) v) :=
-                              model_total_typed_push hM s (__eo_to_smt_type T) v hWF
-                                hv (by
-                                  rw [value_canonical_bool_eq_true]
-                                  exact hCan)
-                            have hRec :=
-                              smtx_model_eval_exists_not_and_true_iff
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                hPush a A B hTailA hTailB
-                            exact hRec.2 (Or.inl hEval)
-                          · rcases hRight with ⟨v, hv, hCan, hEval⟩
-                            refine ⟨v, hv, hCan, ?_⟩
-                            have hPush :
-                                model_wf
-                                  (native_model_push M s (__eo_to_smt_type T) v) :=
-                              model_total_typed_push hM s (__eo_to_smt_type T) v hWF
-                                hv (by
-                                  rw [value_canonical_bool_eq_true]
-                                  exact hCan)
-                            have hRec :=
-                              smtx_model_eval_exists_not_and_true_iff
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                hPush a A B hTailA hTailB
-                            exact hRec.2 (Or.inr hEval)
-                      have hQR : ((¬ Q) -> R) ↔ Q ∨ R := by
-                        constructor
-                        · intro h
-                          by_cases hq : Q
-                          · exact Or.inl hq
-                          · exact Or.inr (h hq)
-                        · intro h hq
-                          rcases h with hq' | hr
-                          · exact False.elim (hq hq')
-                          · exact hr
-                      simpa [P, Q, R, __eo_to_smt_exists, __smtx_model_eval,
-                        hPQR] using hQR
-                  | _ =>
-                      exact False.elim (false_of_smtx_typeof_none_bool
-                        (by simpa [__eo_to_smt_exists] using hA))
-              | _ =>
-                  exact False.elim (false_of_smtx_typeof_none_bool
-                    (by simpa [__eo_to_smt_exists] using hA))
-          | _ =>
-              exact False.elim (false_of_smtx_typeof_none_bool
-                (by simpa [__eo_to_smt_exists] using hA))
-      | _ =>
-          exact False.elim (false_of_smtx_typeof_none_bool
-            (by simpa [__eo_to_smt_exists] using hA))
-  | Term.UOp _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.UOp1 _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.UOp2 _ _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.UOp3 _ _ _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.__eo_List, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.__eo_List_cons, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Bool, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Boolean _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Numeral _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Rational _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.String _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Binary _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Type, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Stuck, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.FunType, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.Var _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.DatatypeType _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.DatatypeTypeRef _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.DtcAppType _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.DtCons _ _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.DtSel _ _ _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.USort _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
-  | Term.UConst _ _, A, B => by
-      intro hA _hB
-      exact False.elim (false_of_smtx_typeof_none_bool
-        (by simpa [__eo_to_smt_exists] using hA))
+          SmtValue.Boolean true) := fun xs A B => by
+  intro hA hB
+  -- Every shape other than `nil` and a cons of a `String` variable translates to `None`.
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · have hANot : __smtx_typeof (SmtTerm.not A) = SmtType.Bool := by
+      simpa [__eo_to_smt_exists] using hA
+    have hBNot : __smtx_typeof (SmtTerm.not B) = SmtType.Bool := by
+      simpa [__eo_to_smt_exists] using hB
+    have hATy : __smtx_typeof A = SmtType.Bool :=
+      smtx_typeof_not_arg_of_bool A hANot
+    have hBTy : __smtx_typeof B = SmtType.Bool :=
+      smtx_typeof_not_arg_of_bool B hBNot
+    rcases smt_model_eval_bool_is_boolean M hM A hATy with ⟨a, ha⟩
+    rcases smt_model_eval_bool_is_boolean M hM B hBTy with ⟨b, hb⟩
+    cases a <;> cases b <;>
+      simp [__eo_to_smt_exists, __smtx_model_eval, ha, hb,
+        __smtx_model_eval_not, __smtx_model_eval_and, SmtEval.native_not,
+        SmtEval.native_and]
+  · have hTailA :
+        __smtx_typeof
+            (__eo_to_smt_exists a (SmtTerm.not A)) =
+          SmtType.Bool :=
+      smtx_typeof_exists_tail_bool_of_cons_bool s T a
+        (SmtTerm.not A) hA
+    have hTailB :
+        __smtx_typeof
+            (__eo_to_smt_exists a (SmtTerm.not B)) =
+          SmtType.Bool :=
+      smtx_typeof_exists_tail_bool_of_cons_bool s T a
+        (SmtTerm.not B) hB
+    have hWF :
+        __smtx_type_wf (__eo_to_smt_type T) = true :=
+      smtx_type_wf_of_exists_cons_bool s T a
+        (SmtTerm.not A) hA
+    classical
+    let P : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a
+                (SmtTerm.not (SmtTerm.and A B))) =
+            SmtValue.Boolean true
+    let Q : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a (SmtTerm.not A)) =
+            SmtValue.Boolean true
+    let R : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a (SmtTerm.not B)) =
+            SmtValue.Boolean true
+    have hPQR : P ↔ Q ∨ R := by
+      constructor
+      · intro hSat
+        rcases hSat with ⟨v, hv, hCan, hEval⟩
+        have hPush :
+            model_wf
+              (native_model_push M s (__eo_to_smt_type T) v) :=
+          model_total_typed_push hM s (__eo_to_smt_type T) v hWF
+            hv (by
+              rw [value_canonical_bool_eq_true]
+              exact hCan)
+        have hRec :=
+          smtx_model_eval_exists_not_and_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            hPush a A B hTailA hTailB
+        rcases hRec.1 hEval with hLeft | hRight
+        · exact Or.inl ⟨v, hv, hCan, hLeft⟩
+        · exact Or.inr ⟨v, hv, hCan, hRight⟩
+      · intro hSat
+        rcases hSat with hLeft | hRight
+        · rcases hLeft with ⟨v, hv, hCan, hEval⟩
+          refine ⟨v, hv, hCan, ?_⟩
+          have hPush :
+              model_wf
+                (native_model_push M s (__eo_to_smt_type T) v) :=
+            model_total_typed_push hM s (__eo_to_smt_type T) v hWF
+              hv (by
+                rw [value_canonical_bool_eq_true]
+                exact hCan)
+          have hRec :=
+            smtx_model_eval_exists_not_and_true_iff
+              (native_model_push M s (__eo_to_smt_type T) v)
+              hPush a A B hTailA hTailB
+          exact hRec.2 (Or.inl hEval)
+        · rcases hRight with ⟨v, hv, hCan, hEval⟩
+          refine ⟨v, hv, hCan, ?_⟩
+          have hPush :
+              model_wf
+                (native_model_push M s (__eo_to_smt_type T) v) :=
+            model_total_typed_push hM s (__eo_to_smt_type T) v hWF
+              hv (by
+                rw [value_canonical_bool_eq_true]
+                exact hCan)
+          have hRec :=
+            smtx_model_eval_exists_not_and_true_iff
+              (native_model_push M s (__eo_to_smt_type T) v)
+              hPush a A B hTailA hTailB
+          exact hRec.2 (Or.inr hEval)
+    have hQR : ((¬ Q) -> R) ↔ Q ∨ R := by
+      constructor
+      · intro h
+        by_cases hq : Q
+        · exact Or.inl hq
+        · exact Or.inr (h hq)
+      · intro h hq
+        rcases h with hq' | hr
+        · exact False.elim (hq hq')
+        · exact hr
+    simpa [P, Q, R, __eo_to_smt_exists, __smtx_model_eval,
+      hPQR] using hQR
+  · rw [hNone] at hA
+    exact False.elim (false_of_smtx_typeof_none_bool hA)
+-- The shape lemma hides the structural recursion: the call is on the tail of `xs`.
+termination_by xs _ _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smtx_model_eval_forall_and
     (M : SmtModel) (hM : model_wf M)
@@ -549,62 +443,37 @@ private theorem smtx_model_eval_exists_not_true_true_iff
     __smtx_model_eval M
         (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.Boolean true))) =
         SmtValue.Boolean true ↔ False := by
-  cases hxs : xs
-  case __eo_List_nil =>
-      subst hxs
-      simp [__eo_to_smt_exists, __smtx_model_eval,
-        __smtx_model_eval_not, SmtEval.native_not]
-  case Apply f a =>
-      subst hxs
-      cases hf : f
-      case Apply g y =>
-          subst hf
-          cases hg : g
-          case __eo_List_cons =>
-              subst hg
-              cases hy : y
-              case Var name T =>
-                  subst hy
-                  cases hname : name
-                  case String s =>
-                      subst hname
-                      classical
-                      let P : Prop :=
-                        ∃ v : SmtValue,
-                          __smtx_typeof_value v = __eo_to_smt_type T ∧
-                            __smtx_value_canonical M.usortDom v = true ∧
-                            __smtx_model_eval
-                                (native_model_push M s (__eo_to_smt_type T) v)
-                                (__eo_to_smt_exists a
-                                  (SmtTerm.not (SmtTerm.Boolean true))) =
-                              SmtValue.Boolean true
-                      have hPFalse : P ↔ False := by
-                        constructor
-                        · intro hSat
-                          rcases hSat with ⟨v, _hv, _hCan, hEval⟩
-                          exact
-                            (smtx_model_eval_exists_not_true_true_iff
-                              (native_model_push M s (__eo_to_smt_type T) v)
-                              a).1 hEval
-                        · intro hFalse
-                          exact False.elim hFalse
-                      have hPropEq : P = False := propext hPFalse
-                      simp [P, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
-                  all_goals
-                    subst hname
-                    simp [__eo_to_smt_exists, __smtx_model_eval]
-              all_goals
-                subst hy
-                simp [__eo_to_smt_exists, __smtx_model_eval]
-          all_goals
-            subst hg
-            simp [__eo_to_smt_exists, __smtx_model_eval]
-      all_goals
-        subst hf
-        simp [__eo_to_smt_exists, __smtx_model_eval]
-  all_goals
-    subst hxs
-    simp [__eo_to_smt_exists, __smtx_model_eval]
+  -- Every shape other than `nil` and a cons of a `String` variable translates to `None`.
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · simp [__eo_to_smt_exists, __smtx_model_eval,
+      __smtx_model_eval_not, SmtEval.native_not]
+  · classical
+    let P : Prop :=
+      ∃ v : SmtValue,
+        __smtx_typeof_value v = __eo_to_smt_type T ∧
+          __smtx_value_canonical M.usortDom v = true ∧
+          __smtx_model_eval
+              (native_model_push M s (__eo_to_smt_type T) v)
+              (__eo_to_smt_exists a
+                (SmtTerm.not (SmtTerm.Boolean true))) =
+            SmtValue.Boolean true
+    have hPFalse : P ↔ False := by
+      constructor
+      · intro hSat
+        rcases hSat with ⟨v, _hv, _hCan, hEval⟩
+        exact
+          (smtx_model_eval_exists_not_true_true_iff
+            (native_model_push M s (__eo_to_smt_type T) v)
+            a).1 hEval
+      · intro hFalse
+        exact False.elim hFalse
+    have hPropEq : P = False := propext hPFalse
+    simp [P, __eo_to_smt_exists, __smtx_model_eval, hPropEq]
+  · rw [hNone]
+    simp [__smtx_model_eval]
+-- The shape lemma hides the structural recursion: the call is on the tail of `xs`.
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem smtx_model_eval_exists_not_true_false
     (M : SmtModel) (hM : model_wf M) (xs : Term) :
@@ -673,12 +542,9 @@ private theorem mk_quant_miniscope_and_and_tail_ne_stuck
     __mk_quant_miniscope_and x fs ≠ Term.Stuck := by
   intro hx hNN hTail
   apply hNN
-  cases x <;>
-    simp [qand, __mk_quant_miniscope_and, __eo_mk_apply,
-      hTail] at hx ⊢
-  all_goals
-    change __smtx_typeof SmtTerm.None = SmtType.None
-    exact TranslationProofs.smtx_typeof_none
+  -- `simp`'s discharger passes the `Stuck` arm of `__mk_quant_miniscope_and` with `hx`.
+  simp [qand, __mk_quant_miniscope_and, __eo_mk_apply, hTail,
+    smtx_typeof_eo_to_smt_stuck_none]
 
 private theorem mk_quant_miniscope_and_and_eq
     (x f fs : Term) :
@@ -687,8 +553,8 @@ private theorem mk_quant_miniscope_and_and_eq
     __mk_quant_miniscope_and x (qand f fs) =
       qand (qforall x f) (__mk_quant_miniscope_and x fs) := by
   intro hx hTail
-  cases x <;>
-    simp [qand, qforall, __mk_quant_miniscope_and, __eo_mk_apply] at hx ⊢
+  -- `simp`'s discharger passes the `Stuck` arms with `hx` and `hTail`.
+  simp [qand, qforall, __mk_quant_miniscope_and, __eo_mk_apply]
 
 private theorem mk_quant_miniscope_and_invalid_type_none
     (x F : Term) :
@@ -728,369 +594,242 @@ private theorem smtx_model_eval_quant_miniscope_and_mk
     RuleProofs.eo_has_bool_type
       (qeq (qforall x F) (__mk_quant_miniscope_and x F)) ->
     __smtx_model_eval M (__eo_to_smt (qforall x F)) =
-      __smtx_model_eval M (__eo_to_smt (__mk_quant_miniscope_and x F))
-  | Term.Boolean true => by
-      intro hBool
-      by_cases hx : x = Term.Stuck
-      · subst x
-        have hRhsNN :=
-          qeq_rhs_non_none_of_has_bool_type
-            (qforall Term.Stuck (Term.Boolean true))
-            (__mk_quant_miniscope_and Term.Stuck (Term.Boolean true))
-            hBool
-        exact False.elim (hRhsNN (by
-          simp [__mk_quant_miniscope_and,
-            smtx_typeof_eo_to_smt_stuck_none]))
-      · have hMk :
-            __mk_quant_miniscope_and x (Term.Boolean true) =
-              Term.Boolean true := by
-          cases x <;>
-            simp [__mk_quant_miniscope_and] at hx ⊢
-        have hBool' :
+      __smtx_model_eval M (__eo_to_smt (__mk_quant_miniscope_and x F)) := fun F => by
+  intro hBool
+  by_cases hTrue : F = Term.Boolean true
+  · subst hTrue
+    by_cases hx : x = Term.Stuck
+    · subst x
+      have hRhsNN :=
+        qeq_rhs_non_none_of_has_bool_type
+          (qforall Term.Stuck (Term.Boolean true))
+          (__mk_quant_miniscope_and Term.Stuck (Term.Boolean true))
+          hBool
+      exact False.elim (hRhsNN (by
+        simp [__mk_quant_miniscope_and,
+          smtx_typeof_eo_to_smt_stuck_none]))
+    · have hMk :
+          __mk_quant_miniscope_and x (Term.Boolean true) =
+            Term.Boolean true := by
+        -- `simp`'s discharger passes the `Stuck` arm with `hx`.
+        simp [__mk_quant_miniscope_and]
+      have hBool' :
+          RuleProofs.eo_has_bool_type
+            (qeq (qforall x (Term.Boolean true)) (Term.Boolean true)) := by
+        simpa [hMk] using hBool
+      rcases RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+          (qforall x (Term.Boolean true)) (Term.Boolean true) hBool' with
+        ⟨hSame, _hLeftNN⟩
+      have hForallBool :
+          RuleProofs.eo_has_bool_type (qforall x (Term.Boolean true)) := by
+        unfold RuleProofs.eo_has_bool_type
+        rw [hSame]
+        exact smtx_typeof_eo_to_smt_true_bool
+      rw [hMk]
+      rw [smtx_model_eval_eo_true M]
+      exact smtx_model_eval_qforall_true M hM x hForallBool
+  by_cases hAnd : ∃ f fs, F = qand f fs
+  · obtain ⟨f, fs, rfl⟩ : ∃ f fs, F = Term.Apply (Term.Apply (Term.UOp UserOp.and) f) fs :=
+      hAnd
+    by_cases hxStuck : x = Term.Stuck
+    · subst x
+      have hRhsNN :=
+        qeq_rhs_non_none_of_has_bool_type
+          (qforall Term.Stuck (qand f fs))
+          (__mk_quant_miniscope_and Term.Stuck (qand f fs))
+          (by simpa [qand] using hBool)
+      exact False.elim (hRhsNN (by
+        simp [__mk_quant_miniscope_and,
+          smtx_typeof_eo_to_smt_stuck_none]))
+    · have hRhsNN :=
+        qeq_rhs_non_none_of_has_bool_type
+          (qforall x (qand f fs))
+          (__mk_quant_miniscope_and x (qand f fs))
+          (by simpa [qand] using hBool)
+      have hTailNe :
+          __mk_quant_miniscope_and x fs ≠ Term.Stuck :=
+        mk_quant_miniscope_and_and_tail_ne_stuck
+          x f fs hxStuck hRhsNN
+      have hMk :
+          __mk_quant_miniscope_and x (qand f fs) =
+            qand (qforall x f)
+              (__mk_quant_miniscope_and x fs) :=
+        mk_quant_miniscope_and_and_eq x f fs
+          hxStuck hTailNe
+      have hBool' :
+          RuleProofs.eo_has_bool_type
+            (qeq (qforall x (qand f fs))
+              (qand (qforall x f)
+                (__mk_quant_miniscope_and x fs))) := by
+        have hBoolMk :
             RuleProofs.eo_has_bool_type
-              (qeq (qforall x (Term.Boolean true)) (Term.Boolean true)) := by
-          simpa [hMk] using hBool
-        rcases RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-            (qforall x (Term.Boolean true)) (Term.Boolean true) hBool' with
-          ⟨hSame, _hLeftNN⟩
-        have hForallBool :
-            RuleProofs.eo_has_bool_type (qforall x (Term.Boolean true)) := by
-          unfold RuleProofs.eo_has_bool_type
-          rw [hSame]
-          exact smtx_typeof_eo_to_smt_true_bool
+              (qeq (qforall x (qand f fs))
+                (__mk_quant_miniscope_and x (qand f fs))) := by
+          simpa [qand] using hBool
+        simpa [hMk] using hBoolMk
+      rcases
+          RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+            (qforall x (qand f fs))
+            (qand (qforall x f)
+              (__mk_quant_miniscope_and x fs))
+            hBool' with
+        ⟨hSame, hLhsNN⟩
+      have hxNonNil : x ≠ Term.__eo_List_nil :=
+        qforall_non_nil_of_non_none x (qand f fs) hLhsNN
+      have hLhsBool :
+          RuleProofs.eo_has_bool_type
+            (qforall x (qand f fs)) :=
+        qforall_bool_of_non_none x (qand f fs) hLhsNN
+      have hRhsBool :
+          RuleProofs.eo_has_bool_type
+            (qand (qforall x f)
+              (__mk_quant_miniscope_and x fs)) := by
+        unfold RuleProofs.eo_has_bool_type at hLhsBool ⊢
+        rw [← hSame]
+        exact hLhsBool
+      have hQfBool :
+          RuleProofs.eo_has_bool_type (qforall x f) :=
+        RuleProofs.eo_has_bool_type_and_left
+          (qforall x f) (__mk_quant_miniscope_and x fs)
+          hRhsBool
+      have hTailBool :
+          RuleProofs.eo_has_bool_type
+            (__mk_quant_miniscope_and x fs) :=
+        RuleProofs.eo_has_bool_type_and_right
+          (qforall x f) (__mk_quant_miniscope_and x fs)
+          hRhsBool
+      have hExistsAnd :
+          __smtx_typeof
+              (__eo_to_smt_exists x
+                (SmtTerm.not
+                  (SmtTerm.and (__eo_to_smt f)
+                    (__eo_to_smt fs)))) =
+            SmtType.Bool := by
+        simpa [qand] using
+          qforall_exists_type_bool_of_non_none
+            x (qand f fs) hLhsNN
+      have hNotAndBody :
+          __smtx_typeof
+              (SmtTerm.not
+                (SmtTerm.and (__eo_to_smt f)
+                  (__eo_to_smt fs))) = SmtType.Bool :=
+        TranslationProofs.eo_to_smt_exists_body_bool_of_bool
+          x
+          (SmtTerm.not
+            (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
+          hExistsAnd
+      have hAndTy :
+          __smtx_typeof
+              (SmtTerm.and (__eo_to_smt f)
+                (__eo_to_smt fs)) = SmtType.Bool :=
+        smtx_typeof_not_arg_of_bool
+          (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs))
+          hNotAndBody
+      rcases smtx_typeof_and_args_of_bool
+          (__eo_to_smt f) (__eo_to_smt fs) hAndTy with
+        ⟨hFTy, hFsTy⟩
+      have hNotFTy :
+          __smtx_typeof (SmtTerm.not (__eo_to_smt f)) =
+            SmtType.Bool :=
+        smtx_typeof_not_bool_of_arg_bool
+          (__eo_to_smt f) hFTy
+      have hNotFsTy :
+          __smtx_typeof (SmtTerm.not (__eo_to_smt fs)) =
+            SmtType.Bool :=
+        smtx_typeof_not_bool_of_arg_bool
+          (__eo_to_smt fs) hFsTy
+      have hExistsF :
+          __smtx_typeof
+              (__eo_to_smt_exists x
+                (SmtTerm.not (__eo_to_smt f))) =
+            SmtType.Bool :=
+        smtx_typeof_eo_to_smt_exists_same_binders x
+          (SmtTerm.not
+            (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
+          (SmtTerm.not (__eo_to_smt f)) hExistsAnd hNotFTy
+      have hExistsFs :
+          __smtx_typeof
+              (__eo_to_smt_exists x
+                (SmtTerm.not (__eo_to_smt fs))) =
+            SmtType.Bool :=
+        smtx_typeof_eo_to_smt_exists_same_binders x
+          (SmtTerm.not
+            (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
+          (SmtTerm.not (__eo_to_smt fs)) hExistsAnd hNotFsTy
+      have hQfsBool :
+          RuleProofs.eo_has_bool_type (qforall x fs) :=
+        qforall_bool_of_exists_type_bool x fs
+          hxNonNil hExistsFs
+      have hTailEqBool :
+          RuleProofs.eo_has_bool_type
+            (qeq (qforall x fs)
+              (__mk_quant_miniscope_and x fs)) := by
+        apply RuleProofs.eo_has_bool_type_eq_of_same_smt_type
+        · unfold RuleProofs.eo_has_bool_type at hQfsBool hTailBool
+          rw [hQfsBool, hTailBool]
+        · unfold RuleProofs.eo_has_bool_type at hQfsBool
+          rw [hQfsBool]
+          simp
+      have hTailEval :=
+        smtx_model_eval_quant_miniscope_and_mk M hM
+          x fs hTailEqBool
+      have hForallAnd :=
+        smtx_model_eval_forall_and M hM x
+          (__eo_to_smt f) (__eo_to_smt fs)
+          hExistsF hExistsFs
+      have hLeft :
+          __smtx_model_eval M
+              (__eo_to_smt (qforall x (qand f fs))) =
+          __smtx_model_eval M
+              (SmtTerm.and
+                (SmtTerm.not
+                  (__eo_to_smt_exists x
+                    (SmtTerm.not (__eo_to_smt f))))
+                (SmtTerm.not
+                  (__eo_to_smt_exists x
+                    (SmtTerm.not (__eo_to_smt fs))))) := by
+        rw [eo_to_smt_forall_eq x (qand f fs) hxNonNil]
+        simpa [qand] using hForallAnd
+      have hRight :
+          __smtx_model_eval M
+              (__eo_to_smt
+                (qand (qforall x f)
+                  (__mk_quant_miniscope_and x fs))) =
+            __smtx_model_eval M
+              (SmtTerm.and
+                (SmtTerm.not
+                  (__eo_to_smt_exists x
+                    (SmtTerm.not (__eo_to_smt f))))
+                (SmtTerm.not
+                  (__eo_to_smt_exists x
+                    (SmtTerm.not (__eo_to_smt fs))))) := by
+        rw [eo_to_smt_and_eq]
+        rw [eo_to_smt_forall_eq x f hxNonNil]
+        simp [__smtx_model_eval, hTailEval.symm,
+          eo_to_smt_forall_eq x fs hxNonNil]
+      have hEval :
+          __smtx_model_eval M
+              (__eo_to_smt (qforall x (qand f fs))) =
+          __smtx_model_eval M
+              (__eo_to_smt
+                (qand (qforall x f)
+                  (__mk_quant_miniscope_and x fs))) :=
+        hLeft.trans hRight.symm
+      have hEvalMk :
+          __smtx_model_eval M
+              (__eo_to_smt (qforall x (qand f fs))) =
+            __smtx_model_eval M
+              (__eo_to_smt
+                (__mk_quant_miniscope_and x (qand f fs))) := by
         rw [hMk]
-        rw [smtx_model_eval_eo_true M]
-        exact smtx_model_eval_qforall_true M hM x hForallBool
-  | Term.Apply lhs fs => by
-      intro hBool
-      cases lhs with
-      | Apply op f =>
-          cases op with
-          | UOp u =>
-              cases u with
-              | and =>
-                  by_cases hxStuck : x = Term.Stuck
-                  · subst x
-                    have hRhsNN :=
-                      qeq_rhs_non_none_of_has_bool_type
-                        (qforall Term.Stuck (qand f fs))
-                        (__mk_quant_miniscope_and Term.Stuck (qand f fs))
-                        (by simpa [qand] using hBool)
-                    exact False.elim (hRhsNN (by
-                      simp [__mk_quant_miniscope_and,
-                        smtx_typeof_eo_to_smt_stuck_none]))
-                  · have hRhsNN :=
-                      qeq_rhs_non_none_of_has_bool_type
-                        (qforall x (qand f fs))
-                        (__mk_quant_miniscope_and x (qand f fs))
-                        (by simpa [qand] using hBool)
-                    have hTailNe :
-                        __mk_quant_miniscope_and x fs ≠ Term.Stuck :=
-                      mk_quant_miniscope_and_and_tail_ne_stuck
-                        x f fs hxStuck hRhsNN
-                    have hMk :
-                        __mk_quant_miniscope_and x (qand f fs) =
-                          qand (qforall x f)
-                            (__mk_quant_miniscope_and x fs) :=
-                      mk_quant_miniscope_and_and_eq x f fs
-                        hxStuck hTailNe
-                    have hBool' :
-                        RuleProofs.eo_has_bool_type
-                          (qeq (qforall x (qand f fs))
-                            (qand (qforall x f)
-                              (__mk_quant_miniscope_and x fs))) := by
-                      have hBoolMk :
-                          RuleProofs.eo_has_bool_type
-                            (qeq (qforall x (qand f fs))
-                              (__mk_quant_miniscope_and x (qand f fs))) := by
-                        simpa [qand] using hBool
-                      simpa [hMk] using hBoolMk
-                    rcases
-                        RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                          (qforall x (qand f fs))
-                          (qand (qforall x f)
-                            (__mk_quant_miniscope_and x fs))
-                          hBool' with
-                      ⟨hSame, hLhsNN⟩
-                    have hxNonNil : x ≠ Term.__eo_List_nil :=
-                      qforall_non_nil_of_non_none x (qand f fs) hLhsNN
-                    have hLhsBool :
-                        RuleProofs.eo_has_bool_type
-                          (qforall x (qand f fs)) :=
-                      qforall_bool_of_non_none x (qand f fs) hLhsNN
-                    have hRhsBool :
-                        RuleProofs.eo_has_bool_type
-                          (qand (qforall x f)
-                            (__mk_quant_miniscope_and x fs)) := by
-                      unfold RuleProofs.eo_has_bool_type at hLhsBool ⊢
-                      rw [← hSame]
-                      exact hLhsBool
-                    have hQfBool :
-                        RuleProofs.eo_has_bool_type (qforall x f) :=
-                      RuleProofs.eo_has_bool_type_and_left
-                        (qforall x f) (__mk_quant_miniscope_and x fs)
-                        hRhsBool
-                    have hTailBool :
-                        RuleProofs.eo_has_bool_type
-                          (__mk_quant_miniscope_and x fs) :=
-                      RuleProofs.eo_has_bool_type_and_right
-                        (qforall x f) (__mk_quant_miniscope_and x fs)
-                        hRhsBool
-                    have hExistsAnd :
-                        __smtx_typeof
-                            (__eo_to_smt_exists x
-                              (SmtTerm.not
-                                (SmtTerm.and (__eo_to_smt f)
-                                  (__eo_to_smt fs)))) =
-                          SmtType.Bool := by
-                      simpa [qand] using
-                        qforall_exists_type_bool_of_non_none
-                          x (qand f fs) hLhsNN
-                    have hNotAndBody :
-                        __smtx_typeof
-                            (SmtTerm.not
-                              (SmtTerm.and (__eo_to_smt f)
-                                (__eo_to_smt fs))) = SmtType.Bool :=
-                      TranslationProofs.eo_to_smt_exists_body_bool_of_bool
-                        x
-                        (SmtTerm.not
-                          (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
-                        hExistsAnd
-                    have hAndTy :
-                        __smtx_typeof
-                            (SmtTerm.and (__eo_to_smt f)
-                              (__eo_to_smt fs)) = SmtType.Bool :=
-                      smtx_typeof_not_arg_of_bool
-                        (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs))
-                        hNotAndBody
-                    rcases smtx_typeof_and_args_of_bool
-                        (__eo_to_smt f) (__eo_to_smt fs) hAndTy with
-                      ⟨hFTy, hFsTy⟩
-                    have hNotFTy :
-                        __smtx_typeof (SmtTerm.not (__eo_to_smt f)) =
-                          SmtType.Bool :=
-                      smtx_typeof_not_bool_of_arg_bool
-                        (__eo_to_smt f) hFTy
-                    have hNotFsTy :
-                        __smtx_typeof (SmtTerm.not (__eo_to_smt fs)) =
-                          SmtType.Bool :=
-                      smtx_typeof_not_bool_of_arg_bool
-                        (__eo_to_smt fs) hFsTy
-                    have hExistsF :
-                        __smtx_typeof
-                            (__eo_to_smt_exists x
-                              (SmtTerm.not (__eo_to_smt f))) =
-                          SmtType.Bool :=
-                      smtx_typeof_eo_to_smt_exists_same_binders x
-                        (SmtTerm.not
-                          (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
-                        (SmtTerm.not (__eo_to_smt f)) hExistsAnd hNotFTy
-                    have hExistsFs :
-                        __smtx_typeof
-                            (__eo_to_smt_exists x
-                              (SmtTerm.not (__eo_to_smt fs))) =
-                          SmtType.Bool :=
-                      smtx_typeof_eo_to_smt_exists_same_binders x
-                        (SmtTerm.not
-                          (SmtTerm.and (__eo_to_smt f) (__eo_to_smt fs)))
-                        (SmtTerm.not (__eo_to_smt fs)) hExistsAnd hNotFsTy
-                    have hQfsBool :
-                        RuleProofs.eo_has_bool_type (qforall x fs) :=
-                      qforall_bool_of_exists_type_bool x fs
-                        hxNonNil hExistsFs
-                    have hTailEqBool :
-                        RuleProofs.eo_has_bool_type
-                          (qeq (qforall x fs)
-                            (__mk_quant_miniscope_and x fs)) := by
-                      apply RuleProofs.eo_has_bool_type_eq_of_same_smt_type
-                      · unfold RuleProofs.eo_has_bool_type at hQfsBool hTailBool
-                        rw [hQfsBool, hTailBool]
-                      · unfold RuleProofs.eo_has_bool_type at hQfsBool
-                        rw [hQfsBool]
-                        simp
-                    have hTailEval :=
-                      smtx_model_eval_quant_miniscope_and_mk M hM
-                        x fs hTailEqBool
-                    have hForallAnd :=
-                      smtx_model_eval_forall_and M hM x
-                        (__eo_to_smt f) (__eo_to_smt fs)
-                        hExistsF hExistsFs
-                    have hLeft :
-                        __smtx_model_eval M
-                            (__eo_to_smt (qforall x (qand f fs))) =
-                        __smtx_model_eval M
-                            (SmtTerm.and
-                              (SmtTerm.not
-                                (__eo_to_smt_exists x
-                                  (SmtTerm.not (__eo_to_smt f))))
-                              (SmtTerm.not
-                                (__eo_to_smt_exists x
-                                  (SmtTerm.not (__eo_to_smt fs))))) := by
-                      rw [eo_to_smt_forall_eq x (qand f fs) hxNonNil]
-                      simpa [qand] using hForallAnd
-                    have hRight :
-                        __smtx_model_eval M
-                            (__eo_to_smt
-                              (qand (qforall x f)
-                                (__mk_quant_miniscope_and x fs))) =
-                          __smtx_model_eval M
-                            (SmtTerm.and
-                              (SmtTerm.not
-                                (__eo_to_smt_exists x
-                                  (SmtTerm.not (__eo_to_smt f))))
-                              (SmtTerm.not
-                                (__eo_to_smt_exists x
-                                  (SmtTerm.not (__eo_to_smt fs))))) := by
-                      rw [eo_to_smt_and_eq]
-                      rw [eo_to_smt_forall_eq x f hxNonNil]
-                      simp [__smtx_model_eval, hTailEval.symm,
-                        eo_to_smt_forall_eq x fs hxNonNil]
-                    have hEval :
-                        __smtx_model_eval M
-                            (__eo_to_smt (qforall x (qand f fs))) =
-                        __smtx_model_eval M
-                            (__eo_to_smt
-                              (qand (qforall x f)
-                                (__mk_quant_miniscope_and x fs))) :=
-                      hLeft.trans hRight.symm
-                    have hEvalMk :
-                        __smtx_model_eval M
-                            (__eo_to_smt (qforall x (qand f fs))) =
-                          __smtx_model_eval M
-                            (__eo_to_smt
-                              (__mk_quant_miniscope_and x (qand f fs))) := by
-                      rw [hMk]
-                      exact hEval
-                    simpa [qand] using hEvalMk
-              | _ =>
-                  exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-                    _ (by simp) (by intro _ _ hEq; cases hEq) hBool
-          | _ =>
-              exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-                _ (by simp) (by intro _ _ hEq; cases hEq) hBool
-      | _ =>
-          exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-            _ (by simp) (by intro _ _ hEq; cases hEq) hBool
-  | Term.Boolean false => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.Boolean false) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.UOp op => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.UOp op) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.UOp1 op a => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.UOp1 op a) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.UOp2 op a b => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.UOp2 op a b) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.UOp3 op a b c => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.UOp3 op a b c) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.__eo_List => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.__eo_List (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.__eo_List_nil => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.__eo_List_nil (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.__eo_List_cons => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.__eo_List_cons (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Bool => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.Bool (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Numeral n => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.Numeral n) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Rational q => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.Rational q) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.String s => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.String s) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Binary w n => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.Binary w n) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Type => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.Type (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Stuck => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.Stuck (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.FunType => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        Term.FunType (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.Var name T => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.Var name T) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.DatatypeType s d => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.DatatypeType s d) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.DatatypeTypeRef s => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.DatatypeTypeRef s) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.DtcAppType a b => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.DtcAppType a b) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.DtCons s d i => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.DtCons s d i) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.DtSel s d i j => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.DtSel s d i j) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.USort i => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.USort i) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
-  | Term.UConst i T => by
-      intro hBool
-      exact smtx_model_eval_quant_miniscope_and_invalid M hM x
-        (Term.UConst i T) (by simp)
-        (by intro f fs hEq; cases hEq) hBool
+        exact hEval
+      simpa [qand] using hEvalMk
+  · -- Any other body makes the right side `Stuck`, which has no Boolean type.
+    exact smtx_model_eval_quant_miniscope_and_invalid M hM x F hTrue
+      (fun f fs h => hAnd ⟨f, fs, h⟩) hBool
+-- The shapes are found by `by_cases`, so the recursion on the tail `fs` is not structural.
+termination_by F => F
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem eq_of_requires_same_not_stuck {x y B : Term} :
     __eo_requires x y B ≠ Term.Stuck ->
@@ -1121,67 +860,43 @@ private theorem quant_miniscope_and_shape_of_not_stuck
         quantMiniscopeAndFormula x F G ∧
       __mk_quant_miniscope_and x F = G := by
   intro hProg
-  cases a1 with
-  | Apply lhs G =>
-      cases lhs with
-      | Apply eqHead lhsArg =>
-          cases eqHead with
-          | UOp opEq =>
-              cases opEq with
-              | eq =>
-                  cases lhsArg with
-                  | Apply forallHead F =>
-                      cases forallHead with
-                      | Apply forallOp x =>
-                          cases forallOp with
-                          | UOp opForall =>
-                              cases opForall with
-                              | «forall» =>
-                                  have hReq :
-                                      __eo_requires
-                                          (__mk_quant_miniscope_and x F) G
-                                          (quantMiniscopeAndFormula x F G) ≠
-                                        Term.Stuck := by
-                                    simpa [quantMiniscopeAndFormula, qeq,
-                                      qforall,
-                                      __eo_prog_quant_miniscope_and] using hProg
-                                  have hMkEq :
-                                      __mk_quant_miniscope_and x F = G :=
-                                    eq_of_requires_same_not_stuck hReq
-                                  have hMkNe :
-                                      __mk_quant_miniscope_and x F ≠
-                                        Term.Stuck := by
-                                    intro hStuck
-                                    have hG : G = Term.Stuck := by
-                                      rw [← hMkEq, hStuck]
-                                    subst G
-                                    simp [hStuck, __eo_requires, native_ite,
-                                      native_teq, native_not,
-                                      SmtEval.native_not] at hReq
-                                  refine ⟨x, F, G, rfl, ?_, hMkEq⟩
-                                  change __eo_prog_quant_miniscope_and
-                                      (quantMiniscopeAndFormula x F G) =
-                                    quantMiniscopeAndFormula x F G
-                                  simpa [quantMiniscopeAndFormula, qeq,
-                                    qforall,
-                                    __eo_prog_quant_miniscope_and,
-                                    requires_same_eq_body hMkEq hMkNe]
-                              | _ =>
-                                  simp [__eo_prog_quant_miniscope_and] at hProg
-                          | _ =>
-                              simp [__eo_prog_quant_miniscope_and] at hProg
-                      | _ =>
-                          simp [__eo_prog_quant_miniscope_and] at hProg
-                  | _ =>
-                      simp [__eo_prog_quant_miniscope_and] at hProg
-              | _ =>
-                  simp [__eo_prog_quant_miniscope_and] at hProg
-          | _ =>
-              simp [__eo_prog_quant_miniscope_and] at hProg
-      | _ =>
-          simp [__eo_prog_quant_miniscope_and] at hProg
-  | _ =>
-      simp [__eo_prog_quant_miniscope_and] at hProg
+  -- Only the equation of a `forall` avoids the program's `Stuck` fall-through.
+  -- Splitting the program's own match avoids a `cases` on every constructor.
+  obtain ⟨x, F, G, rfl⟩ : ∃ x F G, a1 = quantMiniscopeAndFormula x F G := by
+    have hProg' := hProg
+    unfold __eo_prog_quant_miniscope_and at hProg'
+    split at hProg'
+    · exact ⟨_, _, _, rfl⟩
+    · exact absurd rfl hProg'
+  have hReq :
+      __eo_requires
+          (__mk_quant_miniscope_and x F) G
+          (quantMiniscopeAndFormula x F G) ≠
+        Term.Stuck := by
+    simpa [quantMiniscopeAndFormula, qeq,
+      qforall,
+      __eo_prog_quant_miniscope_and] using hProg
+  have hMkEq :
+      __mk_quant_miniscope_and x F = G :=
+    eq_of_requires_same_not_stuck hReq
+  have hMkNe :
+      __mk_quant_miniscope_and x F ≠
+        Term.Stuck := by
+    intro hStuck
+    have hG : G = Term.Stuck := by
+      rw [← hMkEq, hStuck]
+    subst G
+    simp [hStuck, __eo_requires, native_ite,
+      native_teq, native_not,
+      SmtEval.native_not] at hReq
+  refine ⟨x, F, G, rfl, ?_, hMkEq⟩
+  change __eo_prog_quant_miniscope_and
+      (quantMiniscopeAndFormula x F G) =
+    quantMiniscopeAndFormula x F G
+  simpa [quantMiniscopeAndFormula, qeq,
+    qforall,
+    __eo_prog_quant_miniscope_and,
+    requires_same_eq_body hMkEq hMkNe]
 
 public theorem cmd_step_quant_miniscope_and_properties
     (M : SmtModel) (hM : model_wf M)

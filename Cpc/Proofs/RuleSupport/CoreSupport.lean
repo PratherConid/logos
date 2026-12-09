@@ -122,7 +122,7 @@ theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     · simp [__eo_and, hX] at hAnd
     rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
     · simp [__eo_and, hX, hY] at hAnd
-    cases b1 <;> cases b2 <;> simp [__eo_and, hX, hY, native_and] at hAnd ⊢
+    simpa [__eo_and, hX, hY, native_and] using hAnd
   exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 /-- A Boolean conjunction evaluates to true only when both operands are true.
@@ -136,7 +136,7 @@ theorem eo_and_eq_true_args (x y : Term)
   case Boolean bx =>
     cases y <;> try simp at h
     case Boolean bY =>
-      cases bx <;> cases bY <;> simp [native_and] at h ⊢
+      simpa [native_and] using h
   case Binary wx nx =>
     cases y <;> try simp at h
     case Binary wy ny =>

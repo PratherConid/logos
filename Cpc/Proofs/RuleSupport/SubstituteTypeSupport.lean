@@ -147,13 +147,6 @@ theorem term_ne_stuck_of_typeof_ne_stuck {t : Term}
   subst t
   exact hTy rfl
 
-theorem eo_mk_apply_eq_apply_of_typeof_ne_stuck {f x : Term}
-    (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  have hTerm : __eo_mk_apply f x ≠ Term.Stuck :=
-    term_ne_stuck_of_typeof_ne_stuck hTy
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hTerm ⊢
-
 theorem eo_mk_apply_fun_ne_stuck_of_ne_stuck {f x : Term} :
     __eo_mk_apply f x ≠ Term.Stuck ->
       f ≠ Term.Stuck := by
@@ -173,7 +166,13 @@ theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     __eo_mk_apply f x = Term.Apply f x := by
   have hf := eo_mk_apply_fun_ne_stuck_of_ne_stuck h
   have hx := eo_mk_apply_arg_ne_stuck_of_ne_stuck h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
+
+theorem eo_mk_apply_eq_apply_of_typeof_ne_stuck {f x : Term}
+    (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
+    __eo_mk_apply f x = Term.Apply f x :=
+  eo_mk_apply_eq_apply_of_ne_stuck f x (term_ne_stuck_of_typeof_ne_stuck hTy)
 
 theorem eo_mk_apply_ne_stuck_of_typeof_ne_stuck {f x : Term}
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
@@ -407,97 +406,9 @@ theorem eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
       SmtTerm.Apply (__eo_to_smt (Term.Apply (Term.UOp op) x))
         (__eo_to_smt y) := by
   cases op <;> try rfl
-  all_goals
-    exfalso
-    first
-    | exact hAnd rfl
-    | exact hOr rfl
-    | exact hImp rfl
-    | exact hXor rfl
-    | exact hEq rfl
-    | exact hPlus rfl
-    | exact hNeg rfl
-    | exact hMult rfl
-    | exact hLt rfl
-    | exact hLeq rfl
-    | exact hGt rfl
-    | exact hGeq rfl
-    | exact hDiv rfl
-    | exact hMod rfl
-    | exact hSelect rfl
-    | exact hDivisible rfl
-    | exact hDivTotal rfl
-    | exact hModTotal rfl
-    | exact hQdivTotal rfl
-    | exact hQdiv rfl
-    | exact hConcat rfl
-    | exact hBvand rfl
-    | exact hBvor rfl
-    | exact hBvnand rfl
-    | exact hBvnor rfl
-    | exact hBvxor rfl
-    | exact hBvxnor rfl
-    | exact hBvcomp rfl
-    | exact hBvadd rfl
-    | exact hBvmul rfl
-    | exact hBvudiv rfl
-    | exact hBvurem rfl
-    | exact hBvsub rfl
-    | exact hBvsdiv rfl
-    | exact hBvsrem rfl
-    | exact hBvsmod rfl
-    | exact hBvshl rfl
-    | exact hBvlshr rfl
-    | exact hBvashr rfl
-    | exact hBvult rfl
-    | exact hBvule rfl
-    | exact hBvugt rfl
-    | exact hBvuge rfl
-    | exact hBvslt rfl
-    | exact hBvsle rfl
-    | exact hBvsgt rfl
-    | exact hBvsge rfl
-    | exact hBvuaddo rfl
-    | exact hBvsaddo rfl
-    | exact hBvumulo rfl
-    | exact hBvsmulo rfl
-    | exact hBvusubo rfl
-    | exact hBvssubo rfl
-    | exact hBvsdivo rfl
-    | exact hBvultbv rfl
-    | exact hBvsltbv rfl
-    | exact hFromBools rfl
-    | exact hStringsDeqDiff rfl
-    | exact hStringsStoiResult rfl
-    | exact hStrConcat rfl
-    | exact hStrContains rfl
-    | exact hStrAt rfl
-    | exact hStrPrefixof rfl
-    | exact hStrSuffixof rfl
-    | exact hStrLt rfl
-    | exact hStrLeq rfl
-    | exact hReRange rfl
-    | exact hReConcat rfl
-    | exact hReInter rfl
-    | exact hReUnion rfl
-    | exact hReDiff rfl
-    | exact hStrInRe rfl
-    | exact hSeqNth rfl
-    | exact hSetUnion rfl
-    | exact hSetInter rfl
-    | exact hSetMinus rfl
-    | exact hSetMember rfl
-    | exact hSetSubset rfl
-    | exact hStringsItosResult rfl
-    | exact hStringsNumOccur rfl
-    | exact hStringsNumOccurRe rfl
-    | exact hArrayDeqDiff rfl
-    | exact hSetsDeqDiff rfl
-    | exact hTuple rfl
-    | exact hSetInsert rfl
-    | exact hForall rfl
-    | exact hExists rfl
-    | exact hLambda rfl
+  -- Each operator left has its own arm of `__eo_to_smt`, and its hypothesis now reads
+  -- `c ≠ c`.
+  all_goals exact absurd rfl ‹_›
 
 def substitute_uopHasUnarySmtTranslation : UserOp -> Bool
   | UserOp.not
@@ -592,8 +503,8 @@ theorem substitute_uop_apply_typeof_none_of_not_unary_smt_translation
     __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) =
       SmtType.None := by
   intro hUnary
-  cases op <;>
-    simp [substitute_uopHasUnarySmtTranslation] at hUnary ⊢
+  -- `hUnary` reduces to `true = false` for the operators with a unary arm.
+  cases op <;> try cases hUnary
   case re_allchar =>
     exact substitute_typeof_apply_reglan_head_eq_none
       SmtTerm.re_allchar (__eo_to_smt x)
@@ -614,9 +525,7 @@ theorem substitute_uop_apply_typeof_none_of_not_unary_smt_translation
       (by intro s d i h; cases h)
   case tuple_unit =>
     exact substitute_typeof_apply_tuple_unit_head_eq_none (__eo_to_smt x)
-  all_goals
-    first
-    | exact substitute_typeof_apply_none_head_eq_none (__eo_to_smt x)
+  all_goals exact substitute_typeof_apply_none_head_eq_none (__eo_to_smt x)
 
 theorem substitute_uopHasUnarySmtTranslation_eq_true_of_apply_translation
     {op : UserOp} {x : Term}
@@ -650,7 +559,8 @@ theorem eo_typeof_apply_apply_uop_generic_support_of_unary_smt_translation
   · intro X Y hApp
     constructor
     · intro hHead
-      cases op <;> simp [substitute_uopHasUnarySmtTranslation] at hUnary
+      -- `cases hUnary` closes the operators without a unary arm (`false = true`).
+      cases op <;> cases hUnary
       all_goals
         change
           __eo_typeof_apply
@@ -658,7 +568,7 @@ theorem eo_typeof_apply_apply_uop_generic_support_of_unary_smt_translation
               (__eo_typeof Y) ≠ Term.Stuck at hApp
         exact eo_typeof_apply_head_ne_stuck hApp hHead
     · intro hY
-      cases op <;> simp [substitute_uopHasUnarySmtTranslation] at hUnary
+      cases op <;> cases hUnary
       all_goals
         change
           __eo_typeof_apply
@@ -666,7 +576,7 @@ theorem eo_typeof_apply_apply_uop_generic_support_of_unary_smt_translation
               (__eo_typeof Y) ≠ Term.Stuck at hApp
         exact eo_typeof_apply_arg_ne_stuck hApp hY
   · intro X X' Y Y' hHead hY
-    cases op <;> simp [substitute_uopHasUnarySmtTranslation] at hUnary
+    cases op <;> cases hUnary
     all_goals
       change
         __eo_typeof_apply (__eo_typeof (Term.Apply (Term.UOp _) X'))
@@ -678,28 +588,14 @@ theorem eo_typeof_apply_apply_uop_generic_support_of_unary_smt_translation
 theorem eo_to_smt_distinct_ne_dt_sel (x : Term) :
     ∀ s d i j, __eo_to_smt_distinct x ≠ SmtTerm.DtSel s d i j := by
   intro s d i j h
-  cases x <;> try cases h
-  case Apply f a =>
-    cases f <;> try cases h
-    case Apply g b =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> simp [__eo_to_smt_distinct] at h
-    case UOp op =>
-      cases op <;> simp [__eo_to_smt_distinct] at h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 theorem eo_to_smt_distinct_ne_dt_tester (x : Term) :
     ∀ s d i, __eo_to_smt_distinct x ≠ SmtTerm.DtTester s d i := by
   intro s d i h
-  cases x <;> try cases h
-  case Apply f a =>
-    cases f <;> try cases h
-    case Apply g b =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> simp [__eo_to_smt_distinct] at h
-    case UOp op =>
-      cases op <;> simp [__eo_to_smt_distinct] at h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 theorem eo_to_smt_uop_apply_ne_dt_sel (op : UserOp) (x : Term) :
     ∀ s d i j,
@@ -2006,11 +1902,11 @@ theorem eo_typeof_bvult_stuck_left (Y : Term) :
 
 theorem eo_typeof_bvult_stuck_right (X : Term) :
     __eo_typeof_bvult X Term.Stuck = Term.Stuck := by
-  cases X <;> try rfl
-  case Apply f a =>
-    cases f <;> try rfl
-    case UOp op =>
-      cases op <;> rfl
+  unfold __eo_typeof_bvult
+  split
+  · -- `Term.Stuck` is not a `BitVec` type.
+    contradiction
+  · rfl
 
 theorem eo_typeof_set_insert_stuck_right (X : Term) :
     __eo_typeof_set_insert X Term.Stuck = Term.Stuck := by

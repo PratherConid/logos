@@ -419,11 +419,9 @@ theorem seq_triop_args_of_non_none
           | _ =>
               simp [hTy, __smtx_typeof_seq_op_3, h1, h2, h3] at ht
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [hTy, __smtx_typeof_seq_op_3, h1, h2, h3] at ht
+          simp [hTy, __smtx_typeof_seq_op_3, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [hTy, __smtx_typeof_seq_op_3, h1, h2, h3] at ht
+      simp [hTy, __smtx_typeof_seq_op_3, h1] at ht
 
 /-- Derives `seq_nth_args` from `non_none`. -/
 theorem seq_nth_args_of_non_none
@@ -567,12 +565,17 @@ theorem str_substr_args_of_non_none
     exact ht
   cases h1 : __smtx_typeof t1 with
   | Seq T =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [__smtx_typeof_str_substr, h1, h2, h3] at ht'
-      exact ⟨T, rfl, rfl, rfl⟩
+      cases h2 : __smtx_typeof t2 with
+      | Int =>
+          cases h3 : __smtx_typeof t3 with
+          | Int =>
+              exact ⟨T, rfl, rfl, rfl⟩
+          | _ =>
+              simp [__smtx_typeof_str_substr, h1, h2, h3] at ht'
+      | _ =>
+          simp [__smtx_typeof_str_substr, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [__smtx_typeof_str_substr, h1, h2, h3] at ht'
+      simp [__smtx_typeof_str_substr, h1] at ht'
 
 /-- Derives `str_indexof_args` from `non_none`. -/
 theorem str_indexof_args_of_non_none
@@ -602,11 +605,9 @@ theorem str_indexof_args_of_non_none
           | _ =>
               simp [__smtx_typeof_str_indexof, h1, h2, h3] at ht'
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [__smtx_typeof_str_indexof, h1, h2, h3] at ht'
+          simp [__smtx_typeof_str_indexof, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [__smtx_typeof_str_indexof, h1, h2, h3] at ht'
+      simp [__smtx_typeof_str_indexof, h1] at ht'
 
 /-- Derives `str_at_args` from `non_none`. -/
 theorem str_at_args_of_non_none
@@ -653,11 +654,9 @@ theorem str_update_args_of_non_none
           | _ =>
               simp [__smtx_typeof_str_update, h1, h2, h3] at ht'
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [__smtx_typeof_str_update, h1, h2, h3] at ht'
+          simp [__smtx_typeof_str_update, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [__smtx_typeof_str_update, h1, h2, h3] at ht'
+      simp [__smtx_typeof_str_update, h1] at ht'
 
 /-- Derives `reglan_arg` from `non_none`. -/
 theorem reglan_arg_of_non_none
@@ -856,11 +855,9 @@ theorem str_replace_re_args_of_non_none
           | _ =>
               simp [hTy, native_ite, native_Teq, h1, h2, h3] at ht
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [hTy, native_ite, native_Teq, h1, h2] at ht
+          simp [hTy, native_ite, native_Teq, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [hTy, native_ite, native_Teq, h1] at ht
+      simp [hTy, native_ite, native_Teq, h1] at ht
 
 /-- Derives `str_indexof_re_args` from `non_none`. -/
 theorem str_indexof_re_args_of_non_none
@@ -893,11 +890,9 @@ theorem str_indexof_re_args_of_non_none
           | _ =>
               simp [native_ite, native_Teq, h1, h2, h3] at ht'
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [native_ite, native_Teq, h1, h2] at ht'
+          simp [native_ite, native_Teq, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [native_ite, native_Teq, h1] at ht'
+      simp [native_ite, native_Teq, h1] at ht'
 
 /-- Derives `str_indexof_re_split_args` from `non_none`. -/
 theorem str_indexof_re_split_args_of_non_none
@@ -930,11 +925,9 @@ theorem str_indexof_re_split_args_of_non_none
           | _ =>
               simp [native_ite, native_Teq, h1, h2, h3] at ht'
       | _ =>
-          cases h3 : __smtx_typeof t3 <;>
-            simp [native_ite, native_Teq, h1, h2] at ht'
+          simp [native_ite, native_Teq, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;> cases h3 : __smtx_typeof t3 <;>
-        simp [native_ite, native_Teq, h1] at ht'
+      simp [native_ite, native_Teq, h1] at ht'
 
 /-- Shows that evaluating `str_len` terms produces values of the expected type. -/
 theorem typeof_value_model_eval_str_len

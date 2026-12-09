@@ -26,13 +26,8 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_not_of_rel
     (a b : SmtValue) :
     RuleProofs.smt_value_rel a b ->
     RuleProofs.smt_value_rel
-      (__smtx_model_eval_not a) (__smtx_model_eval_not b) := by
-  intro hRel
-  unfold RuleProofs.smt_value_rel at hRel ⊢
-  cases a <;> cases b <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_not, native_veq] at hRel ⊢
-  case Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp at hRel ⊢
+      (__smtx_model_eval_not a) (__smtx_model_eval_not b) :=
+  CongSupport.smt_value_rel_not_congr a b
 
 theorem EvaluateProofInternal.smt_value_rel_model_eval_str_to_lower_of_rel
     (a b : SmtValue) :
@@ -87,17 +82,15 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_leq_of_rel
   by_cases hRegA :
       ∃ r1 r2, a = SmtValue.RegLan r1 ∧ c = SmtValue.RegLan r2
   · rcases hRegA with ⟨r1, r2, rfl, rfl⟩
-    cases b <;> cases d <;>
-      simp [__smtx_model_eval_str_leq, __smtx_model_eval_str_lt,
-        __smtx_model_eval_or, RuleProofs.smt_value_rel_refl]
+    simp [__smtx_model_eval_str_leq, __smtx_model_eval_str_lt,
+      __smtx_model_eval_or, RuleProofs.smt_value_rel_refl]
   · have hAEq := (RuleProofs.smt_value_rel_iff_eq a c hRegA).mp hRelA
     subst c
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ d = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;>
-        simp [__smtx_model_eval_str_leq, __smtx_model_eval_str_lt,
-          __smtx_model_eval_or, RuleProofs.smt_value_rel_refl]
+      simp [__smtx_model_eval_str_leq, __smtx_model_eval_str_lt,
+        __smtx_model_eval_or, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b d hRegB).mp hRelB
       subst d
       exact RuleProofs.smt_value_rel_refl _
@@ -120,14 +113,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_replace_of_rel
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ e = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;> simp [__smtx_model_eval_str_replace, RuleProofs.smt_value_rel_refl]
+      simp [__smtx_model_eval_str_replace, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b e hRegB).mp hRelB
       subst e
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        cases a <;> cases b <;>
-          simp [__smtx_model_eval_str_replace, RuleProofs.smt_value_rel_refl]
+        simp [__smtx_model_eval_str_replace, RuleProofs.smt_value_rel_refl]
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -150,14 +142,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_indexof_of_rel
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ e = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;> simp [__smtx_model_eval_str_indexof, RuleProofs.smt_value_rel_refl]
+      simp [__smtx_model_eval_str_indexof, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b e hRegB).mp hRelB
       subst e
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        cases a <;> cases b <;>
-          simp [__smtx_model_eval_str_indexof, RuleProofs.smt_value_rel_refl]
+        simp [__smtx_model_eval_str_indexof, RuleProofs.smt_value_rel_refl]
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -180,14 +171,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_update_of_rel
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ e = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;> simp [__smtx_model_eval_str_update, RuleProofs.smt_value_rel_refl]
+      simp [__smtx_model_eval_str_update, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b e hRegB).mp hRelB
       subst e
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        cases a <;> cases b <;>
-          simp [__smtx_model_eval_str_update, RuleProofs.smt_value_rel_refl]
+        simp [__smtx_model_eval_str_update, RuleProofs.smt_value_rel_refl]
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -210,16 +200,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_str_replace_all_of_rel
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ e = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;>
-        simp [__smtx_model_eval_str_replace_all, RuleProofs.smt_value_rel_refl]
+      simp [__smtx_model_eval_str_replace_all, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b e hRegB).mp hRelB
       subst e
       by_cases hRegC :
           ∃ r1 r2, c = SmtValue.RegLan r1 ∧ f = SmtValue.RegLan r2
       · rcases hRegC with ⟨r1, r2, rfl, rfl⟩
-        cases a <;> cases b <;>
-          simp [__smtx_model_eval_str_replace_all,
-            RuleProofs.smt_value_rel_refl]
+        simp [__smtx_model_eval_str_replace_all, RuleProofs.smt_value_rel_refl]
       · have hCEq := (RuleProofs.smt_value_rel_iff_eq c f hRegC).mp hRelC
         subst f
         exact RuleProofs.smt_value_rel_refl _
@@ -318,21 +305,18 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_bvashr_of_rel
   by_cases hRegA :
       ∃ r1 r2, a = SmtValue.RegLan r1 ∧ c = SmtValue.RegLan r2
   · rcases hRegA with ⟨r1, r2, rfl, rfl⟩
-    cases b <;> cases d <;>
-      simp [__smtx_model_eval_bvashr, __smtx_model_eval_bvlshr,
-        __smtx_model_eval_bvnot, __smtx_model_eval_extract,
-        __smtx_model_eval__, __smtx_model_eval_ite,
-        RuleProofs.smt_value_rel_refl]
+    simp [__smtx_model_eval_bvashr, __smtx_model_eval_bvlshr,
+      __smtx_model_eval_bvnot, __smtx_model_eval_extract,
+      __smtx_model_eval__, __smtx_model_eval_ite,
+      RuleProofs.smt_value_rel_refl]
   · have hAEq := (RuleProofs.smt_value_rel_iff_eq a c hRegA).mp hRelA
     subst c
     by_cases hRegB :
         ∃ r1 r2, b = SmtValue.RegLan r1 ∧ d = SmtValue.RegLan r2
     · rcases hRegB with ⟨r1, r2, rfl, rfl⟩
-      cases a <;>
-        simp [__smtx_model_eval_bvashr, __smtx_model_eval_bvlshr,
-          __smtx_model_eval_bvnot, __smtx_model_eval_extract,
-          __smtx_model_eval__, __smtx_model_eval_ite,
-          RuleProofs.smt_value_rel_refl]
+      -- Both sides reduce to the same `ite` on `a`, with `NotValue` in each branch.
+      simp [__smtx_model_eval_bvashr, __smtx_model_eval_bvlshr,
+        __smtx_model_eval_bvnot, RuleProofs.smt_value_rel_refl]
     · have hBEq := (RuleProofs.smt_value_rel_iff_eq b d hRegB).mp hRelB
       subst d
       exact RuleProofs.smt_value_rel_refl _
@@ -371,13 +355,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_int_pow2_of_rel
     RuleProofs.smt_value_rel
       (__smtx_model_eval_int_pow2 a) (__smtx_model_eval_int_pow2 b) := by
   intro hRel
-  unfold RuleProofs.smt_value_rel at hRel ⊢
-  cases a <;> cases b <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_int_pow2,
-      native_veq] at hRel ⊢
-  case Numeral n m =>
-    subst m
-    rfl
+  by_cases hReg :
+      ∃ r1 r2, a = SmtValue.RegLan r1 ∧ b = SmtValue.RegLan r2
+  · rcases hReg with ⟨r1, r2, rfl, rfl⟩
+    simp [__smtx_model_eval_int_pow2, RuleProofs.smt_value_rel_refl]
+  · have hEq := (RuleProofs.smt_value_rel_iff_eq a b hReg).mp hRel
+    subst b
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.smt_value_rel_model_eval_int_log2_of_rel
     (a b : SmtValue) :
@@ -385,13 +369,13 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_int_log2_of_rel
     RuleProofs.smt_value_rel
       (__smtx_model_eval_int_log2 a) (__smtx_model_eval_int_log2 b) := by
   intro hRel
-  unfold RuleProofs.smt_value_rel at hRel ⊢
-  cases a <;> cases b <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_int_log2,
-      native_veq] at hRel ⊢
-  case Numeral n m =>
-    subst m
-    rfl
+  by_cases hReg :
+      ∃ r1 r2, a = SmtValue.RegLan r1 ∧ b = SmtValue.RegLan r2
+  · rcases hReg with ⟨r1, r2, rfl, rfl⟩
+    simp [__smtx_model_eval_int_log2, RuleProofs.smt_value_rel_refl]
+  · have hEq := (RuleProofs.smt_value_rel_iff_eq a b hReg).mp hRel
+    subst b
+    exact RuleProofs.smt_value_rel_refl _
 
 theorem EvaluateProofInternal.smt_typeof_int_ispow2_formula_eq_bool
     (t : SmtTerm) :
@@ -413,10 +397,10 @@ theorem EvaluateProofInternal.smt_value_rel_boolean_eq
     RuleProofs.smt_value_rel v (SmtValue.Boolean b) ->
     v = SmtValue.Boolean b := by
   intro hRel
-  unfold RuleProofs.smt_value_rel at hRel
-  cases v <;> simp [__smtx_model_eval_eq, native_veq] at hRel
-  case Boolean b' =>
-    cases b <;> cases b' <;> simp at hRel ⊢
+  exact (RuleProofs.smt_value_rel_iff_eq
+    v (SmtValue.Boolean b) (by
+      rintro ⟨r1, r2, _hv, hBool⟩
+      cases hBool)).mp hRel
 
 theorem EvaluateProofInternal.smt_value_rel_numeral_eq
     (v : SmtValue) (n : native_Int) :

@@ -1222,14 +1222,8 @@ theorem typeof_value_model_eval_eq_value
     (M : SmtModel)
     (v1 v2 : SmtValue) :
     __smtx_typeof_value (__smtx_model_eval_eq v1 v2) = SmtType.Bool := by
-  cases v1 <;> cases v2
-  case Seq.Seq ss1 ss2 =>
-    cases ss1 <;> cases ss2 <;> simp [__smtx_model_eval_eq, __smtx_typeof_value]
-  case Apply.Apply f1 a1 f2 a2 =>
-    simp [__smtx_model_eval_eq, __smtx_typeof_value]
-  case Fun.Fun fid1 A1 B1 fid2 A2 B2 =>
-    simp [__smtx_model_eval_eq, __smtx_typeof_value]
-  all_goals
-    simp [__smtx_model_eval_eq, __smtx_typeof_value]
+  -- Both arms of `__smtx_model_eval_eq` return a `Boolean`.
+  unfold __smtx_model_eval_eq
+  split <;> rfl
 
 end Smtm

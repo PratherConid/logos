@@ -210,13 +210,12 @@ private theorem eo_prog_concat_eq_eq_of_ne_stuck (rev s t : Term)
     intro h
     subst rev
     simp [__eo_prog_concat_eq] at hProg
+  -- `simp` takes the program's main arm, whose side condition `rev ≠ Stuck` is `hRev`.
   have hProg' :
       __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (concatEqLhs rev s t))
           (concatEqRhs rev s t) ≠ Term.Stuck := by
-    cases rev <;>
-      simp [__eo_prog_concat_eq, concatEqLhs, concatEqRhs, concatEqStrip,
-        concatEqNormalize] at hRev hProg ⊢
-    all_goals first | exact hProg | contradiction
+    simpa [__eo_prog_concat_eq, concatEqLhs, concatEqRhs, concatEqStrip,
+      concatEqNormalize] using hProg
   have hInner :
       __eo_mk_apply (Term.UOp UserOp.eq) (concatEqLhs rev s t) ≠
         Term.Stuck := by
@@ -232,12 +231,8 @@ private theorem eo_prog_concat_eq_eq_of_ne_stuck (rev s t : Term)
       __eo_prog_concat_eq rev (Proof.pf (mkEq s t)) =
         Term.Apply (__eo_mk_apply (Term.UOp UserOp.eq) (concatEqLhs rev s t))
           (concatEqRhs rev s t) := by
-    cases rev <;>
-      simp [__eo_prog_concat_eq, concatEqLhs, concatEqRhs, concatEqStrip,
-        concatEqNormalize] at hRev hProg' ⊢
-    all_goals first
-      | exact eo_mk_apply_eq_apply_of_ne_stuck _ _ hProg'
-      | contradiction
+    simp only [__eo_prog_concat_eq]
+    exact eo_mk_apply_eq_apply_of_ne_stuck _ _ hProg'
   rw [hOuterEq, hInnerEq]
 
 private theorem eo_prog_concat_eq_mk_apply_ne_stuck (rev s t : Term)
@@ -248,10 +243,9 @@ private theorem eo_prog_concat_eq_mk_apply_ne_stuck (rev s t : Term)
     intro h
     subst rev
     simp [__eo_prog_concat_eq] at hProg
-  cases rev <;>
-    simp [__eo_prog_concat_eq, concatEqLhs, concatEqRhs, concatEqStrip,
-      concatEqNormalize] at hRev hProg ⊢
-  all_goals first | exact hProg | contradiction
+  -- `simp` takes the program's main arm, whose side condition `rev ≠ Stuck` is `hRev`.
+  simpa [__eo_prog_concat_eq, concatEqLhs, concatEqRhs, concatEqStrip,
+    concatEqNormalize] using hProg
 
 private theorem concatEqLhs_ne_stuck_of_prog_ne_stuck (rev s t : Term)
     (hProg : __eo_prog_concat_eq rev (Proof.pf (mkEq s t)) ≠ Term.Stuck) :
@@ -379,23 +373,12 @@ private theorem str_nary_intro_right_ne_stuck_of_prog_ne_stuck (rev s t : Term)
 private theorem eo_prog_concat_eq_premise_eq_shape_of_ne_stuck (rev x1 : Term)
     (hProg : __eo_prog_concat_eq rev (Proof.pf x1) ≠ Term.Stuck) :
     ∃ s t, x1 = mkEq s t := by
-  cases x1 with
-  | Apply f t =>
-      cases f with
-      | Apply g s =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  exact ⟨s, t, rfl⟩
-              | _ =>
-                  cases rev <;> simp [__eo_prog_concat_eq] at hProg
-          | _ =>
-              cases rev <;> simp [__eo_prog_concat_eq] at hProg
-      | _ =>
-          cases rev <;> simp [__eo_prog_concat_eq] at hProg
-  | _ =>
-      cases rev <;> simp [__eo_prog_concat_eq] at hProg
+  -- Split on the program's arms rather than on the shapes of `x1` and `rev`.
+  unfold __eo_prog_concat_eq at hProg
+  split at hProg <;> try contradiction
+  next heq =>
+    cases heq
+    exact ⟨_, _, rfl⟩
 
 private theorem concatEqNormalize_true (x : Term) :
     concatEqNormalize (Term.Boolean true) x =
@@ -434,7 +417,8 @@ private theorem concatEqLhs_true (s t : Term) :
             (__str_strip_prefix
               (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro s))
               (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro t))))) := by
-  rfl
+  -- `rfl` here reduces the nested `__eo_ite`s through `Term`'s decidable equality (1.4 s).
+  simp only [concatEqLhs, concatEqStrip, concatEqNormalize, eo_ite_true]
 
 private theorem concatEqRhs_true (s t : Term) :
     concatEqRhs (Term.Boolean true) s t =
@@ -444,7 +428,8 @@ private theorem concatEqRhs_true (s t : Term) :
             (__str_strip_prefix
               (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro s))
               (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro t))))) := by
-  rfl
+  -- Not `rfl`, as in `concatEqLhs_true`.
+  simp only [concatEqRhs, concatEqStrip, concatEqNormalize, eo_ite_true]
 
 private theorem concatEq_true_rev_intro_left_ne_stuck_of_prog_ne_stuck
     (s t : Term)
@@ -588,10 +573,9 @@ private theorem str_nary_elim_str_concat_nil_eq_self_of_nil_true
       __eo_is_list (Term.UOp UserOp.str_concat) nil =
         Term.Boolean true :=
     eo_is_list_str_concat_nil_true_of_nil_true nil hNil
+  -- A `str.++` nil is `""` or a `seq.empty`, which the last arm returns as is.
   have hElim2 : __eo_list_singleton_elim_2 nil = nil := by
-    cases nil <;>
-      simp [__eo_list_singleton_elim_2, __eo_is_list_nil,
-        __eo_is_list_nil_str_concat, __eo_eq, native_teq] at hNil ⊢
+    rcases eo_is_list_nil_str_concat_cases hNil with rfl | ⟨A, rfl⟩ <;> rfl
   simp [__str_nary_elim, __eo_list_singleton_elim, hList, hElim2,
     __eo_requires, native_teq, native_ite, SmtEval.native_ite,
     SmtEval.native_not]
@@ -2479,6 +2463,1112 @@ private theorem step_concat_eq_of_left_seq_eo_eq_true
       hIntroSNN hIntroTNN hProg)
     hProg hHead
 
+/-- The `rev = true` branch of `step_concat_eq_core`: the suffix-canceling cases. The cases that
+`step_concat_eq_core` handles before it are excluded by `hNonConcatHead` and
+`hTrueSeqNonConcat`. -/
+private theorem step_concat_eq_core_rev_true
+    (M : SmtModel) (hM : model_wf M)
+    (rev s t : Term)
+    (hPremBool : RuleProofs.eo_has_bool_type (mkEq s t))
+    (hProg : __eo_prog_concat_eq rev (Proof.pf (mkEq s t)) ≠ Term.Stuck)
+    (hResultTy :
+      __eo_typeof (__eo_prog_concat_eq rev (Proof.pf (mkEq s t))) =
+        Term.Bool)
+    (hRev : rev = Term.Boolean true)
+    (hNonConcatHead :
+      ¬ ((¬ ∃ head tail : Term, s = mkConcat head tail) ∧
+        (¬ ∃ head tail : Term, t = mkConcat head tail) ∧
+        __eo_eq s t = Term.Boolean false))
+    (hTrueSeqNonConcat :
+      ¬ (rev = Term.Boolean true ∧
+        ∃ T,
+          __smtx_typeof (__eo_to_smt s) = SmtType.Seq T ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
+            SmtType.None ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
+            SmtType.None ∧
+          (¬ ∃ head tail : Term, s = mkConcat head tail) ∧
+          (¬ ∃ head tail : Term, t = mkConcat head tail))) :
+    StepRuleProperties M [mkEq s t]
+      (__eo_prog_concat_eq rev (Proof.pf (mkEq s t))) := by
+  have hNotTrueBothNotConcatIntroEqSelf :
+      ¬ (rev = Term.Boolean true ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __str_nary_intro s = s ∧
+        __str_nary_intro t = t) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, hTNotConcat, hIntroSEq,
+        hIntroTEq⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    rcases concatEq_seq_pack_of_not_concat_intros_eq_self s t
+        hPremBool hSNotConcat hIntroS hIntroSEq hIntroTEq with
+      ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
+    exact hTrueSeqNonConcat
+      ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
+        hSNotConcat, hTNotConcat⟩
+  have hNotTrueBothNotConcatLeftIntroEqSelfRightEmpty :
+      ¬ (rev = Term.Boolean true ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __str_nary_intro s = s ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, hTNotConcat, hIntroSEq,
+        hEmptyTNN⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    rcases
+        concatEq_seq_pack_of_not_concat_left_intro_eq_self_right_empty_typeof
+          s t hPremBool hSNotConcat hIntroS hIntroSEq
+          hEmptyTNN hIntroT with
+      ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
+    exact hTrueSeqNonConcat
+      ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
+        hSNotConcat, hTNotConcat⟩
+  have hNotTrueBothNotConcatRightIntroEqSelfLeftEmpty :
+      ¬ (rev = Term.Boolean true ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
+          SmtType.None ∧
+        __str_nary_intro t = t) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, hTNotConcat, hEmptySNN,
+        hIntroTEq⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    rcases
+        concatEq_seq_pack_of_not_concat_right_intro_eq_self_left_empty_typeof
+          s t hPremBool hTNotConcat hIntroT hIntroTEq
+          hEmptySNN hIntroS with
+      ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
+    exact hTrueSeqNonConcat
+      ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
+        hSNotConcat, hTNotConcat⟩
+  have hNotTrueBothNotConcatEmptyTypeof :
+      ¬ (rev = Term.Boolean true ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
+          SmtType.None ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, hTNotConcat, hEmptySNN,
+        hEmptyTNN⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean true) s t hProg
+    rcases concatEq_seq_pack_of_empty_typeof_intros s t hPremBool
+        hEmptySNN hIntroS hEmptyTNN hIntroT with
+      ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
+    exact hTrueSeqNonConcat
+      ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
+        hSNotConcat, hTNotConcat⟩
+  have hNotTrueLeftConcatRightNotConcatHead :
+      ¬ (rev = Term.Boolean true ∧
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __eo_eq s t = Term.Boolean true) := by
+    intro h
+    rcases h with
+      ⟨_hRev, ⟨sHead, sTail, hS⟩, hTNotConcat, hHead⟩
+    subst s
+    exact eo_eq_true_left_concat_right_not_concat_false
+      sHead sTail t hTNotConcat hHead
+  have hNotTrueRightConcatLeftNotConcatHead :
+      ¬ (rev = Term.Boolean true ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __eo_eq s t = Term.Boolean true) := by
+    intro h
+    rcases h with
+      ⟨_hRev, hSNotConcat, ⟨tHead, tTail, hT⟩, hHead⟩
+    subst t
+    exact eo_eq_true_left_not_concat_right_concat_false
+      s tHead tTail hSNotConcat hHead
+  subst rev
+  by_cases hBothConcat :
+      (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail)
+  · rcases hBothConcat with
+      ⟨⟨sHead, sTail, hS⟩, ⟨tHead, tTail, hT⟩⟩
+    subst s
+    subst t
+    exact step_concat_eq_true_of_both_concat_with_final_seq_cancel
+      M hM sHead sTail tHead tTail hPremBool hProg
+  · by_cases hLeftConcatWithRightIntro :
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
+            SmtType.None
+    · rcases hLeftConcatWithRightIntro with
+        ⟨⟨sHead, sTail, hS⟩, hIntroTNN⟩
+      subst s
+      exact
+        step_concat_eq_true_of_left_concat_with_final_seq_cancel
+          M hM sHead sTail t hPremBool hIntroTNN hProg
+    · by_cases hRightConcatWithLeftIntro :
+          (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+            __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
+              SmtType.None
+      · rcases hRightConcatWithLeftIntro with
+          ⟨⟨tHead, tTail, hT⟩, hIntroSNN⟩
+        subst t
+        exact
+          step_concat_eq_true_of_right_concat_with_final_seq_cancel
+            M hM s tHead tTail hPremBool hIntroSNN hProg
+      · by_cases hLeftConcatWithRightIntroEqSelf :
+            (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+              __str_nary_intro t = t
+        · rcases hLeftConcatWithRightIntroEqSelf with
+            ⟨⟨sHead, sTail, hS⟩, hIntroEq⟩
+          subst s
+          exact
+            step_concat_eq_true_of_left_concat_intro_eq_self_with_final_seq_cancel
+              M hM sHead sTail t hPremBool hIntroEq hProg
+        · by_cases hRightConcatWithLeftIntroEqSelf :
+              (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+                __str_nary_intro s = s
+          · rcases hRightConcatWithLeftIntroEqSelf with
+              ⟨⟨tHead, tTail, hT⟩, hIntroEq⟩
+            subst t
+            exact
+              step_concat_eq_true_of_right_concat_intro_eq_self_with_final_seq_cancel
+                M hM s tHead tTail hPremBool hIntroEq hProg
+          · by_cases hLeftConcatWithRightEmpty :
+                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+                  __smtx_typeof
+                      (__eo_to_smt
+                        (__seq_empty (__eo_typeof t))) ≠
+                    SmtType.None
+            · rcases hLeftConcatWithRightEmpty with
+                ⟨⟨sHead, sTail, hS⟩, hEmptyTNN⟩
+              subst s
+              have hIntroT :
+                  __str_nary_intro t ≠ Term.Stuck :=
+                str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+                  (Term.Boolean true) (mkConcat sHead sTail) t
+                  hProg
+              exact
+                step_concat_eq_true_of_left_concat_empty_typeof_with_final_seq_cancel
+                  M hM sHead sTail t hPremBool hEmptyTNN hIntroT
+                  hProg
+            · by_cases hRightConcatWithLeftEmpty :
+                  (∃ tHead tTail : Term,
+                    t = mkConcat tHead tTail) ∧
+                    __smtx_typeof
+                        (__eo_to_smt
+                          (__seq_empty (__eo_typeof s))) ≠
+                      SmtType.None
+              · rcases hRightConcatWithLeftEmpty with
+                  ⟨⟨tHead, tTail, hT⟩, hEmptySNN⟩
+                subst t
+                have hIntroS :
+                    __str_nary_intro s ≠ Term.Stuck :=
+                  str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+                    (Term.Boolean true) s (mkConcat tHead tTail)
+                    hProg
+                exact
+                  step_concat_eq_true_of_right_concat_empty_typeof_with_final_seq_cancel
+                    M hM s tHead tTail hPremBool hEmptySNN
+                    hIntroS hProg
+              · by_cases hBothNotConcatIntroEqSelf :
+                    (¬ ∃ sHead sTail : Term,
+                      s = mkConcat sHead sTail) ∧
+                      (¬ ∃ tHead tTail : Term,
+                        t = mkConcat tHead tTail) ∧
+                      __str_nary_intro s = s ∧
+                      __str_nary_intro t = t
+                · exact False.elim
+                    (hNotTrueBothNotConcatIntroEqSelf
+                      ⟨rfl, hBothNotConcatIntroEqSelf.1,
+                        hBothNotConcatIntroEqSelf.2.1,
+                        hBothNotConcatIntroEqSelf.2.2⟩)
+                · by_cases
+                    hBothNotConcatLeftIntroEqSelfRightEmpty :
+                      (¬ ∃ sHead sTail : Term,
+                        s = mkConcat sHead sTail) ∧
+                        (¬ ∃ tHead tTail : Term,
+                          t = mkConcat tHead tTail) ∧
+                        __str_nary_intro s = s ∧
+                        __smtx_typeof
+                            (__eo_to_smt
+                              (__seq_empty (__eo_typeof t))) ≠
+                          SmtType.None
+                  · exact False.elim
+                      (hNotTrueBothNotConcatLeftIntroEqSelfRightEmpty
+                        ⟨rfl,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.1,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.2.1,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.2.2⟩)
+                  · by_cases
+                      hBothNotConcatRightIntroEqSelfLeftEmpty :
+                        (¬ ∃ sHead sTail : Term,
+                          s = mkConcat sHead sTail) ∧
+                          (¬ ∃ tHead tTail : Term,
+                            t = mkConcat tHead tTail) ∧
+                          __smtx_typeof
+                              (__eo_to_smt
+                                (__seq_empty (__eo_typeof s))) ≠
+                            SmtType.None ∧
+                          __str_nary_intro t = t
+                    · exact False.elim
+                        (hNotTrueBothNotConcatRightIntroEqSelfLeftEmpty
+                          ⟨rfl,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.1,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.2.1,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.2.2⟩)
+                    · by_cases hBothNotConcatEmptyTypeof :
+                          (¬ ∃ sHead sTail : Term,
+                            s = mkConcat sHead sTail) ∧
+                            (¬ ∃ tHead tTail : Term,
+                              t = mkConcat tHead tTail) ∧
+                            __smtx_typeof
+                                (__eo_to_smt
+                                  (__seq_empty (__eo_typeof s))) ≠
+                              SmtType.None ∧
+                            __smtx_typeof
+                                (__eo_to_smt
+                                  (__seq_empty (__eo_typeof t))) ≠
+                              SmtType.None
+                      · exact False.elim
+                          (hNotTrueBothNotConcatEmptyTypeof
+                            ⟨rfl, hBothNotConcatEmptyTypeof.1,
+                              hBothNotConcatEmptyTypeof.2.1,
+                              hBothNotConcatEmptyTypeof.2.2⟩)
+                      · by_cases hBothNotConcatHeadFalse :
+                            (¬ ∃ sHead sTail : Term,
+                              s = mkConcat sHead sTail) ∧
+                              (¬ ∃ tHead tTail : Term,
+                                t = mkConcat tHead tTail) ∧
+                              __eo_eq s t = Term.Boolean false
+                        · exact False.elim
+                            (hNonConcatHead hBothNotConcatHeadFalse)
+                        · by_cases hLeftConcatRightNotConcatHead :
+                              (∃ sHead sTail : Term,
+                                s = mkConcat sHead sTail) ∧
+                                (¬ ∃ tHead tTail : Term,
+                                  t = mkConcat tHead tTail) ∧
+                                __eo_eq s t = Term.Boolean true
+                          · exact False.elim
+                              (hNotTrueLeftConcatRightNotConcatHead
+                                ⟨rfl,
+                                  hLeftConcatRightNotConcatHead.1,
+                                  hLeftConcatRightNotConcatHead.2.1,
+                                  hLeftConcatRightNotConcatHead.2.2⟩)
+                          · by_cases hRightConcatLeftNotConcatHead :
+                                (¬ ∃ sHead sTail : Term,
+                                  s = mkConcat sHead sTail) ∧
+                                  (∃ tHead tTail : Term,
+                                    t = mkConcat tHead tTail) ∧
+                                  __eo_eq s t = Term.Boolean true
+                            · exact False.elim
+                                (hNotTrueRightConcatLeftNotConcatHead
+                                  ⟨rfl,
+                                    hRightConcatLeftNotConcatHead.1,
+                                    hRightConcatLeftNotConcatHead.2.1,
+                                    hRightConcatLeftNotConcatHead.2.2⟩)
+                            -- Remaining corner: cancellation can expose
+                            -- generated seq.empty terms whose SMT
+                            -- translation needs inhabited/wf element
+                            -- type evidence.
+                            · have hIntroS :
+                                  __str_nary_intro s ≠ Term.Stuck :=
+                                str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+                                  (Term.Boolean true) s t hProg
+                              have hIntroT :
+                                  __str_nary_intro t ≠ Term.Stuck :=
+                                str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+                                  (Term.Boolean true) s t hProg
+                              by_cases hSConcatAny :
+                                  ∃ sHead sTail : Term,
+                                    s = mkConcat sHead sTail
+                              · rcases hSConcatAny with
+                                  ⟨sHead, sTail, hS⟩
+                                subst s
+                                rcases eq_bool_seq_of_left_concat sHead
+                                    sTail t hPremBool with
+                                  ⟨T, hLeftTy, hRightTy⟩
+                                rcases
+                                    smt_seq_component_wf_of_non_none_type
+                                      (__eo_to_smt
+                                        (mkConcat sHead sTail)) T
+                                      hLeftTy with
+                                  ⟨hTInh, hTWf⟩
+                                have hIntroTNN :
+                                    __smtx_typeof
+                                        (__eo_to_smt
+                                          (__str_nary_intro t)) ≠
+                                      SmtType.None :=
+                                  str_nary_intro_has_smt_translation_of_seq_wf
+                                    t T hRightTy hTInh hTWf hIntroT
+                                exact False.elim
+                                  (hLeftConcatWithRightIntro
+                                    ⟨⟨sHead, sTail, rfl⟩,
+                                      hIntroTNN⟩)
+                              · by_cases hTConcatAny :
+                                    ∃ tHead tTail : Term,
+                                      t = mkConcat tHead tTail
+                                · rcases hTConcatAny with
+                                    ⟨tHead, tTail, hT⟩
+                                  subst t
+                                  rcases eq_bool_seq_of_right_concat s
+                                      tHead tTail hPremBool with
+                                    ⟨T, hLeftTy, hRightTy⟩
+                                  rcases
+                                      smt_seq_component_wf_of_non_none_type
+                                        (__eo_to_smt
+                                          (mkConcat tHead tTail)) T
+                                        hRightTy with
+                                    ⟨hTInh, hTWf⟩
+                                  have hIntroSNN :
+                                      __smtx_typeof
+                                          (__eo_to_smt
+                                            (__str_nary_intro s)) ≠
+                                        SmtType.None :=
+                                    str_nary_intro_has_smt_translation_of_seq_wf
+                                      s T hLeftTy hTInh hTWf hIntroS
+                                  exact False.elim
+                                    (hRightConcatWithLeftIntro
+                                      ⟨⟨tHead, tTail, rfl⟩,
+                                        hIntroSNN⟩)
+                                · have hsNonStuck :=
+                                    str_nary_intro_arg_ne_stuck_of_ne_stuck
+                                      s hIntroS
+                                  have htNonStuck :=
+                                    str_nary_intro_arg_ne_stuck_of_ne_stuck
+                                      t hIntroT
+                                  rcases eo_eq_cases_of_ne_stuck s t
+                                      hsNonStuck htNonStuck with
+                                    hHead | hHead
+                                  · rcases
+                                      str_nary_intro_not_str_concat_cases_typeof_empty
+                                        s hSConcatAny hIntroS with
+                                      hIntroSEq | hIntroSConcat
+                                    · rcases
+                                        str_nary_intro_not_str_concat_cases_typeof_empty
+                                          t hTConcatAny hIntroT with
+                                        hIntroTEq | _hIntroTConcat
+                                      · exact False.elim
+                                          (hBothNotConcatIntroEqSelf
+                                            ⟨hSConcatAny,
+                                              hTConcatAny,
+                                              hIntroSEq,
+                                              hIntroTEq⟩)
+                                      · rcases
+                                          RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                            s t hPremBool with
+                                          ⟨_hSame, hSNN⟩
+                                        rcases
+                                          smt_typeof_seq_of_not_str_concat_intro_eq_self
+                                            s hSConcatAny hIntroS
+                                            hIntroSEq hSNN with
+                                          ⟨T, hsTy⟩
+                                        rcases
+                                          smt_seq_component_wf_of_non_none_type
+                                            (__eo_to_smt s) T hsTy with
+                                          ⟨hTInh, hTWf⟩
+                                        have htTy :=
+                                          eq_bool_right_seq_of_left_seq
+                                            s t T hPremBool hsTy
+                                        have hEmptyTNN :
+                                            __smtx_typeof
+                                                (__eo_to_smt
+                                                  (__seq_empty
+                                                    (__eo_typeof t))) ≠
+                                              SmtType.None :=
+                                          seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
+                                            t T htTy hTInh hTWf
+                                        exact False.elim
+                                          (hBothNotConcatLeftIntroEqSelfRightEmpty
+                                            ⟨hSConcatAny,
+                                              hTConcatAny,
+                                              hIntroSEq,
+                                              hEmptyTNN⟩)
+                                    · rcases
+                                        str_nary_intro_not_str_concat_cases_typeof_empty
+                                          t hTConcatAny hIntroT with
+                                        hIntroTEq | _hIntroTConcat
+                                      · rcases
+                                          RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                            s t hPremBool with
+                                          ⟨hSame, hSNN⟩
+                                        have hTNN :
+                                            __smtx_typeof
+                                                (__eo_to_smt t) ≠
+                                              SmtType.None := by
+                                          rw [← hSame]
+                                          exact hSNN
+                                        rcases
+                                          smt_typeof_seq_of_not_str_concat_intro_eq_self
+                                            t hTConcatAny hIntroT
+                                            hIntroTEq hTNN with
+                                          ⟨T, htTy⟩
+                                        rcases
+                                          smt_seq_component_wf_of_non_none_type
+                                            (__eo_to_smt t) T htTy with
+                                          ⟨hTInh, hTWf⟩
+                                        have hsTy :=
+                                          eq_bool_left_seq_of_right_seq
+                                            s t T hPremBool htTy
+                                        have hEmptySNN :
+                                            __smtx_typeof
+                                                (__eo_to_smt
+                                                  (__seq_empty
+                                                    (__eo_typeof s))) ≠
+                                              SmtType.None :=
+                                          seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
+                                            s T hsTy hTInh hTWf
+                                        exact False.elim
+                                          (hBothNotConcatRightIntroEqSelfLeftEmpty
+                                            ⟨hSConcatAny,
+                                              hTConcatAny,
+                                              hEmptySNN,
+                                              hIntroTEq⟩)
+                                      · have hTS : t = s :=
+                                          eq_of_eo_eq_true_local s t hHead
+                                        subst t
+                                        rcases
+                                          RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                            s s hPremBool with
+                                          ⟨_hSame, hSNN⟩
+                                        have hElim :
+                                            __str_nary_elim
+                                                (__seq_empty
+                                                  (__eo_typeof s)) ≠
+                                              Term.Stuck :=
+                                          str_nary_elim_seq_empty_typeof_ne_stuck_of_concat_eq_true_generated
+                                            s hProg hsNonStuck
+                                            hIntroSConcat
+                                        have hEmptyTy :
+                                            __eo_typeof
+                                                (__seq_empty
+                                                  (__eo_typeof s)) ≠
+                                              Term.Stuck :=
+                                          seq_empty_typeof_eo_type_ne_stuck_of_concat_eq_true_generated
+                                            s hProg hResultTy
+                                            hsNonStuck
+                                            hIntroSConcat
+                                        have hSSeq :
+                                            ∃ T,
+                                              __smtx_typeof
+                                                  (__eo_to_smt s) =
+                                                SmtType.Seq T :=
+                                          smt_typeof_seq_of_seq_empty_typeof_eo_type_ne_stuck
+                                            s hSNN hEmptyTy
+                                        have hEmptySNN :
+                                            __smtx_typeof
+                                                (__eo_to_smt
+                                                  (__seq_empty
+                                                    (__eo_typeof s))) ≠
+                                              SmtType.None :=
+                                          seq_empty_typeof_has_smt_translation_of_elim_ne_stuck
+                                            s hSNN hSSeq hElim
+                                        exact False.elim
+                                          (hBothNotConcatEmptyTypeof
+                                            ⟨hSConcatAny,
+                                              hTConcatAny,
+                                              hEmptySNN,
+                                              hEmptySNN⟩)
+                                  · exact False.elim
+                                      (hBothNotConcatHeadFalse
+                                        ⟨hSConcatAny, hTConcatAny,
+                                          hHead⟩)
+
+/-- The `rev = false` branch of `step_concat_eq_core` is impossible: a successful `rev = false`
+step supplies the sequence/intro-translation package that `hFalseSeq` denies, or falls under
+`hNonConcatHead`. `step_concat_eq_core` handles both cases before it. -/
+private theorem step_concat_eq_core_rev_false_absurd
+    (rev s t : Term)
+    (hPremBool : RuleProofs.eo_has_bool_type (mkEq s t))
+    (hProg : __eo_prog_concat_eq rev (Proof.pf (mkEq s t)) ≠ Term.Stuck)
+    (hResultTy :
+      __eo_typeof (__eo_prog_concat_eq rev (Proof.pf (mkEq s t))) =
+        Term.Bool)
+    (hRev : rev = Term.Boolean false)
+    (hFalseSeq :
+      ¬ (rev = Term.Boolean false ∧
+        ∃ T,
+          __smtx_typeof (__eo_to_smt s) = SmtType.Seq T ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠ SmtType.None ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠ SmtType.None))
+    (hNonConcatHead :
+      ¬ ((¬ ∃ head tail : Term, s = mkConcat head tail) ∧
+        (¬ ∃ head tail : Term, t = mkConcat head tail) ∧
+        __eo_eq s t = Term.Boolean false)) :
+    False := by
+  have hNotFalseBothConcat :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail)) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨sHead, sTail, hS⟩, ⟨tHead, tTail, hT⟩⟩
+    subst rev
+    subst s
+    subst t
+    have hPack :=
+      concatEq_seq_pack_of_both_concat sHead sTail tHead tTail
+        hPremBool
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseLeftConcatWithRightIntro :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroTNN⟩
+    subst rev
+    subst s
+    have hPack :=
+      concatEq_seq_pack_of_left_concat sHead sTail t hPremBool
+        hIntroTNN
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseLeftConcatWithRightIntroEqSelf :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        __str_nary_intro t = t) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroEq⟩
+    subst rev
+    subst s
+    have hPack :=
+      concatEq_seq_pack_of_left_concat_intro_eq_self sHead sTail t
+        hPremBool hIntroEq
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseRightConcatWithLeftIntro :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroSNN⟩
+    subst rev
+    subst t
+    have hPack :=
+      concatEq_seq_pack_of_right_concat s tHead tTail hPremBool
+        hIntroSNN
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseRightConcatWithLeftIntroEqSelf :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __str_nary_intro s = s) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroEq⟩
+    subst rev
+    subst t
+    have hPack :=
+      concatEq_seq_pack_of_right_concat_intro_eq_self s tHead tTail
+        hPremBool hIntroEq
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseLeftConcatWithRightEmpty :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨sHead, sTail, hS⟩, hEmptyTNN⟩
+    subst rev
+    subst s
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) (mkConcat sHead sTail) t hProg
+    have hPack :=
+      concatEq_seq_pack_of_left_concat_empty_typeof sHead sTail t
+        hPremBool hEmptyTNN hIntroT
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseRightConcatWithLeftEmpty :
+      ¬ (rev = Term.Boolean false ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, ⟨tHead, tTail, hT⟩, hEmptySNN⟩
+    subst rev
+    subst t
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s (mkConcat tHead tTail) hProg
+    have hPack :=
+      concatEq_seq_pack_of_right_concat_empty_typeof s tHead tTail
+        hPremBool hEmptySNN hIntroS
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseBothNotConcatIntroEqSelf :
+      ¬ (rev = Term.Boolean false ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __str_nary_intro s = s ∧
+        __str_nary_intro t = t) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, _hTNotConcat, hIntroSEq,
+        hIntroTEq⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hPack :=
+      concatEq_seq_pack_of_not_concat_intros_eq_self s t
+        hPremBool hSNotConcat hIntroS hIntroSEq hIntroTEq
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseBothNotConcatLeftIntroEqSelfRightEmpty :
+      ¬ (rev = Term.Boolean false ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __str_nary_intro s = s ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, hSNotConcat, _hTNotConcat, hIntroSEq,
+        hEmptyTNN⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hPack :=
+      concatEq_seq_pack_of_not_concat_left_intro_eq_self_right_empty_typeof
+        s t hPremBool hSNotConcat hIntroS hIntroSEq hEmptyTNN
+        hIntroT
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseBothNotConcatRightIntroEqSelfLeftEmpty :
+      ¬ (rev = Term.Boolean false ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
+          SmtType.None ∧
+        __str_nary_intro t = t) := by
+    intro h
+    rcases h with
+      ⟨hRev, _hSNotConcat, hTNotConcat, hEmptySNN,
+        hIntroTEq⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hPack :=
+      concatEq_seq_pack_of_not_concat_right_intro_eq_self_left_empty_typeof
+        s t hPremBool hTNotConcat hIntroT hIntroTEq hEmptySNN
+        hIntroS
+    exact hFalseSeq ⟨rfl, hPack⟩
+  have hNotFalseBothNotConcatEmptyTypeof :
+      ¬ (rev = Term.Boolean false ∧
+        (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
+          SmtType.None ∧
+        __smtx_typeof
+            (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
+          SmtType.None) := by
+    intro h
+    rcases h with
+      ⟨hRev, _hSNotConcat, _hTNotConcat, hEmptySNN,
+        hEmptyTNN⟩
+    subst rev
+    have hIntroS :
+        __str_nary_intro s ≠ Term.Stuck :=
+      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hIntroT :
+        __str_nary_intro t ≠ Term.Stuck :=
+      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+        (Term.Boolean false) s t hProg
+    have hPack :=
+      concatEq_seq_pack_of_empty_typeof_intros s t hPremBool
+        hEmptySNN hIntroS hEmptyTNN hIntroT
+    exact hFalseSeq ⟨rfl, hPack⟩
+  subst rev
+  by_cases hBothConcat :
+      (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+        (∃ tHead tTail : Term, t = mkConcat tHead tTail)
+  · exact False.elim
+      (hNotFalseBothConcat ⟨rfl, hBothConcat.1, hBothConcat.2⟩)
+  · by_cases hLeftConcatWithRightIntro :
+        (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+          __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
+            SmtType.None
+    · exact False.elim
+        (hNotFalseLeftConcatWithRightIntro
+          ⟨rfl, hLeftConcatWithRightIntro.1,
+            hLeftConcatWithRightIntro.2⟩)
+    · by_cases hRightConcatWithLeftIntro :
+          (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+            __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
+              SmtType.None
+      · exact False.elim
+          (hNotFalseRightConcatWithLeftIntro
+            ⟨rfl, hRightConcatWithLeftIntro.1,
+              hRightConcatWithLeftIntro.2⟩)
+      · by_cases hLeftConcatWithRightIntroEqSelf :
+            (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+              __str_nary_intro t = t
+        · exact False.elim
+            (hNotFalseLeftConcatWithRightIntroEqSelf
+              ⟨rfl, hLeftConcatWithRightIntroEqSelf.1,
+                hLeftConcatWithRightIntroEqSelf.2⟩)
+        · by_cases hRightConcatWithLeftIntroEqSelf :
+              (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
+                __str_nary_intro s = s
+          · exact False.elim
+              (hNotFalseRightConcatWithLeftIntroEqSelf
+                ⟨rfl, hRightConcatWithLeftIntroEqSelf.1,
+                  hRightConcatWithLeftIntroEqSelf.2⟩)
+          · by_cases hLeftConcatWithRightEmpty :
+                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
+                  __smtx_typeof
+                      (__eo_to_smt
+                        (__seq_empty (__eo_typeof t))) ≠
+                    SmtType.None
+            · exact False.elim
+                (hNotFalseLeftConcatWithRightEmpty
+                  ⟨rfl, hLeftConcatWithRightEmpty.1,
+                    hLeftConcatWithRightEmpty.2⟩)
+            · by_cases hRightConcatWithLeftEmpty :
+                  (∃ tHead tTail : Term,
+                    t = mkConcat tHead tTail) ∧
+                    __smtx_typeof
+                        (__eo_to_smt
+                          (__seq_empty (__eo_typeof s))) ≠
+                      SmtType.None
+              · exact False.elim
+                  (hNotFalseRightConcatWithLeftEmpty
+                    ⟨rfl, hRightConcatWithLeftEmpty.1,
+                      hRightConcatWithLeftEmpty.2⟩)
+              · by_cases hBothNotConcatIntroEqSelf :
+                    (¬ ∃ sHead sTail : Term,
+                      s = mkConcat sHead sTail) ∧
+                      (¬ ∃ tHead tTail : Term,
+                        t = mkConcat tHead tTail) ∧
+                      __str_nary_intro s = s ∧
+                      __str_nary_intro t = t
+                · exact False.elim
+                    (hNotFalseBothNotConcatIntroEqSelf
+                      ⟨rfl, hBothNotConcatIntroEqSelf.1,
+                        hBothNotConcatIntroEqSelf.2.1,
+                        hBothNotConcatIntroEqSelf.2.2⟩)
+                · by_cases
+                    hBothNotConcatLeftIntroEqSelfRightEmpty :
+                      (¬ ∃ sHead sTail : Term,
+                        s = mkConcat sHead sTail) ∧
+                        (¬ ∃ tHead tTail : Term,
+                          t = mkConcat tHead tTail) ∧
+                        __str_nary_intro s = s ∧
+                        __smtx_typeof
+                            (__eo_to_smt
+                              (__seq_empty (__eo_typeof t))) ≠
+                          SmtType.None
+                  · exact False.elim
+                      (hNotFalseBothNotConcatLeftIntroEqSelfRightEmpty
+                        ⟨rfl,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.1,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.2.1,
+                          hBothNotConcatLeftIntroEqSelfRightEmpty.2.2⟩)
+                  · by_cases
+                      hBothNotConcatRightIntroEqSelfLeftEmpty :
+                        (¬ ∃ sHead sTail : Term,
+                          s = mkConcat sHead sTail) ∧
+                          (¬ ∃ tHead tTail : Term,
+                            t = mkConcat tHead tTail) ∧
+                          __smtx_typeof
+                              (__eo_to_smt
+                                (__seq_empty (__eo_typeof s))) ≠
+                            SmtType.None ∧
+                          __str_nary_intro t = t
+                    · exact False.elim
+                        (hNotFalseBothNotConcatRightIntroEqSelfLeftEmpty
+                          ⟨rfl,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.1,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.2.1,
+                            hBothNotConcatRightIntroEqSelfLeftEmpty.2.2⟩)
+                    · by_cases hBothNotConcatEmptyTypeof :
+                          (¬ ∃ sHead sTail : Term,
+                            s = mkConcat sHead sTail) ∧
+                            (¬ ∃ tHead tTail : Term,
+                              t = mkConcat tHead tTail) ∧
+                            __smtx_typeof
+                                (__eo_to_smt
+                                  (__seq_empty (__eo_typeof s))) ≠
+                              SmtType.None ∧
+                            __smtx_typeof
+                                (__eo_to_smt
+                                  (__seq_empty (__eo_typeof t))) ≠
+                              SmtType.None
+                      · exact False.elim
+                          (hNotFalseBothNotConcatEmptyTypeof
+                            ⟨rfl, hBothNotConcatEmptyTypeof.1,
+                              hBothNotConcatEmptyTypeof.2.1,
+                              hBothNotConcatEmptyTypeof.2.2⟩)
+                      · by_cases hBothNotConcatHeadFalse :
+                            (¬ ∃ sHead sTail : Term,
+                              s = mkConcat sHead sTail) ∧
+                              (¬ ∃ tHead tTail : Term,
+                                t = mkConcat tHead tTail) ∧
+                              __eo_eq s t = Term.Boolean false
+                        · exact False.elim
+                            (hNonConcatHead hBothNotConcatHeadFalse)
+                        -- Same remaining seq.empty translation corner
+                        -- for the non-reversed strip.
+                        · have hIntroS :
+                              __str_nary_intro s ≠ Term.Stuck :=
+                            str_nary_intro_left_ne_stuck_of_prog_ne_stuck
+                              (Term.Boolean false) s t hProg
+                          have hIntroT :
+                              __str_nary_intro t ≠ Term.Stuck :=
+                            str_nary_intro_right_ne_stuck_of_prog_ne_stuck
+                              (Term.Boolean false) s t hProg
+                          by_cases hSConcatAny :
+                              ∃ sHead sTail : Term,
+                                s = mkConcat sHead sTail
+                          · rcases hSConcatAny with
+                              ⟨sHead, sTail, hS⟩
+                            subst s
+                            rcases eq_bool_seq_of_left_concat sHead
+                                sTail t hPremBool with
+                              ⟨T, hLeftTy, hRightTy⟩
+                            rcases
+                                smt_seq_component_wf_of_non_none_type
+                                  (__eo_to_smt
+                                    (mkConcat sHead sTail)) T
+                                  hLeftTy with
+                              ⟨hTInh, hTWf⟩
+                            have hIntroTNN :
+                                __smtx_typeof
+                                    (__eo_to_smt
+                                      (__str_nary_intro t)) ≠
+                                  SmtType.None :=
+                              str_nary_intro_has_smt_translation_of_seq_wf
+                                t T hRightTy hTInh hTWf hIntroT
+                            exact False.elim
+                              (hLeftConcatWithRightIntro
+                                ⟨⟨sHead, sTail, rfl⟩,
+                                  hIntroTNN⟩)
+                          · by_cases hTConcatAny :
+                                ∃ tHead tTail : Term,
+                                  t = mkConcat tHead tTail
+                            · rcases hTConcatAny with
+                                ⟨tHead, tTail, hT⟩
+                              subst t
+                              rcases eq_bool_seq_of_right_concat s
+                                  tHead tTail hPremBool with
+                                ⟨T, hLeftTy, hRightTy⟩
+                              rcases
+                                  smt_seq_component_wf_of_non_none_type
+                                    (__eo_to_smt
+                                      (mkConcat tHead tTail)) T
+                                    hRightTy with
+                                ⟨hTInh, hTWf⟩
+                              have hIntroSNN :
+                                  __smtx_typeof
+                                      (__eo_to_smt
+                                        (__str_nary_intro s)) ≠
+                                    SmtType.None :=
+                                str_nary_intro_has_smt_translation_of_seq_wf
+                                  s T hLeftTy hTInh hTWf hIntroS
+                              exact False.elim
+                                (hRightConcatWithLeftIntro
+                                  ⟨⟨tHead, tTail, rfl⟩,
+                                    hIntroSNN⟩)
+                            · have hsNonStuck :=
+                                str_nary_intro_arg_ne_stuck_of_ne_stuck
+                                  s hIntroS
+                              have htNonStuck :=
+                                str_nary_intro_arg_ne_stuck_of_ne_stuck
+                                  t hIntroT
+                              rcases eo_eq_cases_of_ne_stuck s t
+                                  hsNonStuck htNonStuck with
+                                hHead | hHead
+                              · rcases
+                                  str_nary_intro_not_str_concat_cases_typeof_empty
+                                    s hSConcatAny hIntroS with
+                                  hIntroSEq | hIntroSConcat
+                                · rcases
+                                    str_nary_intro_not_str_concat_cases_typeof_empty
+                                      t hTConcatAny hIntroT with
+                                    hIntroTEq | _hIntroTConcat
+                                  · exact False.elim
+                                      (hBothNotConcatIntroEqSelf
+                                        ⟨hSConcatAny,
+                                          hTConcatAny,
+                                          hIntroSEq,
+                                          hIntroTEq⟩)
+                                  · rcases
+                                      RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                        s t hPremBool with
+                                      ⟨_hSame, hSNN⟩
+                                    rcases
+                                      smt_typeof_seq_of_not_str_concat_intro_eq_self
+                                        s hSConcatAny hIntroS
+                                        hIntroSEq hSNN with
+                                      ⟨T, hsTy⟩
+                                    rcases
+                                      smt_seq_component_wf_of_non_none_type
+                                        (__eo_to_smt s) T hsTy with
+                                      ⟨hTInh, hTWf⟩
+                                    have htTy :=
+                                      eq_bool_right_seq_of_left_seq
+                                        s t T hPremBool hsTy
+                                    have hEmptyTNN :
+                                        __smtx_typeof
+                                            (__eo_to_smt
+                                              (__seq_empty
+                                                (__eo_typeof t))) ≠
+                                          SmtType.None :=
+                                      seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
+                                        t T htTy hTInh hTWf
+                                    exact False.elim
+                                      (hBothNotConcatLeftIntroEqSelfRightEmpty
+                                        ⟨hSConcatAny,
+                                          hTConcatAny,
+                                          hIntroSEq,
+                                          hEmptyTNN⟩)
+                                · rcases
+                                    str_nary_intro_not_str_concat_cases_typeof_empty
+                                      t hTConcatAny hIntroT with
+                                    hIntroTEq | _hIntroTConcat
+                                  · rcases
+                                      RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                        s t hPremBool with
+                                      ⟨hSame, hSNN⟩
+                                    have hTNN :
+                                        __smtx_typeof
+                                            (__eo_to_smt t) ≠
+                                          SmtType.None := by
+                                      rw [← hSame]
+                                      exact hSNN
+                                    rcases
+                                      smt_typeof_seq_of_not_str_concat_intro_eq_self
+                                        t hTConcatAny hIntroT
+                                        hIntroTEq hTNN with
+                                      ⟨T, htTy⟩
+                                    rcases
+                                      smt_seq_component_wf_of_non_none_type
+                                        (__eo_to_smt t) T htTy with
+                                      ⟨hTInh, hTWf⟩
+                                    have hsTy :=
+                                      eq_bool_left_seq_of_right_seq
+                                        s t T hPremBool htTy
+                                    have hEmptySNN :
+                                        __smtx_typeof
+                                            (__eo_to_smt
+                                              (__seq_empty
+                                                (__eo_typeof s))) ≠
+                                          SmtType.None :=
+                                      seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
+                                        s T hsTy hTInh hTWf
+                                    exact False.elim
+                                      (hBothNotConcatRightIntroEqSelfLeftEmpty
+                                        ⟨hSConcatAny,
+                                          hTConcatAny,
+                                          hEmptySNN,
+                                          hIntroTEq⟩)
+                                  · have hTS : t = s :=
+                                      eq_of_eo_eq_true_local s t hHead
+                                    subst t
+                                    rcases
+                                      RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+                                        s s hPremBool with
+                                      ⟨_hSame, hSNN⟩
+                                    have hElim :
+                                        __str_nary_elim
+                                            (__seq_empty
+                                              (__eo_typeof s)) ≠
+                                          Term.Stuck :=
+                                      str_nary_elim_seq_empty_typeof_ne_stuck_of_concat_eq_false_generated
+                                        s hProg hsNonStuck
+                                        hIntroSConcat
+                                    have hEmptyTy :
+                                        __eo_typeof
+                                            (__seq_empty
+                                              (__eo_typeof s)) ≠
+                                          Term.Stuck :=
+                                      seq_empty_typeof_eo_type_ne_stuck_of_concat_eq_false_generated
+                                        s hProg hResultTy
+                                        hsNonStuck
+                                        hIntroSConcat
+                                    have hSSeq :
+                                        ∃ T,
+                                          __smtx_typeof
+                                              (__eo_to_smt s) =
+                                            SmtType.Seq T :=
+                                      smt_typeof_seq_of_seq_empty_typeof_eo_type_ne_stuck
+                                        s hSNN hEmptyTy
+                                    have hEmptySNN :
+                                        __smtx_typeof
+                                            (__eo_to_smt
+                                              (__seq_empty
+                                                (__eo_typeof s))) ≠
+                                          SmtType.None :=
+                                      seq_empty_typeof_has_smt_translation_of_elim_ne_stuck
+                                        s hSNN hSSeq hElim
+                                    exact False.elim
+                                      (hBothNotConcatEmptyTypeof
+                                        ⟨hSConcatAny,
+                                          hTConcatAny,
+                                          hEmptySNN,
+                                          hEmptySNN⟩)
+                              · exact False.elim
+                                  (hBothNotConcatHeadFalse
+                                    ⟨hSConcatAny, hTConcatAny,
+                                      hHead⟩)
+
 private theorem step_concat_eq_core
     (M : SmtModel) (hM : model_wf M)
     (rev s t : Term)
@@ -2555,1185 +3645,14 @@ private theorem step_concat_eq_core
                 ⟨rfl, T, hsTy, hIntroSNN, hIntroTNN, hHead⟩)
           · exact False.elim
               (hNonConcatHead ⟨hSNotConcat, hTNotConcat, hHead⟩)
-        · -- Remaining core: the `rev = true` suffix-canceling branch, plus the
-          -- side-condition proof that a successful `rev = false` step supplies the
-          -- sequence/intro-translation package consumed above.
-          have hNotFalseBothConcat :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail)) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, ⟨tHead, tTail, hT⟩⟩
-            subst rev
-            subst s
-            subst t
-            have hPack :=
-              concatEq_seq_pack_of_both_concat sHead sTail tHead tTail
-                hPremBool
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseLeftConcatWithRightIntro :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroTNN⟩
-            subst rev
-            subst s
-            have hPack :=
-              concatEq_seq_pack_of_left_concat sHead sTail t hPremBool
-                hIntroTNN
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseLeftConcatWithRightIntroEqSelf :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __str_nary_intro t = t) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroEq⟩
-            subst rev
-            subst s
-            have hPack :=
-              concatEq_seq_pack_of_left_concat_intro_eq_self sHead sTail t
-                hPremBool hIntroEq
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseRightConcatWithLeftIntro :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroSNN⟩
-            subst rev
-            subst t
-            have hPack :=
-              concatEq_seq_pack_of_right_concat s tHead tTail hPremBool
-                hIntroSNN
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseRightConcatWithLeftIntroEqSelf :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroEq⟩
-            subst rev
-            subst t
-            have hPack :=
-              concatEq_seq_pack_of_right_concat_intro_eq_self s tHead tTail
-                hPremBool hIntroEq
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseLeftConcatWithRightEmpty :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hEmptyTNN⟩
-            subst rev
-            subst s
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) (mkConcat sHead sTail) t hProg
-            have hPack :=
-              concatEq_seq_pack_of_left_concat_empty_typeof sHead sTail t
-                hPremBool hEmptyTNN hIntroT
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseRightConcatWithLeftEmpty :
-              ¬ (rev = Term.Boolean false ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hEmptySNN⟩
-            subst rev
-            subst t
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s (mkConcat tHead tTail) hProg
-            have hPack :=
-              concatEq_seq_pack_of_right_concat_empty_typeof s tHead tTail
-                hPremBool hEmptySNN hIntroS
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseBothNotConcatIntroEqSelf :
-              ¬ (rev = Term.Boolean false ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s ∧
-                __str_nary_intro t = t) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, _hTNotConcat, hIntroSEq,
-                hIntroTEq⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hPack :=
-              concatEq_seq_pack_of_not_concat_intros_eq_self s t
-                hPremBool hSNotConcat hIntroS hIntroSEq hIntroTEq
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseBothNotConcatLeftIntroEqSelfRightEmpty :
-              ¬ (rev = Term.Boolean false ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, _hTNotConcat, hIntroSEq,
-                hEmptyTNN⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hPack :=
-              concatEq_seq_pack_of_not_concat_left_intro_eq_self_right_empty_typeof
-                s t hPremBool hSNotConcat hIntroS hIntroSEq hEmptyTNN
-                hIntroT
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseBothNotConcatRightIntroEqSelfLeftEmpty :
-              ¬ (rev = Term.Boolean false ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None ∧
-                __str_nary_intro t = t) := by
-            intro h
-            rcases h with
-              ⟨hRev, _hSNotConcat, hTNotConcat, hEmptySNN,
-                hIntroTEq⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hPack :=
-              concatEq_seq_pack_of_not_concat_right_intro_eq_self_left_empty_typeof
-                s t hPremBool hTNotConcat hIntroT hIntroTEq hEmptySNN
-                hIntroS
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotFalseBothNotConcatEmptyTypeof :
-              ¬ (rev = Term.Boolean false ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, _hSNotConcat, _hTNotConcat, hEmptySNN,
-                hEmptyTNN⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean false) s t hProg
-            have hPack :=
-              concatEq_seq_pack_of_empty_typeof_intros s t hPremBool
-                hEmptySNN hIntroS hEmptyTNN hIntroT
-            exact hFalseSeq ⟨rfl, hPack⟩
-          have hNotTrueBothConcatHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, ⟨tHead, tTail, hT⟩,
-                hHead⟩
-            subst rev
-            subst s
-            subst t
-            rcases concatEq_seq_pack_of_both_concat sHead sTail tHead tTail
-                hPremBool with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueBothNotConcatIntroEqSelf :
-              ¬ (rev = Term.Boolean true ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s ∧
-                __str_nary_intro t = t) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, hTNotConcat, hIntroSEq,
-                hIntroTEq⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            rcases concatEq_seq_pack_of_not_concat_intros_eq_self s t
-                hPremBool hSNotConcat hIntroS hIntroSEq hIntroTEq with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqNonConcat
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
-                hSNotConcat, hTNotConcat⟩
-          have hNotTrueBothNotConcatLeftIntroEqSelfRightEmpty :
-              ¬ (rev = Term.Boolean true ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, hTNotConcat, hIntroSEq,
-                hEmptyTNN⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            rcases
-                concatEq_seq_pack_of_not_concat_left_intro_eq_self_right_empty_typeof
-                  s t hPremBool hSNotConcat hIntroS hIntroSEq
-                  hEmptyTNN hIntroT with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqNonConcat
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
-                hSNotConcat, hTNotConcat⟩
-          have hNotTrueBothNotConcatRightIntroEqSelfLeftEmpty :
-              ¬ (rev = Term.Boolean true ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None ∧
-                __str_nary_intro t = t) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, hTNotConcat, hEmptySNN,
-                hIntroTEq⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            rcases
-                concatEq_seq_pack_of_not_concat_right_intro_eq_self_left_empty_typeof
-                  s t hPremBool hTNotConcat hIntroT hIntroTEq
-                  hEmptySNN hIntroS with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqNonConcat
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
-                hSNotConcat, hTNotConcat⟩
-          have hNotTrueBothNotConcatEmptyTypeof :
-              ¬ (rev = Term.Boolean true ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None) := by
-            intro h
-            rcases h with
-              ⟨hRev, hSNotConcat, hTNotConcat, hEmptySNN,
-                hEmptyTNN⟩
-            subst rev
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s t hProg
-            rcases concatEq_seq_pack_of_empty_typeof_intros s t hPremBool
-                hEmptySNN hIntroS hEmptyTNN hIntroT with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqNonConcat
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN,
-                hSNotConcat, hTNotConcat⟩
-          have hNotTrueLeftConcatWithRightIntroHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
-                  SmtType.None ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroTNN, hHead⟩
-            subst rev
-            subst s
-            rcases concatEq_seq_pack_of_left_concat sHead sTail t
-                hPremBool hIntroTNN with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueLeftConcatWithRightIntroEqSelfHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __str_nary_intro t = t ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hIntroEq, hHead⟩
-            subst rev
-            subst s
-            rcases concatEq_seq_pack_of_left_concat_intro_eq_self sHead
-                sTail t hPremBool hIntroEq with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueRightConcatWithLeftIntroHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
-                  SmtType.None ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroSNN, hHead⟩
-            subst rev
-            subst t
-            rcases concatEq_seq_pack_of_right_concat s tHead tTail
-                hPremBool hIntroSNN with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueRightConcatWithLeftIntroEqSelfHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __str_nary_intro s = s ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hIntroEq, hHead⟩
-            subst rev
-            subst t
-            rcases concatEq_seq_pack_of_right_concat_intro_eq_self s tHead
-                tTail hPremBool hIntroEq with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueLeftConcatWithRightEmptyHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof t))) ≠
-                  SmtType.None ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨sHead, sTail, hS⟩, hEmptyTNN, hHead⟩
-            subst rev
-            subst s
-            have hIntroT :
-                __str_nary_intro t ≠ Term.Stuck :=
-              str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) (mkConcat sHead sTail) t hProg
-            rcases concatEq_seq_pack_of_left_concat_empty_typeof sHead sTail t
-                hPremBool hEmptyTNN hIntroT with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueRightConcatWithLeftEmptyHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __smtx_typeof
-                    (__eo_to_smt (__seq_empty (__eo_typeof s))) ≠
-                  SmtType.None ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨hRev, ⟨tHead, tTail, hT⟩, hEmptySNN, hHead⟩
-            subst rev
-            subst t
-            have hIntroS :
-                __str_nary_intro s ≠ Term.Stuck :=
-              str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                (Term.Boolean true) s (mkConcat tHead tTail) hProg
-            rcases concatEq_seq_pack_of_right_concat_empty_typeof s tHead tTail
-                hPremBool hEmptySNN hIntroS with
-              ⟨T, hLeftTy, hIntroLeftNN, hIntroRightNN⟩
-            exact hTrueSeqHead
-              ⟨rfl, T, hLeftTy, hIntroLeftNN, hIntroRightNN, hHead⟩
-          have hNotTrueLeftConcatRightNotConcatHead :
-              ¬ (rev = Term.Boolean true ∧
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (¬ ∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨_hRev, ⟨sHead, sTail, hS⟩, hTNotConcat, hHead⟩
-            subst s
-            exact eo_eq_true_left_concat_right_not_concat_false
-              sHead sTail t hTNotConcat hHead
-          have hNotTrueRightConcatLeftNotConcatHead :
-              ¬ (rev = Term.Boolean true ∧
-                (¬ ∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                __eo_eq s t = Term.Boolean true) := by
-            intro h
-            rcases h with
-              ⟨_hRev, hSNotConcat, ⟨tHead, tTail, hT⟩, hHead⟩
-            subst t
-            exact eo_eq_true_left_not_concat_right_concat_false
-              s tHead tTail hSNotConcat hHead
+        · -- Remaining core: the `rev = true` suffix-canceling branch, and the
+          -- `rev = false` branch, which the cases above exclude.
           rcases hRevCases with hRev | hRev
-          · subst rev
-            by_cases hBothConcat :
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                  (∃ tHead tTail : Term, t = mkConcat tHead tTail)
-            · rcases hBothConcat with
-                ⟨⟨sHead, sTail, hS⟩, ⟨tHead, tTail, hT⟩⟩
-              subst s
-              subst t
-              exact step_concat_eq_true_of_both_concat_with_final_seq_cancel
-                M hM sHead sTail tHead tTail hPremBool hProg
-            · by_cases hLeftConcatWithRightIntro :
-                  (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                    __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
-                      SmtType.None
-              · rcases hLeftConcatWithRightIntro with
-                  ⟨⟨sHead, sTail, hS⟩, hIntroTNN⟩
-                subst s
-                exact
-                  step_concat_eq_true_of_left_concat_with_final_seq_cancel
-                    M hM sHead sTail t hPremBool hIntroTNN hProg
-              · by_cases hRightConcatWithLeftIntro :
-                    (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                      __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
-                        SmtType.None
-                · rcases hRightConcatWithLeftIntro with
-                    ⟨⟨tHead, tTail, hT⟩, hIntroSNN⟩
-                  subst t
-                  exact
-                    step_concat_eq_true_of_right_concat_with_final_seq_cancel
-                      M hM s tHead tTail hPremBool hIntroSNN hProg
-                · by_cases hLeftConcatWithRightIntroEqSelf :
-                      (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                        __str_nary_intro t = t
-                  · rcases hLeftConcatWithRightIntroEqSelf with
-                      ⟨⟨sHead, sTail, hS⟩, hIntroEq⟩
-                    subst s
-                    exact
-                      step_concat_eq_true_of_left_concat_intro_eq_self_with_final_seq_cancel
-                        M hM sHead sTail t hPremBool hIntroEq hProg
-                  · by_cases hRightConcatWithLeftIntroEqSelf :
-                        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                          __str_nary_intro s = s
-                    · rcases hRightConcatWithLeftIntroEqSelf with
-                        ⟨⟨tHead, tTail, hT⟩, hIntroEq⟩
-                      subst t
-                      exact
-                        step_concat_eq_true_of_right_concat_intro_eq_self_with_final_seq_cancel
-                          M hM s tHead tTail hPremBool hIntroEq hProg
-                    · by_cases hLeftConcatWithRightEmpty :
-                          (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                            __smtx_typeof
-                                (__eo_to_smt
-                                  (__seq_empty (__eo_typeof t))) ≠
-                              SmtType.None
-                      · rcases hLeftConcatWithRightEmpty with
-                          ⟨⟨sHead, sTail, hS⟩, hEmptyTNN⟩
-                        subst s
-                        have hIntroT :
-                            __str_nary_intro t ≠ Term.Stuck :=
-                          str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                            (Term.Boolean true) (mkConcat sHead sTail) t
-                            hProg
-                        exact
-                          step_concat_eq_true_of_left_concat_empty_typeof_with_final_seq_cancel
-                            M hM sHead sTail t hPremBool hEmptyTNN hIntroT
-                            hProg
-                      · by_cases hRightConcatWithLeftEmpty :
-                            (∃ tHead tTail : Term,
-                              t = mkConcat tHead tTail) ∧
-                              __smtx_typeof
-                                  (__eo_to_smt
-                                    (__seq_empty (__eo_typeof s))) ≠
-                                SmtType.None
-                        · rcases hRightConcatWithLeftEmpty with
-                            ⟨⟨tHead, tTail, hT⟩, hEmptySNN⟩
-                          subst t
-                          have hIntroS :
-                              __str_nary_intro s ≠ Term.Stuck :=
-                            str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                              (Term.Boolean true) s (mkConcat tHead tTail)
-                              hProg
-                          exact
-                            step_concat_eq_true_of_right_concat_empty_typeof_with_final_seq_cancel
-                              M hM s tHead tTail hPremBool hEmptySNN
-                              hIntroS hProg
-                        · by_cases hBothNotConcatIntroEqSelf :
-                              (¬ ∃ sHead sTail : Term,
-                                s = mkConcat sHead sTail) ∧
-                                (¬ ∃ tHead tTail : Term,
-                                  t = mkConcat tHead tTail) ∧
-                                __str_nary_intro s = s ∧
-                                __str_nary_intro t = t
-                          · exact False.elim
-                              (hNotTrueBothNotConcatIntroEqSelf
-                                ⟨rfl, hBothNotConcatIntroEqSelf.1,
-                                  hBothNotConcatIntroEqSelf.2.1,
-                                  hBothNotConcatIntroEqSelf.2.2⟩)
-                          · by_cases
-                              hBothNotConcatLeftIntroEqSelfRightEmpty :
-                                (¬ ∃ sHead sTail : Term,
-                                  s = mkConcat sHead sTail) ∧
-                                  (¬ ∃ tHead tTail : Term,
-                                    t = mkConcat tHead tTail) ∧
-                                  __str_nary_intro s = s ∧
-                                  __smtx_typeof
-                                      (__eo_to_smt
-                                        (__seq_empty (__eo_typeof t))) ≠
-                                    SmtType.None
-                            · exact False.elim
-                                (hNotTrueBothNotConcatLeftIntroEqSelfRightEmpty
-                                  ⟨rfl,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.1,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.2.1,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.2.2⟩)
-                            · by_cases
-                                hBothNotConcatRightIntroEqSelfLeftEmpty :
-                                  (¬ ∃ sHead sTail : Term,
-                                    s = mkConcat sHead sTail) ∧
-                                    (¬ ∃ tHead tTail : Term,
-                                      t = mkConcat tHead tTail) ∧
-                                    __smtx_typeof
-                                        (__eo_to_smt
-                                          (__seq_empty (__eo_typeof s))) ≠
-                                      SmtType.None ∧
-                                    __str_nary_intro t = t
-                              · exact False.elim
-                                  (hNotTrueBothNotConcatRightIntroEqSelfLeftEmpty
-                                    ⟨rfl,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.1,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.2.1,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.2.2⟩)
-                              · by_cases hBothNotConcatEmptyTypeof :
-                                    (¬ ∃ sHead sTail : Term,
-                                      s = mkConcat sHead sTail) ∧
-                                      (¬ ∃ tHead tTail : Term,
-                                        t = mkConcat tHead tTail) ∧
-                                      __smtx_typeof
-                                          (__eo_to_smt
-                                            (__seq_empty (__eo_typeof s))) ≠
-                                        SmtType.None ∧
-                                      __smtx_typeof
-                                          (__eo_to_smt
-                                            (__seq_empty (__eo_typeof t))) ≠
-                                        SmtType.None
-                                · exact False.elim
-                                    (hNotTrueBothNotConcatEmptyTypeof
-                                      ⟨rfl, hBothNotConcatEmptyTypeof.1,
-                                        hBothNotConcatEmptyTypeof.2.1,
-                                        hBothNotConcatEmptyTypeof.2.2⟩)
-                                · by_cases hBothNotConcatHeadFalse :
-                                      (¬ ∃ sHead sTail : Term,
-                                        s = mkConcat sHead sTail) ∧
-                                        (¬ ∃ tHead tTail : Term,
-                                          t = mkConcat tHead tTail) ∧
-                                        __eo_eq s t = Term.Boolean false
-                                  · exact False.elim
-                                      (hNonConcatHead hBothNotConcatHeadFalse)
-                                  · by_cases hLeftConcatRightNotConcatHead :
-                                        (∃ sHead sTail : Term,
-                                          s = mkConcat sHead sTail) ∧
-                                          (¬ ∃ tHead tTail : Term,
-                                            t = mkConcat tHead tTail) ∧
-                                          __eo_eq s t = Term.Boolean true
-                                    · exact False.elim
-                                        (hNotTrueLeftConcatRightNotConcatHead
-                                          ⟨rfl,
-                                            hLeftConcatRightNotConcatHead.1,
-                                            hLeftConcatRightNotConcatHead.2.1,
-                                            hLeftConcatRightNotConcatHead.2.2⟩)
-                                    · by_cases hRightConcatLeftNotConcatHead :
-                                          (¬ ∃ sHead sTail : Term,
-                                            s = mkConcat sHead sTail) ∧
-                                            (∃ tHead tTail : Term,
-                                              t = mkConcat tHead tTail) ∧
-                                            __eo_eq s t = Term.Boolean true
-                                      · exact False.elim
-                                          (hNotTrueRightConcatLeftNotConcatHead
-                                            ⟨rfl,
-                                              hRightConcatLeftNotConcatHead.1,
-                                              hRightConcatLeftNotConcatHead.2.1,
-                                              hRightConcatLeftNotConcatHead.2.2⟩)
-                                      -- Remaining corner: cancellation can expose
-                                      -- generated seq.empty terms whose SMT
-                                      -- translation needs inhabited/wf element
-                                      -- type evidence.
-                                      · have hIntroS :
-                                            __str_nary_intro s ≠ Term.Stuck :=
-                                          str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                                            (Term.Boolean true) s t hProg
-                                        have hIntroT :
-                                            __str_nary_intro t ≠ Term.Stuck :=
-                                          str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                                            (Term.Boolean true) s t hProg
-                                        by_cases hSConcatAny :
-                                            ∃ sHead sTail : Term,
-                                              s = mkConcat sHead sTail
-                                        · rcases hSConcatAny with
-                                            ⟨sHead, sTail, hS⟩
-                                          subst s
-                                          rcases eq_bool_seq_of_left_concat sHead
-                                              sTail t hPremBool with
-                                            ⟨T, hLeftTy, hRightTy⟩
-                                          rcases
-                                              smt_seq_component_wf_of_non_none_type
-                                                (__eo_to_smt
-                                                  (mkConcat sHead sTail)) T
-                                                hLeftTy with
-                                            ⟨hTInh, hTWf⟩
-                                          have hIntroTNN :
-                                              __smtx_typeof
-                                                  (__eo_to_smt
-                                                    (__str_nary_intro t)) ≠
-                                                SmtType.None :=
-                                            str_nary_intro_has_smt_translation_of_seq_wf
-                                              t T hRightTy hTInh hTWf hIntroT
-                                          exact False.elim
-                                            (hLeftConcatWithRightIntro
-                                              ⟨⟨sHead, sTail, rfl⟩,
-                                                hIntroTNN⟩)
-                                        · by_cases hTConcatAny :
-                                              ∃ tHead tTail : Term,
-                                                t = mkConcat tHead tTail
-                                          · rcases hTConcatAny with
-                                              ⟨tHead, tTail, hT⟩
-                                            subst t
-                                            rcases eq_bool_seq_of_right_concat s
-                                                tHead tTail hPremBool with
-                                              ⟨T, hLeftTy, hRightTy⟩
-                                            rcases
-                                                smt_seq_component_wf_of_non_none_type
-                                                  (__eo_to_smt
-                                                    (mkConcat tHead tTail)) T
-                                                  hRightTy with
-                                              ⟨hTInh, hTWf⟩
-                                            have hIntroSNN :
-                                                __smtx_typeof
-                                                    (__eo_to_smt
-                                                      (__str_nary_intro s)) ≠
-                                                  SmtType.None :=
-                                              str_nary_intro_has_smt_translation_of_seq_wf
-                                                s T hLeftTy hTInh hTWf hIntroS
-                                            exact False.elim
-                                              (hRightConcatWithLeftIntro
-                                                ⟨⟨tHead, tTail, rfl⟩,
-                                                  hIntroSNN⟩)
-                                          · have hsNonStuck :=
-                                              str_nary_intro_arg_ne_stuck_of_ne_stuck
-                                                s hIntroS
-                                            have htNonStuck :=
-                                              str_nary_intro_arg_ne_stuck_of_ne_stuck
-                                                t hIntroT
-                                            rcases eo_eq_cases_of_ne_stuck s t
-                                                hsNonStuck htNonStuck with
-                                              hHead | hHead
-                                            · rcases
-                                                str_nary_intro_not_str_concat_cases_typeof_empty
-                                                  s hSConcatAny hIntroS with
-                                                hIntroSEq | hIntroSConcat
-                                              · rcases
-                                                  str_nary_intro_not_str_concat_cases_typeof_empty
-                                                    t hTConcatAny hIntroT with
-                                                  hIntroTEq | _hIntroTConcat
-                                                · exact False.elim
-                                                    (hBothNotConcatIntroEqSelf
-                                                      ⟨hSConcatAny,
-                                                        hTConcatAny,
-                                                        hIntroSEq,
-                                                        hIntroTEq⟩)
-                                                · rcases
-                                                    RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                      s t hPremBool with
-                                                    ⟨_hSame, hSNN⟩
-                                                  rcases
-                                                    smt_typeof_seq_of_not_str_concat_intro_eq_self
-                                                      s hSConcatAny hIntroS
-                                                      hIntroSEq hSNN with
-                                                    ⟨T, hsTy⟩
-                                                  rcases
-                                                    smt_seq_component_wf_of_non_none_type
-                                                      (__eo_to_smt s) T hsTy with
-                                                    ⟨hTInh, hTWf⟩
-                                                  have htTy :=
-                                                    eq_bool_right_seq_of_left_seq
-                                                      s t T hPremBool hsTy
-                                                  have hEmptyTNN :
-                                                      __smtx_typeof
-                                                          (__eo_to_smt
-                                                            (__seq_empty
-                                                              (__eo_typeof t))) ≠
-                                                        SmtType.None :=
-                                                    seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
-                                                      t T htTy hTInh hTWf
-                                                  exact False.elim
-                                                    (hBothNotConcatLeftIntroEqSelfRightEmpty
-                                                      ⟨hSConcatAny,
-                                                        hTConcatAny,
-                                                        hIntroSEq,
-                                                        hEmptyTNN⟩)
-                                              · rcases
-                                                  str_nary_intro_not_str_concat_cases_typeof_empty
-                                                    t hTConcatAny hIntroT with
-                                                  hIntroTEq | _hIntroTConcat
-                                                · rcases
-                                                    RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                      s t hPremBool with
-                                                    ⟨hSame, hSNN⟩
-                                                  have hTNN :
-                                                      __smtx_typeof
-                                                          (__eo_to_smt t) ≠
-                                                        SmtType.None := by
-                                                    rw [← hSame]
-                                                    exact hSNN
-                                                  rcases
-                                                    smt_typeof_seq_of_not_str_concat_intro_eq_self
-                                                      t hTConcatAny hIntroT
-                                                      hIntroTEq hTNN with
-                                                    ⟨T, htTy⟩
-                                                  rcases
-                                                    smt_seq_component_wf_of_non_none_type
-                                                      (__eo_to_smt t) T htTy with
-                                                    ⟨hTInh, hTWf⟩
-                                                  have hsTy :=
-                                                    eq_bool_left_seq_of_right_seq
-                                                      s t T hPremBool htTy
-                                                  have hEmptySNN :
-                                                      __smtx_typeof
-                                                          (__eo_to_smt
-                                                            (__seq_empty
-                                                              (__eo_typeof s))) ≠
-                                                        SmtType.None :=
-                                                    seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
-                                                      s T hsTy hTInh hTWf
-                                                  exact False.elim
-                                                    (hBothNotConcatRightIntroEqSelfLeftEmpty
-                                                      ⟨hSConcatAny,
-                                                        hTConcatAny,
-                                                        hEmptySNN,
-                                                        hIntroTEq⟩)
-                                                · have hTS : t = s :=
-                                                    eq_of_eo_eq_true_local s t hHead
-                                                  subst t
-                                                  rcases
-                                                    RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                      s s hPremBool with
-                                                    ⟨_hSame, hSNN⟩
-                                                  have hElim :
-                                                      __str_nary_elim
-                                                          (__seq_empty
-                                                            (__eo_typeof s)) ≠
-                                                        Term.Stuck :=
-                                                    str_nary_elim_seq_empty_typeof_ne_stuck_of_concat_eq_true_generated
-                                                      s hProg hsNonStuck
-                                                      hIntroSConcat
-                                                  have hEmptyTy :
-                                                      __eo_typeof
-                                                          (__seq_empty
-                                                            (__eo_typeof s)) ≠
-                                                        Term.Stuck :=
-                                                    seq_empty_typeof_eo_type_ne_stuck_of_concat_eq_true_generated
-                                                      s hProg hResultTy
-                                                      hsNonStuck
-                                                      hIntroSConcat
-                                                  have hSSeq :
-                                                      ∃ T,
-                                                        __smtx_typeof
-                                                            (__eo_to_smt s) =
-                                                          SmtType.Seq T :=
-                                                    smt_typeof_seq_of_seq_empty_typeof_eo_type_ne_stuck
-                                                      s hSNN hEmptyTy
-                                                  have hEmptySNN :
-                                                      __smtx_typeof
-                                                          (__eo_to_smt
-                                                            (__seq_empty
-                                                              (__eo_typeof s))) ≠
-                                                        SmtType.None :=
-                                                    seq_empty_typeof_has_smt_translation_of_elim_ne_stuck
-                                                      s hSNN hSSeq hElim
-                                                  exact False.elim
-                                                    (hBothNotConcatEmptyTypeof
-                                                      ⟨hSConcatAny,
-                                                        hTConcatAny,
-                                                        hEmptySNN,
-                                                        hEmptySNN⟩)
-                                            · exact False.elim
-                                                (hBothNotConcatHeadFalse
-                                                  ⟨hSConcatAny, hTConcatAny,
-                                                    hHead⟩)
-          · subst rev
-            by_cases hBothConcat :
-                (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                  (∃ tHead tTail : Term, t = mkConcat tHead tTail)
-            · exact False.elim
-                (hNotFalseBothConcat ⟨rfl, hBothConcat.1, hBothConcat.2⟩)
-            · by_cases hLeftConcatWithRightIntro :
-                  (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                    __smtx_typeof (__eo_to_smt (__str_nary_intro t)) ≠
-                      SmtType.None
-              · exact False.elim
-                  (hNotFalseLeftConcatWithRightIntro
-                    ⟨rfl, hLeftConcatWithRightIntro.1,
-                      hLeftConcatWithRightIntro.2⟩)
-              · by_cases hRightConcatWithLeftIntro :
-                    (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                      __smtx_typeof (__eo_to_smt (__str_nary_intro s)) ≠
-                        SmtType.None
-                · exact False.elim
-                    (hNotFalseRightConcatWithLeftIntro
-                      ⟨rfl, hRightConcatWithLeftIntro.1,
-                        hRightConcatWithLeftIntro.2⟩)
-                · by_cases hLeftConcatWithRightIntroEqSelf :
-                      (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                        __str_nary_intro t = t
-                  · exact False.elim
-                      (hNotFalseLeftConcatWithRightIntroEqSelf
-                        ⟨rfl, hLeftConcatWithRightIntroEqSelf.1,
-                          hLeftConcatWithRightIntroEqSelf.2⟩)
-                  · by_cases hRightConcatWithLeftIntroEqSelf :
-                        (∃ tHead tTail : Term, t = mkConcat tHead tTail) ∧
-                          __str_nary_intro s = s
-                    · exact False.elim
-                        (hNotFalseRightConcatWithLeftIntroEqSelf
-                          ⟨rfl, hRightConcatWithLeftIntroEqSelf.1,
-                            hRightConcatWithLeftIntroEqSelf.2⟩)
-                    · by_cases hLeftConcatWithRightEmpty :
-                          (∃ sHead sTail : Term, s = mkConcat sHead sTail) ∧
-                            __smtx_typeof
-                                (__eo_to_smt
-                                  (__seq_empty (__eo_typeof t))) ≠
-                              SmtType.None
-                      · exact False.elim
-                          (hNotFalseLeftConcatWithRightEmpty
-                            ⟨rfl, hLeftConcatWithRightEmpty.1,
-                              hLeftConcatWithRightEmpty.2⟩)
-                      · by_cases hRightConcatWithLeftEmpty :
-                            (∃ tHead tTail : Term,
-                              t = mkConcat tHead tTail) ∧
-                              __smtx_typeof
-                                  (__eo_to_smt
-                                    (__seq_empty (__eo_typeof s))) ≠
-                                SmtType.None
-                        · exact False.elim
-                            (hNotFalseRightConcatWithLeftEmpty
-                              ⟨rfl, hRightConcatWithLeftEmpty.1,
-                                hRightConcatWithLeftEmpty.2⟩)
-                        · by_cases hBothNotConcatIntroEqSelf :
-                              (¬ ∃ sHead sTail : Term,
-                                s = mkConcat sHead sTail) ∧
-                                (¬ ∃ tHead tTail : Term,
-                                  t = mkConcat tHead tTail) ∧
-                                __str_nary_intro s = s ∧
-                                __str_nary_intro t = t
-                          · exact False.elim
-                              (hNotFalseBothNotConcatIntroEqSelf
-                                ⟨rfl, hBothNotConcatIntroEqSelf.1,
-                                  hBothNotConcatIntroEqSelf.2.1,
-                                  hBothNotConcatIntroEqSelf.2.2⟩)
-                          · by_cases
-                              hBothNotConcatLeftIntroEqSelfRightEmpty :
-                                (¬ ∃ sHead sTail : Term,
-                                  s = mkConcat sHead sTail) ∧
-                                  (¬ ∃ tHead tTail : Term,
-                                    t = mkConcat tHead tTail) ∧
-                                  __str_nary_intro s = s ∧
-                                  __smtx_typeof
-                                      (__eo_to_smt
-                                        (__seq_empty (__eo_typeof t))) ≠
-                                    SmtType.None
-                            · exact False.elim
-                                (hNotFalseBothNotConcatLeftIntroEqSelfRightEmpty
-                                  ⟨rfl,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.1,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.2.1,
-                                    hBothNotConcatLeftIntroEqSelfRightEmpty.2.2⟩)
-                            · by_cases
-                                hBothNotConcatRightIntroEqSelfLeftEmpty :
-                                  (¬ ∃ sHead sTail : Term,
-                                    s = mkConcat sHead sTail) ∧
-                                    (¬ ∃ tHead tTail : Term,
-                                      t = mkConcat tHead tTail) ∧
-                                    __smtx_typeof
-                                        (__eo_to_smt
-                                          (__seq_empty (__eo_typeof s))) ≠
-                                      SmtType.None ∧
-                                    __str_nary_intro t = t
-                              · exact False.elim
-                                  (hNotFalseBothNotConcatRightIntroEqSelfLeftEmpty
-                                    ⟨rfl,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.1,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.2.1,
-                                      hBothNotConcatRightIntroEqSelfLeftEmpty.2.2⟩)
-                              · by_cases hBothNotConcatEmptyTypeof :
-                                    (¬ ∃ sHead sTail : Term,
-                                      s = mkConcat sHead sTail) ∧
-                                      (¬ ∃ tHead tTail : Term,
-                                        t = mkConcat tHead tTail) ∧
-                                      __smtx_typeof
-                                          (__eo_to_smt
-                                            (__seq_empty (__eo_typeof s))) ≠
-                                        SmtType.None ∧
-                                      __smtx_typeof
-                                          (__eo_to_smt
-                                            (__seq_empty (__eo_typeof t))) ≠
-                                        SmtType.None
-                                · exact False.elim
-                                    (hNotFalseBothNotConcatEmptyTypeof
-                                      ⟨rfl, hBothNotConcatEmptyTypeof.1,
-                                        hBothNotConcatEmptyTypeof.2.1,
-                                        hBothNotConcatEmptyTypeof.2.2⟩)
-                                · by_cases hBothNotConcatHeadFalse :
-                                      (¬ ∃ sHead sTail : Term,
-                                        s = mkConcat sHead sTail) ∧
-                                        (¬ ∃ tHead tTail : Term,
-                                          t = mkConcat tHead tTail) ∧
-                                        __eo_eq s t = Term.Boolean false
-                                  · exact False.elim
-                                      (hNonConcatHead hBothNotConcatHeadFalse)
-                                  -- Same remaining seq.empty translation corner
-                                  -- for the non-reversed strip.
-                                  · have hIntroS :
-                                        __str_nary_intro s ≠ Term.Stuck :=
-                                      str_nary_intro_left_ne_stuck_of_prog_ne_stuck
-                                        (Term.Boolean false) s t hProg
-                                    have hIntroT :
-                                        __str_nary_intro t ≠ Term.Stuck :=
-                                      str_nary_intro_right_ne_stuck_of_prog_ne_stuck
-                                        (Term.Boolean false) s t hProg
-                                    by_cases hSConcatAny :
-                                        ∃ sHead sTail : Term,
-                                          s = mkConcat sHead sTail
-                                    · rcases hSConcatAny with
-                                        ⟨sHead, sTail, hS⟩
-                                      subst s
-                                      rcases eq_bool_seq_of_left_concat sHead
-                                          sTail t hPremBool with
-                                        ⟨T, hLeftTy, hRightTy⟩
-                                      rcases
-                                          smt_seq_component_wf_of_non_none_type
-                                            (__eo_to_smt
-                                              (mkConcat sHead sTail)) T
-                                            hLeftTy with
-                                        ⟨hTInh, hTWf⟩
-                                      have hIntroTNN :
-                                          __smtx_typeof
-                                              (__eo_to_smt
-                                                (__str_nary_intro t)) ≠
-                                            SmtType.None :=
-                                        str_nary_intro_has_smt_translation_of_seq_wf
-                                          t T hRightTy hTInh hTWf hIntroT
-                                      exact False.elim
-                                        (hLeftConcatWithRightIntro
-                                          ⟨⟨sHead, sTail, rfl⟩,
-                                            hIntroTNN⟩)
-                                    · by_cases hTConcatAny :
-                                          ∃ tHead tTail : Term,
-                                            t = mkConcat tHead tTail
-                                      · rcases hTConcatAny with
-                                          ⟨tHead, tTail, hT⟩
-                                        subst t
-                                        rcases eq_bool_seq_of_right_concat s
-                                            tHead tTail hPremBool with
-                                          ⟨T, hLeftTy, hRightTy⟩
-                                        rcases
-                                            smt_seq_component_wf_of_non_none_type
-                                              (__eo_to_smt
-                                                (mkConcat tHead tTail)) T
-                                              hRightTy with
-                                          ⟨hTInh, hTWf⟩
-                                        have hIntroSNN :
-                                            __smtx_typeof
-                                                (__eo_to_smt
-                                                  (__str_nary_intro s)) ≠
-                                              SmtType.None :=
-                                          str_nary_intro_has_smt_translation_of_seq_wf
-                                            s T hLeftTy hTInh hTWf hIntroS
-                                        exact False.elim
-                                          (hRightConcatWithLeftIntro
-                                            ⟨⟨tHead, tTail, rfl⟩,
-                                              hIntroSNN⟩)
-                                      · have hsNonStuck :=
-                                          str_nary_intro_arg_ne_stuck_of_ne_stuck
-                                            s hIntroS
-                                        have htNonStuck :=
-                                          str_nary_intro_arg_ne_stuck_of_ne_stuck
-                                            t hIntroT
-                                        rcases eo_eq_cases_of_ne_stuck s t
-                                            hsNonStuck htNonStuck with
-                                          hHead | hHead
-                                        · rcases
-                                            str_nary_intro_not_str_concat_cases_typeof_empty
-                                              s hSConcatAny hIntroS with
-                                            hIntroSEq | hIntroSConcat
-                                          · rcases
-                                              str_nary_intro_not_str_concat_cases_typeof_empty
-                                                t hTConcatAny hIntroT with
-                                              hIntroTEq | _hIntroTConcat
-                                            · exact False.elim
-                                                (hBothNotConcatIntroEqSelf
-                                                  ⟨hSConcatAny,
-                                                    hTConcatAny,
-                                                    hIntroSEq,
-                                                    hIntroTEq⟩)
-                                            · rcases
-                                                RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                  s t hPremBool with
-                                                ⟨_hSame, hSNN⟩
-                                              rcases
-                                                smt_typeof_seq_of_not_str_concat_intro_eq_self
-                                                  s hSConcatAny hIntroS
-                                                  hIntroSEq hSNN with
-                                                ⟨T, hsTy⟩
-                                              rcases
-                                                smt_seq_component_wf_of_non_none_type
-                                                  (__eo_to_smt s) T hsTy with
-                                                ⟨hTInh, hTWf⟩
-                                              have htTy :=
-                                                eq_bool_right_seq_of_left_seq
-                                                  s t T hPremBool hsTy
-                                              have hEmptyTNN :
-                                                  __smtx_typeof
-                                                      (__eo_to_smt
-                                                        (__seq_empty
-                                                          (__eo_typeof t))) ≠
-                                                    SmtType.None :=
-                                                seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
-                                                  t T htTy hTInh hTWf
-                                              exact False.elim
-                                                (hBothNotConcatLeftIntroEqSelfRightEmpty
-                                                  ⟨hSConcatAny,
-                                                    hTConcatAny,
-                                                    hIntroSEq,
-                                                    hEmptyTNN⟩)
-                                          · rcases
-                                              str_nary_intro_not_str_concat_cases_typeof_empty
-                                                t hTConcatAny hIntroT with
-                                              hIntroTEq | _hIntroTConcat
-                                            · rcases
-                                                RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                  s t hPremBool with
-                                                ⟨hSame, hSNN⟩
-                                              have hTNN :
-                                                  __smtx_typeof
-                                                      (__eo_to_smt t) ≠
-                                                    SmtType.None := by
-                                                rw [← hSame]
-                                                exact hSNN
-                                              rcases
-                                                smt_typeof_seq_of_not_str_concat_intro_eq_self
-                                                  t hTConcatAny hIntroT
-                                                  hIntroTEq hTNN with
-                                                ⟨T, htTy⟩
-                                              rcases
-                                                smt_seq_component_wf_of_non_none_type
-                                                  (__eo_to_smt t) T htTy with
-                                                ⟨hTInh, hTWf⟩
-                                              have hsTy :=
-                                                eq_bool_left_seq_of_right_seq
-                                                  s t T hPremBool htTy
-                                              have hEmptySNN :
-                                                  __smtx_typeof
-                                                      (__eo_to_smt
-                                                        (__seq_empty
-                                                          (__eo_typeof s))) ≠
-                                                    SmtType.None :=
-                                                seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf
-                                                  s T hsTy hTInh hTWf
-                                              exact False.elim
-                                                (hBothNotConcatRightIntroEqSelfLeftEmpty
-                                                  ⟨hSConcatAny,
-                                                    hTConcatAny,
-                                                    hEmptySNN,
-                                                    hIntroTEq⟩)
-                                            · have hTS : t = s :=
-                                                eq_of_eo_eq_true_local s t hHead
-                                              subst t
-                                              rcases
-                                                RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                                                  s s hPremBool with
-                                                ⟨_hSame, hSNN⟩
-                                              have hElim :
-                                                  __str_nary_elim
-                                                      (__seq_empty
-                                                        (__eo_typeof s)) ≠
-                                                    Term.Stuck :=
-                                                str_nary_elim_seq_empty_typeof_ne_stuck_of_concat_eq_false_generated
-                                                  s hProg hsNonStuck
-                                                  hIntroSConcat
-                                              have hEmptyTy :
-                                                  __eo_typeof
-                                                      (__seq_empty
-                                                        (__eo_typeof s)) ≠
-                                                    Term.Stuck :=
-                                                seq_empty_typeof_eo_type_ne_stuck_of_concat_eq_false_generated
-                                                  s hProg hResultTy
-                                                  hsNonStuck
-                                                  hIntroSConcat
-                                              have hSSeq :
-                                                  ∃ T,
-                                                    __smtx_typeof
-                                                        (__eo_to_smt s) =
-                                                      SmtType.Seq T :=
-                                                smt_typeof_seq_of_seq_empty_typeof_eo_type_ne_stuck
-                                                  s hSNN hEmptyTy
-                                              have hEmptySNN :
-                                                  __smtx_typeof
-                                                      (__eo_to_smt
-                                                        (__seq_empty
-                                                          (__eo_typeof s))) ≠
-                                                    SmtType.None :=
-                                                seq_empty_typeof_has_smt_translation_of_elim_ne_stuck
-                                                  s hSNN hSSeq hElim
-                                              exact False.elim
-                                                (hBothNotConcatEmptyTypeof
-                                                  ⟨hSConcatAny,
-                                                    hTConcatAny,
-                                                    hEmptySNN,
-                                                    hEmptySNN⟩)
-                                        · exact False.elim
-                                            (hBothNotConcatHeadFalse
-                                              ⟨hSConcatAny, hTConcatAny,
-                                                hHead⟩)
+          · exact step_concat_eq_core_rev_true M hM rev s t hPremBool hProg
+              hResultTy hRev hNonConcatHead hTrueSeqNonConcat
+          · exact False.elim
+              (step_concat_eq_core_rev_false_absurd rev s t hPremBool hProg
+                hResultTy hRev hFalseSeq hNonConcatHead)
 
 public theorem cmd_step_concat_eq_properties
     (M : SmtModel) (hM : model_wf M)

@@ -185,18 +185,6 @@ def bvConcatPullup1BodyRaw
       (bvConcatPullup1LhsRaw op xs ws y z ys))
     (bvConcatPullup1RhsRaw op xs ws y z ys nxm ny nym)
 
-private theorem pullup_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private theorem pullup1_guard_refs
     {ny y nxm z ys nym nyRef yRef1 nxmRef zRef yRef2 ysRef
       nymRef yRef3 body : Term} :
@@ -219,13 +207,13 @@ private theorem pullup1_guard_refs
       yRef2 = y ∧ ysRef = ys ∧ nymRef = nym ∧ yRef3 = y := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases pullup_and_true hGuard with ⟨h7, hY3⟩
-  rcases pullup_and_true h7 with ⟨h6, hNym⟩
-  rcases pullup_and_true h6 with ⟨h5, hYs⟩
-  rcases pullup_and_true h5 with ⟨h4, hY2⟩
-  rcases pullup_and_true h4 with ⟨h3, hZ⟩
-  rcases pullup_and_true h3 with ⟨h2, hNxm⟩
-  rcases pullup_and_true h2 with ⟨hNy, hY1⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨h7, hY3⟩
+  rcases eo_and_eq_true_cases h7 with ⟨h6, hNym⟩
+  rcases eo_and_eq_true_cases h6 with ⟨h5, hYs⟩
+  rcases eo_and_eq_true_cases h5 with ⟨h4, hY2⟩
+  rcases eo_and_eq_true_cases h4 with ⟨h3, hZ⟩
+  rcases eo_and_eq_true_cases h3 with ⟨h2, hNxm⟩
+  rcases eo_and_eq_true_cases h2 with ⟨hNy, hY1⟩
   exact ⟨support_eq_of_eo_eq_true ny nyRef hNy,
     support_eq_of_eo_eq_true y yRef1 hY1,
     support_eq_of_eo_eq_true nxm nxmRef hNxm,
@@ -861,8 +849,7 @@ private theorem pullup_lhs_nil_eq (op : BvConcatPullupOp) (xs ws full : Term)
     (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h)
   have hEq := support_eo_requires_cond_eq_of_non_stuck h2
   rw [pullup_nil_tail op full ws hWs] at hEq
-  unfold __eo_eq at hEq
-  split at hEq <;> simp_all [native_teq]
+  exact (support_eq_of_eo_eq_true _ _ hEq).symm
 
 private theorem pullup_eq_lhs_ne_stuck (l r : Term)
     (h : __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.eq) l) r) =
@@ -935,7 +922,7 @@ private theorem pullup_list_type_or_nil_of_concat_type
                   (__eo_to_smt xs)) =
                 __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                   (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hOrigNN with
+                rw [typeof_bvand_eq]) hOrigNN with
             ⟨actual, hXActual, hXsActual⟩
           have hw : actual = w := by rw [hXTy] at hXActual; cases hXActual; rfl
           subst actual
@@ -946,7 +933,7 @@ private theorem pullup_list_type_or_nil_of_concat_type
                   (__eo_to_smt xs)) =
                 __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                   (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hOrigNN with
+                rw [typeof_bvor_eq]) hOrigNN with
             ⟨actual, hXActual, hXsActual⟩
           have hw : actual = w := by rw [hXTy] at hXActual; cases hXActual; rfl
           subst actual
@@ -964,8 +951,14 @@ private theorem pullup_list_type_or_nil_of_concat_type
           exact Or.inl (BvNaryXorSupport.binarySmtType x xs w hXTy hXsActual)
   | case4 nil z hNil hZ hNot =>
       exact Or.inr (fun tail => by
+        -- `tail` may be `Stuck`, so split on the arms: those for a stuck or
+        -- cons `nil` contradict `hNil` and `hNot`.
         unfold __eo_list_concat_rec
-        split <;> simp_all)
+        split
+        · exact absurd rfl hNil
+        · rfl
+        · exact absurd rfl (hNot _ _ _)
+        · rfl)
 
 theorem bvConcatPullupListEval
     (M : SmtModel) (hM : model_wf M)
@@ -1127,7 +1120,7 @@ private theorem pullup_list_concat_rec_right_smt_non_none
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hResult with
+                rw [typeof_bvand_eq]) hResult with
               ⟨actual, _hX, hTail⟩
             rw [hTail]
             simp
@@ -1137,7 +1130,7 @@ private theorem pullup_list_concat_rec_right_smt_non_none
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hResult with
+                rw [typeof_bvor_eq]) hResult with
               ⟨actual, _hX, hTail⟩
             rw [hTail]
             simp
@@ -1200,14 +1193,14 @@ private theorem pullup_list_concat_rec_result_smt_type
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hResult
+                rw [typeof_bvand_eq]) hResult
         | bor =>
             exact bv_binop_args_of_non_none (op := SmtTerm.bvor)
               (show __smtx_typeof (SmtTerm.bvor (__eo_to_smt x)
                     (__eo_to_smt (__eo_list_concat_rec xs z))) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt (__eo_list_concat_rec xs z))) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hResult
+                rw [typeof_bvor_eq]) hResult
         | bxor =>
             exact bv_binop_args_of_non_none (op := SmtTerm.bvxor)
               (show __smtx_typeof (SmtTerm.bvxor (__eo_to_smt x)
@@ -1442,7 +1435,7 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
                     (__eo_to_smt xs)) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hNN with
+                rw [typeof_bvand_eq]) hNN with
             ⟨actual, hXActual, hXsActual⟩
           have hXMatch := TranslationProofs.eo_to_smt_typeof_matches_translation
             x (by rw [hXActual]; simp)
@@ -1466,7 +1459,7 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
                     (__eo_to_smt xs)) =
                   __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt x))
                     (__smtx_typeof (__eo_to_smt xs)) by
-                rw [__smtx_typeof.eq_def] <;> simp only) hNN with
+                rw [typeof_bvor_eq]) hNN with
             ⟨actual, hXActual, hXsActual⟩
           have hXMatch := TranslationProofs.eo_to_smt_typeof_matches_translation
             x (by rw [hXActual]; simp)
@@ -1506,8 +1499,14 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
             (BvNaryXorSupport.binarySmtType x xs w hXTy hXsActual)
   | case4 nil z hNil hZ hNot =>
       exact Or.inr (fun tail => by
+        -- `tail` may be `Stuck`, so split on the arms: those for a stuck or
+        -- cons `nil` contradict `hNil` and `hNot`.
         unfold __eo_list_concat_rec
-        split <;> simp_all)
+        split
+        · exact absurd rfl hNil
+        · rfl
+        · exact absurd rfl (hNot _ _ _)
+        · rfl)
 
 theorem bvConcatPullup1ListsOfBodyType
     (op : BvConcatPullupOp) (xs ws y z ys nxm ny nym : Term) :
@@ -2266,8 +2265,7 @@ theorem bvConcatPullup1RhsSmtTypesOfBody
   have hWiNat : native_int_to_nat wi = A := by
     rw [show __smtx_typeof (__eo_to_smt highComp) = SmtType.BitVec A by
       simpa [highComp] using hHighCompTy] at hHighCompRawTy
-    injection hHighCompRawTy with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hHighCompRawTy).symm
   have hWi : wi = native_nat_to_int A := by
     have hRound := native_int_to_nat_roundtrip wi hWi0
     rw [hWiNat] at hRound
@@ -2333,8 +2331,7 @@ theorem bvConcatPullup1RhsSmtTypesOfBody
       hYTrans hYEo with ⟨wj, hWl, hWj0, hYRawTy⟩
   have hWjNat : native_int_to_nat wj = B := by
     rw [hYTy] at hYRawTy
-    injection hYRawTy with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hYRawTy).symm
   have hWj : wj = native_nat_to_int B := by
     have hRound := native_int_to_nat_roundtrip wj hWj0
     rw [hWjNat] at hRound
@@ -2520,8 +2517,7 @@ theorem bvConcatPullup1Prem2Eval
       SmtValue.Numeral
         (native_zplus (native_nat_to_int (wz + (wy + wys)))
           (native_zneg 1)) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [hSize]
+    rw [model_eval_neg_eq, hSize]
     simp [__smtx_model_eval, __smtx_model_eval__, native_zplus,
       native_zneg]
   rw [show __smtx_model_eval M
@@ -2551,8 +2547,7 @@ theorem bvConcatPullup1Prem3Eval
         (SmtTerm.Numeral 1)) =
       SmtValue.Numeral
         (native_zplus (native_nat_to_int wy) (native_zneg 1)) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [hSize]
+    rw [model_eval_neg_eq, hSize]
     simp [__smtx_model_eval, __smtx_model_eval__, native_zplus,
       native_zneg]
   rw [show __smtx_model_eval M
@@ -2604,12 +2599,10 @@ theorem bvConcatPullup1Indices
       hLowWidth, hAggSmtL⟩
   have hWHNat : native_int_to_nat wH = wys + wz + wy := by
     rw [hAggTy] at hAggSmtH
-    injection hAggSmtH with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hAggSmtH).symm
   have hWLNat : native_int_to_nat wL = wys + wz + wy := by
     rw [hAggTy] at hAggSmtL
-    injection hAggSmtL with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hAggSmtL).symm
   have hWH : wH = native_nat_to_int (wys + wz + wy) := by
     have hRound := native_int_to_nat_roundtrip wH hwH0
     rw [hWHNat] at hRound
@@ -2621,32 +2614,28 @@ theorem bvConcatPullup1Indices
   have hLH : lH = native_nat_to_int wy := by
     have hEval := bvConcatPullup1Prem1Eval M ny y wy hYTy hP1
     rw [hNy] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    -- The left side evaluates a numeral, so it reduces to `SmtValue.Numeral lH`.
+    exact SmtValue.Numeral.inj hEval
   have hHHRaw : hH =
       native_zplus (native_nat_to_int (wz + (wy + wys)))
         (native_zneg 1) := by
     have hEval := bvConcatPullup1Prem2Eval M nxm z y ys wz wy wys
       hZTy hYTy hYsTy hP2
     rw [hNxm] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    exact SmtValue.Numeral.inj hEval
   have hLLRaw : hL =
       native_zplus (native_nat_to_int wy) (native_zneg 1) := by
     have hEval := bvConcatPullup1Prem3Eval M nym y wy hYTy hP3
     rw [hNym] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
-  have hLZero : lL = 0 := by
-    injection hZero with h
-    exact h.symm
+    exact SmtValue.Numeral.inj hEval
+  have hLZero : lL = 0 := (Term.Numeral.inj hZero).symm
   have hWyPos : 0 < wy := by
     rw [hLLRaw, hLZero] at hLowWidth
     have hIntRaw : (0 : Int) < (↑wy : Int) + -1 + 1 := by
       simpa [SmtEval.native_zlt, SmtEval.native_zplus,
         SmtEval.native_zneg, native_nat_to_int,
         SmtEval.native_nat_to_int] using hLowWidth
-    have hInt : (0 : Int) < (↑wy : Int) := by omega
+    have hInt : (0 : Int) < (↑wy : Int) := by simpa using hIntRaw
     exact_mod_cast hInt
   have hHighPos : 0 < wys + wz := by
     rw [hHHRaw, hLH] at hHighWidth
@@ -2823,9 +2812,8 @@ theorem eval_bvConcatPullup1
           (SmtTerm.Numeral (native_nat_to_int (wys + wz + wy - 1)))
           (SmtTerm.Numeral (native_nat_to_int wy))
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hLowExtEval : __smtx_model_eval M (__eo_to_smt lowExt) =
       __smtx_model_eval_extract (SmtValue.Numeral ↑(wy - 1))
@@ -2838,9 +2826,8 @@ theorem eval_bvConcatPullup1
           (SmtTerm.Numeral (native_nat_to_int (wy - 1)))
           (SmtTerm.Numeral 0)
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hHighTailEval : __smtx_model_eval M (__eo_to_smt highTail) =
       __smtx_model_eval M (__eo_to_smt highComp) := by
@@ -3219,19 +3206,19 @@ private theorem pullup2_guard_refs
       zR4 = z ∧ yR3 = y ∧ ysR3 = ys ∧ zR5 = z := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases pullup_and_true hGuard with ⟨h13, hz5⟩
-  rcases pullup_and_true h13 with ⟨h12, hys3⟩
-  rcases pullup_and_true h12 with ⟨h11, hy3⟩
-  rcases pullup_and_true h11 with ⟨h10, hz4⟩
-  rcases pullup_and_true h10 with ⟨h9, hnym⟩
-  rcases pullup_and_true h9 with ⟨h8, hys2⟩
-  rcases pullup_and_true h8 with ⟨h7, hy2⟩
-  rcases pullup_and_true h7 with ⟨h6, hz3⟩
-  rcases pullup_and_true h6 with ⟨h5, hnxm⟩
-  rcases pullup_and_true h5 with ⟨h4, hz2⟩
-  rcases pullup_and_true h4 with ⟨h3, hys1⟩
-  rcases pullup_and_true h3 with ⟨h2, hy1⟩
-  rcases pullup_and_true h2 with ⟨hny, hz1⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨h13, hz5⟩
+  rcases eo_and_eq_true_cases h13 with ⟨h12, hys3⟩
+  rcases eo_and_eq_true_cases h12 with ⟨h11, hy3⟩
+  rcases eo_and_eq_true_cases h11 with ⟨h10, hz4⟩
+  rcases eo_and_eq_true_cases h10 with ⟨h9, hnym⟩
+  rcases eo_and_eq_true_cases h9 with ⟨h8, hys2⟩
+  rcases eo_and_eq_true_cases h8 with ⟨h7, hy2⟩
+  rcases eo_and_eq_true_cases h7 with ⟨h6, hz3⟩
+  rcases eo_and_eq_true_cases h6 with ⟨h5, hnxm⟩
+  rcases eo_and_eq_true_cases h5 with ⟨h4, hz2⟩
+  rcases eo_and_eq_true_cases h4 with ⟨h3, hys1⟩
+  rcases eo_and_eq_true_cases h3 with ⟨h2, hy1⟩
+  rcases eo_and_eq_true_cases h2 with ⟨hny, hz1⟩
   exact ⟨support_eq_of_eo_eq_true ny nyR hny,
     support_eq_of_eo_eq_true z zR1 hz1,
     support_eq_of_eo_eq_true y yR1 hy1,
@@ -3826,8 +3813,7 @@ private theorem pullup_extract_segment_smt_types
     ⟨wi, hWidth, hWi0, hCompRawTy⟩
   have hWiNat : native_int_to_nat wi = w := by
     rw [hCompTy] at hCompRawTy
-    injection hCompRawTy with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hCompRawTy).symm
   have hWi : wi = native_nat_to_int w := by
     have hRound := native_int_to_nat_roundtrip wi hWi0
     rw [hWiNat] at hRound
@@ -4215,9 +4201,8 @@ theorem eval_bvConcatPullupTwo
           (SmtTerm.Numeral (native_nat_to_int (A + B - 1)))
           (SmtTerm.Numeral (native_nat_to_int B))
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hLowExtEval : __smtx_model_eval M (__eo_to_smt lowExt) =
       __smtx_model_eval_extract (SmtValue.Numeral ↑(B - 1))
@@ -4229,9 +4214,8 @@ theorem eval_bvConcatPullupTwo
           (SmtTerm.Numeral (native_nat_to_int (B - 1)))
           (SmtTerm.Numeral 0)
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hHighTailEval : __smtx_model_eval M (__eo_to_smt highTail) =
       __smtx_model_eval M (__eo_to_smt highComp) := by
@@ -4343,8 +4327,7 @@ theorem bvConcatPullup2Prem1Eval
       SmtValue.Numeral
         (native_zplus (native_nat_to_int (wz + (wy + wys)))
           (native_zneg (native_nat_to_int wz))) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [hFullSize, hZSize]
+    rw [model_eval_neg_eq, hFullSize, hZSize]
     simp [__smtx_model_eval, __smtx_model_eval__, native_zplus,
       native_zneg]
   have hRhsEval : __smtx_model_eval M (__eo_to_smt rhs) =
@@ -4398,9 +4381,7 @@ theorem bvConcatPullup2Prem3Eval
           (native_zplus (native_nat_to_int (wz + (wy + wys)))
             (native_zneg (native_nat_to_int wz)))
           (native_zneg 1)) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [hFullSize, hZSize]
+    rw [model_eval_neg_eq, model_eval_neg_eq, hFullSize, hZSize]
     simp [__smtx_model_eval, __smtx_model_eval__, native_zplus,
       native_zneg]
   have hRhsEval : __smtx_model_eval M (__eo_to_smt rhs) =
@@ -4466,12 +4447,10 @@ theorem bvConcatPullup2Indices
       hLowWidth, hAggSmtL⟩
   have hWHNat : native_int_to_nat wH = wz + (wy + wys) := by
     rw [hAggTy] at hAggSmtH
-    injection hAggSmtH with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hAggSmtH).symm
   have hWLNat : native_int_to_nat wL = wz + (wy + wys) := by
     rw [hAggTy] at hAggSmtL
-    injection hAggSmtL with h
-    exact h.symm
+    exact (SmtType.BitVec.inj hAggSmtL).symm
   have hWH : wH = native_nat_to_int (wz + (wy + wys)) := by
     have hRound := native_int_to_nat_roundtrip wH hwH0
     rw [hWHNat] at hRound
@@ -4486,8 +4465,8 @@ theorem bvConcatPullup2Indices
     have hEval := bvConcatPullup2Prem1Eval M ny z y ys wz wy wys
       hZTy hYTy hYsTy hP1
     rw [hNy] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    -- The left side evaluates a numeral, so it reduces to `SmtValue.Numeral lH`.
+    exact SmtValue.Numeral.inj hEval
   have hHHRaw : hH =
       native_zplus (native_nat_to_int (wz + (wy + wys)))
         (native_zneg 1) := by
@@ -4497,8 +4476,7 @@ theorem bvConcatPullup2Indices
         bvConcatPullup1Prem2, bvConcatPullup1Prem2Raw,
         bvConcatPullupConcat] using hP2)
     rw [hNxm] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    exact SmtValue.Numeral.inj hEval
   have hLLRaw : hL =
       native_zplus
         (native_zplus (native_nat_to_int (wz + (wy + wys)))
@@ -4507,11 +4485,8 @@ theorem bvConcatPullup2Indices
     have hEval := bvConcatPullup2Prem3Eval M nym z y ys wz wy wys
       hZTy hYTy hYsTy hP3
     rw [hNym] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
-  have hLZero : lL = 0 := by
-    injection hZero with h
-    exact h.symm
+    exact SmtValue.Numeral.inj hEval
+  have hLZero : lL = 0 := (Term.Numeral.inj hZero).symm
   have hBPos : 0 < wy + wys := by
     rw [hLLRaw, hLZero] at hLowWidth
     have hIntRaw : (0 : Int) <
@@ -4984,19 +4959,19 @@ private theorem pullup3_guard_refs
       nuR = nu ∧ uR4 = u ∧ numR = num ∧ uR5 = u := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases pullup_and_true hGuard with ⟨h13, hu5⟩
-  rcases pullup_and_true h13 with ⟨h12, hnum⟩
-  rcases pullup_and_true h12 with ⟨h11, hu4⟩
-  rcases pullup_and_true h11 with ⟨h10, hnu⟩
-  rcases pullup_and_true h10 with ⟨h9, hu3⟩
-  rcases pullup_and_true h9 with ⟨h8, hy3⟩
-  rcases pullup_and_true h8 with ⟨h7, hnyum⟩
-  rcases pullup_and_true h7 with ⟨h6, hu2⟩
-  rcases pullup_and_true h6 with ⟨h5, hy2⟩
-  rcases pullup_and_true h5 with ⟨h4, hnyu⟩
-  rcases pullup_and_true h4 with ⟨h3, hz1⟩
-  rcases pullup_and_true h3 with ⟨h2, hy1⟩
-  rcases pullup_and_true h2 with ⟨hnxm, hu1⟩
+  rcases eo_and_eq_true_cases hGuard with ⟨h13, hu5⟩
+  rcases eo_and_eq_true_cases h13 with ⟨h12, hnum⟩
+  rcases eo_and_eq_true_cases h12 with ⟨h11, hu4⟩
+  rcases eo_and_eq_true_cases h11 with ⟨h10, hnu⟩
+  rcases eo_and_eq_true_cases h10 with ⟨h9, hu3⟩
+  rcases eo_and_eq_true_cases h9 with ⟨h8, hy3⟩
+  rcases eo_and_eq_true_cases h8 with ⟨h7, hnyum⟩
+  rcases eo_and_eq_true_cases h7 with ⟨h6, hu2⟩
+  rcases eo_and_eq_true_cases h6 with ⟨h5, hy2⟩
+  rcases eo_and_eq_true_cases h5 with ⟨h4, hnyu⟩
+  rcases eo_and_eq_true_cases h4 with ⟨h3, hz1⟩
+  rcases eo_and_eq_true_cases h3 with ⟨h2, hy1⟩
+  rcases eo_and_eq_true_cases h2 with ⟨hnxm, hu1⟩
   exact ⟨support_eq_of_eo_eq_true nxm nxmR hnxm,
     support_eq_of_eo_eq_true u uR1 hu1,
     support_eq_of_eo_eq_true y yR1 hy1,
@@ -6055,8 +6030,7 @@ theorem bvConcatPullup3Indices
       wi = native_nat_to_int (wz + wy + wu) := by
     have hn : native_int_to_nat wi = wz + wy + wu := by
       rw [hAggTy] at hSmt
-      injection hSmt with h
-      exact h.symm
+      exact (SmtType.BitVec.inj hSmt).symm
     have hr := native_int_to_nat_roundtrip wi hwi0
     rw [hn] at hr
     exact hr.symm
@@ -6068,35 +6042,31 @@ theorem bvConcatPullup3Indices
     have hEval := bvConcatPullup3Prem1Eval M nxm u y z wz wy wu
       hZTy hYTy hUTy hP1
     rw [hNxm] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    -- The left side evaluates a numeral, so it reduces to `SmtValue.Numeral hH`.
+    exact SmtValue.Numeral.inj hEval
   have hLH : lH = native_nat_to_int (wy + wu) := by
     have hEval := bvConcatPullup3Prem2Eval M nyu y u wy wu hYTy hUTy hP2
     rw [hNyu] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    exact SmtValue.Numeral.inj hEval
   have hMHRaw : hMhi = native_zplus
       (native_nat_to_int (wy + wu)) (native_zneg 1) := by
     have hEval := bvConcatPullup3Prem3Eval M nyum y u wy wu hYTy hUTy hP3
     rw [hNyum] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    exact SmtValue.Numeral.inj hEval
   have hML : lM = native_nat_to_int wu := by
     have hEval := bvConcatPullup1Prem1Eval M nu u wu hUTy
       (by simpa [bvConcatPullup3Prem4, bvConcatPullup3Prem4Raw,
         bvConcatPullup1Prem1, bvConcatPullup1Prem1Raw] using hP4)
     rw [hNu] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
+    exact SmtValue.Numeral.inj hEval
   have hLLRaw : hL = native_zplus
       (native_nat_to_int wu) (native_zneg 1) := by
     have hEval := bvConcatPullup1Prem3Eval M num u wu hUTy
       (by simpa [bvConcatPullup3Prem5, bvConcatPullup3Prem5Raw,
         bvConcatPullup1Prem3, bvConcatPullup1Prem3Raw] using hP5)
     rw [hNum] at hEval
-    rw [__smtx_model_eval.eq_def] at hEval <;> simp only at hEval
-    injection hEval
-  have hLZero : lL = 0 := by injection hZero with h; exact h.symm
+    exact SmtValue.Numeral.inj hEval
+  have hLZero : lL = 0 := (Term.Numeral.inj hZero).symm
   have hWuPos : 0 < wu := by
     rw [hLLRaw, hLZero] at hLowWidth
     have hIntRaw : (0 : Int) < (↑wu : Int) + -1 + 1 := by
@@ -6314,9 +6284,8 @@ theorem eval_bvConcatPullup3
           (SmtTerm.Numeral (native_nat_to_int (wz + wy + wu - 1)))
           (SmtTerm.Numeral (native_nat_to_int (wy + wu)))
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hMidExtEval : __smtx_model_eval M (__eo_to_smt midExt) =
       __smtx_model_eval_extract (SmtValue.Numeral ↑(wy + wu - 1))
@@ -6329,9 +6298,8 @@ theorem eval_bvConcatPullup3
           (SmtTerm.Numeral (native_nat_to_int (wy + wu - 1)))
           (SmtTerm.Numeral (native_nat_to_int wu))
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hLowExtEval : __smtx_model_eval M (__eo_to_smt lowExt) =
       __smtx_model_eval_extract (SmtValue.Numeral ↑(wu - 1))
@@ -6344,9 +6312,8 @@ theorem eval_bvConcatPullup3
           (SmtTerm.Numeral (native_nat_to_int (wu - 1)))
           (SmtTerm.Numeral 0)
           (__eo_to_smt (bvConcatPullupAggregate op xs ws))) = _
-    rw [smtx_eval_extract_term_eq, hAggEval]
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [__smtx_model_eval.eq_def] <;> simp only
+    rw [smtx_eval_extract_term_eq, hAggEval, model_eval_numeral_eq,
+      model_eval_numeral_eq]
     simp [native_nat_to_int, SmtEval.native_nat_to_int]
   have hHighTailEval : __smtx_model_eval M (__eo_to_smt highTail) =
       __smtx_model_eval M (__eo_to_smt z) :=
@@ -6848,14 +6815,14 @@ theorem bvConcatPullup1BaseContext
                 (__eo_to_smt ws)) =
               __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt full))
                 (__smtx_typeof (__eo_to_smt ws)) by
-            rw [__smtx_typeof.eq_def] <;> simp only) hTailNN
+            rw [typeof_bvand_eq]) hTailNN
     | bor =>
         exact bv_binop_args_of_non_none (op := SmtTerm.bvor)
           (show __smtx_typeof (SmtTerm.bvor (__eo_to_smt full)
                 (__eo_to_smt ws)) =
               __smtx_typeof_bv_op_2 (__smtx_typeof (__eo_to_smt full))
                 (__smtx_typeof (__eo_to_smt ws)) by
-            rw [__smtx_typeof.eq_def] <;> simp only) hTailNN
+            rw [typeof_bvor_eq]) hTailNN
     | bxor =>
         exact bv_binop_args_of_non_none (op := SmtTerm.bvxor)
           (show __smtx_typeof (SmtTerm.bvxor (__eo_to_smt full)

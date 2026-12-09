@@ -34,15 +34,16 @@ private theorem prog_arith_int_div_total_over_mod_eq
     __eo_prog_arith_int_div_total_over_mod t s =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) (divModTerm t s))
         (Term.Numeral 0) := by
-  cases t <;> cases s <;> simp [__eo_prog_arith_int_div_total_over_mod] at ht hs ⊢
+  simp only [__eo_prog_arith_int_div_total_over_mod]
 
 private theorem eo_typeof_div_int_of_ne_stuck (A B : Term)
     (h : __eo_typeof_div A B ≠ Term.Stuck) : A = Term.Int ∧ B = Term.Int := by
-  cases A with
-  | UOp op =>
-      cases op <;> cases B <;> simp [__eo_typeof_div] at h ⊢
-      all_goals (rename_i op'; cases op' <;> simp at h ⊢)
-  | _ => simp [__eo_typeof_div] at h
+  -- Only the `Int, Int` arm avoids `Stuck`: split on the arms rather than on
+  -- both argument types and their operators.
+  unfold __eo_typeof_div at h
+  split at h
+  next => exact ⟨rfl, rfl⟩
+  next => contradiction
 
 private theorem arg_types_of_prog_arith_int_div_total_over_mod_bool
     (t s : Term) (ht : t ≠ Term.Stuck) (hs : s ≠ Term.Stuck)

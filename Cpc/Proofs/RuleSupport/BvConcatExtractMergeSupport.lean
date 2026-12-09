@@ -183,19 +183,6 @@ theorem bvConcatExtractMergeProgram_normalize
   exact bv_concat_extract_merge_program_canonical
     xs s ys i j1 j2 k hXs hS hYs hI hJ1 hJ2 hK
 
-private theorem bv_concat_extract_merge_mk_apply_args_ne_stuck
-    {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck -> f ≠ Term.Stuck ∧ x ≠ Term.Stuck := by
-  intro h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
-
-private theorem bv_concat_extract_merge_mk_apply_eq
-    {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck ->
-    __eo_mk_apply f x = Term.Apply f x := by
-  intro h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
-
 theorem bvConcatExtractMergeProgramBody_eq_term_of_type_bool
     (xs s ys i j1 j2 k : Term) :
     __eo_typeof
@@ -210,10 +197,9 @@ theorem bvConcatExtractMergeProgramBody_eq_term_of_type_bool
   have hBodyNe : __eo_mk_apply eqHead rhs ≠ Term.Stuck := by
     have hNe := term_ne_stuck_of_typeof_bool hTy
     simpa [bvConcatExtractMergeProgramBody, lhs, rhs, eqHead] using hNe
-  have hEqHeadNe :=
-    (bv_concat_extract_merge_mk_apply_args_ne_stuck hBodyNe).1
-  have hOuter := bv_concat_extract_merge_mk_apply_eq hBodyNe
-  have hHead := bv_concat_extract_merge_mk_apply_eq hEqHeadNe
+  have hEqHeadNe := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBodyNe
+  have hOuter := eo_mk_apply_eq_apply_of_ne_stuck _ _ hBodyNe
+  have hHead := eo_mk_apply_eq_apply_of_ne_stuck _ _ hEqHeadNe
   calc
     bvConcatExtractMergeProgramBody xs s ys i j1 j2 k =
         __eo_mk_apply eqHead rhs := by
@@ -239,11 +225,10 @@ private theorem bv_concat_extract_merge_body_args_ne_stuck
   have hBodyNe : __eo_mk_apply eqHead rhs ≠ Term.Stuck := by
     have hNe := term_ne_stuck_of_typeof_bool hTy
     simpa [bvConcatExtractMergeProgramBody, lhs, rhs, eqHead] using hNe
-  have hHeadNe :=
-    (bv_concat_extract_merge_mk_apply_args_ne_stuck hBodyNe).1
+  have hHeadNe := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBodyNe
   exact
-    ⟨(bv_concat_extract_merge_mk_apply_args_ne_stuck hHeadNe).2,
-      (bv_concat_extract_merge_mk_apply_args_ne_stuck hBodyNe).2⟩
+    ⟨eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hHeadNe,
+      eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBodyNe⟩
 
 private theorem bv_concat_extract_merge_singleton_list_of_ne_stuck
     (c : Term) :

@@ -30,7 +30,8 @@ private theorem prog_re_repeat_elim_eq_of_ne_stuck (n1 x1 : Term) :
         (Term.Apply (Term.UOp1 UserOp1.re_exp n1) x1))
         (Term.Apply (Term.UOp2 UserOp2.re_loop n1 n1) x1) := by
   intro hN1 hX1
-  cases n1 <;> cases x1 <;> simp [__eo_prog_re_repeat_elim] at hN1 hX1 ⊢
+  -- `simp` discharges the main arm's side conditions with `hN1`, `hX1`.
+  simp only [__eo_prog_re_repeat_elim]
 
 private theorem typeof_re_exp_inv (T i R : Term)
     (hNe : __eo_typeof_re_exp T i R ≠ Term.Stuck) :

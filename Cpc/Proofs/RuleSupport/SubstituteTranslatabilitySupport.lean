@@ -6,6 +6,7 @@ public import Cpc.Proofs.Canonical
 import all Cpc.Proofs.Canonical
 public import Cpc.Proofs.Closed.ContainsAtomicTermListFree
 import all Cpc.Proofs.Closed.ContainsAtomicTermListFree
+import all Cpc.Proofs.Translation.Apply
 
 public section
 
@@ -895,68 +896,74 @@ theorem substitute_simul_rec_atom_head_eq_self_of_apply_subst_trans
     substitute_simul_rec_atom_eq_self_of_ne_stuck (isRename := isRename) F xs ts bvs
       hXsEnv hBvsEnv hTs hNotApply hNotVar hNotStuck hHeadNe
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_to_real_arg_arith_of_ne_stuck {A : Term}
     (h : __eo_typeof_to_real A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int := by
-  cases A <;>
-    simp [__eo_typeof_to_real, __is_arith_type, __eo_requires,
-      native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
-  case UOp op =>
-    cases op <;>
-      simp [__eo_typeof_to_real, __is_arith_type, __eo_requires,
-        native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
+  -- Only the `Int` arm avoids `Stuck`: split on the arms, not on `A` and its operator.
+  unfold __eo_typeof_to_real at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_to_int_arg_real_of_ne_stuck {A : Term}
     (h : __eo_typeof_to_int A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Real := by
-  cases A <;> simp [__eo_typeof_to_int] at h ⊢
-  case UOp op =>
-    cases op <;> simp [__eo_typeof_to_int] at h ⊢
+  -- Only the `Real` arm avoids `Stuck`.
+  unfold __eo_typeof_to_int at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_is_int_arg_real_of_ne_stuck {A : Term}
     (h : __eo_typeof_is_int A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Real := by
-  cases A <;> simp [__eo_typeof_is_int] at h ⊢
-  case UOp op =>
-    cases op <;> simp [__eo_typeof_is_int] at h ⊢
+  -- Only the `Real` arm avoids `Stuck`.
+  unfold __eo_typeof_is_int at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_abs_arg_arith_of_ne_stuck {A : Term}
     (h : __eo_typeof_abs A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int ∨ A = Term.UOp UserOp.Real := by
-  cases A <;>
-    simp [__eo_typeof_abs, __is_arith_type, __eo_requires,
-      native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
-  case UOp op =>
-    cases op <;>
-      simp [__eo_typeof_abs, __is_arith_type, __eo_requires,
-        native_ite, native_teq, native_not, SmtEval.native_not] at h ⊢
+  unfold __eo_typeof_abs at h
+  split at h
+  next => exact absurd rfl h
+  next =>
+    -- The guard forces `__is_arith_type A = true`, which only `Int` and `Real` give.
+    have hArith := support_eo_requires_cond_eq_of_non_stuck h
+    unfold __is_arith_type at hArith
+    split at hArith
+    next => exact Or.inl rfl
+    next => exact Or.inr rfl
+    next => cases hArith
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_int_pow2_arg_int_of_ne_stuck {A : Term}
     (h : __eo_typeof_int_pow2 A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int := by
-  cases A <;> simp [__eo_typeof_int_pow2] at h ⊢
-  case UOp op =>
-    cases op <;> simp [__eo_typeof_int_pow2] at h ⊢
+  -- Only the `Int` arm avoids `Stuck`.
+  unfold __eo_typeof_int_pow2 at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
-set_option linter.unusedSimpArgs false in
 theorem eo_typeof_int_ispow2_arg_int_of_ne_stuck {A : Term}
     (h : __eo_typeof_int_ispow2 A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int := by
-  cases A <;> simp [__eo_typeof_int_ispow2] at h ⊢
-  case UOp op =>
-    cases op <;> simp [__eo_typeof_int_ispow2] at h ⊢
+  -- Only the `Int` arm avoids `Stuck`.
+  unfold __eo_typeof_int_ispow2 at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_at_div_by_zero_arg_real_of_ne_stuck {A : Term}
     (h : __eo_typeof__at_div_by_zero A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Real := by
-  cases A <;> simp [__eo_typeof__at_div_by_zero] at h ⊢
-  case UOp op =>
-    cases op <;> simp at h ⊢
+  -- Only the `Real` arm avoids `Stuck`.
+  unfold __eo_typeof__at_div_by_zero at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_purify_eq (A : Term) :
     __eo_typeof__at_purify A = A := by
@@ -965,20 +972,20 @@ theorem eo_typeof_purify_eq (A : Term) :
 theorem eo_typeof_bvnot_arg_bitvec_of_ne_stuck {A : Term}
     (h : __eo_typeof_bvnot A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> simp [__eo_typeof_bvnot] at h ⊢
-  case Apply f w =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `BitVec` arm avoids `Stuck`.
+  unfold __eo_typeof_bvnot at h
+  split at h
+  next w => exact ⟨w, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_bvnego_arg_bitvec_of_ne_stuck {A : Term}
     (h : __eo_typeof_bvnego A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> simp [__eo_typeof_bvnego] at h ⊢
-  case Apply f w =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `BitVec` arm avoids `Stuck`.
+  unfold __eo_typeof_bvnego at h
+  split at h
+  next w => exact ⟨w, rfl⟩
+  next => exact absurd rfl h
 
 theorem smt_typeof_binary_nat_to_int_zero (w : native_Nat) :
     __smtx_typeof (SmtTerm.Binary (native_nat_to_int w) 0) =
@@ -1044,118 +1051,110 @@ theorem smt_typeof_eo_to_smt_bitvec_of_typeof_bitvec
 theorem eo_typeof_str_len_arg_seq_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_len A ≠ Term.Stuck) :
     ∃ V, A = Term.Apply (Term.UOp UserOp.Seq) V := by
-  cases A <;> simp [__eo_typeof_str_len] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `Seq` arm avoids `Stuck`.
+  unfold __eo_typeof_str_len at h
+  split at h
+  next V => exact ⟨V, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_rev_arg_seq_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_rev A ≠ Term.Stuck) :
     ∃ V, A = Term.Apply (Term.UOp UserOp.Seq) V := by
-  cases A <;> simp [__eo_typeof_str_rev] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `Seq` arm avoids `Stuck`.
+  unfold __eo_typeof_str_rev at h
+  split at h
+  next V => exact ⟨V, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_to_lower A ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases A <;> simp [__eo_typeof_str_to_lower] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      cases V <;> simp at h ⊢
-      case UOp vop =>
-        cases vop <;> simp at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`.
+  unfold __eo_typeof_str_to_lower at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_to_code_arg_seq_char_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_to_code A ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases A <;> simp [__eo_typeof_str_to_code] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      cases V <;> simp at h ⊢
-      case UOp vop =>
-        cases vop <;> simp at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`.
+  unfold __eo_typeof_str_to_code at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_from_code_arg_int_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_from_code A ≠ Term.Stuck) :
     A = Term.UOp UserOp.Int := by
-  cases A <;> simp [__eo_typeof_str_from_code] at h ⊢
-  case UOp op =>
-    cases op <;> simp at h ⊢
+  -- Only the `Int` arm avoids `Stuck`.
+  unfold __eo_typeof_str_from_code at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_is_digit_arg_seq_char_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_is_digit A ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases A <;> simp [__eo_typeof_str_is_digit] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      cases V <;> simp at h ⊢
-      case UOp vop =>
-        cases vop <;> simp at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`.
+  unfold __eo_typeof_str_is_digit at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_str_to_re_arg_seq_char_of_ne_stuck {A : Term}
     (h : __eo_typeof_str_to_re A ≠ Term.Stuck) :
     A = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases A <;> simp [__eo_typeof_str_to_re] at h ⊢
-  case Apply f V =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      cases V <;> simp at h ⊢
-      case UOp vop =>
-        cases vop <;> simp at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`.
+  unfold __eo_typeof_str_to_re at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_re_mult_arg_reglan_of_ne_stuck {A : Term}
     (h : __eo_typeof_re_mult A ≠ Term.Stuck) :
     A = Term.UOp UserOp.RegLan := by
-  cases A <;> simp [__eo_typeof_re_mult] at h ⊢
-  case UOp op =>
-    cases op <;> simp at h ⊢
+  -- Only the `RegLan` arm avoids `Stuck`.
+  unfold __eo_typeof_re_mult at h
+  split at h
+  next => rfl
+  next => exact absurd rfl h
 
 theorem eo_typeof_bvsize_arg_bitvec_of_ne_stuck {A : Term}
     (h : __eo_typeof__at_bvsize A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> simp [__eo_typeof__at_bvsize] at h ⊢
-  case Apply f w =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `BitVec` arm avoids `Stuck`.
+  unfold __eo_typeof__at_bvsize at h
+  split at h
+  next w => exact ⟨w, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_bvredand_arg_bitvec_of_ne_stuck {A : Term}
     (h : __eo_typeof_bvredand A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> simp [__eo_typeof_bvredand] at h ⊢
-  case Apply f w =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `BitVec` arm avoids `Stuck`.
+  unfold __eo_typeof_bvredand at h
+  split at h
+  next w => exact ⟨w, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_set_choose_arg_set_of_ne_stuck {A : Term}
     (h : __eo_typeof_set_choose A ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Set) T := by
-  cases A <;> simp [__eo_typeof_set_choose] at h ⊢
-  case Apply f T =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `Set` arm avoids `Stuck`.
+  unfold __eo_typeof_set_choose at h
+  split at h
+  next T => exact ⟨T, rfl⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_set_is_empty_arg_set_of_ne_stuck {A : Term}
     (h : __eo_typeof_set_is_empty A ≠ Term.Stuck) :
     ∃ T, A = Term.Apply (Term.UOp UserOp.Set) T := by
-  cases A <;> simp [__eo_typeof_set_is_empty] at h ⊢
-  case Apply f T =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `Set` arm avoids `Stuck`.
+  unfold __eo_typeof_set_is_empty at h
+  split at h
+  next T => exact ⟨T, rfl⟩
+  next => exact absurd rfl h
 
 theorem smt_typeof_eo_to_smt_set_of_typeof_set
     {X T : Term}
@@ -1306,14 +1305,16 @@ theorem instantiate_eo_typeof_apply_dtc_eq_of_arg_ne_stuck
     (hX : X ≠ Term.Stuck) :
     __eo_typeof_apply (Term.DtcAppType T U) X =
       __eo_requires T X U := by
-  cases X <;> simp [__eo_typeof_apply] at hX ⊢
+  -- `hX` discharges the `Stuck` arm of `__eo_typeof_apply`.
+  simp only [__eo_typeof_apply]
 
 theorem instantiate_eo_typeof_apply_fun_eq_of_arg_ne_stuck
     (T U X : Term)
     (hX : X ≠ Term.Stuck) :
     __eo_typeof_apply (Term.Apply (Term.Apply Term.FunType T) U) X =
       __eo_requires T X U := by
-  cases X <;> simp [__eo_typeof_apply] at hX ⊢
+  -- `hX` discharges the `Stuck` arm of `__eo_typeof_apply`.
+  simp only [__eo_typeof_apply]
 
 theorem instantiate_eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
     __eo_requires x y z ≠ Term.Stuck -> x = y := by
@@ -1341,11 +1342,15 @@ private theorem eo_type_valid_rec_dtc_app_args
     TranslationProofs.eo_type_valid_rec [] T ∧
       TranslationProofs.eo_type_valid_rec [] U := by
   unfold TranslationProofs.eo_type_valid_rec at h ⊢
-  cases hT : __eo_to_smt_type T <;>
-    cases hU : __eo_to_smt_type U <;>
-      simp [__eo_to_smt_type, hT, hU, TranslationProofs.noNoneTy,
-        __smtx_typeof_guard, native_ite, native_Teq, native_and] at h ⊢
-  all_goals assumption
+  -- Each guard is `None` exactly when its component is.
+  by_cases hT : __eo_to_smt_type T = SmtType.None
+  · simp [hT, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  by_cases hU : __eo_to_smt_type U = SmtType.None
+  · simp [hU, __smtx_typeof_guard, native_ite, native_Teq,
+      TranslationProofs.noNoneTy] at h
+  simpa [hT, hU, __smtx_typeof_guard, native_ite, native_Teq,
+    TranslationProofs.noNoneTy, native_and] using h
 
 theorem instantiate_smtx_typeof_apply_non_none_of_eo_typeof_apply_non_stuck
     (F X : Term)
@@ -1353,57 +1358,33 @@ theorem instantiate_smtx_typeof_apply_non_none_of_eo_typeof_apply_non_stuck
     (hApp : __eo_typeof_apply F X ≠ Term.Stuck) :
     __smtx_typeof_apply (__eo_to_smt_type F) (__eo_to_smt_type X) ≠
       SmtType.None := by
-  cases F with
-  | DtcAppType T U =>
-      have hXNN : X ≠ Term.Stuck := by
-        intro hX
-        subst X
-        exact hApp (instantiate_eo_typeof_apply_arg_stuck _)
-      rw [instantiate_eo_typeof_apply_dtc_eq_of_arg_ne_stuck T U X hXNN] at hApp
-      have hAppReq : __eo_requires T X U ≠ Term.Stuck := hApp
-      have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hAppReq
-      subst X
-      have hValid : TranslationProofs.eo_type_valid_rec [] (Term.DtcAppType T U) := by
-        simpa [TranslationProofs.eo_type_valid, TranslationProofs.eo_type_valid_rec, __eo_to_smt, __eo_to_smt_type, __smtx_typeof_guard] using hFValid
-      rcases eo_type_valid_rec_dtc_app_args hValid with ⟨hT, hU⟩
-      have hTNN : __eo_to_smt_type T ≠ SmtType.None :=
-        TranslationProofs.eo_type_valid_rec_non_none hT
-      have hUNN : __eo_to_smt_type U ≠ SmtType.None :=
-        TranslationProofs.eo_type_valid_rec_non_none hU
-      simp [__eo_to_smt_type, __smtx_typeof_apply, __smtx_typeof_guard,
-        native_ite, native_Teq, hTNN, hUNN]
-  | Apply f U =>
-      cases f with
-      | Apply f' T =>
-          cases f' with
-          | FunType =>
-              have hXNN : X ≠ Term.Stuck := by
-                intro hX
-                subst X
-                exact hApp (instantiate_eo_typeof_apply_arg_stuck _)
-              rw [instantiate_eo_typeof_apply_fun_eq_of_arg_ne_stuck T U X hXNN] at hApp
-              have hAppReq : __eo_requires T X U ≠ Term.Stuck := hApp
-              have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hAppReq
-              subst X
-              have hValid :
-                  TranslationProofs.eo_type_valid_rec []
-                    (Term.Apply (Term.Apply Term.FunType T) U) := by
-                simpa [TranslationProofs.eo_type_valid, TranslationProofs.eo_type_valid_rec, __eo_to_smt, __eo_to_smt_type, __smtx_typeof_guard] using hFValid
-              rcases eo_type_valid_rec_fun_args hValid with
-                ⟨hT, hU⟩
-              have hTNN : __eo_to_smt_type T ≠ SmtType.None :=
-                TranslationProofs.eo_type_valid_rec_non_none hT
-              have hUNN : __eo_to_smt_type U ≠ SmtType.None :=
-                TranslationProofs.eo_type_valid_rec_non_none hU
-              simp [TranslationProofs.eo_to_smt_type_fun,
-                __smtx_typeof_apply, __smtx_typeof_guard, native_ite,
-                native_Teq, hTNN, hUNN]
-          | _ =>
-              exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
-      | _ =>
-          exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
-  | _ =>
-      exact False.elim (hApp (by cases X <;> simp [__eo_typeof_apply]))
+  -- One goal per arm of `__eo_typeof_apply`; its `Stuck` arms contradict `hApp`.
+  unfold __eo_typeof_apply at hApp
+  split at hApp
+  · exact absurd rfl hApp
+  · rename_i T U _
+    have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hApp
+    subst X
+    -- `eo_type_valid` and `eo_type_valid_rec []` are the same predicate.
+    rcases eo_type_valid_rec_fun_args (refs := []) hFValid with ⟨hT, hU⟩
+    have hTNN : __eo_to_smt_type T ≠ SmtType.None :=
+      TranslationProofs.eo_type_valid_rec_non_none hT
+    have hUNN : __eo_to_smt_type U ≠ SmtType.None :=
+      TranslationProofs.eo_type_valid_rec_non_none hU
+    simp [TranslationProofs.eo_to_smt_type_fun,
+      __smtx_typeof_apply, __smtx_typeof_guard, native_ite,
+      native_Teq, hTNN, hUNN]
+  · rename_i T U _
+    have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hApp
+    subst X
+    rcases eo_type_valid_rec_dtc_app_args (refs := []) hFValid with ⟨hT, hU⟩
+    have hTNN : __eo_to_smt_type T ≠ SmtType.None :=
+      TranslationProofs.eo_type_valid_rec_non_none hT
+    have hUNN : __eo_to_smt_type U ≠ SmtType.None :=
+      TranslationProofs.eo_type_valid_rec_non_none hU
+    simp [__eo_to_smt_type, __smtx_typeof_apply, __smtx_typeof_guard,
+      native_ite, native_Teq, hTNN, hUNN]
+  · exact absurd rfl hApp
 
 theorem instantiate_eo_to_smt_apply_generic_of_has_smt_translation
     (f x : Term)
@@ -1411,74 +1392,39 @@ theorem instantiate_eo_to_smt_apply_generic_of_has_smt_translation
     __eo_to_smt (Term.Apply f x) =
       SmtTerm.Apply (__eo_to_smt f) (__eo_to_smt x) := by
   unfold RuleProofs.eo_has_smt_translation at hTransF
+  -- `__eo_to_smt` matches heads up to three applications deep. A head with its own arm
+  -- translates to `None` (applied to the translated arguments), against `hTransF`.
   cases f <;> try rfl
   case UOp op =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case UOp1 op i =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case UOp2 op i j =>
     cases op <;> try rfl
-    all_goals
-      exfalso
-      apply hTransF
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
+    all_goals exact absurd TranslationProofs.smtx_typeof_none hTransF
   case Apply f a =>
     cases f <;> try rfl
     case UOp op =>
       cases op <;> try rfl
-      all_goals
-        exfalso
-        apply hTransF
-        change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt a)) =
-          SmtType.None
-        simp [__smtx_typeof, __smtx_typeof_apply]
+      all_goals exact absurd (TranslationProofs.typeof_apply_none_eq _) hTransF
     case UOp1 op i =>
       cases op <;> try rfl
-      all_goals
-        exfalso
-        apply hTransF
-        change __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt a)) =
-          SmtType.None
-        simp [__smtx_typeof, __smtx_typeof_apply]
+      all_goals exact absurd (TranslationProofs.typeof_apply_none_eq _) hTransF
     case Apply f' b =>
       cases f' <;> try rfl
       case UOp op =>
         cases op <;> try rfl
         all_goals
-          exfalso
-          apply hTransF
-          change
-            __smtx_typeof
-              (SmtTerm.Apply (SmtTerm.Apply SmtTerm.None (__eo_to_smt b))
-                (__eo_to_smt a)) = SmtType.None
-          simp [__smtx_typeof, __smtx_typeof_apply]
+          exact absurd (TranslationProofs.typeof_apply_apply_none_head_eq _ _) hTransF
       case Apply f'' c =>
         cases f'' <;> try rfl
         case UOp op =>
           cases op <;> try rfl
           all_goals
-            exfalso
-            apply hTransF
-            change
-              __smtx_typeof
-                  (SmtTerm.Apply
-                    (SmtTerm.Apply
-                      (SmtTerm.Apply SmtTerm.None (__eo_to_smt c))
-                      (__eo_to_smt b))
-                    (__eo_to_smt a)) =
-                SmtType.None
-            simp [__smtx_typeof, __smtx_typeof_apply]
+            exact absurd
+              (TranslationProofs.typeof_apply_apply_apply_none_head_eq _ _ _) hTransF
 
 theorem instantiate_eo_typeof_apply_eq_of_has_smt_translation
     (f x : Term)
@@ -1528,7 +1474,8 @@ theorem eo_has_smt_translation_mk_apply_of_head_arg_translation_and_type
   have hxNe : x ≠ Term.Stuck :=
     RuleProofs.term_ne_stuck_of_has_smt_translation x hX
   have hMk : __eo_mk_apply f x = Term.Apply f x := by
-    cases f <;> cases x <;> simp [__eo_mk_apply] at hfNe hxNe ⊢
+    -- `hfNe` and `hxNe` discharge the `Stuck` arms of `__eo_mk_apply`.
+    simp only [__eo_mk_apply]
   rw [hMk] at hTy ⊢
   exact eo_has_smt_translation_apply_of_head_arg_translation_and_type
     f x hF hX hTy
@@ -1552,7 +1499,8 @@ theorem instantiate_eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     __eo_mk_apply f x = Term.Apply f x := by
   have hf := instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck h
   have hx := instantiate_eo_mk_apply_arg_ne_stuck_of_ne_stuck h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 theorem instantiate_eo_mk_apply_ne_stuck_of_typeof_ne_stuck {f x : Term}
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :

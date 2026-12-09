@@ -165,7 +165,7 @@ private theorem prog_str_substr_len_include_pre_info
       substrLenIncludePreNil s1 ≠ Term.Stuck ∧
       __eo_prog_str_substr_len_include_pre s1 s2 s3 n (Proof.pf P) =
         substrLenIncludePreConclusion s1 s2 s3 n := by
-  unfold __eo_prog_str_substr_len_include_pre at hProg
+  unfold __eo_prog_str_substr_len_include_pre at hProg ⊢
   split at hProg <;> try contradiction
   next heq =>
     cases heq
@@ -185,14 +185,14 @@ private theorem prog_str_substr_len_include_pre_info
     have hSuffixFn1Ne := CnfSupport.mk_apply_ne_stuck_left hSuffixFn2Ne
     have hElimNe := CnfSupport.mk_apply_ne_stuck_right hSuffixFn1Ne
     refine ⟨_, _, rfl, rfl, rfl, hElimNe, hNilNe, ?_⟩
-    simp_all [__eo_prog_str_substr_len_include_pre, __eo_requires,
+    simp [__eo_requires,
       __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, substrLenIncludePreConclusion,
       substrLenIncludePreLhs, substrLenIncludePreRhs,
       substrLenIncludePreConcat, substrLenIncludePreTail,
       substrLenIncludePreOffset, substrLenIncludePreSuffix,
       substrLenIncludePreSuffixList, substrLenIncludePreNil,
-      __eo_mk_apply, __eo_list_singleton_elim]
+      CnfSupport.mk_apply_eq_apply, hElimNe, hNilNe]
 
 private theorem typed___eo_prog_str_substr_len_include_pre_impl
     (s1 s2 s3 n P : Term)

@@ -60,8 +60,7 @@ private theorem bv_bitblast_requires_left_ne
     x ≠ Term.Stuck := by
   intro hx
   subst x
-  cases y <;> cases z <;>
-    simp_all [__eo_requires, native_ite, native_teq, native_not]
+  simp [__eo_requires, native_ite, native_teq, native_not] at h
 
 private theorem bv_bitblast_step_shape
     (A : Term)
@@ -69,7 +68,9 @@ private theorem bv_bitblast_step_shape
     ∃ lhs rhs,
       A = Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs := by
   unfold __eo_prog_bv_bitblast_step at h
-  split at h <;> simp_all
+  split at h
+  · exact ⟨_, _, rfl⟩
+  · exact absurd rfl h
 
 /-- The arm of `__eo_prog_bv_bitblast_step` that applies the rule. -/
 private theorem prog_bv_bitblast_step_main_eq (F F2 : Term) :

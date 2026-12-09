@@ -40,51 +40,21 @@ private theorem eo_typeof_str_replace_args_of_ne_stuck
     (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
       C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
+  unfold __eo_typeof_str_replace at h
+  split at h
+  · rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h with ⟨rfl, rfl⟩
+    exact ⟨_, rfl, rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem eo_typeof_str_contains_args_of_ne_stuck
     (A B : Term)
     (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
+  unfold __eo_typeof_str_contains at h
+  split at h
+  · rw [RuleProofs.eq_of_requires_eq_true_not_stuck _ _ Term.Bool h]
+    exact ⟨_, rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem eo_typeof_str_replace_seq_same_of_ne_stuck
     (U : Term)
@@ -298,32 +268,6 @@ private theorem native_seq_replace_dual_ctn
     rw [native_seq_replace_eq_self_of_contains_false s t r hTFalse]
     exact hS
 
-private theorem eo_and_eq_true_left {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
-
-private theorem eo_and_eq_true_right {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    y = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
-
 private theorem eqs_of_requires4_and_eq_true_not_stuck
     (x1 y1 x2 y2 x3 y3 x4 y4 B : Term) :
     __eo_requires
@@ -348,18 +292,18 @@ private theorem eqs_of_requires4_and_eq_true_not_stuck
           (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
           (__eo_eq x3 y3) =
         Term.Boolean true :=
-    eo_and_eq_true_left hGuard
+    StrEqReplSupport.eo_and_eq_true_left hGuard
   have h4 : __eo_eq x4 y4 = Term.Boolean true :=
-    eo_and_eq_true_right hGuard
+    StrEqReplSupport.eo_and_eq_true_right hGuard
   have h12 : __eo_and (__eo_eq x1 y1) (__eo_eq x2 y2) =
       Term.Boolean true :=
-    eo_and_eq_true_left h123
+    StrEqReplSupport.eo_and_eq_true_left h123
   have h3 : __eo_eq x3 y3 = Term.Boolean true :=
-    eo_and_eq_true_right h123
+    StrEqReplSupport.eo_and_eq_true_right h123
   have h1 : __eo_eq x1 y1 = Term.Boolean true :=
-    eo_and_eq_true_left h12
+    StrEqReplSupport.eo_and_eq_true_left h12
   have h2 : __eo_eq x2 y2 = Term.Boolean true :=
-    eo_and_eq_true_right h12
+    StrEqReplSupport.eo_and_eq_true_right h12
   exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
     RuleProofs.eq_of_eo_eq_true x2 y2 h2,
     RuleProofs.eq_of_eo_eq_true x3 y3 h3,
@@ -378,8 +322,11 @@ private theorem prog_str_replace_dual_ctn_info
       u1 = u ∧
       __eo_prog_str_replace_dual_ctn s t r u (Proof.pf P) (Proof.pf Q) =
         replaceDualCtnConclusion s t r u := by
-  unfold __eo_prog_str_replace_dual_ctn at hProg
-  split at hProg <;> try contradiction
+  -- Split the program in `hProg` and in the goal at once, so that the main arm's
+  -- result needs none of the program's equation lemmas.
+  revert hProg
+  unfold __eo_prog_str_replace_dual_ctn
+  split <;> intro hProg <;> try contradiction
   next heqP heqQ =>
     cases heqP
     cases heqQ
@@ -388,7 +335,7 @@ private theorem prog_str_replace_dual_ctn_info
     rcases hEq with ⟨hs, hu0, hr, hu1⟩
     subst_vars
     refine ⟨_, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_replace_dual_ctn, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, replaceDualCtnConclusion, replaceDualCtnLhs,
       replaceDualCtnRepl]

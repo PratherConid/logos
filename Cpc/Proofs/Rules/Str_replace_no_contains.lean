@@ -26,37 +26,6 @@ private abbrev replaceNoContainsLhs (t s r : Term) : Term :=
 private abbrev replaceNoContainsConclusion (t s r : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceNoContainsLhs t s r)) t
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -138,7 +107,9 @@ private theorem prog_str_replace_no_contains_info
       s0 = s ∧
       __eo_prog_str_replace_no_contains t s r (Proof.pf P) =
         replaceNoContainsConclusion t s r := by
-  unfold __eo_prog_str_replace_no_contains at hProg
+  -- Unfolded in the goal too, `split at hProg` leaves the arm's body there as well, so the
+  -- program's equation lemmas are not needed.
+  unfold __eo_prog_str_replace_no_contains at hProg ⊢
   split at hProg <;> try contradiction
   next heq =>
     cases heq
@@ -147,7 +118,7 @@ private theorem prog_str_replace_no_contains_info
     rcases hEq with ⟨ht, hs⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_replace_no_contains, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, replaceNoContainsConclusion,
       replaceNoContainsLhs]
@@ -354,7 +325,7 @@ by
                             change __eo_typeof_str_replace (__eo_typeof a1)
                                 (__eo_typeof a2) (__eo_typeof a3) ≠
                               Term.Stuck at hLhsNotStuck
-                            exact eo_typeof_str_replace_args_of_ne_stuck
+                            exact StrEqReplSupport.eo_typeof_str_replace_args_of_ne_stuck
                               (__eo_typeof a1) (__eo_typeof a2)
                               (__eo_typeof a3) hLhsNotStuck
                           refine ⟨?_, ?_⟩

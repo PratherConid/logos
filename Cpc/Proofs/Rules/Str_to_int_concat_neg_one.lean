@@ -48,7 +48,8 @@ private abbrev toIntConcatNegOneGeneratedConclusion
 private theorem mk_apply_eq (f a : Term)
     (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
     __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
+  -- `hF` and `hA` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 private theorem generated_conclusion_eq
     (s₁ s₂ s₃ : Term)
@@ -93,15 +94,11 @@ private theorem generated_whole_ne_stuck
 private theorem eo_typeof_str_to_int_arg_char_of_ne_stuck
     (A : Term) (h : __eo_typeof_str_to_code A ≠ Term.Stuck) :
     A = Term.Apply Term.Seq Term.Char := by
-  cases A <;> simp [__eo_typeof_str_to_code] at h ⊢
-  case Apply f a =>
-    cases f <;> simp [__eo_typeof_str_to_code] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_to_code] at h ⊢
-      case Seq =>
-        cases a <;> simp [__eo_typeof_str_to_code] at h ⊢
-        case UOp elem =>
-          cases elem <;> simp [__eo_typeof_str_to_code] at h ⊢
+  -- Only the `Seq Char` arm avoids `Stuck`.
+  unfold __eo_typeof_str_to_code at h
+  split at h
+  · rfl
+  · exact absurd rfl h
 
 private theorem prog_str_to_int_concat_neg_one_info
     (s₁ s₂ s₃ P₁ P₂ : Term)
@@ -124,8 +121,10 @@ private theorem prog_str_to_int_concat_neg_one_info
         _ _ _ _ _ hProg with ⟨hS₁, hS₂⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_to_int_concat_neg_one, __eo_requires,
-      __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
+    -- Unfold the program rather than give it to `simp`, which would make all
+    -- of its equation lemmas (slower).
+    unfold __eo_prog_str_to_int_concat_neg_one
+    simp [__eo_requires, __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, toIntConcatNegOneGeneratedConclusion,
       toIntConcatNegOneWhole]
 

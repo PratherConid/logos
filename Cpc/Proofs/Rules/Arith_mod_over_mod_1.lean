@@ -80,23 +80,16 @@ private theorem typeof_args_of_prog_arith_mod_over_mod_1_bool
         (__eo_typeof_div (__eo_typeof r) (__eo_typeof c)) (__eo_typeof c))
       (__eo_typeof_div (__eo_typeof r) (__eo_typeof c)) = Term.Bool
     at hResultTy
-  cases hc : __eo_typeof c with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_eq, __eo_typeof_div, __eo_requires,
-          native_ite, native_teq, native_not, hc] at hResultTy ⊢
-      case Int =>
-        cases hr : __eo_typeof r with
-        | UOp op2 =>
-            cases op2 <;>
-              simp [__eo_typeof_eq, __eo_typeof_div, __eo_requires,
-                native_ite, native_teq, native_not, hc, hr] at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_div, __eo_requires,
-              native_ite, native_teq, native_not, hc, hr] at hResultTy
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_div, __eo_requires,
-        native_ite, native_teq, native_not, hc] at hResultTy
+  -- The equality is well typed only if its right side is, and `div` accepts
+  -- only `Int, Int`: no split on both argument types and their operators.
+  have hRhs : __eo_typeof_div (__eo_typeof r) (__eo_typeof c) ≠ Term.Stuck := by
+    intro hSt
+    rw [hSt] at hResultTy
+    simp [__eo_typeof_eq, __eo_typeof_div] at hResultTy
+  unfold __eo_typeof_div at hRhs
+  split at hRhs
+  next hr hc => exact ⟨hc, hr⟩
+  next => contradiction
 
 private theorem typed___eo_prog_arith_mod_over_mod_1_impl
     (c r P : Term) :

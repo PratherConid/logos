@@ -44,19 +44,12 @@ private theorem eo_typeof_str_substr_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp opb =>
-          cases opb <;> simp at h ⊢
-          case Int =>
-            cases C <;> simp at h ⊢
-            case UOp opc =>
-              cases opc <;> simp at h ⊢
+  -- Only the `Seq, Int, Int` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_substr at h
+  split at h
+  next U => exact ⟨U, rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem eo_typeof_str_len_str_substr_args_of_ne_stuck
     (A B C : Term)
@@ -198,32 +191,6 @@ private theorem native_seq_extract_length_eq_of_in_range
   · exact native_seq_extract_len_le_arg_of_nonneg xs i n hn
   · exact native_seq_extract_len_ge_arg_of_in_range xs i n hi hn hrange
 
-private theorem eo_and_eq_true_left {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
-
-private theorem eo_and_eq_true_right {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    y = Term.Boolean true := by
-  cases x <;> cases y <;> simp [__eo_and, native_and] at h ⊢
-  case Boolean.Boolean b c =>
-    cases b <;> cases c <;> simp [__eo_and, native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    unfold __eo_requires at h
-    cases hEq : native_teq (Term.Numeral w1) (Term.Numeral w2) <;>
-      simp [native_ite, hEq] at h
-    cases hOk : native_not (native_teq (Term.Numeral w1) Term.Stuck) <;>
-      simp [native_ite, hOk] at h
-
 private theorem eqs_of_requires5_and_eq_true_not_stuck
     (x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 B : Term) :
     __eo_requires
@@ -237,39 +204,11 @@ private theorem eqs_of_requires5_and_eq_true_not_stuck
         (Term.Boolean true) B ≠ Term.Stuck ->
     y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 ∧ y5 = x5 := by
   intro hProg
-  have hGuard :
-      __eo_and
-          (__eo_and
-            (__eo_and
-              (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-              (__eo_eq x3 y3))
-            (__eo_eq x4 y4))
-          (__eo_eq x5 y5) =
-        Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hProg
-  have h1234 : __eo_and
-          (__eo_and
-            (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-            (__eo_eq x3 y3))
-          (__eo_eq x4 y4) = Term.Boolean true :=
-    eo_and_eq_true_left hGuard
-  have h5 : __eo_eq x5 y5 = Term.Boolean true :=
-    eo_and_eq_true_right hGuard
-  have h123 : __eo_and
-          (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-          (__eo_eq x3 y3) = Term.Boolean true :=
-    eo_and_eq_true_left h1234
-  have h4 : __eo_eq x4 y4 = Term.Boolean true :=
-    eo_and_eq_true_right h1234
-  have h12 : __eo_and (__eo_eq x1 y1) (__eo_eq x2 y2) =
-      Term.Boolean true :=
-    eo_and_eq_true_left h123
-  have h3 : __eo_eq x3 y3 = Term.Boolean true :=
-    eo_and_eq_true_right h123
-  have h1 : __eo_eq x1 y1 = Term.Boolean true :=
-    eo_and_eq_true_left h12
-  have h2 : __eo_eq x2 y2 = Term.Boolean true :=
-    eo_and_eq_true_right h12
+  rcases RuleProofs.eo_and_eq_true_args _ _
+      (support_eo_requires_cond_eq_of_non_stuck hProg) with ⟨h1234, h5⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h1234 with ⟨h123, h4⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h123 with ⟨h12, h3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ h12 with ⟨h1, h2⟩
   exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
     RuleProofs.eq_of_eo_eq_true x2 y2 h2,
     RuleProofs.eq_of_eo_eq_true x3 y3 h3,
@@ -289,20 +228,25 @@ private theorem prog_str_len_substr_in_range_info
       __eo_prog_str_len_substr_in_range s n m
         (Proof.pf Pn) (Proof.pf Pm) (Proof.pf Pr) =
         substrRangeConclusion s n m := by
-  unfold __eo_prog_str_len_substr_in_range at hProg
-  split at hProg <;> try contradiction
+  -- Name the program's value, so that the one split below gives both the premise
+  -- shapes and the value, without making the program's equation lemmas.
+  generalize hE : __eo_prog_str_len_substr_in_range s n m
+    (Proof.pf Pn) (Proof.pf Pm) (Proof.pf Pr) = e at hProg ⊢
+  unfold __eo_prog_str_len_substr_in_range at hE
+  split at hE <;> subst hE <;> try contradiction
   next heqN heqM heqR =>
     cases heqN
     cases heqM
     cases heqR
+    have hGuard := support_eo_requires_cond_eq_of_non_stuck hProg
     rcases eqs_of_requires5_and_eq_true_not_stuck
         _ _ _ _ _ _ _ _ _ _ _ hProg with
       ⟨hn0, hm0, hs0, hn1, hm1⟩
     subst_vars
     refine ⟨_, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_len_substr_in_range, __eo_requires, __eo_and,
-      __eo_eq, SmtEval.native_ite, native_teq, native_and,
-      SmtEval.native_not, substrRangeConclusion, substrRangeLhs]
+    -- The guard holds, so `__eo_requires` returns the conclusion.
+    rw [hGuard]
+    rfl
 
 private theorem typed___eo_prog_str_len_substr_in_range_impl
     (s n m Pn Pm Pr : Term)

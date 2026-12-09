@@ -72,22 +72,18 @@ theorem bv_all_ones_const_context
   intro hNNe hWNe hTy
   change __eo_typeof_int_to_bv (__eo_typeof w) w (__eo_typeof n) =
     Term.Apply (Term.UOp UserOp.BitVec) width at hTy
-  have hNTy : __eo_typeof n = Term.UOp UserOp.Int := by
-    cases hn : __eo_typeof n <;>
-      simp [__eo_typeof_int_to_bv, hn, hWNe] at hTy ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_int_to_bv, hn, hWNe] at hTy ⊢
-  have hWTy : __eo_typeof w = Term.UOp UserOp.Int := by
-    cases hw : __eo_typeof w <;>
-      simp [__eo_typeof_int_to_bv, hNTy, hw, hWNe] at hTy ⊢
-    case UOp op =>
-      cases op <;>
-        simp [__eo_typeof_int_to_bv, hNTy, hw, hWNe] at hTy ⊢
-  have hReqTy :
-      __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
-          (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) =
-        Term.Apply (Term.UOp UserOp.BitVec) width := by
-    simpa [__eo_typeof_int_to_bv, hNTy, hWTy, hWNe] using hTy
+  -- Only the arm with both types `Int` is not `Stuck`: split on the arms rather than on
+  -- each type and its operator.
+  obtain ⟨hNTy, hReqTy⟩ :
+      __eo_typeof n = Term.UOp UserOp.Int ∧
+        __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
+            (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) =
+          Term.Apply (Term.UOp UserOp.BitVec) width := by
+    unfold __eo_typeof_int_to_bv at hTy
+    split at hTy
+    · cases hTy
+    · exact ⟨‹_›, hTy⟩
+    · cases hTy
   have hReqNe :
       __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) ≠
@@ -104,9 +100,7 @@ theorem bv_all_ones_const_context
         Term.Apply (Term.UOp UserOp.BitVec) w := by
     simp [__eo_requires, hGuard, native_ite, native_teq, native_not]
   rw [hReqEq] at hReqTy
-  have hWidth : width = w := by
-    injection hReqTy with _ h
-    exact h.symm
+  have hWidth : width = w := (Term.Apply.inj hReqTy).2.symm
   cases w <;> simp [__eo_gt] at hGuard
   case Numeral W =>
     have hW0 : native_zleq 0 W = true := by

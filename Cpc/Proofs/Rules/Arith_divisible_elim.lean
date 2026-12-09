@@ -84,33 +84,16 @@ private theorem typeof_args_of_prog_arith_divisible_elim_bool
   change __eo_typeof_eq (__eo_typeof_divisible (__eo_typeof n) (__eo_typeof t))
       (__eo_typeof_eq (__eo_typeof (modTotalTerm t n))
         (__eo_typeof (Term.Numeral 0))) = Term.Bool at hResultTy
-  change __eo_typeof_eq (__eo_typeof_divisible (__eo_typeof n) (__eo_typeof t))
-      (__eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof n))
-        (__eo_typeof (Term.Numeral 0))) = Term.Bool at hResultTy
-  have hZeroTy : __eo_typeof (Term.Numeral 0) = Term.Int := by
-    decide +kernel
-  rw [hZeroTy] at hResultTy
-  cases hn : __eo_typeof n with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_eq, __eo_typeof_divisible, __eo_typeof_div,
-          __eo_requires, __eo_eq, native_ite, native_teq, native_not, hn]
-          at hResultTy ⊢
-      case Int =>
-        cases ht : __eo_typeof t with
-        | UOp op2 =>
-            cases op2 <;>
-              simp [__eo_typeof_eq, __eo_typeof_divisible, __eo_typeof_div,
-                __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-                hn, ht] at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_divisible, __eo_typeof_div,
-              __eo_requires, __eo_eq, native_ite, native_teq, native_not,
-              hn, ht] at hResultTy
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_divisible, __eo_typeof_div,
-        __eo_requires, __eo_eq, native_ite, native_teq, native_not, hn]
-        at hResultTy
+  -- The type of `divisible n t` is not stuck, since the equality is well typed, and
+  -- `divisible` accepts only two `Int`s.
+  have hDiv : __eo_typeof_divisible (__eo_typeof n) (__eo_typeof t) ≠ Term.Stuck := by
+    intro h
+    rw [h] at hResultTy
+    simp [__eo_typeof_eq] at hResultTy
+  unfold __eo_typeof_divisible at hDiv
+  split at hDiv
+  next hn ht => exact ⟨hn, ht⟩
+  next => exact absurd rfl hDiv
 
 private theorem typed___eo_prog_arith_divisible_elim_impl
     (n t P : Term) :

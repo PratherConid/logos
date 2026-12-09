@@ -94,9 +94,12 @@ private theorem smtx_typeof_or_args_of_bool
       __smtx_typeof B = SmtType.Bool := by
   intro hTy
   rw [typeof_or_eq] at hTy
-  cases hA : __smtx_typeof A <;>
-    cases hB : __smtx_typeof B <;>
-    simp [hA, hB, native_ite, native_Teq] at hTy ⊢
+  -- Each operand that is not `Bool` makes the `or` `None`.
+  by_cases hA : __smtx_typeof A = SmtType.Bool
+  · by_cases hB : __smtx_typeof B = SmtType.Bool
+    · exact ⟨hA, hB⟩
+    · simp [hA, hB, native_ite, native_Teq] at hTy
+  · simp [hA, native_ite, native_Teq] at hTy
 
 private theorem smtx_typeof_or_bool_of_args
     (A B : SmtTerm) :
@@ -153,53 +156,52 @@ private theorem smtx_type_wf_of_exists_cons_bool
   exact smtx_typeof_guard_wf_wf_of_non_none
     (__eo_to_smt_type T) SmtType.Bool hGuardNN
 
+/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
+and any other term, which translates to `None` whatever the body. -/
+private theorem eo_to_smt_exists_cases (xs : Term) :
+    xs = Term.__eo_List_nil ∨
+      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
+      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
+  by_cases hNil : xs = Term.__eo_List_nil
+  · exact Or.inl hNil
+  by_cases hCons :
+      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
+  · exact Or.inr (Or.inl hCons)
+  refine Or.inr (Or.inr fun F => ?_)
+  unfold __eo_to_smt_exists
+  split
+  · exact absurd rfl hNil
+  · exact absurd ⟨_, _, _, rfl⟩ hCons
+  · rfl
+
 private theorem smtx_typeof_eo_to_smt_exists_same_binders
     (xs : Term) (body body' : SmtTerm) :
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __smtx_typeof body' = SmtType.Bool ->
     __smtx_typeof (__eo_to_smt_exists xs body') = SmtType.Bool := by
   intro hTy hBody'
-  cases hxs : xs
-  case __eo_List_nil =>
-      subst hxs
-      simpa [__eo_to_smt_exists] using hBody'
-  case Apply f a =>
-      subst hxs
-      cases f with
-      | Apply g y =>
-          cases g with
-          | __eo_List_cons =>
-              cases y with
-              | Var name T =>
-                  cases name with
-                  | String s =>
-                      have hTail :
-                          __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
-                        smtx_typeof_exists_tail_bool_of_cons_bool s T a body hTy
-                      have hTail' :
-                          __smtx_typeof (__eo_to_smt_exists a body') = SmtType.Bool :=
-                        smtx_typeof_eo_to_smt_exists_same_binders a body body'
-                          hTail hBody'
-                      have hWF :
-                          __smtx_type_wf (__eo_to_smt_type T) = true :=
-                        smtx_type_wf_of_exists_cons_bool s T a body hTy
-                      change
-                        __smtx_typeof
-                          (SmtTerm.exists s (__eo_to_smt_type T)
-                            (__eo_to_smt_exists a body')) = SmtType.Bool
-                      rw [smtx_typeof_exists_term_eq, hTail']
-                      simp [native_ite, native_Teq, __smtx_typeof_guard_wf, hWF]
-                  | _ =>
-                      simp [__eo_to_smt_exists] at hTy
-              | _ =>
-                  simp [__eo_to_smt_exists] at hTy
-          | _ =>
-              simp [__eo_to_smt_exists] at hTy
-      | _ =>
-          simp [__eo_to_smt_exists] at hTy
-  all_goals
-      subst hxs
-      simp [__eo_to_smt_exists] at hTy
+  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · simpa [__eo_to_smt_exists] using hBody'
+  · have hTail :
+        __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
+      smtx_typeof_exists_tail_bool_of_cons_bool s T a body hTy
+    have hTail' :
+        __smtx_typeof (__eo_to_smt_exists a body') = SmtType.Bool :=
+      smtx_typeof_eo_to_smt_exists_same_binders a body body' hTail hBody'
+    have hWF :
+        __smtx_type_wf (__eo_to_smt_type T) = true :=
+      smtx_type_wf_of_exists_cons_bool s T a body hTy
+    change
+      __smtx_typeof
+        (SmtTerm.exists s (__eo_to_smt_type T)
+          (__eo_to_smt_exists a body')) = SmtType.Bool
+    rw [smtx_typeof_exists_term_eq, hTail']
+    simp [native_ite, native_Teq, __smtx_typeof_guard_wf, hWF]
+  · rw [hNone] at hTy
+    exact False.elim (TranslationProofs.smtx_typeof_none_ne_bool hTy)
+-- The shape lemma hides the structural recursion: the call is on the tail of `xs`.
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem qforall_non_nil_of_non_none
     (x F : Term) :
@@ -732,113 +734,71 @@ private theorem smtx_model_eval_smtForall_or_right_invariant
       rw [smtx_eval_or_term_eq, hForallAEval, hBEval]
       cases aForall <;> simp [__smtx_model_eval_or, SmtEval.native_or]
 
+/-- `miniToSmt` is `__eo_to_smt` on a term that is neither an `or` nor a `forall`. -/
+private theorem miniToSmt_eq_eo_to_smt_of_not_or_forall {t : Term}
+    (hOr : ¬∃ A B, t = qor A B) (hForall : ¬∃ xs F, t = qforall xs F) :
+    miniToSmt t = __eo_to_smt t := by
+  unfold miniToSmt
+  split
+  · exact absurd ⟨_, _, rfl⟩ hOr
+  · exact absurd ⟨_, _, rfl⟩ hForall
+  · rfl
+
 private theorem miniToSmt_eq_eo_to_smt_of_has_smt_translation :
     ∀ t : Term,
       RuleProofs.eo_has_smt_translation t ->
-      miniToSmt t = __eo_to_smt t
-  | Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B => by
-      intro hTrans
-      have hTy :
-          __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) ≠
+      miniToSmt t = __eo_to_smt t := fun t => by
+  intro hTrans
+  by_cases hOr : ∃ A B, t = qor A B
+  · obtain ⟨A, B, rfl⟩ : ∃ A B, t = Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B := hOr
+    have hTy :
+        __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) ≠
+          SmtType.None := by
+      simpa [RuleProofs.eo_has_smt_translation] using hTrans
+    have hArgs :
+        __smtx_typeof (__eo_to_smt A) = SmtType.Bool ∧
+          __smtx_typeof (__eo_to_smt B) = SmtType.Bool := by
+      rw [typeof_or_eq] at hTy
+      -- Each operand that is not `Bool` makes the `or` `None`.
+      by_cases hA : __smtx_typeof (__eo_to_smt A) = SmtType.Bool
+      · by_cases hB : __smtx_typeof (__eo_to_smt B) = SmtType.Bool
+        · exact ⟨hA, hB⟩
+        · simp [hA, hB, native_ite, native_Teq] at hTy
+      · simp [hA, native_ite, native_Teq] at hTy
+    have hATrans : RuleProofs.eo_has_smt_translation A := by
+      intro hNone
+      have hNoneOr :
+          __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
             SmtType.None := by
-        simpa [RuleProofs.eo_has_smt_translation] using hTrans
-      have hArgs :
-          __smtx_typeof (__eo_to_smt A) = SmtType.Bool ∧
-            __smtx_typeof (__eo_to_smt B) = SmtType.Bool := by
-        rw [typeof_or_eq] at hTy
-        cases hA : __smtx_typeof (__eo_to_smt A) <;>
-          cases hB : __smtx_typeof (__eo_to_smt B) <;>
-          simp [hA, hB, native_ite, native_Teq] at hTy ⊢
-      have hATrans : RuleProofs.eo_has_smt_translation A := by
-        intro hNone
-        have hNoneOr :
-            __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
-              SmtType.None := by
-          rw [typeof_or_eq, hNone]
-          simp [native_ite, native_Teq]
-        exact hTrans (by simpa using hNoneOr)
-      have hBTrans : RuleProofs.eo_has_smt_translation B := by
-        intro hNone
-        have hNoneOr :
-            __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
-              SmtType.None := by
-          rw [typeof_or_eq, hArgs.1, hNone]
-          simp [native_ite, native_Teq]
-        exact hTrans (by simpa using hNoneOr)
-      rw [miniToSmt]
-      rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation A hATrans]
-      rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation B hBTrans]
-      rfl
-  | Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) F => by
-      intro hTrans
-      have hx : xs ≠ Term.__eo_List_nil := by
-        intro hxs
-        subst xs
-        exact hTrans (by
-          change __smtx_typeof SmtTerm.None = SmtType.None
-          exact TranslationProofs.smtx_typeof_none)
-      rw [miniToSmt]
-      exact (eo_to_smt_forall_eq xs F hx).symm
-  | t => by
-      intro hTrans
-      cases t with
-      | Apply f a =>
-          cases f with
-          | Apply g y =>
-              cases g with
-              | UOp op =>
-                  cases op with
-                  | or =>
-                      have hTy :
-                          __smtx_typeof
-                              (SmtTerm.or (__eo_to_smt y) (__eo_to_smt a)) ≠
-                            SmtType.None := by
-                        simpa [RuleProofs.eo_has_smt_translation] using hTrans
-                      have hArgs :
-                          __smtx_typeof (__eo_to_smt y) = SmtType.Bool ∧
-                            __smtx_typeof (__eo_to_smt a) = SmtType.Bool := by
-                        rw [typeof_or_eq] at hTy
-                        cases hY : __smtx_typeof (__eo_to_smt y) <;>
-                          cases hA : __smtx_typeof (__eo_to_smt a) <;>
-                          simp [hY, hA, native_ite, native_Teq] at hTy ⊢
-                      have hYTrans : RuleProofs.eo_has_smt_translation y := by
-                        intro hNone
-                        apply hTrans
-                        rw [show
-                            __eo_to_smt (((Term.UOp UserOp.or).Apply y).Apply a) =
-                              SmtTerm.or (__eo_to_smt y) (__eo_to_smt a) by rfl]
-                        rw [typeof_or_eq, hNone]
-                        simp [native_ite, native_Teq]
-                      have hATrans : RuleProofs.eo_has_smt_translation a := by
-                        intro hNone
-                        apply hTrans
-                        rw [show
-                            __eo_to_smt (((Term.UOp UserOp.or).Apply y).Apply a) =
-                              SmtTerm.or (__eo_to_smt y) (__eo_to_smt a) by rfl]
-                        rw [typeof_or_eq, hArgs.1, hNone]
-                        simp [native_ite, native_Teq]
-                      rw [miniToSmt]
-                      rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation y hYTrans]
-                      rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation a hATrans]
-                      rfl
-                  | «forall» =>
-                      have hx : y ≠ Term.__eo_List_nil := by
-                        intro hy
-                        subst y
-                        exact hTrans (by
-                          change __smtx_typeof SmtTerm.None = SmtType.None
-                          exact TranslationProofs.smtx_typeof_none)
-                      rw [miniToSmt]
-                      exact (eo_to_smt_forall_eq y a hx).symm
-                  | _ =>
-                      rfl
-              | _ =>
-                  rfl
-          | _ =>
-              rfl
-      | _ =>
-          rfl
+        rw [typeof_or_eq, hNone]
+        simp [native_ite, native_Teq]
+      exact hTrans (by simpa using hNoneOr)
+    have hBTrans : RuleProofs.eo_has_smt_translation B := by
+      intro hNone
+      have hNoneOr :
+          __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
+            SmtType.None := by
+        rw [typeof_or_eq, hArgs.1, hNone]
+        simp [native_ite, native_Teq]
+      exact hTrans (by simpa using hNoneOr)
+    rw [miniToSmt]
+    rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation A hATrans]
+    rw [miniToSmt_eq_eo_to_smt_of_has_smt_translation B hBTrans]
+    rfl
+  by_cases hForall : ∃ xs F, t = qforall xs F
+  · obtain ⟨xs, F, rfl⟩ :
+        ∃ xs F, t = Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) F := hForall
+    have hx : xs ≠ Term.__eo_List_nil := by
+      intro hxs
+      subst xs
+      exact hTrans (by
+        change __smtx_typeof SmtTerm.None = SmtType.None
+        exact TranslationProofs.smtx_typeof_none)
+    rw [miniToSmt]
+    exact (eo_to_smt_forall_eq xs F hx).symm
+  · exact miniToSmt_eq_eo_to_smt_of_not_or_forall hOr hForall
 termination_by t => sizeOf t
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
     {t except : Term} {exceptVars : List EoVarKey}
@@ -911,133 +871,118 @@ private theorem miniToSmt_eval_eq_of_contains_atomic_term_list_free_rec_false_ma
             n (t := u) (except := except') (exceptVars := exceptVars')
             (M := M') (N := N') (by omega)
             hM' hN' hExcept' hTy' hNoFree' hAgree'
-      cases t
-      case Apply f a =>
-        cases f
-        case Apply g y =>
-          cases g
-          case UOp op =>
-            cases op
-            case or =>
-              have hOrTy :
-                  __smtx_typeof (SmtTerm.or (miniToSmt y) (miniToSmt a)) =
-                    SmtType.Bool := by
-                simpa [miniToSmt] using hTy
-              rcases smtx_typeof_or_args_of_bool
-                  (miniToSmt y) (miniToSmt a) hOrTy with
-                ⟨hYTy, hATy⟩
-              have hYNotList :
-                  ∀ v vs,
-                    y ≠ Term.Apply (Term.Apply Term.__eo_List_cons v) vs := by
-                intro v vs hy
-                subst y
-                have hRawTy :
-                    __smtx_typeof
-                        (__eo_to_smt
-                          (Term.Apply (Term.Apply Term.__eo_List_cons v) vs)) =
-                      SmtType.Bool := by
-                  simpa [miniToSmt] using hYTy
-                rw [smtx_typeof_eo_list_cons_eq_none v vs] at hRawTy
-                cases hRawTy
-              rcases
-                contains_atomic_term_list_free_rec_apply_apply_uop_false_args
-                  hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
-                  hYNotList hNoFree with
-                ⟨hYNoFree, hANoFree⟩
-              have hYEval :
-                  __smtx_model_eval M (miniToSmt y) =
-                    __smtx_model_eval N (miniToSmt y) :=
-                hRec (u := y) (except' := except)
-                  (exceptVars' := exceptVars) (M' := M) (N' := N)
-                  (by simp; omega) hM hN hExcept hYTy hYNoFree hAgree
-              have hAEval :
-                  __smtx_model_eval M (miniToSmt a) =
-                    __smtx_model_eval N (miniToSmt a) :=
-                hRec (u := a) (except' := except)
-                  (exceptVars' := exceptVars) (M' := M) (N' := N)
-                  (by simp) hM hN hExcept hATy hANoFree hAgree
-              change
-                __smtx_model_eval M (SmtTerm.or (miniToSmt y) (miniToSmt a)) =
-                  __smtx_model_eval N
-                    (SmtTerm.or (miniToSmt y) (miniToSmt a))
-              exact smtx_model_eval_or_eq_of_eval_eq hYEval hAEval
-            case «forall» =>
-              have hForallTy :
-                  __smtx_typeof (smtForall y (__eo_to_smt a)) =
-                    SmtType.Bool := by
-                simpa [miniToSmt] using hTy
-              by_cases hyNil : y = Term.__eo_List_nil
-              · subst y
-                have hBodyTy :
-                    __smtx_typeof (__eo_to_smt a) = SmtType.Bool :=
-                  smtx_typeof_smtForall_body_of_bool
-                    Term.__eo_List_nil (__eo_to_smt a) hForallTy
-                rcases
-                  contains_atomic_term_list_free_rec_apply_apply_uop_false_args
-                    hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
-                    (by intro v vs h; cases h) hNoFree with
-                  ⟨_hNilNoFree, hBodyNoFree⟩
-                have hBodyTrans : eoHasSmtTranslation a := by
-                  intro hNone
-                  rw [hNone] at hBodyTy
-                  cases hBodyTy
-                have hBodyEval :
-                    __smtx_model_eval M (__eo_to_smt a) =
-                      __smtx_model_eval N (__eo_to_smt a) :=
-                  smt_model_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                    hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
-                    hBodyTrans hBodyNoFree hAgree
-                have hNilM :
-                    __smtx_model_eval M
-                        (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
-                      __smtx_model_eval M (__eo_to_smt a) :=
-                  smtx_model_eval_smtForall_nil_eq_body M hM
-                    (__eo_to_smt a) hBodyTy
-                have hNilN :
-                    __smtx_model_eval N
-                        (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
-                      __smtx_model_eval N (__eo_to_smt a) :=
-                  smtx_model_eval_smtForall_nil_eq_body N hN
-                    (__eo_to_smt a) hBodyTy
-                change
-                  __smtx_model_eval M
-                      (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
-                    __smtx_model_eval N
-                      (smtForall Term.__eo_List_nil (__eo_to_smt a))
-                rw [hNilM, hNilN]
-                exact hBodyEval
-              · have hMiniEq :
-                    miniToSmt
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
-                          a) =
-                      __eo_to_smt
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
-                          a) := by
-                  change
-                    smtForall y (__eo_to_smt a) =
-                      __eo_to_smt
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
-                          a)
-                  exact (eo_to_smt_forall_eq y a hyNil).symm
-                exact
-                  miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                    hExcept hMiniEq hTy hNoFree hAgree
-            all_goals
-              exact
-                miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                  hExcept rfl hTy hNoFree hAgree
-          all_goals
-            exact
-              miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                hExcept rfl hTy hNoFree hAgree
-        all_goals
+      by_cases hOr : ∃ y a, t = qor y a
+      · obtain ⟨y, a, rfl⟩ :
+            ∃ y a, t = Term.Apply (Term.Apply (Term.UOp UserOp.or) y) a := hOr
+        have hOrTy :
+            __smtx_typeof (SmtTerm.or (miniToSmt y) (miniToSmt a)) =
+              SmtType.Bool := by
+          simpa [miniToSmt] using hTy
+        rcases smtx_typeof_or_args_of_bool
+            (miniToSmt y) (miniToSmt a) hOrTy with
+          ⟨hYTy, hATy⟩
+        have hYNotList :
+            ∀ v vs,
+              y ≠ Term.Apply (Term.Apply Term.__eo_List_cons v) vs := by
+          intro v vs hy
+          subst y
+          have hRawTy :
+              __smtx_typeof
+                  (__eo_to_smt
+                    (Term.Apply (Term.Apply Term.__eo_List_cons v) vs)) =
+                SmtType.Bool := by
+            simpa [miniToSmt] using hYTy
+          rw [smtx_typeof_eo_list_cons_eq_none v vs] at hRawTy
+          cases hRawTy
+        rcases
+          contains_atomic_term_list_free_rec_apply_apply_uop_false_args
+            hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
+            hYNotList hNoFree with
+          ⟨hYNoFree, hANoFree⟩
+        have hYEval :
+            __smtx_model_eval M (miniToSmt y) =
+              __smtx_model_eval N (miniToSmt y) :=
+          hRec (u := y) (except' := except)
+            (exceptVars' := exceptVars) (M' := M) (N' := N)
+            (by simp; omega) hM hN hExcept hYTy hYNoFree hAgree
+        have hAEval :
+            __smtx_model_eval M (miniToSmt a) =
+              __smtx_model_eval N (miniToSmt a) :=
+          hRec (u := a) (except' := except)
+            (exceptVars' := exceptVars) (M' := M) (N' := N)
+            (by simp) hM hN hExcept hATy hANoFree hAgree
+        change
+          __smtx_model_eval M (SmtTerm.or (miniToSmt y) (miniToSmt a)) =
+            __smtx_model_eval N
+              (SmtTerm.or (miniToSmt y) (miniToSmt a))
+        exact smtx_model_eval_or_eq_of_eval_eq hYEval hAEval
+      by_cases hForall : ∃ y a, t = qforall y a
+      · obtain ⟨y, a, rfl⟩ :
+            ∃ y a, t = Term.Apply (Term.Apply (Term.UOp UserOp.forall) y) a := hForall
+        have hForallTy :
+            __smtx_typeof (smtForall y (__eo_to_smt a)) =
+              SmtType.Bool := by
+          simpa [miniToSmt] using hTy
+        by_cases hyNil : y = Term.__eo_List_nil
+        · subst y
+          have hBodyTy :
+              __smtx_typeof (__eo_to_smt a) = SmtType.Bool :=
+            smtx_typeof_smtForall_body_of_bool
+              Term.__eo_List_nil (__eo_to_smt a) hForallTy
+          rcases
+            contains_atomic_term_list_free_rec_apply_apply_uop_false_args
+              hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
+              (by intro v vs h; cases h) hNoFree with
+            ⟨_hNilNoFree, hBodyNoFree⟩
+          have hBodyTrans : eoHasSmtTranslation a := by
+            intro hNone
+            rw [hNone] at hBodyTy
+            cases hBodyTy
+          have hBodyEval :
+              __smtx_model_eval M (__eo_to_smt a) =
+                __smtx_model_eval N (__eo_to_smt a) :=
+            smt_model_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
+              hExcept (EoVarEnvPerm.of_exact EoVarEnv.nil)
+              hBodyTrans hBodyNoFree hAgree
+          have hNilM :
+              __smtx_model_eval M
+                  (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
+                __smtx_model_eval M (__eo_to_smt a) :=
+            smtx_model_eval_smtForall_nil_eq_body M hM
+              (__eo_to_smt a) hBodyTy
+          have hNilN :
+              __smtx_model_eval N
+                  (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
+                __smtx_model_eval N (__eo_to_smt a) :=
+            smtx_model_eval_smtForall_nil_eq_body N hN
+              (__eo_to_smt a) hBodyTy
+          change
+            __smtx_model_eval M
+                (smtForall Term.__eo_List_nil (__eo_to_smt a)) =
+              __smtx_model_eval N
+                (smtForall Term.__eo_List_nil (__eo_to_smt a))
+          rw [hNilM, hNilN]
+          exact hBodyEval
+        · have hMiniEq :
+              miniToSmt
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
+                    a) =
+                __eo_to_smt
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
+                    a) := by
+            change
+              smtForall y (__eo_to_smt a) =
+                __eo_to_smt
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.forall) y)
+                    a)
+            exact (eo_to_smt_forall_eq y a hyNil).symm
           exact
             miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              hExcept rfl hTy hNoFree hAgree
-      all_goals
-        exact
+              hExcept hMiniEq hTy hNoFree hAgree
+      · exact
           miniToSmt_fallback_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped
-            hExcept rfl hTy hNoFree hAgree
+            hExcept (miniToSmt_eq_eo_to_smt_of_not_or_forall hOr hForall) hTy hNoFree
+            hAgree
 termination_by n
 decreasing_by
   all_goals omega
@@ -1083,20 +1028,20 @@ private theorem eo_ite_eq_true_cases (c t e : Term) :
     (c = Term.Boolean true ∧ t = Term.Boolean true) ∨
       (c = Term.Boolean false ∧ e = Term.Boolean true) := by
   intro h
-  cases c <;> simp [__eo_ite, native_teq, native_ite] at h
-  case Boolean b =>
-    cases b <;> simp at h
-    · exact Or.inr ⟨rfl, h⟩
-    · exact Or.inl ⟨rfl, h⟩
+  -- `__eo_ite` is `Stuck` unless `c` is a Boolean.
+  by_cases hT : c = Term.Boolean true
+  · subst hT
+    exact Or.inl ⟨rfl, by simpa [__eo_ite, native_teq, native_ite] using h⟩
+  · by_cases hF : c = Term.Boolean false
+    · subst hF
+      exact Or.inr ⟨rfl, by simpa [__eo_ite, native_teq, native_ite] using h⟩
+    · simp [__eo_ite, native_teq, native_ite, hT, hF] at h
 
 private theorem eo_eq_true_eq
     {a b : Term}
     (hEq : __eo_eq a b = Term.Boolean true) :
-  a = b := by
-  have hEqSymm : b = a := by
-    cases a <;> cases b <;> simp [__eo_eq, native_teq] at hEq ⊢
-    all_goals exact hEq
-  exact hEqSymm.symm
+  a = b :=
+  (support_eq_of_eo_eq_true a b hEq).symm
 
 private inductive MiniOr : Term -> Term -> Term -> Prop where
   | base :
@@ -1777,62 +1722,25 @@ private theorem quant_miniscope_or_shape_of_not_stuck
       __eo_prog_quant_miniscope_or a1 =
         quantMiniscopeOrFormula x F G := by
   intro hProg
-  cases a1 with
-  | Apply lhs G =>
-      cases lhs with
-      | Apply eqHead lhsArg =>
-          cases eqHead with
-          | UOp opEq =>
-              cases opEq with
-              | eq =>
-                  cases lhsArg with
-                  | Apply forallHead F =>
-                      cases forallHead with
-                      | Apply forallOp x =>
-                          cases forallOp with
-                          | UOp opForall =>
-                              cases opForall with
-                              | «forall» =>
-                                  let body :=
-                                    quantMiniscopeOrFormula x F G
-                                  let guard := __is_quant_miniscope_or x F G
-                                  have hReq :
-                                      __eo_requires guard
-                                          (Term.Boolean true) body ≠
-                                        Term.Stuck := by
-                                    simpa [guard, body, quantMiniscopeOrFormula,
-                                      qeq, qforall, __eo_prog_quant_miniscope_or]
-                                      using hProg
-                                  have hGuard :
-                                      guard = Term.Boolean true :=
-                                    eo_requires_arg_eq_of_ne_stuck hReq
-                                  have hProgEq :
-                                      __eo_prog_quant_miniscope_or
-                                          (quantMiniscopeOrFormula x F G) =
-                                        quantMiniscopeOrFormula x F G := by
-                                    change
-                                      __eo_requires guard
-                                          (Term.Boolean true) body =
-                                        body
-                                    exact eo_requires_result_eq_of_ne_stuck hReq
-                                  exact ⟨x, F, G, rfl, by simpa [guard] using hGuard,
-                                    hProgEq⟩
-                              | _ =>
-                                  simp [__eo_prog_quant_miniscope_or] at hProg
-                          | _ =>
-                              simp [__eo_prog_quant_miniscope_or] at hProg
-                      | _ =>
-                          simp [__eo_prog_quant_miniscope_or] at hProg
-                  | _ =>
-                      simp [__eo_prog_quant_miniscope_or] at hProg
-              | _ =>
-                  simp [__eo_prog_quant_miniscope_or] at hProg
-          | _ =>
-              simp [__eo_prog_quant_miniscope_or] at hProg
-      | _ =>
-          simp [__eo_prog_quant_miniscope_or] at hProg
-  | _ =>
-      simp [__eo_prog_quant_miniscope_or] at hProg
+  -- Only the equation of a `forall` avoids the program's `Stuck` fall-through.
+  -- Splitting the program's own match avoids a `cases` on every constructor.
+  obtain ⟨x, F, G, rfl⟩ : ∃ x F G, a1 = quantMiniscopeOrFormula x F G := by
+    have hProg' := hProg
+    unfold __eo_prog_quant_miniscope_or at hProg'
+    split at hProg'
+    · exact ⟨_, _, _, rfl⟩
+    · exact absurd rfl hProg'
+  let body := quantMiniscopeOrFormula x F G
+  let guard := __is_quant_miniscope_or x F G
+  -- The program's first arm, by definition.
+  have hReq : __eo_requires guard (Term.Boolean true) body ≠ Term.Stuck := hProg
+  have hGuard : guard = Term.Boolean true :=
+    eo_requires_arg_eq_of_ne_stuck hReq
+  have hProgEq :
+      __eo_prog_quant_miniscope_or (quantMiniscopeOrFormula x F G) =
+        quantMiniscopeOrFormula x F G :=
+    eo_requires_result_eq_of_ne_stuck hReq
+  exact ⟨x, F, G, rfl, hGuard, hProgEq⟩
 
 private theorem quant_miniscope_or_formula_true
     (M : SmtModel) (hM : model_wf M)

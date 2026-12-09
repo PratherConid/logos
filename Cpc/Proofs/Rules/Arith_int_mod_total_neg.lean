@@ -81,32 +81,16 @@ private theorem typeof_args_of_prog_arith_int_mod_total_neg_bool
   change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
       (__eo_typeof_div (__eo_typeof t) (__eo_typeof (negTerm s))) =
         Term.Bool at hResultTy
-  change __eo_typeof_eq (__eo_typeof_div (__eo_typeof t) (__eo_typeof s))
-      (__eo_typeof_div (__eo_typeof t) (__eo_typeof_abs (__eo_typeof s))) =
-        Term.Bool at hResultTy
-  cases ht : __eo_typeof t with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-          __eo_requires, __is_arith_type, __eo_eq, native_ite,
-          native_teq, native_not, SmtEval.native_not, ht] at hResultTy ⊢
-      case Int =>
-        cases hs : __eo_typeof s with
-        | UOp op2 =>
-            cases op2 <;>
-              simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-                __eo_requires, __is_arith_type, __eo_eq, native_ite,
-                native_teq, native_not, SmtEval.native_not, ht, hs]
-                at hResultTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-              __eo_requires, __is_arith_type, __eo_eq, native_ite,
-              native_teq, native_not, SmtEval.native_not, ht, hs]
-              at hResultTy
-  | _ =>
-      simp [__eo_typeof_eq, __eo_typeof_div, __eo_typeof_abs,
-        __eo_requires, __is_arith_type, __eo_eq, native_ite,
-        native_teq, native_not, SmtEval.native_not, ht] at hResultTy
+  -- The equality is well typed only if its left side is, and `div` accepts
+  -- only `Int, Int`: no split on both argument types and their operators.
+  have hLhs : __eo_typeof_div (__eo_typeof t) (__eo_typeof s) ≠ Term.Stuck := by
+    intro hSt
+    rw [hSt] at hResultTy
+    simp [__eo_typeof_eq] at hResultTy
+  unfold __eo_typeof_div at hLhs
+  split at hLhs
+  next ht hs => exact ⟨ht, hs⟩
+  next => contradiction
 
 private theorem int_uneg_smt_type
     (t : Term)

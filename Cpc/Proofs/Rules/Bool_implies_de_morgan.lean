@@ -20,7 +20,7 @@ private theorem prog_bool_implies_de_morgan_eq_of_ne_stuck (x1 y1 : Term) :
           (Term.Apply (Term.Apply Term.and (Term.Apply Term.not y1))
             (Term.Boolean true))) := by
   intro hX1 hY1
-  cases x1 <;> cases y1 <;> simp [__eo_prog_bool_implies_de_morgan] at hX1 hY1 ⊢
+  simp only [__eo_prog_bool_implies_de_morgan]
 
 private theorem typeof_args_of_prog_bool_implies_de_morgan_bool (x1 y1 : Term) :
     __eo_typeof (__eo_prog_bool_implies_de_morgan x1 y1) = Term.Bool ->
@@ -49,9 +49,13 @@ private theorem typeof_args_of_prog_bool_implies_de_morgan_bool (x1 y1 : Term) :
         (__eo_typeof_or (__eo_typeof x1)
           (__eo_typeof_or (__eo_typeof_not (__eo_typeof y1)) Term.Bool)) =
           Term.Bool at hTy
-      cases hTX : __eo_typeof x1 <;> cases hTY : __eo_typeof y1 <;>
-        simp [__eo_typeof_eq, __eo_typeof_or, __eo_typeof_not, __eo_requires, __eo_eq,
-          native_ite, native_teq, native_not, hTX, hTY] at hTy ⊢
+      -- No case split on the two types: off `Bool`, `__eo_typeof_or` is `Stuck`, so is its
+      -- `__eo_typeof_not`, and then so is `__eo_typeof_eq`.
+      constructor
+      · by_contra hX
+        simp [__eo_typeof_or, __eo_typeof_not, __eo_typeof_eq, hX] at hTy
+      · by_contra hY
+        simp [__eo_typeof_or, __eo_typeof_not, __eo_typeof_eq, hY] at hTy
 
 private theorem typed___eo_prog_bool_implies_de_morgan_impl (x1 y1 : Term) :
   RuleProofs.eo_has_smt_translation x1 ->

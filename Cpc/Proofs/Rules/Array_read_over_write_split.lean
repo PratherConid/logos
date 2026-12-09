@@ -215,15 +215,11 @@ private theorem smt_type_ne_reglan_of_wf_rec
   subst T
   simp [__smtx_type_wf_rec] at h
 
-private theorem smtx_model_eval_eq_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b := by
-  cases v1 <;> cases v2 <;> simp [__smtx_model_eval_eq]
-
 private theorem smtx_model_eval_eq_false_of_ne_true
     (v1 v2 : SmtValue)
     (h : __smtx_model_eval_eq v1 v2 ≠ SmtValue.Boolean true) :
     __smtx_model_eval_eq v1 v2 = SmtValue.Boolean false := by
-  rcases smtx_model_eval_eq_boolean v1 v2 with ⟨b, hb⟩
+  rcases RuleProofs.eval_eq_boolean v1 v2 with ⟨b, hb⟩
   cases b
   · exact hb
   · exact False.elim (h hb)

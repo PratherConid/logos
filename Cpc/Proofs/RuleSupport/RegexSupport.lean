@@ -68,10 +68,14 @@ theorem nativeListInRe_empty :
 theorem native_re_nullable_mk_union (r s : SmtRegLan) :
     native_re_nullable (native_re_mk_union r s) =
       (native_re_nullable r || native_re_nullable s) := by
-  cases r <;> cases s <;>
-    simp [native_re_mk_union, native_re_union, native_re_nullable]
-  all_goals
-    split <;> simp_all [native_re_nullable]
+  unfold native_re_mk_union native_re_union
+  split
+  · simp [native_re_nullable]
+  · simp [native_re_nullable]
+  · split
+    · subst_vars
+      simp
+    · simp [native_re_nullable]
 
 private theorem native_re_mk_union_self (r : SmtRegLan) :
     native_re_mk_union r r = r := by
@@ -84,19 +88,11 @@ private theorem native_re_mk_union_eq_union_of_ne
     r ≠ s ->
     native_re_mk_union r s = SmtRegLan.union r s := by
   intro hr hs hrs
-  cases r <;> cases s <;>
-    simp [native_re_mk_union, native_re_union] at hr hs ⊢
-  all_goals
-    try exact False.elim (hrs rfl)
-    try
-      intro h
-      subst h
-      exact False.elim (hrs rfl)
-    try
-      intro h1 h2
-      subst h1
-      subst h2
-      exact False.elim (hrs rfl)
+  unfold native_re_mk_union native_re_union
+  split
+  · exact absurd rfl hr
+  · exact absurd rfl hs
+  · simp [hrs]
 
 theorem nativeListInRe_mk_union :
     (xs : List native_Char) -> (r s : SmtRegLan) ->
@@ -131,27 +127,23 @@ private theorem native_re_mk_inter_eq_inter_of_ne
     r ≠ s ->
     native_re_mk_inter r s = SmtRegLan.inter r s := by
   intro hr hs hrs
-  cases r <;> cases s <;>
-    simp [native_re_mk_inter, native_re_inter] at hr hs ⊢
-  all_goals
-    try exact False.elim (hrs rfl)
-    try
-      intro h
-      subst h
-      exact False.elim (hrs rfl)
-    try
-      intro h1 h2
-      subst h1
-      subst h2
-      exact False.elim (hrs rfl)
+  unfold native_re_mk_inter native_re_inter
+  split
+  · exact absurd rfl hr
+  · exact absurd rfl hs
+  · simp [hrs]
 
 theorem native_re_nullable_mk_inter (r s : SmtRegLan) :
     native_re_nullable (native_re_mk_inter r s) =
       (native_re_nullable r && native_re_nullable s) := by
-  cases r <;> cases s <;>
-    simp [native_re_mk_inter, native_re_inter, native_re_nullable]
-  all_goals
-    split <;> simp_all [native_re_nullable]
+  unfold native_re_mk_inter native_re_inter
+  split
+  · simp [native_re_nullable]
+  · simp [native_re_nullable]
+  · split
+    · subst_vars
+      simp
+    · simp [native_re_nullable]
 
 theorem nativeListInRe_mk_inter :
     (xs : List native_Char) -> (r s : SmtRegLan) ->
@@ -178,8 +170,8 @@ theorem nativeListInRe_mk_inter :
 theorem native_re_nullable_mk_concat (r s : SmtRegLan) :
     native_re_nullable (native_re_mk_concat r s) =
       (native_re_nullable r && native_re_nullable s) := by
-  cases r <;> cases s <;>
-    simp [native_re_mk_concat, native_re_concat, native_re_nullable]
+  unfold native_re_mk_concat native_re_concat
+  split <;> simp [native_re_nullable]
 
 theorem nativeListInRe_mk_concat_empty_left
     (xs : List native_Char) (r : SmtRegLan) :
@@ -211,8 +203,13 @@ private theorem native_re_mk_concat_eq_concat_of_ne
     s ≠ SmtRegLan.epsilon ->
     native_re_mk_concat r s = SmtRegLan.concat r s := by
   intro hrEmpty hsEmpty hrEps hsEps
-  cases r <;> cases s <;>
-    simp [native_re_mk_concat, native_re_concat] at hrEmpty hsEmpty hrEps hsEps ⊢
+  unfold native_re_mk_concat native_re_concat
+  split
+  · exact absurd rfl hrEmpty
+  · exact absurd rfl hsEmpty
+  · exact absurd rfl hrEps
+  · exact absurd rfl hsEps
+  · rfl
 
 theorem nativeListInRe_deriv_mk_concat
     (xs : List native_Char) (c : native_Char) (r s : SmtRegLan) :
@@ -393,10 +390,7 @@ theorem nativeListInRe_mk_comp :
         let d := native_re_deriv (SmtValue.Char c) r
         change nativeListInRe cs d =
           Bool.not (nativeListInRe cs (native_re_mk_comp d))
-        have h := nativeListInRe_mk_comp cs d
-        cases hA : nativeListInRe cs d <;>
-          cases hB : nativeListInRe cs (native_re_mk_comp d) <;>
-          simp [hA, hB] at h ⊢
+        rw [nativeListInRe_mk_comp cs d, Bool.not_not]
       case empty =>
         exact nativeListInRe_mk_comp cs SmtRegLan.empty
       case epsilon =>

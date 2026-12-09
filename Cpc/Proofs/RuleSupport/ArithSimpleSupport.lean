@@ -138,7 +138,14 @@ private theorem eo_typeof_lt_bool_cases {A B : Term}
 private theorem eo_typeof_or_eq_bool_of_ne_stuck {A B : Term}
     (h : __eo_typeof_or A B ≠ Term.Stuck) :
     __eo_typeof_or A B = Term.Bool := by
-  cases A <;> cases B <;> simp [__eo_typeof_or] at h ⊢
+  -- Split on the function's two arms instead of on both operands.
+  revert h
+  unfold __eo_typeof_or
+  split
+  · intro _
+    rfl
+  · intro h
+    exact absurd rfl h
 
 private theorem smt_arith_arg_types_of_eo_rel_bool
     (t s : Term)
@@ -2378,23 +2385,13 @@ private theorem arith_to_int_elim_arg_type_of_result
   rw [hProgEq] at hResultTy
   change __eo_typeof_eq
       (__eo_typeof (toIntToRealTerm t)) (__eo_typeof t) = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨hSame, hLeftNonStuck⟩
-  change __eo_typeof_to_int (__eo_typeof_to_real (__eo_typeof t)) =
-      __eo_typeof t at hSame
+  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hLeftNonStuck⟩
   change __eo_typeof_to_int (__eo_typeof_to_real (__eo_typeof t)) ≠
       Term.Stuck at hLeftNonStuck
-  cases hTy : __eo_typeof t with
-  | UOp op =>
-      cases op <;>
-        simp [toIntToRealTerm, __eo_typeof_to_int, __eo_typeof_to_real,
-          __eo_requires, __eo_eq, __is_arith_type,
-          native_ite, native_teq, native_not, SmtEval.native_not, hTy]
-          at hSame hLeftNonStuck ⊢
-  | _ =>
-      simp [toIntToRealTerm, __eo_typeof_to_int, __eo_typeof_to_real,
-        __eo_requires, __eo_eq, __is_arith_type,
-        native_ite, native_teq, native_not, SmtEval.native_not, hTy]
-        at hSame hLeftNonStuck
+  -- Off `Int`, `to_real`'s type check is stuck, and so is `to_int`'s.
+  by_cases hInt : __eo_typeof t = Term.Int
+  · exact hInt
+  · simp [__eo_typeof_to_real, __eo_typeof_to_int, hInt] at hLeftNonStuck
 
 private theorem smtx_model_eval_to_int_to_real_of_numeral
     (n : native_Int) :
@@ -2502,19 +2499,16 @@ private theorem arith_div_total_zero_real_arg_type_of_result
       (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t)
         (Term.Rational (native_mk_rational 0 1))))
       Term.Real = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨hSame, hQdivNonStuck⟩
-  change __eo_typeof_qdiv (__eo_typeof t) Term.Real = Term.Real at hSame
+  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hQdivNonStuck⟩
   change __eo_typeof_qdiv (__eo_typeof t) Term.Real ≠ Term.Stuck at hQdivNonStuck
-  cases hTy : __eo_typeof t with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
-          __is_arith_type, native_ite, native_teq, native_not,
-          SmtEval.native_not, hTy] at hSame hQdivNonStuck ⊢
-  | _ =>
-      simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
-        __is_arith_type, native_ite, native_teq, native_not,
-        SmtEval.native_not, hTy] at hSame hQdivNonStuck
+  -- Off `Stuck`, the type check requires equal operand types; `hTyNe` lets simp take that arm.
+  have hTyNe : __eo_typeof t ≠ Term.Stuck := by
+    intro hStuck
+    rw [hStuck] at hQdivNonStuck
+    exact hQdivNonStuck rfl
+  simp only [__eo_typeof_qdiv] at hQdivNonStuck
+  exact (support_eq_of_eo_eq_true _ _
+    (support_eo_requires_cond_eq_of_non_stuck hQdivNonStuck)).symm
 
 private theorem arith_div_total_zero_int_arg_type_of_result
     (t : Term)
@@ -2529,19 +2523,16 @@ private theorem arith_div_total_zero_int_arg_type_of_result
       (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t)
         (Term.Numeral 0)))
       Term.Real = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨hSame, hQdivNonStuck⟩
-  change __eo_typeof_qdiv (__eo_typeof t) Term.Int = Term.Real at hSame
+  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hQdivNonStuck⟩
   change __eo_typeof_qdiv (__eo_typeof t) Term.Int ≠ Term.Stuck at hQdivNonStuck
-  cases hTy : __eo_typeof t with
-  | UOp op =>
-      cases op <;>
-        simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
-          __is_arith_type, native_ite, native_teq, native_not,
-          SmtEval.native_not, hTy] at hSame hQdivNonStuck ⊢
-  | _ =>
-      simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
-        __is_arith_type, native_ite, native_teq, native_not,
-        SmtEval.native_not, hTy] at hSame hQdivNonStuck
+  -- Off `Stuck`, the type check requires equal operand types; `hTyNe` lets simp take that arm.
+  have hTyNe : __eo_typeof t ≠ Term.Stuck := by
+    intro hStuck
+    rw [hStuck] at hQdivNonStuck
+    exact hQdivNonStuck rfl
+  simp only [__eo_typeof_qdiv] at hQdivNonStuck
+  exact (support_eq_of_eo_eq_true _ _
+    (support_eo_requires_cond_eq_of_non_stuck hQdivNonStuck)).symm
 
 private theorem eval_qdiv_total_real_zero_rel
     (M : SmtModel) (hM : model_wf M)
@@ -2786,32 +2777,15 @@ private theorem arith_min_lt1_arg_type_cases_of_result
       have hIteTy : __eo_typeof (minLtTerm t s) = Term.Int := hInt.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Int at hIteTy
-      rw [hInt.2] at hIteTy
-      cases hS : __eo_typeof s with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hS] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hS] at hIteTy
+      -- Both branches of a well-typed `ite` have its type.
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.2
     exact ⟨hInt.2, hSInt⟩
   · right
     have hSReal : __eo_typeof s = Term.Real := by
       have hIteTy : __eo_typeof (minLtTerm t s) = Term.Real := hReal.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Real at hIteTy
-      rw [hReal.2] at hIteTy
-      cases hS : __eo_typeof s with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hS] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hS] at hIteTy
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.2
     exact ⟨hReal.2, hSReal⟩
 
 private theorem eval_min_lt1_rel
@@ -2985,32 +2959,15 @@ private theorem arith_min_lt2_arg_type_cases_of_result
       have hIteTy : __eo_typeof (minLtTerm t s) = Term.Int := hInt.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Int at hIteTy
-      rw [hInt.2] at hIteTy
-      cases hT : __eo_typeof t with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hT] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hT] at hIteTy
+      -- Both branches of a well-typed `ite` have its type.
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.1
     exact ⟨hTInt, hInt.2⟩
   · right
     have hTReal : __eo_typeof t = Term.Real := by
       have hIteTy : __eo_typeof (minLtTerm t s) = Term.Real := hReal.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Real at hIteTy
-      rw [hReal.2] at hIteTy
-      cases hT : __eo_typeof t with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hT] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hT] at hIteTy
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.1
     exact ⟨hTReal, hReal.2⟩
 
 private theorem eval_min_lt2_rel
@@ -3197,32 +3154,15 @@ private theorem arith_max_geq1_arg_type_cases_of_result
       have hIteTy : __eo_typeof (maxGeqTerm t s) = Term.Int := hInt.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Int at hIteTy
-      rw [hInt.2] at hIteTy
-      cases hS : __eo_typeof s with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hS] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hS] at hIteTy
+      -- Both branches of a well-typed `ite` have its type.
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.2
     exact ⟨hInt.2, hSInt⟩
   · right
     have hSReal : __eo_typeof s = Term.Real := by
       have hIteTy : __eo_typeof (maxGeqTerm t s) = Term.Real := hReal.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Real at hIteTy
-      rw [hReal.2] at hIteTy
-      cases hS : __eo_typeof s with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hS] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hS] at hIteTy
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.2
     exact ⟨hReal.2, hSReal⟩
 
 private theorem arith_max_geq2_arg_type_cases_of_result
@@ -3254,32 +3194,15 @@ private theorem arith_max_geq2_arg_type_cases_of_result
       have hIteTy : __eo_typeof (maxGeqTerm t s) = Term.Int := hInt.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Int at hIteTy
-      rw [hInt.2] at hIteTy
-      cases hT : __eo_typeof t with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hT] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hInt.2, hT] at hIteTy
+      -- Both branches of a well-typed `ite` have its type.
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.1
     exact ⟨hTInt, hInt.2⟩
   · right
     have hTReal : __eo_typeof t = Term.Real := by
       have hIteTy : __eo_typeof (maxGeqTerm t s) = Term.Real := hReal.1
       change __eo_typeof_ite (__eo_typeof_lt (__eo_typeof t) (__eo_typeof s))
         (__eo_typeof t) (__eo_typeof s) = Term.Real at hIteTy
-      rw [hReal.2] at hIteTy
-      cases hT : __eo_typeof t with
-      | UOp op =>
-          cases op <;> simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hT] at hIteTy ⊢
-      | _ =>
-          simp [__eo_typeof_lt, __eo_typeof_ite,
-            __eo_requires, __eo_eq, __is_arith_type, native_ite, native_teq,
-            native_not, SmtEval.native_not, hReal.2, hT] at hIteTy
+      exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hIteTy (by decide)).2.1
     exact ⟨hTReal, hReal.2⟩
 
 private theorem eval_max_geq1_rel

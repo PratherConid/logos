@@ -1048,18 +1048,26 @@ private theorem native_re_mk_inter_canonical
     (hr1 : __smtx_re_canonical r1 = true)
     (hr2 : __smtx_re_canonical r2 = true) :
     __smtx_re_canonical (native_re_mk_inter r1 r2) = true := by
-  cases r1 <;> cases r2 <;>
-    simp_all [native_re_mk_inter, native_re_inter, __smtx_re_canonical, native_and] <;>
-    split <;> simp_all [__smtx_re_canonical, native_and]
+  unfold native_re_mk_inter native_re_inter
+  split
+  · rfl
+  · rfl
+  · split
+    · exact hr1
+    · simp [__smtx_re_canonical, native_and, hr1, hr2]
 
 private theorem native_re_mk_union_canonical
     {r1 r2 : SmtRegLan}
     (hr1 : __smtx_re_canonical r1 = true)
     (hr2 : __smtx_re_canonical r2 = true) :
     __smtx_re_canonical (native_re_mk_union r1 r2) = true := by
-  cases r1 <;> cases r2 <;>
-    simp_all [native_re_mk_union, native_re_union, __smtx_re_canonical, native_and] <;>
-    split <;> simp_all [__smtx_re_canonical, native_and]
+  unfold native_re_mk_union native_re_union
+  split
+  · exact hr2
+  · exact hr1
+  · split
+    · exact hr1
+    · simp [__smtx_re_canonical, native_and, hr1, hr2]
 
 private theorem native_re_mult_canonical_of_canonical
     {r : SmtRegLan}
@@ -1347,17 +1355,13 @@ theorem model_eval_re_loop_canonical (huc : usort_dom_wf uc)
     {v3 : SmtValue}
     (hv3 : value_canonical uc v3) :
     value_canonical uc (__smtx_model_eval_re_loop v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    try
-      simpa [__smtx_model_eval_re_loop] using value_canonical_notValue
-  case Numeral.Numeral.RegLan n1 n2 r =>
-    simpa [__smtx_model_eval_re_loop] using
-      model_eval_ite_canonical
-        (t := SmtValue.RegLan native_re_none)
-        (e := __smtx_re_loop_rec (native_int_to_nat (native_zplus n2 (native_zneg n1)))
-          (SmtValue.Numeral n1) (SmtValue.Numeral n2) (SmtValue.RegLan r))
-        (value_canonical_reglan native_re_none native_re_canonical_none)
-        (model_eval_re_loop_rec_canonical _ _ _ hv3)
+  -- Split on the function's two arms, not on the three values (2,744 goals).
+  unfold __smtx_model_eval_re_loop
+  split
+  · exact model_eval_ite_canonical
+      (value_canonical_reglan native_re_none native_re_canonical_none)
+      (model_eval_re_loop_rec_canonical _ _ _ hv3)
+  · exact value_canonical_notValue
 
 theorem model_eval_str_in_re_canonical
     (v1 v2 : SmtValue) :

@@ -63,6 +63,15 @@ private theorem cmd_step_string_ext_one_eq
       __eo_prog_string_ext (Proof.pf (__eo_state_proven_nth s n)) := by
   rfl
 
+/-- `__eo_prog_string_ext` is not `Stuck` only on a premise `(not (= a b))`. -/
+private theorem prog_string_ext_premise_shape (P : Term)
+    (h : __eo_prog_string_ext (Proof.pf P) ≠ Term.Stuck) :
+    ∃ a b, P = Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b) := by
+  unfold __eo_prog_string_ext at h
+  split at h
+  next a b hP => exact ⟨a, b, Proof.pf.inj hP⟩
+  next => exact absurd rfl h
+
 /-- From the deq_diff being Int-typed, extract equal Seq element types. -/
 private theorem string_ext_deq_diff_int_imp_seq
     (a b : Term)
@@ -70,39 +79,26 @@ private theorem string_ext_deq_diff_int_imp_seq
       Term.UOp UserOp.Int) :
     ∃ A : Term, __eo_typeof a = Term.Apply (Term.UOp UserOp.Seq) A ∧
       __eo_typeof b = Term.Apply (Term.UOp UserOp.Seq) A := by
-  cases hTA : __eo_typeof a with
-  | Apply fA TA =>
-    cases fA with
-    | UOp opA =>
-      cases opA with
-      | Seq =>
-        cases hTB : __eo_typeof b with
-        | Apply fB TB =>
-          cases fB with
-          | UOp opB =>
-            cases opB with
-            | Seq =>
-              rw [hTA, hTB] at h
-              simp only [__eo_typeof__at_strings_deq_diff] at h
-              have hEq : __eo_requires (__eo_eq TA TB) (Term.Boolean true)
-                  (Term.UOp UserOp.Int) ≠ Term.Stuck := by
-                rw [h]; simp
-              have hBA : TB = TA :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck TA TB
-                  (Term.UOp UserOp.Int) hEq
-              subst TB
-              exact ⟨TA, rfl, rfl⟩
-            | _ => rw [hTA, hTB] at h; simp [__eo_typeof__at_strings_deq_diff] at h
-          | _ => rw [hTA, hTB] at h; simp [__eo_typeof__at_strings_deq_diff] at h
-        | _ => rw [hTA, hTB] at h; simp [__eo_typeof__at_strings_deq_diff] at h
-      | _ => rw [hTA] at h; simp [__eo_typeof__at_strings_deq_diff] at h
-    | _ => rw [hTA] at h; simp [__eo_typeof__at_strings_deq_diff] at h
-  | _ => rw [hTA] at h; simp [__eo_typeof__at_strings_deq_diff] at h
+  -- Only the `Seq, Seq` arm is not `Stuck`: split on the arms rather than on both types
+  -- and their operators.
+  unfold __eo_typeof__at_strings_deq_diff at h
+  split at h
+  next TA TB hTA hTB =>
+    have hEq : __eo_requires (__eo_eq TA TB) (Term.Boolean true)
+        (Term.UOp UserOp.Int) ≠ Term.Stuck := by
+      rw [h]; simp
+    have hBA : TB = TA :=
+      RuleProofs.eq_of_requires_eq_true_not_stuck TA TB
+        (Term.UOp UserOp.Int) hEq
+    subst TB
+    exact ⟨TA, hTA, hTB⟩
+  next => cases h
 
 private theorem eo_mk_apply_eq (x y : Term)
     (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
     __eo_mk_apply x y = Term.Apply x y := by
-  cases x <;> cases y <;> simp_all [__eo_mk_apply]
+  -- `simp only` passes the `Stuck` arms with `hx` and `hy`.
+  simp only [__eo_mk_apply]
 
 private theorem eo_to_smt_stuck_none : __eo_to_smt Term.Stuck = SmtTerm.None := rfl
 
@@ -117,21 +113,10 @@ private theorem str_mk_ext_deq_ne_stuck_imp_seq
     (a b k T : Term)
     (h : __str_mk_ext_deq a b k T ≠ Term.Stuck) :
     ∃ A : Term, T = Term.Apply (Term.UOp UserOp.Seq) A := by
-  by_cases ha : a = Term.Stuck
-  · subst a; simp [__str_mk_ext_deq] at h
-  by_cases hb : b = Term.Stuck
-  · subst b; simp [__str_mk_ext_deq] at h
-  by_cases hkS : k = Term.Stuck
-  · subst k; simp [__str_mk_ext_deq] at h
-  cases hT : T with
-  | Apply fT TT =>
-    cases fT with
-    | UOp opT =>
-      cases opT with
-      | Seq => exact ⟨TT, rfl⟩
-      | _ => simp [__str_mk_ext_deq, hT] at h
-    | _ => simp [__str_mk_ext_deq, hT] at h
-  | _ => simp [__str_mk_ext_deq, hT] at h
+  -- Only the two `Seq` arms are not `Stuck`: split on the arms rather than on `T` and its
+  -- operators.
+  unfold __str_mk_ext_deq at h
+  split at h <;> first | exact absurd rfl h | exact ⟨_, rfl⟩
 
 /-- The deq subterm of the `string_ext` conclusion. -/
 private def stringExtDeq (a b A : Term) : Term :=
@@ -241,23 +226,15 @@ private theorem string_ext_result_imp_seq_types
   -- The `leq 0 k` component forces the deq_diff index to be Int.
   have hkInt : __eo_typeof__at_strings_deq_diff (__eo_typeof a) (__eo_typeof b) =
       Term.UOp UserOp.Int := by
-    rw [hA] at hResultTy ⊢
-    -- if not Int, the `lt`/`leq` components are Stuck and the `or` is Stuck.
-    cases hkc : __eo_typeof__at_strings_deq_diff (Term.Apply (Term.UOp UserOp.Seq) A)
-        (__eo_typeof b) with
-    | UOp op =>
-      cases op with
-      | Int => rfl
-      | _ =>
-        exfalso; rw [hkc] at hResultTy
-        simp [__eo_typeof_or, __eo_typeof_or, __eo_typeof_lt, __eo_typeof_str_len,
-          __eo_requires, __eo_eq, native_ite, native_teq,
-          ] at hResultTy
-    | _ =>
-      exfalso; rw [hkc] at hResultTy
-      simp [__eo_typeof_or, __eo_typeof_or, __eo_typeof_lt, __eo_typeof_str_len,
-        __eo_requires, __eo_eq, native_ite, native_teq,
-        ] at hResultTy
+    generalize __eo_typeof__at_strings_deq_diff (__eo_typeof a) (__eo_typeof b) = K
+      at hResultTy ⊢
+    -- Off `Int`, the `leq 0 k` component is `Stuck`, and so is every `or` above it.
+    by_contra hK
+    have hLt : __eo_typeof_lt (Term.UOp UserOp.Int) K = Term.Stuck := by
+      by_cases hKS : K = Term.Stuck
+      · subst hKS; simp [__eo_typeof_lt]
+      · simp [__eo_typeof_lt, __eo_requires, __eo_eq, native_ite, native_teq, hK]
+    simp [hLt, __eo_typeof_or] at hResultTy
   rcases string_ext_deq_diff_int_imp_seq a b hkInt with ⟨A', hA'a, hA'b⟩
   rw [hA] at hA'a
   have : A' = A := by
@@ -707,7 +684,12 @@ private theorem eval_neq (v1 v2 : SmtValue)
     (h : v1 ≠ v2) :
     __smtx_model_eval_not (__smtx_model_eval_eq v1 v2) = SmtValue.Boolean true := by
   have heq : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean (native_veq v1 v2) := by
-    cases v1 <;> cases v2 <;> first | exact absurd ⟨_, _, rfl, rfl⟩ hReg | rfl
+    -- Off a `RegLan` pair, `__smtx_model_eval_eq` is `native_veq`: split on its two arms
+    -- rather than on both values.
+    unfold __smtx_model_eval_eq
+    split
+    next r1 r2 => exact absurd ⟨r1, r2, rfl, rfl⟩ hReg
+    next => rfl
   rw [heq]
   simp [__smtx_model_eval_not, native_veq, SmtEval.native_not, h]
 
@@ -886,16 +868,16 @@ private theorem facts___eo_prog_string_ext_impl
           (eo_has_bool_type_leq_of_int_args _ _ (numeral_smt_typeof_int 0) hKInt)
         rw [tr_leq0k, model_eval_leq_eq, model_eval_numeral_eq, hSeqDiffEval]
         have h0 : native_zleq 0 (Int.ofNat j) = true := by
-          rw [native_zleq]; exact decide_eq_true_eq.mpr (Int.natCast_nonneg j)
+          simp only [native_zleq]; exact decide_eq_true_eq.mpr (Int.natCast_nonneg j)
         simp only [__smtx_model_eval_leq, h0]
       · apply RuleProofs.eo_interprets_and_intro
         · apply RuleProofs.eo_interprets_of_bool_eval M _ true
             (eo_has_bool_type_lt_of_int_args _ _ hKInt hLenA)
           rw [tr_ltklen, model_eval_lt_eq, hSeqDiffEval, smtx_eval_str_len_term_eq, hAEval]
           have hpf : (Int.ofNat j) < native_seq_len (native_unpack_seq s1) := by
-            rw [native_seq_len, Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
+            simp only [native_seq_len, Int.ofNat_eq_natCast]; omega
           have h1 : native_zlt (Int.ofNat j) (native_seq_len (native_unpack_seq s1)) = true := by
-            rw [native_zlt]; exact decide_eq_true_eq.mpr hpf
+            simp only [native_zlt]; exact decide_eq_true_eq.mpr hpf
           simp only [__smtx_model_eval_str_len, __smtx_model_eval_lt, h1]
         · exact RuleProofs.eo_interprets_true M
   · -- unequal lengths: establish the first disjunct
@@ -956,106 +938,35 @@ by
               have hPremBoolState :
                   RuleProofs.eo_has_bool_type (__eo_state_proven_nth s n) :=
                 hPremisesBool (__eo_state_proven_nth s n) (by simp [premiseTermList])
-              cases hp : __eo_state_proven_nth s n with
-              | Apply f pArg =>
-                  cases f with
-                  | UOp op =>
-                      cases op with
-                      | not =>
-                          cases pArg with
-                          | Apply fEq b =>
-                              cases fEq with
-                              | Apply gEq a =>
-                                  cases gEq with
-                                  | UOp opEq =>
-                                      by_cases hOpEq : opEq = UserOp.eq
-                                      · subst opEq
-                                        have hPremBool :
-                                            RuleProofs.eo_has_bool_type
-                                              (Term.Apply Term.not
-                                                (Term.Apply (Term.Apply Term.eq a) b)) := by
-                                          simpa [hp] using hPremBoolState
-                                        have hResultTyAB :
-                                            __eo_typeof
-                                                (__eo_prog_string_ext
-                                                  (Proof.pf
-                                                    (Term.Apply Term.not
-                                                      (Term.Apply (Term.Apply Term.eq a) b)))) =
-                                              Term.Bool := by
-                                          simpa [cmd_step_string_ext_one_eq, hp] using hResultTy
-                                        refine ⟨?_, ?_⟩
-                                        · intro hPremTrue
-                                          have hStatePremTrue :
-                                              eo_interprets M (__eo_state_proven_nth s n) true :=
-                                            hPremTrue (__eo_state_proven_nth s n)
-                                              (by simp [premiseTermList])
-                                          have hThisPremTrue :
-                                              eo_interprets M
-                                                (Term.Apply Term.not
-                                                  (Term.Apply (Term.Apply Term.eq a) b)) true :=
-                                            by simpa [hp] using hStatePremTrue
-                                          simpa [cmd_step_string_ext_one_eq, hp] using
-                                            facts___eo_prog_string_ext_impl M hM a b
-                                              hPremBool hResultTyAB hThisPremTrue
-                                        · simpa [cmd_step_string_ext_one_eq, hp] using
-                                            RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                                              (typed___eo_prog_string_ext_impl a b
-                                                hPremBool hResultTyAB)
-                                      · have hBad :
-                                            __eo_cmd_step_proven s CRule.string_ext
-                                                CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                              Term.Stuck := by
-                                          rw [cmd_step_string_ext_one_eq, hp]
-                                          simp [__eo_prog_string_ext, hOpEq]
-                                        exact False.elim (hProg hBad)
-                                  | _ =>
-                                      have hBad :
-                                          __eo_cmd_step_proven s CRule.string_ext
-                                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                            Term.Stuck := by
-                                        rw [cmd_step_string_ext_one_eq, hp]
-                                        simp [__eo_prog_string_ext]
-                                      exact False.elim (hProg hBad)
-                              | _ =>
-                                  have hBad :
-                                      __eo_cmd_step_proven s CRule.string_ext
-                                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                        Term.Stuck := by
-                                    rw [cmd_step_string_ext_one_eq, hp]
-                                    simp [__eo_prog_string_ext]
-                                  exact False.elim (hProg hBad)
-                          | _ =>
-                              have hBad :
-                                  __eo_cmd_step_proven s CRule.string_ext
-                                      CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                    Term.Stuck := by
-                                rw [cmd_step_string_ext_one_eq, hp]
-                                simp [__eo_prog_string_ext]
-                              exact False.elim (hProg hBad)
-                      | _ =>
-                          have hBad :
-                              __eo_cmd_step_proven s CRule.string_ext
-                                  CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                Term.Stuck := by
-                            rw [cmd_step_string_ext_one_eq, hp]
-                            simp [__eo_prog_string_ext]
-                          exact False.elim (hProg hBad)
-                  | _ =>
-                      have hBad :
-                          __eo_cmd_step_proven s CRule.string_ext
-                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                            Term.Stuck := by
-                        rw [cmd_step_string_ext_one_eq, hp]
-                        simp [__eo_prog_string_ext]
-                      exact False.elim (hProg hBad)
-              | _ =>
-                  have hBad :
-                      __eo_cmd_step_proven s CRule.string_ext
-                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                        Term.Stuck := by
-                    rw [cmd_step_string_ext_one_eq, hp]
-                    simp [__eo_prog_string_ext]
-                  exact False.elim (hProg hBad)
+              -- Only a premise `(not (= a b))` keeps the program off `Stuck`.
+              rw [cmd_step_string_ext_one_eq] at hProg
+              obtain ⟨a, b, hp⟩ := prog_string_ext_premise_shape _ hProg
+              have hPremBool :
+                  RuleProofs.eo_has_bool_type
+                    (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b)) := by
+                simpa [hp] using hPremBoolState
+              have hResultTyAB :
+                  __eo_typeof
+                      (__eo_prog_string_ext
+                        (Proof.pf
+                          (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b)))) =
+                    Term.Bool := by
+                simpa [cmd_step_string_ext_one_eq, hp] using hResultTy
+              refine ⟨?_, ?_⟩
+              · intro hPremTrue
+                have hStatePremTrue :
+                    eo_interprets M (__eo_state_proven_nth s n) true :=
+                  hPremTrue (__eo_state_proven_nth s n) (by simp [premiseTermList])
+                have hThisPremTrue :
+                    eo_interprets M
+                      (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b)) true := by
+                  simpa [hp] using hStatePremTrue
+                simpa [cmd_step_string_ext_one_eq, hp] using
+                  facts___eo_prog_string_ext_impl M hM a b hPremBool hResultTyAB
+                    hThisPremTrue
+              · simpa [cmd_step_string_ext_one_eq, hp] using
+                  RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                    (typed___eo_prog_string_ext_impl a b hPremBool hResultTyAB)
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

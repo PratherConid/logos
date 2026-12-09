@@ -153,7 +153,7 @@ private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     · simp [__eo_and, hX] at hAnd
     rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
     · simp [__eo_and, hX, hY] at hAnd
-    cases b1 <;> cases b2 <;> simp [__eo_and, hX, hY, native_and] at hAnd ⊢
+    simpa [__eo_and, hX, hY, native_and] using hAnd
   exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 private theorem eo_eq_self_true_of_ne_stuck (x : Term)
@@ -206,80 +206,10 @@ private theorem shape_of_prog_arrays_read_over_write_contra_not_stuck
                 (Term.Apply Term.select
                   (Term.Apply (Term.Apply (Term.Apply Term.store a) i) e)) j))
             (Term.Apply (Term.Apply Term.select a2) j2)) := by
-  cases p with
-  | Apply pNot pArg =>
-      cases pNot with
-      | UOp opNot =>
-          cases opNot <;> try (simp [__eo_prog_arrays_read_over_write_contra] at h)
-          case not =>
-            cases pArg with
-            | Apply pEqR rhs =>
-                cases pEqR with
-                | Apply pEqL lhs =>
-                    cases pEqL with
-                    | UOp opEq =>
-                        cases opEq <;> try (simp at h)
-                        case eq =>
-                          cases lhs with
-                          | Apply lhsF j =>
-                              cases lhsF with
-                              | Apply lhsG storeTerm =>
-                                  cases lhsG with
-                                  | UOp opSelect =>
-                                      cases opSelect <;>
-                                        try (simp at h)
-                                      case select =>
-                                        cases storeTerm with
-                                        | Apply storeFE e =>
-                                            cases storeFE with
-                                            | Apply storeFI i =>
-                                                cases storeFI with
-                                                | Apply storeOp a =>
-                                                    cases storeOp with
-                                                    | UOp opStore =>
-                                                        cases opStore <;>
-                                                          try (simp at h)
-                                                        case store =>
-                                                          cases rhs with
-                                                          | Apply rhsF j2 =>
-                                                              cases rhsF with
-                                                              | Apply rhsG a2 =>
-                                                                  cases rhsG with
-                                                                  | UOp opSelect2 =>
-                                                                      cases opSelect2 <;>
-                                                                        try (simp at h)
-                                                                      case select =>
-                                                                        exact ⟨a, i, e, j, a2, j2, rfl⟩
-                                                                  | _ =>
-                                                                      simp at h
-                                                              | _ =>
-                                                                  simp at h
-                                                          | _ =>
-                                                              simp at h
-                                                    | _ =>
-                                                        simp at h
-                                                | _ =>
-                                                    simp at h
-                                            | _ =>
-                                                simp at h
-                                        | _ =>
-                                            simp at h
-                                  | _ =>
-                                      simp at h
-                              | _ =>
-                                  simp at h
-                          | _ =>
-                              simp at h
-                    | _ =>
-                        simp at h
-                | _ =>
-                    simp at h
-            | _ =>
-                simp at h
-      | _ =>
-          simp [__eo_prog_arrays_read_over_write_contra] at h
-  | _ =>
-      simp [__eo_prog_arrays_read_over_write_contra] at h
+  unfold __eo_prog_arrays_read_over_write_contra at h
+  split at h
+  · exact ⟨_, _, _, _, _, _, Proof.pf.inj ‹_›⟩
+  · exact absurd rfl h
 
 private theorem smt_types_of_select_store_arg
     (a i e j : Term)

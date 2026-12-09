@@ -80,7 +80,14 @@ private theorem eo_typeof_extract_body_of_ne_stuck
                   (Term.Numeral 1))))) ≠
         Term.Stuck := by
   unfold __eo_typeof_extract at h
-  split at h <;> simp_all
+  -- The two `Stuck` arms and the catch-all leave `h : Term.Stuck ≠ Term.Stuck`.
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · rename_i hW hHi hLo
+    cases hW
+    exact ⟨hHi, hLo, h⟩
+  · exact absurd rfl h
 
 private theorem numeral_nonneg_of_gt_neg_one
     (t : Term)
@@ -1017,15 +1024,8 @@ theorem bv_extract_support_requires_guard
 
 theorem bv_extract_support_and_true {a b : Term} :
     __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
+    a = Term.Boolean true ∧ b = Term.Boolean true :=
+  RuleProofs.eo_and_eq_true_args a b
 
 theorem bv_extract_support_eq_true {a b : Term} :
     __eo_eq a b = Term.Boolean true -> a = b := by

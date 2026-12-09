@@ -399,19 +399,33 @@ private theorem smtx_model_eval_seq_eq_true_symm
     __smtx_model_eval_eq (SmtValue.Seq s2) (SmtValue.Seq s1) = SmtValue.Boolean true :=
   smtx_model_eval_seq_eq_true_iff.2 (smtx_model_eval_seq_eq_true_iff.1 h).symm
 
+/-- An SMT equality that evaluates to true relates two regular languages, or a value that is
+not a regular language to itself. -/
+private theorem smtx_model_eval_eq_true_cases {v1 v2 : SmtValue}
+    (h : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true) :
+    (∃ r1 r2, v1 = SmtValue.RegLan r1 ∧ v2 = SmtValue.RegLan r2) ∨
+      (v1 = v2 ∧ ∀ r, v1 ≠ SmtValue.RegLan r) := by
+  unfold __smtx_model_eval_eq at h
+  split at h
+  · exact Or.inl ⟨_, _, rfl, rfl⟩
+  · rename_i hNotReg
+    have hEq : v1 = v2 := by simpa [native_veq] using h
+    subst hEq
+    exact Or.inr ⟨rfl, fun r hr => hNotReg r r hr hr⟩
+
 private theorem smtx_model_eval_eq_true_trans
     {v1 v2 v3 : SmtValue}
     (h12 : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true)
     (h23 : __smtx_model_eval_eq v2 v3 = SmtValue.Boolean true) :
     __smtx_model_eval_eq v1 v3 = SmtValue.Boolean true := by
-  cases v1 <;> cases v2 <;> cases v3
-  all_goals
-    try simp [__smtx_model_eval_eq, native_veq] at h12 h23 ⊢
-    try
-      first
-      | intro s
-        exact (h12 s).trans (h23 s)
-      | simp_all
+  -- Split on the shapes the two equalities force, not on the three values (2,744 goals).
+  rcases smtx_model_eval_eq_true_cases h12 with ⟨r1, r2, rfl, rfl⟩ | ⟨rfl, -⟩
+  · rcases smtx_model_eval_eq_true_cases h23 with ⟨_, r3, ⟨⟩, rfl⟩ | ⟨-, hNotReg⟩
+    · simp [__smtx_model_eval_eq] at h12 h23 ⊢
+      intro s hs
+      exact (h12 s hs).trans (h23 s hs)
+    · exact absurd rfl (hNotReg r2)
+  · exact h23
 
 private theorem smtx_model_eval_seq_eq_true_trans
     {s1 s2 s3 : SmtSeq}

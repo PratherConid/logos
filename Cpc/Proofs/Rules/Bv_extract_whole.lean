@@ -68,9 +68,10 @@ private theorem prog_bv_extract_whole_eq_of_ne_stuck
   unfold bvExtractWholePrem
   simp only [__eo_prog_bv_extract_whole]
   unfold bvExtractWholeTerm bvExtractWholeLhs
-  cases n <;> cases x <;>
-    simp [__eo_requires, __eo_and, __eo_eq, native_ite, native_teq,
-      native_not, SmtEval.native_not, SmtEval.native_and] at hN hX ⊢
+  -- Both guards compare a non-stuck term with itself.
+  rw [RuleProofs.eo_eq_self_of_ne_stuck n hN, RuleProofs.eo_eq_self_of_ne_stuck x hX]
+  simp [__eo_requires, __eo_and, native_ite, native_teq, native_not, SmtEval.native_not,
+    SmtEval.native_and]
 
 private theorem bv_extract_whole_shape_of_ne_stuck (x n P : Term) :
     __eo_prog_bv_extract_whole x n (Proof.pf P) ≠ Term.Stuck ->
@@ -190,124 +191,115 @@ private theorem extract_whole_args_of_type_bool
             (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w)) =
           Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
       simpa [hXBitVec] using hExtractTy
-    cases hNTy : __eo_typeof n with
-    | UOp op =>
-      by_cases hOp : op = UserOp.Int
-      · subst op
-        have hExtractTyInt :
-            __eo_typeof_extract (Term.UOp UserOp.Int) n
-                (Term.UOp UserOp.Int) (Term.Numeral 0)
-                (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w)) =
-              Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-          simpa [hNTy] using hExtractTyX
-        cases n <;>
-          try
-            (exfalso
-             simpa [__eo_typeof_extract, __eo_mk_apply,
-               __eo_requires, __eo_gt, __eo_add, __eo_neg, native_ite,
-               native_teq, native_not, SmtEval.native_not,
-               SmtEval.native_zplus, SmtEval.native_zneg] using hExtractTyInt)
-        case pos.Numeral hi =>
-          let lowReq :=
-            __eo_requires
-              (__eo_gt (Term.Numeral 0) (Term.Numeral (-1 : native_Int)))
+    -- The extract type check passes only with an `Int` index: split on its arms, not on
+    -- the shape of `__eo_typeof n`.
+    have hNTy : __eo_typeof n = Term.UOp UserOp.Int := by
+      have hBad := hExtractTyX
+      unfold __eo_typeof_extract at hBad
+      split at hBad <;> first | contradiction | assumption
+    have hExtractTyInt :
+        __eo_typeof_extract (Term.UOp UserOp.Int) n
+            (Term.UOp UserOp.Int) (Term.Numeral 0)
+            (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w)) =
+          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
+      simpa [hNTy] using hExtractTyX
+    cases n <;>
+      try
+        (exfalso
+         simpa [__eo_typeof_extract, __eo_mk_apply,
+           __eo_requires, __eo_gt, __eo_add, __eo_neg, native_ite,
+           native_teq, native_not, SmtEval.native_not,
+           SmtEval.native_zplus, SmtEval.native_zneg] using hExtractTyInt)
+    case Numeral hi =>
+      let lowReq :=
+        __eo_requires
+          (__eo_gt (Term.Numeral 0) (Term.Numeral (-1 : native_Int)))
+          (Term.Boolean true)
+          (__eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
+            (Term.Boolean true)
+            (__eo_requires
+              (__eo_gt (Term.Numeral (native_zplus hi 1))
+                (Term.Numeral 0))
+              (Term.Boolean true) (Term.Numeral (native_zplus hi 1))))
+      have hApplyEq :
+          __eo_mk_apply (Term.UOp UserOp.BitVec) lowReq =
+            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
+        simpa [lowReq, __eo_typeof_extract, __eo_add, __eo_neg,
+          SmtEval.native_zplus, SmtEval.native_zneg] using hExtractTyInt
+      have hReqEqLow :
+          lowReq = Term.Numeral w :=
+        eo_mk_apply_bitvec_eq_apply_inv lowReq (Term.Numeral w) hApplyEq
+      have hLowTrue :
+          __eo_gt (Term.Numeral 0) (Term.Numeral (-1 : native_Int)) =
+            Term.Boolean true := by
+        simp [__eo_gt, SmtEval.native_zlt]
+      have hReqEq :
+          __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
               (Term.Boolean true)
-              (__eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
+              (__eo_requires
+                (__eo_gt (Term.Numeral (native_zplus hi 1))
+                  (Term.Numeral 0))
+                (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) =
+            Term.Numeral w := by
+        have hLowReqReduce :
+            lowReq =
+              __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
                 (Term.Boolean true)
                 (__eo_requires
                   (__eo_gt (Term.Numeral (native_zplus hi 1))
                     (Term.Numeral 0))
-                  (Term.Boolean true) (Term.Numeral (native_zplus hi 1))))
-          have hApplyEq :
-              __eo_mk_apply (Term.UOp UserOp.BitVec) lowReq =
-                Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) := by
-            simpa [lowReq, __eo_typeof_extract, __eo_add, __eo_neg,
-              SmtEval.native_zplus, SmtEval.native_zneg] using hExtractTyInt
-          have hReqEqLow :
-              lowReq = Term.Numeral w :=
-            eo_mk_apply_bitvec_eq_apply_inv lowReq (Term.Numeral w) hApplyEq
-          have hLowTrue :
-              __eo_gt (Term.Numeral 0) (Term.Numeral (-1 : native_Int)) =
-                Term.Boolean true := by
-            simp [__eo_gt, SmtEval.native_zlt]
-          have hReqEq :
-              __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
-                  (Term.Boolean true)
-                  (__eo_requires
-                    (__eo_gt (Term.Numeral (native_zplus hi 1))
-                      (Term.Numeral 0))
-                    (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) =
-                Term.Numeral w := by
-            have hLowReqReduce :
-                lowReq =
-                  __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
-                    (Term.Boolean true)
-                    (__eo_requires
-                      (__eo_gt (Term.Numeral (native_zplus hi 1))
-                        (Term.Numeral 0))
-                      (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) := by
-              simp [lowReq, __eo_requires, hLowTrue, native_ite, native_teq,
-                native_not, SmtEval.native_not]
-            rw [hLowReqReduce] at hReqEqLow
-            exact hReqEqLow
-          have hReqNe :
-              __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
-                  (Term.Boolean true)
-                  (__eo_requires
-                    (__eo_gt (Term.Numeral (native_zplus hi 1))
-                      (Term.Numeral 0))
-                    (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) ≠
-                Term.Stuck := by
-            rw [hReqEq]
-            intro h
-            cases h
-          have hHiLtTerm :
-              __eo_gt (Term.Numeral w) (Term.Numeral hi) =
-                Term.Boolean true :=
-            support_eo_requires_cond_eq_of_non_stuck hReqNe
-          have hHiLt : native_zlt hi w = true := by
-            simpa [__eo_gt] using hHiLtTerm
-          have hInnerEq :
-              __eo_requires
-                  (__eo_gt (Term.Numeral (native_zplus hi 1))
-                    (Term.Numeral 0))
-                  (Term.Boolean true) (Term.Numeral (native_zplus hi 1)) =
-                Term.Numeral w := by
-            simpa [__eo_requires, hHiLtTerm, native_ite, native_teq,
-              native_not, SmtEval.native_not] using hReqEq
-          have hInnerNe :
-              __eo_requires
-                  (__eo_gt (Term.Numeral (native_zplus hi 1))
-                    (Term.Numeral 0))
-                  (Term.Boolean true) (Term.Numeral (native_zplus hi 1)) ≠
-                Term.Stuck := by
-            rw [hInnerEq]
-            intro h
-            cases h
-          have hWidthNonnegTerm :
-              __eo_gt (Term.Numeral (native_zplus hi 1))
-                  (Term.Numeral 0) =
-                Term.Boolean true :=
-            support_eo_requires_cond_eq_of_non_stuck hInnerNe
-          have hWidthPos :
-              native_zlt 0 (native_zplus hi 1) = true := by
-            simpa [__eo_gt] using hWidthNonnegTerm
-          have hHiWidth : native_zplus hi 1 = w := by
-            simpa [__eo_requires, hWidthNonnegTerm, native_ite, native_teq,
-              native_not, SmtEval.native_not] using hInnerEq
-          exact ⟨w, hi, hXBitVec, rfl, hWNonneg, hHiLt,
-            hWidthPos, hHiWidth, hXSmtTy⟩
-      · exfalso
-        have hBad := hExtractTyX
-        rw [hNTy] at hBad
-        unfold __eo_typeof_extract at hBad
-        split at hBad <;> simp_all
-    | _ =>
-      exfalso
-      have hBad := hExtractTyX
-      rw [hNTy] at hBad
-      unfold __eo_typeof_extract at hBad
-      split at hBad <;> simp_all
+                  (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) := by
+          simp [lowReq, __eo_requires, hLowTrue, native_ite, native_teq,
+            native_not, SmtEval.native_not]
+        rw [hLowReqReduce] at hReqEqLow
+        exact hReqEqLow
+      have hReqNe :
+          __eo_requires (__eo_gt (Term.Numeral w) (Term.Numeral hi))
+              (Term.Boolean true)
+              (__eo_requires
+                (__eo_gt (Term.Numeral (native_zplus hi 1))
+                  (Term.Numeral 0))
+                (Term.Boolean true) (Term.Numeral (native_zplus hi 1))) ≠
+            Term.Stuck := by
+        rw [hReqEq]
+        intro h
+        cases h
+      have hHiLtTerm :
+          __eo_gt (Term.Numeral w) (Term.Numeral hi) =
+            Term.Boolean true :=
+        support_eo_requires_cond_eq_of_non_stuck hReqNe
+      have hHiLt : native_zlt hi w = true := by
+        simpa [__eo_gt] using hHiLtTerm
+      have hInnerEq :
+          __eo_requires
+              (__eo_gt (Term.Numeral (native_zplus hi 1))
+                (Term.Numeral 0))
+              (Term.Boolean true) (Term.Numeral (native_zplus hi 1)) =
+            Term.Numeral w := by
+        simpa [__eo_requires, hHiLtTerm, native_ite, native_teq,
+          native_not, SmtEval.native_not] using hReqEq
+      have hInnerNe :
+          __eo_requires
+              (__eo_gt (Term.Numeral (native_zplus hi 1))
+                (Term.Numeral 0))
+              (Term.Boolean true) (Term.Numeral (native_zplus hi 1)) ≠
+            Term.Stuck := by
+        rw [hInnerEq]
+        intro h
+        cases h
+      have hWidthNonnegTerm :
+          __eo_gt (Term.Numeral (native_zplus hi 1))
+              (Term.Numeral 0) =
+            Term.Boolean true :=
+        support_eo_requires_cond_eq_of_non_stuck hInnerNe
+      have hWidthPos :
+          native_zlt 0 (native_zplus hi 1) = true := by
+        simpa [__eo_gt] using hWidthNonnegTerm
+      have hHiWidth : native_zplus hi 1 = w := by
+        simpa [__eo_requires, hWidthNonnegTerm, native_ite, native_teq,
+          native_not, SmtEval.native_not] using hInnerEq
+      exact ⟨w, hi, hXBitVec, rfl, hWNonneg, hHiLt,
+        hWidthPos, hHiWidth, hXSmtTy⟩
 
 private theorem native_nat_to_int_int_to_nat_eq
     (n : native_Int) :

@@ -1683,7 +1683,7 @@ theorem cons_default_spine (dd ddF : SmtDatatypeDecl) :
       · intro w hw
         simp [dtc_fields, restricted_slots] at hw
   | SmtDatatypeCons.cons T c, v, hNe => by
-      rw [__smtx_datatype_cons_default] at hNe ⊢
+      simp only [__smtx_datatype_cons_default] at hNe ⊢
       by_cases hv :
           native_veq (__smtx_field_type_default dd T ddF)
             SmtValue.NotValue = true
@@ -2442,6 +2442,7 @@ private theorem finite_nonunit_nondefault (huc : usort_dom_wf uc)
   | DtcAppType T U =>
       simp [__smtx_type_wf_rec] at _hRec
 termination_by sizeOf A
+decreasing_by all_goals (subst_vars; simp +arith)
 
 -- === large values of arbitrary infinite types, given the oracle ===
 
@@ -2635,6 +2636,7 @@ private theorem type_large (huc : usort_dom_wf uc)
       intro _hInh hRec _hInf
       simp [__smtx_type_wf_rec] at hRec
 termination_by sizeOf A
+decreasing_by all_goals (subst_vars; simp +arith)
 
 -- === the pump ===
 

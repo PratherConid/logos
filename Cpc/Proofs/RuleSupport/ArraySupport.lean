@@ -32,9 +32,13 @@ theorem eo_to_smt_type_array_of_non_none (A B : Term)
     (h : __eo_to_smt_type (Term.Apply (Term.Apply Term.Array A) B) ≠ SmtType.None) :
     __eo_to_smt_type (Term.Apply (Term.Apply Term.Array A) B) =
       SmtType.Map (__eo_to_smt_type A) (__eo_to_smt_type B) := by
-  cases hA : __eo_to_smt_type A <;> cases hB : __eo_to_smt_type B <;>
-    simp [TranslationProofs.eo_to_smt_type_array, __smtx_typeof_guard,
-      native_ite, native_Teq, hA, hB] at h ⊢
+  rw [TranslationProofs.eo_to_smt_type_array] at h ⊢
+  by_cases hA : __eo_to_smt_type A = SmtType.None
+  · simp [hA, __smtx_typeof_guard, native_ite, native_Teq] at h
+  by_cases hB : __eo_to_smt_type B = SmtType.None
+  · simp [hB, __smtx_typeof_guard, native_ite, native_Teq] at h
+  rw [TranslationProofs.smtx_typeof_guard_of_non_none _ _ hA,
+    TranslationProofs.smtx_typeof_guard_of_non_none _ _ hB]
 
 theorem eo_typeof_store_not_stuck_implies_array (A I E : Term)
     (h : __eo_typeof_store A I E ≠ Term.Stuck) :
@@ -447,10 +451,12 @@ private theorem model_eval_eq_false_of_native_veq_false_non_reglan
     (hB : B ≠ SmtType.RegLan)
     (hNe : native_veq v1 v2 = false) :
     __smtx_model_eval_eq v1 v2 = SmtValue.Boolean false := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_eq, native_veq, __smtx_typeof_value] at hTy1 hTy2 hB hNe ⊢
-  all_goals try assumption
-  exact False.elim (hB hTy1.symm)
+  -- Only the `RegLan` arm differs from `native_veq`, and the type rules it out.
+  unfold __smtx_model_eval_eq
+  split
+  · simp [__smtx_typeof_value] at hTy1
+    exact False.elim (hB hTy1.symm)
+  · rw [hNe]
 
 private theorem map_default_eq_type_default_of_finite_domain :
     ∀ {m : SmtMap} {A B : SmtType},

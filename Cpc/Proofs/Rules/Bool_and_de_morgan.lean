@@ -56,9 +56,13 @@ private theorem typeof_eq_not_left_bool {A B : Term} :
   intro hTy
   change __eo_typeof_eq (__eo_typeof_not (__eo_typeof A)) (__eo_typeof B) =
     Term.Bool at hTy
-  cases hA : __eo_typeof A <;> cases hB : __eo_typeof B <;>
-    simp [__eo_typeof_eq, __eo_typeof_not, __eo_requires, __eo_eq, native_ite,
-      native_teq, native_not, hA, hB] at hTy ⊢
+  -- No case split on the two types: off `Bool`, `__eo_typeof_not` is `Stuck`, and then so
+  -- is `__eo_typeof_eq`.
+  have hA : __eo_typeof A = Term.Bool := by
+    by_contra hA
+    simp [__eo_typeof_not, __eo_typeof_eq] at hTy
+  rw [hA] at hTy
+  exact ⟨hA, (support_eo_typeof_eq_bool_operands_eq _ _ hTy).symm⟩
 
 private theorem eo_has_bool_type_mk_or
     (A B : Term) :

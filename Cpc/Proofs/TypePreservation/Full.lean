@@ -331,7 +331,7 @@ private theorem tp_result_seq_components_wf_dt_cons_rec
               (tp_dtc_resolve_field U dd)
               (__smtx_dtc_resolve c dd) := by
         cases U <;> rfl
-      rw [__smtx_dt_resolve, hResolve, __smtx_typeof_dt_cons_rec]
+      simp only [__smtx_dt_resolve, hResolve, __smtx_typeof_dt_cons_rec]
       exact ⟨hUNeReg, hTail⟩
   | SmtDatatype.sum c d, native_nat_succ i, hWf => by
       have hParts :
@@ -4081,6 +4081,30 @@ private theorem re_loop_type_has_no_none_components_of_non_none
   simp [__smtx_typeof_re_loop, native_ite, hArgs.1, hArgs.2.1, hArgs.2.2,
     type_has_no_none_components]
 
+/-- A non-`None` `re_exp` term has a numeral exponent: any other exponent types it `None`. -/
+private theorem re_exp_numeral_of_non_none
+    {t1 t2 : SmtTerm}
+    (ht : term_has_non_none_type (SmtTerm.re_exp t1 t2)) :
+    ∃ n, t1 = SmtTerm.Numeral n := by
+  unfold term_has_non_none_type at ht
+  rw [typeof_re_exp_eq] at ht
+  unfold __smtx_typeof_re_exp at ht
+  split at ht
+  · exact ⟨_, rfl⟩
+  · exact absurd rfl ht
+
+/-- A non-`None` `re_loop` term has numeral bounds: any other bound types it `None`. -/
+private theorem re_loop_numerals_of_non_none
+    {t1 t2 t3 : SmtTerm}
+    (ht : term_has_non_none_type (SmtTerm.re_loop t1 t2 t3)) :
+    ∃ n1 n2, t1 = SmtTerm.Numeral n1 ∧ t2 = SmtTerm.Numeral n2 := by
+  unfold term_has_non_none_type at ht
+  rw [typeof_re_loop_eq] at ht
+  unfold __smtx_typeof_re_loop at ht
+  split at ht
+  · exact ⟨_, _, rfl, rfl⟩
+  · exact absurd rfl ht
+
 private theorem concat_type_has_no_none_components_of_non_none
     {t1 t2 : SmtTerm}
     (ht : term_has_non_none_type (SmtTerm.concat t1 t2)) :
@@ -4631,11 +4655,8 @@ theorem term_type_has_no_none_components_of_non_none :
         exact reglan_unop_type_has_no_none_components_of_non_none
           (typeof_re_plus_eq t1) ht
     | SmtTerm.re_exp t1 t2 =>
-        cases t1 with
-        | Numeral _ =>
-            exact re_exp_type_has_no_none_components_of_non_none ht
-        | _ =>
-            exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_exp]))
+        rcases re_exp_numeral_of_non_none ht with ⟨_, rfl⟩
+        exact re_exp_type_has_no_none_components_of_non_none ht
     | SmtTerm.re_opt t1 =>
         exact reglan_unop_type_has_no_none_components_of_non_none
           (typeof_re_opt_eq t1) ht
@@ -4658,15 +4679,8 @@ theorem term_type_has_no_none_components_of_non_none :
         exact reglan_binop_type_has_no_none_components_of_non_none
           (typeof_re_diff_eq t1 t2) ht
     | SmtTerm.re_loop t1 t2 t3 =>
-        cases t1 with
-        | Numeral _ =>
-            cases t2 with
-            | Numeral _ =>
-                exact re_loop_type_has_no_none_components_of_non_none ht
-            | _ =>
-                exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_loop]))
-        | _ =>
-            exact False.elim (ht (by simp [__smtx_typeof, __smtx_typeof_re_loop]))
+        rcases re_loop_numerals_of_non_none ht with ⟨_, _, rfl, rfl⟩
+        exact re_loop_type_has_no_none_components_of_non_none ht
     | SmtTerm.str_in_re t1 t2 =>
         exact seq_char_reglan_ret_type_has_no_none_components_of_non_none
           (typeof_str_in_re_eq t1 t2) ht (by simp [type_has_no_none_components])
@@ -5446,14 +5460,10 @@ theorem supported_preservation_term_of_non_none :
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArg (by simp)
         exact supported_preservation_term.re_plus ht1 (go t1 ht1)
     | SmtTerm.re_exp t1 t2 =>
-        cases t1 with
-        | Numeral n =>
-            have hArgs := re_exp_arg_of_non_none ht
-            have ht2 : term_has_non_none_type t2 := term_has_non_none_of_type_eq hArgs.2 (by simp)
-            exact supported_preservation_term.re_exp n ht2 (go t2 ht2)
-        | _ =>
-            -- Any other exponent makes the type `None` by definition.
-            exact False.elim (ht rfl)
+        rcases re_exp_numeral_of_non_none ht with ⟨n, rfl⟩
+        have hArgs := re_exp_arg_of_non_none ht
+        have ht2 : term_has_non_none_type t2 := term_has_non_none_of_type_eq hArgs.2 (by simp)
+        exact supported_preservation_term.re_exp n ht2 (go t2 ht2)
     | SmtTerm.re_opt t1 =>
         have hArg : __smtx_typeof t1 = SmtType.RegLan :=
           reglan_arg_of_non_none (op := SmtTerm.re_opt) (typeof_re_opt_eq t1) ht
@@ -5490,18 +5500,10 @@ theorem supported_preservation_term_of_non_none :
         have ht2 : term_has_non_none_type t2 := term_has_non_none_of_type_eq hArgs.2 (by simp)
         exact supported_preservation_term.re_diff ht1 (go t1 ht1) ht2 (go t2 ht2)
     | SmtTerm.re_loop t1 t2 t3 =>
-        cases t1 with
-        | Numeral n1 =>
-            cases t2 with
-            | Numeral n2 =>
-                have hArgs := re_loop_arg_of_non_none ht
-                have ht3 : term_has_non_none_type t3 := term_has_non_none_of_type_eq hArgs.2.2 (by simp)
-                exact supported_preservation_term.re_loop n1 n2 ht3 (go t3 ht3)
-            | _ =>
-                -- Any other bound makes the type `None` by definition.
-                exact False.elim (ht rfl)
-        | _ =>
-            exact False.elim (ht rfl)
+        rcases re_loop_numerals_of_non_none ht with ⟨n1, n2, rfl, rfl⟩
+        have hArgs := re_loop_arg_of_non_none ht
+        have ht3 : term_has_non_none_type t3 := term_has_non_none_of_type_eq hArgs.2.2 (by simp)
+        exact supported_preservation_term.re_loop n1 n2 ht3 (go t3 ht3)
     | SmtTerm.str_in_re t1 t2 =>
         have hArgs := seq_char_reglan_args_of_non_none (op := SmtTerm.str_in_re) (typeof_str_in_re_eq t1 t2) ht
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArgs.1 (by simp)

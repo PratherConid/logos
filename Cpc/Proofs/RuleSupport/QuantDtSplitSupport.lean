@@ -522,7 +522,7 @@ abbrev substOne (x t F : Term) : Term :=
 theorem eo_requires_boolean_true_elim {a b c : Term}
     (h : __eo_requires a b c = Term.Boolean true) :
     a = b ∧ a ≠ Term.Stuck ∧ c = Term.Boolean true := by
-  rw [__eo_requires] at h
+  simp only [__eo_requires] at h
   by_cases hab : native_teq a b = true
   · rw [hab] at h
     simp only [native_ite, ite_true] at h
@@ -956,15 +956,16 @@ private theorem conjRel_extract_aux (x F : Term) :
       have hl1 : __eo_l_1___is_quant_dt_split_conj x c ys F g = Term.Boolean true ->
           Nonempty (ConjRel x F c ys g) := by
         intro h
-        fun_cases __eo_l_1___is_quant_dt_split_conj x c ys F g
-        case case1 => simp [__eo_l_1___is_quant_dt_split_conj] at h
-        case case2 => simp [__eo_l_1___is_quant_dt_split_conj] at h
-        case case3 => simp [__eo_l_1___is_quant_dt_split_conj] at h
-        case case4 => simp [__eo_l_1___is_quant_dt_split_conj] at h
+        -- Invert the program by `split` on its arms: `fun_cases` and `simp [f]`
+        -- would make its unfolding and equation lemmas here (about 1 s each).
+        unfold __eo_l_1___is_quant_dt_split_conj at h
+        split at h
+        · cases h
+        · cases h
+        · cases h
+        · cases h
         -- absorb arm
-        case case5 =>
-          rename_i y zs G _ _ _
-          simp only [__eo_l_1___is_quant_dt_split_conj] at h
+        · rename_i y zs G _ _ _
           obtain ⟨hFind, _, hRest⟩ := eo_requires_boolean_true_elim h
           obtain ⟨hFree, _, hRec⟩ := eo_requires_boolean_true_elim hRest
           have hSize : sizeOf (mkForall zs G) < n := by
@@ -975,37 +976,27 @@ private theorem conjRel_extract_aux (x F : Term) :
             (ih (Term.Apply c y) Term.__eo_List_nil (mkForall zs G) hSize).2 hRec
           exact ⟨ConjRel.absorb hFind hFree tail⟩
         -- terminal empty-prefix arm
-        case case6 =>
-          rename_i G _ _ _
-          simp only [__eo_l_1___is_quant_dt_split_conj] at h
+        · rename_i G _ _ _
           obtain ⟨hType, _, hEq⟩ := eo_requires_boolean_true_elim h
           exact ⟨ConjRel.unwrap hType (eo_eq_boolean_true_elim hEq)⟩
         -- final arm
-        case case7 =>
-          rename_i hxStuck hcStuck hFStuck hgStuck hCons hNil
-          have hred : __eo_l_1___is_quant_dt_split_conj x c Term.__eo_List_nil F g =
-              __eo_requires (__eo_typeof c) (__eo_typeof x)
-                (__eo_eq (substOne x c F) g) := by
-            simp_all [__eo_l_1___is_quant_dt_split_conj, substOne]
-          rw [hred] at h
+        · rename_i hxStuck hcStuck hFStuck hgStuck hCons hNil
           obtain ⟨hType, _, hEq⟩ := eo_requires_boolean_true_elim h
           exact ⟨ConjRel.final hType (by
             intro B hForall
             exact hNil B hForall) (eo_eq_boolean_true_elim hEq)⟩
-        case case8 =>
-          simp [__eo_l_1___is_quant_dt_split_conj] at h
+        · cases h
       refine ⟨hl1, ?_⟩
       intro h
-      fun_cases __is_quant_dt_split_conj x c ys F g
-      case case1 => simp [__is_quant_dt_split_conj] at h
-      case case2 => simp [__is_quant_dt_split_conj] at h
-      case case3 => simp [__is_quant_dt_split_conj] at h
-      case case4 => simp [__is_quant_dt_split_conj] at h
-      case case5 => simp [__is_quant_dt_split_conj] at h
+      unfold __is_quant_dt_split_conj at h
+      split at h
+      · cases h
+      · cases h
+      · cases h
+      · cases h
+      · cases h
       -- the peel/ite arm
-      case case6 =>
-        rename_i y ys' y2 zs G _ _ _
-        simp only [__is_quant_dt_split_conj] at h
+      · rename_i y ys' y2 zs G _ _ _
         rcases eo_ite_boolean_true_elim h with ⟨hEq, hThen⟩ | ⟨_, hElse⟩
         · have hy : y = y2 := eo_eq_boolean_true_elim hEq
           subst hy
@@ -1018,12 +1009,7 @@ private theorem conjRel_extract_aux (x F : Term) :
           exact ⟨ConjRel.peel hFind tail⟩
         · exact hl1 hElse
       -- the fallback arm
-      case case7 =>
-        have hred : __is_quant_dt_split_conj x c ys F g =
-            __eo_l_1___is_quant_dt_split_conj x c ys F g := by
-          simp_all [__is_quant_dt_split_conj]
-        rw [hred] at h
-        exact hl1 h
+      · exact hl1 h
 
 theorem conjRel_of_guard_true (x F c ys g : Term)
     (h : __is_quant_dt_split_conj x c ys F g = Term.Boolean true) :
@@ -1035,36 +1021,31 @@ theorem splitRel_of_guard_true (x ys F : Term) :
       __is_quant_dt_split x cs ys F G = Term.Boolean true ->
       Nonempty (SplitRel x ys F cs G) := by
   intro cs G h
-  fun_cases __is_quant_dt_split x cs ys F G
-  case case1 => simp [__is_quant_dt_split] at h
-  case case2 => simp [__is_quant_dt_split] at h
-  case case3 => simp [__is_quant_dt_split] at h
-  case case4 => simp [__is_quant_dt_split] at h
+  -- Invert the program by `split` on its arms, as in `conjRel_extract_aux`.
+  unfold __is_quant_dt_split at h
+  split at h
+  · cases h
+  · cases h
+  · cases h
+  · cases h
   -- and-chain arm
-  case case5 =>
-    rename_i c' cs' g' G' _ _ _
-    simp only [__is_quant_dt_split] at h
+  · rename_i c' cs' g' G' _ _ _
     obtain ⟨hConj, _, hRec⟩ := eo_requires_boolean_true_elim h
     obtain ⟨hConjRel⟩ := conjRel_of_guard_true x F c' ys g' hConj
     obtain ⟨hRestRel⟩ := splitRel_of_guard_true x ys F cs' G' hRec
     exact ⟨SplitRel.step hConjRel hRestRel⟩
   -- nil/true arm
-  case case6 =>
-    exact ⟨SplitRel.nil_true⟩
+  · exact ⟨SplitRel.nil_true⟩
   -- singleton arm
-  case case7 =>
-    rename_i c' cs' _ _ _ _ _
-    have hred : __is_quant_dt_split x (eoCons c' cs') ys F G =
-        __eo_requires cs' Term.__eo_List_nil
-          (__is_quant_dt_split_conj x c' ys F G) := by
-      simp_all [__is_quant_dt_split]
-    rw [hred] at h
+  · rename_i c' cs' _ _ _ _ _
     obtain ⟨hNil, _, hConj⟩ := eo_requires_boolean_true_elim h
     subst hNil
     obtain ⟨hConjRel⟩ := conjRel_of_guard_true x F c' ys G hConj
     exact ⟨SplitRel.single hConjRel⟩
-  case case8 =>
-    simp [__is_quant_dt_split] at h
+  · cases h
+-- The and-chain arm recurses on the right conjunct; inferring this measure costs 0.6 s.
+termination_by cs G => G
+decreasing_by all_goals (subst_vars; simp +arith)
 
 end QuantDtSplitRule
 
@@ -1456,21 +1437,13 @@ private theorem gEnc_forall (vs B : Term) :
 theorem gEnc_eq_eo_to_smt_of_not_nil_forall {G : Term}
     (hNot : ∀ B : Term, G ≠ mkForall Term.__eo_List_nil B) :
     gEnc G = __eo_to_smt G := by
-  cases G with
-  | Apply f B =>
-      cases f with
-      | Apply q vs =>
-          cases q with
-          | UOp op =>
-              cases op
-              case «forall» =>
-                cases vs with
-                | __eo_List_nil => exact False.elim (hNot B rfl)
-                | _ => rfl
-              all_goals rfl
-          | _ => rfl
-      | _ => rfl
-  | _ => rfl
+  -- Split on the two arms of `gEnc`, not on every operator of `G`.
+  unfold gEnc
+  split
+  · rename_i vs B
+    exact (SubstituteTranslatabilitySupport.eo_to_smt_forall_eq_of_non_nil vs B
+      (by rintro rfl; exact hNot B rfl)).symm
+  · rfl
 
 /-- Typing inversion for a Bool-typed `exists`. -/
 theorem smtx_typeof_exists_bool_inv
@@ -1537,20 +1510,16 @@ theorem smtx_typeof_not_bool_intro
 theorem exl_cons_bool_var_shape {y zs : Term} {body : SmtTerm}
     (h : __smtx_typeof (__eo_to_smt_exists (eoCons y zs) body) = SmtType.Bool) :
     ∃ (sy : native_String) (Ty : Term), y = Term.Var (Term.String sy) Ty := by
-  cases y with
-  | Var n T =>
-      cases n with
-      | String sy => exact ⟨sy, T, rfl⟩
-      | _ =>
-          exfalso
-          rw [show __eo_to_smt_exists (eoCons _ zs) body = SmtTerm.None from rfl,
-            show __smtx_typeof SmtTerm.None = SmtType.None from rfl] at h
-          cases h
-  | _ =>
-      exfalso
-      rw [show __eo_to_smt_exists (eoCons _ zs) body = SmtTerm.None from rfl,
-        show __smtx_typeof SmtTerm.None = SmtType.None from rfl] at h
-      cases h
+  -- Split on the arms of the translation, not on the shapes of `y`.
+  unfold __eo_to_smt_exists at h
+  split at h
+  · rename_i heq
+    cases heq
+  · rename_i s T vs heq
+    cases heq
+    exact ⟨s, T, rfl⟩
+  · rw [show __smtx_typeof SmtTerm.None = SmtType.None from rfl] at h
+    cases h
 
 theorem eoVarEnv_of_exists_bool {zs : Term} {body : SmtTerm}
     (hTy : __smtx_typeof (__eo_to_smt_exists zs body) = SmtType.Bool) :
@@ -1644,28 +1613,12 @@ theorem tuple_absorbed_two_ne_of_typed
 theorem gEnc_eq_eo_to_smt_of_bool {G : Term}
     (hGTy : __smtx_typeof (__eo_to_smt G) = SmtType.Bool) :
     gEnc G = __eo_to_smt G := by
-  cases G with
-  | Apply f B =>
-      cases f with
-      | Apply q vs =>
-          cases q with
-          | UOp op =>
-              cases op
-              case «forall» =>
-                cases vs with
-                | __eo_List_nil =>
-                    exfalso
-                    rw [show __eo_to_smt
-                      (Term.Apply (Term.Apply (Term.UOp UserOp.forall)
-                        Term.__eo_List_nil) B) = SmtTerm.None from rfl,
-                      show __smtx_typeof SmtTerm.None = SmtType.None from rfl]
-                      at hGTy
-                    cases hGTy
-                | _ => rfl
-              all_goals rfl
-          | _ => rfl
-      | _ => rfl
-  | _ => rfl
+  -- A `forall` with a nil binder list translates to `None`, which is not Bool.
+  refine gEnc_eq_eo_to_smt_of_not_nil_forall ?_
+  rintro B rfl
+  rw [show __eo_to_smt (mkForall Term.__eo_List_nil B) = SmtTerm.None from rfl,
+    show __smtx_typeof SmtTerm.None = SmtType.None from rfl] at hGTy
+  cases hGTy
 
 private theorem conj_final_forward_core
     (sx : native_String) (xT F c G : Term)
@@ -2467,8 +2420,9 @@ theorem conj_ctor_inst_from_values
   refine conj_ctor_inst_from_values_aux s d i hReserved rel
     (DtEoSpine.root s d i) ?_ ?_
   · intro z hz
-    simp [__contains_atomic_term_list_free_rec, __is_closed_rec,
-      __eo_requires, native_ite, native_teq, native_not]
+    -- The closed constructor head reduces through the catch-all arm to `false`;
+    -- `simp` would make the equation lemmas of both programs here.
+    rfl
   · intro q z zs hEq
     simp [eoCons] at hEq
 
@@ -2604,7 +2558,8 @@ inductive EoCtorAt : Term -> Nat -> Term -> Prop where
 
 theorem eo_mk_apply_cons_ne_stuck {t y : Term} (hy : y ≠ Term.Stuck) :
     __eo_mk_apply (Term.Apply Term.__eo_List_cons t) y = eoCons t y := by
-  cases y <;> first | rfl | exact absurd rfl hy
+  -- `hy` discharges the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 theorem eoCtorList_datatype_constructors_rec
     (s : native_String) (d : DatatypeDecl) :
@@ -2661,9 +2616,10 @@ theorem smt_eval_and_eq_true
     {v₁ v₂ : SmtValue}
     (h : __smtx_model_eval_and v₁ v₂ = SmtValue.Boolean true) :
     v₁ = SmtValue.Boolean true ∧ v₂ = SmtValue.Boolean true := by
-  cases v₁ <;> cases v₂ <;> simp [__smtx_model_eval_and] at h
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp [SmtEval.native_and] at h ⊢
+  unfold __smtx_model_eval_and at h
+  split at h
+  · simpa [SmtEval.native_and] using h
+  · cases h
 
 private theorem smtx_typeof_and_bool_inv_early
     {a b : SmtTerm} (h : __smtx_typeof (SmtTerm.and a b) = SmtType.Bool) :
@@ -2763,31 +2719,36 @@ theorem dt_get_constructors_apply_stuck_of_wf_not_tuple
     (hNotTuple : ∀ U, DC ≠ Term.Apply (Term.UOp UserOp.Tuple) U)
     (hWf : __smtx_type_wf (__eo_to_smt_type (Term.Apply DC T)) = true) :
     __dt_get_constructors (Term.Apply DC T) = Term.Stuck := by
-  cases DC <;>
-    simp_all [__dt_get_constructors, __eo_to_smt_type, __smtx_type_wf,
-      __smtx_type_wf_component, __smtx_type_wf_rec, native_and]
-  case UOp op =>
-    cases op <;>
-      simp_all [__dt_get_constructors, __eo_dt_constructors,
-        __eo_dt_constructors_main, __eo_to_smt_type]
-    all_goals
-      exfalso
-      exact (show __smtx_type_wf SmtType.None ≠ true by decide +kernel) hWf
-  case Apply f U =>
-    cases f <;>
-      simp_all [__dt_get_constructors, __eo_dt_constructors,
-        __eo_dt_constructors_main, __eo_to_smt_type]
-    all_goals
-      try
-        exfalso
-        exact (show __smtx_type_wf SmtType.None ≠ true by decide +kernel) hWf
-    case UOp op =>
-      cases op <;>
-        simp_all [__dt_get_constructors, __eo_dt_constructors,
-          __eo_dt_constructors_main, __eo_to_smt_type]
-      all_goals
-        exfalso
-        exact (show __smtx_type_wf SmtType.None ≠ true by decide +kernel) hWf
+  -- Each arm of the constructor lists that is not `Stuck` fixes a shape of `DC`
+  -- whose type `Apply DC T` translates to `None`, which `hWf` rules out.
+  have hNone : __eo_to_smt_type (Term.Apply DC T) ≠ SmtType.None := by
+    intro h
+    rw [h] at hWf
+    exact absurd hWf (by decide +kernel)
+  have hRed : __dt_get_constructors (Term.Apply DC T) = __dt_get_constructors DC := by
+    simp only [__dt_get_constructors]
+  rw [hRed]
+  unfold __dt_get_constructors
+  split
+  · rfl
+  · exact absurd rfl hNone
+  · exact absurd rfl hNone
+  · unfold __dt_get_constructors
+    split
+    · rfl
+    · exact absurd rfl hNone
+    · exact absurd rfl hNone
+    · exact absurd rfl hNone
+    · unfold __eo_dt_constructors
+      split
+      · rfl
+      · exact absurd rfl hNone
+      · rfl
+  · unfold __eo_dt_constructors
+    split
+    · rfl
+    · exact absurd rfl hNone
+    · rfl
 
 /--
 The non-datatype tracks of the forward direction: tuple/unit-tuple split
@@ -3328,8 +3289,9 @@ theorem split_backward
             Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) U₁) U₂ =
               Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) T₁) T₂ :=
           hFinalTuple.symm.trans hFinalType
-        injection hApplied with hLeft hU₂
-        injection hLeft with hHead hU₁
+        -- `.inj`, not `injection`: in this large context `injection` takes 0.9 s each.
+        obtain ⟨hLeft, hU₂⟩ := Term.Apply.inj hApplied
+        obtain ⟨_, hU₁⟩ := Term.Apply.inj hLeft
         subst U₁
         subst U₂
         have hAbs : conjAbsorbed crel =

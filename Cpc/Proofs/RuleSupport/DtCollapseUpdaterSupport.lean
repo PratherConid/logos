@@ -135,22 +135,23 @@ private theorem dcu_collapse_rhs_root_stuck (r a : Term) (m : Int)
 private theorem dcu_collapse_rhs_zero (f x a : Term) (ha : a ≠ Term.Stuck) :
     __dt_collapse_updater_rhs (Term.Apply f x) a (Term.Numeral 0) =
       Term.Apply f a := by
-  rw [__dt_collapse_updater_rhs.eq_def]
-  split <;> simp_all
+  -- `simp only` discharges the `Stuck` arms' side conditions from `ha`.
+  simp only [__dt_collapse_updater_rhs]
 
 private theorem dcu_collapse_rhs_succ (f x a : Term) (m : Int)
     (ha : a ≠ Term.Stuck) (hm : m ≠ 0) :
     __dt_collapse_updater_rhs (Term.Apply f x) a (Term.Numeral m) =
       __eo_mk_apply (__dt_collapse_updater_rhs f a (Term.Numeral (m - 1))) x := by
-  conv_lhs => rw [__dt_collapse_updater_rhs.eq_def]
-  split <;> simp_all [__eo_add, native_zplus, SmtEval.native_zplus,
+  -- A local hypothesis, so that `simp only` discharges the zero arm's side condition.
+  have hm' : Term.Numeral m ≠ Term.Numeral 0 := fun h => hm (Term.Numeral.inj h)
+  simp only [__dt_collapse_updater_rhs, __eo_add, native_zplus, SmtEval.native_zplus,
     Int.sub_eq_add_neg]
 
 private theorem dcu_mk_apply_of_ne {x y : Term}
     (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
     __eo_mk_apply x y = Term.Apply x y := by
-  unfold __eo_mk_apply
-  split <;> simp_all
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hx` and `hy`.
+  simp only [__eo_mk_apply]
 
 private theorem dcu_collapse_rhs_spine (a : Term) (ha : a ≠ Term.Stuck) :
     ∀ {t r : Term} {xs : List Term}, DtAppSpine t r xs ->
@@ -219,8 +220,8 @@ private theorem dcu_get_selectors_of_app_root (T : Term) (hT : T ≠ Term.Stuck)
         rcases ih f (by simp at hk; omega) with ⟨r, xs, hSp, hR, hEq⟩
         refine ⟨r, xs ++ [x], DtAppSpine.app x hSp, hR, ?_⟩
         rw [← hEq]
-        rw [__dt_get_selectors_of_app.eq_def]
-        split <;> simp_all
+        -- `simp only` discharges the `Stuck` arm's side condition from `hT`.
+        simp only [__dt_get_selectors_of_app]
       · have hNotApp : ∀ f x, t ≠ Term.Apply f x := by
           intro f x h
           exact hApp ⟨f, x, h⟩
@@ -239,15 +240,14 @@ private theorem dcu_find_rec_cons (x rest target : Term) (b : Int)
         (Term.Numeral b) =
       __eo_ite (__eo_eq x target) (Term.Numeral b)
         (__eo_list_find_rec rest target (Term.Numeral (b + 1))) := by
-  rw [__eo_list_find_rec.eq_def]
-  split <;> simp_all [__eo_add, native_zplus, SmtEval.native_zplus]
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hT`.
+  simp only [__eo_list_find_rec, __eo_add, native_zplus, SmtEval.native_zplus]
 
 private theorem dcu_find_rec_nil (target : Term) (b : Int)
     (hT : target ≠ Term.Stuck) :
     __eo_list_find_rec Term.__eo_List_nil target (Term.Numeral b) =
       Term.Numeral (-1) := by
-  rw [__eo_list_find_rec.eq_def]
-  split <;> simp_all
+  simp only [__eo_list_find_rec]
 
 private def dcuK (d : Datatype) (ci : Nat) : Nat :=
   __smtx_dt_num_sels (__eo_to_smt_datatype d) ci
@@ -370,10 +370,8 @@ private theorem dcu_cons_selectors_find
         refine ⟨ai, rfl, le_refl _, by rw [hK]; omega, ?_⟩
         simp [__eo_eq, native_teq, __eo_ite, native_ite]
       · have hEqF : __eo_eq (Term.DtSel s root n ai) target = Term.Boolean false := by
-          rw [__eo_eq.eq_def]
-          split <;> simp_all [native_teq]
-          intro h'
-          exact hHead h'.symm
+          simp only [__eo_eq, native_teq, Term.Boolean.injEq, decide_eq_false_iff_not]
+          exact Ne.symm hHead
         have hIteF : ∀ x y : Term, __eo_ite (Term.Boolean false) x y = y := by
           intro x y
           simp [__eo_ite, native_ite, native_teq]

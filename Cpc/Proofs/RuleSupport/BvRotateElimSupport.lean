@@ -346,10 +346,10 @@ private theorem rotateLeftRec_eq
         (↑((BitVec.ofInt W p).rotateLeft n).toNat) := by
   induction n generalizing p with
   | zero =>
-      rw [__smtx_rotate_left_rec, rotateLeft_zero,
-        ofInt_toNat_canonical W p hp0 hp1, Int.toNat_of_nonneg hp0]
+      simp only [__smtx_rotate_left_rec]
+      rw [rotateLeft_zero, ofInt_toNat_canonical W p hp0 hp1, Int.toNat_of_nonneg hp0]
   | succ n ih =>
-      rw [__smtx_rotate_left_rec]
+      simp only [__smtx_rotate_left_rec]
       change __smtx_rotate_left_rec n (leftStep (↑W) p) = _
       rw [leftStep_eq_rotateLeft_one W p hp0 hp1]
       let y := (BitVec.ofInt W p).rotateLeft 1
@@ -376,12 +376,11 @@ private theorem rotateRightRec_eq
         (↑((BitVec.ofInt W p).rotateLeft (n * (W - 1))).toNat) := by
   induction n generalizing p with
   | zero =>
-      rw [__smtx_rotate_right_rec]
-      simp only [Nat.zero_mul]
+      simp only [__smtx_rotate_right_rec, Nat.zero_mul]
       rw [rotateLeft_zero, ofInt_toNat_canonical W p hp0 hp1,
         Int.toNat_of_nonneg hp0]
   | succ n ih =>
-      rw [__smtx_rotate_right_rec]
+      simp only [__smtx_rotate_right_rec]
       change __smtx_rotate_right_rec n (rightStep (↑W) p) = _
       rw [rightStep_eq_rotateRight_one W p hp0 hp1]
       let y := (BitVec.ofInt W p).rotateRight 1
@@ -521,7 +520,13 @@ private theorem eo_typeof_rotate_requires_of_ne_stuck
         (Term.Apply (Term.UOp UserOp.BitVec) w) ≠
       Term.Stuck := by
   unfold __eo_typeof_rotate_left at h
-  split at h <;> simp_all
+  -- The `Stuck` arm and the catch-all leave `h : Term.Stuck ≠ Term.Stuck`.
+  split at h
+  · exact absurd rfl h
+  · rename_i hW _
+    cases hW
+    exact h
+  · exact absurd rfl h
 
 theorem bv_rotate_elim_args_type_of_bool
     (k : BvRotateElimKind) (x amount : Term) :

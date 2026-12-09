@@ -63,7 +63,7 @@ private theorem eo_mk_apply_of_ne_stuck
     {f x : Term}
     (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  simp only [__eo_mk_apply]
 
 private theorem term_apply_ne_stuck (f x : Term) :
     Term.Apply f x ≠ Term.Stuck := by
@@ -267,8 +267,8 @@ private theorem intToBvZeroList_repeat_rec_eq :
 
 private theorem intToBvAbconv_zero_eq (n : Term) (hn : n ≠ Term.Stuck) :
     intToBvAbconv n 0 = Term.Binary 0 0 := by
-  cases n <;> simp [intToBvAbconv, intToBvZeroList_zero_eq,
-    __abconv_int_to_bv_elim] at hn ⊢
+  -- `simp` discharges the nil arm's side condition `n ≠ Term.Stuck` with `hn`.
+  simp [intToBvAbconv, intToBvZeroList_zero_eq, __abconv_int_to_bv_elim]
 
 private theorem intToBvAbconv_ne_stuck
     (n : Term) (hn : n ≠ Term.Stuck) :
@@ -562,7 +562,8 @@ private theorem intToBvElim_shape_of_ne_stuck (A : Term) :
 private theorem abconv_int_to_bv_elim_stuck_list (n p : Term) :
     __abconv_int_to_bv_elim n Term.Stuck p = Term.Stuck := by
   unfold __abconv_int_to_bv_elim
-  split <;> simp_all
+  -- Each arm gives `Stuck`, or matches a list pattern, which `Stuck` is not.
+  split <;> first | rfl | contradiction
 
 /-- Past the maximum width the generated zero list is stuck, and so is the
 expansion. -/

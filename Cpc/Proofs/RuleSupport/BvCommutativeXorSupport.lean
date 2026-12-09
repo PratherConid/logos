@@ -216,8 +216,9 @@ private theorem bvXor_nil_eq_zero_of_type
           Term.Stuck := by
       have hBoundFalse : ¬ native_nat_to_int w < 4294967296 := by
         simpa [native_zlt_eq] using hBound
-      simp [__eo_nil, __eo_nil_bvxor, __eo_to_bin, hBoundFalse,
-        native_ite, native_zleq, native_zlt_eq, native_and]
+      -- `change` unfolds the `__eo_nil` arm: `simp [__eo_nil]` makes all its equation lemmas.
+      change __eo_to_bin (Term.Numeral (native_nat_to_int w)) (Term.Numeral 0) = Term.Stuck
+      simp [__eo_to_bin, hBoundFalse, native_ite, native_zleq, native_zlt_eq, native_and]
     exact False.elim (hNe hStuck)
 
 private theorem smt_typeof_binary_zero (w : Nat) :
@@ -539,9 +540,10 @@ private theorem bvCommutativeXorProgram_eq_skeleton_of_ne_stuck
     bvCommutativeXorProgram x y =
       bvCommutativeXorProgramSkeleton x y := by
   intro hXNe hYNe
-  cases x <;> cases y <;>
-    simp [bvCommutativeXorProgram, bvCommutativeXorProgramSkeleton,
-      __eo_prog_bv_commutative_xor] at hXNe hYNe ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hYNe`.
+  simp [bvCommutativeXorProgram, bvCommutativeXorProgramSkeleton,
+    __eo_prog_bv_commutative_xor]
 
 theorem bvCommutativeXorProgram_eq_term_of_type_bool
     (x y : Term) :
@@ -1081,9 +1083,9 @@ private theorem bvXorNotProgram_eq_skeleton_of_ne_stuck
     y ≠ Term.Stuck ->
     bvXorNotProgram x y = bvXorNotProgramSkeleton x y := by
   intro hXNe hYNe
-  cases x <;> cases y <;>
-    simp [bvXorNotProgram, bvXorNotProgramSkeleton,
-      __eo_prog_bv_xor_not] at hXNe hYNe ⊢
+  -- No case split on the arguments is needed: `simp` passes the program's
+  -- `Stuck` arms by discharging their side conditions with `hXNe`, `hYNe`.
+  simp [bvXorNotProgram, bvXorNotProgramSkeleton, __eo_prog_bv_xor_not]
 
 theorem bvXorNotProgram_eq_term_of_type_bool
     (x y : Term) :
@@ -2134,15 +2136,6 @@ def bvEqXorSolveTerm (x y z : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (bvEqXorSolveBody x y z))
     (Term.Boolean true)
 
-private theorem eo_typeof_eq_bool_of_ne_stuck_local (A B : Term)
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at h ⊢
-  all_goals
-    assumption
-
 private theorem bv_eq_xor_solve_body_type_of_result_type
     (x y z : Term) :
     __eo_typeof (bvEqXorSolveTerm x y z) = Term.Bool ->
@@ -2167,7 +2160,7 @@ private theorem bv_eq_xor_solve_left_eq_type_of_result_type
       (by exact hBodyTy)).1
   change __eo_typeof_eq (__eo_typeof (bvEqXorSolveLhsXor x y))
       (__eo_typeof z) = Term.Bool
-  apply eo_typeof_eq_bool_of_ne_stuck_local
+  apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
   exact hLeftNN
 
 private theorem bv_eq_xor_solve_right_eq_type_of_result_type
@@ -2184,7 +2177,7 @@ private theorem bv_eq_xor_solve_right_eq_type_of_result_type
       (by exact hBodyTy)).2
   change __eo_typeof_eq (__eo_typeof x)
       (__eo_typeof (bvEqXorSolveRhsXor y z)) = Term.Bool
-  apply eo_typeof_eq_bool_of_ne_stuck_local
+  apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
   exact hRightNN
 
 theorem bv_eq_xor_solve_args_type_of_bool (x y z : Term) :

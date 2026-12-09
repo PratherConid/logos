@@ -44,7 +44,9 @@ private theorem program_info
     P = premise x j ∧
       __eo_prog_str_replace_substr_idx_single x y i j z (Proof.pf P) =
         conclusion x y i j z := by
-  unfold __eo_prog_str_replace_substr_idx_single at hProg
+  -- Unfolded in the goal too, `split at hProg` leaves the arm's body there as well, so the
+  -- program's equation lemmas are not needed.
+  unfold __eo_prog_str_replace_substr_idx_single at hProg ⊢
   split at hProg <;> try contradiction
   next heq =>
     cases heq
@@ -53,8 +55,7 @@ private theorem program_info
     rcases hEq with ⟨hj, hx⟩
     subst_vars
     refine ⟨rfl, ?_⟩
-    simp [__eo_prog_str_replace_substr_idx_single, __eo_requires, __eo_eq,
-      __eo_and, SmtEval.native_ite, native_teq, native_and,
+    simp [__eo_requires, __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not]
 
 private theorem bound_typed (x : Term) (T : SmtType)

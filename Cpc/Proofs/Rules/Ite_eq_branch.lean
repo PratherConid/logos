@@ -19,7 +19,7 @@ private theorem prog_ite_eq_branch_eq_of_ne_stuck (c1 x1 : Term) :
       Term.Apply (Term.Apply Term.eq
         (Term.Apply (Term.Apply (Term.Apply Term.ite c1) x1) x1)) x1 := by
   intro hC1 hX1
-  cases c1 <;> cases x1 <;> simp [__eo_prog_ite_eq_branch] at hC1 hX1 ⊢
+  simp only [__eo_prog_ite_eq_branch]
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->

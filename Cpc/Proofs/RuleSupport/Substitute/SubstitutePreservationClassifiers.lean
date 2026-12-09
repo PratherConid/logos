@@ -271,6 +271,8 @@ theorem eo_to_smt_apply_apply_generic_of_not_special
     (hNoPend : ¬ TranslationProofs.SmtPendingLam (__eo_to_smt (Term.Apply g x))) :
     __eo_to_smt (Term.Apply (Term.Apply g x) a) =
       SmtTerm.Apply (__eo_to_smt (Term.Apply g x)) (__eo_to_smt a) := by
+  -- On a concrete operator a classifier reduces to `True`, so `trivial` proves it without the
+  -- classifier's equation lemmas.
   cases g <;> try rfl
   · rename_i op
     cases op <;> try rfl
@@ -278,7 +280,7 @@ theorem eo_to_smt_apply_apply_generic_of_not_special
       first
       | exact False.elim (hNotLam rfl)
       | exact False.elim
-          (hNoUOp _ (by simp [applyApplyUOpNeedsSpecialTranslation]) rfl)
+          (hNoUOp _ (by trivial) rfl)
   · rename_i op idx
     cases op <;> try rfl
     · exact False.elim (hNoUpdate idx rfl)
@@ -289,18 +291,14 @@ theorem eo_to_smt_apply_apply_generic_of_not_special
       cases op <;> try rfl
       all_goals
         exact False.elim
-          (hNoApplyUOp _ y
-            (by simp [applyApplyApplyUOpNeedsSpecialTranslation]) rfl)
+          (hNoApplyUOp _ y (by trivial) rfl)
     · rename_i head' z
       cases head' <;> try rfl
       · rename_i op
         cases op <;> try rfl
         all_goals
           exact False.elim
-            (hNoApplyApplyUOp _ z y
-              (by
-                simp [applyApplyApplyApplyUOpNeedsSpecialTranslation])
-              rfl)
+            (hNoApplyApplyUOp _ z y (by trivial) rfl)
 
 theorem eo_to_smt_apply_apply_generic_of_branch_exclusions
     {g x a : Term}
@@ -336,18 +334,21 @@ theorem eo_to_smt_apply_apply_generic_of_branch_exclusions
             hStringsNumOccur, hStringsNumOccurRe, hTuple, hSetUnion,
             hSetInter, hSetMinus, hSetMember, hSetSubset, hSetInsert,
             hSetsDeqDiff, hQdiv, hQdivTotal, hForall, hExists⟩
+        -- An operator the classifier doesn't list reduces it to `False`; each listed one is
+        -- excluded by its hypothesis `UOp op ≠ UOp op`, found by `‹_›` (`contradiction` would
+        -- compare every pair of the 90 hypotheses).
         cases op <;>
-          simp [applyApplyUOpNeedsSpecialTranslation] at hSpecial <;>
-          contradiction)
+          first
+          | exact (hSpecial : False).elim
+          | exact absurd rfl ‹_›)
       (fun idx hEq => hNoUpdate ⟨idx, hEq⟩)
       (fun idx hEq => hNoTupleUpdate ⟨idx, hEq⟩)
       (by
         intro op y hSpecial hEq
         subst g
         cases op <;>
-          simp [applyApplyApplyUOpNeedsSpecialTranslation] at hSpecial
-        all_goals
           first
+          | exact (hSpecial : False).elim
           | exact hApplyUOp.notIte ⟨y, rfl⟩
           | exact hApplyUOp.notStore ⟨y, rfl⟩
           | exact hApplyUOp.notBvite ⟨y, rfl⟩
@@ -360,19 +361,16 @@ theorem eo_to_smt_apply_apply_generic_of_branch_exclusions
           | exact hApplyUOp.notStrReplaceReAll ⟨y, rfl⟩
           | exact hApplyUOp.notStrIndexofRe ⟨y, rfl⟩
           | exact hApplyUOp.notStringsOccurIndex ⟨y, rfl⟩
-          | exact hApplyUOp.notStringsOccurIndexRe ⟨y, rfl⟩
-          | contradiction)
+          | exact hApplyUOp.notStringsOccurIndexRe ⟨y, rfl⟩)
       (by
         intro op w z hSpecial hEq
         subst g
         cases op <;>
-          simp [applyApplyApplyApplyUOpNeedsSpecialTranslation] at hSpecial
-        all_goals
           first
+          | exact (hSpecial : False).elim
           | exact hApplyApplyUOp.notStringsReplaceAllResult ⟨w, z, rfl⟩
           | exact
-              hApplyApplyUOp.notStringsReplaceReAllResult ⟨w, z, rfl⟩
-          | contradiction)
+              hApplyApplyUOp.notStringsReplaceReAllResult ⟨w, z, rfl⟩)
       hNotLam hNoPend
 
 end SubstitutePreservationSupport

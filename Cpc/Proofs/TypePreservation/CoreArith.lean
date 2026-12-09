@@ -359,12 +359,10 @@ theorem eq_term_typeof_of_non_none
     (ht : term_has_non_none_type (SmtTerm.eq t1 t2)) :
     __smtx_typeof (SmtTerm.eq t1 t2) = SmtType.Bool := by
   unfold term_has_non_none_type at ht
-  rw [typeof_eq_eq] at ht
-  rw [typeof_eq_eq]
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq, h1, h2] at ht ⊢
-  all_goals
-    first | exact ht
+  rw [typeof_eq_eq] at ht ⊢
+  revert ht
+  simp only [__smtx_typeof_eq, __smtx_typeof_guard, native_ite]
+  split_ifs <;> simp
 
 /-- Shows that evaluating `not` terms produces values of the expected type. -/
 theorem typeof_value_model_eval_not
@@ -792,9 +790,8 @@ theorem int_binop_args_of_non_none
     (ht : term_has_non_none_type (op t1 t2)) :
     __smtx_typeof t1 = SmtType.Int ∧ __smtx_typeof t2 = SmtType.Int := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [hTy, native_ite, native_Teq, h1, h2] at ht
-  simp
+  simp [hTy, native_ite, native_Teq] at ht
+  exact ⟨ht.1, ht.2.1⟩
 
 /-- The integer-to-integer native-function type used for arithmetic defaults is well formed. -/
 theorem fun_type_wf_int_int :

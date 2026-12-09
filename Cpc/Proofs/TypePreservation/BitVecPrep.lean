@@ -148,8 +148,7 @@ theorem repeat_args_of_non_none
       | _ =>
           simp [__smtx_typeof_repeat, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_repeat] at ht'
+      simp [__smtx_typeof_repeat] at ht'
 
 /-- Derives `zero_extend_args` from `non_none`. -/
 theorem zero_extend_args_of_non_none
@@ -174,8 +173,7 @@ theorem zero_extend_args_of_non_none
       | _ =>
           simp [__smtx_typeof_zero_extend, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_zero_extend] at ht'
+      simp [__smtx_typeof_zero_extend] at ht'
 
 /-- Derives `sign_extend_args` from `non_none`. -/
 theorem sign_extend_args_of_non_none
@@ -200,8 +198,7 @@ theorem sign_extend_args_of_non_none
       | _ =>
           simp [__smtx_typeof_sign_extend, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_sign_extend] at ht'
+      simp [__smtx_typeof_sign_extend] at ht'
 
 /-- Derives `rotate_left_args` from `non_none`. -/
 theorem rotate_left_args_of_non_none
@@ -226,8 +223,7 @@ theorem rotate_left_args_of_non_none
       | _ =>
           simp [__smtx_typeof_rotate_left, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_rotate_left] at ht'
+      simp [__smtx_typeof_rotate_left] at ht'
 
 /-- Derives `rotate_right_args` from `non_none`. -/
 theorem rotate_right_args_of_non_none
@@ -252,8 +248,7 @@ theorem rotate_right_args_of_non_none
       | _ =>
           simp [__smtx_typeof_rotate_right, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_rotate_right] at ht'
+      simp [__smtx_typeof_rotate_right] at ht'
 
 /-- Derives `int_to_bv_args` from `non_none`. -/
 theorem int_to_bv_args_of_non_none
@@ -278,8 +273,7 @@ theorem int_to_bv_args_of_non_none
       | _ =>
           simp [__smtx_typeof_int_to_bv, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_int_to_bv] at ht'
+      simp [__smtx_typeof_int_to_bv] at ht'
 
 /-- Derives `bv_unop_arg` from `non_none`. -/
 theorem bv_unop_arg_of_non_none

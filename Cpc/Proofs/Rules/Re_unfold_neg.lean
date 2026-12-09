@@ -168,9 +168,12 @@ theorem smtx_typeof_re_concat_args_of_reglan (r s : Term) :
       (SmtTerm.re_concat (__eo_to_smt r) (__eo_to_smt s)) =
     SmtType.RegLan at hTy
   rw [typeof_re_concat_eq] at hTy
-  cases hr : __smtx_typeof (__eo_to_smt r) <;>
-    cases hs : __smtx_typeof (__eo_to_smt s) <;>
-    simp [hr, hs, native_ite, native_Teq] at hTy ⊢
+  by_cases hr : __smtx_typeof (__eo_to_smt r) = SmtType.RegLan <;>
+    by_cases hs : __smtx_typeof (__eo_to_smt s) = SmtType.RegLan
+  · exact ⟨hr, hs⟩
+  · simp [hr, hs, native_ite, native_Teq] at hTy
+  · simp [hr, native_ite, native_Teq] at hTy
+  · simp [hr, native_ite, native_Teq] at hTy
 
 theorem smtx_typeof_str_in_re_of_seq_reglan (s r : Term)
     (hs : __smtx_typeof (__eo_to_smt s) = SmtType.Seq SmtType.Char)
@@ -446,7 +449,7 @@ theorem native_unpack_string_substr_split
     exact native_seq_extract_zero_nat xs n hNLe
   have hLenSub :
       native_seq_len xs - Int.ofNat n = Int.ofNat (xs.length - n) := by
-    rw [native_seq_len]
+    simp only [native_seq_len]
     exact (Int.ofNat_sub hNLe).symm
   have hRight :
       native_seq_extract xs i (native_seq_len xs - i) = xs.drop n := by
@@ -619,13 +622,15 @@ theorem reConcat_nil_eval_empty_of_is_list_nil_true
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __smtx_model_eval M (__eo_to_smt nil) =
       SmtValue.RegLan (native_str_to_re ([] : native_String)) := by
-  cases nil <;> try simp [__eo_is_list_nil] at hNil
+  -- `cases hNil` reduces `__eo_is_list_nil` by definition on each shape, so this module never
+  -- makes its equation lemmas or its splitter, which `simp`/`split` would.
+  cases nil <;> try cases hNil
   case Apply f x =>
-    cases f <;> try simp at hNil
+    cases f <;> try cases hNil
     case UOp op =>
-      cases op <;> try simp at hNil
+      cases op <;> try cases hNil
       case str_to_re =>
-        cases x <;> try simp at hNil
+        cases x <;> try cases hNil
         case String s =>
           cases s with
           | nil =>
@@ -635,8 +640,7 @@ theorem reConcat_nil_eval_empty_of_is_list_nil_true
               simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
                 native_str_to_re, impl_native_re_of_list, native_pack_string,
                 native_pack_seq, native_unpack_seq]
-          | cons c cs =>
-              simp at hNil
+          | cons _ _ => cases hNil
 
 private theorem reConcat_smt_value_rel_right_empty_eval
     (M : SmtModel) (x id : Term) (r : SmtRegLan) :
@@ -662,6 +666,7 @@ private theorem reConcat_is_list_nil_boolean_of_ne_stuck (t : Term) :
     t ≠ Term.Stuck ->
     ∃ b, __eo_is_list_nil (Term.UOp UserOp.re_concat) t = Term.Boolean b := by
   intro hNe
+  -- `rfl` reduces `__eo_is_list_nil` on each shape, without its equation lemmas.
   cases t
   case Stuck =>
     exact False.elim (hNe rfl)
@@ -673,18 +678,22 @@ private theorem reConcat_is_list_nil_boolean_of_ne_stuck (t : Term) :
         cases x
         case String s =>
           cases s with
-          | nil =>
-              exact ⟨true, by simp [__eo_is_list_nil]⟩
-          | cons c cs =>
-              exact ⟨false, by simp [__eo_is_list_nil]⟩
-        all_goals
-          exact ⟨false, by simp [__eo_is_list_nil]⟩
-      all_goals
-        exact ⟨false, by simp [__eo_is_list_nil]⟩
-    all_goals
-      exact ⟨false, by simp [__eo_is_list_nil]⟩
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
+          | nil => exact ⟨true, rfl⟩
+          | cons _ _ => exact ⟨false, rfl⟩
+        all_goals exact ⟨false, rfl⟩
+      all_goals exact ⟨false, rfl⟩
+    all_goals exact ⟨false, rfl⟩
+  all_goals exact ⟨false, rfl⟩
+
+/-- Off a cons cell, `__eo_list_singleton_elim_2` returns its argument. -/
+private theorem eo_list_singleton_elim_2_of_not_cons (c : Term)
+    (hCons : ¬ ∃ g head tail, c = Term.Apply (Term.Apply g head) tail) :
+    __eo_list_singleton_elim_2 c = c := by
+  unfold __eo_list_singleton_elim_2
+  split
+  · rfl
+  · exact absurd ⟨_, _, _, rfl⟩ hCons
+  · rfl
 
 theorem reConcat_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) :
@@ -703,92 +712,54 @@ theorem reConcat_singleton_elim_rel_eval
     (__smtx_model_eval M (__eo_to_smt c))
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg :
-              g = Term.UOp UserOp.re_concat :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.re_concat) g head tail hList
-          subst g
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.re_concat) tail =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.re_concat) head tail hList
-          have hTailNe : tail ≠ Term.Stuck := by
-            intro h
-            subst tail
-            simp [__eo_is_list] at hTailList
-          rcases reConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
-          simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
-            native_teq]
-          cases b
-          · exact RuleProofs.smt_value_rel_refl
-              (__smtx_model_eval M (__eo_to_smt (mkReConcat head tail)))
-          · rcases hCan with ⟨rConcat, hConcatEval⟩
-            have hConcatEval' :
-                __smtx_model_eval_re_concat
-                    (__smtx_model_eval M (__eo_to_smt head))
-                    (__smtx_model_eval M (__eo_to_smt tail)) =
-                  SmtValue.RegLan rConcat := by
-              change __smtx_model_eval M
-                  (SmtTerm.re_concat (__eo_to_smt head) (__eo_to_smt tail)) =
-                SmtValue.RegLan rConcat at hConcatEval
-              simpa [__smtx_model_eval] using hConcatEval
-            cases hHeadEval : __smtx_model_eval M (__eo_to_smt head) with
-            | RegLan rHead =>
-                exact RuleProofs.smt_value_rel_symm _ _
-                  (reConcat_smt_value_rel_right_empty_eval M
-                    head tail rHead hHeadEval
-                    (reConcat_nil_eval_empty_of_is_list_nil_true M tail hNil))
-            | NotValue =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Boolean b =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Numeral n =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Real q =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Binary i n =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Fun s T U =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Char c =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Seq s =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Map m =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Set m =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | UValue i e =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | DtCons s d i =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-            | Apply f x =>
-                cases hTailEval : __smtx_model_eval M (__eo_to_smt tail) <;>
-                  simp [__smtx_model_eval_re_concat, hHeadEval, hTailEval] at hConcatEval'
-      | _ =>
-          simpa [__eo_list_singleton_elim_2] using
-            RuleProofs.smt_value_rel_refl _
-  | _ =>
-      simpa [__eo_list_singleton_elim_2] using
-        RuleProofs.smt_value_rel_refl _
+  by_cases hCons : ∃ g head tail, c = Term.Apply (Term.Apply g head) tail
+  swap
+  · rw [eo_list_singleton_elim_2_of_not_cons c hCons]
+    exact RuleProofs.smt_value_rel_refl _
+  rcases hCons with ⟨g, head, tail, rfl⟩
+  have hg :
+      g = Term.UOp UserOp.re_concat :=
+    eo_is_list_cons_head_eq_of_true
+      (Term.UOp UserOp.re_concat) g head tail hList
+  subst g
+  have hTailList :
+      __eo_is_list (Term.UOp UserOp.re_concat) tail =
+        Term.Boolean true :=
+    eo_is_list_tail_true_of_cons_self
+      (Term.UOp UserOp.re_concat) head tail hList
+  have hTailNe : tail ≠ Term.Stuck := by
+    intro h
+    subst tail
+    simp [__eo_is_list] at hTailList
+  rcases reConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+    ⟨b, hNil⟩
+  simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
+    native_teq]
+  cases b
+  · exact RuleProofs.smt_value_rel_refl
+      (__smtx_model_eval M (__eo_to_smt (mkReConcat head tail)))
+  · rcases hCan with ⟨rConcat, hConcatEval⟩
+    have hConcatEval' :
+        __smtx_model_eval_re_concat
+            (__smtx_model_eval M (__eo_to_smt head))
+            (__smtx_model_eval M (__eo_to_smt tail)) =
+          SmtValue.RegLan rConcat := by
+      change __smtx_model_eval M
+          (SmtTerm.re_concat (__eo_to_smt head) (__eo_to_smt tail)) =
+        SmtValue.RegLan rConcat at hConcatEval
+      simpa [__smtx_model_eval] using hConcatEval
+    -- The tail is the empty regular language, so only a regular-language head
+    -- evaluates `re_concat` to a regular language.
+    have hTailEval := reConcat_nil_eval_empty_of_is_list_nil_true M tail hNil
+    rw [hTailEval] at hConcatEval'
+    cases hHeadEval : __smtx_model_eval M (__eo_to_smt head) with
+    | RegLan rHead =>
+        exact RuleProofs.smt_value_rel_symm _ _
+          (reConcat_smt_value_rel_right_empty_eval M
+            head tail rHead hHeadEval hTailEval)
+    | _ =>
+        rw [hHeadEval] at hConcatEval'
+        cases hConcatEval'
 
 theorem reConcat_singleton_elim_list_of_ne_stuck (c : Term) :
     __eo_list_singleton_elim (Term.UOp UserOp.re_concat) c ≠ Term.Stuck ->
@@ -818,36 +789,33 @@ theorem reConcat_singleton_elim_has_reglan_type (c : Term) :
     SmtType.RegLan
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg :
-              g = Term.UOp UserOp.re_concat :=
-            eo_is_list_cons_head_eq_of_true
-              (Term.UOp UserOp.re_concat) g head tail hList
-          subst g
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.re_concat) tail =
-                Term.Boolean true :=
-            eo_is_list_tail_true_of_cons_self
-              (Term.UOp UserOp.re_concat) head tail hList
-          have hTailNe : tail ≠ Term.Stuck := by
-            intro h
-            subst tail
-            simp [__eo_is_list] at hTailList
-          rcases reConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
-          have hArgs := smtx_typeof_re_concat_args_of_reglan head tail hTy
-          simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
-            native_teq]
-          cases b
-          · exact hTy
-          · exact hArgs.1
-      | _ =>
-          simpa [__eo_list_singleton_elim_2] using hTy
-  | _ =>
-      simpa [__eo_list_singleton_elim_2] using hTy
+  by_cases hCons : ∃ g head tail, c = Term.Apply (Term.Apply g head) tail
+  swap
+  · rw [eo_list_singleton_elim_2_of_not_cons c hCons]
+    exact hTy
+  rcases hCons with ⟨g, head, tail, rfl⟩
+  have hg :
+      g = Term.UOp UserOp.re_concat :=
+    eo_is_list_cons_head_eq_of_true
+      (Term.UOp UserOp.re_concat) g head tail hList
+  subst g
+  have hTailList :
+      __eo_is_list (Term.UOp UserOp.re_concat) tail =
+        Term.Boolean true :=
+    eo_is_list_tail_true_of_cons_self
+      (Term.UOp UserOp.re_concat) head tail hList
+  have hTailNe : tail ≠ Term.Stuck := by
+    intro h
+    subst tail
+    simp [__eo_is_list] at hTailList
+  rcases reConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+    ⟨b, hNil⟩
+  have hArgs := smtx_typeof_re_concat_args_of_reglan head tail hTy
+  simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
+    native_teq]
+  cases b
+  · exact hTy
+  · exact hArgs.1
 
 theorem smt_eval_seq_char_of_smt_type_seq_char
     (M : SmtModel) (hM : model_wf M) (t : SmtTerm) :
@@ -1854,16 +1822,19 @@ theorem re_unfold_neg_concat_singleton_ne_of_ne_stuck
   change __mk_re_unfold_neg t
       (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2) ≠
     Term.Stuck at h
-  cases t <;> simp [__mk_re_unfold_neg] at h
-  all_goals
-    have hBody₁ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
-    have hBody₂ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₁
-    have hBody₃ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₂
-    have hBody₄ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₃
-    have hOrFun := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBody₄
-    have hNotRight := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOrFun
-    have hRightIn := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hNotRight
-    exact eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRightIn
+  by_cases ht : t = Term.Stuck
+  · subst ht
+    exact absurd rfl h
+  -- `ht` passes the `Stuck` arm of `__mk_re_unfold_neg`.
+  simp only [__mk_re_unfold_neg] at h
+  have hBody₁ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
+  have hBody₂ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₁
+  have hBody₃ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₂
+  have hBody₄ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₃
+  have hOrFun := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBody₄
+  have hNotRight := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOrFun
+  have hRightIn := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hNotRight
+  exact eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRightIn
 
 private theorem re_unfold_neg_star_eq_formula_of_ne_stuck (t r1 : Term) :
     __mk_re_unfold_neg t (mkReMult r1) ≠ Term.Stuck ->
@@ -1873,10 +1844,13 @@ private theorem re_unfold_neg_star_eq_formula_of_ne_stuck (t r1 : Term) :
   change __mk_re_unfold_neg t
       (Term.Apply (Term.UOp UserOp.re_mult) r1) =
     reUnfoldNegStarFormula t r1
-  cases t <;>
-    simp [__mk_re_unfold_neg, reUnfoldNegStarFormula,
-      reUnfoldNegStarBody, qforallIdx, mkNot, mkAnd, mkOr, mkEq, mkLeq,
-      mkLt, mkStrLen, mkSubstr, mkStrInRe, mkNeg, mkReMult] at h ⊢
+  by_cases ht : t = Term.Stuck
+  · subst ht
+    exact absurd rfl h
+  -- `ht` passes the `Stuck` arm of `__mk_re_unfold_neg`.
+  simp [__mk_re_unfold_neg, reUnfoldNegStarFormula,
+    reUnfoldNegStarBody, qforallIdx, mkNot, mkAnd, mkOr, mkEq, mkLeq,
+    mkLt, mkStrLen, mkSubstr, mkStrInRe, mkNeg, mkReMult]
 
 theorem re_unfold_neg_concat_eq_formula_of_ne_stuck
     (t r1 r2 : Term) :
@@ -1887,26 +1861,28 @@ theorem re_unfold_neg_concat_eq_formula_of_ne_stuck
   change __mk_re_unfold_neg t
       (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r1) r2) =
     reUnfoldNegConcatFormula t r1 r2
-  cases t <;> try (simp [__mk_re_unfold_neg] at h)
-  all_goals
-    simp [__mk_re_unfold_neg] at h ⊢
-    have hBody₁ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
-    have hBody₂ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₁
-    have hBody₃ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₂
-    have hBody₄ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₃
-    have hOrFun := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBody₄
-    have hNotRight := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOrFun
-    have hRightIn := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hNotRight
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₁]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₂]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₃]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₄]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hOrFun]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hNotRight]
-    rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hRightIn]
-    try simp [reUnfoldNegConcatFormula, reUnfoldNegConcatBody, qforallIdx,
-      mkNot, mkOr, mkLt, mkStrLen, mkSubstr, mkStrInRe, mkNeg, mkReConcat]
+  by_cases ht : t = Term.Stuck
+  · subst ht
+    exact absurd rfl h
+  -- `ht` passes the `Stuck` arm of `__mk_re_unfold_neg`.
+  simp only [__mk_re_unfold_neg] at h ⊢
+  have hBody₁ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
+  have hBody₂ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₁
+  have hBody₃ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₂
+  have hBody₄ := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hBody₃
+  have hOrFun := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hBody₄
+  have hNotRight := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOrFun
+  have hRightIn := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hNotRight
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₁]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₂]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₃]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hBody₄]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hOrFun]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hNotRight]
+  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hRightIn]
+  try simp [reUnfoldNegConcatFormula, reUnfoldNegConcatBody, qforallIdx,
+    mkNot, mkOr, mkLt, mkStrLen, mkSubstr, mkStrInRe, mkNeg, mkReConcat]
 
 private theorem re_unfold_neg_nonstuck_shape (p : Term) :
     __eo_prog_re_unfold_neg (Proof.pf p) ≠ Term.Stuck ->
@@ -1914,27 +1890,12 @@ private theorem re_unfold_neg_nonstuck_shape (p : Term) :
       p = mkNot (mkStrInRe t r) ∧
       __eo_prog_re_unfold_neg (Proof.pf p) = __mk_re_unfold_neg t r := by
   intro h
-  cases p with
-  | Apply f inner =>
-      cases f with
-      | UOp op =>
-          cases op <;> try (simp [__eo_prog_re_unfold_neg] at h)
-          case not =>
-            cases inner with
-            | Apply f2 r =>
-                cases f2 with
-                | Apply op2 t =>
-                    cases op2 with
-                    | UOp op3 =>
-                        cases op3 <;>
-                          try (simp at h)
-                        case str_in_re =>
-                          exact ⟨t, r, rfl, rfl⟩
-                    | _ => simp at h
-                | _ => simp at h
-            | _ => simp at h
-      | _ => simp [__eo_prog_re_unfold_neg] at h
-  | _ => simp [__eo_prog_re_unfold_neg] at h
+  -- Only the premise shape of the program's main arm avoids its stuck arm.
+  unfold __eo_prog_re_unfold_neg at h
+  split at h <;> try contradiction
+  next t r heqPf =>
+    cases heqPf
+    exact ⟨t, r, rfl, rfl⟩
 
 end RuleProofs
 

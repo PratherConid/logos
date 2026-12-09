@@ -114,14 +114,17 @@ private theorem term_apply_ne_stuck (f a : Term) :
 
 private theorem seq_empty_seq_ne_stuck (T : Term) :
     __seq_empty (Term.Apply Term.Seq T) ≠ Term.Stuck := by
-  cases T <;> simp [__seq_empty, Term.Seq]
-  case UOp op =>
-    cases op <;> simp [__seq_empty, Term.Seq]
+  -- Only `Seq Char` has an arm of its own; every other `T` takes the catch-all.
+  by_cases hT : T = Term.UOp UserOp.Char
+  · subst hT
+    simp [__seq_empty]
+  · simp [__seq_empty, hT]
 
 private theorem mk_apply_apply_eq (f a b : Term)
     (hB : b ≠ Term.Stuck) :
     __eo_mk_apply (Term.Apply f a) b = Term.Apply (Term.Apply f a) b := by
-  cases b <;> simp [__eo_mk_apply] at hB ⊢
+  -- `hB` discharges the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 theorem generated_base_conclusion_eq
     (t pat repl pre post T : Term)
@@ -256,9 +259,9 @@ theorem prog_first_concat_info
     have e12 := RuleProofs.eq_of_eo_eq_true _ _ h12
     subst_vars
     refine ⟨rfl, rfl, rfl, ?_⟩
-    simp [__eo_requires, __eo_eq, __eo_and, SmtEval.native_ite, native_teq,
-      native_and, SmtEval.native_not, firstConcatConclusion, firstConcatLeft,
-      firstConcatRight, firstConcatSource]
+    -- `hGuard` closes the guard, so `__eo_eq`'s equation lemmas are not needed.
+    simp [hGuard, __eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not,
+      firstConcatConclusion, firstConcatLeft, firstConcatRight, firstConcatSource]
 
 theorem prog_base_info
     (t pat repl pre post P1 P2 P3 : Term)
@@ -271,7 +274,9 @@ theorem prog_base_info
       __eo_prog_str_replace_find_base t pat repl pre post
           (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) =
         baseGeneratedConclusion t pat repl pre post := by
-  unfold __eo_prog_str_replace_find_base at hProg
+  -- Unfolded in the goal too: `simp` then reduces the match, without the program's equation
+  -- lemmas.
+  unfold __eo_prog_str_replace_find_base at hProg ⊢
   split at hProg <;> try contradiction
   next heq1 heq2 heq3 =>
     cases heq1
@@ -314,10 +319,8 @@ theorem prog_base_info
     have e12 := RuleProofs.eq_of_eo_eq_true _ _ h12
     subst_vars
     refine ⟨rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_replace_find_base, __eo_requires, __eo_eq,
-      __eo_and, SmtEval.native_ite, native_teq, native_and,
-      SmtEval.native_not, baseGeneratedConclusion, baseGeneratedRight,
-      baseLeft]
+    simp [hGuard, __eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not,
+      baseGeneratedConclusion, baseGeneratedRight, baseLeft]
 
 theorem typed_first_concat
     (t tail pat repl pre post P1 P2 P3 T : Term)

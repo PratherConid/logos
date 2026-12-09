@@ -151,22 +151,7 @@ theorem strConcat_is_list_nil_seq_empty_typeof_of_seq
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
     __eo_is_list_nil (Term.UOp UserOp.str_concat)
       (__seq_empty (__eo_typeof x)) = Term.Boolean true :=
-  have hEmpty : __seq_empty (__eo_typeof x) ≠ Term.Stuck :=
-    seq_empty_typeof_ne_stuck_of_smt_type_seq x T hxTy
-  by
-    cases hA : __eo_typeof x <;>
-      simp [hA, __seq_empty, __eo_is_list_nil, __eo_is_list_nil_str_concat,
-        __eo_eq, native_teq] at hEmpty ⊢
-    case Apply f a =>
-      cases f with
-      | UOp op =>
-          cases op <;> try rfl
-          case Seq =>
-            cases a <;> try rfl
-            case UOp op =>
-              cases op <;> try rfl
-      | _ =>
-          rfl
+  eo_is_list_nil_str_concat_seq_empty_typeof_of_seq x T hxTy
 
 theorem strConcat_smt_value_rel_right_empty_typeof
     (M : SmtModel) (hM : model_wf M) (x : Term) (T : SmtType)
@@ -417,7 +402,7 @@ theorem smt_value_rel_str_concat_list_nil_right_empty_eval
     case Seq U =>
       rw [model_eval_seq_empty_eq] at hNilEval ⊢
       simp [__smtx_model_eval_str_concat, native_seq_concat]
-      rw [native_unpack_seq, List.append_nil]
+      simp only [native_unpack_seq, List.append_nil]
       change RuleProofs.smt_seq_rel
         (native_pack_seq (__smtx_elem_typeof_seq_value sx)
           (native_unpack_seq sx)) sx

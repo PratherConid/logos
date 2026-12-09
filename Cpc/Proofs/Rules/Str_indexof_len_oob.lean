@@ -23,28 +23,18 @@ private theorem eo_typeof_str_indexof_args_of_ne_stuck
     (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
     ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
       C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_indexof] at h ⊢
-  case Apply fA aA =>
-    cases fA <;> simp at h ⊢
-    case UOp opA =>
-      cases opA <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply fB aB =>
-          cases fB <;> simp at h ⊢
-          case UOp opB =>
-            cases opB <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case UOp opC =>
-                cases opC <;> simp at h ⊢
-                case Int =>
-                  have hCond : __eo_eq aA aB = Term.Boolean true :=
-                    support_eo_requires_cond_eq_of_non_stuck h
-                  have hBA : aB = aA :=
-                    support_eq_of_eo_eq_true aA aB hCond
-                  subst aB
-                  simp
+  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_indexof at h
+  split at h
+  next aA aB =>
+    have hCond : __eo_eq aA aB = Term.Boolean true :=
+      support_eo_requires_cond_eq_of_non_stuck h
+    have hBA : aB = aA :=
+      support_eq_of_eo_eq_true aA aB hCond
+    subst aB
+    exact ⟨aA, rfl, rfl, rfl⟩
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -98,15 +88,18 @@ private theorem program_info (t s w ss n P Q : Term)
     (h : __eo_prog_str_indexof_len_oob t s w ss n (Proof.pf P) (Proof.pf Q) ≠ Term.Stuck) :
     P = lengthPremise t s ∧ Q = positivePremise w ∧
     __eo_prog_str_indexof_len_oob t s w ss n (Proof.pf P) (Proof.pf Q) = conclusion t s w ss n := by
-  unfold __eo_prog_str_indexof_len_oob at h
-  split at h <;> try contradiction
+  -- Split with `h` reverted, so that the goal's copy of the program becomes the arm too,
+  -- without the program's equation lemmas.
+  revert h
+  unfold __eo_prog_str_indexof_len_oob
+  split <;> intro h <;> try contradiction
   next hp hq =>
     cases hp
     cases hq
     rcases StrEqReplSupport.eqs_of_requires3_and_eq_true_not_stuck h with ⟨ht, hs, hw⟩
     subst_vars
     refine ⟨rfl, rfl, ?_⟩
-    simp [__eo_prog_str_indexof_len_oob, __eo_requires, __eo_eq, __eo_and,
+    simp [__eo_requires, __eo_eq, __eo_and,
       native_ite, native_teq, native_and, SmtEval.native_not, conclusion, lhs, needle, mkConcat]
 
 private theorem needle_type (s w ss : Term) (T : SmtType)

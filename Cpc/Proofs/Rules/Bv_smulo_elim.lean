@@ -764,13 +764,7 @@ private theorem smScanRec_eq_or_scanPair
   | zero =>
       simp [smScanRec, scanPair]
   | succ len ih =>
-      simp [smScanRec, scanPair, ih]
-      let next := X.testBit (W - 1 - start) || ppc
-      let tail :=
-        scanPair W X Y (start + 2) len
-          (X.testBit (W - 1 - (start + 1)) || next)
-      cases res <;> cases Y.testBit (start + 1) <;>
-        cases next <;> cases tail <;> rfl
+      simp [smScanRec, scanPair, ih, Bool.or_assoc]
 
 private theorem smScanRec_iff_highPair {W X Y : Nat}
     (hW : 2 ≤ W) (hX : X < 2 ^ W) :
@@ -1073,7 +1067,7 @@ private theorem native_binary_uts_signedMag
   cases hs : A.testBit W
   · have hlt : A < 2 ^ W := lt_two_pow_of_top_bit_false hA hs
     simp only [signedMag, hs, ↓reduceIte]
-    rw [native_binary_uts]
+    simp only [native_binary_uts]
     change
       native_zplus
           (native_zmult 2
@@ -1120,7 +1114,7 @@ private theorem native_binary_uts_signedMag
         rw [h, Nat.mod_eq_of_lt hlowLt]
       exact hmodNat
     simp only [signedMag, hs, ↓reduceIte]
-    rw [native_binary_uts]
+    simp only [native_binary_uts]
     change
       native_zplus
           (native_zmult 2
@@ -2461,9 +2455,7 @@ private theorem smulo_rec_eval
         rw [hNewPpcEq]
         have h := eval_bvor_term M ppc xaOrZero ppcB
           (X.testBit (W - 1 - start)) hppcEval hXaOrZeroEval
-        cases hpv : ppcB <;>
-          cases hxv : X.testBit (W - 1 - start) <;>
-          simpa [newPpcB, hpv, hxv] using h
+        simpa [newPpcB, Bool.or_comm] using h
       have hNewPpcNe : newPpc ≠ Term.Stuck :=
         term_ne_stuck_of_eval_bv1 M newPpc newPpcB hNewPpcEval
       let nilAnd := __eo_nil (Term.UOp UserOp.bvand) (__eo_typeof v1Raw)

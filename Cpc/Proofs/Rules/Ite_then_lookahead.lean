@@ -70,7 +70,8 @@ private theorem prog_ite_then_lookahead_eq_of_ne_stuck (c1 x1 y1 z1 : Term) :
         (Term.Apply (Term.Apply (Term.Apply Term.ite c1) x1) z1) := by
   intro hC1 hX1 hY1 hZ1
   unfold __eo_prog_ite_then_lookahead
-  split <;> simp_all
+  -- The four `Stuck` arms contradict the hypotheses; the last arm is the result.
+  split <;> first | rfl | contradiction
 
 private theorem args_of_prog_ite_then_lookahead_bool (c1 x1 y1 z1 : Term) :
     c1 ≠ Term.Stuck ->

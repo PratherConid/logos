@@ -27,7 +27,12 @@ private theorem prog_eq_ite_lift_eq_of_ne_stuck (C1 t1 s1 r1 : Term) :
           (Term.Apply (Term.Apply Term.eq s1) r1)) := by
   intro hC1 ht1 hs1 hr1
   unfold __eo_prog_eq_ite_lift
-  split <;> simp_all
+  split
+  · exact absurd rfl hC1
+  · exact absurd rfl ht1
+  · exact absurd rfl hs1
+  · exact absurd rfl hr1
+  · rfl
 
 private theorem eo_typeof_eq_bool_same (A B : Term) :
     __eo_typeof_eq A B = Term.Bool ->

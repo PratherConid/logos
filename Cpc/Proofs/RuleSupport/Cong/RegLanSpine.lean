@@ -829,10 +829,16 @@ private def arrayDeqDiffType : SmtType -> SmtType -> SmtType
 private theorem typeof_arrayDeqDiffTerm_eq (a b : SmtTerm) :
     __smtx_typeof (arrayDeqDiffTerm a b) =
       arrayDeqDiffType (__smtx_typeof a) (__smtx_typeof b) := by
-  unfold arrayDeqDiffTerm
-  cases hA : __smtx_typeof a <;> cases hB : __smtx_typeof b <;>
-    simp [__eo_to_smt_array_deq_diff, typeof_map_diff_eq,
-      __smtx_typeof_map_diff, arrayDeqDiffType, hA, hB]
+  unfold arrayDeqDiffTerm __eo_to_smt_array_deq_diff
+  split
+  · next hA hB =>
+    simp [typeof_map_diff_eq, __smtx_typeof_map_diff, arrayDeqDiffType, hA, hB]
+  · next hNe =>
+    rw [TranslationProofs.smtx_typeof_none]
+    unfold arrayDeqDiffType
+    split
+    · next hA hB => exact (hNe _ _ _ _ hA hB).elim
+    · rfl
 
 private theorem array_deq_diff_args_non_reg_of_non_none
     (a b : SmtTerm) :
@@ -896,11 +902,13 @@ theorem congTrueSpine_array_deq_diff_eq_true
       array_deq_diff_args_non_reg_of_non_none
       (by
         intro a b a' b' ha hb hea heb
-        unfold arrayDeqDiffTerm
-        cases hA : __smtx_typeof a <;> cases hB : __smtx_typeof b <;>
-          rw [← ha, ← hb] <;>
-          simp [__eo_to_smt_array_deq_diff, smtx_model_eval_map_diff_term_eq,
-            hA, hB, hea, heb] at ha hb hea heb ⊢)
+        unfold arrayDeqDiffTerm __eo_to_smt_array_deq_diff
+        rw [← ha, ← hb]
+        -- Variables, so that `split` reduces both sides' matches at once.
+        generalize __smtx_typeof a = A, __smtx_typeof b = B
+        split
+        · simp [smtx_model_eval_map_diff_term_eq, hea, heb]
+        · rfl)
       x₁ x₂ rhs
 
 private def setsDeqDiffTerm (a b : SmtTerm) : SmtTerm :=
@@ -914,10 +922,16 @@ private def setsDeqDiffType : SmtType -> SmtType -> SmtType
 private theorem typeof_setsDeqDiffTerm_eq (a b : SmtTerm) :
     __smtx_typeof (setsDeqDiffTerm a b) =
       setsDeqDiffType (__smtx_typeof a) (__smtx_typeof b) := by
-  unfold setsDeqDiffTerm
-  cases hA : __smtx_typeof a <;> cases hB : __smtx_typeof b <;>
-    simp [__eo_to_smt_sets_deq_diff, typeof_map_diff_eq,
-      __smtx_typeof_map_diff, setsDeqDiffType, hA, hB]
+  unfold setsDeqDiffTerm __eo_to_smt_sets_deq_diff
+  split
+  · next hA hB =>
+    simp [typeof_map_diff_eq, __smtx_typeof_map_diff, setsDeqDiffType, hA, hB]
+  · next hNe =>
+    rw [TranslationProofs.smtx_typeof_none]
+    unfold setsDeqDiffType
+    split
+    · next hA hB => exact (hNe _ _ hA hB).elim
+    · rfl
 
 private theorem sets_deq_diff_args_non_reg_of_non_none
     (a b : SmtTerm) :
@@ -980,11 +994,13 @@ theorem congTrueSpine_sets_deq_diff_eq_true
       sets_deq_diff_args_non_reg_of_non_none
       (by
         intro a b a' b' ha hb hea heb
-        unfold setsDeqDiffTerm
-        cases hA : __smtx_typeof a <;> cases hB : __smtx_typeof b <;>
-          rw [← ha, ← hb] <;>
-          simp [__eo_to_smt_sets_deq_diff, smtx_model_eval_map_diff_term_eq,
-            hA, hB, hea, heb] at ha hb hea heb ⊢)
+        unfold setsDeqDiffTerm __eo_to_smt_sets_deq_diff
+        rw [← ha, ← hb]
+        -- Variables, so that `split` reduces both sides' matches at once.
+        generalize __smtx_typeof a = A, __smtx_typeof b = B
+        split
+        · simp [smtx_model_eval_map_diff_term_eq, hea, heb]
+        · rfl)
       x₁ x₂ rhs
 
 private theorem smtx_model_eval_seq_diff_term_eq
@@ -1820,7 +1836,8 @@ theorem congTypeSpine_dt_sel_eq_has_bool_type
         __smtx_typeof
           (SmtTerm.Apply (__eo_to_smt (Term.DtSel s d i j))
             (__eo_to_smt y))
-    cases __eo_to_smt (Term.DtSel s d i j) <;>
+    rw [TranslationProofs.eo_to_smt_term_dt_sel]
+    cases TranslationProofs.__eo_reserved_datatype_name s <;>
       simp [__smtx_typeof, hArgTy]
   exact RuleProofs.eo_has_bool_type_eq_of_same_smt_type
     (Term.Apply (Term.DtSel s d i j) x)
@@ -1879,7 +1896,8 @@ theorem congTrueSpine_dt_sel_eq_true
     rw [TranslationProofs.eo_to_smt_term_dt_sel]
     cases hRes : TranslationProofs.__eo_reserved_datatype_name s
     · simp [native_ite]
-      rw [__smtx_model_eval, __smtx_model_eval, hEvalArg]
+      simp only [__smtx_model_eval]
+      rw [hEvalArg]
       exact (RuleProofs.smt_value_rel_iff_model_eval_eq_true _ _).mp
         (RuleProofs.smt_value_rel_refl _)
     · simp [native_ite, __smtx_model_eval]
@@ -1990,28 +2008,14 @@ private theorem eo_to_smt_exists_type_congr_body :
         __smtx_typeof (__eo_to_smt_exists xs a) =
           __smtx_typeof (__eo_to_smt_exists xs b) := by
   intro xs a b hTy
-  cases xs <;> try rfl
-  case __eo_List_nil =>
-    exact hTy
-  case Apply f tail =>
-    cases f <;> try rfl
-    case Apply f' head =>
-      cases f' <;> try rfl
-      case __eo_List_cons =>
-        cases head <;> try rfl
-        case Var name T =>
-          cases name <;> try rfl
-          case String s =>
-            change
-              __smtx_typeof
-                  (SmtTerm.exists s (__eo_to_smt_type T)
-                    (__eo_to_smt_exists tail a)) =
-                __smtx_typeof
-                  (SmtTerm.exists s (__eo_to_smt_type T)
-                    (__eo_to_smt_exists tail b))
-            rw [smtx_typeof_exists_term_eq, smtx_typeof_exists_term_eq]
-            rw [eo_to_smt_exists_type_congr_body tail a b hTy]
+  unfold __eo_to_smt_exists
+  split
+  · exact hTy
+  · rw [smtx_typeof_exists_term_eq, smtx_typeof_exists_term_eq,
+      eo_to_smt_exists_type_congr_body _ a b hTy]
+  · rfl
 termination_by xs a b _ => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem exists_translation_arg_is_cons
     (xs body : Term) :
@@ -2021,31 +2025,17 @@ theorem exists_translation_arg_is_cons
       xs = Term.Apply (Term.Apply Term.__eo_List_cons head) tail := by
   intro hTrans
   unfold RuleProofs.eo_has_smt_translation at hTrans
-  cases xs
-  all_goals
-    try
-      exfalso
-      apply hTrans
-      change __smtx_typeof SmtTerm.None = SmtType.None
-      exact TranslationProofs.smtx_typeof_none
-  case Apply f tail =>
-    cases f
-    all_goals
-      try
-        exfalso
-        apply hTrans
-        change __smtx_typeof SmtTerm.None = SmtType.None
-        exact TranslationProofs.smtx_typeof_none
-    case Apply f' head =>
-      cases f'
-      all_goals
-        try
-          exfalso
-          apply hTrans
-          change __smtx_typeof SmtTerm.None = SmtType.None
-          exact TranslationProofs.smtx_typeof_none
-      case __eo_List_cons =>
-        exact ⟨head, tail, rfl⟩
+  by_cases hNil : xs = Term.__eo_List_nil
+  · subst hNil
+    exact absurd TranslationProofs.smtx_typeof_none hTrans
+  · -- Past the empty-list arm, the translation is `__eo_to_smt_exists`: the simp discharger
+    -- proves the arm's side condition from `hNil`.
+    simp only [__eo_to_smt] at hTrans
+    unfold __eo_to_smt_exists at hTrans
+    split at hTrans
+    · exact absurd rfl hNil
+    · exact ⟨_, _, rfl⟩
+    · exact absurd TranslationProofs.smtx_typeof_none hTrans
 
 theorem forall_translation_arg_is_cons
     (xs body : Term) :
@@ -2055,34 +2045,18 @@ theorem forall_translation_arg_is_cons
       xs = Term.Apply (Term.Apply Term.__eo_List_cons head) tail := by
   intro hTrans
   unfold RuleProofs.eo_has_smt_translation at hTrans
-  cases xs
-  all_goals
-    try
-      exfalso
-      apply hTrans
-      change __smtx_typeof (SmtTerm.not SmtTerm.None) = SmtType.None
-      rw [typeof_not_eq, TranslationProofs.smtx_typeof_none]
-      rfl
-  case Apply f tail =>
-    cases f
-    all_goals
-      try
-        exfalso
-        apply hTrans
-        change __smtx_typeof (SmtTerm.not SmtTerm.None) = SmtType.None
-        rw [typeof_not_eq, TranslationProofs.smtx_typeof_none]
-        rfl
-    case Apply f' head =>
-      cases f'
-      all_goals
-        try
-          exfalso
-          apply hTrans
-          change __smtx_typeof (SmtTerm.not SmtTerm.None) = SmtType.None
-          rw [typeof_not_eq, TranslationProofs.smtx_typeof_none]
-          rfl
-      case __eo_List_cons =>
-        exact ⟨head, tail, rfl⟩
+  by_cases hNil : xs = Term.__eo_List_nil
+  · subst hNil
+    exact absurd TranslationProofs.smtx_typeof_none hTrans
+  · -- Past the empty-list arm, the translation is `__eo_to_smt_exists`: the simp discharger
+    -- proves the arm's side condition from `hNil`.
+    simp only [__eo_to_smt] at hTrans
+    unfold __eo_to_smt_exists at hTrans
+    split at hTrans
+    · exact absurd rfl hNil
+    · exact ⟨_, _, rfl⟩
+    · rw [typeof_not_eq, TranslationProofs.smtx_typeof_none] at hTrans
+      exact absurd rfl hTrans
 
 theorem exists_arg_not_eq_bool_of_translation
     (xs ys body : Term) :

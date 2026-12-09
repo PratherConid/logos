@@ -44,6 +44,30 @@ private theorem arith_poly_norm_atom_denote_real_str_len_nonneg_of_rational
     dsimp [native_int_to_real, native_seq_len]
     exact_mod_cast Int.natCast_nonneg (native_unpack_seq x).length
 
+/-- `__smtx_model_eval_mult` gives a real only from two reals. -/
+private theorem smtx_model_eval_mult_eq_real {x y : SmtValue} {q : native_Real} :
+    __smtx_model_eval_mult x y = SmtValue.Real q ->
+    ∃ qx qy, x = SmtValue.Real qx ∧ y = SmtValue.Real qy ∧ q = native_rmult qx qy := by
+  intro h
+  unfold __smtx_model_eval_mult at h
+  split at h
+  · cases h
+  · cases h
+    exact ⟨_, _, rfl, rfl, rfl⟩
+  · cases h
+
+/-- `__smtx_model_eval_plus` gives a real only from two reals. -/
+private theorem smtx_model_eval_plus_eq_real {x y : SmtValue} {q : native_Real} :
+    __smtx_model_eval_plus x y = SmtValue.Real q ->
+    ∃ qx qy, x = SmtValue.Real qx ∧ y = SmtValue.Real qy ∧ q = native_rplus qx qy := by
+  intro h
+  unfold __smtx_model_eval_plus at h
+  split at h
+  · cases h
+  · cases h
+    exact ⟨_, _, rfl, rfl, rfl⟩
+  · cases h
+
 private theorem str_arith_entail_simple_rec_mon_denote_nonneg
     (M : SmtModel) (tail : Term)
     (hTailNonneg :
@@ -83,37 +107,37 @@ private theorem str_arith_entail_simple_rec_mon_denote_nonneg
                   | Apply fArg s =>
                       cases fArg with
                       | UOp op =>
-                          cases op <;> simp [__str_arith_entail_simple_rec] at hSimple
-                          case str_len =>
-                            cases hAtom :
-                                arith_poly_norm_atom_denote_real M
-                                  (Term.Apply (Term.UOp UserOp.str_len) s) <;>
-                              cases hRest : arith_mvar_denote_real M rest <;>
-                              simp [arith_mon_denote_real, arith_mvar_denote_real, hAtom,
-                                hRest, __smtx_model_eval_mult] at hDen
-                            case Real.Real qa qr =>
-                              have hRestMon :
-                                  arith_mon_denote_real M
-                                      (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon)
-                                        rest) (Term.Rational c)) =
-                                    SmtValue.Real (native_rmult c qr) := by
-                                simp [arith_mon_denote_real, hRest, __smtx_model_eval_mult,
-                                  native_rmult]
-                              have hRec :=
-                                str_arith_entail_simple_rec_mon_denote_nonneg M tail
-                                  hTailNonneg rest c (native_rmult c qr) hSimple hRestMon
-                              have hAtomNonneg :
-                                  0 ≤ qa :=
-                                arith_poly_norm_atom_denote_real_str_len_nonneg_of_rational M s hAtom
-                              have hProdRaw : (0 : native_Real) ≤ (c : native_Real) * (qa * qr) := by
-                                have hMul : 0 ≤ qa * (c * qr) :=
-                                  mul_nonneg hAtomNonneg hRec.1
-                                rw [show (c : native_Real) * (qa * qr) = qa * (c * qr) by ring]
-                                exact hMul
-                              have hProd : 0 ≤ qm := by
-                                rw [← hDen]
-                                exact hProdRaw
-                              exact ⟨hProd, hRec.2⟩
+                          -- Only a `str_len` atom continues the recursion.
+                          by_cases hOp : op = UserOp.str_len
+                          case neg =>
+                            simp [__str_arith_entail_simple_rec, hOp] at hSimple
+                          subst hOp
+                          simp [__str_arith_entail_simple_rec] at hSimple
+                          simp only [arith_mon_denote_real, arith_mvar_denote_real] at hDen
+                          rcases smtx_model_eval_mult_eq_real hDen with
+                            ⟨_, qar, hCoeff, hAtomRest, rfl⟩
+                          cases hCoeff
+                          rcases smtx_model_eval_mult_eq_real hAtomRest with
+                            ⟨qa, qr, hAtom, hRest, rfl⟩
+                          have hRestMon :
+                              arith_mon_denote_real M
+                                  (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_mon)
+                                    rest) (Term.Rational c)) =
+                                SmtValue.Real (native_rmult c qr) := by
+                            simp [arith_mon_denote_real, hRest, __smtx_model_eval_mult,
+                              native_rmult]
+                          have hRec :=
+                            str_arith_entail_simple_rec_mon_denote_nonneg M tail
+                              hTailNonneg rest c (native_rmult c qr) hSimple hRestMon
+                          have hAtomNonneg :
+                              0 ≤ qa :=
+                            arith_poly_norm_atom_denote_real_str_len_nonneg_of_rational M s hAtom
+                          have hProdRaw : (0 : native_Real) ≤ (c : native_Real) * (qa * qr) := by
+                            have hMul : 0 ≤ qa * (c * qr) :=
+                              mul_nonneg hAtomNonneg hRec.1
+                            rw [show (c : native_Real) * (qa * qr) = qa * (c * qr) by ring]
+                            exact hMul
+                          exact ⟨hProdRaw, hRec.2⟩
                       | _ =>
                           simp [__str_arith_entail_simple_rec] at hSimple
                   | _ =>
@@ -125,6 +149,7 @@ private theorem str_arith_entail_simple_rec_mon_denote_nonneg
       | _ =>
           simp [__str_arith_entail_simple_rec] at hSimple
 termination_by vars c qm => sizeOf vars
+decreasing_by all_goals (subst vars; simp +arith)
 
 private theorem str_arith_entail_simple_rec_denote_nonneg
     (M : SmtModel) :
@@ -135,58 +160,47 @@ private theorem str_arith_entail_simple_rec_denote_nonneg
   | p, q, hSimple, hDen => by
       cases p with
       | UOp op =>
-          cases op with
-          | _at__at_poly_zero =>
-              simp [arith_poly_denote_real] at hDen
-              subst q
-              simp
-          | _ =>
-              simp [__str_arith_entail_simple_rec] at hSimple
+          -- `_at__at_poly_zero` is the only operator `__str_arith_entail_simple_rec` accepts.
+          by_cases hOp : op = UserOp._at__at_poly_zero
+          case neg =>
+            simp [__str_arith_entail_simple_rec, hOp] at hSimple
+          subst hOp
+          simp [arith_poly_denote_real] at hDen
+          subst q
+          simp
       | Apply f tail =>
           cases f with
           | Apply g mon =>
               cases g with
               | UOp op =>
-                  cases op with
-                  | _at__at_poly =>
-                      cases mon with
-                      | Apply monF coeff =>
-                          cases monF with
-                          | Apply monHead vars =>
-                              cases monHead with
-                              | UOp monOp =>
-                                  cases monOp with
-                                  | _at__at_mon =>
-                                      cases coeff with
-                                      | Rational c =>
-                                          cases hMon :
-                                              arith_mon_denote_real M
-                                                (Term.Apply
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp._at__at_mon) vars)
-                                                  (Term.Rational c)) <;>
-                                            cases hTail : arith_poly_denote_real M tail <;>
-                                            simp [arith_poly_denote_real, hMon, hTail,
-                                              __smtx_model_eval_plus] at hDen
-                                          case Real.Real qm qp =>
-                                            have hMonTail :=
-                                              str_arith_entail_simple_rec_mon_denote_nonneg
-                                                M tail
-                                                (str_arith_entail_simple_rec_denote_nonneg
-                                                  M tail)
-                                                vars c qm hSimple hMon
-                                            have hTailNonneg :=
-                                              str_arith_entail_simple_rec_denote_nonneg M
-                                                tail qp hMonTail.2 hTail
-                                            exact by
-                                              rw [← hDen]
-                                              exact add_nonneg hMonTail.1 hTailNonneg
-                                      | _ =>
-                                          simp [arith_poly_denote_real, arith_mon_denote_real,
-                                            __smtx_model_eval_plus] at hDen
-                                  | _ =>
-                                      simp [arith_poly_denote_real, arith_mon_denote_real,
-                                        __smtx_model_eval_plus] at hDen
+                  by_cases hOp : op = UserOp._at__at_poly
+                  case neg =>
+                    simp [__str_arith_entail_simple_rec, hOp] at hSimple
+                  subst hOp
+                  cases mon with
+                  | Apply monF coeff =>
+                      cases monF with
+                      | Apply monHead vars =>
+                          cases monHead with
+                          | UOp monOp =>
+                              by_cases hMonOp : monOp = UserOp._at__at_mon
+                              case neg =>
+                                simp [arith_poly_denote_real, arith_mon_denote_real,
+                                  __smtx_model_eval_plus, hMonOp] at hDen
+                              subst hMonOp
+                              cases coeff with
+                              | Rational c =>
+                                  simp only [arith_poly_denote_real] at hDen
+                                  rcases smtx_model_eval_plus_eq_real hDen with
+                                    ⟨qm, qp, hMon, hTail, rfl⟩
+                                  have hMonTail :=
+                                    str_arith_entail_simple_rec_mon_denote_nonneg M tail
+                                      (str_arith_entail_simple_rec_denote_nonneg M tail)
+                                      vars c qm hSimple hMon
+                                  have hTailNonneg :=
+                                    str_arith_entail_simple_rec_denote_nonneg M tail qp
+                                      hMonTail.2 hTail
+                                  exact add_nonneg hMonTail.1 hTailNonneg
                               | _ =>
                                   simp [arith_poly_denote_real, arith_mon_denote_real,
                                     __smtx_model_eval_plus] at hDen
@@ -197,7 +211,8 @@ private theorem str_arith_entail_simple_rec_denote_nonneg
                           simp [arith_poly_denote_real, arith_mon_denote_real,
                             __smtx_model_eval_plus] at hDen
                   | _ =>
-                      simp [__str_arith_entail_simple_rec] at hSimple
+                      simp [arith_poly_denote_real, arith_mon_denote_real,
+                        __smtx_model_eval_plus] at hDen
               | _ =>
                   simp [__str_arith_entail_simple_rec] at hSimple
           | _ =>
@@ -205,6 +220,7 @@ private theorem str_arith_entail_simple_rec_denote_nonneg
       | _ =>
           simp [__str_arith_entail_simple_rec] at hSimple
 termination_by p q => sizeOf p
+decreasing_by all_goals (subst p; simp +arith)
 
 private theorem geq_left_int_type_of_has_bool_type
     (n : Term) :
@@ -1219,31 +1235,20 @@ private theorem arith_string_eo_ite_true
 
 local notation "eo_ite_true" => arith_string_eo_ite_true
 
-private theorem eo_and_true
-    {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  intro h
-  cases x <;> cases y <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private theorem eo_or_true
     {x y : Term} :
     __eo_or x y = Term.Boolean true ->
     x = Term.Boolean true ∨ y = Term.Boolean true := by
   intro h
-  cases x <;> cases y <;>
-    simp [__eo_or, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_or] at h
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
+  -- Only the Boolean arm of `__eo_or` can give `true`: split on its arms, not on
+  -- every pair of `Term` constructors.
+  unfold __eo_or at h
+  split at h
+  · simpa [SmtEval.native_or] using h
+  · rename_i w1 n1 w2 n2
+    by_cases hw : w1 = w2 <;>
+      simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not, hw] at h
+  · cases h
 
 private theorem eo_eq_true_eq
     {x y : Term} :
@@ -1266,12 +1271,12 @@ private theorem str_arith_entail_is_approx_bool_top
     __eo_eq n m = Term.Boolean true ∨
       __eo_l_1___str_arith_entail_is_approx n m (Term.Boolean b) = Term.Boolean true := by
   intro h
-  cases n <;> cases m <;>
-    simp [__str_arith_entail_is_approx] at h
-  all_goals
-    rcases eo_ite_true h with hEq | hRest
-    · exact Or.inl hEq.1
-    · exact Or.inr hRest.2
+  -- The stuck arms give `Term.Stuck`; only the last one can give `true`.
+  unfold __str_arith_entail_is_approx at h
+  split at h <;> try contradiction
+  rcases eo_ite_true h with hEq | hRest
+  · exact Or.inl hEq.1
+  · exact Or.inr hRest.2
 
 private theorem int_eval_le_of_eo_eq_true
     (M : SmtModel) {n m : Term} {zn zm : native_Int} :
@@ -1295,6 +1300,9 @@ private theorem int_eval_ge_of_eo_eq_true
   have hZEq := int_eval_eq_of_term_eq M hEqTerms hNEval hMEval
   rw [hZEq]
 
+-- Each `l1_*` lemma below states one arm of `__eo_l_1___str_arith_entail_is_approx`.
+-- After `unfold` and `cases m`, the arm reduces by unfolding, so that no `simp` makes all
+-- of that function's equation lemmas. For `m = Term.Stuck`, `h` is `Term.Stuck = …`.
 private theorem l1_str_to_int_true
     (s m : Term) :
     __eo_l_1___str_arith_entail_is_approx
@@ -1304,7 +1312,8 @@ private theorem l1_str_to_int_true
         (Term.Boolean true) (Term.Boolean false) =
       Term.Boolean true := by
   intro h
-  cases m <;> simp [__eo_l_1___str_arith_entail_is_approx] at h ⊢ <;> exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_to_int_false
     (s m : Term) :
@@ -1315,7 +1324,8 @@ private theorem l1_str_to_int_false
         (Term.Boolean false) (Term.Boolean false) =
       Term.Boolean true := by
   intro h
-  cases m <;> simp [__eo_l_1___str_arith_entail_is_approx] at h ⊢ <;> exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_indexof_true
     (s t n0 m : Term) :
@@ -1341,10 +1351,8 @@ private theorem l1_str_indexof_true
             (Term.Boolean false))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __eo_not, native_not,
-      SmtEval.native_not] at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_indexof_false
     (s t n0 m : Term) :
@@ -1370,10 +1378,8 @@ private theorem l1_str_indexof_false
             (Term.Boolean false))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __eo_not, native_not,
-      SmtEval.native_not] at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_from_int_len_true
     (n1 m : Term) :
@@ -1399,10 +1405,8 @@ private theorem l1_str_from_int_len_true
             (Term.Boolean false))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_from_int_len_false
     (n1 m : Term) :
@@ -1428,10 +1432,8 @@ private theorem l1_str_from_int_len_false
             (Term.Boolean false))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_substr_len_true
     (s n1 n2 m : Term) :
@@ -1463,10 +1465,8 @@ private theorem l1_str_substr_len_true
            (Term.Boolean false)))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_substr_len_false
     (s n1 n2 m : Term) :
@@ -1498,10 +1498,8 @@ private theorem l1_str_substr_len_false
            (Term.Boolean false)))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_replace_len_true
     (s t r m : Term) :
@@ -1533,10 +1531,8 @@ private theorem l1_str_replace_len_true
            (Term.Boolean false)))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem l1_str_replace_len_false
     (s t r m : Term) :
@@ -1568,10 +1564,8 @@ private theorem l1_str_replace_len_false
            (Term.Boolean false)))) =
       Term.Boolean true := by
   intro h
-  cases m <;>
-    simp [__eo_l_1___str_arith_entail_is_approx, __str_arith_entail_is_approx_len]
-      at h ⊢ <;>
-    exact h
+  unfold __eo_l_1___str_arith_entail_is_approx at h
+  cases m <;> first | exact h | cases h
 
 private theorem native_seq_extract_len_nonneg
     (xs : List SmtValue) (i n : native_Int) :
@@ -2091,7 +2085,7 @@ private theorem native_str_from_int_len_pos_of_nonneg
   | ofNat n =>
       have hlt : ¬ ((Int.ofNat n : Int) < 0) :=
         Int.not_lt.mpr (Int.natCast_nonneg n)
-      rw [native_str_from_int, ite_eq_right hlt,
+      simp only [native_str_from_int, ite_eq_right hlt,
         native_string_lit_toString_ofNat_length]
       exact Int.ofNat_lt.mpr (nat_toString_len_pos n)
   | negSucc n =>
@@ -2107,7 +2101,7 @@ private theorem native_str_from_int_len_le_succ
   | ofNat n =>
       have hlt : ¬ ((Int.ofNat n : Int) < 0) :=
         Int.not_lt.mpr (Int.natCast_nonneg n)
-      rw [native_str_from_int, ite_eq_right hlt,
+      simp only [native_str_from_int, ite_eq_right hlt,
         native_string_lit_toString_ofNat_length]
       exact Int.ofNat_le.mpr (nat_toString_len_le_succ n)
   | negSucc n =>
@@ -2125,7 +2119,7 @@ private theorem native_str_from_int_len_le_self_of_pos
         exact Int.ofNat_lt.mp hz
       have hlt : ¬ ((Int.ofNat n : Int) < 0) :=
         Int.not_lt.mpr (Int.natCast_nonneg n)
-      rw [native_str_from_int, ite_eq_right hlt,
+      simp only [native_str_from_int, ite_eq_right hlt,
         native_string_lit_toString_ofNat_length]
       exact Int.ofNat_le.mpr (nat_toString_len_le_self_of_pos n hn)
     | negSucc n =>
@@ -2160,17 +2154,17 @@ private theorem str_from_int_len_l1_true_order
     ⟨z1, hN1Int, hN1Eval, hZn⟩
   rcases eo_ite_true hIte with hSuccBranch | hRest
   · rcases hSuccBranch with ⟨_, hAnd⟩
-    rcases eo_and_true hAnd with ⟨hFalse, _⟩
+    rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hFalse, _⟩
     simp [__eo_not, native_not, SmtEval.native_not] at hFalse
   · rcases hRest with ⟨_, hIte2⟩
     rcases eo_ite_true hIte2 with hNBranch | hRest2
     · rcases hNBranch with ⟨_, hAnd⟩
-      rcases eo_and_true hAnd with ⟨hFalse, _⟩
+      rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hFalse, _⟩
       simp [__eo_not, native_not, SmtEval.native_not] at hFalse
     · rcases hRest2 with ⟨_, hIte3⟩
       rcases eo_ite_true hIte3 with hOneBranch | hFalseBranch
       · rcases hOneBranch with ⟨hOneEq, hAnd⟩
-        rcases eo_and_true hAnd with ⟨_, hSimple⟩
+        rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨_, hSimple⟩
         have hN1Nonneg : 0 <= z1 :=
           int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval hSimple
         have hZMEq :
@@ -2221,7 +2215,7 @@ private theorem str_from_int_len_l1_false_order
         hN1Eval (numeral_int_eval M 1)
   rcases eo_ite_true hIte with hSuccBranch | hRest
   · rcases hSuccBranch with ⟨hSuccEq, hAnd⟩
-    rcases eo_and_true hAnd with ⟨_, hSimple⟩
+    rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨_, hSimple⟩
     have hN1Nonneg : 0 <= z1 :=
       int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval hSimple
     have hZMEq :
@@ -2232,7 +2226,7 @@ private theorem str_from_int_len_l1_false_order
   · rcases hRest with ⟨_, hIte2⟩
     rcases eo_ite_true hIte2 with hNBranch | hRest2
     · rcases hNBranch with ⟨hNEq, hAnd⟩
-      rcases eo_and_true hAnd with ⟨_, hPred⟩
+      rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨_, hPred⟩
       have hN1Pos : 0 < z1 :=
         int_pos_of_simple_gt_zero_true M hM n1 z1 hN1Int hN1Eval hPred
       have hZMEq :
@@ -2243,7 +2237,7 @@ private theorem str_from_int_len_l1_false_order
     · rcases hRest2 with ⟨_, hIte3⟩
       rcases eo_ite_true hIte3 with hOneBranch | hFalseBranch
       · rcases hOneBranch with ⟨_, hAnd⟩
-        rcases eo_and_true hAnd with ⟨hFalse, _⟩
+        rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hFalse, _⟩
         cases hFalse
       · rcases hFalseBranch with ⟨_, hFalse⟩
         cases hFalse
@@ -2303,7 +2297,7 @@ private theorem str_substr_len_l1_true_order
   · rcases hN2Branch with ⟨hN2Eq, hUnderIte⟩
     rcases eo_ite_true hUnderIte with hThen | hElse
     · rcases hThen with ⟨_, hAnd⟩
-      rcases eo_and_true hAnd with ⟨hN1Simple, hPred⟩
+      rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hN1Simple, hPred⟩
       have hN1Nonneg : 0 <= z1 :=
         int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval hN1Simple
       have hLenSGeSum :
@@ -2334,7 +2328,7 @@ private theorem str_substr_len_l1_true_order
       · rcases hNegBranch with ⟨hNegEq, hUnderIte⟩
         rcases eo_ite_true hUnderIte with hThen | hElse
         · rcases hThen with ⟨_, hAnd⟩
-          rcases eo_and_true hAnd with ⟨hN1Simple, hPred⟩
+          rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hN1Simple, hPred⟩
           have hN1Nonneg : 0 <= z1 :=
             int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval
               hN1Simple
@@ -2747,7 +2741,7 @@ private theorem str_indexof_l1_true_order
     · rcases hRest2 with ⟨_, hIte3⟩
       rcases eo_ite_true hIte3 with hNegBranch | hFalseBranch
       · rcases hNegBranch with ⟨_, hAnd⟩
-        rcases eo_and_true hAnd with ⟨hFalse, _⟩
+        rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨hFalse, _⟩
         cases hFalse
       · rcases hFalseBranch with ⟨_, hFalse⟩
         cases hFalse
@@ -2802,7 +2796,7 @@ private theorem str_indexof_l1_false_order
     · rcases hRest2 with ⟨_, hIte3⟩
       rcases eo_ite_true hIte3 with hNegBranch | hFalseBranch
       · rcases hNegBranch with ⟨hNegEq, hAnd⟩
-        rcases eo_and_true hAnd with ⟨_, hPred⟩
+        rcases RuleProofs.eo_and_eq_true_args _ _ hAnd with ⟨_, hPred⟩
         have hLenTLeLenS :
             Int.ofNat (native_unpack_seq tt).length <=
               Int.ofNat (native_unpack_seq ss).length :=
@@ -2852,69 +2846,20 @@ private theorem str_len_l1_true_order
         (Term.Apply (Term.UOp UserOp.str_len) s) m (Term.Boolean true) =
       Term.Boolean true ->
     zm ≤ zn := by
-  intro hNInt hMInt hNEval hMEval hL1Branch
-  have hMNe : m ≠ Term.Stuck := by
-    intro hSt
-    subst m
-    exact (by decide +kernel :
-      __smtx_typeof (__eo_to_smt Term.Stuck) ≠ SmtType.Int) hMInt
-  cases s with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op <;> try
-            simp [__eo_l_1___str_arith_entail_is_approx,
-              __str_arith_entail_is_approx_len, __eo_not, native_not,
-              SmtEval.native_not] at hL1Branch
-          case str_from_int =>
-            exact str_from_int_len_l1_true_order M hM x m zn zm
-              hNInt hNEval hMEval
-              (by
-                simp [__eo_l_1___str_arith_entail_is_approx,
-                  __str_arith_entail_is_approx_len, __eo_not, native_not,
-                  SmtEval.native_not]
-                exact hL1Branch)
-      | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op <;>
-                simp [__eo_l_1___str_arith_entail_is_approx,
-                  __str_arith_entail_is_approx_len] at hL1Branch
-          | Apply h z =>
-              cases h with
-              | UOp op =>
-                  cases op <;> try
-                    simp [__eo_l_1___str_arith_entail_is_approx,
-                      __str_arith_entail_is_approx_len, __eo_not, native_not,
-                      SmtEval.native_not] at hL1Branch
-                  case str_substr =>
-                    exact str_substr_len_l1_true_order M hM z y x m zn zm
-                      hNInt hNEval hMEval
-                      (by
-                        simp [__eo_l_1___str_arith_entail_is_approx,
-                          __str_arith_entail_is_approx_len, __eo_not, native_not,
-                          SmtEval.native_not]
-                        exact hL1Branch)
-                  case str_replace =>
-                    exact str_replace_len_l1_true_order M hM z y x m zn zm
-                      hNInt hNEval hMEval
-                      (by
-                        simp [__eo_l_1___str_arith_entail_is_approx,
-                          __str_arith_entail_is_approx_len, __eo_not, native_not,
-                          SmtEval.native_not]
-                        exact hL1Branch)
-              | _ =>
-                  simp [__eo_l_1___str_arith_entail_is_approx,
-                    __str_arith_entail_is_approx_len] at hL1Branch
-          | _ =>
-              simp [__eo_l_1___str_arith_entail_is_approx,
-                __str_arith_entail_is_approx_len] at hL1Branch
-      | _ =>
-          simp [__eo_l_1___str_arith_entail_is_approx,
-            __str_arith_entail_is_approx_len] at hL1Branch
-  | _ =>
-      simp [__eo_l_1___str_arith_entail_is_approx,
-        __str_arith_entail_is_approx_len] at hL1Branch
+  intro hNInt _hMInt hNEval hMEval hL1Branch
+  -- `hL1Branch` is the `str_len` arm, which calls `__str_arith_entail_is_approx_len`
+  -- (reduced as in the `l1_*` lemmas). `split` on that function's arms replaces `s` by
+  -- each arm's pattern, so that no case split on `s` is needed. The stuck arms and the
+  -- catch-all one are contradictory.
+  have hLen :
+      __str_arith_entail_is_approx_len s m (Term.Boolean true) = Term.Boolean true := by
+    unfold __eo_l_1___str_arith_entail_is_approx at hL1Branch
+    cases m <;> exact hL1Branch
+  unfold __str_arith_entail_is_approx_len at hLen
+  split at hLen <;> try contradiction
+  · exact str_substr_len_l1_true_order M hM _ _ _ _ zn zm hNInt hNEval hMEval hL1Branch
+  · exact str_replace_len_l1_true_order M hM _ _ _ _ zn zm hNInt hNEval hMEval hL1Branch
+  · exact str_from_int_len_l1_true_order M hM _ _ zn zm hNInt hNEval hMEval hL1Branch
 
 private theorem str_len_l1_false_order
     (M : SmtModel) (hM : model_wf M)
@@ -2931,66 +2876,17 @@ private theorem str_len_l1_false_order
         (Term.Apply (Term.UOp UserOp.str_len) s) m (Term.Boolean false) =
       Term.Boolean true ->
     zn ≤ zm := by
-  intro hNInt hMInt hNEval hMEval hL1Branch
-  have hMNe : m ≠ Term.Stuck := by
-    intro hSt
-    subst m
-    exact (by decide +kernel :
-      __smtx_typeof (__eo_to_smt Term.Stuck) ≠ SmtType.Int) hMInt
-  cases s with
-  | Apply f x =>
-      cases f with
-      | UOp op =>
-          cases op <;> try
-            simp [__eo_l_1___str_arith_entail_is_approx,
-              __str_arith_entail_is_approx_len, __eo_not, native_not,
-              SmtEval.native_not] at hL1Branch
-          case str_from_int =>
-            exact str_from_int_len_l1_false_order M hM x m zn zm
-              hNInt hNEval hMEval
-              (by
-                simp [__eo_l_1___str_arith_entail_is_approx,
-                  __str_arith_entail_is_approx_len, __eo_not, native_not,
-                  SmtEval.native_not]
-                exact hL1Branch)
-      | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op <;>
-                simp [__eo_l_1___str_arith_entail_is_approx,
-                  __str_arith_entail_is_approx_len] at hL1Branch
-          | Apply h z =>
-              cases h with
-              | UOp op =>
-                  cases op <;> try
-                    simp [__eo_l_1___str_arith_entail_is_approx,
-                      __str_arith_entail_is_approx_len, __eo_not, native_not] at hL1Branch
-                  case str_substr =>
-                    exact str_substr_len_l1_false_order M hM z y x m zn zm
-                      hNInt hNEval hMEval
-                      (by
-                        simp [__eo_l_1___str_arith_entail_is_approx,
-                          __str_arith_entail_is_approx_len, __eo_not, native_not]
-                        exact hL1Branch)
-                  case str_replace =>
-                    exact str_replace_len_l1_false_order M hM z y x m zn zm
-                      hNInt hNEval hMEval
-                      (by
-                        simp [__eo_l_1___str_arith_entail_is_approx,
-                          __str_arith_entail_is_approx_len, __eo_not, native_not]
-                        exact hL1Branch)
-              | _ =>
-                  simp [__eo_l_1___str_arith_entail_is_approx,
-                    __str_arith_entail_is_approx_len] at hL1Branch
-          | _ =>
-              simp [__eo_l_1___str_arith_entail_is_approx,
-                __str_arith_entail_is_approx_len] at hL1Branch
-      | _ =>
-          simp [__eo_l_1___str_arith_entail_is_approx,
-            __str_arith_entail_is_approx_len] at hL1Branch
-  | _ =>
-      simp [__eo_l_1___str_arith_entail_is_approx,
-        __str_arith_entail_is_approx_len] at hL1Branch
+  intro hNInt _hMInt hNEval hMEval hL1Branch
+  -- As in `str_len_l1_true_order`.
+  have hLen :
+      __str_arith_entail_is_approx_len s m (Term.Boolean false) = Term.Boolean true := by
+    unfold __eo_l_1___str_arith_entail_is_approx at hL1Branch
+    cases m <;> exact hL1Branch
+  unfold __str_arith_entail_is_approx_len at hLen
+  split at hLen <;> try contradiction
+  · exact str_substr_len_l1_false_order M hM _ _ _ _ zn zm hNInt hNEval hMEval hL1Branch
+  · exact str_replace_len_l1_false_order M hM _ _ _ _ zn zm hNInt hNEval hMEval hL1Branch
+  · exact str_from_int_len_l1_false_order M hM _ _ zn zm hNInt hNEval hMEval hL1Branch
 
 private theorem str_arith_entail_is_approx_int_eval_order_bool
     (M : SmtModel) (hM : model_wf M) :
@@ -3026,7 +2922,7 @@ private theorem str_arith_entail_is_approx_int_eval_order_bool
               hL1Branch
           · exact str_to_int_l1_true_order M hM _ _ zn zm hNInt hNEval hMEval hL1Branch
           next n1 n2 n3 n4 _ =>
-            rcases eo_and_true hL1 with ⟨hA, hB⟩
+            rcases RuleProofs.eo_and_eq_true_args _ _ hL1 with ⟨hA, hB⟩
             rcases plus_int_eval_decomp M hM n1 n2 zn hNInt hNEval with
               ⟨z1, z2, hN1Int, hN2Int, hN1Eval, hN2Eval, hZn⟩
             rcases plus_int_eval_decomp M hM n3 n4 zm hMInt hMEval with
@@ -3104,7 +3000,7 @@ private theorem str_arith_entail_is_approx_int_eval_order_bool
               hL1Branch
           · exact (str_to_int_l1_false_order _ _ hL1Branch).elim
           next n1 n2 n3 n4 _ =>
-            rcases eo_and_true hL1 with ⟨hA, hB⟩
+            rcases RuleProofs.eo_and_eq_true_args _ _ hL1 with ⟨hA, hB⟩
             rcases plus_int_eval_decomp M hM n1 n2 zn hNInt hNEval with
               ⟨z1, z2, hN1Int, hN2Int, hN1Eval, hN2Eval, hZn⟩
             rcases plus_int_eval_decomp M hM n3 n4 zm hMInt hMEval with
@@ -3172,9 +3068,9 @@ private theorem str_arith_entail_is_approx_int_eval_order_bool
               rw [hZn, hZm, hZx1', hZy1', ← hCoeffEq]
               exact Int.mul_le_mul_of_nonneg_left hXY hCNonneg
 -- Through `split`, the operands are subterms of `n` only by the arm's equation
--- `n = …`, which `subst_vars` uses, so the recursion is well-founded on `n`.
+-- `n = …`, which `subst n` uses, so the recursion is well-founded on `n`.
 termination_by n => n
-decreasing_by all_goals (subst_vars; decreasing_trivial)
+decreasing_by all_goals (subst n; simp +arith)
 
 private theorem str_arith_entail_is_approx_int_eval_order
     (M : SmtModel) (hM : model_wf M) :

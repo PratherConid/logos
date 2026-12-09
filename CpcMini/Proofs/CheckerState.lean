@@ -638,7 +638,7 @@ by
   __eo_invoke_cmd_check_proven (CState.cons (CStateObj.proven F) s) proven =
     __eo_push_proven_check (__eo_eq F proven) F s :=
 by
-  rw [__eo_invoke_cmd_check_proven]
+  simp only [__eo_invoke_cmd_check_proven]
 
 /-- Establishes an equality relating `invoke_cmd_check_proven_proven` and `push_proven_check_cmd`. -/
 @[simp] theorem invoke_cmd_check_proven_proven_eq_push_proven_check_cmd

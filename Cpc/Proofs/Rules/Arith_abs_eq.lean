@@ -37,15 +37,8 @@ private abbrev resultTerm (x y : Term) : Term :=
 private theorem prog_eq_of_nonstuck (x y : Term)
     (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
     __eo_prog_arith_abs_eq x y = resultTerm x y := by
-  by_cases hxSt : x = Term.Stuck
-  · exact False.elim (hx hxSt)
-  by_cases hySt : y = Term.Stuck
-  · exact False.elim (hy hySt)
-  cases x <;> cases y <;>
-    first
-      | exact False.elim (hx rfl)
-      | exact False.elim (hy rfl)
-      | rfl
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hx` and `hy`.
+  simp only [__eo_prog_arith_abs_eq]
 
 private theorem arg_types
     (x y : Term)

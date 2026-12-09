@@ -24,6 +24,8 @@ private theorem term_ne_stuck_of_int_or_real_smt_type (t : Term) :
     rw [TranslationProofs.smtx_typeof_none] at hTy <;>
     cases hTy
 
+-- The `simp only` proofs below need no case split on `a` and `b`: they pass the programs'
+-- `Stuck` arms by discharging those arms' side conditions with `ha` and `hb`.
 private theorem arith_rel_neg_leq_eq
     (a b : Term) :
     a ≠ Term.Stuck ->
@@ -31,7 +33,7 @@ private theorem arith_rel_neg_leq_eq
     __arith_rel_neg (Term.UOp UserOp.leq) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_neg] at ha hb ⊢
+  simp only [__arith_rel_neg]
 
 private theorem arith_rel_neg_lt_eq
     (a b : Term) :
@@ -40,7 +42,7 @@ private theorem arith_rel_neg_lt_eq
     __arith_rel_neg (Term.UOp UserOp.lt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.geq) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_neg] at ha hb ⊢
+  simp only [__arith_rel_neg]
 
 private theorem arith_rel_neg_gt_eq
     (a b : Term) :
@@ -49,7 +51,7 @@ private theorem arith_rel_neg_gt_eq
     __arith_rel_neg (Term.UOp UserOp.gt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.leq) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_neg] at ha hb ⊢
+  simp only [__arith_rel_neg]
 
 private theorem arith_rel_neg_geq_eq
     (a b : Term) :
@@ -58,7 +60,7 @@ private theorem arith_rel_neg_geq_eq
     __arith_rel_neg (Term.UOp UserOp.geq) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_neg] at ha hb ⊢
+  simp only [__arith_rel_neg]
 
 private theorem arith_rel_trichotomy_eq_lt_eq
     (a b : Term) :
@@ -67,7 +69,7 @@ private theorem arith_rel_trichotomy_eq_lt_eq
     __arith_rel_trichotomy (Term.UOp UserOp.eq) (Term.UOp UserOp.lt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
 
 private theorem arith_rel_trichotomy_eq_gt_eq
     (a b : Term) :
@@ -76,7 +78,7 @@ private theorem arith_rel_trichotomy_eq_gt_eq
     __arith_rel_trichotomy (Term.UOp UserOp.eq) (Term.UOp UserOp.gt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
 
 private theorem arith_rel_trichotomy_gt_eq_eq
     (a b : Term) :
@@ -85,7 +87,7 @@ private theorem arith_rel_trichotomy_gt_eq_eq
     __arith_rel_trichotomy (Term.UOp UserOp.gt) (Term.UOp UserOp.eq) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
 
 private theorem arith_rel_trichotomy_lt_eq_eq
     (a b : Term) :
@@ -94,7 +96,7 @@ private theorem arith_rel_trichotomy_lt_eq_eq
     __arith_rel_trichotomy (Term.UOp UserOp.lt) (Term.UOp UserOp.eq) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
 
 private theorem arith_rel_trichotomy_gt_lt_eq
     (a b : Term) :
@@ -103,7 +105,7 @@ private theorem arith_rel_trichotomy_gt_lt_eq
     __arith_rel_trichotomy (Term.UOp UserOp.gt) (Term.UOp UserOp.lt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
 
 private theorem arith_rel_trichotomy_lt_gt_eq
     (a b : Term) :
@@ -112,7 +114,23 @@ private theorem arith_rel_trichotomy_lt_gt_eq
     __arith_rel_trichotomy (Term.UOp UserOp.lt) (Term.UOp UserOp.gt) a b =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b := by
   intro ha hb
-  cases a <;> cases b <;> simp [__arith_rel_trichotomy] at ha hb ⊢
+  simp only [__arith_rel_trichotomy]
+
+/-- `__arith_rel_neg` is not `Stuck` only on the four order relations. -/
+private theorem arith_rel_neg_ne_stuck_cases (r a b : Term) :
+    __arith_rel_neg r a b ≠ Term.Stuck ->
+    r = Term.UOp UserOp.lt ∨ r = Term.UOp UserOp.leq ∨
+      r = Term.UOp UserOp.gt ∨ r = Term.UOp UserOp.geq := by
+  intro h
+  unfold __arith_rel_neg at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+  · exact Or.inr (Or.inr (Or.inl rfl))
+  · exact Or.inr (Or.inr (Or.inr rfl))
+  · exact absurd rfl h
 
 private theorem arith_rel_trichotomy_ne_stuck_cases
     (r1 r2 a b : Term) :
@@ -162,8 +180,9 @@ private theorem eo_and_eq_refl_true
     b ≠ Term.Stuck ->
     __eo_and (__eo_eq a a) (__eo_eq b b) = Term.Boolean true := by
   intro ha hb
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_eq, native_teq, SmtEval.native_and] at ha hb ⊢
+  rw [TranslationProofs.eo_eq_self_of_non_stuck a ha,
+    TranslationProofs.eo_eq_self_of_non_stuck b hb]
+  rfl
 
 private theorem left_ne_stuck_of_arith_types
     (a b : Term)
@@ -630,68 +649,47 @@ private theorem arith_normalize_lit_not_lt_has_bool_type
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op with
-          | not =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
-              case Apply g y =>
-                cases g <;> simp at hNorm
-                case Apply r x =>
-                  have hXBool :
-                      RuleProofs.eo_has_bool_type
-                        (Term.Apply (Term.Apply r x) y) :=
-                    RuleProofs.eo_has_bool_type_not_arg _ hF
-                  simpa [hNorm] using hXBool
-          | _ =>
-              simp [__arith_normalize_lit] at hNorm
+          -- Of the unary operators, only `not` (a double negation) has an arm: no
+          -- `cases op` over every operator.
+          by_cases hOp : op = UserOp.not
+          · subst hOp
+            cases x <;> simp [__arith_normalize_lit] at hNorm
+            case Apply g y =>
+              cases g <;> simp at hNorm
+              case Apply r x =>
+                have hXBool :
+                    RuleProofs.eo_has_bool_type
+                      (Term.Apply (Term.Apply r x) y) :=
+                  RuleProofs.eo_has_bool_type_not_arg _ hF
+                simpa [hNorm] using hXBool
+          · simp [__arith_normalize_lit, hOp] at hNorm
       | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | lt =>
-                  have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.lt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | leq =>
-                  have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.leq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
-                  cases hNorm
-              | gt =>
-                  have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.gt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | geq =>
-                  have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.geq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
-                  have hLtBool := eo_has_bool_type_lt_of_arith y x hArith
-                  simpa [hNorm] using hLtBool
-              | _ =>
-                  simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-                  split at hNorm <;> simp at hNorm
-                  all_goals simp at *
-          | _ =>
-              simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-              split at hNorm <;> simp at hNorm
-              all_goals
-                first
-                | contradiction
-                | rename_i hEq
-                  cases hEq
+          change __arith_rel_neg g y x =
+            Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
+          -- Only the four relations have an arm: no `cases` over every operator.
+          rcases arith_rel_neg_ne_stuck_cases g y x (by simp [hNorm]) with
+            rfl | rfl | rfl | rfl
+          · have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
+            have hLtBool := eo_has_bool_type_lt_of_arith y x hArith
+            simpa [hNorm] using hLtBool
       | _ =>
           simp [__arith_normalize_lit] at hNorm
   | _ =>
@@ -709,68 +707,47 @@ private theorem arith_normalize_lit_not_gt_has_bool_type
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op with
-          | not =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
-              case Apply g y =>
-                cases g <;> simp at hNorm
-                case Apply r x =>
-                  have hXBool :
-                      RuleProofs.eo_has_bool_type
-                        (Term.Apply (Term.Apply r x) y) :=
-                    RuleProofs.eo_has_bool_type_not_arg _ hF
-                  simpa [hNorm] using hXBool
-          | _ =>
-              simp [__arith_normalize_lit] at hNorm
+          -- Of the unary operators, only `not` (a double negation) has an arm: no
+          -- `cases op` over every operator.
+          by_cases hOp : op = UserOp.not
+          · subst hOp
+            cases x <;> simp [__arith_normalize_lit] at hNorm
+            case Apply g y =>
+              cases g <;> simp at hNorm
+              case Apply r x =>
+                have hXBool :
+                    RuleProofs.eo_has_bool_type
+                      (Term.Apply (Term.Apply r x) y) :=
+                  RuleProofs.eo_has_bool_type_not_arg _ hF
+                simpa [hNorm] using hXBool
+          · simp [__arith_normalize_lit, hOp] at hNorm
       | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | lt =>
-                  have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.lt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | leq =>
-                  have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.leq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
-                  have hGtBool := eo_has_bool_type_gt_of_arith y x hArith
-                  simpa [hNorm] using hGtBool
-              | gt =>
-                  have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.gt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | geq =>
-                  have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.geq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
-                  cases hNorm
-              | _ =>
-                  simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-                  split at hNorm <;> simp at hNorm
-                  all_goals simp at *
-          | _ =>
-              simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-              split at hNorm <;> simp at hNorm
-              all_goals
-                first
-                | contradiction
-                | rename_i hEq
-                  cases hEq
+          change __arith_rel_neg g y x =
+            Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
+          -- Only the four relations have an arm: no `cases` over every operator.
+          rcases arith_rel_neg_ne_stuck_cases g y x (by simp [hNorm]) with
+            rfl | rfl | rfl | rfl
+          · have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
+            have hGtBool := eo_has_bool_type_gt_of_arith y x hArith
+            simpa [hNorm] using hGtBool
+          · have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
+            cases hNorm
       | _ =>
           simp [__arith_normalize_lit] at hNorm
   | _ =>
@@ -789,22 +766,26 @@ private theorem arith_normalize_lit_not_eq_false
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op with
-          | not =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
-              case Apply g y =>
-                cases g <;> simp at hNorm
-                case Apply r x =>
-                  have hXFalse :
-                      eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
-                    RuleProofs.eo_interprets_not_true_implies_false M
-                      (Term.Apply (Term.Apply r x) y) hFTrue
-                  simpa [hNorm] using hXFalse
-          | _ =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
+          -- Of the unary operators, only `not` (a double negation) has an arm: no
+          -- `cases op` over every operator.
+          by_cases hOp : op = UserOp.not
+          · subst hOp
+            cases x <;> simp [__arith_normalize_lit] at hNorm
+            case Apply g y =>
+              cases g <;> simp at hNorm
+              case Apply r x =>
+                have hXFalse :
+                    eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
+                  RuleProofs.eo_interprets_not_true_implies_false M
+                    (Term.Apply (Term.Apply r x) y) hFTrue
+                simpa [hNorm] using hXFalse
+          · simp [__arith_normalize_lit, hOp] at hNorm
       | Apply g y =>
-          simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-          split at hNorm <;> simp at hNorm
+          -- No arm of `__arith_rel_neg` yields an equality.
+          change __arith_rel_neg g y x =
+            Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b at hNorm
+          unfold __arith_rel_neg at hNorm
+          split at hNorm <;> cases hNorm
       | _ =>
           simp [__arith_normalize_lit] at hNorm
   | _ =>
@@ -823,74 +804,53 @@ private theorem arith_normalize_lit_not_lt_false
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op with
-          | not =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
-              case Apply g y =>
-                cases g <;> simp at hNorm
-                case Apply r x =>
-                  have hXFalse :
-                      eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
-                    RuleProofs.eo_interprets_not_true_implies_false M
-                      (Term.Apply (Term.Apply r x) y) hFTrue
-                  simpa [hNorm] using hXFalse
-          | _ =>
-              simp [__arith_normalize_lit] at hNorm
+          -- Of the unary operators, only `not` (a double negation) has an arm: no
+          -- `cases op` over every operator.
+          by_cases hOp : op = UserOp.not
+          · subst hOp
+            cases x <;> simp [__arith_normalize_lit] at hNorm
+            case Apply g y =>
+              cases g <;> simp at hNorm
+              case Apply r x =>
+                have hXFalse :
+                    eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
+                  RuleProofs.eo_interprets_not_true_implies_false M
+                    (Term.Apply (Term.Apply r x) y) hFTrue
+                simpa [hNorm] using hXFalse
+          · simp [__arith_normalize_lit, hOp] at hNorm
       | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | lt =>
-                  have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.lt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | leq =>
-                  have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.leq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
-                  cases hNorm
-              | gt =>
-                  have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.gt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | geq =>
-                  have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.geq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
-                  rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
-                  have hLtBool := eo_has_bool_type_lt_of_arith y x hArith
-                  have hGeqTrue :
-                      eo_interprets M
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.geq) y) x) true := by
-                    simpa using hFTrue
-                  have hLtFalse := lt_false_of_geq_true M hM y x hGeqTrue hLtBool
-                  rw [hNorm] at hLtFalse
-                  exact hLtFalse
-              | _ =>
-                  simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-                  split at hNorm <;> simp at hNorm
-                  all_goals simp at *
-          | _ =>
-              simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-              split at hNorm <;> simp at hNorm
-              all_goals
-                first
-                | contradiction
-                | rename_i hEq
-                  cases hEq
+          change __arith_rel_neg g y x =
+            Term.Apply (Term.Apply (Term.UOp UserOp.lt) a) b at hNorm
+          -- Only the four relations have an arm: no `cases` over every operator.
+          rcases arith_rel_neg_ne_stuck_cases g y x (by simp [hNorm]) with
+            rfl | rfl | rfl | rfl
+          · have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
+            have hLtBool := eo_has_bool_type_lt_of_arith y x hArith
+            have hGeqTrue :
+                eo_interprets M
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.geq) y) x) true := by
+              simpa using hFTrue
+            have hLtFalse := lt_false_of_geq_true M hM y x hGeqTrue hLtBool
+            rw [hNorm] at hLtFalse
+            exact hLtFalse
       | _ =>
           simp [__arith_normalize_lit] at hNorm
   | _ =>
@@ -909,74 +869,53 @@ private theorem arith_normalize_lit_not_gt_false
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op with
-          | not =>
-              cases x <;> simp [__arith_normalize_lit] at hNorm
-              case Apply g y =>
-                cases g <;> simp at hNorm
-                case Apply r x =>
-                  have hXFalse :
-                      eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
-                    RuleProofs.eo_interprets_not_true_implies_false M
-                      (Term.Apply (Term.Apply r x) y) hFTrue
-                  simpa [hNorm] using hXFalse
-          | _ =>
-              simp [__arith_normalize_lit] at hNorm
+          -- Of the unary operators, only `not` (a double negation) has an arm: no
+          -- `cases op` over every operator.
+          by_cases hOp : op = UserOp.not
+          · subst hOp
+            cases x <;> simp [__arith_normalize_lit] at hNorm
+            case Apply g y =>
+              cases g <;> simp at hNorm
+              case Apply r x =>
+                have hXFalse :
+                    eo_interprets M (Term.Apply (Term.Apply r x) y) false :=
+                  RuleProofs.eo_interprets_not_true_implies_false M
+                    (Term.Apply (Term.Apply r x) y) hFTrue
+                simpa [hNorm] using hXFalse
+          · simp [__arith_normalize_lit, hOp] at hNorm
       | Apply g y =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | lt =>
-                  have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.lt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | leq =>
-                  have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.leq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
-                  have hGtBool := eo_has_bool_type_gt_of_arith y x hArith
-                  have hLeqTrue :
-                      eo_interprets M
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.leq) y) x) true := by
-                    simpa using hFTrue
-                  have hGtFalse := gt_false_of_leq_true M hM y x hLeqTrue hGtBool
-                  rw [hNorm] at hGtFalse
-                  exact hGtFalse
-              | gt =>
-                  have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.gt) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
-                  cases hNorm
-              | geq =>
-                  have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
-                  have hy := left_ne_stuck_of_arith_types y x hArith
-                  have hx := right_ne_stuck_of_arith_types y x hArith
-                  change __arith_rel_neg (Term.UOp UserOp.geq) y x =
-                    Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
-                  rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
-                  cases hNorm
-              | _ =>
-                  simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-                  split at hNorm <;> simp at hNorm
-                  all_goals simp at *
-          | _ =>
-              simp [__arith_normalize_lit, __arith_rel_neg] at hNorm
-              split at hNorm <;> simp at hNorm
-              all_goals
-                first
-                | contradiction
-                | rename_i hEq
-                  cases hEq
+          change __arith_rel_neg g y x =
+            Term.Apply (Term.Apply (Term.UOp UserOp.gt) a) b at hNorm
+          -- Only the four relations have an arm: no `cases` over every operator.
+          rcases arith_rel_neg_ne_stuck_cases g y x (by simp [hNorm]) with
+            rfl | rfl | rfl | rfl
+          · have hArith := rel_operands_arith_type_of_lt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_lt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_leq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_leq_eq y x hy hx] at hNorm
+            have hGtBool := eo_has_bool_type_gt_of_arith y x hArith
+            have hLeqTrue :
+                eo_interprets M
+                  (Term.Apply (Term.Apply (Term.UOp UserOp.leq) y) x) true := by
+              simpa using hFTrue
+            have hGtFalse := gt_false_of_leq_true M hM y x hLeqTrue hGtBool
+            rw [hNorm] at hGtFalse
+            exact hGtFalse
+          · have hArith := rel_operands_arith_type_of_gt_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_gt_eq y x hy hx] at hNorm
+            cases hNorm
+          · have hArith := rel_operands_arith_type_of_geq_has_bool_type y x hF
+            have hy := left_ne_stuck_of_arith_types y x hArith
+            have hx := right_ne_stuck_of_arith_types y x hArith
+            rw [arith_rel_neg_geq_eq y x hy hx] at hNorm
+            cases hNorm
       | _ =>
           simp [__arith_normalize_lit] at hNorm
   | _ =>

@@ -23,7 +23,8 @@ private theorem prog_arith_div_total_int_to_real_eq
     __eo_prog_arith_div_total_int_to_real x y =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq)
         (qdivTerm x y)) (qdivTerm (toRealTerm x) (toRealTerm y)) := by
-  cases x <;> cases y <;> simp [__eo_prog_arith_div_total_int_to_real] at hx hy ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hx` and `hy`.
+  simp only [__eo_prog_arith_div_total_int_to_real]
 
 private theorem eo_typeof_to_real_int_of_ne_stuck (A : Term)
     (h : __eo_typeof_to_real A ≠ Term.Stuck) : A = Term.Int := by

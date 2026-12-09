@@ -15,32 +15,18 @@ set_option maxHeartbeats 10000000
 private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
     (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
     T = Term.RegLan := by
-  cases T with
-  | UOp op =>
-      cases op <;> simp [__eo_typeof_re_mult] at h ⊢
-  | _ =>
-      simp [__eo_typeof_re_mult] at h
+  unfold __eo_typeof_re_mult at h
+  split at h
+  · rfl
+  · exact absurd rfl h
 
 private theorem eo_typeof_str_in_re_eq_types_of_ne_stuck (T R : Term)
     (h : __eo_typeof_str_in_re T R ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧ R = Term.RegLan := by
-  cases T with
-  | Apply f x =>
-      cases f with
-      | UOp opF =>
-          cases opF <;> try (simp [__eo_typeof_str_in_re] at h)
-          case Seq =>
-            cases x with
-            | UOp opX =>
-                cases opX <;> try (simp at h)
-                case Char =>
-                  cases R with
-                  | UOp opR =>
-                      cases opR <;> simp at h ⊢
-                  | _ => simp at h
-            | _ => simp at h
-      | _ => simp [__eo_typeof_str_in_re] at h
-  | _ => simp [__eo_typeof_str_in_re] at h
+  unfold __eo_typeof_str_in_re at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem smtx_model_eval_re_in_comp (ss : SmtSeq) (r : SmtRegLan)
     (hTy : __smtx_typeof_seq_value ss = SmtType.Seq SmtType.Char)
@@ -131,10 +117,8 @@ private theorem typed___eo_prog_re_in_comp_impl
             (Term.Apply Term.eq
               (Term.Apply (Term.Apply Term.str_in_re a1) (Term.Apply Term.re_comp a2)))
             (Term.Apply Term.not (Term.Apply (Term.Apply Term.str_in_re a1) a2)) := by
-      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-        | exact False.elim (hA1NotStuck hA1)
-        | exact False.elim (hA2NotStuck hA2)
-        | rfl
+      -- `simp` discharges the main arm's side conditions with `hA1NotStuck`, `hA2NotStuck`.
+      simp only [__eo_prog_re_in_comp]
     simpa [lhs, rhs, inner] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -169,10 +153,8 @@ private theorem facts___eo_prog_re_in_comp_impl
             (Term.Apply Term.eq
               (Term.Apply (Term.Apply Term.str_in_re a1) (Term.Apply Term.re_comp a2)))
             (Term.Apply Term.not (Term.Apply (Term.Apply Term.str_in_re a1) a2)) := by
-      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-        | exact False.elim (hA1NotStuck hA1)
-        | exact False.elim (hA2NotStuck hA2)
-        | rfl
+      -- `simp` discharges the main arm's side conditions with `hA1NotStuck`, `hA2NotStuck`.
+      simp only [__eo_prog_re_in_comp]
     simpa [lhs, rhs, inner] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -287,10 +269,11 @@ by
                                 (Term.Apply Term.re_comp a2)))
                             (Term.Apply Term.not
                               (Term.Apply (Term.Apply Term.str_in_re a1) a2)) := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- Neither argument is stuck (`simp` discharges the main
+                      -- arm's side conditions with `hA1NotStuck` and
+                      -- `hA2NotStuck`), so the program takes its main arm.
+                      change __eo_prog_re_in_comp a1 a2 = _
+                      simp only [__eo_prog_re_in_comp]
                     simpa [lhs, rhs, inner] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

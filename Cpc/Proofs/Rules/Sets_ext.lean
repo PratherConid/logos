@@ -22,6 +22,15 @@ private theorem cmd_step_sets_ext_one_eq
       __eo_prog_sets_ext (Proof.pf (__eo_state_proven_nth s n)) := by
   rfl
 
+/-- The program is stuck unless its premise is a negated equality. -/
+private theorem prog_sets_ext_premise_of_ne_stuck (P : Term)
+    (h : __eo_prog_sets_ext (Proof.pf P) ≠ Term.Stuck) :
+    ∃ a b, P = Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b) := by
+  unfold __eo_prog_sets_ext at h
+  split at h
+  next a b heq => exact ⟨a, b, Proof.pf.inj heq⟩
+  next => contradiction
+
 private theorem eo_to_smt_set_member_eq (x y : Term) :
     __eo_to_smt (Term.Apply (Term.Apply Term.set_member x) y) =
       SmtTerm.set_member (__eo_to_smt x) (__eo_to_smt y) := by
@@ -31,28 +40,11 @@ private theorem eo_typeof_set_member_not_stuck_implies_set
     (T S : Term)
     (h : __eo_typeof_set_member T S ≠ Term.Stuck) :
     S = Term.Apply Term.Set T := by
-  by_cases hT : T = Term.Stuck
-  · subst T
-    simp [__eo_typeof_set_member] at h
-  · cases S with
-    | Apply f U =>
-        cases f with
-        | UOp op =>
-            cases op with
-            | Set =>
-                have hReq :
-                    __eo_requires (__eo_eq T U) (Term.Boolean true) Term.Bool ≠
-                      Term.Stuck := by
-                  simpa [__eo_typeof_set_member, hT] using h
-                have hEq : U = T :=
-                  RuleProofs.eq_of_requires_eq_true_not_stuck T U Term.Bool hReq
-                simp [hEq]
-            | _ =>
-                simp [__eo_typeof_set_member] at h
-        | _ =>
-            simp [__eo_typeof_set_member] at h
-    | _ =>
-        simp [__eo_typeof_set_member] at h
+  unfold __eo_typeof_set_member at h
+  split at h
+  · exact absurd rfl h
+  · rw [RuleProofs.eq_of_requires_eq_true_not_stuck _ _ Term.Bool h]
+  · exact absurd rfl h
 
 private theorem sets_ext_set_types_of_result_bool
     (a b : Term)
@@ -391,106 +383,40 @@ by
               have hPremBoolState :
                   RuleProofs.eo_has_bool_type (__eo_state_proven_nth s n) :=
                 hPremisesBool (__eo_state_proven_nth s n) (by simp [premiseTermList])
-              cases hp : __eo_state_proven_nth s n with
-              | Apply f pArg =>
-                  cases f with
-                  | UOp op =>
-                      cases op with
-                      | not =>
-                          cases pArg with
-                          | Apply fEq b =>
-                              cases fEq with
-                              | Apply gEq a =>
-                                  cases gEq with
-                                  | UOp opEq =>
-                                      by_cases hOpEq : opEq = UserOp.eq
-                                      · subst opEq
-                                        have hPremBool :
-                                            RuleProofs.eo_has_bool_type
-                                              (Term.Apply Term.not
-                                                (Term.Apply (Term.Apply Term.eq a) b)) := by
-                                          simpa [hp] using hPremBoolState
-                                        have hResultTyAB :
-                                            __eo_typeof
-                                                (__eo_prog_sets_ext
-                                                  (Proof.pf
-                                                    (Term.Apply Term.not
-                                                      (Term.Apply (Term.Apply Term.eq a) b)))) =
-                                              Term.Bool := by
-                                          simpa [cmd_step_sets_ext_one_eq, hp] using hResultTy
-                                        refine ⟨?_, ?_⟩
-                                        · intro hPremTrue
-                                          have hStatePremTrue :
-                                              eo_interprets M (__eo_state_proven_nth s n) true :=
-                                            hPremTrue (__eo_state_proven_nth s n)
-                                              (by simp [premiseTermList])
-                                          have hThisPremTrue :
-                                              eo_interprets M
-                                                (Term.Apply Term.not
-                                                  (Term.Apply (Term.Apply Term.eq a) b)) true :=
-                                            by simpa [hp] using hStatePremTrue
-                                          simpa [cmd_step_sets_ext_one_eq, hp] using
-                                            facts___eo_prog_sets_ext_impl M hM a b
-                                              hPremBool hResultTyAB hThisPremTrue
-                                        · simpa [cmd_step_sets_ext_one_eq, hp] using
-                                            RuleProofs.eo_has_smt_translation_of_has_bool_type _
-                                              (typed___eo_prog_sets_ext_impl a b
-                                                hPremBool hResultTyAB)
-                                      · have hBad :
-                                            __eo_cmd_step_proven s CRule.sets_ext
-                                                CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                              Term.Stuck := by
-                                          rw [cmd_step_sets_ext_one_eq, hp]
-                                          simp [__eo_prog_sets_ext, hOpEq]
-                                        exact False.elim (hProg hBad)
-                                  | _ =>
-                                      have hBad :
-                                          __eo_cmd_step_proven s CRule.sets_ext
-                                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                            Term.Stuck := by
-                                        rw [cmd_step_sets_ext_one_eq, hp]
-                                        simp [__eo_prog_sets_ext]
-                                      exact False.elim (hProg hBad)
-                              | _ =>
-                                  have hBad :
-                                      __eo_cmd_step_proven s CRule.sets_ext
-                                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                        Term.Stuck := by
-                                    rw [cmd_step_sets_ext_one_eq, hp]
-                                    simp [__eo_prog_sets_ext]
-                                  exact False.elim (hProg hBad)
-                          | _ =>
-                              have hBad :
-                                  __eo_cmd_step_proven s CRule.sets_ext
-                                      CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                    Term.Stuck := by
-                                rw [cmd_step_sets_ext_one_eq, hp]
-                                simp [__eo_prog_sets_ext]
-                              exact False.elim (hProg hBad)
-                      | _ =>
-                          have hBad :
-                              __eo_cmd_step_proven s CRule.sets_ext
-                                  CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                                Term.Stuck := by
-                            rw [cmd_step_sets_ext_one_eq, hp]
-                            simp [__eo_prog_sets_ext]
-                          exact False.elim (hProg hBad)
-                  | _ =>
-                      have hBad :
-                          __eo_cmd_step_proven s CRule.sets_ext
-                              CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                            Term.Stuck := by
-                        rw [cmd_step_sets_ext_one_eq, hp]
-                        simp [__eo_prog_sets_ext]
-                      exact False.elim (hProg hBad)
-              | _ =>
-                  have hBad :
-                      __eo_cmd_step_proven s CRule.sets_ext
-                          CArgList.nil (CIndexList.cons n CIndexList.nil) =
-                        Term.Stuck := by
-                    rw [cmd_step_sets_ext_one_eq, hp]
-                    simp [__eo_prog_sets_ext]
-                  exact False.elim (hProg hBad)
+              -- The program is stuck unless the premise is `not (eq a b)`: get that
+              -- shape from `hProg` instead of splitting on every constructor.
+              rw [cmd_step_sets_ext_one_eq] at hProg
+              obtain ⟨a, b, hp⟩ := prog_sets_ext_premise_of_ne_stuck _ hProg
+              have hPremBool :
+                  RuleProofs.eo_has_bool_type
+                    (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b)) := by
+                simpa [hp] using hPremBoolState
+              have hResultTyAB :
+                  __eo_typeof
+                      (__eo_prog_sets_ext
+                        (Proof.pf
+                          (Term.Apply Term.not
+                            (Term.Apply (Term.Apply Term.eq a) b)))) =
+                    Term.Bool := by
+                simpa [cmd_step_sets_ext_one_eq, hp] using hResultTy
+              refine ⟨?_, ?_⟩
+              · intro hPremTrue
+                have hStatePremTrue :
+                    eo_interprets M (__eo_state_proven_nth s n) true :=
+                  hPremTrue (__eo_state_proven_nth s n)
+                    (by simp [premiseTermList])
+                have hThisPremTrue :
+                    eo_interprets M
+                      (Term.Apply Term.not
+                        (Term.Apply (Term.Apply Term.eq a) b)) true :=
+                  by simpa [hp] using hStatePremTrue
+                simpa [cmd_step_sets_ext_one_eq, hp] using
+                  facts___eo_prog_sets_ext_impl M hM a b
+                    hPremBool hResultTyAB hThisPremTrue
+              · simpa [cmd_step_sets_ext_one_eq, hp] using
+                  RuleProofs.eo_has_smt_translation_of_has_bool_type _
+                    (typed___eo_prog_sets_ext_impl a b
+                      hPremBool hResultTyAB)
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

@@ -665,7 +665,10 @@ private theorem extract_pack_string
     native_str_len, Smtm.native_unpack_pack_seq]
   simp only [List.length_map, apply_ite, List.map_nil,
     List.map_take, List.map_drop]
-  split <;> simp_all
+  -- Both sides test the same condition (with different `Decidable` instances).
+  split
+  · exact ite_eq_left ‹_›
+  · exact ite_eq_right ‹_›
 
 private theorem unpack_extract_pack_string
     (s : native_String) (i n : native_Int) :
@@ -1208,7 +1211,8 @@ theorem str_replace_re_reduction_pred_true
             have : native_str_in_re [] regex = true := by
               simpa using hMatch'
             rw [hEmptyFalse] at this
-            contradiction
+            -- `cases`, not `contradiction`, which scans the whole (large) context.
+            cases this
           have hIdxLenBound : idx + matchLen ≤ source.length := by
             omega
           have hIdxLt : idx < source.length := by omega

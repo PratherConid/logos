@@ -35,7 +35,8 @@ private theorem eo_mk_apply_of_ne_stuck
     {f x : Term}
     (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `simp only` discharges the `Stuck` arms' side conditions from `hf` and `hx`.
+  simp only [__eo_mk_apply]
 
 private theorem eo_typeof_ne_stuck_of_smt_bitvec
     (a : Term) (w : native_Nat)
@@ -341,10 +342,12 @@ private theorem ubv_bit_mod_eq_nat (n : Int) (start : Nat) (hn : 0 <= n) :
       ((n.toNat / 2 ^ start % 2 : Nat) : Int) := by
   have hDiv : native_div_total n (native_int_pow2 (native_nat_to_int start)) =
       ((n.toNat / 2 ^ start : Nat) : Int) := by
-    rw [native_div_total, native_int_pow2_nat]
+    simp only [native_div_total]
+    rw [native_int_pow2_nat]
     rw [← Int.toNat_of_nonneg hn]
     exact (Int.natCast_ediv n.toNat (2 ^ start)).symm
-  rw [hDiv, native_mod_total]
+  rw [hDiv]
+  simp only [native_mod_total]
   exact (Int.natCast_emod (n.toNat / 2 ^ start) 2).symm
 
 private theorem ubvBitAddend_eval
@@ -429,9 +432,9 @@ private theorem eo_is_list_true_of_get_nil_eq
     intro hGet
     rw [hGet] at hNil
     exact hNilNe hNil.symm
-  cases f <;> cases x <;>
-    simp [__eo_is_list, __eo_is_ok, native_teq, native_not,
-      SmtEval.native_not, hGetNe] at hf hx hNil hNilNe ⊢
+  -- No case split on `f` and `x` is needed: the `Stuck` arms of `__eo_is_list`
+  -- are discharged from `hf` and `hx`.
+  simp [__eo_is_list, __eo_is_ok, native_teq, native_not, SmtEval.native_not, hGetNe]
 
 private theorem plus_ne_stuck :
     Term.UOp UserOp.plus ≠ Term.Stuck := by

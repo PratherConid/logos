@@ -172,8 +172,7 @@ theorem smtx_typeof_list_concat_rec_of_eo_type
         (__eo_to_smt_type U) hXTy hTailTy
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       rw [hEq] at hRecEoTy ⊢
       exact StrConcatClashSupport.smtx_typeof_seq_of_eo_typeof z U
         hZTrans hRecEoTy
@@ -320,11 +319,9 @@ theorem smtx_eval_str_leq_list_concat_rec_common
       have hZ2 : z2 ≠ Term.Stuck :=
         term_ne_stuck_of_smt_type_seq z2 SmtType.Char hZ2Ty
       have hEq1 : __eo_list_concat_rec nil z1 = z1 := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       have hEq2 : __eo_list_concat_rec nil z2 = z2 := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       rw [hEq1, hEq2]
 
 end StrLeqConcatNarySupport

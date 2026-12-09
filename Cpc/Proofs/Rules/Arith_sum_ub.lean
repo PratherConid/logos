@@ -615,32 +615,23 @@ private theorem arith_rel_sum_true
       (__arith_rel_sum r1 r2
         (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2)
         (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) true := by
-  cases r1 <;> try
-    (exfalso
-     exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-       (by simpa [__arith_rel_sum] using hBool) rfl)
+  -- `rfl` closes the arms where `__arith_rel_sum` is stuck. In the others it reduces to the
+  -- summed relation, so `hBool` types that relation as it is.
+  have hNe := RuleProofs.term_ne_stuck_of_has_bool_type _ hBool
+  cases r1 <;> try exact absurd rfl hNe
   case UOp op1 =>
-    cases op1 <;> try
-      (exfalso
-       exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-         (by simpa [__arith_rel_sum] using hBool) rfl)
+    cases op1 <;> try exact absurd rfl hNe
     case lt =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOutBool : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_lt_eval_of_lt_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLt1⟩
@@ -659,8 +650,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_lt_eval_of_lt_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLt1⟩
@@ -679,8 +670,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_lt_eval_of_lt_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLt1⟩
@@ -695,22 +686,16 @@ private theorem arith_rel_sum_true
             exact sum_lt_true_of_real_eval M a1 b1 a2 b2 hOutBool
               ha1 hb1 ha2 hb2 hLt1 hLe2
     case leq =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOutBool : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_leq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -729,8 +714,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_leq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -749,8 +734,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_leq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -765,22 +750,16 @@ private theorem arith_rel_sum_true
             exact sum_leq_true_of_real_eval M a1 b1 a2 b2 hOutBool
               ha1 hb1 ha2 hb2 hLe1 hLe2
     case eq =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOutBool : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_eq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -799,8 +778,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_eq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -819,8 +798,8 @@ private theorem arith_rel_sum_true
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOutBool with hInt | hReal
           · rcases int_le_eval_of_eq_true M hM a1 b1 hInt.1 hInt.2.1 h1 with
               ⟨n1, m1, ha1, hb1, hLe1⟩
@@ -917,24 +896,21 @@ private theorem arithSumFoldList_eq_mk_rec :
   | nil =>
       cases acc <;> rfl
   | cons p ps ih =>
-      cases p
-      case Apply pf pb =>
-        cases pf
-        case Apply r1 a1 =>
-          cases acc <;>
-            simp [premiseAndFormulaList, arithSumFoldList, arithSumStep,
-              __mk_arith_sum_ub_rec, arithSumFoldList_stuck]
-          case Apply af ab =>
-            cases af <;>
-              simp [__mk_arith_sum_ub_rec, arithSumFoldList_stuck, ih]
-        all_goals
-          cases acc <;>
-            simp [premiseAndFormulaList, arithSumFoldList, arithSumStep,
-              __mk_arith_sum_ub_rec, arithSumFoldList_stuck]
-      all_goals
-        cases acc <;>
-          simp [premiseAndFormulaList, arithSumFoldList, arithSumStep,
-            __mk_arith_sum_ub_rec, arithSumFoldList_stuck]
+      simp only [premiseAndFormulaList, arithSumFoldList]
+      unfold arithSumStep
+      split
+      · exact ih _
+      · next hNoStep =>
+        -- The step is stuck, and so is `__mk_arith_sum_ub_rec` on the same shapes.
+        rw [arithSumFoldList_stuck]
+        unfold __mk_arith_sum_ub_rec
+        split
+        · rfl
+        · contradiction
+        · next heq =>
+          simp only [Term.Apply.injEq, true_and] at heq
+          exact (hNoStep _ _ _ _ _ _ heq.1 rfl).elim
+        · rfl
 
 private theorem eo_get_nil_rec_and_premiseAndFormulaList :
     ∀ ps : List Term,
@@ -1314,6 +1290,21 @@ private theorem sum_leq_has_bool_type_of_step_type
     rw [eo_to_smt_leq_eq, typeof_leq_eq]
     simp [__smtx_typeof_arith_overload_op_2_ret, hReal.1, hReal.2]
 
+/-- `__arith_rel_sum` is stuck unless both relations are `lt`, `eq` or `leq`. Then it relates
+the two sides by `lt` or `leq`. -/
+private theorem arith_rel_sum_of_ne_stuck {r1 r2 a b : Term}
+    (h : __arith_rel_sum r1 r2 a b ≠ Term.Stuck) :
+    ∃ op1 op2 op, r1 = Term.UOp op1 ∧ r2 = Term.UOp op2 ∧
+      (op1 = UserOp.lt ∨ op1 = UserOp.eq ∨ op1 = UserOp.leq) ∧
+      (op2 = UserOp.lt ∨ op2 = UserOp.eq ∨ op2 = UserOp.leq) ∧
+      (op = UserOp.lt ∨ op = UserOp.leq) ∧
+      __arith_rel_sum r1 r2 a b = Term.Apply (Term.Apply (Term.UOp op) a) b := by
+  revert h
+  unfold __arith_rel_sum
+  split <;> first
+    | exact fun h => absurd rfl h
+    | exact fun _ => ⟨_, _, _, rfl, rfl, by simp, by simp, by simp, rfl⟩
+
 private theorem arithSumStep_right_typeof_bool_of_typeof_bool
     (p tail : Term) :
     __eo_typeof (arithSumStep p tail) = Term.Bool ->
@@ -1327,105 +1318,21 @@ private theorem arithSumStep_right_typeof_bool_of_typeof_bool
       case Apply tf b2 =>
         cases tf
         case Apply r2 a2 =>
-          cases r1
-          case UOp op1 =>
-            cases op1
-            case lt =>
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.lt a1 b1 a2 b2
-                    hStepTy (Or.inl rfl)
-                case eq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.eq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inl rfl))
-                case leq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.leq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inr rfl))
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            case leq =>
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.lt a1 b1 a2 b2
-                    hStepTy (Or.inl rfl)
-                case eq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.eq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inl rfl))
-                case leq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.leq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inr rfl))
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            case eq =>
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.lt a1 b1 a2 b2
-                    hStepTy (Or.inl rfl)
-                case eq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.eq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inl rfl))
-                case leq =>
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact eo_typeof_right_rel_of_sum_rel_bool UserOp.leq a1 b1 a2 b2
-                    hStepTy (Or.inr (Or.inr rfl))
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            all_goals
-              exfalso
-              exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-          all_goals
-            exfalso
-            exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
+          obtain ⟨op1, op2, op, rfl, rfl, -, hOp2, hOp, hSum⟩ :=
+            arith_rel_sum_of_ne_stuck (term_ne_stuck_of_typeof_bool hStepTy)
+          simp only [arithSumStep, hSum] at hStepTy
+          -- `lt` and `leq` are both typed by `__eo_typeof_lt`.
+          have hSumTy : __eo_typeof_lt
+              (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
+              (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool := by
+            rcases hOp with rfl | rfl <;> exact hStepTy
+          exact eo_typeof_right_rel_of_sum_rel_bool op2 a1 b1 a2 b2 hSumTy hOp2
         all_goals
           exfalso
-          exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep])
+          exact term_ne_stuck_of_typeof_bool hStepTy rfl
       all_goals
         exfalso
-        exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep])
+        exact term_ne_stuck_of_typeof_bool hStepTy rfl
     all_goals
       exfalso
       exact term_ne_stuck_of_typeof_bool hStepTy rfl
@@ -1448,129 +1355,22 @@ private theorem arithSumStep_has_bool_type_of_typeof_bool
       case Apply tf b2 =>
         cases tf
         case Apply r2 a2 =>
-          cases r1
-          case UOp op1 =>
-            cases op1
-            case lt =>
-              have hPTrans := rel_operands_have_smt_translation UserOp.lt a1 b1
-                (Or.inl rfl) (by simpa using hPBool)
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.lt a2 b2
-                    (Or.inl rfl) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case eq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.eq a2 b2
-                    (Or.inr (Or.inl rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case leq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.leq a2 b2
-                    (Or.inr (Or.inr rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            case leq =>
-              have hPTrans := rel_operands_have_smt_translation UserOp.leq a1 b1
-                (Or.inr (Or.inr rfl)) (by simpa using hPBool)
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.lt a2 b2
-                    (Or.inl rfl) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case eq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.eq a2 b2
-                    (Or.inr (Or.inl rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_leq_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case leq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.leq a2 b2
-                    (Or.inr (Or.inr rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_leq_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            case eq =>
-              have hPTrans := rel_operands_have_smt_translation UserOp.eq a1 b1
-                (Or.inr (Or.inl rfl)) (by simpa using hPBool)
-              cases r2
-              case UOp op2 =>
-                cases op2
-                case lt =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.lt a2 b2
-                    (Or.inl rfl) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case eq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.eq a2 b2
-                    (Or.inr (Or.inl rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_leq_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                case leq =>
-                  have hTailTrans := rel_operands_have_smt_translation UserOp.leq a2 b2
-                    (Or.inr (Or.inr rfl)) (by simpa using hTailBool)
-                  change __eo_typeof_lt
-                    (__eo_typeof_plus (__eo_typeof a1) (__eo_typeof a2))
-                    (__eo_typeof_plus (__eo_typeof b1) (__eo_typeof b2)) = Term.Bool at hStepTy
-                  exact sum_leq_has_bool_type_of_step_type a1 b1 a2 b2
-                    hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
-                all_goals
-                  exfalso
-                  exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-              all_goals
-                exfalso
-                exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-            all_goals
-              exfalso
-              exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
-          all_goals
-            exfalso
-            exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep, __arith_rel_sum])
+          obtain ⟨op1, op2, op, rfl, rfl, hOp1, hOp2, hOp, hSum⟩ :=
+            arith_rel_sum_of_ne_stuck (term_ne_stuck_of_typeof_bool hStepTy)
+          have hPTrans := rel_operands_have_smt_translation op1 a1 b1 hOp1 hPBool
+          have hTailTrans := rel_operands_have_smt_translation op2 a2 b2 hOp2 hTailBool
+          simp only [arithSumStep, hSum] at hStepTy ⊢
+          rcases hOp with rfl | rfl
+          · exact sum_lt_has_bool_type_of_step_type a1 b1 a2 b2
+              hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
+          · exact sum_leq_has_bool_type_of_step_type a1 b1 a2 b2
+              hPTrans.1 hPTrans.2 hTailTrans.1 hTailTrans.2 hStepTy
         all_goals
           exfalso
-          exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep])
+          exact term_ne_stuck_of_typeof_bool hStepTy rfl
       all_goals
         exfalso
-        exact term_ne_stuck_of_typeof_bool hStepTy (by simp [arithSumStep])
+        exact term_ne_stuck_of_typeof_bool hStepTy rfl
     all_goals
       exfalso
       exact term_ne_stuck_of_typeof_bool hStepTy rfl
@@ -1669,32 +1469,23 @@ private theorem arith_rel_sum_right_bool_of_bool
         (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2)
         (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2))) :
     RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply r2 a2) b2) := by
-  cases r1 <;> try
-    (exfalso
-     exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-       (by simpa [__arith_rel_sum] using hBool) rfl)
+  -- `rfl` closes the arms where `__arith_rel_sum` is stuck. In the others it reduces to the
+  -- summed relation, so `hBool` types that relation as it is.
+  have hNe := RuleProofs.term_ne_stuck_of_has_bool_type _ hBool
+  cases r1 <;> try exact absurd rfl hNe
   case UOp op1 =>
-    cases op1 <;> try
-      (exfalso
-       exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-         (by simpa [__arith_rel_sum] using hBool) rfl)
+    cases op1 <;> try exact absurd rfl hNe
     case lt =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOut : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_lt_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1705,8 +1496,8 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_eq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1717,30 +1508,24 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_leq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
           · exact eo_has_bool_type_leq_of_arith a2 b2
               (Or.inr ⟨hReal.2.2.1, hReal.2.2.2⟩)
     case leq =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOut : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_lt_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1751,8 +1536,8 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_eq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1763,30 +1548,24 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_leq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
           · exact eo_has_bool_type_leq_of_arith a2 b2
               (Or.inr ⟨hReal.2.2.1, hReal.2.2.2⟩)
     case eq =>
-      cases r2 <;> try
-        (exfalso
-         exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-           (by simpa [__arith_rel_sum] using hBool) rfl)
+      cases r2 <;> try exact absurd rfl hNe
       case UOp op2 =>
-        cases op2 <;> try
-          (exfalso
-           exact RuleProofs.term_ne_stuck_of_has_bool_type Term.Stuck
-             (by simpa [__arith_rel_sum] using hBool) rfl)
+        cases op2 <;> try exact absurd rfl hNe
         case lt =>
           have hOut : RuleProofs.eo_has_bool_type
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.lt)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_lt_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_lt_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1797,8 +1576,8 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_eq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)
@@ -1809,8 +1588,8 @@ private theorem arith_rel_sum_right_bool_of_bool
               (Term.Apply
                 (Term.Apply (Term.UOp UserOp.leq)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.plus) a1) a2))
-                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) := by
-            simpa [__arith_rel_sum] using hBool
+                (Term.Apply (Term.Apply (Term.UOp UserOp.plus) b1) b2)) :=
+            hBool
           rcases arith_sum_leq_args_of_bool a1 b1 a2 b2 hOut with hInt | hReal
           · exact eo_has_bool_type_leq_of_arith a2 b2
               (Or.inl ⟨hInt.2.2.1, hInt.2.2.2⟩)

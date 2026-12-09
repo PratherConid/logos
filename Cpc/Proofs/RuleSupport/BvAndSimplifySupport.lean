@@ -97,19 +97,19 @@ private theorem listIdentity_smt_type (w : Nat) :
 
 private theorem listIdentity_is_list (w : Nat) :
     __eo_is_list (Term.UOp UserOp.bvand) (listIdentity w) = Term.Boolean true := by
-  simp [op, listIdentity, __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
-    __eo_is_list_nil_bvand, __eo_to_z, __eo_not, __eo_is_eq, __eo_is_ok,
-    native_binary_not, native_zplus, native_zneg, native_mod_total,
-    __eo_requires, native_ite, native_and, native_not, native_teq,
-    native_zeq]
+  -- Unfold to the `bvand` arm of `__eo_is_list_nil` by `change`, rather than
+  -- make all of that function's equation lemmas.
+  change __eo_is_ok (__eo_requires (__eo_is_list_nil_bvand (listIdentity w))
+    (Term.Boolean true) (listIdentity w)) = Term.Boolean true
+  simp [listIdentity, __eo_is_list_nil_bvand, __eo_to_z, __eo_not, __eo_is_eq,
+    __eo_is_ok, native_binary_not, native_zplus, native_zneg, native_mod_total,
+    __eo_requires, native_ite, native_and, native_not, native_teq, native_zeq]
 
 @[simp] private theorem listIdentity_concat_rec (w : Nat) (tail : Term) :
     __eo_list_concat_rec (listIdentity w) tail = tail := by
-  cases tail <;>
-    simp [listIdentity, __eo_list_concat_rec, __eo_is_list_nil,
-      __eo_is_list_nil_bvand, __eo_to_z, __eo_not, __eo_is_eq,
-      native_binary_not, native_zplus, native_zneg, native_mod_total,
-      native_and, native_not, SmtEval.native_not, native_teq]
+  -- `listIdentity w` is a leaf, so both the stuck-tail arm and the leaf arm
+  -- give `tail`.
+  cases tail <;> rfl
 
 private theorem lhs_congr_lists
     (xs xs' ys ys' zs first second : Term)
@@ -236,34 +236,8 @@ private theorem typeof_bvand_arg_types_of_ne_stuck
     ∃ width,
       A = Term.Apply (Term.UOp UserOp.BitVec) width ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) width := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          have hReq :
-                              __eo_requires (__eo_eq n m)
-                                  (Term.Boolean true)
-                                  (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-                                Term.Stuck := by
-                            simpa [__eo_typeof_bvand] using h
-                          have hm : m = n :=
-                            support_eq_of_eo_eq_true n m
-                              (support_eo_requires_cond_eq_of_non_stuck hReq)
-                          exact ⟨n, rfl, by rw [hm]⟩
-                      | _ => simp [__eo_typeof_bvand] at h
-                  | _ => simp [__eo_typeof_bvand] at h
-              | _ => simp [__eo_typeof_bvand] at h
-          | _ => simp [__eo_typeof_bvand] at h
-      | _ => simp [__eo_typeof_bvand] at h
-  | _ => simp [__eo_typeof_bvand] at h
+  obtain ⟨width, hA, hB, -⟩ := RuleProofs.eo_typeof_bvand_args_of_ne_stuck A B h
+  exact ⟨width, hA, hB⟩
 
 private theorem typeof_bvand_args_of_result_bitvec
     (x y width : Term) :
@@ -321,7 +295,8 @@ private theorem mk_apply_eq_apply_of_args_ne_stuck
     x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro hF hX
-  cases f <;> cases x <;> simp_all [__eo_mk_apply]
+  -- `hF` and `hX` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 private theorem list_concat_rec_right_type
     (a z width : Term) :
@@ -353,8 +328,8 @@ private theorem list_concat_rec_right_type
           (__eo_list_concat_rec xs z) width (by simpa [band, op] using hTy)).2
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        -- `hNil`, `hZ` and `hNot` discharge the side conditions of the leaf arm.
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hTy
 
 private theorem list_concat_rec_right_type_ne_stuck
@@ -392,8 +367,8 @@ private theorem list_concat_rec_right_type_ne_stuck
       exact ih hTailList hTailTyNe
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        -- `hNil`, `hZ` and `hNot` discharge the side conditions of the leaf arm.
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hTyNe
 
 private theorem list_concat_rec_result_type
@@ -461,8 +436,8 @@ private theorem list_concat_rec_result_type
         native_teq, native_not, hWidthNe]
   | case4 nil z hNil hZ hNot =>
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        -- `hNil`, `hZ` and `hNot` discharge the side conditions of the leaf arm.
+        simp only [__eo_list_concat_rec]
       simpa [hEq] using hZTy
 
 private theorem list_smt_type_or_nil_of_concat_type
@@ -537,8 +512,12 @@ private theorem list_smt_type_or_nil_of_concat_type
   | case4 nil z hNil hZ hNot =>
       apply Or.inr
       intro tail
-      unfold __eo_list_concat_rec
-      split <;> simp_all
+      -- `hNil` and `hNot` discharge the side conditions of the stuck-tail and
+      -- leaf arms.
+      by_cases hTail : tail = Term.Stuck
+      · subst hTail
+        simp only [__eo_list_concat_rec]
+      · simp only [__eo_list_concat_rec]
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x w : Term) :

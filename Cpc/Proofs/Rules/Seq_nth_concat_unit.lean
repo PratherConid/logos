@@ -18,22 +18,22 @@ private theorem seq_nth_concat_unit_arg_types (A B : Term)
     subst A
     simp [__eo_typeof_seq_unit, __eo_typeof_str_concat, __eo_typeof_seq_nth] at h
   have hu : __eo_typeof_seq_unit A = Term.Apply Term.Seq A := by
-    cases A <;> simp [__eo_typeof_seq_unit] at ha ⊢
+    simp only [__eo_typeof_seq_unit]
   rw [hu] at h
   have hc : __eo_typeof_str_concat (Term.Apply Term.Seq A) B ≠ Term.Stuck := by
     intro he
     rw [he] at h
     exact h rfl
-  cases B <;> try simp [__eo_typeof_str_concat] at hc
-  case Apply f b =>
-    cases f <;> try simp at hc
-    case UOp op =>
-      cases op <;> try simp at hc
-      case Seq =>
-        have he : b = A := RuleProofs.eq_of_requires_eq_true_not_stuck A b
-          (Term.Apply Term.Seq A) hc
-        subst b
-        rfl
+  -- Only the `Seq, Seq` arm of `__eo_typeof_str_concat` is not `Stuck`.
+  unfold __eo_typeof_str_concat at hc
+  split at hc
+  next _ _ T b hT =>
+    cases hT
+    have he : b = A := RuleProofs.eq_of_requires_eq_true_not_stuck A b
+      (Term.Apply Term.Seq A) hc
+    subst b
+    rfl
+  next => exact absurd rfl hc
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -158,8 +158,8 @@ public theorem cmd_step_seq_nth_concat_unit_properties
           have hp : __eo_cmd_step_proven s CRule.seq_nth_concat_unit
               (.cons x (.cons ys .nil)) .nil = nthConcatConclusion x ys := by
             change __eo_prog_seq_nth_concat_unit x ys = nthConcatConclusion x ys
-            unfold __eo_prog_seq_nth_concat_unit
-            split <;> simp_all [nthConcatConclusion, nthConcatLhs]
+            -- `simp` discharges the main arm's side conditions with `hxn`, `hyn`.
+            simp only [__eo_prog_seq_nth_concat_unit]
           rw [hp] at hTy ⊢
           have hLhs : __eo_typeof (nthConcatLhs x ys) ≠ Term.Stuck :=
             (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1

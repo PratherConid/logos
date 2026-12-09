@@ -363,41 +363,22 @@ private theorem typedListShape_of_typed_list_elem_type_non_none :
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       TypedListShape xs := by
   intro xs hNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            exact TypedListShape.nil tail
-          all_goals
-            exact False.elim (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                have hTailNN :
-                    __eo_to_smt_typed_list_elem_type tail ≠ SmtType.None := by
-                  intro hTail
-                  apply hNN
-                  cases hHead : __smtx_typeof (__eo_to_smt head) <;>
-                    simp [__eo_to_smt_typed_list_elem_type, hHead, hTail,
-                      native_ite, native_Teq]
-                exact TypedListShape.cons head tail
-                  (typedListShape_of_typed_list_elem_type_non_none tail hTailNN)
-              all_goals
-                exact False.elim
-                  (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only the `nil` and `cons` arms avoid `None`: split on the arms rather
+  -- than on the term and its operators.
+  unfold __eo_to_smt_typed_list_elem_type at hNN
+  split at hNN
+  next T => exact TypedListShape.nil T
+  next head tail =>
+    have hTailNN :
+        __eo_to_smt_typed_list_elem_type tail ≠ SmtType.None := by
+      intro hTail
+      apply hNN
+      simp [hTail, native_ite, native_Teq]
+    exact TypedListShape.cons head tail
+      (typedListShape_of_typed_list_elem_type_non_none tail hTailNN)
+  next => contradiction
 termination_by xs => xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 private theorem typedListShape_of_distinct_translation (xs : Term) :
     RuleProofs.eo_has_smt_translation
@@ -436,106 +417,86 @@ private theorem mk_nary_cong_rhs_pairwiseListTypeSpine_of_list :
       intro xs hShape hBool hProg
       cases hShape with
       | nil T =>
-          exact False.elim (hProg (by
-            cases p <;>
-              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                __eo_l_1___mk_nary_cong_rhs]))
+          -- `__mk_nary_cong_rhs` is stuck on the empty list.
+          obtain ⟨_, _, _, _, _, hT, -⟩ :=
+            mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+          cases hT
       | cons s₁ tail hTailShape =>
-          cases p with
-          | Apply pf rhsHead =>
-              cases pf with
-              | Apply pg lhs =>
-                  cases pg with
-                  | UOp op =>
-                      cases op
-                      case eq =>
-                        have hHeadBool :
-                            RuleProofs.eo_has_bool_type (mkEq lhs rhsHead) := by
-                          simpa [premiseAndFormulaList, mkEq] using
-                            hBool (mkEq lhs rhsHead) (by simp [mkEq])
-                        have hRestBool : AllHaveBoolType ps := by
-                          intro q hq
-                          exact hBool q (by simp [hq])
-                        have hCond :
-                            __eo_eq s₁ lhs = Term.Boolean true := by
-                          cases hEq : __eo_eq s₁ lhs <;>
-                            simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                              __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
-                              native_teq, native_ite] at hProg
-                          case Boolean b =>
-                            cases b with
-                            | false =>
-                                simp  at hProg
-                            | true =>
-                                rfl
-                        have hStepEq :=
-                          mk_nary_cong_rhs_step_eq_of_eo_eq_true
-                            (Term.UOp UserOp._at__at_TypedList_cons)
-                            s₁ tail lhs rhsHead (premiseAndFormulaList ps)
-                            hCond
-                        have hMkApplyNN :
-                            __eo_mk_apply
-                                (Term.Apply
-                                  (Term.UOp UserOp._at__at_TypedList_cons)
-                                  rhsHead)
-                                (__mk_nary_cong_rhs tail
-                                  (premiseAndFormulaList ps)) ≠ Term.Stuck := by
-                          rw [← hStepEq]
-                          exact hProg
-                        have hRecNN :
-                            __mk_nary_cong_rhs tail
-                                (premiseAndFormulaList ps) ≠ Term.Stuck :=
-                          eo_mk_apply_right_ne_stuck_of_ne_stuck
-                            (Term.Apply
-                              (Term.UOp UserOp._at__at_TypedList_cons)
-                              rhsHead)
-                            (__mk_nary_cong_rhs tail
-                              (premiseAndFormulaList ps))
-                            hMkApplyNN
-                        have hRec :=
-                          ih tail hTailShape hRestBool hRecNN
-                        have hLhs : lhs = s₁ :=
-                          eq_of_eo_eq_true s₁ lhs hCond
-                        subst lhs
-                        change PairwiseListTypeSpine
-                          (Term.Apply
-                            (Term.Apply
-                              (Term.UOp UserOp._at__at_TypedList_cons) s₁)
-                            tail)
-                          (__mk_nary_cong_rhs
-                            (Term.Apply
-                              (Term.Apply
-                                (Term.UOp UserOp._at__at_TypedList_cons) s₁)
-                              tail)
-                            (Term.Apply
-                              (Term.Apply (Term.UOp UserOp.and)
-                                (mkEq s₁ rhsHead))
-                              (premiseAndFormulaList ps)))
-                        rw [hStepEq]
-                        rw [eo_mk_apply_eq_of_ne_stuck
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons)
-                            rhsHead)
-                          (__mk_nary_cong_rhs tail
-                            (premiseAndFormulaList ps))
-                          (by simp) hRecNN]
-                        exact PairwiseListTypeSpine.cons hHeadBool hRec
-                      all_goals
-                        exact False.elim (hProg (by
-                          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                            __eo_l_1___mk_nary_cong_rhs]))
-                  | _ =>
-                      exact False.elim (hProg (by
-                        simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                          __eo_l_1___mk_nary_cong_rhs]))
-              | _ =>
-                  exact False.elim (hProg (by
-                    simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                      __eo_l_1___mk_nary_cong_rhs]))
-          | _ =>
-              exact False.elim (hProg (by
-                simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                  __eo_l_1___mk_nary_cong_rhs]))
+          -- No case split on the premise: only an equation avoids the stuck
+          -- arms.
+          obtain ⟨_, _, _, lhs, rhsHead, -, rfl⟩ :=
+            mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+          have hHeadBool :
+              RuleProofs.eo_has_bool_type (mkEq lhs rhsHead) := by
+            simpa [premiseAndFormulaList, mkEq] using
+              hBool (mkEq lhs rhsHead) (by simp [mkEq])
+          have hRestBool : AllHaveBoolType ps := by
+            intro q hq
+            exact hBool q (by simp [hq])
+          have hCond :
+              __eo_eq s₁ lhs = Term.Boolean true := by
+            cases hEq : __eo_eq s₁ lhs <;>
+              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
+                __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
+                native_teq, native_ite] at hProg
+            case Boolean b =>
+              cases b with
+              | false =>
+                  simp  at hProg
+              | true =>
+                  rfl
+          have hStepEq :=
+            mk_nary_cong_rhs_step_eq_of_eo_eq_true
+              (Term.UOp UserOp._at__at_TypedList_cons)
+              s₁ tail lhs rhsHead (premiseAndFormulaList ps)
+              hCond
+          have hMkApplyNN :
+              __eo_mk_apply
+                  (Term.Apply
+                    (Term.UOp UserOp._at__at_TypedList_cons)
+                    rhsHead)
+                  (__mk_nary_cong_rhs tail
+                    (premiseAndFormulaList ps)) ≠ Term.Stuck := by
+            rw [← hStepEq]
+            exact hProg
+          have hRecNN :
+              __mk_nary_cong_rhs tail
+                  (premiseAndFormulaList ps) ≠ Term.Stuck :=
+            eo_mk_apply_right_ne_stuck_of_ne_stuck
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons)
+                rhsHead)
+              (__mk_nary_cong_rhs tail
+                (premiseAndFormulaList ps))
+              hMkApplyNN
+          have hRec :=
+            ih tail hTailShape hRestBool hRecNN
+          have hLhs : lhs = s₁ :=
+            eq_of_eo_eq_true s₁ lhs hCond
+          subst lhs
+          change PairwiseListTypeSpine
+            (Term.Apply
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) s₁)
+              tail)
+            (__mk_nary_cong_rhs
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) s₁)
+                tail)
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.and)
+                  (mkEq s₁ rhsHead))
+                (premiseAndFormulaList ps)))
+          rw [hStepEq]
+          rw [eo_mk_apply_eq_of_ne_stuck
+            (Term.Apply
+              (Term.UOp UserOp._at__at_TypedList_cons)
+              rhsHead)
+            (__mk_nary_cong_rhs tail
+              (premiseAndFormulaList ps))
+            (by simp) hRecNN]
+          exact PairwiseListTypeSpine.cons hHeadBool hRec
 
 private theorem mk_nary_cong_rhs_pairwiseListTrueSpine_of_list
     (M : SmtModel) :
@@ -557,106 +518,86 @@ private theorem mk_nary_cong_rhs_pairwiseListTrueSpine_of_list
       intro xs hShape hTrue hProg
       cases hShape with
       | nil T =>
-          exact False.elim (hProg (by
-            cases p <;>
-              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                __eo_l_1___mk_nary_cong_rhs]))
+          -- `__mk_nary_cong_rhs` is stuck on the empty list.
+          obtain ⟨_, _, _, _, _, hT, -⟩ :=
+            mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+          cases hT
       | cons s₁ tail hTailShape =>
-          cases p with
-          | Apply pf rhsHead =>
-              cases pf with
-              | Apply pg lhs =>
-                  cases pg with
-                  | UOp op =>
-                      cases op
-                      case eq =>
-                        have hHeadTrue :
-                            eo_interprets M (mkEq lhs rhsHead) true := by
-                          simpa [premiseAndFormulaList, mkEq] using
-                            hTrue (mkEq lhs rhsHead) (by simp [mkEq])
-                        have hRestTrue : AllInterpretedTrue M ps := by
-                          intro q hq
-                          exact hTrue q (by simp [hq])
-                        have hCond :
-                            __eo_eq s₁ lhs = Term.Boolean true := by
-                          cases hEq : __eo_eq s₁ lhs <;>
-                            simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                              __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
-                              native_teq, native_ite] at hProg
-                          case Boolean b =>
-                            cases b with
-                            | false =>
-                                simp  at hProg
-                            | true =>
-                                rfl
-                        have hStepEq :=
-                          mk_nary_cong_rhs_step_eq_of_eo_eq_true
-                            (Term.UOp UserOp._at__at_TypedList_cons)
-                            s₁ tail lhs rhsHead (premiseAndFormulaList ps)
-                            hCond
-                        have hMkApplyNN :
-                            __eo_mk_apply
-                                (Term.Apply
-                                  (Term.UOp UserOp._at__at_TypedList_cons)
-                                  rhsHead)
-                                (__mk_nary_cong_rhs tail
-                                  (premiseAndFormulaList ps)) ≠ Term.Stuck := by
-                          rw [← hStepEq]
-                          exact hProg
-                        have hRecNN :
-                            __mk_nary_cong_rhs tail
-                                (premiseAndFormulaList ps) ≠ Term.Stuck :=
-                          eo_mk_apply_right_ne_stuck_of_ne_stuck
-                            (Term.Apply
-                              (Term.UOp UserOp._at__at_TypedList_cons)
-                              rhsHead)
-                            (__mk_nary_cong_rhs tail
-                              (premiseAndFormulaList ps))
-                            hMkApplyNN
-                        have hRec :=
-                          ih tail hTailShape hRestTrue hRecNN
-                        have hLhs : lhs = s₁ :=
-                          eq_of_eo_eq_true s₁ lhs hCond
-                        subst lhs
-                        change PairwiseListTrueSpine M
-                          (Term.Apply
-                            (Term.Apply
-                              (Term.UOp UserOp._at__at_TypedList_cons) s₁)
-                            tail)
-                          (__mk_nary_cong_rhs
-                            (Term.Apply
-                              (Term.Apply
-                                (Term.UOp UserOp._at__at_TypedList_cons) s₁)
-                              tail)
-                            (Term.Apply
-                              (Term.Apply (Term.UOp UserOp.and)
-                                (mkEq s₁ rhsHead))
-                              (premiseAndFormulaList ps)))
-                        rw [hStepEq]
-                        rw [eo_mk_apply_eq_of_ne_stuck
-                          (Term.Apply
-                            (Term.UOp UserOp._at__at_TypedList_cons)
-                            rhsHead)
-                          (__mk_nary_cong_rhs tail
-                            (premiseAndFormulaList ps))
-                          (by simp) hRecNN]
-                        exact PairwiseListTrueSpine.cons hHeadTrue hRec
-                      all_goals
-                        exact False.elim (hProg (by
-                          simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                            __eo_l_1___mk_nary_cong_rhs]))
-                  | _ =>
-                      exact False.elim (hProg (by
-                        simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                          __eo_l_1___mk_nary_cong_rhs]))
-              | _ =>
-                  exact False.elim (hProg (by
-                    simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                      __eo_l_1___mk_nary_cong_rhs]))
-          | _ =>
-              exact False.elim (hProg (by
-                simp [premiseAndFormulaList, __mk_nary_cong_rhs,
-                  __eo_l_1___mk_nary_cong_rhs]))
+          -- No case split on the premise: only an equation avoids the stuck
+          -- arms.
+          obtain ⟨_, _, _, lhs, rhsHead, -, rfl⟩ :=
+            mk_nary_cong_rhs_and_shape_of_ne_stuck hProg
+          have hHeadTrue :
+              eo_interprets M (mkEq lhs rhsHead) true := by
+            simpa [premiseAndFormulaList, mkEq] using
+              hTrue (mkEq lhs rhsHead) (by simp [mkEq])
+          have hRestTrue : AllInterpretedTrue M ps := by
+            intro q hq
+            exact hTrue q (by simp [hq])
+          have hCond :
+              __eo_eq s₁ lhs = Term.Boolean true := by
+            cases hEq : __eo_eq s₁ lhs <;>
+              simp [premiseAndFormulaList, __mk_nary_cong_rhs,
+                __eo_l_1___mk_nary_cong_rhs, __eo_ite, hEq,
+                native_teq, native_ite] at hProg
+            case Boolean b =>
+              cases b with
+              | false =>
+                  simp  at hProg
+              | true =>
+                  rfl
+          have hStepEq :=
+            mk_nary_cong_rhs_step_eq_of_eo_eq_true
+              (Term.UOp UserOp._at__at_TypedList_cons)
+              s₁ tail lhs rhsHead (premiseAndFormulaList ps)
+              hCond
+          have hMkApplyNN :
+              __eo_mk_apply
+                  (Term.Apply
+                    (Term.UOp UserOp._at__at_TypedList_cons)
+                    rhsHead)
+                  (__mk_nary_cong_rhs tail
+                    (premiseAndFormulaList ps)) ≠ Term.Stuck := by
+            rw [← hStepEq]
+            exact hProg
+          have hRecNN :
+              __mk_nary_cong_rhs tail
+                  (premiseAndFormulaList ps) ≠ Term.Stuck :=
+            eo_mk_apply_right_ne_stuck_of_ne_stuck
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons)
+                rhsHead)
+              (__mk_nary_cong_rhs tail
+                (premiseAndFormulaList ps))
+              hMkApplyNN
+          have hRec :=
+            ih tail hTailShape hRestTrue hRecNN
+          have hLhs : lhs = s₁ :=
+            eq_of_eo_eq_true s₁ lhs hCond
+          subst lhs
+          change PairwiseListTrueSpine M
+            (Term.Apply
+              (Term.Apply
+                (Term.UOp UserOp._at__at_TypedList_cons) s₁)
+              tail)
+            (__mk_nary_cong_rhs
+              (Term.Apply
+                (Term.Apply
+                  (Term.UOp UserOp._at__at_TypedList_cons) s₁)
+                tail)
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.and)
+                  (mkEq s₁ rhsHead))
+                (premiseAndFormulaList ps)))
+          rw [hStepEq]
+          rw [eo_mk_apply_eq_of_ne_stuck
+            (Term.Apply
+              (Term.UOp UserOp._at__at_TypedList_cons)
+              rhsHead)
+            (__mk_nary_cong_rhs tail
+              (premiseAndFormulaList ps))
+            (by simp) hRecNN]
+          exact PairwiseListTrueSpine.cons hHeadTrue hRec
 
 private theorem typed_list_elem_type_cons_non_none
     (x xs : Term) :
@@ -669,11 +610,13 @@ private theorem typed_list_elem_type_cons_non_none
       __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ∧
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None := by
   intro hNN
-  cases hx : __smtx_typeof (__eo_to_smt x) <;>
-    cases hxs : __eo_to_smt_typed_list_elem_type xs <;>
-    simp [__eo_to_smt_typed_list_elem_type, hx, hxs, native_ite, native_Teq]
-      at hNN ⊢
-  all_goals exact hNN
+  -- No case split on both types: the cons arm is `None` unless they agree.
+  simp only [__eo_to_smt_typed_list_elem_type] at hNN
+  by_cases hEq :
+      __smtx_typeof (__eo_to_smt x) = __eo_to_smt_typed_list_elem_type xs
+  · simp [hEq, native_ite, native_Teq] at hNN
+    exact ⟨hEq, hEq ▸ hNN, hNN⟩
+  · simp [hEq, native_ite, native_Teq] at hNN
 
 private theorem smtx_typeof_distinct_pairs_of_elem_type :
     ∀ (s : SmtTerm) (xs : Term),
@@ -681,135 +624,91 @@ private theorem smtx_typeof_distinct_pairs_of_elem_type :
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       __smtx_typeof (__eo_to_smt_distinct_pairs s xs) = SmtType.Bool := by
   intro s xs hS hElemNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
-            rw [RuleProofs.typeof_boolean_eq]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                rcases typed_list_elem_type_cons_non_none head tail hElemNN with
-                  ⟨hHeadTail, hHeadNN, hTailNN⟩
-                have hSElem :
-                    __smtx_typeof s = __smtx_typeof (__eo_to_smt head) := by
-                  have hConsElem :
-                      __eo_to_smt_typed_list_elem_type
-                          (Term.Apply
-                            (Term.Apply
-                              (Term.UOp UserOp._at__at_TypedList_cons) head)
-                            tail) =
-                        __smtx_typeof (__eo_to_smt head) := by
-                    change
-                      native_ite
-                          (native_Teq (__smtx_typeof (__eo_to_smt head))
-                            (__eo_to_smt_typed_list_elem_type tail))
-                          (__smtx_typeof (__eo_to_smt head)) SmtType.None =
-                        __smtx_typeof (__eo_to_smt head)
-                    rw [hHeadTail]
-                    cases hHeadTy : __smtx_typeof (__eo_to_smt head) <;>
-                      simp [hHeadTy, native_ite, native_Teq] at hHeadNN ⊢
-                  rw [hS, hConsElem]
-                have hEqBool :
-                    __smtx_typeof
-                      (SmtTerm.eq s (__eo_to_smt head)) = SmtType.Bool := by
-                  rw [typeof_eq_eq]
-                  exact (RuleProofs.smtx_typeof_eq_bool_iff
-                    (__smtx_typeof s)
-                    (__smtx_typeof (__eo_to_smt head))).mpr
-                    ⟨hSElem, by rw [hSElem]; exact hHeadNN⟩
-                have hNotBool :
-                    __smtx_typeof
-                      (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head))) =
-                        SmtType.Bool := by
-                  rw [typeof_not_eq, hEqBool]
-                  rfl
-                have hRec :
-                    __smtx_typeof
-                      (__eo_to_smt_distinct_pairs s tail) = SmtType.Bool :=
-                  smtx_typeof_distinct_pairs_of_elem_type s tail
-                    (hSElem.trans hHeadTail)
-                    hTailNN
-                change
-                  __smtx_typeof
-                    (SmtTerm.and
-                      (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
-                      (__eo_to_smt_distinct_pairs s tail)) = SmtType.Bool
-                rw [typeof_and_eq, hNotBool, hRec]
-                rfl
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-termination_by s xs _ _ => xs
+  -- Induct on the list shape that the element type forces, rather than
+  -- split the term and its operators.
+  have hShape := typedListShape_of_typed_list_elem_type_non_none xs hElemNN
+  induction hShape generalizing s with
+  | nil T =>
+      change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
+      rw [RuleProofs.typeof_boolean_eq]
+  | cons head tail _ ih =>
+      rcases typed_list_elem_type_cons_non_none head tail hElemNN with
+        ⟨hHeadTail, hHeadNN, hTailNN⟩
+      have hSElem :
+          __smtx_typeof s = __smtx_typeof (__eo_to_smt head) := by
+        have hConsElem :
+            __eo_to_smt_typed_list_elem_type
+                (Term.Apply
+                  (Term.Apply
+                    (Term.UOp UserOp._at__at_TypedList_cons) head)
+                  tail) =
+              __smtx_typeof (__eo_to_smt head) := by
+          change
+            native_ite
+                (native_Teq (__smtx_typeof (__eo_to_smt head))
+                  (__eo_to_smt_typed_list_elem_type tail))
+                (__smtx_typeof (__eo_to_smt head)) SmtType.None =
+              __smtx_typeof (__eo_to_smt head)
+          rw [hHeadTail]
+          simp [native_ite, native_Teq]
+        rw [hS, hConsElem]
+      have hEqBool :
+          __smtx_typeof
+            (SmtTerm.eq s (__eo_to_smt head)) = SmtType.Bool := by
+        rw [typeof_eq_eq]
+        exact (RuleProofs.smtx_typeof_eq_bool_iff
+          (__smtx_typeof s)
+          (__smtx_typeof (__eo_to_smt head))).mpr
+          ⟨hSElem, by rw [hSElem]; exact hHeadNN⟩
+      have hNotBool :
+          __smtx_typeof
+            (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head))) =
+              SmtType.Bool := by
+        rw [typeof_not_eq, hEqBool]
+        rfl
+      have hRec :
+          __smtx_typeof
+            (__eo_to_smt_distinct_pairs s tail) = SmtType.Bool :=
+        ih s (hSElem.trans hHeadTail) hTailNN
+      change
+        __smtx_typeof
+          (SmtTerm.and
+            (SmtTerm.not (SmtTerm.eq s (__eo_to_smt head)))
+            (__eo_to_smt_distinct_pairs s tail)) = SmtType.Bool
+      rw [typeof_and_eq, hNotBool, hRec]
+      rfl
 
 private theorem smtx_typeof_distinct_of_elem_type_non_none :
     ∀ xs,
       __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
       __smtx_typeof (__eo_to_smt_distinct xs) = SmtType.Bool := by
   intro xs hElemNN
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
-            rw [RuleProofs.typeof_boolean_eq]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                rcases typed_list_elem_type_cons_non_none head tail hElemNN with
-                  ⟨hHeadTail, _hHeadNN, hTailNN⟩
-                have hPairs :
-                    __smtx_typeof
-                      (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail) =
-                        SmtType.Bool :=
-                  smtx_typeof_distinct_pairs_of_elem_type
-                    (__eo_to_smt head) tail hHeadTail hTailNN
-                have hTailDistinct :
-                    __smtx_typeof (__eo_to_smt_distinct tail) =
-                      SmtType.Bool :=
-                  smtx_typeof_distinct_of_elem_type_non_none tail hTailNN
-                change
-                  __smtx_typeof
-                    (SmtTerm.and
-                      (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
-                      (__eo_to_smt_distinct tail)) = SmtType.Bool
-                rw [typeof_and_eq, hPairs, hTailDistinct]
-                rfl
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-              exact False.elim
-                (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-          exact False.elim
-            (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-termination_by xs _ => xs
+  -- Induct on the list shape that the element type forces, as above.
+  have hShape := typedListShape_of_typed_list_elem_type_non_none xs hElemNN
+  induction hShape with
+  | nil T =>
+      change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
+      rw [RuleProofs.typeof_boolean_eq]
+  | cons head tail _ ih =>
+      rcases typed_list_elem_type_cons_non_none head tail hElemNN with
+        ⟨hHeadTail, _hHeadNN, hTailNN⟩
+      have hPairs :
+          __smtx_typeof
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail) =
+              SmtType.Bool :=
+        smtx_typeof_distinct_pairs_of_elem_type
+          (__eo_to_smt head) tail hHeadTail hTailNN
+      have hTailDistinct :
+          __smtx_typeof (__eo_to_smt_distinct tail) =
+            SmtType.Bool :=
+        ih hTailNN
+      change
+        __smtx_typeof
+          (SmtTerm.and
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head) tail)
+            (__eo_to_smt_distinct tail)) = SmtType.Bool
+      rw [typeof_and_eq, hPairs, hTailDistinct]
+      rfl
 
 private theorem distinct_has_translation_of_elem_type_non_none
     (xs : Term) :
@@ -945,18 +844,6 @@ private theorem eo_to_smt_distinct_eq_of_translation (xs : Term) :
   rw [hGuard]
   simp [native_ite]
 
-private theorem smt_value_rel_model_eval_not_of_rel
-    (a b : SmtValue) :
-    RuleProofs.smt_value_rel a b ->
-    RuleProofs.smt_value_rel
-      (__smtx_model_eval_not a) (__smtx_model_eval_not b) := by
-  intro hRel
-  unfold RuleProofs.smt_value_rel at hRel ⊢
-  cases a <;> cases b <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_not, native_veq] at hRel ⊢
-  case Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp  at hRel ⊢
-
 /-- Related SMT values are equal, unless both are regular languages. -/
 private theorem smt_value_rel_eq_or_reglan {a c : SmtValue} :
     RuleProofs.smt_value_rel a c ->
@@ -965,6 +852,18 @@ private theorem smt_value_rel_eq_or_reglan {a c : SmtValue} :
   by_cases hReg : ∃ r₁ r₂, a = SmtValue.RegLan r₁ ∧ c = SmtValue.RegLan r₂
   · exact Or.inr hReg
   · exact Or.inl ((RuleProofs.smt_value_rel_iff_eq a c hReg).1 hRel)
+
+private theorem smt_value_rel_model_eval_not_of_rel
+    (a b : SmtValue) :
+    RuleProofs.smt_value_rel a b ->
+    RuleProofs.smt_value_rel
+      (__smtx_model_eval_not a) (__smtx_model_eval_not b) := by
+  intro hRel
+  -- No case split on both values: related arguments are equal, or both
+  -- regular languages, which `not` maps to `NotValue` on both sides.
+  rcases smt_value_rel_eq_or_reglan hRel with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · exact RuleProofs.smt_value_rel_refl _
+  · exact RuleProofs.smt_value_rel_refl _
 
 private theorem smt_value_rel_model_eval_and_of_rel
     (a b c d : SmtValue) :
@@ -1049,15 +948,16 @@ theorem smt_value_rel_ite_congr
     RuleProofs.smt_value_rel
       (__smtx_model_eval_ite c t e) (__smtx_model_eval_ite c' t' e') := by
   intro hCond hThen hElse
-  unfold RuleProofs.smt_value_rel at hCond hThen hElse ⊢
-  cases c <;> cases c' <;>
-    simp [__smtx_model_eval_eq, __smtx_model_eval_ite, native_veq]
-      at hCond hThen hElse ⊢
-  case Boolean.Boolean b b' =>
-    cases b <;> cases b' <;>
-      simp at hCond hThen hElse ⊢
-    · exact hElse
-    · exact hThen
+  -- No case split on both conditions: related conditions are equal, or both
+  -- regular languages, which `ite` maps to `NotValue` on both sides.
+  rcases smt_value_rel_eq_or_reglan hCond with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · cases c
+    case Boolean b =>
+      cases b
+      · exact hElse
+      · exact hThen
+    all_goals exact RuleProofs.smt_value_rel_refl _
+  · exact RuleProofs.smt_value_rel_refl _
 
 private theorem distinct_pairs_rel_same_tail
     (M : SmtModel) (x y : Term) :

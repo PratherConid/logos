@@ -10,73 +10,41 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
+/-- `__mk_symm` is stuck except on an equality or a negated equality. -/
+private theorem mk_symm_cases (F : Term) :
+    __mk_symm F ≠ Term.Stuck ->
+    (∃ a b, F = Term.Apply (Term.Apply Term.eq a) b) ∨
+      ∃ a b, F = Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a) b) := by
+  intro h
+  unfold __mk_symm at h
+  split at h
+  · exact Or.inl ⟨_, _, rfl⟩
+  · exact Or.inr ⟨_, _, rfl⟩
+  · exact absurd rfl h
+
 /-- Shows that the EO program for `symm_impl` is well typed. -/
 theorem typed___eo_prog_symm_impl (x1 : Term) :
   RuleProofs.eo_has_bool_type x1 ->
   __eo_prog_symm (Proof.pf x1) ≠ Term.Stuck ->
   RuleProofs.eo_has_bool_type (__eo_prog_symm (Proof.pf x1)) := by
   intro hXBool hProg
-  cases x1 with
-  | Apply f a =>
-      cases f with
-      | Apply g b =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  change RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq a) b)
-                  exact RuleProofs.eo_has_bool_type_eq_symm b a hXBool
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | UOp op =>
-          cases op with
-          | not =>
-              cases a with
-              | Apply f2 a2 =>
-                  cases f2 with
-                  | Apply g2 b2 =>
-                      cases g2 with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hEqBool :
-                                  RuleProofs.eo_has_bool_type
-                                    (Term.Apply (Term.Apply Term.eq b2) a2) :=
-                                RuleProofs.eo_has_bool_type_not_arg
-                                  (Term.Apply (Term.Apply Term.eq b2) a2) hXBool
-                              have hSymmEqBool :
-                                  RuleProofs.eo_has_bool_type
-                                    (Term.Apply (Term.Apply Term.eq a2) b2) :=
-                                RuleProofs.eo_has_bool_type_eq_symm b2 a2 hEqBool
-                              change RuleProofs.eo_has_bool_type
-                                (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a2) b2))
-                              exact RuleProofs.eo_has_bool_type_not_of_bool_arg
-                                (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqBool
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Only an equality or a negated equality is not stuck: no case split on `x1`.
+  rcases mk_symm_cases x1 hProg with ⟨b, a, rfl⟩ | ⟨b2, a2, rfl⟩
+  · change RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq a) b)
+    exact RuleProofs.eo_has_bool_type_eq_symm b a hXBool
+  · have hEqBool :
+        RuleProofs.eo_has_bool_type
+          (Term.Apply (Term.Apply Term.eq b2) a2) :=
+      RuleProofs.eo_has_bool_type_not_arg
+        (Term.Apply (Term.Apply Term.eq b2) a2) hXBool
+    have hSymmEqBool :
+        RuleProofs.eo_has_bool_type
+          (Term.Apply (Term.Apply Term.eq a2) b2) :=
+      RuleProofs.eo_has_bool_type_eq_symm b2 a2 hEqBool
+    change RuleProofs.eo_has_bool_type
+      (Term.Apply Term.not (Term.Apply (Term.Apply Term.eq a2) b2))
+    exact RuleProofs.eo_has_bool_type_not_of_bool_arg
+      (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqBool
 
 /-- Establishes an equality relating `eo_interprets` and `symm_true`. -/
 private theorem eo_interprets_eq_symm_true (M : SmtModel) (x y : Term) :
@@ -100,95 +68,51 @@ theorem correct___eo_prog_symm_impl
   intro hXTrue hTy
   have hProgNotStuck : __eo_prog_symm (Proof.pf x1) ≠ Term.Stuck :=
     RuleProofs.term_ne_stuck_of_has_bool_type _ hTy
-  cases x1 with
-  | Apply f a =>
-      cases f with
-      | Apply g b =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  change eo_interprets M (Term.Apply (Term.Apply Term.eq a) b) true
-                  exact eo_interprets_eq_symm_true M b a hXTrue
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-                  exact False.elim (hProgNotStuck rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-              exact False.elim (hProgNotStuck rfl)
-      | UOp op =>
-          cases op with
-          | not =>
-              cases a with
-              | Apply f2 a2 =>
-                  cases f2 with
-                  | Apply g2 b2 =>
-                      cases g2 with
-                      | UOp op' =>
-                          cases op' with
-                          | eq =>
-                              have hOrigEqFalse :
-                                  eo_interprets M (Term.Apply (Term.Apply Term.eq b2) a2) false :=
-                                RuleProofs.eo_interprets_not_true_implies_false M _ hXTrue
-                              have hOrigEqBool :
-                                  RuleProofs.eo_has_bool_type
-                                    (Term.Apply (Term.Apply Term.eq b2) a2) :=
-                                RuleProofs.eo_has_bool_type_of_interprets_false M _ hOrigEqFalse
-                              have hSymmEqBool :
-                                  RuleProofs.eo_has_bool_type
-                                    (Term.Apply (Term.Apply Term.eq a2) b2) :=
-                                RuleProofs.eo_has_bool_type_eq_symm b2 a2 hOrigEqBool
-                              rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM
-                                  (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqBool with
-                                ⟨b, hEval⟩
-                              cases b with
-                              | false =>
-                                  have hSymmEqFalse :
-                                      eo_interprets M
-                                        (Term.Apply (Term.Apply Term.eq a2) b2) false :=
-                                    RuleProofs.eo_interprets_of_bool_eval M
-                                      (Term.Apply (Term.Apply Term.eq a2) b2) false
-                                      hSymmEqBool hEval
-                                  change eo_interprets M
-                                    (Term.Apply Term.not
-                                      (Term.Apply (Term.Apply Term.eq a2) b2)) true
-                                  exact RuleProofs.eo_interprets_not_of_false M
-                                    (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqFalse
-                              | true =>
-                                  have hSymmEqTrue :
-                                      eo_interprets M
-                                        (Term.Apply (Term.Apply Term.eq a2) b2) true :=
-                                    RuleProofs.eo_interprets_of_bool_eval M
-                                      (Term.Apply (Term.Apply Term.eq a2) b2) true
-                                      hSymmEqBool hEval
-                                  have hOrigEqTrue :
-                                      eo_interprets M
-                                        (Term.Apply (Term.Apply Term.eq b2) a2) true :=
-                                    eo_interprets_eq_symm_true M a2 b2 hSymmEqTrue
-                                  exact False.elim
-                                    ((RuleProofs.eo_interprets_true_not_false M _ hOrigEqTrue)
-                                      hOrigEqFalse)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-                              exact False.elim (hProgNotStuck rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-                          exact False.elim (hProgNotStuck rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-                      exact False.elim (hProgNotStuck rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-                  exact False.elim (hProgNotStuck rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-              exact False.elim (hProgNotStuck rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-          exact False.elim (hProgNotStuck rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProgNotStuck
-      exact False.elim (hProgNotStuck rfl)
+  -- Only an equality or a negated equality is not stuck: no case split on `x1`.
+  rcases mk_symm_cases x1 hProgNotStuck with ⟨b, a, rfl⟩ | ⟨b2, a2, rfl⟩
+  · change eo_interprets M (Term.Apply (Term.Apply Term.eq a) b) true
+    exact eo_interprets_eq_symm_true M b a hXTrue
+  · have hOrigEqFalse :
+        eo_interprets M (Term.Apply (Term.Apply Term.eq b2) a2) false :=
+      RuleProofs.eo_interprets_not_true_implies_false M _ hXTrue
+    have hOrigEqBool :
+        RuleProofs.eo_has_bool_type
+          (Term.Apply (Term.Apply Term.eq b2) a2) :=
+      RuleProofs.eo_has_bool_type_of_interprets_false M _ hOrigEqFalse
+    have hSymmEqBool :
+        RuleProofs.eo_has_bool_type
+          (Term.Apply (Term.Apply Term.eq a2) b2) :=
+      RuleProofs.eo_has_bool_type_eq_symm b2 a2 hOrigEqBool
+    rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM
+        (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqBool with
+      ⟨b, hEval⟩
+    cases b with
+    | false =>
+        have hSymmEqFalse :
+            eo_interprets M
+              (Term.Apply (Term.Apply Term.eq a2) b2) false :=
+          RuleProofs.eo_interprets_of_bool_eval M
+            (Term.Apply (Term.Apply Term.eq a2) b2) false
+            hSymmEqBool hEval
+        change eo_interprets M
+          (Term.Apply Term.not
+            (Term.Apply (Term.Apply Term.eq a2) b2)) true
+        exact RuleProofs.eo_interprets_not_of_false M
+          (Term.Apply (Term.Apply Term.eq a2) b2) hSymmEqFalse
+    | true =>
+        have hSymmEqTrue :
+            eo_interprets M
+              (Term.Apply (Term.Apply Term.eq a2) b2) true :=
+          RuleProofs.eo_interprets_of_bool_eval M
+            (Term.Apply (Term.Apply Term.eq a2) b2) true
+            hSymmEqBool hEval
+        have hOrigEqTrue :
+            eo_interprets M
+              (Term.Apply (Term.Apply Term.eq b2) a2) true :=
+          eo_interprets_eq_symm_true M a2 b2 hSymmEqTrue
+        exact False.elim
+          ((RuleProofs.eo_interprets_true_not_false M _ hOrigEqTrue)
+            hOrigEqFalse)
 
 /-- Derives the checker facts exposed by the EO program for `symm_impl`. -/
 theorem facts___eo_prog_symm_impl

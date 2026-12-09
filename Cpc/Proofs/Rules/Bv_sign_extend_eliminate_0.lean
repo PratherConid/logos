@@ -37,26 +37,15 @@ private theorem typeof_arg_of_prog_bv_sign_extend_eliminate_0_bool (x1 : Term) :
         (__eo_typeof_zero_extend (Term.UOp UserOp.Int) (Term.Numeral 0)
           (__eo_typeof x1))
         (__eo_typeof x1) = Term.Bool at hTy
-    cases hT : __eo_typeof x1 with
-    | Apply f w =>
-        cases f with
-        | UOp op =>
-            cases op <;>
-              simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-                __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-                native_teq, native_not, hT] at hTy ⊢
-            · cases w <;>
-                simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-                  __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-                  native_teq, native_not, hT] at hTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-              __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-              native_teq, native_not, hT] at hTy
-    | _ =>
-        simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-          __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-          native_teq, native_not, hT] at hTy
+    -- No case split on the operator is needed. Only a `BitVec` type for `x1`
+    -- avoids the catch-all arm of `__eo_typeof_zero_extend`.
+    obtain ⟨m, hT⟩ : ∃ m, __eo_typeof x1 = Term.Apply (Term.UOp UserOp.BitVec) m := by
+      by_contra hT
+      simp [__eo_typeof_eq, __eo_typeof_zero_extend, not_exists.mp hT] at hTy
+    cases m <;>
+      simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
+        __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
+        native_teq, native_not, hT] at hTy ⊢
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 : Term) (w : native_Int) :
@@ -219,7 +208,6 @@ private theorem native_binary_uts_mod_self_of_canonical
         simp at hDivMod
         exact hDivMod.symm
       have hUts : native_binary_uts w n = n := by
-        rw [native_binary_uts]
         change native_zplus (native_zmult 2 (native_mod_total n p))
             (native_zneg n) = n
         rw [hnEq]
@@ -250,7 +238,6 @@ private theorem native_binary_uts_mod_self_of_canonical
         rw [Int.add_emod, hPModInt, hRModInt]
         simpa using hRModInt
       have hUts : native_binary_uts w n = r - p := by
-        rw [native_binary_uts]
         change native_zplus (native_zmult 2 (native_mod_total n p))
             (native_zneg n) = r - p
         rw [hnEq]

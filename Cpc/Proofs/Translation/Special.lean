@@ -46,10 +46,11 @@ theorem eo_to_smt_typeof_matches_translation_array_deq_diff
           (__eo_to_smt x1) (__smtx_typeof (__eo_to_smt x1))
           (__eo_to_smt x2) (__smtx_typeof (__eo_to_smt x2))) =
       __eo_to_smt_type (__eo_typeof (Term._at_array_deq_diff x1 x2))
-  cases hx1Smt : __smtx_typeof (__eo_to_smt x1) <;>
-    cases hx2Smt : __smtx_typeof (__eo_to_smt x2) <;>
-    simp [__eo_to_smt_array_deq_diff, hx1Smt, hx2Smt, smtx_typeof_none] at hNonNone ⊢
-  case Map.Map A B A' B' =>
+  revert hNonNone
+  unfold __eo_to_smt_array_deq_diff
+  split
+  next hx1Smt hx2Smt =>
+    intro hNonNone
     have hMapNN :
         term_has_non_none_type (SmtTerm.map_diff (__eo_to_smt x1) (__eo_to_smt x2)) :=
       hNonNone
@@ -97,6 +98,9 @@ theorem eo_to_smt_typeof_matches_translation_array_deq_diff
       exact hU1
     · rw [hx1Smt] at hx1Ty
       cases hx1Ty
+  next =>
+    intro hNonNone
+    exact absurd smtx_typeof_none hNonNone
 
 /-- Simplifies EO-to-SMT translation for `typeof_matches_translation_sets_deq_diff`. -/
 theorem eo_to_smt_typeof_matches_translation_sets_deq_diff
@@ -131,10 +135,11 @@ theorem eo_to_smt_typeof_matches_translation_sets_deq_diff
           (__eo_to_smt x2) (__smtx_typeof (__eo_to_smt x2))) ≠
       SmtType.None
     at hNonNone
-  cases hx1Smt : __smtx_typeof (__eo_to_smt x1) <;>
-    cases hx2Smt : __smtx_typeof (__eo_to_smt x2) <;>
-    simp [__eo_to_smt_sets_deq_diff, hx1Smt, hx2Smt, smtx_typeof_none] at hNonNone ⊢
-  case Set.Set A A' =>
+  revert hNonNone
+  unfold __eo_to_smt_sets_deq_diff
+  split
+  next hx1Smt hx2Smt =>
+    intro hNonNone
     have hMapNN :
         term_has_non_none_type (SmtTerm.map_diff (__eo_to_smt x1) (__eo_to_smt x2)) :=
       hNonNone
@@ -174,6 +179,9 @@ theorem eo_to_smt_typeof_matches_translation_sets_deq_diff
           (__eo_requires (__eo_eq U1 U1) (Term.Boolean true) U1) = C
       rw [eo_requires_eo_eq_self_of_non_stuck U1 U1 hUNS]
       exact hU1
+  next =>
+    intro hNonNone
+    exact absurd smtx_typeof_none hNonNone
 
 /-- Simplifies EO-to-SMT translation for `typeof_matches_translation_purify`. -/
 theorem eo_to_smt_typeof_matches_translation_purify

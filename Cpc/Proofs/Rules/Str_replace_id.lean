@@ -18,22 +18,13 @@ private theorem eo_typeof_str_replace_id_args_of_ne_stuck
     (T U : Term)
     (h : __eo_typeof_str_replace T U U ≠ Term.Stuck) :
     ∃ V, T = Term.Apply Term.Seq V ∧ U = Term.Apply Term.Seq V := by
-  cases T <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases U <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              have hEq :=
-                RuleProofs.eqs_of_requires_and_eq_true_not_stuck x x y y
-                  (Term.Apply Term.Seq x) h
-              exact hEq.1
+  -- Only the `Seq, Seq, Seq` arm avoids `Stuck`: split on the arms rather than on each
+  -- argument and its operator.
+  unfold __eo_typeof_str_replace at h
+  split at h
+  · obtain ⟨rfl, -⟩ := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h
+    exact ⟨_, rfl, rfl⟩
+  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -130,10 +121,8 @@ private theorem typed___eo_prog_str_replace_id_impl
             (Term.Apply Term.eq
               (Term.Apply (Term.Apply (Term.Apply Term.str_replace t) s) s))
             t := by
-      cases ht : t <;> cases hs : s <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hSNotStuck hs)
-        | rfl
+      -- `simp only` discharges the program's `Stuck` arms from `hTNotStuck` and `hSNotStuck`.
+      simp only [__eo_prog_str_replace_id]
     simpa [lhs, rhs] using hProgRaw
   rw [hProg]
   exact hBoolEq
@@ -160,10 +149,8 @@ private theorem facts___eo_prog_str_replace_id_impl
             (Term.Apply Term.eq
               (Term.Apply (Term.Apply (Term.Apply Term.str_replace t) s) s))
             t := by
-      cases ht : t <;> cases hs : s <;> first
-        | exact False.elim (hTNotStuck ht)
-        | exact False.elim (hSNotStuck hs)
-        | rfl
+      -- `simp only` discharges the program's `Stuck` arms from `hTNotStuck` and `hSNotStuck`.
+      simp only [__eo_prog_str_replace_id]
     simpa [lhs, rhs] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -249,7 +236,9 @@ by
                     intro hStuck
                     subst a2
                     apply hProg
-                    cases a1 <;> rfl
+                    -- `simp only` takes the program's second `Stuck` arm by `hA1NotStuck`.
+                    change __eo_prog_str_replace_id a1 Term.Stuck = Term.Stuck
+                    simp only [__eo_prog_str_replace_id]
                   let lhs := Term.Apply (Term.Apply (Term.Apply Term.str_replace a1) a2) a2
                   let rhs := a1
                   have hProgEq :
@@ -267,10 +256,10 @@ by
                                 (Term.Apply (Term.Apply Term.str_replace a1) a2)
                                 a2))
                             a1 := by
-                      cases hA1 : a1 <;> cases hA2 : a2 <;> first
-                        | exact False.elim (hA1NotStuck hA1)
-                        | exact False.elim (hA2NotStuck hA2)
-                        | rfl
+                      -- The step is the program; `simp only` discharges its `Stuck` arms
+                      -- from `hA1NotStuck` and `hA2NotStuck`.
+                      change __eo_prog_str_replace_id a1 a2 = _
+                      simp only [__eo_prog_str_replace_id]
                     simpa [lhs, rhs] using hProgEqRaw
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq (__eo_typeof lhs) (__eo_typeof rhs) =

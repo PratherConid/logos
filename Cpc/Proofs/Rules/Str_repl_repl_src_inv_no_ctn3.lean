@@ -47,8 +47,11 @@ private theorem prog_str_repl_repl_src_inv_no_ctn3_info
       __eo_prog_str_repl_repl_src_inv_no_ctn3 x y z w u
           (Proof.pf P) (Proof.pf Q) =
         replSrcInvNoCtn3Conclusion x y z w u := by
-  unfold __eo_prog_str_repl_repl_src_inv_no_ctn3 at hProg
-  split at hProg <;> try contradiction
+  -- Split the program in `hProg` and in the goal at once, so that the main arm's
+  -- result needs none of the program's equation lemmas.
+  revert hProg
+  unfold __eo_prog_str_repl_repl_src_inv_no_ctn3
+  split <;> intro hProg <;> try contradiction
   next heqP heqQ =>
     cases heqP
     cases heqQ
@@ -56,7 +59,7 @@ private theorem prog_str_repl_repl_src_inv_no_ctn3_info
         _ _ _ _ _ _ _ _ _ hProg with ⟨hX0, hZ0, hX1, hW0⟩
     subst_vars
     refine ⟨_, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_repl_repl_src_inv_no_ctn3, __eo_requires,
+    simp [__eo_requires,
       __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, replSrcInvNoCtn3Conclusion,
       replSrcInvNoCtn3Lhs, replSrcInvNoCtn3Rhs, replSrcInvNoCtn3Inner]

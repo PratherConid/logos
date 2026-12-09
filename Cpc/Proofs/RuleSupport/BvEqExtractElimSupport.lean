@@ -60,14 +60,6 @@ def bvEqExtractElimHighRoomPrem (wm j : Term) : Term :=
       (Term.Apply (Term.Apply (Term.UOp UserOp.gt) wm) j))
     (Term.Boolean true)
 
-private theorem eo_typeof_eq_bool_of_ne_stuck_bv_extract
-    (A B : Term) (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at h ⊢
-  all_goals assumption
-
 private theorem smt_typeof_concat_bitvec_extract
     (a b : Term) (wa wb : native_Nat) :
     __smtx_typeof (__eo_to_smt a) = SmtType.BitVec wa ->
@@ -97,11 +89,11 @@ private theorem bv_eq_extract_elim2_inner_types
   constructor
   . change __eo_typeof_eq
       (__eo_typeof (bvEqExtractElim2Slice x j)) (__eo_typeof y) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hLeft
   . change __eo_typeof_eq (__eo_typeof x)
       (__eo_typeof (bvEqExtractElim2Rebuild x y wm jp)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hRight
 
 private theorem bv_eq_extract_elim2_smt_context
@@ -1015,11 +1007,11 @@ private theorem bv_eq_extract_elim3_inner_types
   · change __eo_typeof_eq
       (__eo_typeof (bvEqExtractElim3Slice x j i)) (__eo_typeof y) =
         Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hLeft
   · change __eo_typeof_eq (__eo_typeof x)
       (__eo_typeof (bvEqExtractElim3Rebuild x y im)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hRight
 
 private theorem bv_eq_extract_elim3_smt_context
@@ -1976,11 +1968,11 @@ private theorem bv_eq_extract_elim1_inner_types
   · change __eo_typeof_eq
       (__eo_typeof (bvEqExtractElim1Slice x j i)) (__eo_typeof y) =
         Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hLeft
   · change __eo_typeof_eq (__eo_typeof x)
       (__eo_typeof (bvEqExtractElim1Rebuild x y wm jp im)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck_bv_extract
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hRight
 
 private theorem bv_eq_extract_elim1_smt_context
@@ -2320,8 +2312,7 @@ theorem facts_bv_eq_extract_elim1_term
     simpa [D, native_nat_to_int, SmtEval.native_nat_to_int] using
       native_int_to_nat_roundtrip sliceWidth hSliceWidth0
   have hEndRound : (↑(I + D) : Int) = jv + 1 := by
-    rw [show (↑(I + D) : Int) = (↑I : Int) + (↑D : Int) by
-      norm_cast, hIRound, hDRound, hSliceDef]
+    rw [Int.natCast_add I D, hIRound, hDRound, hSliceDef]
     change iv + (jv + 1 + -iv) = jv + 1
     calc
       iv + (jv + 1 + -iv) = (iv + (jv + 1)) + -iv :=

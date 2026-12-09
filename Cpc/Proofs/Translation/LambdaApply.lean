@@ -137,18 +137,12 @@ variable in front. -/
 theorem eoListDrop_cons_of_lamVars_lt :
     ∀ (us : Term) (m k : Nat), lamVars us m = true -> k < m ->
       ∃ s T vs, eoListDrop k us =
-        Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) vs
-  | Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) us,
-      m + 1, 0, h, _ => ⟨s, T, us, rfl⟩
-  | Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) us,
-      m + 1, k + 1, h, hk => by
-      simp only [lamVars, Bool.and_eq_true] at h
-      simp only [eoListDrop]
-      exact eoListDrop_cons_of_lamVars_lt us m k h.2 (by omega)
-  | Term.__eo_List_nil, 0, _, _, hk => by omega
-  | Term.__eo_List_nil, _ + 1, _, h, _ => by cases h
-  | Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String _) _)) _,
-      0, _, h, _ => by cases h
+        Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) vs :=
+  fun _ _ k h hk => by
+    -- `lambda_vars_split` names the variable; a match on the shape of `us` here would
+    -- compile a nested match over `Term`.
+    obtain ⟨s, T, _, hd⟩ := lambda_vars_split k h hk
+    exact ⟨s, T, _, hd⟩
 
 /-! ## Bindings and models -/
 

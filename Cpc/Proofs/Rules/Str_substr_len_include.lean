@@ -49,7 +49,7 @@ private theorem prog_str_substr_len_include_info
       s0 = s ∧ n0 = n ∧ m0 = m ∧
       __eo_prog_str_substr_len_include s tail n m (Proof.pf P) =
         substrLenIncludeConclusion s tail n m := by
-  unfold __eo_prog_str_substr_len_include at hProg
+  unfold __eo_prog_str_substr_len_include at hProg ⊢
   split at hProg <;> try contradiction
   next heq =>
     cases heq
@@ -57,7 +57,7 @@ private theorem prog_str_substr_len_include_info
         hProg with ⟨hS, hN, hM⟩
     subst_vars
     refine ⟨_, _, _, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_substr_len_include, __eo_requires,
+    simp [__eo_requires,
       __eo_eq, __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, substrLenIncludeConclusion,
       substrLenIncludeLhs, substrLenIncludeRhs,

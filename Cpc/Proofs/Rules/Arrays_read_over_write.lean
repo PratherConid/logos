@@ -172,7 +172,7 @@ private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     · simp [__eo_and, hX] at hAnd
     rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
     · simp [__eo_and, hX, hY] at hAnd
-    cases b1 <;> cases b2 <;> simp [__eo_and, hX, hY, native_and] at hAnd ⊢
+    simpa [__eo_and, hX, hY, native_and] using hAnd
   exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 private theorem smt_type_ne_none_of_wf_rec
@@ -208,65 +208,10 @@ private theorem shape_of_prog_arrays_read_over_write_not_stuck
           (Term.Apply Term.select
             (Term.Apply (Term.Apply (Term.Apply Term.store a) i) e)) j ∧
       p = Term.Apply Term.not (Term.Apply (Term.Apply Term.eq i2) j2) := by
-  cases x with
-  | Apply f j =>
-      cases f with
-      | Apply g storeTerm =>
-          cases g with
-          | UOp op =>
-              cases op <;> try (simp [__eo_prog_arrays_read_over_write] at h)
-              case select =>
-                cases storeTerm with
-                | Apply fStoreE e =>
-                    cases fStoreE with
-                    | Apply fStoreI i =>
-                        cases fStoreI with
-                        | Apply storeOp a =>
-                            cases storeOp with
-                            | UOp op =>
-                                cases op <;> try (simp at h)
-                                case store =>
-                                  cases p with
-                                  | Apply pNot pArg =>
-                                      cases pNot with
-                                      | UOp opNot =>
-                                          cases opNot <;>
-                                            try (simp at h)
-                                          case not =>
-                                            cases pArg with
-                                            | Apply pEqR j2 =>
-                                                cases pEqR with
-                                                | Apply pEqL i2 =>
-                                                    cases pEqL with
-                                                    | UOp opEq =>
-                                                        cases opEq <;>
-                                                          try (simp at h)
-                                                        case eq =>
-                                                          exact ⟨a, i, e, j, i2, j2, rfl, rfl⟩
-                                                    | _ =>
-                                                        simp at h
-                                                | _ =>
-                                                    simp at h
-                                            | _ =>
-                                                simp at h
-                                      | _ =>
-                                          simp at h
-                                  | _ =>
-                                      simp at h
-                            | _ =>
-                                simp at h
-                        | _ =>
-                            simp at h
-                    | _ =>
-                        simp at h
-                | _ =>
-                    simp at h
-          | _ =>
-              simp [__eo_prog_arrays_read_over_write] at h
-      | _ =>
-          simp [__eo_prog_arrays_read_over_write] at h
-  | _ =>
-      simp [__eo_prog_arrays_read_over_write] at h
+  unfold __eo_prog_arrays_read_over_write at h
+  split at h
+  · exact ⟨_, _, _, _, _, _, rfl, Proof.pf.inj ‹_›⟩
+  · exact absurd rfl h
 
 private theorem eo_eq_self_true_of_ne_stuck (x : Term)
     (hx : x ≠ Term.Stuck) :

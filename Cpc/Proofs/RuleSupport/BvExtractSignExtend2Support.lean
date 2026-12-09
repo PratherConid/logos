@@ -120,7 +120,12 @@ private theorem sign_extend_amount_context
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_add widthTerm k)) ≠ Term.Stuck := by
     unfold __eo_typeof_zero_extend at hSignNe
-    split at hSignNe <;> simp_all
+    split at hSignNe
+    · exact absurd rfl hSignNe
+    · rename_i hm hk
+      cases hm
+      exact ⟨hk, hSignNe⟩
+    · exact absurd rfl hSignNe
   have hGuard :
       __eo_gt k (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2
@@ -215,8 +220,7 @@ private theorem bv_extract_sign_extend_2_context
       hlLhs0, hhwLhs, hdLhs0, hSignSmtTyLhs⟩
   have hlEq : lLhs = l := by
     rw [hLow] at hLowLhs
-    injection hLowLhs with hEq
-    exact hEq.symm
+    exact (Term.Numeral.inj hLowLhs).symm
   subst lLhs
   have hWidthNat : native_int_to_nat wa = native_int_to_nat wLhs := by
     rw [hK, hSignSmtTy] at hSignSmtTyLhs
@@ -409,8 +413,7 @@ private theorem eval_lt_bvsize
   change __smtx_model_eval M
       (SmtTerm.lt (SmtTerm.Numeral l)
         (__eo_to_smt (bvExtractBvsizeTerm x))) = _
-  rw [__smtx_model_eval.eq_def] <;> simp only
-  rw [eval_bv_extract_bvsize M x w hw0 hXSmtTy]
+  rw [model_eval_lt_eq, eval_bv_extract_bvsize M x w hw0 hXSmtTy]
   simp [__smtx_model_eval, __smtx_model_eval_lt]
 
 private theorem eval_geq_bvsize
@@ -427,8 +430,7 @@ private theorem eval_geq_bvsize
   change __smtx_model_eval M
       (SmtTerm.geq (SmtTerm.Numeral h)
         (__eo_to_smt (bvExtractBvsizeTerm x))) = _
-  rw [__smtx_model_eval.eq_def] <;> simp only
-  rw [eval_bv_extract_bvsize M x w hw0 hXSmtTy]
+  rw [model_eval_geq_eq, eval_bv_extract_bvsize M x w hw0 hXSmtTy]
   simp [__smtx_model_eval, __smtx_model_eval_geq,
     __smtx_model_eval_leq]
 
@@ -446,8 +448,7 @@ private theorem eval_bvsize_minus_one
   change __smtx_model_eval M
       (SmtTerm.neg (__eo_to_smt (bvExtractBvsizeTerm x))
         (SmtTerm.Numeral 1)) = _
-  rw [__smtx_model_eval.eq_def] <;> simp only
-  rw [eval_bv_extract_bvsize M x w hw0 hXSmtTy]
+  rw [model_eval_neg_eq, eval_bv_extract_bvsize M x w hw0 hXSmtTy]
   simp [__smtx_model_eval, __smtx_model_eval__, native_zplus, native_zneg]
 
 private theorem eval_sign_extension_count
@@ -477,8 +478,7 @@ private theorem eval_sign_extension_count
           (SmtTerm.neg (SmtTerm.Numeral h)
             (__eo_to_smt (bvExtractBvsizeTerm x))) =
         SmtValue.Numeral (native_zplus h (native_zneg w)) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [eval_bv_extract_bvsize M x w hw0 hXSmtTy]
+    rw [model_eval_neg_eq, eval_bv_extract_bvsize M x w hw0 hXSmtTy]
     simp [__smtx_model_eval, __smtx_model_eval__, native_zplus, native_zneg]
   have hInner :
       __smtx_model_eval M
@@ -488,11 +488,9 @@ private theorem eval_sign_extension_count
             (SmtTerm.Numeral 0)) =
         SmtValue.Numeral
           (native_zplus (native_zplus h (native_zneg w)) 0) := by
-    rw [__smtx_model_eval.eq_def] <;> simp only
-    rw [hSub]
+    rw [model_eval_plus_eq, hSub]
     simp [__smtx_model_eval, __smtx_model_eval_plus]
-  rw [__smtx_model_eval.eq_def] <;> simp only
-  rw [hInner]
+  rw [model_eval_plus_eq, hInner]
   simp [__smtx_model_eval, __smtx_model_eval_plus,
     __smtx_model_eval__, native_zplus, native_zneg]
 
@@ -549,7 +547,7 @@ private theorem bv_extract_sign_extend_2_premises_numeric
         (native_zplus 1
           (native_zplus (native_zplus h (native_zneg w)) 0))) =
     SmtValue.Boolean true at hSnEq
-  rw [__smtx_model_eval.eq_def] at hNmEq hSnEq
+  rw [model_eval_numeral_eq] at hNmEq hSnEq
   have hTrueEval :
       __smtx_model_eval M (__eo_to_smt (Term.Boolean true)) =
         SmtValue.Boolean true := by rfl

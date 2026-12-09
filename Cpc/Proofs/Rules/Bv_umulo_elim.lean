@@ -805,10 +805,7 @@ theorem eval_bv_umulo_expanded
       intro hov
       have hA : A ≤ 1 := by omega
       have hB : B ≤ 1 := by omega
-      have hA01 : A = 0 ∨ A = 1 := by omega
-      have hB01 : B = 0 ∨ B = 1 := by omega
-      have hProd : A * B ≤ 1 := by
-        rcases hA01 with rfl | rfl <;> rcases hB01 with rfl | rfl <;> omega
+      have hProd : A * B ≤ 1 := Nat.mul_le_mul hA hB
       change (2 : Nat) ≤ A * B at hov
       omega
     dsimp [bvUmuloExpanded]

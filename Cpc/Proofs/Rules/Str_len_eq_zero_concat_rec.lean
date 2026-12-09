@@ -47,16 +47,11 @@ private theorem term_apply_ne_stuck (f a : Term) :
   intro h
   cases h
 
-private theorem seq_empty_seq_ne_stuck (T : Term) :
-    __seq_empty (Term.Apply Term.Seq T) ≠ Term.Stuck := by
-  cases T <;> simp [__seq_empty, Term.Seq]
-  case UOp op =>
-    cases op <;> simp [__seq_empty, Term.Seq]
-
 private theorem mk_apply_eq (f a : Term)
     (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
     __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
+  -- `hF` and `hA` discharge the `Stuck` arms.
+  simp only [__eo_mk_apply]
 
 private theorem mk_apply_stuck_right (f : Term) :
     __eo_mk_apply f Term.Stuck = Term.Stuck := by
@@ -70,42 +65,35 @@ private theorem eo_typeof_str_len_arg_seq_of_ne_stuck
     (T : Term)
     (h : __eo_typeof_str_len T ≠ Term.Stuck) :
     ∃ U, T = Term.Apply Term.Seq U := by
-  cases T <;> simp [__eo_typeof_str_len] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
+  -- Only the `Seq` arm avoids `Stuck`.
+  unfold __eo_typeof_str_len at h
+  split at h
+  next U => exact ⟨U, rfl⟩
+  next => exact absurd rfl h
 
 private theorem eo_typeof_str_concat_args_seq
     (A B U : Term)
     (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
     A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-  case Apply fA xA =>
-    cases fA <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp opA =>
-      cases opA <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply fB xB =>
-          cases fB <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opB =>
-            cases opB <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-            case Seq =>
-              have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
-                rw [h]
-                simp [Term.Seq]
-              have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
-                rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
-                  (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]
-                exact h
-              have hxAU : xA = U := (Term.Apply.inj hRes).2
-              have hCond : __eo_eq xA xB = Term.Boolean true :=
-                eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) hNe
-              have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
-              exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
+  -- Only the `Seq, Seq` arm avoids `Stuck`.
+  unfold __eo_typeof_str_concat at h
+  split at h
+  next xA xB =>
+    have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
+        (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
+      rw [h]
+      simp [Term.Seq]
+    have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
+      rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
+        (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]
+      exact h
+    have hxAU : xA = U := (Term.Apply.inj hRes).2
+    have hCond : __eo_eq xA xB = Term.Boolean true :=
+      eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
+        (Term.Apply Term.Seq xA) hNe
+    have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
+    exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
+  next => cases h
 
 private theorem eo_typeof_seq_empty_seq_of_ne_stuck
     (T : Term)
@@ -118,9 +106,7 @@ private theorem eo_typeof_seq_empty_seq_of_ne_stuck
   · have hDefault :
         __seq_empty (Term.Apply Term.Seq T) =
           Term.seq_empty (Term.Apply Term.Seq T) := by
-      cases T <;> simp [__seq_empty] at hChar ⊢
-      case UOp op =>
-        cases op <;> simp [__seq_empty] at hChar ⊢
+      simp [__seq_empty, hChar]
     rw [hDefault] at h
     rw [hDefault]
     change
@@ -132,25 +118,34 @@ private theorem eo_typeof_seq_empty_seq_of_ne_stuck
       __eo_typeof_seq_empty
           (__eo_typeof_Seq (__eo_typeof T))
           (Term.Apply Term.Seq T) ≠ Term.Stuck at h
-    cases hTy : __eo_typeof T <;>
-      simp [__eo_typeof_Seq, __eo_typeof_seq_empty,
-        __eo_disamb_type_seq_empty, hTy] at h ⊢
+    -- Only `__eo_typeof T = Type` avoids `Stuck`.
+    by_cases hTy : __eo_typeof T = Term.Type
+    · rw [hTy]
+      rfl
+    · simp [__eo_typeof_Seq, __eo_typeof_seq_empty, hTy] at h
 
 private theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
     (h : __eo_typeof_eq A B ≠ Term.Stuck) :
     __eo_typeof_eq A B = Term.Bool := by
-  cases A <;> cases B <;>
-    simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-      native_not] at h ⊢
-  all_goals
-    assumption
+  by_cases hA : A = Term.Stuck
+  · subst A
+    simp [__eo_typeof_eq] at h
+  · by_cases hB : B = Term.Stuck
+    · subst B
+      simp [__eo_typeof_eq] at h
+    · simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
+        native_not, SmtEval.native_not] at h ⊢
+      exact h
 
 private theorem eo_typeof_and_left_bool_of_ne_stuck (A B : Term)
     (h : __eo_typeof (Term.Apply (Term.Apply Term.and A) B) ≠ Term.Stuck) :
     __eo_typeof A = Term.Bool := by
   change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) ≠ Term.Stuck at h
-  cases hA : __eo_typeof A <;> cases hB : __eo_typeof B <;>
-    simp [__eo_typeof_or, hA, hB] at h ⊢
+  -- Only the `Bool, Bool` arm avoids `Stuck`.
+  unfold __eo_typeof_or at h
+  split at h
+  next hA _ => exact hA
+  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -287,7 +282,7 @@ private theorem prog_str_len_eq_zero_concat_rec_eq_of_ne_stuck
     lenZeroConcatConclusion, lenZeroConcatLhs, lenZeroConcatRhs,
     lenZeroConcatEmptyEq, lenZeroConcatTailLenEq, lenZeroConcatConcat,
     lenZeroConcatTail, __str_nary_elim, hElim, mk_apply_eq,
-    term_apply_ne_stuck, seq_empty_seq_ne_stuck]
+    term_apply_ne_stuck, seq_empty_ne_stuck_of_ne_stuck]
 
 private theorem prog_str_len_eq_zero_concat_rec_stuck_of_elim_stuck
     (s1 s2 s3 T : Term)
@@ -573,14 +568,14 @@ private theorem typeof_args_of_prog_bool
       __eo_prog_str_len_eq_zero_concat_rec s1 s2 s3 A ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
   have hASeq : ∃ T, A = Term.Apply Term.Seq T := by
-    cases A <;>
-      simp [__eo_prog_str_len_eq_zero_concat_rec, hS1, hS2, hS3] at hProgNotStuck ⊢
-    case Apply f x =>
-      cases f <;>
-        simp [__eo_prog_str_len_eq_zero_concat_rec, hS1, hS2, hS3] at hProgNotStuck ⊢
-      case UOp op =>
-        cases op <;>
-          simp [__eo_prog_str_len_eq_zero_concat_rec, hS1, hS2, hS3] at hProgNotStuck ⊢
+    -- Only the `Seq` arm of the program avoids `Stuck`.
+    unfold __eo_prog_str_len_eq_zero_concat_rec at hProgNotStuck
+    split at hProgNotStuck
+    · exact absurd rfl hS1
+    · exact absurd rfl hS2
+    · exact absurd rfl hS3
+    · exact ⟨_, rfl⟩
+    · exact absurd rfl hProgNotStuck
   rcases hASeq with ⟨T, hA⟩
   subst A
   have hElim : __str_nary_elim (lenZeroConcatTail s2 s3) ≠ Term.Stuck := by

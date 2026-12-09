@@ -23,10 +23,11 @@ theorem typed___eo_prog_scope_of_bool_args (x1 x2 : Term) :
   __eo_prog_scope x1 (Proof.pf x2) ≠ Term.Stuck ->
   RuleProofs.eo_has_bool_type (__eo_prog_scope x1 (Proof.pf x2)) := by
   intro hTy1 hTy2 hProg
-  cases x1 <;> cases x2 <;>
-    simp [RuleProofs.eo_has_bool_type, __eo_prog_scope, __eo_to_smt, __smtx_typeof,
-      native_ite, native_Teq] at hTy1 hTy2 ⊢ <;>
-    simp [hTy1, hTy2]
+  -- With `x1 ≠ Stuck` in context, `simp` takes the `imp` arm of `__eo_prog_scope` directly,
+  -- without a case split on both arguments.
+  have hX1NotStuck : x1 ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_bool_type x1 hTy1
+  unfold RuleProofs.eo_has_bool_type at hTy1 hTy2 ⊢
+  simp [__eo_prog_scope, __eo_to_smt, typeof_imp_eq, hTy1, hTy2, native_ite, native_Teq]
 
 /-- Shows that the EO program for `scope_impl` is well typed. -/
 theorem typed___eo_prog_scope_impl (M : SmtModel) (x1 x2 : Term) :
