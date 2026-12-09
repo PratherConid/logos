@@ -255,123 +255,237 @@ theorem EvaluateProofInternal.str_replace_all_result_strings_cons
   simpa [__eo_len, native_str_len] using
     EvaluateProofInternal.str_eval_replace_all_rec_strCharChain_cons p ps repl s 0
 
-theorem EvaluateProofInternal.run_evaluate_typeof_eq_str_replace_all
-    (b y x : Term)
+/-- `__run_evaluate` of `str.replace_all` over three string literals, which
+is the only case where it does any string computation. -/
+theorem EvaluateProofInternal.run_evaluate_typeof_eq_str_replace_all_strings
+    (sb sy sx : native_String)
     (hRunNe :
       __run_evaluate
           (Term.Apply
             (Term.Apply
-              (Term.Apply (Term.UOp UserOp.str_replace_all) b) y) x) ≠
+              (Term.Apply (Term.UOp UserOp.str_replace_all) (Term.String sb))
+              (Term.String sy)) (Term.String sx)) ≠
         Term.Stuck) :
     __eo_typeof
         (__run_evaluate
           (Term.Apply
             (Term.Apply
-              (Term.Apply (Term.UOp UserOp.str_replace_all) b) y) x)) =
+              (Term.Apply (Term.UOp UserOp.str_replace_all) (Term.String sb))
+              (Term.String sy)) (Term.String sx))) =
       __eo_typeof
         (Term.Apply
           (Term.Apply
-            (Term.Apply (Term.UOp UserOp.str_replace_all) b) y) x) := by
-  cases b
-  case String sb =>
-    cases y
-    case String sy =>
-      cases x
-      case String sx =>
-        cases sy with
-        | nil =>
-          change
-            __eo_typeof
-                (__eo_ite
-                  (__eo_and
-                    (__eo_and (__eo_is_str (Term.String sb))
-                      (__eo_is_str (Term.String [])))
-                    (__eo_is_str (Term.String sx)))
-                  (__eo_ite (__eo_eq (Term.String []) (Term.String []))
-                    (Term.String sb)
-                    (__str_eval_replace_all_rec
-                      (__str_flatten (__str_nary_intro (Term.String sb)))
-                      (__str_flatten (__str_nary_intro (Term.String [])))
-                      (Term.String sx) (Term.Numeral 0)
-                      (__eo_len (Term.String []))))
-                  (Term.Apply
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.str_replace_all)
-                        (Term.String sb))
-                      (Term.String []))
-                    (Term.String sx))) =
-              __eo_typeof
-                (Term.Apply
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp.str_replace_all)
-                      (Term.String sb))
-                    (Term.String []))
-                  (Term.String sx))
-          conv =>
-            lhs
-            rw [EvaluateProofInternal.str_replace_all_result_strings_empty sb sx]
-          change
-            Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
-              __eo_typeof_str_replace
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-          simp [__eo_typeof_str_replace, __eo_requires, __eo_and, __eo_eq,
-            native_and, native_ite, native_teq, native_not]
-        | cons p ps =>
-          change
-            __eo_typeof
-                (__eo_ite
-                  (__eo_and
-                    (__eo_and (__eo_is_str (Term.String sb))
-                      (__eo_is_str (Term.String (p :: ps))))
-                    (__eo_is_str (Term.String sx)))
-                  (__eo_ite (__eo_eq (Term.String (p :: ps))
-                      (Term.String []))
-                    (Term.String sb)
-                    (__str_eval_replace_all_rec
-                      (__str_flatten (__str_nary_intro (Term.String sb)))
-                      (__str_flatten
-                        (__str_nary_intro (Term.String (p :: ps))))
-                      (Term.String sx) (Term.Numeral 0)
-                      (__eo_len (Term.String (p :: ps)))))
-                  (Term.Apply
-                    (Term.Apply
-                      (Term.Apply (Term.UOp UserOp.str_replace_all)
-                        (Term.String sb))
-                      (Term.String (p :: ps)))
-                    (Term.String sx))) =
-              __eo_typeof
-                (Term.Apply
-                  (Term.Apply
-                    (Term.Apply (Term.UOp UserOp.str_replace_all)
-                      (Term.String sb))
-                    (Term.String (p :: ps)))
-                  (Term.String sx))
-          conv =>
-            lhs
-            rw [EvaluateProofInternal.str_replace_all_result_strings_cons sb sx p ps
-              (by exact hRunNe)]
-          change
-            Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
-              __eo_typeof_str_replace
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-                (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
-          simp [__eo_typeof_str_replace, __eo_requires, __eo_and, __eo_eq,
-            native_and, native_ite, native_teq, native_not]
-      all_goals
-        simp [__run_evaluate, __eo_is_str, __eo_is_str_internal,
-          __eo_and, __eo_ite, __eo_eq, __eo_typeof_str_replace,
-          __eo_requires, native_and, native_ite, native_teq, native_not]
-    all_goals
-      simp [__run_evaluate, __eo_is_str, __eo_is_str_internal,
-        __eo_and, __eo_ite, __eo_eq, __eo_typeof_str_replace,
-        __eo_requires, native_and, native_ite, native_teq, native_not]
-  all_goals
-    simp [__run_evaluate, __eo_is_str, __eo_is_str_internal,
-      __eo_and, __eo_ite, __eo_eq, __eo_typeof_str_replace,
-      __eo_requires, native_and, native_ite, native_teq, native_not]
+            (Term.Apply (Term.UOp UserOp.str_replace_all) (Term.String sb))
+            (Term.String sy)) (Term.String sx)) := by
+  cases sy with
+  | nil =>
+    change
+      __eo_typeof
+          (__eo_ite
+            (__eo_and
+              (__eo_and (__eo_is_str (Term.String sb))
+                (__eo_is_str (Term.String [])))
+              (__eo_is_str (Term.String sx)))
+            (__eo_ite (__eo_eq (Term.String []) (Term.String []))
+              (Term.String sb)
+              (__str_eval_replace_all_rec
+                (__str_flatten (__str_nary_intro (Term.String sb)))
+                (__str_flatten (__str_nary_intro (Term.String [])))
+                (Term.String sx) (Term.Numeral 0)
+                (__eo_len (Term.String []))))
+            (Term.Apply
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.str_replace_all)
+                  (Term.String sb))
+                (Term.String []))
+              (Term.String sx))) =
+        __eo_typeof
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.str_replace_all)
+                (Term.String sb))
+              (Term.String []))
+            (Term.String sx))
+    conv =>
+      lhs
+      rw [EvaluateProofInternal.str_replace_all_result_strings_empty sb sx]
+    change
+      Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
+        __eo_typeof_str_replace
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+    simp [__eo_typeof_str_replace, __eo_requires, __eo_and, __eo_eq,
+      native_and, native_ite, native_teq, native_not]
+  | cons p ps =>
+    change
+      __eo_typeof
+          (__eo_ite
+            (__eo_and
+              (__eo_and (__eo_is_str (Term.String sb))
+                (__eo_is_str (Term.String (p :: ps))))
+              (__eo_is_str (Term.String sx)))
+            (__eo_ite (__eo_eq (Term.String (p :: ps))
+                (Term.String []))
+              (Term.String sb)
+              (__str_eval_replace_all_rec
+                (__str_flatten (__str_nary_intro (Term.String sb)))
+                (__str_flatten
+                  (__str_nary_intro (Term.String (p :: ps))))
+                (Term.String sx) (Term.Numeral 0)
+                (__eo_len (Term.String (p :: ps)))))
+            (Term.Apply
+              (Term.Apply
+                (Term.Apply (Term.UOp UserOp.str_replace_all)
+                  (Term.String sb))
+                (Term.String (p :: ps)))
+              (Term.String sx))) =
+        __eo_typeof
+          (Term.Apply
+            (Term.Apply
+              (Term.Apply (Term.UOp UserOp.str_replace_all)
+                (Term.String sb))
+              (Term.String (p :: ps)))
+            (Term.String sx))
+    conv =>
+      lhs
+      rw [EvaluateProofInternal.str_replace_all_result_strings_cons sb sx p ps
+        (by exact hRunNe)]
+    change
+      Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
+        __eo_typeof_str_replace
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+          (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char))
+    simp [__eo_typeof_str_replace, __eo_requires, __eo_and, __eo_eq,
+      native_and, native_ite, native_teq, native_not]
+
+/-- The guard of the `str.replace_all` case of `__run_evaluate` fails unless
+all three (evaluated) arguments are string literals, and the case then
+rebuilds the application. -/
+theorem EvaluateProofInternal.str_replace_all_body_non_strings
+    {b y x : Term}
+    (hNot :
+      ¬ ∃ sb sy sx : native_String,
+        b = Term.String sb ∧ y = Term.String sy ∧ x = Term.String sx) :
+    __eo_ite
+        (__eo_and (__eo_and (__eo_is_str b) (__eo_is_str y))
+          (__eo_is_str x))
+        (__eo_ite (__eo_eq y (Term.String []))
+          b
+          (__str_eval_replace_all_rec
+            (__str_flatten (__str_nary_intro b))
+            (__str_flatten (__str_nary_intro y))
+            x (Term.Numeral 0) (__eo_len y)))
+        (__eo_mk_apply
+          (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) b) y)
+          x) =
+      __eo_mk_apply
+        (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) b) y)
+        x := by
+  have hFalse : ∀ t : Term, (¬ ∃ s : native_String, t = Term.String s) ->
+      __eo_is_str t = Term.Boolean false := by
+    intro t ht
+    cases t <;> simp_all [__eo_is_str, __eo_is_str_internal, native_teq,
+      native_and, native_not]
+  have hBool : ∀ t : Term, ∃ bv, __eo_is_str t = Term.Boolean bv :=
+    fun t => ⟨_, rfl⟩
+  have hGuard :
+      __eo_and (__eo_and (__eo_is_str b) (__eo_is_str y)) (__eo_is_str x) =
+        Term.Boolean false := by
+    rcases hBool b with ⟨bb, hbb⟩
+    rcases hBool y with ⟨by', hby⟩
+    rcases hBool x with ⟨bx, hbx⟩
+    by_cases hb : ∃ s : native_String, b = Term.String s
+    · by_cases hy : ∃ s : native_String, y = Term.String s
+      · have hx : ¬ ∃ s : native_String, x = Term.String s := by
+          rintro ⟨sx, hx⟩
+          rcases hb with ⟨sb, hb⟩
+          rcases hy with ⟨sy, hy⟩
+          exact hNot ⟨sb, sy, sx, hb, hy, hx⟩
+        rw [hbb, hby, hFalse x hx]
+        simp [__eo_and, native_and]
+      · rw [hbb, hFalse y hy, hbx]
+        simp [__eo_and, native_and]
+    · rw [hFalse b hb, hby, hbx]
+      simp [__eo_and, native_and]
+  rw [hGuard]
+  rfl
+
+theorem EvaluateProofInternal.str_replace_all_body_args_ne_stuck
+    {b y x : Term}
+    (hNe : __eo_ite
+        (__eo_and (__eo_and (__eo_is_str b) (__eo_is_str y))
+          (__eo_is_str x))
+        (__eo_ite (__eo_eq y (Term.String []))
+          b
+          (__str_eval_replace_all_rec
+            (__str_flatten (__str_nary_intro b))
+            (__str_flatten (__str_nary_intro y))
+            x (Term.Numeral 0) (__eo_len y)))
+        (__eo_mk_apply
+          (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) b) y)
+          x) ≠ Term.Stuck) :
+    b ≠ Term.Stuck ∧ y ≠ Term.Stuck ∧ x ≠ Term.Stuck := by
+  by_cases hS :
+      ∃ sb sy sx : native_String,
+        b = Term.String sb ∧ y = Term.String sy ∧ x = Term.String sx
+  · rcases hS with ⟨sb, sy, sx, rfl, rfl, rfl⟩
+    exact ⟨(by intro h; cases h), (by intro h; cases h), (by intro h; cases h)⟩
+  · rw [EvaluateProofInternal.str_replace_all_body_non_strings hS] at hNe
+    have hR : ∀ f : Term, __eo_mk_apply f Term.Stuck = Term.Stuck := by
+      intro f; cases f <;> rfl
+    have hL : ∀ a : Term, __eo_mk_apply Term.Stuck a = Term.Stuck := by
+      intro a; rfl
+    refine ⟨?_, ?_, ?_⟩ <;> intro h <;> apply hNe <;> rw [h]
+    · rw [hR, hL, hL]
+    · rw [hR, hL]
+    · rw [hR]
+
+theorem EvaluateProofInternal.str_replace_all_body_typeof_eq
+    (b y x : Term)
+    (hNe : __eo_ite
+        (__eo_and (__eo_and (__eo_is_str b) (__eo_is_str y))
+          (__eo_is_str x))
+        (__eo_ite (__eo_eq y (Term.String []))
+          b
+          (__str_eval_replace_all_rec
+            (__str_flatten (__str_nary_intro b))
+            (__str_flatten (__str_nary_intro y))
+            x (Term.Numeral 0) (__eo_len y)))
+        (__eo_mk_apply
+          (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) b) y)
+          x) ≠ Term.Stuck) :
+    __eo_typeof (__eo_ite
+        (__eo_and (__eo_and (__eo_is_str b) (__eo_is_str y))
+          (__eo_is_str x))
+        (__eo_ite (__eo_eq y (Term.String []))
+          b
+          (__str_eval_replace_all_rec
+            (__str_flatten (__str_nary_intro b))
+            (__str_flatten (__str_nary_intro y))
+            x (Term.Numeral 0) (__eo_len y)))
+        (__eo_mk_apply
+          (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_replace_all) b) y)
+          x)) =
+      __eo_typeof
+        (Term.Apply
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) b) y) x) := by
+  by_cases hS :
+      ∃ sb sy sx : native_String,
+        b = Term.String sb ∧ y = Term.String sy ∧ x = Term.String sx
+  · rcases hS with ⟨sb, sy, sx, rfl, rfl, rfl⟩
+    exact EvaluateProofInternal.run_evaluate_typeof_eq_str_replace_all_strings
+      sb sy sx hNe
+  · rcases EvaluateProofInternal.str_replace_all_body_args_ne_stuck hNe with
+      ⟨hb, hy, hx⟩
+    rw [EvaluateProofInternal.str_replace_all_body_non_strings hS]
+    have hMk : ∀ f a : Term, f ≠ Term.Stuck -> a ≠ Term.Stuck ->
+        __eo_mk_apply f a = Term.Apply f a := by
+      intro f a hf ha
+      cases f <;> cases a <;> simp [__eo_mk_apply] at hf ha ⊢
+    rw [hMk _ b (by intro h; cases h) hb, hMk _ y (by intro h; cases h) hy,
+      hMk _ x (by intro h; cases h) hx]
 
 theorem EvaluateProofInternal.native_string_valid_replace_all_chain
     (pat repl : native_String) :

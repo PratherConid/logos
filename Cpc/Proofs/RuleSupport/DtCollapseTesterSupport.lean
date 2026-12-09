@@ -723,6 +723,217 @@ private theorem eo_requires_eq_result_of_ne_stuck_local
     · simp [__eo_requires, native_ite, hEq, hOk] at hReq
   · simp [__eo_requires, native_ite, hEq] at hReq
 
+private theorem eo_list_find_rec_cases_local (L c n : Term) :
+    __eo_list_find_rec L c n = Term.Stuck ∨
+    __eo_list_find_rec L c n = Term.Numeral (-1) ∨
+    ∃ f x y, L = Term.Apply (Term.Apply f x) y ∧ c ≠ Term.Stuck ∧ n ≠ Term.Stuck ∧
+      __eo_list_find_rec L c n =
+        __eo_ite (__eo_eq x c) n (__eo_list_find_rec y c (__eo_add n (Term.Numeral 1))) := by
+  rw [__eo_list_find_rec.eq_def]
+  split
+  · exact Or.inl rfl
+  · exact Or.inl rfl
+  · exact Or.inl rfl
+  · refine Or.inr (Or.inr ⟨_, _, _, rfl, ?_, ?_, rfl⟩)
+    all_goals (intro h; subst h; simp_all)
+  · exact Or.inr (Or.inl rfl)
+
+private theorem eo_requires_eq_of_ne_stuck_l (T U V : Term) :
+    __eo_requires T U V ≠ Term.Stuck -> T = U ∧ __eo_requires T U V = V := by
+  intro h
+  by_cases hEq : T = U
+  · subst hEq
+    by_cases hS : T = Term.Stuck
+    · subst hS; simp [__eo_requires, native_ite, native_teq, native_not] at h
+    · exact ⟨rfl, by simp [__eo_requires, native_ite, native_teq, native_not, hS]⟩
+  · simp [__eo_requires, native_ite, native_teq, hEq] at h
+
+private theorem eo_eq_true_l {a b : Term} :
+    __eo_eq a b = Term.Boolean true -> a = b := by
+  intro h
+  rw [__eo_eq.eq_def] at h
+  split at h
+  · cases h
+  · cases h
+  · simp [native_teq] at h
+    exact h.symm
+
+private theorem eo_eq_self_l {a : Term} (ha : a ≠ Term.Stuck) :
+    __eo_eq a a = Term.Boolean true := by
+  cases a <;> simp_all [__eo_eq, native_teq]
+
+private theorem eo_l1_nth_cases_local (f L n : Term) :
+    __eo_l_1___assoc_nil_nth f L n ≠ Term.Stuck ->
+      ∃ x y, L = Term.Apply (Term.Apply f x) y ∧
+        __eo_l_1___assoc_nil_nth f L n =
+          __assoc_nil_nth f y (__eo_add n (Term.Numeral (-1 : Int))) := by
+  intro h
+  rw [__eo_l_1___assoc_nil_nth.eq_def] at h ⊢
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · obtain ⟨hEq, hRes⟩ := eo_requires_eq_of_ne_stuck_l _ _ _ h
+    have hfg := eo_eq_true_l hEq
+    subst hfg
+    exact ⟨_, _, rfl, hRes⟩
+  · exact absurd rfl h
+
+private theorem assoc_nil_nth_cases_local (f L n : Term) :
+    __assoc_nil_nth f L n ≠ Term.Stuck ->
+    ∃ x y, L = Term.Apply (Term.Apply f x) y ∧
+      ((n = Term.Numeral 0 ∧ __assoc_nil_nth f L n = x) ∨
+       (n ≠ Term.Numeral 0 ∧
+        __assoc_nil_nth f L n =
+          __assoc_nil_nth f y (__eo_add n (Term.Numeral (-1 : Int))))) := by
+  intro hNe
+  rw [__assoc_nil_nth.eq_def] at hNe ⊢
+  split at hNe
+  · exact absurd rfl hNe
+  · exact absurd rfl hNe
+  · exact absurd rfl hNe
+  · rename_i g x1 x2 hf
+    by_cases hc : __eo_eq f g = Term.Boolean true
+    · have hfg := eo_eq_true_l hc
+      subst hfg
+      refine ⟨_, _, rfl, Or.inl ⟨rfl, ?_⟩⟩
+      simp [__eo_ite, native_ite, native_teq, hc]
+    · exfalso
+      apply hNe
+      by_cases hc' : __eo_eq f g = Term.Boolean false
+      · simp only [__eo_ite, native_ite, native_teq, hc']
+        simp only [decide_true, ite_true]
+        by_cases hL1 : __eo_l_1___assoc_nil_nth f ((g.Apply x1).Apply x2) (Term.Numeral 0) = Term.Stuck
+        · exact hL1
+        · exfalso
+          rcases eo_l1_nth_cases_local _ _ _ hL1 with ⟨x, y, hL, _⟩
+          cases hL
+          rw [eo_eq_self_l hf] at hc'
+          cases hc'
+      · simp [__eo_ite, native_ite, native_teq, hc, hc']
+  · rename_i hNotZero
+    rcases eo_l1_nth_cases_local _ _ _ hNe with ⟨x, y, hL, hEq⟩
+    refine ⟨x, y, hL, Or.inr ⟨?_, hEq⟩⟩
+    intro hn
+    subst hL hn
+    exact hNotZero _ _ _ rfl rfl
+
+private theorem eo_ite_eq_cases_l {c a b r : Term} :
+    __eo_ite c a b = r -> r ≠ Term.Stuck ->
+      (c = Term.Boolean true ∧ a = r) ∨ (c = Term.Boolean false ∧ b = r) := by
+  intro h hr
+  by_cases ht : c = Term.Boolean true
+  · subst ht; exact Or.inl ⟨rfl, by simpa [__eo_ite, native_ite, native_teq] using h⟩
+  by_cases hf : c = Term.Boolean false
+  · subst hf; exact Or.inr ⟨rfl, by simpa [__eo_ite, native_ite, native_teq] using h⟩
+  exfalso; apply hr; rw [← h]; simp [__eo_ite, native_ite, native_teq, ht, hf]
+
+private theorem eo_list_find_rec_ge_local (c : Term) :
+    ∀ (L : Term) (k m : Int), 0 ≤ k ->
+      __eo_list_find_rec L c (Term.Numeral k) = Term.Numeral m ->
+      m = -1 ∨ k ≤ m
+  | L, k, m, hk, h => by
+      rcases eo_list_find_rec_cases_local L c (Term.Numeral k) with hS | hN | ⟨f, x, y, hL, _, _, hEq⟩
+      · rw [hS] at h; cases h
+      · rw [hN] at h; cases h; exact Or.inl rfl
+      · subst hL
+        rw [hEq] at h
+        rcases eo_ite_eq_cases_l h (by intro h'; cases h') with ⟨_, h1⟩ | ⟨_, h1⟩
+        · cases h1; exact Or.inr (Int.le_refl _)
+        · simp only [__eo_add, native_zplus] at h1
+          rcases eo_list_find_rec_ge_local c y (k + 1) m (by omega) h1 with h2 | h2
+          · exact Or.inl h2
+          · exact Or.inr (by omega)
+termination_by L => sizeOf L
+
+private theorem assoc_nil_nth_neg_local (f : Term) :
+    ∀ (L : Term) (j : Int), j < 0 -> __assoc_nil_nth f L (Term.Numeral j) = Term.Stuck
+  | L, j, hj => by
+      by_cases hNe : __assoc_nil_nth f L (Term.Numeral j) = Term.Stuck
+      · exact hNe
+      rcases assoc_nil_nth_cases_local f L _ hNe with ⟨x, y, hL, ⟨h0, _⟩ | ⟨_, hEq⟩⟩
+      · cases h0; omega
+      · subst hL
+        rw [hEq]
+        simp only [__eo_add, native_zplus]
+        exact assoc_nil_nth_neg_local f y (j + -1) (by omega)
+termination_by L => sizeOf L
+
+private theorem assoc_nil_nth_find_rec_local (c : Term) :
+    ∀ (L : Term) (k j : Int), 0 ≤ k -> 0 ≤ j ->
+      __eo_list_find_rec L c (Term.Numeral k) = Term.Numeral ((k + j : Int)) ->
+      __assoc_nil_nth Term.__eo_List_cons L (Term.Numeral j) ≠ Term.Stuck ->
+      __assoc_nil_nth Term.__eo_List_cons L (Term.Numeral j) = c
+  | L, k, j, hk, hj, hFind, hNe => by
+      rcases assoc_nil_nth_cases_local _ L _ hNe with ⟨x, y, hL, ⟨h0, hNth⟩ | ⟨hj0, hNth⟩⟩
+      all_goals subst hL
+      all_goals
+        rcases eo_list_find_rec_cases_local _ c (Term.Numeral k) with hS | hN | ⟨f, x', y', hL', _, _, hEq⟩
+        · rw [hS] at hFind; cases hFind
+        · rw [hN] at hFind; injection hFind with hFind; exfalso; have hFind' : (-1 : Int) = k + j := hFind; omega
+        cases hL'
+        rw [hEq] at hFind
+        rcases eo_ite_eq_cases_l hFind (by intro h'; cases h') with ⟨hxc, h1⟩ | ⟨hxc, h1⟩
+      · rw [hNth]; exact eo_eq_true_l hxc
+      · cases h0
+        simp only [__eo_add, native_zplus] at h1
+        rcases eo_list_find_rec_ge_local c y (k + 1) (k + 0) (by omega) h1 with h2 | h2 <;> omega
+      · injection h1 with h1
+        have h1' : (k : Int) = k + j := h1
+        have : j = 0 := by omega
+        subst this
+        exact absurd rfl hj0
+      · simp only [__eo_add, native_zplus] at h1 hNth
+        have hj1 : 1 ≤ j := by
+          rcases eo_list_find_rec_ge_local c y (k + 1) _ (by omega) h1 with h2 | h2
+          · omega
+          · rcases Int.lt_or_eq_of_le hj with h3 | h3
+            · omega
+            · subst h3; exact absurd rfl hj0
+        rw [hNth] at hNe ⊢
+        exact assoc_nil_nth_find_rec_local c y (k + 1) (j + -1) (by omega) (by omega)
+          (by rw [h1]; congr 1; show (k + j : Int) = (k + 1) + (j + -1); omega) hNe
+termination_by L => sizeOf L
+
+private theorem assoc_nil_nth_index_numeral_local (f : Term) :
+    ∀ (L n : Term), __assoc_nil_nth f L n ≠ Term.Stuck -> ∃ j : Int, n = Term.Numeral j
+  | L, n, hNe => by
+      rcases assoc_nil_nth_cases_local f L n hNe with ⟨x, y, hL, ⟨h0, _⟩ | ⟨_, hEq⟩⟩
+      · exact ⟨0, h0⟩
+      · subst hL
+        rw [hEq] at hNe
+        rcases assoc_nil_nth_index_numeral_local f y _ hNe with ⟨j, hj⟩
+        cases n <;> simp [__eo_add] at hj
+        exact ⟨_, rfl⟩
+termination_by L => sizeOf L
+
+private theorem dt_get_constructors_eq_local (T : Term) :
+    __eo_dt_constructors T ≠ Term.Stuck ->
+      __dt_get_constructors T = __eo_dt_constructors T := by
+  intro h
+  cases T <;> simp_all [__dt_get_constructors, __eo_dt_constructors, __eo_dt_constructors_main]
+
+private theorem dt_inst_cons_of_eq_local (T c : Term) :
+    __assoc_nil_nth Term.__eo_List_cons (__eo_dt_constructors T)
+        (__eo_list_find Term.__eo_List_cons (__dt_get_constructors T) c) ≠ Term.Stuck ->
+    __assoc_nil_nth Term.__eo_List_cons (__eo_dt_constructors T)
+        (__eo_list_find Term.__eo_List_cons (__dt_get_constructors T) c) = c := by
+  intro hNe
+  have hL : __eo_dt_constructors T ≠ Term.Stuck := by
+    intro hS; apply hNe; rw [hS]; simp [__assoc_nil_nth]
+  rw [dt_get_constructors_eq_local T hL] at hNe ⊢
+  generalize __eo_dt_constructors T = L at hNe ⊢
+  rcases assoc_nil_nth_index_numeral_local _ L _ hNe with ⟨j, hj⟩
+  have hFindNe : __eo_list_find Term.__eo_List_cons L c ≠ Term.Stuck := by
+    rw [hj]; intro h; cases h
+  have hFind : __eo_list_find_rec L c (Term.Numeral 0) = Term.Numeral ((0 + j : Int)) := by
+    have h2 := (eo_requires_eq_of_ne_stuck_l _ _ _ (by simpa [__eo_list_find] using hFindNe)).2
+    rw [Int.zero_add, ← hj, ← h2]
+    simp [__eo_list_find]
+  rw [hj] at hNe ⊢
+  by_cases hjNeg : j < 0
+  · exact absurd (assoc_nil_nth_neg_local _ L j hjNeg) hNe
+  · exact assoc_nil_nth_find_rec_local c L 0 j (Int.le_refl 0) (by omega) hFind hNe
+
 private theorem eq_args_of_prog_dt_collapse_tester_ne_stuck
     (a1 : Term) :
   __eo_prog_dt_collapse_tester a1 ≠ Term.Stuck ->
@@ -738,7 +949,23 @@ private theorem eq_args_of_prog_dt_collapse_tester_ne_stuck
   unfold __eo_prog_dt_collapse_tester at hProg
   split at hProg
   next c t b =>
-    exact ⟨c, t, b, rfl, support_eo_requires_cond_eq_of_non_stuck hProg,
+    -- Inline the definition's `let` of the type of `t`.
+    dsimp only at hProg
+    -- The guard tests the instance of `c` for the type of `t`, which is `c`
+    -- itself whenever it is not stuck.
+    have hGuardCi := support_eo_requires_cond_eq_of_non_stuck hProg
+    have hCiNe :
+        __assoc_nil_nth Term.__eo_List_cons
+          (__eo_dt_constructors (__eo_typeof t))
+          (__eo_list_find Term.__eo_List_cons
+            (__dt_get_constructors (__eo_typeof t)) c) ≠ Term.Stuck := by
+      intro hCi
+      rw [hCi] at hProg
+      apply hProg
+      simp [__dt_eq_cons, __eo_requires, native_ite, native_teq, native_not]
+    have hCi := dt_inst_cons_of_eq_local (__eo_typeof t) c hCiNe
+    rw [hCi] at hGuardCi
+    exact ⟨c, t, b, rfl, hGuardCi,
       eo_requires_eq_result_of_ne_stuck_local _ _ _ hProg⟩
   next => contradiction
 

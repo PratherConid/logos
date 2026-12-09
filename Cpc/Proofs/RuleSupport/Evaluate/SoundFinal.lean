@@ -979,7 +979,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_active_apply_core
                     hATrans hEvalTy
               case str_replace_all =>
                   exact EvaluateProofInternal.run_evaluate_sound_apply_str_replace_all_core M hM z y x rec
-                    hActive hATrans hEvalTy
+                    hATrans hEvalTy
               case str_indexof =>
                   exact EvaluateProofInternal.run_evaluate_sound_apply_str_indexof_core M hM z y x rec
                     hATrans hEvalTy

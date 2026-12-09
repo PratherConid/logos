@@ -5139,6 +5139,56 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
   | _ =>
     exact False.elim (hRun rfl)
 
+/-- The arguments of a `str_replace` that has an SMT translation are sequences of one
+type, and so have SMT translations too. -/
+theorem EvaluateProofInternal.str_replace_args_seq_of_has_smt_translation {a b c : Term}
+    (h : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace) a) b) c)) :
+    ∃ T : SmtType,
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T ∧
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T ∧
+      __smtx_typeof (__eo_to_smt c) = SmtType.Seq T ∧
+      RuleProofs.eo_has_smt_translation a ∧
+      RuleProofs.eo_has_smt_translation b ∧
+      RuleProofs.eo_has_smt_translation c := by
+  have hNN :
+      term_has_non_none_type
+        (SmtTerm.str_replace (__eo_to_smt a) (__eo_to_smt b) (__eo_to_smt c)) := by
+    unfold term_has_non_none_type
+    have hsimpa := h
+    try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+    exact hsimpa
+  rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace)
+      (typeof_str_replace_eq (__eo_to_smt a) (__eo_to_smt b) (__eo_to_smt c)) hNN with
+    ⟨T, hA, hB, hC⟩
+  refine ⟨T, hA, hB, hC, ?_, ?_, ?_⟩ <;>
+    unfold RuleProofs.eo_has_smt_translation <;> simp [hA, hB, hC]
+
+/-- The arguments of a `str_replace_all` that has an SMT translation are sequences of one
+type, and so have SMT translations too. -/
+theorem EvaluateProofInternal.str_replace_all_args_seq_of_has_smt_translation {a b c : Term}
+    (h : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) a) b) c)) :
+    ∃ T : SmtType,
+      __smtx_typeof (__eo_to_smt a) = SmtType.Seq T ∧
+      __smtx_typeof (__eo_to_smt b) = SmtType.Seq T ∧
+      __smtx_typeof (__eo_to_smt c) = SmtType.Seq T ∧
+      RuleProofs.eo_has_smt_translation a ∧
+      RuleProofs.eo_has_smt_translation b ∧
+      RuleProofs.eo_has_smt_translation c := by
+  have hNN :
+      term_has_non_none_type
+        (SmtTerm.str_replace_all (__eo_to_smt a) (__eo_to_smt b) (__eo_to_smt c)) := by
+    unfold term_has_non_none_type
+    have hsimpa := h
+    try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+    exact hsimpa
+  rcases seq_triop_args_of_non_none (op := SmtTerm.str_replace_all)
+      (typeof_str_replace_all_eq (__eo_to_smt a) (__eo_to_smt b) (__eo_to_smt c)) hNN with
+    ⟨T, hA, hB, hC⟩
+  refine ⟨T, hA, hB, hC, ?_, ?_, ?_⟩ <;>
+    unfold RuleProofs.eo_has_smt_translation <;> simp [hA, hB, hC]
+
 theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
     (op : UserOp) (b y x : Term)
     (recB : EvaluateProofInternal.RunEvaluateTypeofGoal b)
@@ -5333,31 +5383,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
       rw [hRunBodyTy, hBEoSeq, hYEoInt, hXEoInt]
       rfl
   | str_replace =>
-    have hReplaceNN :
-        term_has_non_none_type
-          (SmtTerm.str_replace (__eo_to_smt b)
-            (__eo_to_smt y) (__eo_to_smt x)) := by
-      unfold term_has_non_none_type
-      have hsimpa := hTrans
-      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-      exact hsimpa
-    rcases seq_triop_args_of_non_none
-        (op := SmtTerm.str_replace)
-        (typeof_str_replace_eq (__eo_to_smt b)
-          (__eo_to_smt y) (__eo_to_smt x)) hReplaceNN with
-      ⟨T, hBTySeq, hYTySeq, hXTySeq⟩
-    have hBTrans : RuleProofs.eo_has_smt_translation b := by
-      unfold RuleProofs.eo_has_smt_translation
-      rw [hBTySeq]
-      simp
-    have hYTrans : RuleProofs.eo_has_smt_translation y := by
-      unfold RuleProofs.eo_has_smt_translation
-      rw [hYTySeq]
-      simp
-    have hXTrans : RuleProofs.eo_has_smt_translation x := by
-      unfold RuleProofs.eo_has_smt_translation
-      rw [hXTySeq]
-      simp
+    rcases EvaluateProofInternal.str_replace_args_seq_of_has_smt_translation hTrans with
+      ⟨T, hBTySeq, hYTySeq, hXTySeq, hBTrans, hYTrans, hXTrans⟩
     rcases EvaluateProofInternal.eo_typeof_seq_of_smt_type_seq b hBTrans
         hBTySeq with
       ⟨U, hBEoSeq, hUSmt⟩
@@ -5720,7 +5747,47 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
     simp [__eo_typeof_str_update, __eo_requires, hUEq,
       native_ite, native_teq, native_not]
   | str_replace_all =>
-    exact EvaluateProofInternal.run_evaluate_typeof_eq_str_replace_all b y x hRunNe
+    rcases EvaluateProofInternal.str_replace_all_args_seq_of_has_smt_translation hTrans with
+      ⟨T, hBTySeq, hYTySeq, hXTySeq, hBTrans, hYTrans, hXTrans⟩
+    -- The case evaluates its arguments first, and works on what they
+    -- evaluate to.
+    rcases EvaluateProofInternal.str_replace_all_body_args_ne_stuck
+        (b := __run_evaluate b) (y := __run_evaluate y)
+        (x := __run_evaluate x) hRunNe with
+      ⟨hRunBNe, hRunYNe, hRunXNe⟩
+    have hBPres := recB hBTrans hRunBNe
+    have hYPres := recY hYTrans hRunYNe
+    have hXPres := recX hXTrans hRunXNe
+    rw [show
+        __run_evaluate
+            (Term.Apply
+              (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_all) b) y)
+              x) =
+          __eo_ite
+            (__eo_and
+              (__eo_and (__eo_is_str (__run_evaluate b))
+                (__eo_is_str (__run_evaluate y)))
+              (__eo_is_str (__run_evaluate x)))
+            (__eo_ite (__eo_eq (__run_evaluate y) (Term.String []))
+              (__run_evaluate b)
+              (__str_eval_replace_all_rec
+                (__str_flatten (__str_nary_intro (__run_evaluate b)))
+                (__str_flatten (__str_nary_intro (__run_evaluate y)))
+                (__run_evaluate x) (Term.Numeral 0)
+                (__eo_len (__run_evaluate y))))
+            (__eo_mk_apply
+              (__eo_mk_apply
+                (__eo_mk_apply (Term.UOp UserOp.str_replace_all)
+                  (__run_evaluate b))
+                (__run_evaluate y))
+              (__run_evaluate x)) by rfl] at hRunNe ⊢
+    rw [EvaluateProofInternal.str_replace_all_body_typeof_eq _ _ _ hRunNe]
+    change
+      __eo_typeof_str_replace (__eo_typeof (__run_evaluate b))
+          (__eo_typeof (__run_evaluate y)) (__eo_typeof (__run_evaluate x)) =
+        __eo_typeof_str_replace (__eo_typeof b) (__eo_typeof y)
+          (__eo_typeof x)
+    rw [hBPres, hYPres, hXPres]
   | _ =>
     exact False.elim (hRun rfl)
 
