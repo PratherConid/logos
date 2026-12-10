@@ -158,7 +158,8 @@ run_regressions() {
 #
 # scripts/check-checker-soundness.sh, which typechecks Checker.lean and
 # ApiCorrect.lean with the rules stubbed, is not needed here: both are built in
-# full.
+# full. Once they are, scripts/check-proof-axioms.sh prints the soundness
+# theorems' axioms and fails on any beyond Lean's three.
 run_cpc_proofs() {
   local args=(--with-checker --check-command-heartbeats)
   if [ -n "${CPC_PROOFS_JOBS:-}" ]; then
@@ -170,6 +171,9 @@ run_cpc_proofs() {
 
   echo "Building the whole CPC proof: every rule, then the checker's soundness theorem..."
   bash scripts/build-all-cpc-rules.sh "${args[@]}"
+
+  echo "Checking the axioms of the soundness theorems..."
+  bash scripts/check-proof-axioms.sh
 }
 
 run_cpcmini() {

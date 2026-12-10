@@ -171,6 +171,13 @@ jobs:
             *) exit "${rc}" ;;
           esac
 
+      # Already built, so nothing below checks the soundness theorems' axioms
+      # (`Build the rest` and `final` do, through scripts/check-proof-axioms.sh).
+      - name: The soundness theorems' axioms
+        id: axioms
+        if: steps.warm.outputs.built == 'true'
+        run: bash scripts/check-proof-axioms.sh
+
       - name: Plan the batches
         if: steps.warm.outputs.built != 'true'
         run: python3 scripts/cpc-proofs-plan.py plan --batches "${{ inputs.batches }}" --out "${PLAN}"
@@ -272,12 +279,13 @@ jobs:
         if: always()
         env:
           BUILT: ${{ steps.warm.outputs.built }}
+          AXIOMS: ${{ steps.axioms.outcome }}
           REST: ${{ steps.rest.outcome }}
           RESTORED: ${{ steps.restore.outputs.cache-matched-key }}
           SAVED: ${{ steps.save.outcome }}
           SAVE_KEY: ${{ steps.setup.outputs.save-key }}
         run: |
-          if [ "${BUILT}" = true ]; then
+          if [ "${BUILT}" = true ] && [ "${AXIOMS}" = success ]; then
             echo "done=true" >> "${GITHUB_OUTPUT}"
             echo "build_key=${RESTORED}" >> "${GITHUB_OUTPUT}"
           elif [ "${REST}" = success ]; then
@@ -431,6 +439,14 @@ jobs:
         if: steps.build.outcome == 'success'
         run: bash scripts/build-all-cpc-rules.sh --with-checker --check
 
+      # What the soundness claim rests on, over the full build with nothing
+      # stubbed: fails on any axiom beyond propext, Classical.choice and
+      # Quot.sound.
+      - name: The soundness theorems' axioms
+        id: axioms
+        if: steps.check.outcome == 'success'
+        run: bash scripts/check-proof-axioms.sh
+
       - name: The build's progress
         if: always() && steps.build.outcome != 'skipped'
         run: cat .lake/build-all-cpc-rules.log || true
@@ -463,10 +479,11 @@ jobs:
         env:
           BATCHES: ${{ needs.batch.result }}
           CHECK: ${{ steps.check.outcome }}
+          AXIOMS: ${{ steps.axioms.outcome }}
           SAVED: ${{ steps.save.outcome }}
           SAVE_KEY: ${{ steps.setup.outputs.save-key }}
         run: |
-          if [ "${CHECK}" = success ]; then
+          if [ "${CHECK}" = success ] && [ "${AXIOMS}" = success ]; then
             echo "done=true" >> "${GITHUB_OUTPUT}"
             [ "${SAVED}" != success ] || echo "build_key=${SAVE_KEY}" >> "${GITHUB_OUTPUT}"
             exit 0

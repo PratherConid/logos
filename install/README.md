@@ -13,47 +13,87 @@ install/defs/Cpc.cached.eo   the signature they compile, kept in git
 install/deps/                the Ethos tree and the compiler, ignored by git
 ```
 
-## Usage
+## Updating CPC
+
+**If you changed CPC (anything under cvc5's `proofs/eo`), run this from the root
+of this repository:**
 
 ```bash
-install/get-eo-compiler.sh                          # once
-install/install-cpc.sh ~/cvc5/proofs/eo/cpc/Cpc.eo  # regenerate Cpc
-scripts/build.sh Cpc                                # build the checker interface
-scripts/build.sh Cpc.Proofs.StaticTyping             # check inhabitation against the model
-```
+# 1. Build the pinned Eunoia compiler.
+install/get-eo-compiler.sh
 
-Passing the signature is the whole of a normal update. It can be any Eunoia
-signature reachable on the machine, including one being edited; `Cpc.eo`
-includes the rest of `proofs/eo` by relative path, so it has to sit in a
-complete copy of that subtree. The run records what it compiled in
-`install/defs/Cpc.cached.eo`.
+# 2. Regenerate Cpc and CpcMini from your cvc5 checkout.
+install/install-cpc.sh --all <cvc5>/proofs/eo/cpc/Cpc.eo
 
-A plain run is of `Cpc` alone. `CpcMini` is the reduced package of the same
-calculus, and it follows the signature too, so a change that moves what `Cpc`
-compiles to has to move it as well. `--all` is both:
-
-```bash
-install/install-cpc.sh --all ~/cvc5/proofs/eo/cpc/Cpc.eo
+# 3. Build the checker.
 scripts/build.sh Cpc CpcMini
-scripts/build.sh Cpc.Proofs.StaticTyping CpcMini.Proofs.StaticTyping
+
+# 4. Build every proof. Fix what fails and rerun until it passes.
+scripts/build-all-cpc-rules.sh --with-checker
+
+# 5. Run what CI runs.
+bash scripts/run-ci.sh
 ```
 
-With no signature to hand, `--cached` compiles that recorded copy:
+**Then commit everything that changed under `Cpc/`, `CpcMini/` and `install/defs/`,
+in one commit.**
 
-```bash
-install/install-cpc.sh --cached                # regenerate Cpc from it
-install/install-cpc.sh --all --cached --check  # ask whether both still match
-```
+Before you start:
 
-The options most often added to any of those:
+* Check out cvc5 at the commit you want. Step 2 takes the whole calculus from
+  it, so an old checkout undoes updates already made here.
+* Skip step 1 only if the compiler you have is the pinned one. Nothing checks
+  this for you. The two commits this prints must be the same:
+
+  ```bash
+  grep -hE '^(EOC_)?ETHOS_VERSION="[0-9a-f]' install/get-eo-compiler.sh install/deps/eoc-env.sh
+  ```
+
+* Before your first proof build, run `bash scripts/cache-mathlib.sh`. Step 4 takes
+  around an hour from scratch, and resumes where it stopped.
+
+What to do about what you see:
+
+| What you see | What to do |
+| ------------ | ---------- |
+| Step 2 stops with `ERROR: no model semantics found for <symbol>` | CPC has a new symbol. Say what it means in `install/defs/Cpc.eos`, and in `install/defs/smt.eos` if that needs a new SMT-LIB symbol. Rerun step 2. |
+| A rule file contains `sorry` | CPC has a new rule. Prove it in that file. `grep -rlw sorry Cpc/Proofs/Rules CpcMini/Proofs/Rules` lists them all. |
+| The file of an existing rule fails to build | The rule, or a program it uses, changed. Fix the proof in that file. |
+| The file of a rule that CPC no longer has fails to build | Delete it: `git rm Cpc/Proofs/Rules/<Rule>.lean`. Step 2 never deletes a rule file. |
+
+While working on one rule, build only that rule:
+`scripts/build.sh Cpc.Proofs.Rules.<Rule>`.
+
+Do not edit the generated files by hand, since the next run overwrites them.
+[What is generated and what is not](#what-is-generated-and-what-is-not) lists them.
+
+### If you changed something else
+
+| What you changed | What to run |
+| ---------------- | ----------- |
+| `install/defs/Cpc.eos` or `install/defs/smt.eos` | `install/install-cpc.sh --all --cached`, then steps 3 to 5. No cvc5 checkout is needed. |
+| The Ethos commit, to the latest `main` | `scripts/bump-eoc-version.py`, then steps 3 to 5. See [Pinning](#pinning). |
+| The Ethos commit, to any other | Edit `ETHOS_VERSION` in `install/get-eo-compiler.sh`, run step 1 and `install/install-cpc.sh --all --cached`, then steps 3 to 5. See [Pinning](#pinning). |
+| Nothing: you want to know whether `Cpc` and `CpcMini` are up to date | `install/install-cpc.sh --all --cached --check` |
+
+## Options
+
+The signature can be any Eunoia signature reachable on the machine, including
+one being edited; `Cpc.eo` includes the rest of `proofs/eo` by relative path, so
+it has to sit in a complete copy of that subtree. The run records what it
+compiled in `install/defs/Cpc.cached.eo`, which is what `--cached` compiles.
 
 ```text
 --all                write CpcMini as well as Cpc
 --mini               write CpcMini instead of Cpc
+--cached             compile the recorded signature instead of naming one
 --check              install nothing; ask whether what would be written is
                      already what the signature compiles to
 --ethos PATH         compile with an Ethos checkout you already have
 ```
+
+Without `--all` or `--mini`, only `Cpc` is written. Both packages follow the
+signature and CI checks both, so use `--all` for anything you will commit.
 
 Both scripts take `--help` for the rest of their options.
 
@@ -100,6 +140,8 @@ file is kept and only a rule with no file yet gets the stub:
 * a rule whose *statement* changed keeps its old file and fails to build, which
   is how a proof needing attention shows up — build after an install to find
   them
+* a rule *removed* from CPC keeps its file too, which then fails to build and has
+  to be deleted by hand
 * a reinstall over an up-to-date tree changes nothing; to see what the
   compiler emits for a rule that already has a file, delete it and install
   again

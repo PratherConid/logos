@@ -14,6 +14,11 @@ weakLeanArgs = [
 
 [[lean_lib]]
 name = "Logos"
+# Lake loads a library named after its only root as a plugin, and plugins after
+# all other libraries. `Cpc` below has no roots, so it is not one, and would be
+# loaded before the parser it needs. With a name of its own this library is not
+# a plugin either, and Lake loads the two in dependency order.
+libName = "LogosParser"
 allowImportAll = true
 
 [[lean_lib]]
