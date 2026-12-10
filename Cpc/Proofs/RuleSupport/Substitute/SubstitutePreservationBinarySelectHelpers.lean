@@ -23,33 +23,13 @@ theorem eo_typeof_select_arg_types_of_ne_stuck
     (h : __eo_typeof_select A I ≠ Term.Stuck) :
     ∃ E : Term,
       A = Term.Apply (Term.Apply (Term.UOp UserOp.Array) I) E := by
-  by_cases hI : I = Term.Stuck
-  · subst I
-    simp [__eo_typeof_select] at h
-  · cases A with
-    | Apply f x =>
-        cases f with
-        | Apply g y =>
-            cases g with
-            | UOp op =>
-                cases op with
-                | Array =>
-                    have hReq :
-                        __eo_requires (__eo_eq y I) (Term.Boolean true) x ≠
-                          Term.Stuck := by
-                      simpa [__eo_typeof_select, hI] using h
-                    have hEq : I = y :=
-                      support_eq_of_eo_eq_true y I
-                        (support_eo_requires_cond_eq_of_non_stuck hReq)
-                    exact ⟨x, by simp [hEq]⟩
-                | _ =>
-                    simp [__eo_typeof_select] at h
-            | _ =>
-                simp [__eo_typeof_select] at h
-        | _ =>
-            simp [__eo_typeof_select] at h
-    | _ =>
-        simp [__eo_typeof_select] at h
+  unfold __eo_typeof_select at h
+  split at h
+  · exact absurd rfl h
+  · obtain rfl := support_eq_of_eo_eq_true _ _
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl⟩
+  · exact absurd rfl h
 
 theorem eo_typeof_select_args_not_stuck_of_ne_stuck
     {A I : Term}
@@ -87,9 +67,12 @@ theorem smt_select_non_none_of_eo_typeof_select_ne_stuck
     simpa [hXTy] using
       eo_to_smt_typeof_ne_none_of_has_smt_translation X hXTrans
   rw [typeof_select_eq, hXSmt, hYSmt, hXTy]
-  cases hYTySmt : __eo_to_smt_type (__eo_typeof Y) <;>
-    cases hESmt : __eo_to_smt_type E <;>
-    simp [TranslationProofs.eo_to_smt_type_array, __smtx_typeof_select,
-      __smtx_typeof_guard, native_ite, native_Teq, hYTySmt, hESmt] at hXTyNN ⊢
+  -- Only whether the index and element types are `None` matters, not their shapes.
+  by_cases hYNone : __eo_to_smt_type (__eo_typeof Y) = SmtType.None
+  · simp [hYNone, __smtx_typeof_guard, native_ite, native_Teq] at hXTyNN
+  by_cases hENone : __eo_to_smt_type E = SmtType.None
+  · simp [hENone, __smtx_typeof_guard, native_ite, native_Teq] at hXTyNN
+  simp [__smtx_typeof_select, __smtx_typeof_guard, native_ite, native_Teq,
+    hYNone, hENone]
 
 end SubstitutePreservationSupport

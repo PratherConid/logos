@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -47,20 +48,6 @@ private theorem term_apply_ne_stuck (f a : Term) :
   intro h
   cases h
 
-private theorem mk_apply_eq (f a : Term)
-    (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  -- `hF` and `hA` discharge the `Stuck` arms.
-  simp only [__eo_mk_apply]
-
-private theorem mk_apply_stuck_right (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  cases f <;> simp [__eo_mk_apply]
-
-private theorem mk_apply_stuck_left (a : Term) :
-    __eo_mk_apply Term.Stuck a = Term.Stuck := by
-  cases a <;> simp [__eo_mk_apply]
-
 private theorem eo_typeof_str_len_arg_seq_of_ne_stuck
     (T : Term)
     (h : __eo_typeof_str_len T ≠ Term.Stuck) :
@@ -70,72 +57,6 @@ private theorem eo_typeof_str_len_arg_seq_of_ne_stuck
   split at h
   next U => exact ⟨U, rfl⟩
   next => exact absurd rfl h
-
-private theorem eo_typeof_str_concat_args_seq
-    (A B U : Term)
-    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
-    A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  -- Only the `Seq, Seq` arm avoids `Stuck`.
-  unfold __eo_typeof_str_concat at h
-  split at h
-  next xA xB =>
-    have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
-        (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
-      rw [h]
-      simp [Term.Seq]
-    have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
-      rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
-        (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]
-      exact h
-    have hxAU : xA = U := (Term.Apply.inj hRes).2
-    have hCond : __eo_eq xA xB = Term.Boolean true :=
-      eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
-        (Term.Apply Term.Seq xA) hNe
-    have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
-    exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
-  next => cases h
-
-private theorem eo_typeof_seq_empty_seq_of_ne_stuck
-    (T : Term)
-    (h : __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) ≠ Term.Stuck) :
-    __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) =
-      Term.Apply Term.Seq T := by
-  by_cases hChar : T = Term.Char
-  · subst T
-    rfl
-  · have hDefault :
-        __seq_empty (Term.Apply Term.Seq T) =
-          Term.seq_empty (Term.Apply Term.Seq T) := by
-      simp [__seq_empty, hChar]
-    rw [hDefault] at h
-    rw [hDefault]
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof T))
-          (Term.Apply Term.Seq T) =
-        Term.Apply Term.Seq T
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof T))
-          (Term.Apply Term.Seq T) ≠ Term.Stuck at h
-    -- Only `__eo_typeof T = Type` avoids `Stuck`.
-    by_cases hTy : __eo_typeof T = Term.Type
-    · rw [hTy]
-      rfl
-    · simp [__eo_typeof_Seq, __eo_typeof_seq_empty, hTy] at h
-
-private theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not] at h ⊢
-      exact h
 
 private theorem eo_typeof_and_left_bool_of_ne_stuck (A B : Term)
     (h : __eo_typeof (Term.Apply (Term.Apply Term.and A) B) ≠ Term.Stuck) :
@@ -177,10 +98,6 @@ private theorem smtx_typeof_seq_empty_typeof_of_smt_type_seq
     (seq_empty_typeof_has_smt_translation_of_smt_type_seq_wf x T hxTy
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).1
       (smt_seq_component_wf_of_non_none_type (__eo_to_smt x) T hxTy).2)
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem smtx_model_eval_str_len_zero_eq_seq_empty
     (sx : SmtSeq) (T : SmtType)
@@ -281,7 +198,7 @@ private theorem prog_str_len_eq_zero_concat_rec_eq_of_ne_stuck
   simp [__eo_prog_str_len_eq_zero_concat_rec, hS1, hS2, hS3,
     lenZeroConcatConclusion, lenZeroConcatLhs, lenZeroConcatRhs,
     lenZeroConcatEmptyEq, lenZeroConcatTailLenEq, lenZeroConcatConcat,
-    lenZeroConcatTail, __str_nary_elim, hElim, mk_apply_eq,
+    lenZeroConcatTail, __str_nary_elim, hElim, eo_mk_apply_apply_eq,
     term_apply_ne_stuck, seq_empty_ne_stuck_of_ne_stuck]
 
 private theorem prog_str_len_eq_zero_concat_rec_stuck_of_elim_stuck
@@ -292,8 +209,8 @@ private theorem prog_str_len_eq_zero_concat_rec_stuck_of_elim_stuck
     __eo_prog_str_len_eq_zero_concat_rec s1 s2 s3 (Term.Apply Term.Seq T) =
       Term.Stuck := by
   simp [__eo_prog_str_len_eq_zero_concat_rec, hS1, hS2, hS3,
-    lenZeroConcatTail, __str_nary_elim, hElim, mk_apply_stuck_left,
-    mk_apply_stuck_right]
+    lenZeroConcatTail, __str_nary_elim, hElim, eo_mk_apply_stuck_fun_eq,
+    eo_mk_apply_stuck_arg_eq]
 
 private theorem typed___eo_prog_str_len_eq_zero_concat_rec_impl
     (s1 s2 s3 T : Term)
@@ -544,7 +461,7 @@ private theorem facts___eo_prog_str_len_eq_zero_concat_rec_impl
       hElimEval]
     rw [show __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 by
       rw [__smtx_model_eval.eq_def]]
-    rw [smtx_eval_boolean_term_eq, hElimSeqEq]
+    rw [RuleProofs.model_eval_boolean_eq, hElimSeqEq]
     exact smtx_model_eval_len_append_zero_eq_and ss1 tailSeq (__eo_to_smt_type T)
       hS1SeqTy
   rw [hProg]
@@ -608,15 +525,15 @@ private theorem typeof_args_of_prog_bool
           (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3))) ≠
         Term.Stuck :=
     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ <|
-      eo_typeof_eq_bool_of_ne_stuck _ _ hLhsNotStuck).1
+      RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hLhsNotStuck).1
   rcases eo_typeof_str_len_arg_seq_of_ne_stuck
       (__eo_typeof_str_concat (__eo_typeof s1)
         (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3)))
       hLenNotStuck with ⟨U, hConcatTy⟩
-  have hOuter := eo_typeof_str_concat_args_seq
+  have hOuter := RuleProofs.eo_typeof_str_concat_args_of_eq_seq
     (__eo_typeof s1) (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3))
     U hConcatTy
-  have hInner := eo_typeof_str_concat_args_seq (__eo_typeof s2) (__eo_typeof s3)
+  have hInner := RuleProofs.eo_typeof_str_concat_args_of_eq_seq (__eo_typeof s2) (__eo_typeof s3)
     U hOuter.2
   have hRhsNotStuck :
       __eo_typeof (lenZeroConcatRhs s1 s2 s3 (Term.Apply Term.Seq T)) ≠
@@ -637,7 +554,7 @@ private theorem typeof_args_of_prog_bool
       RuleProofs.eo_typeof_eq_bool_operands_not_stuck
         (__eo_typeof s1) (__eo_typeof (__seq_empty (Term.Apply Term.Seq T)))
         hEmptyEqTy
-    exact eo_typeof_seq_empty_seq_of_ne_stuck T hOps.2
+    exact RuleProofs.eo_typeof_seq_empty_seq_type_of_ne_stuck T hOps.2
   have hS1TyT : __eo_typeof s1 = Term.Apply Term.Seq T := by
     have hTypesEq :=
       RuleProofs.eo_typeof_eq_bool_operands_eq

@@ -304,8 +304,8 @@ private theorem scan_ends_aux_str_to_re_cons_eq
   | 0, pos, hPos => by
       simp [impl_native_re_scan_ends_aux, occEndsAux]
   | fuel + 1, pos, hPos => by
-      rw [impl_native_re_scan_ends_aux, occEndsAux_succ,
-        find_nonempty_from_shift,
+      simp only [impl_native_re_scan_ends_aux]
+      rw [occEndsAux_succ, find_nonempty_from_shift,
         find_nonempty_from_str_to_re_cons_eq]
       cases hFind : native_re_find_idx_from
           (native_str_to_re (p :: ps)) (xs.drop pos) 0 with
@@ -506,12 +506,7 @@ private theorem oi_typeof (S T w : SmtTerm) (E : SmtType)
     (hW : __smtx_typeof w = SmtType.Int) :
     __smtx_typeof (SmtTerm._at_strings_occur_index S T w) =
       SmtType.Int := by
-  have hTy :
-      __smtx_typeof (SmtTerm._at_strings_occur_index S T w) =
-        __smtx_typeof_str_indexof (__smtx_typeof S) (__smtx_typeof T)
-          (__smtx_typeof w) := by
-    rw [__smtx_typeof.eq_def] <;> simp only
-  rw [hTy, hS, hT, hW]
+  rw [typeof_at_strings_occur_index_eq, hS, hT, hW]
   simp [__smtx_typeof_str_indexof, native_ite, native_Teq]
 
 /-- The value of the `@strings_replace_all_result` translation: the
@@ -779,14 +774,10 @@ theorem str_replace_all_reduction_pred_true
   let emptyS := __eo_to_smt (__seq_empty (__eo_typeof z))
   -- typing of the components
   have hIdxTy : __smtx_typeof idx = SmtType.Int := by
-    dsimp [idx]
-    rw [__smtx_typeof.eq_def] <;>
-      simp [__smtx_typeof_guard_wf, native_ite, __smtx_type_wf,
-        __smtx_type_wf_component, __smtx_type_wf_rec, native_and]
+    simp [idx, smtx_typeof_var_term_eq, __smtx_typeof_guard_wf, int_wf, native_ite]
   have hNumTy : ∀ k : native_Int,
-      __smtx_typeof (SmtTerm.Numeral k) = SmtType.Int := by
-    intro k
-    rw [__smtx_typeof.eq_def] <;> simp only
+      __smtx_typeof (SmtTerm.Numeral k) = SmtType.Int :=
+    typeof_numeral_eq
   have hNumOccTy : __smtx_typeof numOcc = SmtType.Int := by
     dsimp [numOcc]
     simp [typeof_neg_eq, typeof_str_len_eq, typeof_str_replace_all_eq,
@@ -982,9 +973,8 @@ theorem str_replace_all_reduction_pred_true
     simp [typeof_plus_eq, hStartITy, hLenYTy, hNumTy,
       __smtx_typeof_arith_overload_op_2]
   have hBoolTy : ∀ b : native_Bool,
-      __smtx_typeof (SmtTerm.Boolean b) = SmtType.Bool := by
-    intro b
-    rw [__smtx_typeof.eq_def] <;> simp only
+      __smtx_typeof (SmtTerm.Boolean b) = SmtType.Bool :=
+    RuleProofs.typeof_boolean_eq
   have hQBodyTy : __smtx_typeof qBody = SmtType.Bool := by
     simp [qBody, hBoolTy, typeof_or_eq, typeof_and_eq, typeof_not_eq, typeof_eq_eq,
       typeof_geq_eq, typeof_lt_eq, hIdxTy, hNumTy, hNumOccTy, hStartITy,
@@ -1341,8 +1331,7 @@ theorem str_replace_all_reduction_pred_true
                       (SmtValue.Numeral m)) idx =
                   SmtValue.Numeral ((Int.toNat m : Nat) : Int) := by
               rw [hIdxMk]
-              congr 1
-              exact (Int.toNat_of_nonneg hm0).symm
+              exact congrArg SmtValue.Numeral (Int.toNat_of_nonneg hm0).symm
             have hOiIdxMk := oi_eval
               (native_model_push M idxName SmtType.Int
                 (SmtValue.Numeral m))
@@ -1359,8 +1348,8 @@ theorem str_replace_all_reduction_pred_true
               rw [model_eval_plus_eq,
                 model_eval_plus_eq,
                 hIdxMk, model_eval_numeral_eq, model_eval_numeral_eq]
-              simp only [__smtx_model_eval_plus, native_zplus]
-              congr 1
+              -- `injEq` rather than `congr 1`, whose closing `rfl` unfolds `Int.add`
+              simp only [__smtx_model_eval_plus, native_zplus, SmtValue.Numeral.injEq]
               first
               | omega
               | (unfold native_Int at *; omega)

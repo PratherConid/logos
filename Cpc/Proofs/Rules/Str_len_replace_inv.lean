@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -31,37 +32,6 @@ private abbrev lenReplaceConclusion (t s r : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (lenReplaceLhs t s r))
     (lenReplaceRhs t)
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
 private theorem eo_typeof_str_len_str_replace_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_len (__eo_typeof_str_replace A B C) ≠ Term.Stuck) :
@@ -72,7 +42,7 @@ private theorem eo_typeof_str_len_str_replace_args_of_ne_stuck
     apply h
     rw [hStuck]
     simp [__eo_typeof_str_len]
-  exact eo_typeof_str_replace_args_of_ne_stuck A B C hReplace
+  exact RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck A B C hReplace
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -95,54 +65,6 @@ private theorem smtx_typeof_of_eo_seq
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
 
-private theorem native_seq_indexof_zero_decomp_take_drop
-    (xs pat : List SmtValue)
-    (hIdxNonneg : 0 ≤ native_seq_indexof xs pat 0) :
-    xs.take (Int.toNat (native_seq_indexof xs pat 0)) ++ pat ++
-        xs.drop (Int.toNat (native_seq_indexof xs pat 0) + pat.length) =
-      xs := by
-  let idx := native_seq_indexof xs pat 0
-  let j := Int.toNat idx
-  have hCast : Int.ofNat j = idx := Int.toNat_of_nonneg hIdxNonneg
-  have hIdx : native_seq_indexof xs pat 0 = Int.ofNat j := by
-    rw [hCast]
-  unfold native_seq_indexof at hIdx
-  by_cases hBounds : pat.length ≤ xs.length
-  · simp [hBounds] at hIdx
-    rcases native_seq_indexof_rec_decomp xs pat 0
-        (xs.length - pat.length + 1) j hIdx with
-      ⟨_hLe, before, after, hXs, hBeforeLen⟩
-    have hBeforeLen' : before.length = j := by
-      simpa using hBeforeLen
-    change xs.take j ++ pat ++ xs.drop (j + pat.length) = xs
-    rw [hXs, ← hBeforeLen']
-    simp
-  · simp [hBounds] at hIdx
-
-private theorem native_seq_replace_length_eq_of_same_len
-    (xs pat repl : List SmtValue)
-    (hLen : pat.length = repl.length) :
-    (native_seq_replace xs pat repl).length = xs.length := by
-  cases pat with
-  | nil =>
-      have hReplNil : repl = [] := by
-        cases repl with
-        | nil => rfl
-        | cons _ _ => simp at hLen
-      subst repl
-      simp [native_seq_replace]
-  | cons p ps =>
-      by_cases hNeg : native_seq_indexof xs (p :: ps) 0 < 0
-      · simp [native_seq_replace, hNeg]
-      · have hNonneg : 0 ≤ native_seq_indexof xs (p :: ps) 0 :=
-          int_nonneg_of_not_neg hNeg
-        have hDecomp :=
-          native_seq_indexof_zero_decomp_take_drop xs (p :: ps) hNonneg
-        have hLenDecomp := congrArg List.length hDecomp
-        simp [List.length_append] at hLenDecomp
-        simp [native_seq_replace, hNeg, List.length_append, ← hLen]
-        omega
-
 private theorem prog_str_len_replace_inv_info
     (t s r P : Term)
     (hProg : __eo_prog_str_len_replace_inv t s r (Proof.pf P) ≠
@@ -153,16 +75,19 @@ private theorem prog_str_len_replace_inv_info
       r0 = r ∧
       __eo_prog_str_len_replace_inv t s r (Proof.pf P) =
         lenReplaceConclusion t s r := by
-  unfold __eo_prog_str_len_replace_inv at hProg
-  split at hProg <;> try contradiction
+  -- Split the program once; the goal's copy is generalized, so it needs no equation lemmas.
+  generalize hRes : __eo_prog_str_len_replace_inv t s r (Proof.pf P) = res at hProg ⊢
+  unfold __eo_prog_str_len_replace_inv at hRes
+  split at hRes <;> try (subst hRes; contradiction)
   next heq =>
     cases heq
+    subst hRes
     have hEq :=
       RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
     rcases hEq with ⟨hs, hr⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_len_replace_inv, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, lenReplaceConclusion, lenReplaceLhs,
       lenReplaceRhs]
@@ -309,7 +234,7 @@ private theorem facts___eo_prog_str_len_replace_inv_impl
     rw [hTEval, hSEval, hREval]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_str_len,
       native_seq_len, Smtm.native_unpack_pack_seq,
-      native_seq_replace_length_eq_of_same_len, hLenEq]
+      StrEqReplSupport.native_seq_replace_length_eq_of_same_len, hLenEq]
   rw [hProgEq]
   exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBoolEq <| by
     rw [hEvalEq]

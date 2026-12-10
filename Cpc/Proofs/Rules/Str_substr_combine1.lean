@@ -333,7 +333,7 @@ private theorem facts___eo_prog_str_substr_combine1_impl
             (SmtTerm.eq (SmtTerm.geq (__eo_to_smt t) (SmtTerm.Numeral 0))
               (SmtTerm.Boolean true)) = SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hEvalT,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 ti = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, native_veq] using hEval
@@ -354,7 +354,7 @@ private theorem facts___eo_prog_str_substr_combine1_impl
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           model_eval_neg_eq, model_eval_neg_eq,
           hM1Eval, hN2Eval, hM2Eval, model_eval_numeral_eq,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0
             (native_zplus m2i
               (native_zneg (native_zplus m1i (native_zneg n2i)))) = true := by

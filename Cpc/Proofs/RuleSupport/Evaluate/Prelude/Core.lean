@@ -26,14 +26,15 @@ theorem EvaluateProofInternal.evaluate_eo_mk_apply_eq_apply_of_ne_stuck (f x : T
     __eo_mk_apply f x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at h ⊢
+  exact eo_mk_apply_eq_apply_of_ne_stuck f x h
 
 theorem EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck (f x : Term) :
     f ≠ Term.Stuck ->
     x ≠ Term.Stuck ->
     __eo_mk_apply f x = Term.Apply f x := by
   intro hf hx
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 theorem EvaluateProofInternal.eo_to_z_arg_ne_stuck {t : Term} :
     __eo_to_z t ≠ Term.Stuck -> t ≠ Term.Stuck := by
@@ -177,19 +178,21 @@ theorem EvaluateProofInternal.eo_extract_target_ne_stuck {s i j : Term} :
     __eo_extract s i j ≠ Term.Stuck -> s ≠ Term.Stuck := by
   intro h hs
   rw [hs] at h
-  cases i <;> cases j <;> simp [__eo_extract] at h
+  exact h rfl
 
 theorem EvaluateProofInternal.eo_extract_start_ne_stuck {s i j : Term} :
     __eo_extract s i j ≠ Term.Stuck -> i ≠ Term.Stuck := by
-  intro h hi
-  rw [hi] at h
-  cases s <;> cases j <;> simp [__eo_extract] at h
+  intro h
+  -- Only the literal arms of `__eo_extract` are not `Term.Stuck`.
+  unfold __eo_extract at h
+  split at h <;> first | exact absurd rfl h | nofun
 
 theorem EvaluateProofInternal.eo_extract_end_ne_stuck {s i j : Term} :
     __eo_extract s i j ≠ Term.Stuck -> j ≠ Term.Stuck := by
-  intro h hj
-  rw [hj] at h
-  cases s <;> cases i <;> simp [__eo_extract] at h
+  intro h
+  -- Only the literal arms of `__eo_extract` are not `Term.Stuck`.
+  unfold __eo_extract at h
+  split at h <;> first | exact absurd rfl h | nofun
 
 theorem EvaluateProofInternal.eo_find_left_ne_stuck {a b : Term} :
     __eo_find a b ≠ Term.Stuck -> a ≠ Term.Stuck := by
@@ -230,7 +233,7 @@ theorem EvaluateProofInternal.eo_prog_evaluate_eq_of_ne_stuck (A : Term) :
   all_goals
     first
     | contradiction
-    | exact EvaluateProofInternal.evaluate_eo_mk_apply_eq_apply_of_ne_stuck _ _ hProg
+    | exact eo_mk_apply_apply_eq_of_ne_stuck _ _ hProg
 
 theorem EvaluateProofInternal.eo_prog_evaluate_eq_of_term_and_run_ne_stuck (A : Term) :
     A ≠ Term.Stuck ->
@@ -243,8 +246,7 @@ theorem EvaluateProofInternal.eo_prog_evaluate_eq_of_term_and_run_ne_stuck (A : 
     first
     | exact False.elim (hA rfl)
     | simp only [__eo_prog_evaluate]
-      exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-        (by intro h; cases h) hRun
+      exact eo_mk_apply_apply_eq (by intro h; cases h) hRun
 
 def EvaluateProofInternal.RunEvaluateSoundGoal (M : SmtModel) (A : Term) : Prop :=
   RuleProofs.eo_has_smt_translation A ->
@@ -463,19 +465,6 @@ theorem EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_same_smt_type
   EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_run_typeof_eq t hTrans
     (EvaluateProofInternal.run_evaluate_typeof_eq_of_same_smt_type t hTrans hSame)
 
-theorem EvaluateProofInternal.smtx_model_eval_eq_false_of_not_smt_value_rel
-    (a b : SmtValue) :
-    ¬ RuleProofs.smt_value_rel a b ->
-    __smtx_model_eval_eq a b = SmtValue.Boolean false := by
-  intro h
-  rcases bool_value_canonical (typeof_value_model_eval_eq_value a b) with
-    ⟨q, hEq⟩
-  rw [hEq]
-  cases q with
-  | false => rfl
-  | true =>
-      exact False.elim (h hEq)
-
 theorem EvaluateProofInternal.smt_value_rel_model_eval_eq_congr
     (a b c d : SmtValue) :
     RuleProofs.smt_value_rel a c ->
@@ -505,10 +494,10 @@ theorem EvaluateProofInternal.smt_value_rel_model_eval_eq_congr
       exact hab (hIff.mpr hcd)
     have habFalse :
         __smtx_model_eval_eq a b = SmtValue.Boolean false :=
-      EvaluateProofInternal.smtx_model_eval_eq_false_of_not_smt_value_rel a b hab
+      RuleProofs.eval_eq_false_of_not_smt_value_rel a b hab
     have hcdFalse :
         __smtx_model_eval_eq c d = SmtValue.Boolean false :=
-      EvaluateProofInternal.smtx_model_eval_eq_false_of_not_smt_value_rel c d hncd
+      RuleProofs.eval_eq_false_of_not_smt_value_rel c d hncd
     rw [habFalse, hcdFalse]
     simp [RuleProofs.smt_value_rel, __smtx_model_eval_eq, native_veq]
 
@@ -580,7 +569,7 @@ theorem EvaluateProofInternal.decide_and_eq_symm
 compared when both are literals of the same kind, and otherwise the
 application is rebuilt from them. Rewriting with it, instead of unfolding
 `__run_evaluate` with `simp`, makes no equation lemmas for its other arms. -/
-private theorem EvaluateProofInternal.run_evaluate_apply_eq_def (y x : Term) :
+public theorem EvaluateProofInternal.run_evaluate_apply_eq_def (y x : Term) :
     __run_evaluate (Term.Apply (Term.Apply (Term.UOp UserOp.eq) y) x) =
       __eo_ite (__eo_and (__eo_is_q (__run_evaluate y)) (__eo_is_q (__run_evaluate x)))
         (__eo_eq (__run_evaluate y) (__run_evaluate x))
@@ -594,7 +583,9 @@ private theorem EvaluateProofInternal.run_evaluate_apply_eq_def (y x : Term) :
                 (__eo_and (__eo_is_bool (__run_evaluate y)) (__eo_is_bool (__run_evaluate x)))
                 (__eo_eq (__run_evaluate y) (__run_evaluate x))
                 (__eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (__run_evaluate y))
-                  (__run_evaluate x)))))) := rfl
+                  (__run_evaluate x)))))) := by
+  -- A tactic: an exported theorem's term-mode `rfl` is checked with `__run_evaluate` opaque.
+  rfl
 
 /-- `__run_evaluate` on an `eq` application whose sides evaluate to non-stuck
 terms either compares them, when both are literals of the same kind (rational,
@@ -623,7 +614,9 @@ private theorem EvaluateProofInternal.run_evaluate_apply_eq_cases (y x : Term)
       __eo_is_bin, __eo_is_bin_internal, __eo_is_str, __eo_is_str_internal,
       __eo_is_bool, __eo_is_bool_internal, __eo_and, __eo_eq, __eo_mk_apply,
       native_ite, native_and, native_not, native_teq, hX]
-    split <;> simp_all
+    split
+    · exact absurd rfl hX
+    all_goals simp
   -- Any other `a` fails every test, so the application is rebuilt.
   all_goals
     left
@@ -671,7 +664,11 @@ theorem EvaluateProofInternal.eo_eq_typeof_bool_of_ne_stuck_early
     (x y : Term)
     (hNe : __eo_eq x y ≠ Term.Stuck) :
     __eo_typeof (__eo_eq x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_eq] at hNe ⊢
+  have hx := EvaluateProofInternal.eo_eq_left_ne_stuck hNe
+  have hy := EvaluateProofInternal.eo_eq_right_ne_stuck hNe
+  -- `hx` and `hy` discharge the `Stuck` arms of `__eo_eq`.
+  simp only [__eo_eq]
+  rfl
 
 theorem EvaluateProofInternal.eo_apply_eq_typeof_bool_of_same_nonstuck_type_early
     (x y : Term)

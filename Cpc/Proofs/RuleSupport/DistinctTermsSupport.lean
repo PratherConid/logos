@@ -79,32 +79,12 @@ private theorem eo_eq_false_ne {a b : Term} :
   subst b
   cases a <;> simp [__eo_eq, native_teq] at h
 
-private theorem eo_or_true {a b : Term} :
-    __eo_or a b = Term.Boolean true ->
-    a = Term.Boolean true ∨ b = Term.Boolean true := by
-  intro h
-  unfold __eo_or at h
-  split at h
-  · simpa [native_or] using h
-  · -- A bit-vector disjunction is a bit-vector, or stuck.
-    rw [_root_.eo_requires_result_eq_of_ne_stuck (by rw [h]; simp)] at h
-    cases h
-  · cases h
-
 private theorem map_native_ssm_char_char :
     ∀ s : native_String,
       List.map (impl_native_ssm_char_of_value ∘ SmtValue.Char) s = s
   | [] => rfl
   | _ :: cs => by
       simp [Function.comp_def, impl_native_ssm_char_of_value]
-
-/-- `__eo_is_z` holds only of a numeral. -/
-private theorem eo_is_z_true {t : Term} :
-    __eo_is_z t = Term.Boolean true -> ∃ n, t = Term.Numeral n := by
-  intro h
-  cases t <;> simp [__eo_is_z, __eo_is_z_internal, native_teq, SmtEval.native_and,
-    SmtEval.native_not] at h
-  exact ⟨_, rfl⟩
 
 /-- `__eo_is_q` holds only of a rational. -/
 private theorem eo_is_q_true {t : Term} :
@@ -113,22 +93,6 @@ private theorem eo_is_q_true {t : Term} :
   cases t <;> simp [__eo_is_q, __eo_is_q_internal, native_teq, SmtEval.native_and,
     SmtEval.native_not] at h
   exact ⟨_, rfl⟩
-
-/-- `__eo_is_str` holds only of a string literal. -/
-private theorem eo_is_str_true {t : Term} :
-    __eo_is_str t = Term.Boolean true -> ∃ s, t = Term.String s := by
-  intro h
-  cases t <;> simp [__eo_is_str, __eo_is_str_internal, native_teq, SmtEval.native_and,
-    SmtEval.native_not] at h
-  exact ⟨_, rfl⟩
-
-/-- `__eo_is_bin` holds only of a binary literal. -/
-private theorem eo_is_bin_true {t : Term} :
-    __eo_is_bin t = Term.Boolean true -> ∃ w n, t = Term.Binary w n := by
-  intro h
-  cases t <;> simp [__eo_is_bin, __eo_is_bin_internal, native_teq, SmtEval.native_and,
-    SmtEval.native_not] at h
-  exact ⟨_, _, rfl⟩
 
 /-- `__eo_is_bool` holds only of a Boolean literal. -/
 private theorem eo_is_bool_true {t : Term} :
@@ -146,8 +110,8 @@ private theorem are_distinct_int_true {a b : Term} :
   -- Past the stuck arms, only the `Int` arm matches the type.
   split at h <;> try contradiction
   rcases RuleProofs.eo_and_eq_true_args _ _ h with ⟨ha, hb⟩
-  rcases eo_is_z_true ha with ⟨m, rfl⟩
-  rcases eo_is_z_true hb with ⟨n, rfl⟩
+  rcases RuleProofs.eo_is_z_eq_true_numeral ha with ⟨m, rfl⟩
+  rcases RuleProofs.eo_is_z_eq_true_numeral hb with ⟨n, rfl⟩
   exact ⟨m, n, rfl, rfl⟩
 
 private theorem are_distinct_real_true {a b : Term} :
@@ -174,8 +138,8 @@ private theorem are_distinct_string_true {a b : Term} :
   -- `Char`.
   split at h <;> try contradiction
   · rcases RuleProofs.eo_and_eq_true_args _ _ h with ⟨ha, hb⟩
-    rcases eo_is_str_true ha with ⟨s, rfl⟩
-    rcases eo_is_str_true hb with ⟨t, rfl⟩
+    rcases eo_is_str_eq_true_string _ ha with ⟨s, rfl⟩
+    rcases eo_is_str_eq_true_string _ hb with ⟨t, rfl⟩
     exact ⟨s, t, rfl, rfl⟩
   · next hT => cases hT
   · next hT => cases hT
@@ -194,8 +158,8 @@ private theorem are_distinct_bin_true {a b n : Term} :
   split at h <;> try contradiction
   · next hT => cases hT
   · rcases RuleProofs.eo_and_eq_true_args _ _ h with ⟨ha, hb⟩
-    rcases eo_is_bin_true ha with ⟨w, k, rfl⟩
-    rcases eo_is_bin_true hb with ⟨w', k', rfl⟩
+    rcases RuleProofs.eo_is_bin_eq_true_binary ha with ⟨w, k, rfl⟩
+    rcases RuleProofs.eo_is_bin_eq_true_binary hb with ⟨w', k', rfl⟩
     exact ⟨w, k, w', k', rfl, rfl⟩
   · next hT => cases hT
   · next hT => cases hT
@@ -306,7 +270,7 @@ private theorem smtx_model_eval_eq_false_of_type_ne
       (by
         unfold term_has_non_none_type
         exact hyNN)
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       apply hTyNe
@@ -327,7 +291,7 @@ private theorem set_value_model_eval_eq_false_of_lookup_witness
       __smtx_map_lookup m₂ w = SmtValue.Boolean false) ->
     __smtx_model_eval_eq v₁ v₂ = SmtValue.Boolean false := by
   rintro ⟨m₁, m₂, w, rfl, rfl, hLookup₁, hLookup₂⟩
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     injection hEq with hMapEq
     have hLookupEq :
@@ -734,17 +698,6 @@ private theorem seq_is_non_empty_model_eval
     simp [__smtx_model_eval_str_concat, native_seq_concat, native_pack_seq,
       native_unpack_seq, __smtx_elem_typeof_seq_value]
 
-private theorem smt_eval_eq_false_implies_ne
-    {v₁ v₂ : SmtValue} :
-    __smtx_model_eval_eq v₁ v₂ = SmtValue.Boolean false ->
-    v₁ ≠ v₂ := by
-  intro hEq hSame
-  subst v₂
-  have hRefl : __smtx_model_eval_eq v₁ v₁ = SmtValue.Boolean true :=
-    RuleProofs.smtx_model_eval_eq_refl v₁
-  rw [hRefl] at hEq
-  cases hEq
-
 private theorem smtx_model_eval_eq_false_symm
     {v₁ v₂ : SmtValue} :
     __smtx_model_eval_eq v₁ v₂ = SmtValue.Boolean false ->
@@ -758,8 +711,8 @@ private theorem smtx_model_eval_eq_false_symm
     simp at hEq ⊢
     rcases hEq with ⟨s, hs, hNe⟩
     exact ⟨s, hs, fun hEq => hNe hEq.symm⟩
-  · exact smtx_model_eval_eq_false_of_ne_not_reglan
-      (Ne.symm (smt_eval_eq_false_implies_ne hEq))
+  · exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
+      (Ne.symm (RuleProofs.ne_of_smtx_model_eval_eq_false hEq))
       (fun ⟨r₂, r₁, h₂, h₁⟩ => hReg ⟨r₁, r₂, h₁, h₂⟩)
 
 private theorem eval_seq_unit_pack (M : SmtModel) (e : Term) :
@@ -895,7 +848,7 @@ private theorem seq_is_non_empty_ne_seq_empty_model_eval_eq_false
   rcases seq_is_non_empty_model_eval M hM t htTrans hNonEmpty with
     ⟨T, xs, hEvalT, hPos⟩
   have hEvalEmpty := eval_seq_empty_seq M U hEmptyTrans
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalT, hEvalEmpty] at hEq
     injection hEq with hSeqEq
@@ -920,7 +873,7 @@ private theorem seq_empty_ne_seq_is_non_empty_model_eval_eq_false
   rcases seq_is_non_empty_model_eval M hM t htTrans hNonEmpty with
     ⟨T, xs, hEvalT, hPos⟩
   have hEvalEmpty := eval_seq_empty_seq M U hEmptyTrans
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalT, hEvalEmpty] at hEq
     injection hEq with hSeqEq
@@ -1065,7 +1018,7 @@ private theorem are_distinct_terms_type_set_true_not_subset
       · next hT => cases hT
       · next hNotSet _ => exact absurd rfl (hNotSet U)
     rwa [hSet] at hDistinct
-  exact eo_or_true hOr
+  exact eo_or_eq_true_either hOr
 
 private theorem native_pack_seq_ne_of_length_ne
     (T U : SmtType) {xs ys : List SmtValue}
@@ -1102,10 +1055,10 @@ private theorem seq_unit_seq_unit_model_eval_eq_false_of_head
   let v₁ := __smtx_model_eval M (__eo_to_smt e₁)
   let v₂ := __smtx_model_eval M (__eo_to_smt e₂)
   have hHeadNe : v₁ ≠ v₂ := by
-    simpa [v₁, v₂] using smt_eval_eq_false_implies_ne hHeadEqFalse
+    simpa [v₁, v₂] using RuleProofs.ne_of_smtx_model_eval_eq_false hHeadEqFalse
   have hEval₁ := eval_seq_unit_pack M e₁
   have hEval₂ := eval_seq_unit_pack M e₂
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEval₁, hEval₂] at hEq
     injection hEq with hSeqEq
@@ -1138,12 +1091,12 @@ private theorem concat_seq_unit_concat_seq_unit_model_eval_eq_false_of_head
   let v₁ := __smtx_model_eval M (__eo_to_smt e₁)
   let v₂ := __smtx_model_eval M (__eo_to_smt e₂)
   have hHeadNe : v₁ ≠ v₂ := by
-    simpa [v₁, v₂] using smt_eval_eq_false_implies_ne hHeadEqFalse
+    simpa [v₁, v₂] using RuleProofs.ne_of_smtx_model_eval_eq_false hHeadEqFalse
   rcases eval_concat_seq_unit_pack M hM e₁ tail₁ hLeftTrans with
     ⟨ss₁, hEval₁⟩
   rcases eval_concat_seq_unit_pack M hM e₂ tail₂ hRightTrans with
     ⟨ss₂, hEval₂⟩
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEval₁, hEval₂] at hEq
     injection hEq with hSeqEq
@@ -1175,11 +1128,11 @@ private theorem concat_seq_unit_seq_unit_model_eval_eq_false_of_head
   let v₁ := __smtx_model_eval M (__eo_to_smt e₁)
   let v₂ := __smtx_model_eval M (__eo_to_smt e₂)
   have hHeadNe : v₁ ≠ v₂ := by
-    simpa [v₁, v₂] using smt_eval_eq_false_implies_ne hHeadEqFalse
+    simpa [v₁, v₂] using RuleProofs.ne_of_smtx_model_eval_eq_false hHeadEqFalse
   rcases eval_concat_seq_unit_pack M hM e₁ tail hLeftTrans with
     ⟨ss, hEvalLeft⟩
   have hEvalRight := eval_seq_unit_pack M e₂
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalLeft, hEvalRight] at hEq
     injection hEq with hSeqEq
@@ -1210,11 +1163,11 @@ private theorem seq_unit_concat_seq_unit_model_eval_eq_false_of_head
   let v₁ := __smtx_model_eval M (__eo_to_smt e₁)
   let v₂ := __smtx_model_eval M (__eo_to_smt e₂)
   have hHeadNe : v₁ ≠ v₂ := by
-    simpa [v₁, v₂] using smt_eval_eq_false_implies_ne hHeadEqFalse
+    simpa [v₁, v₂] using RuleProofs.ne_of_smtx_model_eval_eq_false hHeadEqFalse
   have hEvalLeft := eval_seq_unit_pack M e₁
   rcases eval_concat_seq_unit_pack M hM e₂ tail hRightTrans with
     ⟨ss, hEvalRight⟩
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalLeft, hEvalRight] at hEq
     injection hEq with hSeqEq
@@ -1729,7 +1682,7 @@ private theorem concat_seq_unit_seq_unit_model_eval_eq_false_of_tail
       native_unpack_seq, Smtm.native_unpack_pack_seq,
       __smtx_elem_typeof_seq_value, v₁]
   have hEvalRight := eval_seq_unit_pack M e₂
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalLeft, hEvalRight] at hEq
     injection hEq with hSeqEq
@@ -1779,7 +1732,7 @@ private theorem seq_unit_concat_seq_unit_model_eval_eq_false_of_tail
     simp [__smtx_model_eval_str_concat, native_seq_concat, native_pack_seq,
       native_unpack_seq, Smtm.native_unpack_pack_seq,
       __smtx_elem_typeof_seq_value, v₂]
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEvalLeft, hEvalRight] at hEq
     injection hEq with hSeqEq
@@ -1821,14 +1774,14 @@ private theorem concat_seq_unit_concat_seq_unit_model_eval_eq_false_of_tail
     ⟨ss₂, hTailEval₂, hElem₂, hEval₂⟩
   have hTailNe : SmtValue.Seq ss₁ ≠ SmtValue.Seq ss₂ := by
     have hNe :=
-      smt_eval_eq_false_implies_ne hTailEqFalse
+      RuleProofs.ne_of_smtx_model_eval_eq_false hTailEqFalse
     intro hEq
     apply hNe
     rw [hTailEval₁, hTailEval₂]
     exact hEq
   let v₁ := __smtx_model_eval M (__eo_to_smt e₁)
   let v₂ := __smtx_model_eval M (__eo_to_smt e₂)
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     rw [hEval₁, hEval₂] at hEq
     injection hEq with hSeqEq
@@ -2267,11 +2220,11 @@ private theorem dt_distinct_terms_base_info {c d : Term} :
   have hGuardAnd :
       __eo_and (dtDistinctBaseGuard c) (dtDistinctBaseGuard d) =
         Term.Boolean true :=
-    _root_.eo_requires_arg_eq_of_ne_stuck hReqNe
+    eo_requires_args_eq hReqNe
   have hResult :
       __eo_not (__eo_eq c d) = Term.Boolean true := by
     have hReqResult :=
-      _root_.eo_requires_result_eq_of_ne_stuck hReqNe
+      eo_requires_result_eq _ _ _ hReqNe
     simpa [h] using hReqResult.symm
   rcases RuleProofs.eo_and_eq_true_args _ _ hGuardAnd with ⟨hc, hd⟩
   exact ⟨hc, hd, eo_not_eq_true_eq_false hResult⟩
@@ -2415,7 +2368,7 @@ private theorem tuple_unit_dtcons_model_eval_eq_false
     rw [native_reserved_datatype_name_tuple] at hReserved
     cases hReserved
   rw [tuple_unit_model_eval M, dtcons_model_eval_of_translation M hTrans]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hVal
       injection hVal with hs _ _
@@ -2441,7 +2394,7 @@ private theorem dtcons_tuple_unit_model_eval_eq_false
     subst s
     rw [native_reserved_datatype_name_tuple] at hReserved
     cases hReserved
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hVal
       injection hVal with hs _ _
@@ -2466,7 +2419,7 @@ private theorem dtcons_dtcons_model_eval_eq_false
   intro h₁Trans h₂Trans hEqFalse
   rw [dtcons_model_eval_of_translation M h₁Trans,
     dtcons_model_eval_of_translation M h₂Trans]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hVal
       injection hVal with hs hD hi

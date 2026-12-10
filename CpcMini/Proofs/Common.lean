@@ -255,6 +255,15 @@ theorem eo_interprets_true_not_false (M : SmtModel) (t : Term) :
           rw [hEvalTrue] at hEvalFalse
           cases hEvalFalse
 
+/-- A true `and` evaluation has two true operands. -/
+private theorem smtx_model_eval_and_eq_true {v w : SmtValue}
+    (h : __smtx_model_eval_and v w = SmtValue.Boolean true) :
+    v = SmtValue.Boolean true ∧ w = SmtValue.Boolean true := by
+  unfold __smtx_model_eval_and at h
+  split at h
+  · simpa [SmtEval.native_and] using h
+  · cases h
+
 /-- Left-projection lemma for `eo_interprets_and`. -/
 theorem eo_interprets_and_left (M : SmtModel) (A B : Term) :
   eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.and) A) B) true ->
@@ -275,12 +284,7 @@ theorem eo_interprets_and_left (M : SmtModel) (A B : Term) :
             (op := SmtTerm.and) (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).1
       have hEvalA : __smtx_model_eval M (__eo_to_smt A) = SmtValue.Boolean true := by
         rw [model_eval_and_eq] at hEval
-        cases hAeval : __smtx_model_eval M (__eo_to_smt A) <;>
-          cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-          simp [hAeval, hBeval, __smtx_model_eval_and] at hEval
-        case Boolean.Boolean a b =>
-          cases a <;> cases b <;> simp [SmtEval.native_and] at hEval
-          simp
+        exact (smtx_model_eval_and_eq_true hEval).1
       exact smt_interprets.intro_true M (__eo_to_smt A) htyA hEvalA
 
 /-- Right-projection lemma for `eo_interprets_and`. -/
@@ -303,12 +307,7 @@ theorem eo_interprets_and_right (M : SmtModel) (A B : Term) :
             (op := SmtTerm.and) (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).2
       have hEvalB : __smtx_model_eval M (__eo_to_smt B) = SmtValue.Boolean true := by
         rw [model_eval_and_eq] at hEval
-        cases hAeval : __smtx_model_eval M (__eo_to_smt A) <;>
-          cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-          simp [hAeval, hBeval, __smtx_model_eval_and] at hEval
-        case Boolean.Boolean a b =>
-          cases a <;> cases b <;> simp [SmtEval.native_and] at hEval
-          simp
+        exact (smtx_model_eval_and_eq_true hEval).2
       exact smt_interprets.intro_true M (__eo_to_smt B) htyB hEvalB
 
 /-- Introduction lemma for `eo_interprets_and`. -/
@@ -346,58 +345,10 @@ private theorem smtx_model_eval_eq_refl_aux
     __smtx_model_eval_eq v v = SmtValue.Boolean true := by
   cases v <;> simp [__smtx_model_eval_eq, native_veq]
 
-private theorem native_veq_true_symm
-    {v1 v2 : SmtValue}
-    (h : native_veq v1 v2 = true) :
-    native_veq v2 v1 = true := by
-  unfold native_veq at h ⊢
-  rw [decide_eq_true_eq] at h
-  rw [h]
-  simp
-
-private theorem native_re_ext_eq_true_symm
-    {r1 r2 : SmtRegLan}
-    (h : (native_re_ext_eq r1 r2) = true) :
-    (native_re_ext_eq r2 r1) = true := by
-  by_cases hExt :
-      ∀ s : native_String,
-        native_string_valid s = true ->
-          native_str_in_re (impl_native_string_to_values s) r1 =
-            native_str_in_re (impl_native_string_to_values s) r2
-  · have hExtSymm :
-        ∀ s : native_String,
-          native_string_valid s = true ->
-            native_str_in_re (impl_native_string_to_values s) r2 =
-              native_str_in_re (impl_native_string_to_values s) r1 := by
-      intro s hs
-      exact (hExt s hs).symm
-    simp
-    exact hExtSymm
-  · simp [hExt] at h
-
 private theorem smtx_model_eval_seq_eq_refl_aux
     (s : SmtSeq) :
     __smtx_model_eval_eq (SmtValue.Seq s) (SmtValue.Seq s) = SmtValue.Boolean true :=
   smtx_model_eval_seq_eq_true_iff.2 rfl
-
-private theorem smtx_model_eval_eq_true_symm
-    {v1 v2 : SmtValue}
-    (h : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true) :
-    __smtx_model_eval_eq v2 v1 = SmtValue.Boolean true := by
-  cases v1 <;> cases v2
-  case RegLan.RegLan r1 r2 =>
-    simp [__smtx_model_eval_eq] at h ⊢
-    intro s hs
-    exact (h s hs).symm
-  all_goals
-    simp [__smtx_model_eval_eq] at h ⊢
-    exact native_veq_true_symm h
-
-private theorem smtx_model_eval_seq_eq_true_symm
-    {s1 s2 : SmtSeq}
-    (h : __smtx_model_eval_eq (SmtValue.Seq s1) (SmtValue.Seq s2) = SmtValue.Boolean true) :
-    __smtx_model_eval_eq (SmtValue.Seq s2) (SmtValue.Seq s1) = SmtValue.Boolean true :=
-  smtx_model_eval_seq_eq_true_iff.2 (smtx_model_eval_seq_eq_true_iff.1 h).symm
 
 /-- An SMT equality that evaluates to true relates two regular languages, or a value that is
 not a regular language to itself. -/
@@ -412,6 +363,23 @@ private theorem smtx_model_eval_eq_true_cases {v1 v2 : SmtValue}
     have hEq : v1 = v2 := by simpa [native_veq] using h
     subst hEq
     exact Or.inr ⟨rfl, fun r hr => hNotReg r r hr hr⟩
+
+private theorem smtx_model_eval_eq_true_symm
+    {v1 v2 : SmtValue}
+    (h : __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true) :
+    __smtx_model_eval_eq v2 v1 = SmtValue.Boolean true := by
+  -- Split on the shapes the equality forces, not on the two values (196 goals).
+  rcases smtx_model_eval_eq_true_cases h with ⟨r1, r2, rfl, rfl⟩ | ⟨rfl, -⟩
+  · simp [__smtx_model_eval_eq] at h ⊢
+    intro s hs
+    exact (h s hs).symm
+  · exact h
+
+private theorem smtx_model_eval_seq_eq_true_symm
+    {s1 s2 : SmtSeq}
+    (h : __smtx_model_eval_eq (SmtValue.Seq s1) (SmtValue.Seq s2) = SmtValue.Boolean true) :
+    __smtx_model_eval_eq (SmtValue.Seq s2) (SmtValue.Seq s1) = SmtValue.Boolean true :=
+  smtx_model_eval_seq_eq_true_iff.2 (smtx_model_eval_seq_eq_true_iff.1 h).symm
 
 private theorem smtx_model_eval_eq_true_trans
     {v1 v2 v3 : SmtValue}

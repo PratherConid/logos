@@ -738,7 +738,7 @@ theorem EvaluateProofInternal.native_mod_div_pow2_eq_zero_of_lt
   have hPowLt : native_int_pow2 w < native_int_pow2 k :=
     EvaluateProofInternal.native_int_pow2_lt_of_lt_nonneg hw hlt
   have hDivZero : native_div_total x (native_int_pow2 k) = 0 := by
-    rw [native_div_total]
+    simp only [native_div_total]
     exact Int.ediv_eq_zero_of_lt hx0 (Int.lt_trans hxlt hPowLt)
   rw [hDivZero]
   simp [native_mod_total]
@@ -845,7 +845,7 @@ theorem EvaluateProofInternal.sign_payload_eq_uts_core
         simpa [q, p] using hSign
       rw [hCond]
       change native_mod_total n p = native_binary_uts w n
-      rw [native_binary_uts]
+      simp only [native_binary_uts]
       change native_mod_total n p =
         native_zplus (native_zmult 2 (native_mod_total n p))
           (native_zneg n)
@@ -873,7 +873,7 @@ theorem EvaluateProofInternal.sign_payload_eq_uts_core
       change
         native_zplus (native_zneg p) (native_mod_total n p) =
           native_binary_uts w n
-      rw [native_binary_uts]
+      simp only [native_binary_uts]
       change
         native_zplus (native_zneg p) (native_mod_total n p) =
           native_zplus (native_zmult 2 (native_mod_total n p))

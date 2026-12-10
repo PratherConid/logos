@@ -61,9 +61,8 @@ private theorem typeof_args_of_prog_bv_ule_zero_bool (x1 n1 : Term) :
           (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2
       -- Only an `Int`-typed width avoids the stuck arm of
       -- `__eo_typeof_int_to_bv`.
-      have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int := by
-        by_contra hNTy
-        simp [__eo_typeof_int_to_bv, hNTy] at hBvTy
+      have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int :=
+        (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hBvTy]; nofun)).1
       rw [hXTy] at hTy
       exact ⟨w, hXTy,
         bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool w n1 hN1 hNTy hTy, hW⟩

@@ -122,6 +122,15 @@ theorem eo_interprets_and_intro (M : SmtModel) (A B : Term) :
   eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.and) A) B) true :=
 by
   exact RuleProofs.eo_interprets_and_intro M A B
+/-- An `and` evaluation that gives a Boolean has Boolean operands. -/
+private theorem smtx_model_eval_and_eq_boolean {v w : SmtValue} {c : native_Bool}
+    (h : __smtx_model_eval_and v w = SmtValue.Boolean c) :
+    ∃ a b, v = SmtValue.Boolean a ∧ w = SmtValue.Boolean b ∧ native_and a b = c := by
+  unfold __smtx_model_eval_and at h
+  split at h
+  · cases h
+    exact ⟨_, _, rfl, rfl, rfl⟩
+  · cases h
 /-- Derives `eo_interprets_and_false_left` from `right_not_false`. -/
 theorem eo_interprets_and_false_left_of_right_not_false (M : SmtModel) (A B : Term) :
   eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.and) A) B) false ->
@@ -151,22 +160,13 @@ by
           (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).2
       have hEvalA : __smtx_model_eval M (__eo_to_smt A) = SmtValue.Boolean false := by
         rw [RuleProofs.model_eval_and_eq] at hEval
-        cases hAeval : __smtx_model_eval M (__eo_to_smt A) <;>
-          cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-          simp [hAeval, hBeval, __smtx_model_eval_and] at hEval
-        case Boolean.Boolean a b =>
-          cases a <;> cases b
-          · simp [SmtEval.native_and] at hEval
-            have hBFalse : smt_interprets M (__eo_to_smt B) false :=
-              smt_interprets.intro_false M (__eo_to_smt B) htyB hBeval
-            exact False.elim (hBNotFalse hBFalse)
-          · simp [SmtEval.native_and] at hEval
-            simp
-          · simp [SmtEval.native_and] at hEval
-            have hBFalse : smt_interprets M (__eo_to_smt B) false :=
-              smt_interprets.intro_false M (__eo_to_smt B) htyB hBeval
-            exact False.elim (hBNotFalse hBFalse)
-          · simp [SmtEval.native_and] at hEval
+        obtain ⟨a, b, hAeval, hBeval, hab⟩ := smtx_model_eval_and_eq_boolean hEval
+        cases b
+        · have hBFalse : smt_interprets M (__eo_to_smt B) false :=
+            smt_interprets.intro_false M (__eo_to_smt B) htyB hBeval
+          exact False.elim (hBNotFalse hBFalse)
+        · simp [SmtEval.native_and] at hab
+          rw [hAeval, hab]
       exact smt_interprets.intro_false M (__eo_to_smt A) htyA hEvalA
 /-- Derives `eo_interprets_and_false_right_true` from `left_false_and_right_not_false`. -/
 theorem eo_interprets_and_false_right_true_of_left_false_and_right_not_false
@@ -193,16 +193,14 @@ by
               (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).2
           have hEvalB : __smtx_model_eval M (__eo_to_smt B) = SmtValue.Boolean true := by
             rw [RuleProofs.model_eval_and_eq] at hEvalAnd
-            cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-              simp [hEvalA, hBeval, __smtx_model_eval_and] at hEvalAnd
-            case Boolean b =>
-              cases b with
-              | false =>
-                  have hBFalse : smt_interprets M (__eo_to_smt B) false :=
-                    smt_interprets.intro_false M (__eo_to_smt B) htyB hBeval
-                  exact False.elim (hBNotFalse hBFalse)
-              | true =>
-                  simp
+            obtain ⟨a, b, -, hBeval, -⟩ := smtx_model_eval_and_eq_boolean hEvalAnd
+            cases b with
+            | false =>
+                have hBFalse : smt_interprets M (__eo_to_smt B) false :=
+                  smt_interprets.intro_false M (__eo_to_smt B) htyB hBeval
+                exact False.elim (hBNotFalse hBFalse)
+            | true =>
+                exact hBeval
           exact smt_interprets.intro_true M (__eo_to_smt B) htyB hEvalB
 /-- Extracts the conjunction of active assumptions from a checker state. -/
 def stateAssumes : CState -> Term
@@ -378,19 +376,25 @@ its constructors are the same whatever the calculus is.
 @[simp] private theorem stateObjProven_proven (P : Term) :
     __eo_StateObj_proven (CStateObj.proven P) = P := rfl
 
+/-- A true `__eo_and` has two true Boolean arguments. -/
+private theorem eo_and_eq_true {x y : Term}
+    (h : __eo_and x y = Term.Boolean true) :
+    x = Term.Boolean true ∧ y = Term.Boolean true := by
+  unfold __eo_and at h
+  split at h
+  · simpa [native_and] using h
+  · -- `__eo_requires` gives the `Binary` result or `Stuck`, never `true`.
+    simp [__eo_requires, native_ite, native_teq] at h
+    split at h <;> contradiction
+  · cases h
+
 /-- Splits a successful assumption guard. -/
 theorem assumptionCheckGuard_eq_true_cases (A : Term) :
   assumptionCheckGuard A = Term.Boolean true ->
   __eo_is_bool_type A = Term.Boolean true ∧ __eo_is_closed A = Term.Boolean true :=
 by
   intro h
-  unfold assumptionCheckGuard at h
-  cases hb : __eo_is_bool_type A <;> cases hc : __eo_is_closed A <;>
-    simp [__eo_and, hb, hc, native_and, __eo_requires, native_ite, native_teq] at h
-  case Binary.Binary =>
-    split at h <;> contradiction
-  case Boolean.Boolean b₁ b₂ =>
-    cases b₁ <;> cases b₂ <;> simp at h ⊢
+  exact eo_and_eq_true h
 /-- Simplifies the successful checked assume push. -/
 theorem push_assume_check_true (A : Term) (s : CState) :
   __eo_push_assume_check (Term.Boolean true) A s =
@@ -420,10 +424,7 @@ theorem push_assume_eq_stuck_of_guard_ne_true (A : Term) (s : CState) :
   __eo_push_assume_check (assumptionCheckGuard A) A s = CState.Stuck :=
 by
   intro hGuard
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_assume_check]
-  case Boolean b =>
-    cases b <;> simp [hCheck] at hGuard ⊢
+  simp [__eo_push_assume_check]
 /-- Derives `push_assume_eq_stuck` from `typeof_ne_bool`. -/
 theorem push_assume_eq_stuck_of_typeof_ne_bool (A : Term) (s : CState) :
   __eo_typeof A ≠ Term.Bool ->
@@ -446,22 +447,18 @@ theorem push_assume_reflects_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_assume_check (assumptionCheckGuard A) A s) -> stateOk s :=
 by
   intro hOk
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_assume_check, hCheck, stateOk] at hOk
-  case Boolean b =>
-    cases b
-    · simp [stateOk] at hOk
-    · simpa [__eo_push_assume_check, hCheck, stateOk] using hOk
+  by_cases hGuard : assumptionCheckGuard A = Term.Boolean true
+  · simpa [push_assume_eq_cons_of_guard_true A s hGuard, stateOk] using hOk
+  · simp [push_assume_eq_stuck_of_guard_ne_true A s hGuard, stateOk] at hOk
 /-- Derives the successful combined guard from `stateOk`. -/
 theorem push_assume_guard_true_of_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_assume_check (assumptionCheckGuard A) A s) ->
   assumptionCheckGuard A = Term.Boolean true :=
 by
   intro hOk
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_assume_check, hCheck, stateOk] at hOk
-  case Boolean b =>
-    cases b <;> simp [stateOk] at hOk ⊢
+  by_cases hGuard : assumptionCheckGuard A = Term.Boolean true
+  · exact hGuard
+  · simp [push_assume_eq_stuck_of_guard_ne_true A s hGuard, stateOk] at hOk
 /-- Derives `push_assume_typeof_bool` from `stateOk`. -/
 theorem push_assume_typeof_bool_of_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_assume_check (assumptionCheckGuard A) A s) -> __eo_typeof A = Term.Bool :=
@@ -516,10 +513,7 @@ theorem push_input_assume_eq_stuck_of_guard_ne_true (A : Term) (s : CState) :
   __eo_push_input_assume_check (assumptionCheckGuard A) A s = CState.Stuck :=
 by
   intro hGuard
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_input_assume_check]
-  case Boolean b =>
-    cases b <;> simp [hCheck] at hGuard ⊢
+  simp [__eo_push_input_assume_check]
 /-- Derives `push_input_assume_eq_stuck` from `typeof_ne_bool`. -/
 theorem push_input_assume_eq_stuck_of_typeof_ne_bool (A : Term) (s : CState) :
   __eo_typeof A ≠ Term.Bool ->
@@ -535,22 +529,18 @@ theorem push_input_assume_reflects_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_input_assume_check (assumptionCheckGuard A) A s) -> stateOk s :=
 by
   intro hOk
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_input_assume_check, hCheck, stateOk] at hOk
-  case Boolean b =>
-    cases b
-    · simp [stateOk] at hOk
-    · simpa [__eo_push_input_assume_check, hCheck, stateOk] using hOk
+  by_cases hGuard : assumptionCheckGuard A = Term.Boolean true
+  · simpa [push_input_assume_eq_cons_of_guard_true A s hGuard, stateOk] using hOk
+  · simp [push_input_assume_eq_stuck_of_guard_ne_true A s hGuard, stateOk] at hOk
 /-- Derives the successful combined guard from `stateOk`. -/
 theorem push_input_assume_guard_true_of_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_input_assume_check (assumptionCheckGuard A) A s) ->
   assumptionCheckGuard A = Term.Boolean true :=
 by
   intro hOk
-  cases hCheck : assumptionCheckGuard A <;>
-    simp [__eo_push_input_assume_check, hCheck, stateOk] at hOk
-  case Boolean b =>
-    cases b <;> simp [stateOk] at hOk ⊢
+  by_cases hGuard : assumptionCheckGuard A = Term.Boolean true
+  · exact hGuard
+  · simp [push_input_assume_eq_stuck_of_guard_ne_true A s hGuard, stateOk] at hOk
 /-- Derives `push_input_assume_typeof_bool` from `stateOk`. -/
 theorem push_input_assume_typeof_bool_of_stateOk (A : Term) (s : CState) :
   stateOk (__eo_push_input_assume_check (assumptionCheckGuard A) A s) ->
@@ -602,20 +592,17 @@ by
   have hBool : __eo_is_bool_type P ≠ Term.Boolean true := by
     intro h
     exact hTy ((eo_is_bool_type_eq_true_iff P).1 h)
-  cases hCheck : __eo_is_bool_type P <;> simp [__eo_push_proven, __eo_push_proven_check, hCheck]
-  case Boolean b =>
-    cases b <;> simp [hCheck] at hBool ⊢
+  -- `simp` takes the catch-all arm of the check: its side condition is `hBool`.
+  simp [__eo_push_proven, __eo_push_proven_check]
 /-- Derives `push_proven_typeof_bool` from `stateOk`. -/
 theorem push_proven_typeof_bool_of_stateOk (P : Term) (s : CState) :
   stateOk (__eo_push_proven P s) -> __eo_typeof P = Term.Bool :=
 by
   intro hOk
   have hBool : __eo_is_bool_type P = Term.Boolean true := by
-    cases hCheck : __eo_is_bool_type P <;>
-      simp [__eo_push_proven, __eo_push_proven_check, hCheck, stateOk] at hOk
-    case Boolean b =>
-      cases b <;> simp [stateOk] at hOk
-      simp
+    by_cases hTrue : __eo_is_bool_type P = Term.Boolean true
+    · exact hTrue
+    · simp [__eo_push_proven, __eo_push_proven_check, stateOk] at hOk
   exact (eo_is_bool_type_eq_true_iff P).1 hBool
 /-- Derives `push_proven_eq_cons` from `stateOk`. -/
 theorem push_proven_eq_cons_of_stateOk (P : Term) (s : CState) :
@@ -1056,15 +1043,9 @@ by
               simp [__eo_invoke_cmd, __eo_invoke_cmd_check_proven, stateOk]
           | proven F =>
               intro hOk
-              cases hEq : __eo_eq F proven <;>
-                simp [__eo_invoke_cmd, __eo_push_proven_check,
-                  hEq, stateOk] at hOk ⊢
-              case Boolean b =>
-                cases b with
-                | false =>
-                    simp [stateOk] at hOk
-                | true =>
-                    exact hOk
+              by_cases hEq : __eo_eq F proven = Term.Boolean true
+              · simpa [__eo_invoke_cmd, __eo_push_proven_check, hEq, stateOk] using hOk
+              · simp [__eo_invoke_cmd, __eo_push_proven_check, stateOk] at hOk
       | step r args premises =>
           intro hOk
           have hPushOk :
@@ -1122,18 +1103,12 @@ by
           | assume_push A =>
               simp [__eo_invoke_cmd, __eo_invoke_cmd_check_proven, stateOk] at hOk
           | proven F =>
-              cases hEq : __eo_eq F proven <;>
-                simp [__eo_invoke_cmd, __eo_push_proven_check,
-                  hEq, stateOk] at hOk
-              case Boolean b =>
-                cases b with
-                | false =>
-                    contradiction
-                | true =>
-                    have hTailSuffix : stateAssumptionSuffix s := by
-                      simpa [stateAssumptionSuffix] using hSuffix
-                    simpa [__eo_invoke_cmd, __eo_push_proven_check,
-                      hEq, stateAssumptionSuffix] using hTailSuffix
+              by_cases hEq : __eo_eq F proven = Term.Boolean true
+              · have hTailSuffix : stateAssumptionSuffix s := by
+                  simpa [stateAssumptionSuffix] using hSuffix
+                simpa [__eo_invoke_cmd, __eo_push_proven_check,
+                  hEq, stateAssumptionSuffix] using hTailSuffix
+              · simp [__eo_invoke_cmd, __eo_push_proven_check, stateOk] at hOk
   | step r args premises =>
       intro hSuffix hOk
       cases s with
@@ -1212,16 +1187,9 @@ by
           | assume_push A =>
               simp [__eo_invoke_cmd, __eo_invoke_cmd_check_proven, stateOk] at hOk
           | proven F =>
-              cases hEq : __eo_eq F proven <;>
-                simp [__eo_invoke_cmd, __eo_push_proven_check,
-                  hEq, stateOk] at hOk
-              case Boolean b =>
-                cases b with
-                | false =>
-                    contradiction
-                | true =>
-                    simp [__eo_invoke_cmd, __eo_push_proven_check,
-                      hEq, stateAssumes]
+              by_cases hEq : __eo_eq F proven = Term.Boolean true
+              · simp [__eo_invoke_cmd, __eo_push_proven_check, hEq, stateAssumes]
+              · simp [__eo_invoke_cmd, __eo_push_proven_check, stateOk] at hOk
   | step r args premises =>
       intro hSuffix hOk
       cases s with
@@ -1364,19 +1332,14 @@ by
       | assume_push A =>
           simp [S1, hS1, __eo_invoke_cmd_check_proven, __eo_state_is_closed] at hClosed
       | proven P =>
-          cases hEq : __eo_eq P (Term.Boolean false) <;>
-            simp [S1, hS1, __eo_push_proven_check,
-              __eo_state_is_closed, hEq] at hClosed
-          case Boolean b =>
-            cases b with
-            | false =>
-                contradiction
-            | true =>
-                have hP : P = Term.Boolean false :=
-                  eo_eq_false_true_implies_eq_false P hEq
-                subst hP
-                refine ⟨s, ?_, hClosed⟩
-                simp [S1, hS1]
+          by_cases hEq : __eo_eq P (Term.Boolean false) = Term.Boolean true
+          · simp [S1, hS1, __eo_push_proven_check, __eo_state_is_closed, hEq] at hClosed
+            have hP : P = Term.Boolean false :=
+              eo_eq_false_true_implies_eq_false P hEq
+            subst hP
+            refine ⟨s, ?_, hClosed⟩
+            simp [S1, hS1]
+          · simp [S1, hS1, __eo_push_proven_check, __eo_state_is_closed] at hClosed
 /-- Derives `stateAssumes` from `checker_true`. -/
 theorem stateAssumes_of_checker_true (F : CArgList) (pf : CCmdList) :
   (__eo_checker_is_refutation F pf) = true ->

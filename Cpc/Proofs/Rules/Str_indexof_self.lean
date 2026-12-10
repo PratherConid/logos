@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -28,17 +29,6 @@ private theorem native_seq_indexof_self_eq_empty_self
           simp [hLeft]
   | negSucc n =>
       simp [native_seq_indexof]
-
-private theorem eo_typeof_str_indexof_self_args_of_ne_stuck
-    (T N : Term)
-    (h : __eo_typeof_str_indexof T T N ≠ Term.Stuck) :
-    ∃ U, T = Term.Apply Term.Seq U ∧ N = Term.Int := by
-  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  next => exact ⟨_, rfl, rfl⟩
-  next => exact absurd rfl h
 
 private theorem prog_str_indexof_self_eq_of_seq
     (t n U : Term) (ht : t ≠ Term.Stuck) (hn : n ≠ Term.Stuck) :
@@ -394,9 +384,9 @@ by
                         change __eo_typeof_str_indexof (__eo_typeof a1)
                           (__eo_typeof a1) (__eo_typeof a2) ≠ Term.Stuck
                           at hLhsNotStuck
-                        rcases eo_typeof_str_indexof_self_args_of_ne_stuck
-                            (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck with
-                          ⟨T, hA1Ty, hA2Ty⟩
+                        rcases RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
+                            (__eo_typeof a1) (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck with
+                          ⟨T, hA1Ty, -, hA2Ty⟩
                         exact ⟨⟨T, hA1Ty⟩, hA2Ty⟩
                       have hProps :
                           StepRuleProperties M (premiseTermList s CIndexList.nil)

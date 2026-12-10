@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -26,34 +27,6 @@ private abbrev indexofOob2Conclusion (t s n : Term) : Term :=
   Term.Apply
     (Term.Apply Term.eq (indexofOob2Lhs t s n))
     (Term.Numeral (-1 : native_Int))
-
-private theorem eo_typeof_str_indexof_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
-      C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_indexof] at h ⊢
-  case Apply fA aA =>
-    cases fA <;> simp at h ⊢
-    case UOp opA =>
-      cases opA <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply fB aB =>
-          cases fB <;> simp at h ⊢
-          case UOp opB =>
-            cases opB <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case UOp opC =>
-                cases opC <;> simp at h ⊢
-                case Int =>
-                  have hCond : __eo_eq aA aB = Term.Boolean true :=
-                    support_eo_requires_cond_eq_of_non_stuck h
-                  have hBA : aB = aA :=
-                    support_eq_of_eo_eq_true aA aB hCond
-                  subst aB
-                  simp
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -86,10 +59,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem prog_str_indexof_oob2_info
     (t s n P : Term)
@@ -212,7 +181,7 @@ private theorem facts___eo_prog_str_indexof_oob2_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_gt_eq,
           model_eval_numeral_eq, hNEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_eq, native_veq, native_zlt] using hEval
   have hEvalEq :
@@ -302,7 +271,7 @@ by
                             change __eo_typeof_str_indexof (__eo_typeof a1)
                                 (__eo_typeof a2) (__eo_typeof a3) ≠
                               Term.Stuck at hLhsNotStuck
-                            exact eo_typeof_str_indexof_args_of_ne_stuck
+                            exact RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                               (__eo_typeof a1) (__eo_typeof a2)
                               (__eo_typeof a3) hLhsNotStuck
                           refine ⟨?_, ?_⟩

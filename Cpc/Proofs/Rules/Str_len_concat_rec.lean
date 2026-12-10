@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -42,37 +43,6 @@ private theorem eo_typeof_str_len_arg_seq_of_ne_stuck
     cases f <;> simp at h ⊢
     case UOp op =>
       cases op <;> simp at h ⊢
-
-private theorem eo_typeof_str_concat_args_seq
-    (A B U : Term)
-    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
-    A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-  case Apply fA xA =>
-    cases fA <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp opA =>
-      cases opA <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply fB xB =>
-          cases fB <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opB =>
-            cases opB <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-            case Seq =>
-              have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
-                rw [h]
-                simp [Term.Seq]
-              have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
-                rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
-                  (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]
-                exact h
-              have hxAU : xA = U := (Term.Apply.inj hRes).2
-              have hCond : __eo_eq xA xB = Term.Boolean true :=
-                eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) hNe
-              have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
-              exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -373,10 +343,10 @@ private theorem typeof_args_of_prog_bool
       (__eo_typeof_str_concat (__eo_typeof s1)
         (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3)))
       hLhsNotStuck with ⟨T, hConcatTy⟩
-  have hOuter := eo_typeof_str_concat_args_seq
+  have hOuter := RuleProofs.eo_typeof_str_concat_args_of_eq_seq
     (__eo_typeof s1) (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3))
     T hConcatTy
-  have hInner := eo_typeof_str_concat_args_seq (__eo_typeof s2) (__eo_typeof s3)
+  have hInner := RuleProofs.eo_typeof_str_concat_args_of_eq_seq (__eo_typeof s2) (__eo_typeof s3)
     T hOuter.2
   exact ⟨T, hOuter.1, hInner.1, hInner.2, hElim⟩
 

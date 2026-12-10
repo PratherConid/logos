@@ -28,18 +28,6 @@ theorem eo_to_smt_store_eq (a i e : Term) :
       SmtTerm.store (__eo_to_smt a) (__eo_to_smt i) (__eo_to_smt e) := by
   rfl
 
-theorem eo_to_smt_type_array_of_non_none (A B : Term)
-    (h : __eo_to_smt_type (Term.Apply (Term.Apply Term.Array A) B) ≠ SmtType.None) :
-    __eo_to_smt_type (Term.Apply (Term.Apply Term.Array A) B) =
-      SmtType.Map (__eo_to_smt_type A) (__eo_to_smt_type B) := by
-  rw [TranslationProofs.eo_to_smt_type_array] at h ⊢
-  by_cases hA : __eo_to_smt_type A = SmtType.None
-  · simp [hA, __smtx_typeof_guard, native_ite, native_Teq] at h
-  by_cases hB : __eo_to_smt_type B = SmtType.None
-  · simp [hB, __smtx_typeof_guard, native_ite, native_Teq] at h
-  rw [TranslationProofs.smtx_typeof_guard_of_non_none _ _ hA,
-    TranslationProofs.smtx_typeof_guard_of_non_none _ _ hB]
-
 theorem eo_typeof_store_not_stuck_implies_array (A I E : Term)
     (h : __eo_typeof_store A I E ≠ Term.Stuck) :
     A = Term.Apply (Term.Apply Term.Array I) E := by

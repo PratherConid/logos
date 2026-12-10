@@ -77,18 +77,6 @@ def bvConcatExtractMergeProgram
     (xs s ys i j1 j2 k P : Term) : Term :=
   __eo_prog_bv_concat_extract_merge xs s ys i j1 j2 k (Proof.pf P)
 
-private theorem bv_concat_extract_merge_guard_refs
-    {j2 j1 j2Ref j1Ref body : Term} :
-    __eo_requires
-        (__eo_and (__eo_eq j2 j2Ref) (__eo_eq j1 j1Ref))
-        (Term.Boolean true) body ≠ Term.Stuck ->
-    j2Ref = j2 ∧ j1Ref = j1 := by
-  intro hReq
-  have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases bv_extract_support_and_true hGuard with ⟨hJ2, hJ1⟩
-  exact ⟨(bv_extract_support_eq_true hJ2).symm,
-    (bv_extract_support_eq_true hJ1).symm⟩
-
 /-- `__eo_prog_bv_concat_extract_merge` is stuck when no earlier arm matches. -/
 private theorem prog_bv_concat_extract_merge_other_eq
     (xs s ys i j j2 k : Term) (pf : Proof) (hXs : xs ≠ Term.Stuck) (hS : s ≠ Term.Stuck)
@@ -172,8 +160,7 @@ theorem bvConcatExtractMergeProgram_normalize
   rw [hP] at hReq
   unfold bvConcatExtractMergeProgram bvConcatExtractMergePremRaw at hReq
   simp only [__eo_prog_bv_concat_extract_merge] at hReq
-  rcases bv_concat_extract_merge_guard_refs hReq with
-    ⟨hJ2Ref, hJ1Ref⟩
+  rcases eqs_of_eo_requires_and_eq_ne_stuck _ _ _ _ _ hReq with ⟨hJ2Ref, hJ1Ref⟩
   subst j2Ref
   subst j1Ref
   have hPCanon : P = bvConcatExtractMergePrem j2 j1 := by

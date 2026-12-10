@@ -992,26 +992,6 @@ theorem smt_app_spine_type_eq_of_listRel_bool
       rw [hGenL, hGenR]
       simp [LF, RG, hTailTy, hArgTy]
 
-/-- The type of `SmtTerm.Apply F a` depends on `a` only through its type. -/
-private theorem smt_apply_type_congr_arg (F a b : SmtTerm)
-    (h : __smtx_typeof a = __smtx_typeof b) :
-    __smtx_typeof (SmtTerm.Apply F a) = __smtx_typeof (SmtTerm.Apply F b) := by
-  -- A selector or tester head has its own arm, any other head the generic one.
-  by_cases hSel : ∃ s d i j, F = SmtTerm.DtSel s d i j
-  · rcases hSel with ⟨s, d, i, j, rfl⟩
-    simp only [__smtx_typeof, h]
-  by_cases hTester : ∃ s d i, F = SmtTerm.DtTester s d i
-  · rcases hTester with ⟨s, d, i, rfl⟩
-    simp only [__smtx_typeof, h]
-  have hSel' : ∀ s d i j, F ≠ SmtTerm.DtSel s d i j :=
-    fun s d i j hF => hSel ⟨s, d, i, j, hF⟩
-  have hTester' : ∀ s d i, F ≠ SmtTerm.DtTester s d i :=
-    fun s d i hF => hTester ⟨s, d, i, hF⟩
-  have hGenA := generic_apply_type_of_non_datatype_head (x := a) hSel' hTester'
-  have hGenB := generic_apply_type_of_non_datatype_head (x := b) hSel' hTester'
-  unfold generic_apply_type at hGenA hGenB
-  rw [hGenA, hGenB, h]
-
 private theorem smt_app_spine_type_eq_of_listRel_bool_special_head
     (F : SmtTerm) :
     ∀ {xs ys : List Term},
@@ -1026,7 +1006,7 @@ private theorem smt_app_spine_type_eq_of_listRel_bool_special_head
           have hArgTy : __smtx_typeof (__eo_to_smt x) =
               __smtx_typeof (__eo_to_smt y) :=
             smt_type_eq_of_eq_bool_or_same x y hArg
-          exact smt_apply_type_congr_arg F _ _ hArgTy
+          exact smtx_typeof_apply_congr_arg F _ _ hArgTy
       | @cons x₂ y₂ xs₂ ys₂ hArg₂ hTail₂ =>
           have hTailTy :=
             smt_app_spine_type_eq_of_listRel_bool_special_head F

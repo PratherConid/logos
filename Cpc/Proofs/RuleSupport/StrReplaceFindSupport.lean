@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.StrConcatUnifySupport
 import all Cpc.Proofs.RuleSupport.StrConcatUnifySupport
 public import Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
 import all Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -112,14 +113,6 @@ private theorem term_apply_ne_stuck (f a : Term) :
   intro h
   cases h
 
-private theorem seq_empty_seq_ne_stuck (T : Term) :
-    __seq_empty (Term.Apply Term.Seq T) ≠ Term.Stuck := by
-  -- Only `Seq Char` has an arm of its own; every other `T` takes the catch-all.
-  by_cases hT : T = Term.UOp UserOp.Char
-  · subst hT
-    simp [__seq_empty]
-  · simp [__seq_empty, hT]
-
 private theorem mk_apply_apply_eq (f a b : Term)
     (hB : b ≠ Term.Stuck) :
     __eo_mk_apply (Term.Apply f a) b = Term.Apply (Term.Apply f a) b := by
@@ -138,7 +131,7 @@ theorem generated_base_conclusion_eq
     rfl
   have hEmptyNN : __seq_empty (__eo_typeof pre) ≠ Term.Stuck := by
     rw [hPreTy]
-    exact seq_empty_seq_ne_stuck T
+    exact RuleProofs.seq_empty_seq_type_ne_stuck T
   have hPost :
       __eo_mk_apply (Term.Apply Term.str_concat post)
           (__eo_nil Term.str_concat (__eo_typeof pre)) =
@@ -608,7 +601,7 @@ theorem facts_first_concat
           model_eval_geq_eq,
           model_eval_str_indexof_eq, hTEval, hPatEval,
           model_eval_numeral_eq,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 idx = true := by
           simpa [idx, __smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, __smtx_model_eval_str_indexof,
@@ -909,7 +902,7 @@ theorem facts_base
           model_eval_geq_eq,
           model_eval_str_indexof_eq, hTEval, hPatEval,
           model_eval_numeral_eq,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 idx = true := by
           simpa [idx, __smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, __smtx_model_eval_str_indexof,

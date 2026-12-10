@@ -153,7 +153,7 @@ theorem EvaluateProofInternal.bv_eval_concat_list_repeat_rec_binary
               (native_mod_total (native_binary_concat w n recW m)
                 (native_int_pow2 z)))
           hWidthEq
-      · rw [__smtx_repeat_rec, hEval, __smtx_model_eval_concat]
+      · simp only [__smtx_repeat_rec, hEval, __smtx_model_eval_concat]
         exact congrArg
           (fun z =>
             SmtValue.Binary z
@@ -256,336 +256,43 @@ theorem EvaluateProofInternal.bv_eval_concat_list_repeat_rec_not_binary_stuck
   | zero =>
       exact False.elim (hk rfl)
   | succ k ih =>
-      cases x with
-      | Stuck =>
-          rfl
-      | String s =>
-          cases k with
-          | zero =>
-              change
-                __bv_eval_concat
-                    (__eo_mk_apply
-                      (Term.Apply (Term.UOp UserOp.concat) (Term.String s))
-                      (Term.Binary 0 0)) =
-                  Term.Stuck
-              rw [EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-                (EvaluateProofInternal.term_apply_ne_stuck _ _)
-                (by intro h; cases h)]
-              rfl
-          | succ k' =>
-              change
-                __bv_eval_concat
-                    (__eo_mk_apply
-                      (Term.Apply (Term.UOp UserOp.concat) (Term.String s))
-                      (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                        (Term.String s) (Nat.succ k'))) =
-                  Term.Stuck
-              by_cases hTailStuck :
-                  __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                      (Term.String s) (Nat.succ k') =
-                    Term.Stuck
-              · rw [hTailStuck]
-                rfl
-              · rw [EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-                  (EvaluateProofInternal.term_apply_ne_stuck _ _) hTailStuck]
-                change
-                  __eo_concat (Term.String s)
-                    (__bv_eval_concat
-                      (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                        (Term.String s) (Nat.succ k'))) =
-                    Term.Stuck
-                have hTailEval :
-                    __bv_eval_concat
-                        (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                          (Term.String s) (Nat.succ k')) =
-                      Term.Stuck :=
-                  ih (by intro h; cases h)
-                rw [hTailEval]
-                rfl
-      | Binary w n =>
-          exfalso
-          exact hNotBinary ⟨w, n, rfl⟩
-      | __eo_List =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.__eo_List)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.__eo_List k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.__eo_List k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | __eo_List_nil =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.__eo_List_nil)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.__eo_List_nil k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.__eo_List_nil k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Bool =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.Bool)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.Bool k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.Bool k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Boolean b =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.Boolean b))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.Boolean b) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.Boolean b) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Numeral n =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.Numeral n))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.Numeral n) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.Numeral n) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Rational q =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.Rational q))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.Rational q) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.Rational q) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | «Type» =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.Type)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.Type k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.Type k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | DatatypeTypeRef s =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.DatatypeTypeRef s))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.DatatypeTypeRef s) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.DatatypeTypeRef s) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | UOp op =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.UOp op))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.UOp op) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.UOp op) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | UOp1 op a =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.UOp1 op a))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.UOp1 op a) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.UOp1 op a) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | UOp2 op a b =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.UOp2 op a b))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.UOp2 op a b) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.UOp2 op a b) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | UOp3 op a b c =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.UOp3 op a b c))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.UOp3 op a b c) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.UOp3 op a b c) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Apply f a =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.Apply f a))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.Apply f a) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.Apply f a) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | Var s T =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.Var s T))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.Var s T) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.Var s T) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | DtcAppType a b =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.DtcAppType a b))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.DtcAppType a b) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.DtcAppType a b) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | DtCons s d i =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.DtCons s d i))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.DtCons s d i) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.DtCons s d i) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | UConst i T =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.UConst i T))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.UConst i T) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.UConst i T) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | FunType =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.FunType)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.FunType k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.FunType k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | __eo_List_cons =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) Term.__eo_List_cons)
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    Term.__eo_List_cons k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                Term.__eo_List_cons k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | DatatypeType s d =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.DatatypeType s d))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.DatatypeType s d) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.DatatypeType s d) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | DtSel s d i j =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat)
-                    (Term.DtSel s d i j))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.DtSel s d i j) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.DtSel s d i j) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      | USort i =>
-          change
-            __bv_eval_concat
-                (__eo_mk_apply
-                  (Term.Apply (Term.UOp UserOp.concat) (Term.USort i))
-                  (__eo_list_repeat_rec (Term.UOp UserOp.concat)
-                    (Term.USort i) k)) =
-              Term.Stuck
-          cases hTail :
-              __eo_list_repeat_rec (Term.UOp UserOp.concat)
-                (Term.USort i) k <;>
-            simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
-      all_goals
-        change
-          __bv_eval_concat
-              (__eo_mk_apply
-                (Term.Apply (Term.UOp UserOp.concat) _)
-                (__eo_list_repeat_rec (Term.UOp UserOp.concat) _ k)) =
-            Term.Stuck
-        cases hTail :
-            __eo_list_repeat_rec (Term.UOp UserOp.concat) _ k <;>
-          simp [__eo_mk_apply, __bv_eval_concat, __eo_concat]
+      by_cases hxStuck : x = Term.Stuck
+      · subst hxStuck
+        rfl
+      -- `x` is not stuck, so one step of the repeat unfolds once `x` is a constructor.
+      have hStep :
+          __eo_list_repeat_rec (Term.UOp UserOp.concat) x (Nat.succ k) =
+            __eo_mk_apply (Term.Apply (Term.UOp UserOp.concat) x)
+              (__eo_list_repeat_rec (Term.UOp UserOp.concat) x k) := by
+        cases x with
+        | Stuck => exact absurd rfl hxStuck
+        | _ => rfl
+      rw [hStep]
+      by_cases hTailStuck :
+          __eo_list_repeat_rec (Term.UOp UserOp.concat) x k = Term.Stuck
+      · rw [hTailStuck]
+        rfl
+      rw [EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
+        (EvaluateProofInternal.term_apply_ne_stuck _ _) hTailStuck]
+      change
+        __eo_concat x
+          (__bv_eval_concat
+            (__eo_list_repeat_rec (Term.UOp UserOp.concat) x k)) =
+          Term.Stuck
+      by_cases hStr : ∃ s, x = Term.String s
+      · obtain ⟨s, rfl⟩ := hStr
+        cases k with
+        | zero =>
+            rfl
+        | succ k' =>
+            rw [ih (by intro h; cases h)]
+            rfl
+      -- `x` is neither a string nor a binary, so the concatenation is stuck.
+      unfold __eo_concat
+      split
+      · exact absurd ⟨_, rfl⟩ hStr
+      · exact absurd ⟨_, _, rfl⟩ hNotBinary
+      · rfl
 
 theorem EvaluateProofInternal.eo_repeat_literal_arg_binary_of_typeof_bitvec
     (x : Term) (i w : native_Int)

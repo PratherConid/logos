@@ -42,17 +42,6 @@ private theorem eo_eq_eq_true_of_eq_local {x y : Term} :
   subst y
   simp [__eo_eq, native_teq]
 
-private theorem eo_eq_eq_false_of_ne_local {x y : Term} :
-    x ≠ y ->
-    x ≠ Term.Stuck ->
-    y ≠ Term.Stuck ->
-    __eo_eq x y = Term.Boolean false := by
-  intro hNe hX hY
-  have hNeYX : y ≠ x := by
-    intro h
-    exact hNe h.symm
-  simp [__eo_eq, native_teq, hNeYX]
-
 private def quant_var_lhs (x F : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.forall) x) F
 
@@ -265,7 +254,7 @@ private theorem eoListOfTerms_is_list_true (xs : List Term) :
   induction xs with
   | nil =>
       simp [eoListOfTerms, __eo_is_list, __eo_get_nil_rec, __eo_requires,
-        __eo_is_ok, __eo_is_list_nil, native_ite, native_teq, native_not,
+        __eo_is_ok, eo_is_list_nil_list_cons_eq, native_ite, native_teq, native_not,
         SmtEval.native_not]
   | cons _ xs ih =>
       simp [eoListOfTerms, __eo_is_list, __eo_get_nil_rec, __eo_requires,
@@ -301,7 +290,7 @@ private theorem eo_list_erase_rec_eoListOfTerms_eq
           eo_eq_eq_true_of_eq_local rfl hx hx, List.erase_cons_head,
           native_ite, native_teq]
       · have hEqTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hxe hx he
+          eo_eq_eq_false_of_distinct hxe hx he
         have hTailEq := ih htail
         have hBeq : ¬(x == e) = true := by
           simp [hxe]
@@ -351,7 +340,7 @@ private theorem raw_minclude_rec_eq_not_flag_true
     -- `simp`'s discharger takes the `false`-flag arm past the `Stuck` arms with `hY`, `hZ`.
     simp [__eo_list_minclude_rec] at hIncl
   · have hEqTerm : __eo_eq y orig = Term.Boolean false :=
-      eo_eq_eq_false_of_ne_local hEq hY hOrig
+      eo_eq_eq_false_of_distinct hEq hY hOrig
     simp [__eo_not, hEqTerm, native_not]
 
 private theorem raw_minclude_rec_eoList_perm_append

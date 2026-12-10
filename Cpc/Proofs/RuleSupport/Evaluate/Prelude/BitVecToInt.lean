@@ -88,7 +88,7 @@ theorem EvaluateProofInternal.sbv_to_int_payload_eq_uts_core
         simpa [q, p] using hSignZero
       rw [hCond]
       change n = native_binary_uts w n
-      rw [native_binary_uts]
+      simp only [native_binary_uts]
       change n =
         native_zplus (native_zmult 2 (native_mod_total n p))
           (native_zneg n)
@@ -116,7 +116,7 @@ theorem EvaluateProofInternal.sbv_to_int_payload_eq_uts_core
       change
         native_zplus n (native_zneg (native_int_pow2 w)) =
           native_binary_uts w n
-      rw [native_binary_uts, hPow]
+      simp only [native_binary_uts, hPow]
       change
         native_zplus n (native_zneg (2 * p)) =
           native_zplus (native_zmult 2 (native_mod_total n p))

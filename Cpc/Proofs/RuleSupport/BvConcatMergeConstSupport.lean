@@ -96,8 +96,8 @@ private theorem bv_concat_merge_const_guard_refs
     wwRef = ww ∧ w1Ref = w1 ∧ w2Ref = w2 := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_cases hGuard with ⟨hLeft, hW2⟩
-  rcases eo_and_eq_true_cases hLeft with ⟨hWw, hW1⟩
+  rcases eo_and_eq_true_both hGuard with ⟨hLeft, hW2⟩
+  rcases eo_and_eq_true_both hLeft with ⟨hWw, hW1⟩
   exact ⟨support_eq_of_eo_eq_true ww wwRef hWw,
     support_eq_of_eo_eq_true w1 w1Ref hW1,
     support_eq_of_eo_eq_true w2 w2Ref hW2⟩
@@ -197,21 +197,6 @@ theorem bvConcatMergeConstProgram_normalize
   exact bv_concat_merge_const_program_canonical
     xs n1 w1 n2 w2 ww zs hXs hN1 hW1 hN2 hW2 hWw hZs
 
-private theorem bv_concat_merge_const_mk_apply_args_ne_stuck
-    {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck -> f ≠ Term.Stuck ∧ x ≠ Term.Stuck := by
-  intro h
-  exact ⟨CongSupport.eo_mk_apply_left_ne_stuck_of_ne_stuck f x h,
-    CongSupport.eo_mk_apply_right_ne_stuck_of_ne_stuck f x h⟩
-
-private theorem bv_concat_merge_const_mk_apply_eq
-    {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck ->
-    __eo_mk_apply f x = Term.Apply f x := by
-  intro h
-  have hArgs := bv_concat_merge_const_mk_apply_args_ne_stuck h
-  exact CongSupport.eo_mk_apply_eq_of_ne_stuck f x hArgs.1 hArgs.2
-
 theorem bvConcatMergeConstProgramBody_eq_term_of_type_bool
     (xs n1 w1 n2 w2 ww zs : Term) :
     __eo_typeof
@@ -226,10 +211,9 @@ theorem bvConcatMergeConstProgramBody_eq_term_of_type_bool
   have hBodyNe : __eo_mk_apply eqHead rhs ≠ Term.Stuck := by
     have hNe := term_ne_stuck_of_typeof_bool hTy
     simpa [bvConcatMergeConstProgramBody, lhs, rhs, eqHead] using hNe
-  have hEqHeadNe :=
-    (bv_concat_merge_const_mk_apply_args_ne_stuck hBodyNe).1
-  have hOuter := bv_concat_merge_const_mk_apply_eq hBodyNe
-  have hHead := bv_concat_merge_const_mk_apply_eq hEqHeadNe
+  have hEqHeadNe := eo_mk_apply_fun_ne_stuck_of_ne _ _ hBodyNe
+  have hOuter := eo_mk_apply_apply_eq_of_ne_stuck _ _ hBodyNe
+  have hHead := eo_mk_apply_apply_eq_of_ne_stuck _ _ hEqHeadNe
   calc
     bvConcatMergeConstProgramBody xs n1 w1 n2 w2 ww zs =
         __eo_mk_apply eqHead rhs := by
@@ -255,10 +239,9 @@ private theorem bv_concat_merge_const_body_args_ne_stuck
   have hBodyNe : __eo_mk_apply eqHead rhs ≠ Term.Stuck := by
     have hNe := term_ne_stuck_of_typeof_bool hTy
     simpa [bvConcatMergeConstProgramBody, lhs, rhs, eqHead] using hNe
-  have hHeadNe :=
-    (bv_concat_merge_const_mk_apply_args_ne_stuck hBodyNe).1
-  exact ⟨(bv_concat_merge_const_mk_apply_args_ne_stuck hHeadNe).2,
-    (bv_concat_merge_const_mk_apply_args_ne_stuck hBodyNe).2⟩
+  have hHeadNe := eo_mk_apply_fun_ne_stuck_of_ne _ _ hBodyNe
+  exact ⟨eo_mk_apply_arg_ne_stuck_of_ne _ _ hHeadNe,
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hBodyNe⟩
 
 private theorem bv_concat_merge_const_singleton_list_of_ne_stuck
     (c : Term) :
@@ -337,13 +320,8 @@ private theorem bv_concat_merge_const_int_to_bv_context
   change __eo_typeof_int_to_bv (__eo_typeof w) w (__eo_typeof n) =
     Term.Apply (Term.UOp UserOp.BitVec) width at hTy
   -- Only the `Int`, `Int` arm of `__eo_typeof_int_to_bv` gives a type other than `Stuck`.
-  obtain ⟨hWTy, hNTy⟩ : __eo_typeof w = Term.UOp UserOp.Int ∧
-      __eo_typeof n = Term.UOp UserOp.Int := by
-    unfold __eo_typeof_int_to_bv at hTy
-    split at hTy
-    · cases hTy
-    · exact ⟨‹_›, ‹_›⟩
-    · cases hTy
+  obtain ⟨hWTy, hNTy⟩ :=
+    RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hTy]; nofun)
   have hReqTy :
       __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) =

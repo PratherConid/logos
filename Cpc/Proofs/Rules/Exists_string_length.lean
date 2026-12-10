@@ -25,32 +25,6 @@ private def eslSmtBody (A : SmtType) (k : native_Int) : SmtTerm :=
     (SmtTerm.str_len (SmtTerm.Var (native_string_lit "@x") (SmtType.Seq A)))
     (SmtTerm.Numeral k)
 
-private theorem eo_requires_cond_eq_of_non_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) :
-    x = y := by
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · have hxyFalse : native_teq x y = false := by
-      cases hTeq : native_teq x y <;> simp_all
-    simp [native_ite, hxyFalse] at h
-
-private theorem eo_requires_result_eq_of_non_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) :
-    __eo_requires x y z = z := by
-  unfold __eo_requires at h ⊢
-  by_cases hxy : native_teq x y = true
-  · by_cases hx : native_teq x Term.Stuck = true
-    · simp [native_ite, hxy, hx, SmtEval.native_not] at h
-    · simp [native_ite, hxy, hx, SmtEval.native_not]
-  · simp [native_ite, hxy] at h
-
-private theorem eo_requires_result_ne_stuck_of_non_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) :
-    z ≠ Term.Stuck := by
-  intro hz
-  exact h (by rw [eo_requires_result_eq_of_non_stuck h, hz])
-
 private theorem eo_gt_numeral_neg_one_eq_true {n : Term} :
     __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true ->
     ∃ k : native_Int, n = Term.Numeral k ∧
@@ -472,7 +446,7 @@ by
                       have hGtTrue :
                           __eo_gt n (Term.Numeral (-1 : native_Int)) =
                             Term.Boolean true :=
-                        eo_requires_cond_eq_of_non_stuck hReqNe
+                        eo_requires_args_eq hReqNe
                       rcases eo_gt_numeral_neg_one_eq_true hGtTrue with
                         ⟨k, rfl, hkGt⟩
                       have hInnerReqNe :
@@ -481,11 +455,11 @@ by
                             (Term.Boolean true)
                             (eslFormula U (Term.Numeral k) id) ≠
                             Term.Stuck :=
-                        eo_requires_result_ne_stuck_of_non_stuck hReqNe
+                        eo_requires_result_ne_stuck hReqNe
                       have hIdGt :
                           __eo_gt id (Term.Numeral (-1 : native_Int)) =
                             Term.Boolean true :=
-                        eo_requires_cond_eq_of_non_stuck hInnerReqNe
+                        eo_requires_args_eq hInnerReqNe
                       let A := __eo_to_smt_type U
                       have hSeqTy :
                           __eo_to_smt_type

@@ -28,7 +28,7 @@ private theorem prog_sets_eval_op_shape {a b : Term}
           (__set_union_to_list b)) (Term.Boolean true)
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) := rfl
   rw [hForm] at h ⊢
-  exact ⟨req_arg_eq h, req_result h⟩
+  exact ⟨eo_requires_args_eq h, eo_requires_result_eq _ _ _ h⟩
 
 /-- The equality `(eq a b)` proven by the rule is interpreted as `true`: the SMT
 set-model values of `a` and `b` coincide. All three set operators (`set.union`,

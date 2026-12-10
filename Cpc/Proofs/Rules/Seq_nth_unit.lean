@@ -13,12 +13,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
-private theorem smtx_eval_seq_nth_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_nth x y) =
-      __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem smtx_eval_seq_unit_term_eq'
     (M : SmtModel) (x : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_unit x) =
@@ -132,7 +126,7 @@ private theorem facts___eo_prog_seq_nth_unit_impl
         (SmtTerm.seq_nth (SmtTerm.seq_unit (__eo_to_smt a1))
           (SmtTerm.Numeral 0)) =
       __smtx_model_eval M (__eo_to_smt a1)
-    rw [smtx_eval_seq_nth_term_eq, smtx_eval_seq_unit_term_eq']
+    rw [model_eval_seq_nth_eq, smtx_eval_seq_unit_term_eq']
     have hNumEval :
         __smtx_model_eval M (SmtTerm.Numeral 0) = SmtValue.Numeral 0 := by
       rw [__smtx_model_eval.eq_def] <;> simp only

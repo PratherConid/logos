@@ -67,15 +67,10 @@ private theorem shape_of_prog_arrays_read_over_write_1_not_stuck
   | _ =>
       simp [__eo_prog_arrays_read_over_write_1] at h
 
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
 private theorem requires_eq_self_true_body (i body : Term)
     (hINotStuck : i ≠ Term.Stuck) :
     __eo_requires (__eo_eq i i) (Term.Boolean true) body = body := by
-  simp [__eo_requires, eo_eq_self_true_of_ne_stuck i hINotStuck,
+  simp [__eo_requires, TranslationProofs.eo_eq_self_of_non_stuck i hINotStuck,
     native_ite, native_teq, native_not, SmtEval.native_not]
 
 private theorem smt_types_of_select_store_arg

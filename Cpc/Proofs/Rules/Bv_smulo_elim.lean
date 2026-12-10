@@ -3661,14 +3661,6 @@ private theorem bvSmuloExpanded_width_pos
       native_zlt, native_nat_to_int, smulo_rec_list_stuck_eq]
   · omega
 
-private theorem eo_mk_apply_arg_stuck (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  cases f <;> rfl
-
-private theorem eo_mk_apply_fun_stuck (x : Term) :
-    __eo_mk_apply Term.Stuck x = Term.Stuck := by
-  rfl
-
 private theorem nil_bvxor_a_ne_of_bvSmuloExpanded_ne
     (a b : Term) (W : Nat)
     (haTy : __eo_typeof a =
@@ -3739,7 +3731,7 @@ private theorem nil_bvxor_a_ne_of_bvSmuloExpanded_ne
   rcases smulo_indices_cases W hWge2 with hIndices | hIndices <;>
   · rw [hWidth, hNm2, hTop, hCond1, hCond2, hIndices, hNil]
     simp [__eo_ite, native_ite, native_teq,
-      eo_mk_apply_arg_stuck, eo_mk_apply_fun_stuck,
+      eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq,
       __bv_smulo_elim_rec, smulo_rec_list_stuck_eq, smulo_rec_res_stuck_eq]
 
 private theorem nil_bvxor_b_ne_of_bvSmuloExpanded_ne
@@ -3815,7 +3807,7 @@ private theorem nil_bvxor_b_ne_of_bvSmuloExpanded_ne
   rcases smulo_indices_cases W hWge2 with hIndices | hIndices <;>
   · rw [hWidth, hNm2, hTop, hCond1, hCond2, hIndices, hNil]
     simp [__eo_ite, native_ite, native_teq,
-      eo_mk_apply_arg_stuck, eo_mk_apply_fun_stuck,
+      eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq,
       __bv_smulo_elim_rec, smulo_rec_list_stuck_eq, smulo_rec_res_stuck_eq]
 
 private theorem nil_bvmul_ne_of_bvSmuloExpanded_ne
@@ -3906,7 +3898,7 @@ private theorem nil_bvmul_ne_of_bvSmuloExpanded_ne
   rcases smulo_indices_cases W hWge2 with hIndices | hIndices <;>
   · rw [hWidth, hNm2, hTop, hCond1, hCond2, hIndices, hNil']
     simp [__eo_ite, native_ite, native_teq,
-      eo_mk_apply_arg_stuck, eo_mk_apply_fun_stuck,
+      eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq,
       __bv_smulo_elim_rec, smulo_rec_list_stuck_eq, smulo_rec_res_stuck_eq]
 
 private theorem eval_bv_smulo_expanded

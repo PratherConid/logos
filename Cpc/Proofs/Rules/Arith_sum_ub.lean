@@ -919,7 +919,7 @@ private theorem eo_get_nil_rec_and_premiseAndFormulaList :
   intro ps
   induction ps with
   | nil =>
-      simp [premiseAndFormulaList, __eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
+      simp [premiseAndFormulaList, __eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq,
         native_ite, native_teq, native_not, SmtEval.native_not]
   | cons p ps ih =>
       simp [premiseAndFormulaList, __eo_get_nil_rec, __eo_requires, ih,

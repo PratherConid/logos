@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
 public import Cpc.Proofs.RuleSupport.StringSupport
 import all Cpc.Proofs.RuleSupport.StringSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -36,28 +37,6 @@ private def sciFormula (t s : Term) : Term :=
     (sciOr (sciNot (sciCodeEq t s))
       (sciOr (sciEq t s) (Term.Boolean false)))
 
-private theorem typeof_or_left_bool (A B : Term) :
-    __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) = Term.Bool ->
-    __eo_typeof A = Term.Bool := by
-  intro h
-  change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
-  unfold __eo_typeof_or at h
-  split at h
-  next hA _ => exact hA
-  next => cases h
-
-private theorem typeof_or_right_bool (A B : Term) :
-    __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) = Term.Bool ->
-    __eo_typeof B = Term.Bool := by
-  intro h
-  change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
-  unfold __eo_typeof_or at h
-  split at h
-  next _ hB => exact hB
-  next => cases h
-
 private theorem typeof_str_to_code_arg_string (t : Term) :
     __eo_typeof (sciCode t) = Term.UOp UserOp.Int ->
     __eo_typeof t = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
@@ -76,10 +55,7 @@ private theorem sciFormula_left_arg_string (t s : Term) :
     __eo_typeof t = Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
   intro hTy
   have hLeft : __eo_typeof (sciCodeNeg t) = Term.Bool := by
-    simpa [sciFormula, sciOr] using
-      typeof_or_left_bool (sciCodeNeg t)
-        (sciOr (sciNot (sciCodeEq t s))
-          (sciOr (sciEq t s) (Term.Boolean false))) hTy
+    simpa [sciFormula, sciOr] using (RuleProofs.eo_typeof_or_bool_args _ _ hTy).1
   have hCodeTy : __eo_typeof (sciCode t) = Term.UOp UserOp.Int := by
     unfold sciCodeNeg sciEq at hLeft
     change __eo_typeof_eq (__eo_typeof (sciCode t))
@@ -96,14 +72,9 @@ private theorem sciFormula_right_arg_string (t s : Term) :
   have hRight : __eo_typeof
       (sciOr (sciNot (sciCodeEq t s))
         (sciOr (sciEq t s) (Term.Boolean false))) = Term.Bool := by
-    simpa [sciFormula, sciOr] using
-      typeof_or_right_bool (sciCodeNeg t)
-        (sciOr (sciNot (sciCodeEq t s))
-          (sciOr (sciEq t s) (Term.Boolean false))) hTy
+    simpa [sciFormula, sciOr] using (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2
   have hNot : __eo_typeof (sciNot (sciCodeEq t s)) = Term.Bool := by
-    simpa [sciOr] using
-      typeof_or_left_bool (sciNot (sciCodeEq t s))
-        (sciOr (sciEq t s) (Term.Boolean false)) hRight
+    simpa [sciOr] using (RuleProofs.eo_typeof_or_bool_args _ _ hRight).1
   have hCodeEq : __eo_typeof (sciCodeEq t s) = Term.Bool := by
     unfold sciNot at hNot
     change __eo_typeof_not (__eo_typeof (sciCodeEq t s)) = Term.Bool at hNot

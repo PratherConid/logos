@@ -32,35 +32,6 @@ private abbrev rhs : Term :=
 private abbrev concl (s t : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (lhs s t)) rhs
 
-private theorem eo_requires_eq_result_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck -> __eo_requires x y z = z := by
-  intro h
-  by_cases hxy : x = y
-  · subst y
-    by_cases hx : x = Term.Stuck
-    · subst x
-      simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at h
-    · simp [__eo_requires, hx, native_ite, native_teq, native_not, SmtEval.native_not]
-  · simp [__eo_requires, hxy, native_ite, native_teq] at h
-
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_eq_true {t s : Term} (h : __eo_eq t s = Term.Boolean true) :
-    s = t := by
-  unfold __eo_eq at h
-  split at h
-  · exact absurd h (by simp)
-  · exact absurd h (by simp)
-  · simp only [Term.Boolean.injEq, native_teq] at h
-    exact of_decide_eq_true h
-
 private theorem eo_typeof_re_range_eq_reglan_args_seq_char (A B : Term)
     (h : __eo_typeof_re_range A B = Term.UOp UserOp.RegLan) :
     A = Term.Apply Term.Seq Term.Char ∧
@@ -80,9 +51,9 @@ private theorem prog_form (s t P : Term)
   · exact False.elim (hNe rfl)
   · rename_i heqP
     injection heqP with hP
-    have hReqArg := eo_requires_arg_eq_of_ne_stuck hNe
-    have hReqEq := eo_requires_eq_result_of_ne_stuck _ _ _ hNe
-    have hsEq := eo_eq_eq_true hReqArg
+    have hReqArg := eo_requires_args_eq hNe
+    have hReqEq := eo_requires_result_eq _ _ _ hNe
+    have hsEq := support_eq_of_eo_eq_true _ _ hReqArg
     rw [hsEq] at hP
     exact ⟨hP, hReqEq⟩
   · exact False.elim (hNe rfl)

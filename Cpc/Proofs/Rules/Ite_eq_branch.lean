@@ -21,19 +21,6 @@ private theorem prog_ite_eq_branch_eq_of_ne_stuck (c1 x1 : Term) :
   intro hC1 hX1
   simp only [__eo_prog_ite_eq_branch]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
-
 private theorem args_of_prog_ite_eq_branch_bool (c1 x1 : Term) :
     c1 ≠ Term.Stuck ->
     x1 ≠ Term.Stuck ->
@@ -44,11 +31,11 @@ private theorem args_of_prog_ite_eq_branch_bool (c1 x1 : Term) :
   change __eo_typeof_eq
     (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof x1))
     (__eo_typeof x1) = Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same
+  rcases RuleProofs.eo_typeof_eq_bool_same
       (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof x1))
       (__eo_typeof x1) hTy with
     ⟨_hIteEq, hIteNonStuck⟩
-  rcases eo_typeof_ite_args_of_ne_stuck (__eo_typeof c1) (__eo_typeof x1)
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck (__eo_typeof c1) (__eo_typeof x1)
       (__eo_typeof x1) hIteNonStuck with
     ⟨hC1Type, _hBranchTypes, hXTypeNonStuck⟩
   exact ⟨hC1Type, hXTypeNonStuck⟩

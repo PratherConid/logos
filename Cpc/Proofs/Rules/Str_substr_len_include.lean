@@ -198,7 +198,7 @@ private theorem facts___eo_prog_str_substr_len_include_impl
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, hSEval, model_eval_plus_eq,
           hNEval, model_eval_plus_eq, hMEval,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq
               (native_zplus ni (native_zplus mi 0))

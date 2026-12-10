@@ -505,9 +505,8 @@ private theorem str_eval_replace_re_all_rec_properties
           simp [__eo_eq, __eo_ite, native_ite, native_teq]
         rw [hRawEq]
         constructor
-        · simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
-            __eo_is_list_nil_str_concat, __eo_is_ok, __eo_eq, native_ite,
-            native_teq, SmtEval.native_not]
+        -- A closed term: `rfl` avoids making `__eo_is_list_nil`'s equation lemmas.
+        · rfl
         constructor
         · change __smtx_typeof (SmtTerm.String []) = SmtType.Seq SmtType.Char
           simp [__smtx_typeof, native_string_valid, native_ite]
@@ -535,9 +534,8 @@ private theorem str_eval_replace_re_all_rec_properties
           simp [hEqFalse, __eo_ite, native_ite, native_teq]
         rw [hRawEq]
         constructor
-        · simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
-            __eo_is_list_nil_str_concat, __eo_is_ok, __eo_eq, native_ite,
-            native_teq, SmtEval.native_not]
+        -- Reduces by `rfl`: `__eo_is_list` never inspects the head `Term.String acc`.
+        · rfl
         constructor
         · change __smtx_typeof
               (SmtTerm.str_concat (SmtTerm.String acc) (SmtTerm.String [])) =
@@ -592,11 +590,10 @@ private theorem str_eval_replace_re_all_rec_properties
               (Term.String [c]) (substrWord cs 0 cs.length)
               (by simp) hRNe hTNe (by simp) (by
                 intro h
-                injection h with hInt
                 have hNonzero : Int.ofNat (k + 1) ≠ 0 := by
                   rw [Int.ofNat_eq_natCast]
                   exact Int.natCast_ne_zero.mpr (Nat.succ_ne_zero k)
-                exact hNonzero hInt)]
+                exact hNonzero (Term.Numeral.inj h))]
             rw [hAdd]
           have hTailNe :
               __str_eval_replace_re_all_rec (substrWord cs 0 cs.length)
@@ -986,52 +983,41 @@ private theorem strConcat_singleton_elim_rel
     (__smtx_model_eval M (__eo_to_smt c))
   rw [hList]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
-  cases c with
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          have hg :
-              g = Term.UOp UserOp.str_concat :=
-            strConcat_is_list_cons_head_eq_of_true g head tail hList
-          subst g
-          have hTailList :
-              __eo_is_list (Term.UOp UserOp.str_concat) tail =
-                Term.Boolean true :=
-            strConcat_is_list_tail_true_of_cons_self head tail hList
-          have hTypes := strConcat_args_of_seq_type head tail T hcTy
-          cases hNil : __eo_is_list_nil (Term.UOp UserOp.str_concat) tail
-          all_goals
-            simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
-              native_teq]
-          case Boolean b =>
-            cases b
-            · exact RuleProofs.smt_value_rel_refl
-                (__smtx_model_eval M (__eo_to_smt
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail)))
-            · exact RuleProofs.smt_value_rel_symm
-                (__smtx_model_eval M (__eo_to_smt
-                  (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail)))
-                (__smtx_model_eval M (__eo_to_smt head))
-                (strConcat_smt_value_rel_list_nil_right_empty M hM
-                  head tail T hTypes.1 hNil hTypes.2)
-          all_goals
-            have hTailNe : tail ≠ Term.Stuck :=
-              term_ne_stuck_of_smt_seq_type_local hTypes.2
-            obtain ⟨b, hb⟩ := eo_is_list_nil_str_concat_boolean_of_ne_stuck tail hTailNe
-            rw [hb] at hNil
-            cases hNil
-      | _ =>
-          simpa [__eo_list_singleton_elim_2] using
-            RuleProofs.smt_value_rel_refl _
-  | _ =>
-      simpa [__eo_list_singleton_elim_2] using
-        RuleProofs.smt_value_rel_refl _
+  -- Only a cons cell can change: split on `__eo_list_singleton_elim_2`'s arms, not on `c`.
+  unfold __eo_list_singleton_elim_2
+  split
+  · exact RuleProofs.smt_value_rel_refl _
+  · rename_i g head tail
+    have hg :
+        g = Term.UOp UserOp.str_concat :=
+      strConcat_is_list_cons_head_eq_of_true g head tail hList
+    subst g
+    have hTailList :
+        __eo_is_list (Term.UOp UserOp.str_concat) tail =
+          Term.Boolean true :=
+      strConcat_is_list_tail_true_of_cons_self head tail hList
+    have hTypes := strConcat_args_of_seq_type head tail T hcTy
+    obtain ⟨b, hNil⟩ := eo_is_list_nil_str_concat_boolean_of_ne_stuck tail
+      (term_ne_stuck_of_smt_seq_type_local hTypes.2)
+    simp [hNil, __eo_ite, native_ite, native_teq]
+    cases b
+    · exact RuleProofs.smt_value_rel_refl
+        (__smtx_model_eval M (__eo_to_smt
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail)))
+    · exact RuleProofs.smt_value_rel_symm
+        (__smtx_model_eval M (__eo_to_smt
+          (Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) head) tail)))
+        (__smtx_model_eval M (__eo_to_smt head))
+        (strConcat_smt_value_rel_list_nil_right_empty M hM
+          head tail T hTypes.1 hNil hTypes.2)
+  · exact RuleProofs.smt_value_rel_refl _
 
 private theorem str_eval_replace_re_all_rec_stuck_left_local
     (acc r t skip : Term) :
     __str_eval_replace_re_all_rec Term.Stuck acc r t skip = Term.Stuck := by
   unfold __str_eval_replace_re_all_rec
-  split <;> simp_all
+  -- Every arm matches a constructor other than `Term.Stuck`, or is `Term.Stuck`.
+  split <;> first | contradiction | rfl
 
 private theorem str_replace_re_all_eval_valid_properties
     (M : SmtModel) (hM : model_wf M)
@@ -1269,6 +1255,19 @@ private theorem str_replace_re_all_eval_valid_properties
     exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
       (by simpa [lhs, lhs'] using hEqBool)
 
+/-- The program is stuck unless its argument is `str.replace_re_all s r t = u`. -/
+private theorem str_replace_re_all_eval_arg_shape (a1 : Term)
+    (hNe : __eo_prog_str_replace_re_all_eval a1 ≠ Term.Stuck) :
+    ∃ s r t u, a1 =
+      Term.Apply
+        (Term.Apply (Term.UOp UserOp.eq)
+          (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_re_all) s) r) t))
+        u := by
+  unfold __eo_prog_str_replace_re_all_eval at hNe
+  split at hNe
+  · exact ⟨_, _, _, _, rfl⟩
+  · exact absurd rfl hNe
+
 private theorem str_replace_re_all_eval_arg_properties
     (M : SmtModel) (hM : model_wf M) :
     (a1 : Term) ->
@@ -1276,53 +1275,8 @@ private theorem str_replace_re_all_eval_arg_properties
     __eo_prog_str_replace_re_all_eval a1 ≠ Term.Stuck ->
     StepRuleProperties M [] (__eo_prog_str_replace_re_all_eval a1)
   | a1, hTrans, hNe => by
-      cases a1 with
-      | Apply eqApp u =>
-          cases eqApp with
-          | Apply eqOp lhs =>
-              cases eqOp with
-              | UOp eqOpName =>
-                  cases eqOpName with
-                  | eq =>
-                      cases lhs with
-                      | Apply replApp t =>
-                          cases replApp with
-                          | Apply replApp' r =>
-                              cases replApp' with
-                              | Apply replOp s =>
-                                  cases replOp with
-                                  | UOp replOpName =>
-                                      cases replOpName with
-                                      | str_replace_re_all =>
-                                          exact str_replace_re_all_eval_valid_properties M hM s r t u
-                                            hTrans hNe
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hNe
-                                          exact False.elim (hNe rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hNe
-                                      exact False.elim (hNe rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hNe
-                                  exact False.elim (hNe rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hNe
-                              exact False.elim (hNe rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hNe
-                          exact False.elim (hNe rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hNe
-                      exact False.elim (hNe rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hNe
-                  exact False.elim (hNe rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hNe
-              exact False.elim (hNe rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hNe
-          exact False.elim (hNe rfl)
+      obtain ⟨s, r, t, u, rfl⟩ := str_replace_re_all_eval_arg_shape a1 hNe
+      exact str_replace_re_all_eval_valid_properties M hM s r t u hTrans hNe
 
 end RuleProofs
 

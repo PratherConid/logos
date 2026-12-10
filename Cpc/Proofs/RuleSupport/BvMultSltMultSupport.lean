@@ -685,13 +685,13 @@ private theorem bv_mult_slt_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvMultSltGuard at hGuard
-  rcases eo_and_eq_true_cases hGuard with ⟨hG7, hAn2⟩
-  rcases eo_and_eq_true_cases hG7 with ⟨hG6, hM⟩
-  rcases eo_and_eq_true_cases hG6 with ⟨hG5, hTn2⟩
-  rcases eo_and_eq_true_cases hG5 with ⟨hG4, hN⟩
-  rcases eo_and_eq_true_cases hG4 with ⟨hG3, hA⟩
-  rcases eo_and_eq_true_cases hG3 with ⟨hG2, hAn1⟩
-  rcases eo_and_eq_true_cases hG2 with ⟨hTn1, hX⟩
+  rcases eo_and_eq_true_both hGuard with ⟨hG7, hAn2⟩
+  rcases eo_and_eq_true_both hG7 with ⟨hG6, hM⟩
+  rcases eo_and_eq_true_both hG6 with ⟨hG5, hTn2⟩
+  rcases eo_and_eq_true_both hG5 with ⟨hG4, hN⟩
+  rcases eo_and_eq_true_both hG4 with ⟨hG3, hA⟩
+  rcases eo_and_eq_true_both hG3 with ⟨hG2, hAn1⟩
+  rcases eo_and_eq_true_both hG2 with ⟨hTn1, hX⟩
   exact ⟨support_eq_of_eo_eq_true tn tnRef1 hTn1,
     support_eq_of_eo_eq_true x xRef hX,
     support_eq_of_eo_eq_true an anRef1 hAn1,
@@ -846,14 +846,6 @@ def bvMultSltDirectTerm
     (bvMultSltLhs unsigned x y a n m))
     (bvMultSltRhs unsigned x y a tn an)
 
-private theorem mult_mk_apply_arg_stuck (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  cases f <;> rfl
-
-private theorem mult_mk_apply_fun_stuck (x : Term) :
-    __eo_mk_apply Term.Stuck x = Term.Stuck := by
-  rfl
-
 private theorem bv_mult_slt_nils_ne
     (unsigned : Bool) (x y a n m tn an : Term) :
     __eo_typeof (bvMultSltRawTerm unsigned x y a n m tn an) = Term.Bool ->
@@ -868,13 +860,13 @@ private theorem bv_mult_slt_nils_ne
     unfold bvMultSltRawTerm
     dsimp only
     rw [hNil]
-    simp only [mult_mk_apply_arg_stuck, mult_mk_apply_fun_stuck]
+    simp only [eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
   · intro hNil
     apply term_ne_stuck_of_typeof_bool hTy
     unfold bvMultSltRawTerm
     dsimp only
     rw [hNil]
-    simp only [mult_mk_apply_arg_stuck, mult_mk_apply_fun_stuck]
+    simp only [eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
 
 private theorem bv_mult_slt_raw_eq_direct
     (unsigned : Bool) (x y a n m tn an : Term)
@@ -918,10 +910,8 @@ private theorem mult_int_to_bv_context
   intro hWNe hTy
   change __eo_typeof_int_to_bv (__eo_typeof w) w (Term.UOp UserOp.Int) =
     Term.Apply (Term.UOp UserOp.BitVec) width at hTy
-  have hWTy : __eo_typeof w = Term.UOp UserOp.Int := by
-    -- Only the `Int` arm gives a `BitVec` type; the others give `Stuck`.
-    unfold __eo_typeof_int_to_bv at hTy
-    split at hTy <;> first | contradiction | assumption
+  have hWTy : __eo_typeof w = Term.UOp UserOp.Int :=
+    (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hTy]; nofun)).1
   have hReqTy :
       __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) w) =

@@ -245,7 +245,7 @@ private theorem facts___eo_prog_str_eq_repl_tgt_eq_len_impl
     rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
       smtx_eval_or_term_eq, smtx_eval_eq_term_eq, smtx_eval_or_term_eq,
       smtx_eval_eq_term_eq, hXEval, hPatEval, hReplEval,
-      smtx_eval_boolean_term_eq]
+      RuleProofs.model_eval_boolean_eq]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_eq,
       __smtx_model_eval_or, native_veq, native_or, hValueIff]
   rw [hProgEq]

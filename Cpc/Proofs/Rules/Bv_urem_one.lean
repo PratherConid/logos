@@ -55,9 +55,8 @@ private theorem typeof_args_of_prog_bv_urem_one_bool (x1 n1 : Term) :
       -- Invert the type checks instead of splitting on the operators of both types.
       rcases RuleProofs.eo_typeof_bvand_args_of_ne_stuck _ _
           (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2 with ⟨w, hXTy, hIntTy, hW⟩
-      have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int := by
-        unfold __eo_typeof_int_to_bv at hIntTy
-        split at hIntTy <;> first | contradiction | assumption
+      have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int :=
+        (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hIntTy]; nofun)).1
       exact ⟨w, hXTy,
         bv_width_eq_of_typeof_bvand_at_bv_right_at_bv_bool w n1 hN1 hNTy
           (by rwa [hXTy] at hTy), hW⟩

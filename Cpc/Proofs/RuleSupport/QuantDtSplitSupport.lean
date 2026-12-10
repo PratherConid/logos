@@ -458,7 +458,7 @@ theorem forall_encoding_true_of_all_inst
             __smtx_model_eval (native_model_push M s (__eo_to_smt_type T) v)
               (__eo_to_smt_exists env (SmtTerm.not body)) =
               SmtValue.Boolean false :=
-          (smtx_model_eval_not_true_iff _).1 hInner
+          (RuleProofs.smtx_model_eval_not_eq_true_iff _).1 hInner
         rw [hFalse] at hvE
         exact absurd hvE (by decide)
       have hExFalse :
@@ -574,10 +574,6 @@ theorem eo_ite_boolean_true_elim {c t e : Term}
         · exact absurd hv hc2
       rw [hc2f] at h
       simp at h
-
-theorem eo_eq_boolean_true_elim {a b : Term}
-    (h : __eo_eq a b = Term.Boolean true) : a = b := by
-  fun_cases __eo_eq a b <;> simp_all [__eo_eq, native_teq]
 
 /-! ### The reified guard relations -/
 
@@ -978,13 +974,13 @@ private theorem conjRel_extract_aux (x F : Term) :
         -- terminal empty-prefix arm
         · rename_i G _ _ _
           obtain ⟨hType, _, hEq⟩ := eo_requires_boolean_true_elim h
-          exact ⟨ConjRel.unwrap hType (eo_eq_boolean_true_elim hEq)⟩
+          exact ⟨ConjRel.unwrap hType (support_eq_of_eo_eq_true _ _ hEq).symm⟩
         -- final arm
         · rename_i hxStuck hcStuck hFStuck hgStuck hCons hNil
           obtain ⟨hType, _, hEq⟩ := eo_requires_boolean_true_elim h
           exact ⟨ConjRel.final hType (by
             intro B hForall
-            exact hNil B hForall) (eo_eq_boolean_true_elim hEq)⟩
+            exact hNil B hForall) (support_eq_of_eo_eq_true _ _ hEq).symm⟩
         · cases h
       refine ⟨hl1, ?_⟩
       intro h
@@ -998,7 +994,7 @@ private theorem conjRel_extract_aux (x F : Term) :
       -- the peel/ite arm
       · rename_i y ys' y2 zs G _ _ _
         rcases eo_ite_boolean_true_elim h with ⟨hEq, hThen⟩ | ⟨_, hElse⟩
-        · have hy : y = y2 := eo_eq_boolean_true_elim hEq
+        · have hy : y = y2 := (support_eq_of_eo_eq_true _ _ hEq).symm
           subst hy
           obtain ⟨hFind, _, hRec⟩ := eo_requires_boolean_true_elim hThen
           have hSize : sizeOf (mkForall zs G) < n := by
@@ -1117,7 +1113,7 @@ theorem forall_encoding_step_iff
     rw [smtx_model_eval_not_unfold] at h
     have hExFalse : __smtx_model_eval M (SmtTerm.exists s T tail) =
         SmtValue.Boolean false :=
-      (InstantiateRule.smtx_model_eval_not_true_iff _).1 h
+      (RuleProofs.smtx_model_eval_not_eq_true_iff _).1 h
     have hNoSat : ¬ (∃ w : SmtValue,
         __smtx_typeof_value w = T ∧
           __smtx_value_canonical M.usortDom w = true ∧
@@ -1972,14 +1968,6 @@ theorem datatype_name_not_reserved_of_type_wf
   · simp [__eo_to_smt_type, hRes, native_ite, __smtx_type_wf,
       __smtx_type_wf_component, __smtx_type_wf_rec, native_and] at hWf
 
-theorem smt_model_eval_apply_of_dt_head
-    (M : SmtModel) (f u : SmtValue)
-    {s : native_String} {d : SmtDatatypeDecl} {i : Nat}
-    (hHead : __smtx_apply_head_value f = SmtValue.DtCons s d i)
-    (hu : u ≠ SmtValue.NotValue) :
-    __smtx_model_eval_apply M f u = SmtValue.Apply f u := by
-  cases f <;> simp_all [__smtx_apply_head_value, __smtx_model_eval_apply]
-
 theorem conj_final_smt_type
     (sx : native_String) (xT F : Term)
     (hWfX : __smtx_type_wf (__eo_to_smt_type xT) = true) :
@@ -2302,7 +2290,7 @@ private theorem conj_ctor_inst_from_values_aux
           unfold generic_apply_eval at hGenericEval
           rw [hGenericEval]
           rw [hEvalC, hEvalY]
-          exact smt_model_eval_apply_of_dt_head M _ _ hEvalHead huNN
+          exact model_eval_apply_of_dt_cons_head M _ _ ⟨_, _, _, hEvalHead⟩ huNN
         refine ⟨sy, Ty, u, rfl, huTy, huCanon, ?_⟩
         have hNodup := conjAbsorbed_nodup_of_typed
           (ConjRel.absorb hFind hFree hTail) hRelTy
@@ -2611,16 +2599,6 @@ theorem eoCtorAt_datatype_constructors_rec
       rw [← hIdx]
       exact hAt
 
-/-- Truth of an `and` exposes truth of both operands. -/
-theorem smt_eval_and_eq_true
-    {v₁ v₂ : SmtValue}
-    (h : __smtx_model_eval_and v₁ v₂ = SmtValue.Boolean true) :
-    v₁ = SmtValue.Boolean true ∧ v₂ = SmtValue.Boolean true := by
-  unfold __smtx_model_eval_and at h
-  split at h
-  · simpa [SmtEval.native_and] using h
-  · cases h
-
 private theorem smtx_typeof_and_bool_inv_early
     {a b : SmtTerm} (h : __smtx_typeof (SmtTerm.and a b) = SmtType.Bool) :
     __smtx_typeof a = SmtType.Bool ∧ __smtx_typeof b = SmtType.Bool := by
@@ -2675,7 +2653,7 @@ theorem splitRel_pick_true
           (__smtx_model_eval M (__eo_to_smt G')) =
           SmtValue.Boolean true := by
         simpa only [__smtx_model_eval] using hTrue
-      obtain ⟨hg, hG'⟩ := smt_eval_and_eq_true hAnd
+      obtain ⟨hg, hG'⟩ := RuleProofs.smtx_model_eval_and_eq_true hAnd
       cases hAt with
       | head => exact ⟨g, hConj, hgTy, hg⟩
       | tail hTail => exact ih hTail hG'Ty hG'

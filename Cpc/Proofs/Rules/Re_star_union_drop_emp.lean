@@ -19,15 +19,6 @@ private abbrev epsilon : Term :=
 private abbrev mkReUnion (r s : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.re_union) r) s
 
-private theorem reUnion_nil_unique_local :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_union) t = Term.Boolean true ->
-      t = Term.UOp UserOp.re_none := by
-  intro t hNil
-  cases t <;> try cases hNil
-  case UOp op =>
-    cases op <;> try cases hNil
-    rfl
-
 private abbrev tail (ys : Term) : Term :=
   mkReUnion epsilon ys
 
@@ -150,8 +141,8 @@ private theorem type_and_facts
       __eo_is_list (Term.UOp UserOp.re_union) (joined xs ys) =
         Term.Boolean true := by
     have hReduce : joined xs ys = __eo_list_concat_rec xs ys := by
-      exact eo_list_concat_eq_rec_of_unique_nil reUnion_nil_unique_local
-        hXsList hYsList
+      exact eo_list_concat_eq_rec_of_unique_nil
+        (fun _ h => eo_is_list_nil_re_union_nil_unique h) hXsList hYsList
     rw [hReduce]
     exact eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.re_union) xs ys hXsList hYsList

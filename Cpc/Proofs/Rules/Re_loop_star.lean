@@ -35,59 +35,6 @@ abbrev mkGeq1Eq (x : Term) : Term :=
       (Term.Apply (Term.Apply (Term.UOp UserOp.geq) x) (Term.Numeral 1)))
     (Term.Boolean true)
 
-/-! ## `__eo_requires` helpers (mirrors `Re_loop_elim`) -/
-
-theorem eo_requires_eq_result_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro h
-  by_cases hxy : x = y
-  · subst y
-    by_cases hx : x = Term.Stuck
-    · subst x
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at h
-    · simp [__eo_requires, hx, native_ite, native_teq, native_not,
-        SmtEval.native_not]
-  · simp [__eo_requires, hxy, native_ite, native_teq] at h
-
-theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-/-! ## Decoding `__eo_eq` / `__eo_and` equality checks -/
-
-theorem eo_eq_eq_true {t s : Term} (h : __eo_eq t s = Term.Boolean true) :
-    s = t := by
-  unfold __eo_eq at h
-  split at h
-  · exact absurd h (by simp)
-  · exact absurd h (by simp)
-  · simp only [Term.Boolean.injEq, native_teq] at h
-    exact of_decide_eq_true h
-
-theorem eo_and_eq_true {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  unfold __eo_and at h
-  split at h
-  · rename_i b1 b2
-    simp only [Term.Boolean.injEq, SmtEval.native_and, Bool.and_eq_true] at h
-    exact ⟨by rw [h.1], by rw [h.2]⟩
-  · -- Binary case: the result is a `requires` of a `Binary`, never `Boolean true`
-    rename_i w1 n1 w2 n2
-    simp only [__eo_requires, native_ite] at h
-    split at h
-    · split at h <;> exact absurd h (by simp)
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
-
 /-! ## Numeral evaluation -/
 
 theorem eval_numeral (M : SmtModel) (n : Int) :
@@ -110,14 +57,14 @@ theorem prog_form (a1 a2 a3 P1 P2 : Term)
     injection heqP1 with hP1
     injection heqP2 with hP2
     -- `hNe` is the `__eo_requires` of the matched branch.
-    have hCond := eo_requires_arg_eq_of_ne_stuck hNe
-    have hReqEq := eo_requires_eq_result_of_ne_stuck _ _ _ hNe
+    have hCond := eo_requires_args_eq hNe
+    have hReqEq := eo_requires_result_eq _ _ _ hNe
     -- Decompose the conjunction of syntactic equality checks.
-    obtain ⟨hC12, hC3⟩ := eo_and_eq_true hCond
-    obtain ⟨hC1, hC2⟩ := eo_and_eq_true hC12
-    have hm2 := eo_eq_eq_true hC1
-    have hn2 := eo_eq_eq_true hC2
-    have hm3 := eo_eq_eq_true hC3
+    obtain ⟨hC12, hC3⟩ := eo_and_eq_true_both hCond
+    obtain ⟨hC1, hC2⟩ := eo_and_eq_true_both hC12
+    have hm2 := support_eq_of_eo_eq_true _ _ hC1
+    have hn2 := support_eq_of_eo_eq_true _ _ hC2
+    have hm3 := support_eq_of_eo_eq_true _ _ hC3
     rw [hm2, hn2] at hP1
     rw [hm3] at hP2
     exact ⟨hP1, hP2, hReqEq⟩
@@ -291,15 +238,6 @@ theorem gt_neg_one_nonneg (t : Term)
     simpa [native_zleq] using h0
   all_goals simp [__eo_gt] at h
 
-/-- `__eo_typeof_re_mult X = RegLan` forces `X = RegLan`. -/
-theorem typeof_re_mult_arg_reglan (X : Term)
-    (h : __eo_typeof_re_mult X = Term.UOp UserOp.RegLan) :
-    X = Term.UOp UserOp.RegLan := by
-  unfold __eo_typeof_re_mult at h
-  split at h
-  · rfl
-  · cases h
-
 /-- Inversion of the `re.loop` type rule: a non-stuck result forces the two
 bounds to satisfy `> -1` and the body type to be `RegLan`. -/
 theorem typeof_re_loop_inv (T1 l T2 h T3 : Term)
@@ -311,10 +249,10 @@ theorem typeof_re_loop_inv (T1 l T2 h T3 : Term)
   split at hNe
   · exact absurd rfl hNe
   · exact absurd rfl hNe
-  · refine ⟨eo_requires_arg_eq_of_ne_stuck hNe, ?_, rfl⟩
-    have hReqInner := eo_requires_eq_result_of_ne_stuck _ _ _ hNe
+  · refine ⟨eo_requires_args_eq hNe, ?_, rfl⟩
+    have hReqInner := eo_requires_result_eq _ _ _ hNe
     rw [hReqInner] at hNe
-    exact eo_requires_arg_eq_of_ne_stuck hNe
+    exact eo_requires_args_eq hNe
   · exact absurd rfl hNe
 
 /-- Well-typedness of the conclusion, given non-negative literal bounds and a
@@ -447,7 +385,8 @@ by
                     -- `__eo_typeof (re_mult a3) = RegLan` ⟹ `__eo_typeof a3 = RegLan`.
                     have hMultArg :
                         __eo_typeof_re_mult (__eo_typeof a3) = Term.UOp UserOp.RegLan := hT3eq
-                    exact typeof_re_mult_arg_reglan (__eo_typeof a3) hMultArg
+                    exact RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck (__eo_typeof a3)
+                      (by rw [hMultArg]; nofun)
                   obtain ⟨lo, hi, h1, h2, hlo, hhi, hA3Ty⟩ := hBounds
                   exact loop_has_bool_type_of_bounds a1 a2 a3 lo hi h1 h2 hlo hhi hA3Ty hA3Trans
                 show StepRuleProperties M

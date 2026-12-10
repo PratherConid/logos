@@ -359,8 +359,7 @@ theorem seq_binop_args_of_non_none
       | _ =>
           simp [hTy, __smtx_typeof_seq_op_2, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [hTy, __smtx_typeof_seq_op_2, h1, h2] at ht
+      simp [hTy, __smtx_typeof_seq_op_2, h1] at ht
 
 /-- Derives `seq_binop_args` from `non_none` for `seq_op_2_ret`. -/
 theorem seq_binop_args_of_non_none_ret
@@ -386,8 +385,7 @@ theorem seq_binop_args_of_non_none_ret
       | _ =>
           simp [hTy, __smtx_typeof_seq_op_2_ret, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [hTy, __smtx_typeof_seq_op_2_ret, h1, h2] at ht
+      simp [hTy, __smtx_typeof_seq_op_2_ret, h1] at ht
 
 /-- Derives `seq_triop_args` from `non_none`. -/
 theorem seq_triop_args_of_non_none
@@ -440,8 +438,7 @@ theorem seq_nth_args_of_non_none
       | _ =>
           simp [__smtx_typeof_seq_nth, h1, h2] at ht'
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_seq_nth, h1, h2] at ht'
+      simp [__smtx_typeof_seq_nth, h1] at ht'
 
 /-- Derives `seq_cons_typed` from `typeof_seq_value`. -/
 theorem seq_cons_typed_of_typeof_seq_value
@@ -623,8 +620,7 @@ theorem str_at_args_of_non_none
         simp [__smtx_typeof_str_at, h1, h2] at ht'
       exact ⟨T, rfl, rfl⟩
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [__smtx_typeof_str_at, h1, h2] at ht'
+      simp [__smtx_typeof_str_at, h1] at ht'
 
 /-- Derives `str_update_args` from `non_none`. -/
 theorem str_update_args_of_non_none
@@ -684,9 +680,10 @@ theorem reglan_binop_args_of_non_none
     (ht : term_has_non_none_type (op t1 t2)) :
     __smtx_typeof t1 = SmtType.RegLan ∧ __smtx_typeof t2 = SmtType.RegLan := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
+  by_cases h1 : __smtx_typeof t1 = SmtType.RegLan <;>
+    by_cases h2 : __smtx_typeof t2 = SmtType.RegLan <;>
     simp [hTy, native_ite, native_Teq, h1, h2] at ht
-  exact ⟨rfl, rfl⟩
+  exact ⟨h1, h2⟩
 
 /-- Derives `re_exp_arg` from `non_none`. -/
 theorem re_exp_arg_of_non_none
@@ -793,8 +790,7 @@ theorem seq_char_binop_args_of_non_none
       | _ =>
           simp [hTy, native_ite, native_Teq, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [hTy, native_ite, native_Teq, h1] at ht
+      simp [hTy, native_ite, native_Teq, h1] at ht
 
 /-- Derives `seq_char_reglan_args` from `non_none`. -/
 theorem seq_char_reglan_args_of_non_none
@@ -821,8 +817,7 @@ theorem seq_char_reglan_args_of_non_none
       | _ =>
           simp [hTy, native_ite, native_Teq, h1, h2] at ht
   | _ =>
-      cases h2 : __smtx_typeof t2 <;>
-        simp [hTy, native_ite, native_Teq, h1] at ht
+      simp [hTy, native_ite, native_Teq, h1] at ht
 
 /-- Derives `str_replace_re_args` from `non_none`. -/
 theorem str_replace_re_args_of_non_none
@@ -1041,7 +1036,9 @@ constructor specialised to `Int`. -/
 theorem seq_diff_typeof_fn_eq (A B : SmtType) :
     __smtx_typeof_seq_diff A B =
       __smtx_typeof_seq_op_2_ret A B SmtType.Int := by
-  cases A <;> cases B <;> rfl
+  cases A with
+  | Seq T1 => cases B <;> rfl
+  | _ => rfl
 
 /-- Rewrites the typing equation for `seq_diff`. Its result type matches the generic
 sequence binary-op return type with `Int`, so the existing seq helpers apply. -/

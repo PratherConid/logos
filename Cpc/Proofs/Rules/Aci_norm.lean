@@ -7,6 +7,7 @@ public import Cpc.Proofs.RuleSupport.RegexSupport
 import all Cpc.Proofs.RuleSupport.RegexSupport
 public import Cpc.Proofs.RuleSupport.StrConcatSupport
 import all Cpc.Proofs.RuleSupport.StrConcatSupport
+import Cpc.Proofs.RuleSupport.CnfSupport
 
 open Eo
 open SmtEval
@@ -180,18 +181,6 @@ private theorem eo_ite_else_eq_true_of_cond_ne_true
   · exact False.elim (hNe hThen.1)
   · exact hElse
 
-private theorem eo_and_eq_true_cases_local (x y : Term) :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  intro h
-  unfold __eo_and at h
-  split at h
-  · simpa [native_and] using h
-  · -- The bit-vector arm gives a bit-vector or `Stuck`, never a Boolean.
-    simp [__eo_requires, native_ite, native_teq] at h
-    split at h <;> cases h
-  · cases h
-
 /-- An `__eo_list_meq` that is `true` has its two `__eo_list_minclude_rec`
 checks `true`; what it requires besides is that the lists end in the same nil. -/
 private theorem eo_list_meq_and_of_eq_true {f a b : Term}
@@ -231,9 +220,7 @@ private theorem list_meq_left_is_list_true (f a b : Term) :
           (__eo_list_minclude_rec ys xs (Term.Boolean true)) =
         Term.Boolean true := by
     simpa [xs, ys] using eo_list_meq_and_of_eq_true hMeq
-  have hIncl := (eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec xs ys (Term.Boolean true))
-    (__eo_list_minclude_rec ys xs (Term.Boolean true)) hAnd).1
+  have hIncl := (eo_and_eq_true_both hAnd).1
   have hXsNe : xs ≠ Term.Stuck := by
     intro hXs
     rw [hXs] at hIncl
@@ -255,9 +242,7 @@ private theorem list_meq_right_is_list_true (f a b : Term) :
           (__eo_list_minclude_rec ys xs (Term.Boolean true)) =
         Term.Boolean true := by
     simpa [xs, ys] using eo_list_meq_and_of_eq_true hMeq
-  have hIncl := (eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec xs ys (Term.Boolean true))
-    (__eo_list_minclude_rec ys xs (Term.Boolean true)) hAnd).2
+  have hIncl := (eo_and_eq_true_both hAnd).2
   have hYsNe : ys ≠ Term.Stuck := by
     intro hYs
     rw [hYs] at hIncl
@@ -770,119 +755,6 @@ private theorem eo_typeof_and_eq_bool_of_has_smt_translation (y x : Term) :
     (Term.Apply (Term.Apply (Term.UOp UserOp.and) y) x) hTrans
   exact TranslationProofs.eo_to_smt_type_eq_bool (hMatch.symm.trans hSmtTy)
 
-private theorem eo_has_bool_type_false_local :
-    RuleProofs.eo_has_bool_type (Term.Boolean false) := by
-  unfold RuleProofs.eo_has_bool_type
-  change __smtx_typeof (SmtTerm.Boolean false) = SmtType.Bool
-  rw [RuleProofs.typeof_boolean_eq]
-
-private theorem eo_has_bool_type_or_of_bool_args_local (A B : Term) :
-    RuleProofs.eo_has_bool_type A ->
-    RuleProofs.eo_has_bool_type B ->
-    RuleProofs.eo_has_bool_type
-      (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) := by
-  intro hA hB
-  unfold RuleProofs.eo_has_bool_type at hA hB ⊢
-  change __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
-    SmtType.Bool
-  rw [typeof_or_eq]
-  simp [hA, hB, native_ite, native_Teq]
-
-private theorem eo_has_bool_type_or_left_local (A B : Term) :
-    RuleProofs.eo_has_bool_type
-      (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) ->
-    RuleProofs.eo_has_bool_type A := by
-  intro hTy
-  unfold RuleProofs.eo_has_bool_type at hTy ⊢
-  change __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
-    SmtType.Bool at hTy
-  have hNN : term_has_non_none_type
-      (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) := by
-    unfold term_has_non_none_type
-    rw [hTy]
-    simp
-  exact (bool_binop_args_bool_of_non_none (op := SmtTerm.or)
-    (typeof_or_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).1
-
-private theorem eo_has_bool_type_or_right_local (A B : Term) :
-    RuleProofs.eo_has_bool_type
-      (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) ->
-    RuleProofs.eo_has_bool_type B := by
-  intro hTy
-  unfold RuleProofs.eo_has_bool_type at hTy ⊢
-  change __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) =
-    SmtType.Bool at hTy
-  have hNN : term_has_non_none_type
-      (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) := by
-    unfold term_has_non_none_type
-    rw [hTy]
-    simp
-  exact (bool_binop_args_bool_of_non_none (op := SmtTerm.or)
-    (typeof_or_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).2
-
-private theorem eo_interprets_bool_cases_local
-    (M : SmtModel) (hM : model_wf M) (t : Term) :
-  RuleProofs.eo_has_bool_type t ->
-  eo_interprets M t true ∨ eo_interprets M t false := by
-  intro hTy
-  rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM t hTy with
-    ⟨b, hEval⟩
-  cases b
-  · exact Or.inr (RuleProofs.eo_interprets_of_bool_eval M t false hTy hEval)
-  · exact Or.inl (RuleProofs.eo_interprets_of_bool_eval M t true hTy hEval)
-
-private theorem eo_interprets_or_left_intro_local
-    (M : SmtModel) (hM : model_wf M) (A B : Term) :
-  eo_interprets M A true ->
-  RuleProofs.eo_has_bool_type B ->
-  eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B)
-    true := by
-  intro hATrue hBBool
-  have hABool : RuleProofs.eo_has_bool_type A :=
-    RuleProofs.eo_has_bool_type_of_interprets_true M A hATrue
-  rw [RuleProofs.eo_interprets_iff_smt_interprets] at hATrue ⊢
-  change smt_interprets M (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) true
-  cases hATrue with
-  | intro_true hTyA hEvalA =>
-      refine smt_interprets.intro_true M _ ?_ ?_
-      · simpa [RuleProofs.eo_has_bool_type] using
-          eo_has_bool_type_or_of_bool_args_local A B hABool hBBool
-      · rw [RuleProofs.model_eval_or_eq]
-        rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM B hBBool with
-          ⟨b, hEvalB⟩
-        rw [hEvalA, hEvalB]
-        cases b <;> simp [__smtx_model_eval_or, SmtEval.native_or]
-
-private theorem eo_interprets_or_right_intro_local
-    (M : SmtModel) (hM : model_wf M) (A B : Term) :
-  RuleProofs.eo_has_bool_type A ->
-  eo_interprets M B true ->
-  eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B)
-    true := by
-  intro hABool hBTrue
-  have hBBool : RuleProofs.eo_has_bool_type B :=
-    RuleProofs.eo_has_bool_type_of_interprets_true M B hBTrue
-  rw [RuleProofs.eo_interprets_iff_smt_interprets] at hBTrue ⊢
-  change smt_interprets M (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) true
-  cases hBTrue with
-  | intro_true hTyB hEvalB =>
-      refine smt_interprets.intro_true M _ ?_ ?_
-      · simpa [RuleProofs.eo_has_bool_type] using
-          eo_has_bool_type_or_of_bool_args_local A B hABool hBBool
-      · rw [RuleProofs.model_eval_or_eq]
-        rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM A hABool with
-          ⟨a, hEvalA⟩
-        rw [hEvalA, hEvalB]
-        cases a <;> simp [__smtx_model_eval_or, SmtEval.native_or]
-
-private theorem eo_interprets_false_local (M : SmtModel) :
-    eo_interprets M (Term.Boolean false) false := by
-  rw [RuleProofs.eo_interprets_iff_smt_interprets]
-  change smt_interprets M (SmtTerm.Boolean false) false
-  refine smt_interprets.intro_false M (SmtTerm.Boolean false) ?_ ?_
-  · rw [RuleProofs.typeof_boolean_eq]
-  · rw [RuleProofs.model_eval_boolean_eq]
-
 private theorem eo_interprets_or_right_of_left_false_local
     (M : SmtModel) (hM : model_wf M) (A B : Term) :
   eo_interprets M A false ->
@@ -895,7 +767,7 @@ private theorem eo_interprets_or_right_of_left_false_local
       cases hOrTrue with
       | intro_true hTyOr hEvalOr =>
           have hBBool : RuleProofs.eo_has_bool_type B :=
-            eo_has_bool_type_or_right_local A B
+            RuleProofs.eo_has_bool_type_or_right A B
               (by simpa [RuleProofs.eo_has_bool_type] using hTyOr)
           refine smt_interprets.intro_true M (__eo_to_smt B) hBBool ?_
           change
@@ -929,51 +801,9 @@ private theorem eo_interprets_or_false_intro_local
       | intro_false _ hEvalB =>
           refine smt_interprets.intro_false M _ ?_ ?_
           · simpa [RuleProofs.eo_has_bool_type] using
-              eo_has_bool_type_or_of_bool_args_local A B hABool hBBool
+              RuleProofs.eo_has_bool_type_or_of_bool_args A B hABool hBBool
           · rw [RuleProofs.model_eval_or_eq, hEvalA, hEvalB]
             simp [__smtx_model_eval_or, SmtEval.native_or]
-
-private theorem eo_interprets_or_false_left_local
-    (M : SmtModel) (hM : model_wf M) (A B : Term) :
-  eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) false ->
-  eo_interprets M A false := by
-  intro hOrFalse
-  have hOrBool : RuleProofs.eo_has_bool_type
-      (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) :=
-    RuleProofs.eo_has_bool_type_of_interprets_false M _ hOrFalse
-  have hABool : RuleProofs.eo_has_bool_type A :=
-    eo_has_bool_type_or_left_local A B hOrBool
-  have hBBool : RuleProofs.eo_has_bool_type B :=
-    eo_has_bool_type_or_right_local A B hOrBool
-  rcases eo_interprets_bool_cases_local M hM A hABool with hATrue | hAFalse
-  · have hOrTrue :
-        eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B)
-          true :=
-      eo_interprets_or_left_intro_local M hM A B hATrue hBBool
-    exact False.elim
-      ((RuleProofs.eo_interprets_true_not_false M _ hOrTrue) hOrFalse)
-  · exact hAFalse
-
-private theorem eo_interprets_or_false_right_local
-    (M : SmtModel) (hM : model_wf M) (A B : Term) :
-  eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) false ->
-  eo_interprets M B false := by
-  intro hOrFalse
-  have hOrBool : RuleProofs.eo_has_bool_type
-      (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) :=
-    RuleProofs.eo_has_bool_type_of_interprets_false M _ hOrFalse
-  have hABool : RuleProofs.eo_has_bool_type A :=
-    eo_has_bool_type_or_left_local A B hOrBool
-  have hBBool : RuleProofs.eo_has_bool_type B :=
-    eo_has_bool_type_or_right_local A B hOrBool
-  rcases eo_interprets_bool_cases_local M hM B hBBool with hBTrue | hBFalse
-  · have hOrTrue :
-        eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B)
-          true :=
-      eo_interprets_or_right_intro_local M hM A B hABool hBTrue
-    exact False.elim
-      ((RuleProofs.eo_interprets_true_not_false M _ hOrTrue) hOrFalse)
-  · exact hBFalse
 
 private inductive AciOrClause : Term -> Prop where
   | false : AciOrClause (Term.Boolean false)
@@ -991,37 +821,17 @@ private theorem aciOrClause_get_nil_rec_ne_stuck {c : Term} :
   intro hClause
   induction hClause with
   | false =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_or_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq,
         native_not, SmtEval.native_not] using ih
 
-private theorem is_ok_true_of_ne_stuck_local {x : Term} :
-    x ≠ Term.Stuck ->
-    __eo_is_ok x = Term.Boolean true := by
-  intro hNe
-  cases x <;> simp [__eo_is_ok, native_teq, native_not, SmtEval.native_not] at hNe ⊢
-
-private theorem is_list_true_of_get_nil_rec_ne_stuck_local {f x : Term} :
-    __eo_get_nil_rec f x ≠ Term.Stuck ->
-    __eo_is_list f x = Term.Boolean true := by
-  intro hRec
-  have hF : f ≠ Term.Stuck := by
-    intro hF
-    subst f
-    simpa [__eo_get_nil_rec] using hRec
-  have hX : x ≠ Term.Stuck := by
-    intro hX
-    subst x
-    simpa [__eo_get_nil_rec] using hRec
-  simp [__eo_is_list, is_ok_true_of_ne_stuck_local hRec]
-
 private theorem aciOrClause_is_list_true {c : Term} :
     AciOrClause c ->
     __eo_is_list (Term.UOp UserOp.or) c = Term.Boolean true := by
   intro hClause
-  exact is_list_true_of_get_nil_rec_ne_stuck_local
+  exact eo_is_list_eq_true_of_get_nil_rec
     (aciOrClause_get_nil_rec_ne_stuck hClause)
 
 private theorem aciOrClause_get_nil_eq {c : Term} :
@@ -1030,7 +840,7 @@ private theorem aciOrClause_get_nil_eq {c : Term} :
   intro hClause
   induction hClause with
   | false =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_or_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -1047,7 +857,7 @@ private theorem aciOrClause_of_is_list_true {c : Term} :
       cases b
       · exact AciOrClause.false
       · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-          __eo_is_list_nil, native_ite, native_teq, native_not,
+          eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
           SmtEval.native_not] at hList
   | Apply f a =>
       cases f with
@@ -1061,18 +871,18 @@ private theorem aciOrClause_of_is_list_true {c : Term} :
               case or =>
                 exact AciOrClause.cons x a
                   (aciOrClause_of_is_list_true
-                    (is_list_true_of_get_nil_rec_ne_stuck_local hList))
+                    (eo_is_list_eq_true_of_get_nil_rec hList))
           | _ =>
               simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec,
                 __eo_requires, native_ite, native_teq,
                 native_not, SmtEval.native_not] at hList
       | _ =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | _ =>
       simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, native_ite, native_teq, native_not,
+        eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
         SmtEval.native_not] at hList
 
 private theorem aciOr_concat_rec_cons (x xs z : Term) :
@@ -1124,15 +934,15 @@ private theorem aciOr_concat_rec_preserves_bool_type {c1 c2 : Term} :
       exact hC2Bool
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_left x xs hC1Bool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_right x xs hC1Bool
       have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_concat_rec xs c2) :=
         ih hXsBool hC2Bool
       have hTailNe : __eo_list_concat_rec xs c2 ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
       rw [aciOr_concat_rec_cons x xs c2 hTailNe]
-      exact eo_has_bool_type_or_of_bool_args_local
+      exact RuleProofs.eo_has_bool_type_or_of_bool_args
         x (__eo_list_concat_rec xs c2) hXBool hTailBool
 
 private theorem aciOr_concat_preserves_clause {c1 c2 : Term} :
@@ -1186,23 +996,23 @@ private theorem aciOr_concat_rec_true_of_left_true
   | false =>
       exact False.elim
         ((RuleProofs.eo_interprets_true_not_false M _ hC1True)
-          (eo_interprets_false_local M))
+          (CnfSupport.eo_interprets_false M))
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_left x xs hC1Bool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_right x xs hC1Bool
       have hOrTrue :
           eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) x) xs)
             true := by
         simpa using hC1True
-      rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
+      rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
       · have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_concat_rec xs c2) :=
           aciOr_concat_rec_preserves_bool_type hXs hXsBool hC2Bool
         have hTailNe : __eo_list_concat_rec xs c2 ≠ Term.Stuck :=
           RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
         rw [aciOr_concat_rec_cons x xs c2 hTailNe]
-        exact eo_interprets_or_left_intro_local M hM
+        exact RuleProofs.eo_interprets_or_left_intro M hM
           x (__eo_list_concat_rec xs c2) hXTrue hTailBool
       · have hXsTrue : eo_interprets M xs true :=
           eo_interprets_or_right_of_left_false_local M hM x xs hXFalse hOrTrue
@@ -1213,7 +1023,7 @@ private theorem aciOr_concat_rec_true_of_left_true
         have hTailNe : __eo_list_concat_rec xs c2 ≠ Term.Stuck :=
           RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
         rw [aciOr_concat_rec_cons x xs c2 hTailNe]
-        exact eo_interprets_or_right_intro_local M hM
+        exact RuleProofs.eo_interprets_or_right_intro M hM
           x (__eo_list_concat_rec xs c2) hXBool hTailTrue
 
 private theorem aciOr_concat_rec_true_of_right_true
@@ -1233,9 +1043,9 @@ private theorem aciOr_concat_rec_true_of_right_true
       exact hC2True
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_left x xs hC1Bool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_right x xs hC1Bool
       have hTailTrue : eo_interprets M (__eo_list_concat_rec xs c2) true :=
         ih hXsBool hC2Bool hC2True
       have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_concat_rec xs c2) :=
@@ -1243,7 +1053,7 @@ private theorem aciOr_concat_rec_true_of_right_true
       have hTailNe : __eo_list_concat_rec xs c2 ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
       rw [aciOr_concat_rec_cons x xs c2 hTailNe]
-      exact eo_interprets_or_right_intro_local M hM
+      exact RuleProofs.eo_interprets_or_right_intro M hM
         x (__eo_list_concat_rec xs c2) hXBool hTailTrue
 
 private theorem aciOr_concat_true_of_left_true
@@ -1306,17 +1116,17 @@ private theorem aciOr_concat_rec_false_of_both_false
       exact hC2False
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_left x xs hC1Bool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hC1Bool
+        RuleProofs.eo_has_bool_type_or_right x xs hC1Bool
       have hOrFalse :
           eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.or) x) xs)
             false := by
         simpa using hC1False
       have hXFalse : eo_interprets M x false :=
-        eo_interprets_or_false_left_local M hM x xs hOrFalse
+        CnfSupport.eo_interprets_or_false_left M hM x xs hOrFalse
       have hXsFalse : eo_interprets M xs false :=
-        eo_interprets_or_false_right_local M hM x xs hOrFalse
+        CnfSupport.eo_interprets_or_false_right M hM x xs hOrFalse
       have hTailFalse : eo_interprets M (__eo_list_concat_rec xs c2) false :=
         ih hXsBool hC2Bool hXsFalse hC2False
       have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_concat_rec xs c2) :=
@@ -1361,9 +1171,9 @@ private theorem aciOr_concat_true_iff
   intro hC1 hC2 hC1Bool hC2Bool
   constructor
   · intro hConcatTrue
-    rcases eo_interprets_bool_cases_local M hM c1 hC1Bool with hC1True | hC1False
+    rcases CnfSupport.eo_interprets_bool_cases M hM c1 hC1Bool with hC1True | hC1False
     · exact Or.inl hC1True
-    · rcases eo_interprets_bool_cases_local M hM c2 hC2Bool with hC2True | hC2False
+    · rcases CnfSupport.eo_interprets_bool_cases M hM c2 hC2Bool with hC2True | hC2False
       · exact Or.inr hC2True
       · have hConcatFalse :
             eo_interprets M (__eo_list_concat (Term.UOp UserOp.or) c1 c2)
@@ -1391,14 +1201,6 @@ private theorem eo_eq_eq_true_of_eq_local {x y : Term} :
   subst y
   cases x <;> simp [__eo_eq, native_teq] at hX ⊢
 
-private theorem eo_eq_eq_false_of_ne_local {x y : Term} :
-    x ≠ y ->
-    x ≠ Term.Stuck ->
-    y ≠ Term.Stuck ->
-    __eo_eq x y = Term.Boolean false := by
-  intro hNe hX hY
-  simp [__eo_eq, native_teq, Ne.symm hNe]
-
 private theorem aciOr_erase_all_rec_preserves_clause {c e : Term} :
     AciOrClause c ->
     RuleProofs.eo_has_bool_type c ->
@@ -1410,9 +1212,9 @@ private theorem aciOr_erase_all_rec_preserves_clause {c e : Term} :
       simpa [__eo_list_erase_all_rec] using AciOrClause.false
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTail : AciOrClause (__eo_list_erase_all_rec xs e) :=
@@ -1431,7 +1233,7 @@ private theorem aciOr_erase_all_rec_preserves_clause {c e : Term} :
         rw [hStep]
         exact hTail
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -1453,12 +1255,12 @@ private theorem aciOr_erase_all_rec_preserves_bool_type {c e : Term} :
   intro hClause hCBool hE
   induction hClause generalizing e with
   | false =>
-      simpa [__eo_list_erase_all_rec] using eo_has_bool_type_false_local
+      simpa [__eo_list_erase_all_rec] using RuleProofs.eo_has_bool_type_false
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_erase_all_rec xs e) :=
@@ -1477,7 +1279,7 @@ private theorem aciOr_erase_all_rec_preserves_bool_type {c e : Term} :
         rw [hStep]
         exact hTailBool
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -1489,7 +1291,7 @@ private theorem aciOr_erase_all_rec_preserves_bool_type {c e : Term} :
           simp [__eo_list_erase_all_rec, __eo_prepend_if, __eo_not, hEqTerm,
             native_not]
         rw [hStep]
-        exact eo_has_bool_type_or_of_bool_args_local
+        exact RuleProofs.eo_has_bool_type_or_of_bool_args
           x (__eo_list_erase_all_rec xs e) hXBool hTailBool
 
 private theorem aciOr_erase_all_rec_true_of_lit_false
@@ -1506,12 +1308,12 @@ private theorem aciOr_erase_all_rec_true_of_lit_false
   | false =>
       exact False.elim
         ((RuleProofs.eo_interprets_true_not_false M _ hCTrue)
-          (eo_interprets_false_local M))
+          (CnfSupport.eo_interprets_false M))
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hOrTrue :
@@ -1541,7 +1343,7 @@ private theorem aciOr_erase_all_rec_true_of_lit_false
         rw [hStep]
         exact hTailTrue
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -1552,16 +1354,16 @@ private theorem aciOr_erase_all_rec_true_of_lit_false
                 (__eo_list_erase_all_rec xs e) := by
           simp [__eo_list_erase_all_rec, __eo_prepend_if, __eo_not, hEqTerm,
             native_not]
-        rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
+        rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
         · rw [hStep]
-          exact eo_interprets_or_left_intro_local M hM x
+          exact RuleProofs.eo_interprets_or_left_intro M hM x
             (__eo_list_erase_all_rec xs e) hXTrue hTailBool
         · have hXsTrue : eo_interprets M xs true :=
             eo_interprets_or_right_of_left_false_local M hM x xs hXFalse hOrTrue
           have hTailTrue : eo_interprets M (__eo_list_erase_all_rec xs e) true :=
             ih hXsBool hE hEBool hEFalse hXsTrue
           rw [hStep]
-          exact eo_interprets_or_right_intro_local M hM x
+          exact RuleProofs.eo_interprets_or_right_intro M hM x
             (__eo_list_erase_all_rec xs e) hXBool hTailTrue
 
 private theorem aciOr_erase_all_rec_true_implies_original_true
@@ -1577,9 +1379,9 @@ private theorem aciOr_erase_all_rec_true_implies_original_true
       simpa [__eo_list_erase_all_rec] using hEraseTrue
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTailBool :
@@ -1599,9 +1401,9 @@ private theorem aciOr_erase_all_rec_true_implies_original_true
         have hTailTrue : eo_interprets M (__eo_list_erase_all_rec xs e) true := by
           simpa [hStep] using hEraseTrue
         have hXsTrue : eo_interprets M xs true := ih hXsBool hE hTailTrue
-        exact eo_interprets_or_right_intro_local M hM x xs hXBool hXsTrue
+        exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hXsTrue
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -1617,13 +1419,13 @@ private theorem aciOr_erase_all_rec_true_implies_original_true
               (Term.Apply (Term.Apply (Term.UOp UserOp.or) x)
                 (__eo_list_erase_all_rec xs e)) true := by
           simpa [hStep] using hEraseTrue
-        rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
-        · exact eo_interprets_or_left_intro_local M hM x xs hXTrue hXsBool
+        rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
+        · exact RuleProofs.eo_interprets_or_left_intro M hM x xs hXTrue hXsBool
         · have hTailTrue : eo_interprets M (__eo_list_erase_all_rec xs e) true :=
             eo_interprets_or_right_of_left_false_local M hM x
               (__eo_list_erase_all_rec xs e) hXFalse hEraseOr
           have hXsTrue : eo_interprets M xs true := ih hXsBool hE hTailTrue
-          exact eo_interprets_or_right_intro_local M hM x xs hXBool hXsTrue
+          exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hXsTrue
 
 private theorem aciOr_setof_rec_structural {c : Term} :
     AciOrClause c ->
@@ -1634,12 +1436,12 @@ private theorem aciOr_setof_rec_structural {c : Term} :
   induction hClause with
   | false =>
       exact ⟨by simpa [__eo_list_setof_rec] using AciOrClause.false,
-        by simpa [__eo_list_setof_rec] using eo_has_bool_type_false_local⟩
+        by simpa [__eo_list_setof_rec] using RuleProofs.eo_has_bool_type_false⟩
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTailClause : AciOrClause (__eo_list_setof_rec xs) := (ih hXsBool).1
@@ -1665,7 +1467,7 @@ private theorem aciOr_setof_rec_structural {c : Term} :
       exact ⟨
         AciOrClause.cons x
           (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) hEraseClause,
-        eo_has_bool_type_or_of_bool_args_local x
+        RuleProofs.eo_has_bool_type_or_of_bool_args x
           (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) hXBool hEraseBool⟩
 
 private theorem aciOr_setof_rec_true
@@ -1679,12 +1481,12 @@ private theorem aciOr_setof_rec_true
   | false =>
       exact False.elim
         ((RuleProofs.eo_interprets_true_not_false M _ hCTrue)
-          (eo_interprets_false_local M))
+          (CnfSupport.eo_interprets_false M))
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hOrTrue :
@@ -1705,9 +1507,9 @@ private theorem aciOr_setof_rec_true
             Term.Apply (Term.Apply (Term.UOp UserOp.or) x)
               (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) := by
         simp [__eo_list_setof_rec, __eo_mk_apply]
-      rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
+      rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
       · rw [hStep]
-        exact eo_interprets_or_left_intro_local M hM x
+        exact RuleProofs.eo_interprets_or_left_intro M hM x
           (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) hXTrue hEraseBool
       · have hXsTrue : eo_interprets M xs true :=
           eo_interprets_or_right_of_left_false_local M hM x xs hXFalse hOrTrue
@@ -1719,7 +1521,7 @@ private theorem aciOr_setof_rec_true
           aciOr_erase_all_rec_true_of_lit_false M hM hTailStruct.1
             hTailStruct.2 hX hXBool hXFalse hSetXsTrue
         rw [hStep]
-        exact eo_interprets_or_right_intro_local M hM x
+        exact RuleProofs.eo_interprets_or_right_intro M hM x
           (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) hXBool hEraseTrue
 
 private theorem aciOr_setof_rec_true_implies_original_true
@@ -1734,9 +1536,9 @@ private theorem aciOr_setof_rec_true_implies_original_true
       simpa [__eo_list_setof_rec] using hSetTrue
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTailStruct := aciOr_setof_rec_structural hXs hXsBool
@@ -1758,8 +1560,8 @@ private theorem aciOr_setof_rec_true_implies_original_true
             (Term.Apply (Term.Apply (Term.UOp UserOp.or) x)
               (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x)) true := by
         simpa [hStep] using hSetTrue
-      rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
-      · exact eo_interprets_or_left_intro_local M hM x xs hXTrue hXsBool
+      rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
+      · exact RuleProofs.eo_interprets_or_left_intro M hM x xs hXTrue hXsBool
       · have hEraseTrue :
             eo_interprets M
               (__eo_list_erase_all_rec (__eo_list_setof_rec xs) x) true :=
@@ -1769,7 +1571,7 @@ private theorem aciOr_setof_rec_true_implies_original_true
           aciOr_erase_all_rec_true_implies_original_true M hM
             hTailStruct.1 hTailStruct.2 hX hEraseTrue
         have hXsTrue : eo_interprets M xs true := ih hXsBool hSetXsTrue
-        exact eo_interprets_or_right_intro_local M hM x xs hXBool hXsTrue
+        exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hXsTrue
 
 private theorem aciOr_setof_preserves_clause {c : Term} :
     AciOrClause c ->
@@ -1839,13 +1641,13 @@ private theorem aciOr_singleton_elim_preserves_bool_type {c : Term} :
       simpa [__eo_list_singleton_elim_2] using hCBool
   | cons x xs hXs =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       cases hXs with
       | false =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_eq, __eo_ite,
             native_ite, native_teq] using hXBool
       | cons y ys hYs =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_other_eq, __eo_ite,
             native_ite, native_teq] using hCBool
 
 private theorem aciOr_singleton_elim_true_iff
@@ -1867,7 +1669,7 @@ private theorem aciOr_singleton_elim_true_iff
       simp [__eo_list_singleton_elim_2]
   | cons x xs hXs =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       cases hXs with
       | false =>
           have hIff :
@@ -1877,10 +1679,10 @@ private theorem aciOr_singleton_elim_true_iff
                     (Term.Boolean false)) true) := by
             constructor
             · intro hXTrue
-              exact eo_interprets_or_left_intro_local M hM x (Term.Boolean false)
-                hXTrue eo_has_bool_type_false_local
+              exact RuleProofs.eo_interprets_or_left_intro M hM x (Term.Boolean false)
+                hXTrue RuleProofs.eo_has_bool_type_false
             · intro hOrTrue
-              rcases eo_interprets_bool_cases_local M hM x hXBool with
+              rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with
                 hXTrue | hXFalse
               · exact hXTrue
               · have hFalseTrue :
@@ -1889,11 +1691,11 @@ private theorem aciOr_singleton_elim_true_iff
                     x (Term.Boolean false) hXFalse hOrTrue
                 exact False.elim
                   ((RuleProofs.eo_interprets_true_not_false M _ hFalseTrue)
-                    (eo_interprets_false_local M))
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+                    (CnfSupport.eo_interprets_false M))
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_eq, __eo_ite,
             native_ite, native_teq] using hIff
       | cons y ys hYs =>
-          simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simp [__eo_list_singleton_elim_2, eo_is_list_nil_or_other_eq, __eo_ite,
             native_ite, native_teq]
 
 private theorem aciOr_list_erase_rec_cons_eq
@@ -1920,7 +1722,7 @@ private theorem aciOr_list_erase_rec_cons_ne
         (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [__eo_list_erase_rec, hEqTerm, __eo_ite, __eo_mk_apply,
       native_ite, native_teq, hRec] at hTail ⊢
@@ -1936,9 +1738,9 @@ private theorem aciOr_erase_rec_preserves_clause {c e : Term} :
       simpa [__eo_list_erase_rec] using AciOrClause.false
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hTail : AciOrClause (__eo_list_erase_rec xs e) :=
@@ -1972,12 +1774,12 @@ private theorem aciOr_erase_rec_preserves_bool_type {c e : Term} :
   intro hClause hCBool hE
   induction hClause generalizing e with
   | false =>
-      simpa [__eo_list_erase_rec] using eo_has_bool_type_false_local
+      simpa [__eo_list_erase_rec] using RuleProofs.eo_has_bool_type_false
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       by_cases hEq : x = e
@@ -1988,7 +1790,7 @@ private theorem aciOr_erase_rec_preserves_bool_type {c e : Term} :
         have hTailNe : __eo_list_erase_rec xs e ≠ Term.Stuck :=
           RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
         rw [aciOr_list_erase_rec_cons_ne x xs e hEq hX hE hTailNe]
-        exact eo_has_bool_type_or_of_bool_args_local
+        exact RuleProofs.eo_has_bool_type_or_of_bool_args
           x (__eo_list_erase_rec xs e) hXBool hTailBool
 
 private theorem aciOr_erase_preserves_bool_type {c e : Term} :
@@ -2014,9 +1816,9 @@ private theorem aciOr_get_elements_rec_ne_stuck {c : Term} :
       simp [__eo_get_elements_rec]
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hXsNe : __eo_get_elements_rec xs ≠ Term.Stuck := ih hXsBool
@@ -2045,30 +1847,30 @@ private theorem aciOr_erase_rec_true_implies_original_true
         simpa [__eo_list_erase_rec] using hEraseTrue
       exact False.elim
         ((RuleProofs.eo_interprets_true_not_false M _ this)
-          (eo_interprets_false_local M))
+          (CnfSupport.eo_interprets_false M))
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       by_cases hEq : x = e
       · rw [aciOr_list_erase_rec_cons_eq x xs e hEq hX hE] at hEraseTrue
-        exact eo_interprets_or_right_intro_local M hM x xs hXBool hEraseTrue
+        exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hEraseTrue
       · have hTailBool : RuleProofs.eo_has_bool_type (__eo_list_erase_rec xs e) :=
           aciOr_erase_rec_preserves_bool_type hXs hXsBool hE
         have hTailNe : __eo_list_erase_rec xs e ≠ Term.Stuck :=
           RuleProofs.term_ne_stuck_of_has_bool_type _ hTailBool
         rw [aciOr_list_erase_rec_cons_ne x xs e hEq hX hE hTailNe] at hEraseTrue
-        rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
-        · exact eo_interprets_or_left_intro_local M hM x xs hXTrue hXsBool
+        rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
+        · exact RuleProofs.eo_interprets_or_left_intro M hM x xs hXTrue hXsBool
         · have hTailTrue : eo_interprets M (__eo_list_erase_rec xs e) true :=
             eo_interprets_or_right_of_left_false_local M hM x
               (__eo_list_erase_rec xs e) hXFalse hEraseTrue
           have hXsTrue : eo_interprets M xs true :=
             ih hXsBool hE hTailTrue
-          exact eo_interprets_or_right_intro_local M hM x xs hXBool hXsTrue
+          exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hXsTrue
 
 private theorem aciOr_erase_true_implies_original_true
     (M : SmtModel) (hM : model_wf M) {c e : Term} :
@@ -2104,15 +1906,15 @@ private theorem aciOr_erase_rec_changed_and_lit_true_implies_clause_true
       simp [__eo_list_erase_rec]
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       by_cases hEq : x = e
       · have hXTrue : eo_interprets M x true := by
           simpa [hEq] using hETrue
-        exact eo_interprets_or_left_intro_local M hM x xs hXTrue hXsBool
+        exact RuleProofs.eo_interprets_or_left_intro M hM x xs hXTrue hXsBool
       · have hTailChanged : __eo_list_erase_rec xs e ≠ xs := by
           intro hTailEq
           have hTailBool :
@@ -2123,11 +1925,11 @@ private theorem aciOr_erase_rec_changed_and_lit_true_implies_clause_true
           apply hChanged
           rw [aciOr_list_erase_rec_cons_ne x xs e hEq hX hE hTailNe,
             hTailEq]
-        rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
-        · exact eo_interprets_or_left_intro_local M hM x xs hXTrue hXsBool
+        rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
+        · exact RuleProofs.eo_interprets_or_left_intro M hM x xs hXTrue hXsBool
         · have hXsTrue : eo_interprets M xs true :=
             ih hXsBool hE hEBool hETrue hTailChanged
-          exact eo_interprets_or_right_intro_local M hM x xs hXBool hXsTrue
+          exact RuleProofs.eo_interprets_or_right_intro M hM x xs hXBool hXsTrue
 
 private theorem aciOr_erase_changed_and_lit_true_implies_clause_true
     (M : SmtModel) (hM : model_wf M) {c e : Term} :
@@ -2162,9 +1964,9 @@ private theorem aciOr_get_elements_erase_rec_eq {c e : Term} :
       simp [__eo_list_erase_rec, __eo_get_elements_rec]
   | cons x xs hXs ih =>
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_left x xs hCBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hCBool
+        RuleProofs.eo_has_bool_type_or_right x xs hCBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hElemsXsNe : __eo_get_elements_rec xs ≠ Term.Stuck :=
@@ -2189,7 +1991,7 @@ private theorem aciOr_get_elements_erase_rec_eq {c e : Term} :
           rw [← ih hXsBool hE]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hX hE
+          eo_eq_eq_false_of_distinct hEq hX hE
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -2231,15 +2033,15 @@ private theorem aciOr_true_of_minclude_true
   | false =>
       exfalso
       exact (RuleProofs.eo_interprets_true_not_false M _ hDTrue)
-        (eo_interprets_false_local M)
+        (CnfSupport.eo_interprets_false M)
   | cons x xs hXs ih =>
       have hDClause :
           AciOrClause (Term.Apply (Term.Apply (Term.UOp UserOp.or) x) xs) :=
         AciOrClause.cons x xs hXs
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_left_local x xs hDBool
+        RuleProofs.eo_has_bool_type_or_left x xs hDBool
       have hXsBool : RuleProofs.eo_has_bool_type xs :=
-        eo_has_bool_type_or_right_local x xs hDBool
+        RuleProofs.eo_has_bool_type_or_right x xs hDBool
       have hX : x ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_bool_type x hXBool
       have hElemsCNe : __eo_get_elements_rec c ≠ Term.Stuck :=
@@ -2277,7 +2079,7 @@ private theorem aciOr_true_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -2311,7 +2113,7 @@ private theorem aciOr_true_of_minclude_true
         simpa [eo_list_minclude_eq_of_nil_eq (eo_list_minclude_tail_nil_eq hIncl (aciOrClause_is_list_true hEraseClause)), aciOrClause_is_list_true hEraseClause,
           aciOrClause_is_list_true hXs, __eo_requires, native_ite, native_teq,
           native_not, SmtEval.native_not, hGetErase] using hTailInclRec
-      rcases eo_interprets_bool_cases_local M hM x hXBool with hXTrue | hXFalse
+      rcases CnfSupport.eo_interprets_bool_cases M hM x hXBool with hXTrue | hXFalse
       · exact aciOr_erase_changed_and_lit_true_implies_clause_true M hM
           hC hCBool hX hXBool hXTrue hEraseChanged
       · have hXsTrue : eo_interprets M xs true :=
@@ -2345,11 +2147,7 @@ private theorem aciOr_list_meq_true_iff
     simpa [aciOrClause_is_list_true hC,
       aciOrClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.or) c d = Term.Boolean true := by
     simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciOrClause_is_list_true hC,
@@ -2384,7 +2182,7 @@ private theorem aciAndClause_get_nil_rec_ne_stuck {c : Term} :
   intro hClause
   induction hClause with
   | true =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq,
@@ -2394,7 +2192,7 @@ private theorem aciAndClause_is_list_true {c : Term} :
     AciAndClause c ->
     __eo_is_list (Term.UOp UserOp.and) c = Term.Boolean true := by
   intro hClause
-  exact is_list_true_of_get_nil_rec_ne_stuck_local
+  exact eo_is_list_eq_true_of_get_nil_rec
     (aciAndClause_get_nil_rec_ne_stuck hClause)
 
 private theorem aciAndClause_get_nil_eq {c : Term} :
@@ -2403,7 +2201,7 @@ private theorem aciAndClause_get_nil_eq {c : Term} :
   intro hClause
   induction hClause with
   | true =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -2419,7 +2217,7 @@ private theorem aciAndClause_of_is_list_true {c : Term} :
   | Boolean b =>
       cases b
       · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-          __eo_is_list_nil, native_ite, native_teq, native_not,
+          eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
           SmtEval.native_not] at hList
       · exact AciAndClause.true
   | Apply f a =>
@@ -2434,18 +2232,18 @@ private theorem aciAndClause_of_is_list_true {c : Term} :
               case and =>
                 exact AciAndClause.cons x a
                   (aciAndClause_of_is_list_true
-                    (is_list_true_of_get_nil_rec_ne_stuck_local hList))
+                    (eo_is_list_eq_true_of_get_nil_rec hList))
           | _ =>
               simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec,
                 __eo_requires, native_ite, native_teq,
                 native_not, SmtEval.native_not] at hList
       | _ =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | _ =>
       simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, native_ite, native_teq, native_not,
+        eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
         SmtEval.native_not] at hList
 
 private theorem aciAnd_concat_rec_cons (x xs z : Term) :
@@ -2649,7 +2447,7 @@ private theorem aciAnd_erase_all_rec_preserves_clause {c e : Term} :
         rw [hStep]
         exact hTail
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -2695,7 +2493,7 @@ private theorem aciAnd_erase_all_rec_preserves_bool_type {c e : Term} :
         rw [hStep]
         exact hTailBool
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -2749,7 +2547,7 @@ private theorem aciAnd_erase_all_rec_true_of_lit_true
         rw [hStep]
         exact ih hXsBool hE hETrue hXsTrue
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -2804,7 +2602,7 @@ private theorem aciAnd_erase_all_rec_true_implies_original_true
           simpa [hEq] using hETrue
         exact RuleProofs.eo_interprets_and_intro M x xs hXTrue hXsTrue
       · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local (by
+          eo_eq_eq_false_of_distinct (by
             intro hEx
             apply hEq
             exact hEx.symm) hE hX
@@ -2998,10 +2796,10 @@ private theorem aciAnd_singleton_elim_preserves_bool_type {c : Term} :
         RuleProofs.eo_has_bool_type_and_left x xs hCBool
       cases hXs with
       | true =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_eq, __eo_ite,
             native_ite, native_teq] using hXBool
       | cons y ys hYs =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_other_eq, __eo_ite,
             native_ite, native_teq] using hCBool
 
 private theorem aciAnd_singleton_elim_true_iff
@@ -3038,10 +2836,10 @@ private theorem aciAnd_singleton_elim_true_iff
             · intro hAndTrue
               exact RuleProofs.eo_interprets_and_left M x (Term.Boolean true)
                 hAndTrue
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_eq, __eo_ite,
             native_ite, native_teq] using hIff
       | cons y ys hYs =>
-          simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simp [__eo_list_singleton_elim_2, eo_is_list_nil_and_other_eq, __eo_ite,
             native_ite, native_teq]
 
 private theorem aciAnd_list_erase_rec_cons_eq
@@ -3068,7 +2866,7 @@ private theorem aciAnd_list_erase_rec_cons_ne
         (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [__eo_list_erase_rec, hEqTerm, __eo_ite, __eo_mk_apply,
       native_ite, native_teq, hRec] at hTail ⊢
@@ -3326,7 +3124,7 @@ private theorem aciAnd_get_elements_erase_rec_eq {c e : Term} :
           rw [← ih hXsBool hE]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hX hE
+          eo_eq_eq_false_of_distinct hEq hX hE
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -3412,7 +3210,7 @@ private theorem aciAnd_true_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -3474,11 +3272,7 @@ private theorem aciAnd_list_meq_true_iff
     simpa [aciAndClause_is_list_true hC,
       aciAndClause_is_list_true hD, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.and) c d = Term.Boolean true := by
     simpa [(eo_list_minclude_eq_of_meq_true hMeq).1, aciAndClause_is_list_true hC,
@@ -3506,32 +3300,9 @@ private theorem smt_value_rel_of_bool_interprets_iff
     (__smtx_model_eval M (__eo_to_smt a))
     (__smtx_model_eval M (__eo_to_smt b)) := by
   intro hABool hBBool hIff
-  rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM a hABool with
-    ⟨av, hAEval⟩
-  rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM b hBBool with
-    ⟨bv, hBEval⟩
-  rw [RuleProofs.smt_value_rel_iff_model_eval_eq_true]
-  cases av <;> cases bv
-  · rw [hAEval, hBEval]
-    simp [__smtx_model_eval_eq, native_veq]
-  · have hBTrue : eo_interprets M b true :=
-      RuleProofs.eo_interprets_of_bool_eval M b true hBBool hBEval
-    have hATrue : eo_interprets M a true := hIff.mpr hBTrue
-    rw [RuleProofs.eo_interprets_iff_smt_interprets] at hATrue
-    cases hATrue with
-    | intro_true _ hAEvalTrue =>
-        rw [hAEval] at hAEvalTrue
-        cases hAEvalTrue
-  · have hATrue : eo_interprets M a true :=
-      RuleProofs.eo_interprets_of_bool_eval M a true hABool hAEval
-    have hBTrue : eo_interprets M b true := hIff.mp hATrue
-    rw [RuleProofs.eo_interprets_iff_smt_interprets] at hBTrue
-    cases hBTrue with
-    | intro_true _ hBEvalTrue =>
-        rw [hBEval] at hBEvalTrue
-        cases hBEvalTrue
-  · rw [hAEval, hBEval]
-    simp [__smtx_model_eval_eq, native_veq]
+  -- The two values are equal, and `smt_value_rel` is reflexive.
+  rw [RuleProofs.eo_eval_eq_of_interprets_true_iff M hM a b hABool hBBool hIff]
+  exact RuleProofs.smt_value_rel_refl _
 
 private theorem smt_value_rel_of_aciOr_list_meq
     (M : SmtModel) (hM : model_wf M) {c d : Term} :
@@ -3570,7 +3341,7 @@ private theorem eo_interprets_or_false_iff
   intro hABool
   constructor
   · intro hOrTrue
-    rcases eo_interprets_bool_cases_local M hM a hABool with
+    rcases CnfSupport.eo_interprets_bool_cases M hM a hABool with
       hATrue | hAFalse
     · exact hATrue
     · exfalso
@@ -3586,8 +3357,8 @@ private theorem eo_interprets_or_false_iff
               rw [RuleProofs.model_eval_or_eq, hEvalA, RuleProofs.model_eval_boolean_eq] at hEvalOr
               simp [__smtx_model_eval_or, SmtEval.native_or] at hEvalOr
   · intro hATrue
-    exact eo_interprets_or_left_intro_local M hM a (Term.Boolean false)
-      hATrue eo_has_bool_type_false_local
+    exact RuleProofs.eo_interprets_or_left_intro M hM a (Term.Boolean false)
+      hATrue RuleProofs.eo_has_bool_type_false
 
 private theorem eo_interprets_and_true_iff
     (M : SmtModel) (a : Term) :
@@ -3699,12 +3470,12 @@ private theorem aciOr_l1_or_false_structural (t : Term) :
         native_teq] using AciOrClause.false,
       by
         simpa [__eo_l_1___get_ai_norm_rec, __eo_ite, __eo_eq, native_ite,
-          native_teq] using eo_has_bool_type_false_local⟩
+          native_teq] using RuleProofs.eo_has_bool_type_false⟩
   · have hNe : t ≠ Term.Stuck := RuleProofs.term_ne_stuck_of_has_bool_type t hBool
     rw [aci_norm_l1_or_false_eq_of_ne_false t hNe hFalse]
     exact ⟨AciOrClause.cons t (Term.Boolean false) AciOrClause.false,
-      eo_has_bool_type_or_of_bool_args_local t (Term.Boolean false) hBool
-        eo_has_bool_type_false_local⟩
+      RuleProofs.eo_has_bool_type_or_of_bool_args t (Term.Boolean false) hBool
+        RuleProofs.eo_has_bool_type_false⟩
 
 private theorem aciOr_l1_or_false_true_iff
     (M : SmtModel) (hM : model_wf M) (t : Term) :
@@ -3730,9 +3501,9 @@ private theorem aciOr_get_ai_norm_rec_structural :
         (__get_ai_norm_rec (Term.UOp UserOp.or) (Term.Boolean false) t)
   | Term.Apply (Term.Apply (Term.UOp UserOp.or) y) x, hBool => by
       have hYBool : RuleProofs.eo_has_bool_type y :=
-        eo_has_bool_type_or_left_local y x hBool
+        RuleProofs.eo_has_bool_type_or_left y x hBool
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_right_local y x hBool
+        RuleProofs.eo_has_bool_type_or_right y x hBool
       have hYStruct := aciOr_get_ai_norm_rec_structural y hYBool
       have hXStruct := aciOr_get_ai_norm_rec_structural x hXBool
       have hConcatClause :
@@ -3774,9 +3545,9 @@ private theorem aciOr_get_ai_norm_rec_structural :
             cases op
             case or =>
               have hYBool : RuleProofs.eo_has_bool_type y :=
-                eo_has_bool_type_or_left_local y x hBool
+                RuleProofs.eo_has_bool_type_or_left y x hBool
               have hXBool : RuleProofs.eo_has_bool_type x :=
-                eo_has_bool_type_or_right_local y x hBool
+                RuleProofs.eo_has_bool_type_or_right y x hBool
               have hYStruct := aciOr_get_ai_norm_rec_structural y hYBool
               have hXStruct := aciOr_get_ai_norm_rec_structural x hXBool
               have hConcatClause :
@@ -3838,9 +3609,9 @@ private theorem aciOr_get_ai_norm_rec_true_iff
       eo_interprets M t true)
   | Term.Apply (Term.Apply (Term.UOp UserOp.or) y) x, hBool => by
       have hYBool : RuleProofs.eo_has_bool_type y :=
-        eo_has_bool_type_or_left_local y x hBool
+        RuleProofs.eo_has_bool_type_or_left y x hBool
       have hXBool : RuleProofs.eo_has_bool_type x :=
-        eo_has_bool_type_or_right_local y x hBool
+        RuleProofs.eo_has_bool_type_or_right y x hBool
       have hYStruct := aciOr_get_ai_norm_rec_structural y hYBool
       have hXStruct := aciOr_get_ai_norm_rec_structural x hXBool
       have hConcatClause :
@@ -3899,9 +3670,9 @@ private theorem aciOr_get_ai_norm_rec_true_iff
             using hNormTrue
         have hConcatTrue := hSetForward hSetTrue
         rcases hConcatIff.mp hConcatTrue with hYNormTrue | hXNormTrue
-        · exact eo_interprets_or_left_intro_local M hM y x
+        · exact RuleProofs.eo_interprets_or_left_intro M hM y x
             (hYIff.mp hYNormTrue) hXBool
-        · exact eo_interprets_or_right_intro_local M hM y x
+        · exact RuleProofs.eo_interprets_or_right_intro M hM y x
             hYBool (hXIff.mp hXNormTrue)
       · intro hOrTrue
         have hConcatTrue :
@@ -3910,7 +3681,7 @@ private theorem aciOr_get_ai_norm_rec_true_iff
                 (__get_ai_norm_rec (Term.UOp UserOp.or) (Term.Boolean false) y)
                 (__get_ai_norm_rec (Term.UOp UserOp.or) (Term.Boolean false) x))
               true := by
-          rcases eo_interprets_bool_cases_local M hM y hYBool with hYTrue | hYFalse
+          rcases CnfSupport.eo_interprets_bool_cases M hM y hYBool with hYTrue | hYFalse
           · exact hConcatIff.mpr (Or.inl (hYIff.mpr hYTrue))
           · have hXTrue : eo_interprets M x true :=
               eo_interprets_or_right_of_left_false_local M hM y x hYFalse hOrTrue
@@ -3928,9 +3699,9 @@ private theorem aciOr_get_ai_norm_rec_true_iff
             cases op
             case or =>
               have hYBool : RuleProofs.eo_has_bool_type y :=
-                eo_has_bool_type_or_left_local y x hBool
+                RuleProofs.eo_has_bool_type_or_left y x hBool
               have hXBool : RuleProofs.eo_has_bool_type x :=
-                eo_has_bool_type_or_right_local y x hBool
+                RuleProofs.eo_has_bool_type_or_right y x hBool
               have hYStruct := aciOr_get_ai_norm_rec_structural y hYBool
               have hXStruct := aciOr_get_ai_norm_rec_structural x hXBool
               have hConcatClause :
@@ -3990,9 +3761,9 @@ private theorem aciOr_get_ai_norm_rec_true_iff
                     using hNormTrue
                 have hConcatTrue := hSetForward hSetTrue
                 rcases hConcatIff.mp hConcatTrue with hYNormTrue | hXNormTrue
-                · exact eo_interprets_or_left_intro_local M hM y x
+                · exact RuleProofs.eo_interprets_or_left_intro M hM y x
                     (hYIff.mp hYNormTrue) hXBool
-                · exact eo_interprets_or_right_intro_local M hM y x
+                · exact RuleProofs.eo_interprets_or_right_intro M hM y x
                     hYBool (hXIff.mp hXNormTrue)
               · intro hOrTrue
                 have hConcatTrue :
@@ -4001,7 +3772,7 @@ private theorem aciOr_get_ai_norm_rec_true_iff
                         (__get_ai_norm_rec (Term.UOp UserOp.or) (Term.Boolean false) y)
                         (__get_ai_norm_rec (Term.UOp UserOp.or) (Term.Boolean false) x))
                       true := by
-                  rcases eo_interprets_bool_cases_local M hM y hYBool with hYTrue | hYFalse
+                  rcases CnfSupport.eo_interprets_bool_cases M hM y hYBool with hYTrue | hYFalse
                   · exact hConcatIff.mpr (Or.inl (hYIff.mpr hYTrue))
                   · have hXTrue : eo_interprets M x true :=
                       eo_interprets_or_right_of_left_false_local M hM y x hYFalse
@@ -4053,7 +3824,7 @@ private theorem eo_has_bool_type_get_ai_norm_or
       (__get_ai_norm_rec (Term.UOp UserOp.or) (__eo_nil (Term.UOp UserOp.or)
         (__eo_typeof t)) t))
   rw [hTypeof]
-  simpa [__eo_nil] using
+  simpa [eo_nil_or_eq] using
     aciOr_singleton_elim_preserves_bool_type hRecStruct.1 hRecStruct.2
 
 private theorem smt_value_rel_get_ai_norm_or
@@ -4084,7 +3855,7 @@ private theorem smt_value_rel_get_ai_norm_or
         (__get_ai_norm_rec (Term.UOp UserOp.or) (__eo_nil (Term.UOp UserOp.or)
           (__eo_typeof t)) t))
     rw [hTypeof]
-    simpa [__eo_nil] using
+    simpa [eo_nil_or_eq] using
       aciOr_singleton_elim_preserves_bool_type hRecStruct.1 hRecStruct.2
   apply smt_value_rel_of_bool_interprets_iff M hM
   · exact hBool
@@ -4104,7 +3875,7 @@ private theorem smt_value_rel_get_ai_norm_or
             (__get_ai_norm_rec (Term.UOp UserOp.or) (__eo_nil (Term.UOp UserOp.or)
               (__eo_typeof t)) t)) true)
     rw [hTypeof]
-    simpa [__eo_nil] using hSingletonIff.symm
+    simpa [eo_nil_or_eq] using hSingletonIff.symm
 
 private theorem smt_value_rel_of_or_payload_list_meq
     (M : SmtModel) (hM : model_wf M)
@@ -4508,7 +4279,7 @@ private theorem eo_has_bool_type_get_ai_norm_and
       (__get_ai_norm_rec (Term.UOp UserOp.and) (__eo_nil (Term.UOp UserOp.and)
         (__eo_typeof t)) t))
   rw [hTypeof]
-  simpa [__eo_nil] using
+  simpa [eo_nil_and_eq] using
     aciAnd_singleton_elim_preserves_bool_type hRecStruct.1 hRecStruct.2
 
 private theorem smt_value_rel_get_ai_norm_and
@@ -4539,7 +4310,7 @@ private theorem smt_value_rel_get_ai_norm_and
         (__get_ai_norm_rec (Term.UOp UserOp.and) (__eo_nil (Term.UOp UserOp.and)
           (__eo_typeof t)) t))
     rw [hTypeof]
-    simpa [__eo_nil] using
+    simpa [eo_nil_and_eq] using
       aciAnd_singleton_elim_preserves_bool_type hRecStruct.1 hRecStruct.2
   apply smt_value_rel_of_bool_interprets_iff M hM
   · exact hBool
@@ -4559,7 +4330,7 @@ private theorem smt_value_rel_get_ai_norm_and
             (__get_ai_norm_rec (Term.UOp UserOp.and) (__eo_nil (Term.UOp UserOp.and)
               (__eo_typeof t)) t)) true)
     rw [hTypeof]
-    simpa [__eo_nil] using hSingletonIff.symm
+    simpa [eo_nil_and_eq] using hSingletonIff.symm
 
 private theorem smt_value_rel_of_and_payload_list_meq
     (M : SmtModel) (hM : model_wf M)
@@ -4918,7 +4689,7 @@ private theorem strConcat_l1_eq_concat_of_ne_id (id t : Term) :
       mkStrConcat t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -6739,7 +6510,7 @@ private theorem bvAnd_l1_eq_and_of_ne_id (id t : Term) :
       mkBvAnd t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -6905,7 +6676,7 @@ private theorem bvAnd_list_concat_rec_rel_eval
           have hNilAllOnes :
               BitVec.ofInt w nnil = BitVec.allOnes w := by
             cases nil <;>
-              simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_to_z,
+              simp [eo_is_list_nil_bvand_eq, __eo_is_list_nil_bvand, __eo_to_z,
                 __eo_not, __eo_is_eq, native_and, native_not, native_teq] at hNilTrue
             case Binary wb nb =>
               have hEvalEq :
@@ -7071,7 +6842,7 @@ private theorem bvAnd_list_erase_all_rec_rel_eval
                   (__eo_to_smt (mkBvAnd x (mkBvAnd x y))))
                 hIH.2.2 hDup⟩
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (x := e) (y := x) hEq hENe hXNe
+              eo_eq_eq_false_of_distinct (x := e) (y := x) hEq hENe hXNe
             have hEraseEq :
                 __eo_list_erase_all_rec (mkBvAnd x y) e =
                   mkBvAnd x (__eo_list_erase_all_rec y e) := by
@@ -7184,7 +6955,7 @@ private theorem bvAnd_list_erase_rec_cons_ne
       mkBvAnd x (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [mkBvAnd, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
@@ -7514,7 +7285,7 @@ private theorem bvAnd_get_elements_erase_rec_eq
           rw [← ih hYList hYCan hECan]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hXNe hENe
+          eo_eq_eq_false_of_distinct hEq hXNe hENe
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -7610,7 +7381,7 @@ private theorem bvAnd_absorbs_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -7728,7 +7499,7 @@ private theorem bvAnd_absorbs_of_minclude_true
       have hNilAllOnes :
           BitVec.ofInt w nnil = BitVec.allOnes w := by
         cases nil <;>
-          simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_to_z,
+          simp [eo_is_list_nil_bvand_eq, __eo_is_list_nil_bvand, __eo_to_z,
             __eo_not, __eo_is_eq, native_and, native_not, native_teq] at hNilTrue
         case Binary wb nb =>
           have hEvalEq :
@@ -7834,11 +7605,7 @@ private theorem bvAnd_list_meq_rel_eval
         Term.Boolean true := by
     simpa [hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvand) c d =
         Term.Boolean true := by
@@ -8069,7 +7836,7 @@ private theorem bvAnd_get_ai_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.bvand) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_ai_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               bvAnd_l1_norm_rec_rel_eval M hM id w hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -8223,7 +7990,7 @@ private theorem bvAnd_get_ai_norm_rec_apply_apply_ne_bvand
   intro hG hGNe
   have hEq :
       __eo_eq (Term.UOp UserOp.bvand) g = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := Term.UOp UserOp.bvand) (y := g)
       (by
         intro h
@@ -8279,7 +8046,7 @@ private theorem bvAnd_erase_all_rec_flat_list
             · simpa [__eo_list_erase_all_rec, __eo_prepend_if, hEqTerm, __eo_not, native_not,
                 hTail] using hTailFlat
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local hEq hENe hXNe
+              eo_eq_eq_false_of_distinct hEq hENe hXNe
             -- `x` is kept in front of the erased tail, unless that is stuck.
             by_cases hTail : __eo_list_erase_all_rec y e = Term.Stuck
             · simp [__eo_list_erase_all_rec, __eo_prepend_if, hTail, BvAndFlatList]
@@ -8466,7 +8233,7 @@ private theorem bvAnd_nil_allOnes_of_is_list_nil_true
     BitVec.ofInt w nnil = BitVec.allOnes w := by
   intro hNilTrue hNilEval hNilMod
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_to_z,
+    simp [eo_is_list_nil_bvand_eq, __eo_is_list_nil_bvand, __eo_to_z,
       __eo_not, __eo_is_eq, native_and, native_not, native_teq] at hNilTrue
   case Binary wb nb =>
     have hEvalEq :
@@ -8550,14 +8317,6 @@ private theorem bvAnd_nil_allOnes_of_is_list_nil_true
       Int.ofNat_sub Nat.one_le_two_pow
     exact Int.ofNat.inj (hToNat.trans hRhs.symm)
 
-private theorem bvAnd_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvand) t = Term.Boolean b := by
-  intro hNe
-  cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_to_z, __eo_not,
-      __eo_is_eq, native_and, native_not, native_teq] at hNe ⊢
-
 private theorem bvAnd_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) (w : Nat) :
     __eo_is_list (Term.UOp UserOp.bvand) c = Term.Boolean true ->
@@ -8593,7 +8352,7 @@ private theorem bvAnd_singleton_elim_rel_eval
               (Term.UOp UserOp.bvand) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvAnd_is_list_true_ne_stuck hTailList
-          rcases bvAnd_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvand) nofun hTailNe with
             ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
@@ -8649,7 +8408,7 @@ private theorem bvAnd_singleton_elim_list_canonical
               (Term.UOp UserOp.bvand) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvAnd_is_list_true_ne_stuck hTailList
-          rcases bvAnd_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvand) nofun hTailNe with
             ⟨b, hNil⟩
           cases b <;>
             simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
@@ -8684,7 +8443,7 @@ private theorem bvAnd_allOnes_is_list_nil (w : Nat) :
         (Term.Binary (native_nat_to_int w)
           (native_int_pow2 (native_nat_to_int w) - 1)) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_to_z, __eo_not,
+  simp [eo_is_list_nil_bvand_eq, __eo_is_list_nil_bvand, __eo_to_z, __eo_not,
     __eo_is_eq, native_binary_not, native_zplus, native_zneg,
     native_mod_total, native_and, native_not, SmtEval.native_not,
     native_teq]
@@ -8775,7 +8534,7 @@ private theorem bvOr_zero_is_list_nil (w : Nat) :
     __eo_is_list_nil (Term.UOp UserOp.bvor)
         (Term.Binary (native_nat_to_int w) 0) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
+  simp [eo_is_list_nil_bvor_eq, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
       __eo_is_bin_internal, __eo_to_z, __eo_is_eq,
     native_and, native_not, SmtEval.native_not, native_teq]
 
@@ -8783,7 +8542,7 @@ private theorem bvXor_zero_is_list_nil (w : Nat) :
     __eo_is_list_nil (Term.UOp UserOp.bvxor)
         (Term.Binary (native_nat_to_int w) 0) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+  simp [eo_is_list_nil_bvxor_eq, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
       __eo_is_bin_internal, __eo_to_z, __eo_is_eq,
     native_and, native_not, SmtEval.native_not, native_teq]
 
@@ -8812,7 +8571,7 @@ private theorem bvOr_nil_eq_zero_of_type
           Term.Stuck := by
       have hBoundFalse : ¬ native_nat_to_int w < 4294967296 := by
         simpa [native_zlt_eq] using hBound
-      simp [__eo_nil, __eo_nil_bvor, __eo_to_bin, hBoundFalse,
+      simp [eo_nil_bvor_eq, __eo_nil_bvor, __eo_to_bin, hBoundFalse,
         native_ite, native_zleq, native_zlt_eq, native_and]
     exact False.elim (hNe hStuck)
 
@@ -8841,7 +8600,7 @@ private theorem bvXor_nil_eq_zero_of_type
           Term.Stuck := by
       have hBoundFalse : ¬ native_nat_to_int w < 4294967296 := by
         simpa [native_zlt_eq] using hBound
-      simp [__eo_nil, __eo_nil_bvxor, __eo_to_bin, hBoundFalse,
+      simp [eo_nil_bvxor_eq, __eo_nil_bvxor, __eo_to_bin, hBoundFalse,
         native_ite, native_zleq, native_zlt_eq, native_and]
     exact False.elim (hNe hStuck)
 
@@ -9135,7 +8894,7 @@ private theorem bvXor_list_erase_rec_cons_ne
       mkBvXor x (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [mkBvXor, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
@@ -9433,7 +9192,7 @@ private theorem bvXor_get_elements_erase_rec_eq
           rw [← ih hYList hYCan hECan]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hXNe hENe
+          eo_eq_eq_false_of_distinct hEq hXNe hENe
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -9521,7 +9280,7 @@ private theorem bvXor_tail_minclude_of_cons_right
       __eo_not (__eo_eq z (__eo_get_elements_rec c)) =
         Term.Boolean true := by
     have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-      eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+      eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
     simp [__eo_not, hEqTerm, native_not]
   have hTailInclRec :
       __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -9634,7 +9393,7 @@ private theorem raw_list_erase_rec_cons_ne
         (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [__eo_list_erase_rec, hEqTerm, __eo_ite, __eo_mk_apply,
       native_ite, native_teq, hRec] at hTail ⊢
@@ -9683,7 +9442,7 @@ private theorem raw_minclude_rec_eq_not_flag_true
     rw [hFlag] at hBad
     exact False.elim (raw_minclude_rec_false_ne_true hY hZ hBad)
   · have hEqTerm : __eo_eq y orig = Term.Boolean false :=
-      eo_eq_eq_false_of_ne_local hEq hY hOrig
+      eo_eq_eq_false_of_distinct hEq hY hOrig
     simp [__eo_not, hEqTerm, native_not]
 
 private theorem raw_minclude_cons_left_tail_after_right_erase :
@@ -9752,7 +9511,7 @@ private theorem raw_minclude_cons_left_tail_after_right_erase :
             intro hXE
             exact hEq hXE.symm
           have hEqTermXE : __eo_eq x e = Term.Boolean false :=
-            eo_eq_eq_false_of_ne_local hXNeE hX hENe
+            eo_eq_eq_false_of_distinct hXNeE hX hENe
           have hXsEraseNe :
               __eo_list_erase_rec xs e ≠ Term.Stuck := by
             intro hXsErase
@@ -9842,7 +9601,7 @@ private theorem raw_minclude_cons_left_tail_after_right_erase :
             have hEqTerm :
                 __eo_eq (__eo_list_erase_rec xs e) xs =
                   Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local hXsEraseChanged hXsEraseNe hXs
+              eo_eq_eq_false_of_distinct hXsEraseChanged hXsEraseNe hXs
             simp [__eo_not, hEqTerm, native_not]
           rw [hEraseRight]
           simpa [__eo_list_minclude_rec, hFlagXs] using hIH
@@ -9926,7 +9685,7 @@ private theorem bvXor_nil_zero_of_is_list_nil_true
     nnil = 0 := by
   intro hNilTrue hNilEval _hNilMod
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+    simp [eo_is_list_nil_bvxor_eq, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
       __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
@@ -9949,7 +9708,7 @@ private theorem bvXor_get_elements_rec_eq_nil_of_is_list_nil_true
     __eo_get_elements_rec nil = Term.__eo_List_nil := by
   intro hNilTrue
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
+    simp [eo_is_list_nil_bvxor_eq, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
       __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq, __eo_get_elements_rec] at hNilTrue ⊢
@@ -10057,7 +9816,7 @@ private theorem bvXor_l1_eq_xor_of_ne_id (id t : Term) :
       mkBvXor t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -10358,7 +10117,7 @@ private theorem bvXor_get_a_norm_rec_apply_apply_ne_bvxor
   intro hG hGNe
   have hEq :
       __eo_eq (Term.UOp UserOp.bvxor) g = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := Term.UOp UserOp.bvxor) (y := g)
       (by
         intro h
@@ -10468,7 +10227,7 @@ private theorem bvXor_get_a_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.bvxor) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_a_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               bvXor_l1_norm_rec_rel_eval M hM id w hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -10577,15 +10336,6 @@ private theorem bvXor_get_a_norm_rec_flat_list
               apply hApp
               exact ⟨Term.Apply (Term.UOp UserOp.bvxor) y', x', h⟩)
 
-private theorem bvXor_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvxor) t = Term.Boolean b := by
-  intro hNe
-  cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_and, __eo_is_bin,
-      __eo_is_bin_internal, __eo_to_z,
-      __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
-
 private theorem bvXor_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) (w : Nat) :
     __eo_is_list (Term.UOp UserOp.bvxor) c = Term.Boolean true ->
@@ -10621,7 +10371,7 @@ private theorem bvXor_singleton_elim_rel_eval
               (Term.UOp UserOp.bvxor) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvXor_is_list_true_ne_stuck hTailList
-          rcases bvXor_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvxor) nofun hTailNe with
             ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
@@ -10675,7 +10425,7 @@ private theorem bvXor_singleton_elim_eval_canonical
               (Term.UOp UserOp.bvxor) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvXor_is_list_true_ne_stuck hTailList
-          rcases bvXor_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvxor) nofun hTailNe with
             ⟨b, hNil⟩
           cases b <;>
             simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
@@ -10721,7 +10471,7 @@ private theorem bvXor_singleton_elim_list_canonical_of_flat
               (Term.UOp UserOp.bvxor) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvXor_is_list_true_ne_stuck hTailList
-          rcases bvXor_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvxor) nofun hTailNe with
             ⟨b, hNil⟩
           cases b <;>
             simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
@@ -11416,7 +11166,7 @@ private theorem bvOr_nil_zero_of_is_list_nil_true
     nnil = 0 := by
   intro hNilTrue hNilEval _hNilMod
   cases nil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
+    simp [eo_is_list_nil_bvor_eq, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
       __eo_is_bin_internal, __eo_to_z,
       __eo_is_eq, native_and, native_not, SmtEval.native_not, native_teq,
       native_zeq] at hNilTrue
@@ -11449,7 +11199,7 @@ private theorem bvOr_l1_eq_or_of_ne_id (id t : Term) :
       mkBvOr t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -11676,7 +11426,7 @@ private theorem bvOr_list_erase_all_rec_rel_eval
                   (__eo_to_smt (mkBvOr x (mkBvOr x y))))
                 hIH.2.2 hDup⟩
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (x := e) (y := x) hEq hENe hXNe
+              eo_eq_eq_false_of_distinct (x := e) (y := x) hEq hENe hXNe
             have hEraseEq :
                 __eo_list_erase_all_rec (mkBvOr x y) e =
                   mkBvOr x (__eo_list_erase_all_rec y e) := by
@@ -11789,7 +11539,7 @@ private theorem bvOr_list_erase_rec_cons_ne
       mkBvOr x (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [mkBvOr, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
@@ -12087,7 +11837,7 @@ private theorem bvOr_get_elements_erase_rec_eq
           rw [← ih hYList hYCan hECan]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hXNe hENe
+          eo_eq_eq_false_of_distinct hEq hXNe hENe
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -12183,7 +11933,7 @@ private theorem bvOr_absorbs_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -12325,11 +12075,7 @@ private theorem bvOr_list_meq_rel_eval
         Term.Boolean true := by
     simpa [hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.bvor) c d =
         Term.Boolean true := by
@@ -12559,7 +12305,7 @@ private theorem bvOr_get_ai_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.bvor) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_ai_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               bvOr_l1_norm_rec_rel_eval M hM id w hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -12713,7 +12459,7 @@ private theorem bvOr_get_ai_norm_rec_apply_apply_ne_bvor
   intro hG hGNe
   have hEq :
       __eo_eq (Term.UOp UserOp.bvor) g = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := Term.UOp UserOp.bvor) (y := g)
       (by
         intro h
@@ -12769,7 +12515,7 @@ private theorem bvOr_erase_all_rec_flat_list
             · simpa [__eo_list_erase_all_rec, __eo_prepend_if, hEqTerm, __eo_not, native_not,
                 hTail] using hTailFlat
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local hEq hENe hXNe
+              eo_eq_eq_false_of_distinct hEq hENe hXNe
             -- `x` is kept in front of the erased tail, unless that is stuck.
             by_cases hTail : __eo_list_erase_all_rec y e = Term.Stuck
             · simp [__eo_list_erase_all_rec, __eo_prepend_if, hTail, BvOrFlatList]
@@ -12946,15 +12692,6 @@ private theorem bvOr_get_ai_norm_rec_flat_list
               apply hApp
               exact ⟨Term.Apply (Term.UOp UserOp.bvor) y', x', h⟩)
 
-private theorem bvOr_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.bvor) t = Term.Boolean b := by
-  intro hNe
-  cases t <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_and, __eo_is_bin,
-      __eo_is_bin_internal, __eo_to_z,
-      __eo_is_eq, native_and, native_not, native_teq, native_zeq] at hNe ⊢
-
 private theorem bvOr_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) (w : Nat) :
     __eo_is_list (Term.UOp UserOp.bvor) c = Term.Boolean true ->
@@ -12990,7 +12727,7 @@ private theorem bvOr_singleton_elim_rel_eval
               (Term.UOp UserOp.bvor) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvOr_is_list_true_ne_stuck hTailList
-          rcases bvOr_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvor) nofun hTailNe with
             ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
@@ -13046,7 +12783,7 @@ private theorem bvOr_singleton_elim_list_canonical
               (Term.UOp UserOp.bvor) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             bvOr_is_list_true_ne_stuck hTailList
-          rcases bvOr_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.bvor) nofun hTailNe with
             ⟨b, hNil⟩
           cases b <;>
             simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
@@ -14103,7 +13840,7 @@ private theorem bvConcat_l1_eq_concat_of_ne_id (id t : Term) :
       mkBvConcat t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -14116,47 +13853,10 @@ private theorem bvConcat_nil_eval_binary_zero_of_is_list_nil_true
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.concat) nil = Term.Boolean true) :
     __smtx_model_eval M (__eo_to_smt nil) = SmtValue.Binary 0 0 := by
-  cases nil
-  all_goals try simp [__eo_is_list_nil] at hNil
-  all_goals try contradiction
-  case Binary w n =>
-    -- `hNil` holds only for the empty bit-vector.
-    by_cases h : w = 0 ∧ n = 0
-    · rcases h with ⟨rfl, rfl⟩
-      rw [show __eo_to_smt (Term.Binary 0 0) = SmtTerm.Binary 0 0 by rfl]
-      rw [model_eval_binary_eq]
-    · have hTerm : Term.Binary w n ≠ Term.Binary 0 0 := by
-        intro hEq
-        cases hEq
-        exact h ⟨rfl, rfl⟩
-      simp [hTerm] at hNil
-
-private theorem bvConcat_is_list_nil_binary_is_boolean
-    (w n : native_Int) :
-    ∃ b,
-      __eo_is_list_nil (Term.UOp UserOp.concat) (Term.Binary w n) =
-        Term.Boolean b := by
-  by_cases h : w = 0 ∧ n = 0
-  · rcases h with ⟨rfl, rfl⟩
-    exact ⟨true, by simp [__eo_is_list_nil]⟩
-  · have hTerm : Term.Binary w n ≠ Term.Binary 0 0 := by
-      intro hEq
-      cases hEq
-      exact h ⟨rfl, rfl⟩
-    exact ⟨false, by simp [__eo_is_list_nil, hTerm]⟩
-
-private theorem bvConcat_is_list_nil_boolean_of_ne_stuck
-    (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.concat) t = Term.Boolean b := by
-  intro hNe
-  cases t
-  case Stuck =>
-    exact False.elim (hNe rfl)
-  case Binary w n =>
-    exact bvConcat_is_list_nil_binary_is_boolean w n
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
+  -- `hNil` holds only for the empty bit-vector.
+  rw [eo_is_list_nil_concat_nil_unique hNil]
+  rw [show __eo_to_smt (Term.Binary 0 0) = SmtTerm.Binary 0 0 by rfl]
+  rw [model_eval_binary_eq]
 
 private theorem bvConcat_smt_value_rel_left_empty_eval
     (M : SmtModel) (nil x : Term) :
@@ -14479,7 +14179,7 @@ private theorem bvConcat_get_a_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.concat) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_a_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               bvConcat_l1_norm_rec_rel_eval M hM id hIdList hIdEval
                 hIdCan hIdNe _ w hTy
@@ -14529,7 +14229,7 @@ private theorem bvConcat_singleton_elim_rel_eval
             intro h
             subst tail
             simp [__eo_is_list] at hTailList
-          rcases bvConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.concat) nofun hTailNe with
             ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
@@ -14575,16 +14275,11 @@ private theorem smt_value_rel_get_a_norm_concat
     rw [h] at hTypeBitVec
     simp [__eo_to_smt_type] at hTypeBitVec
   let id := __eo_nil (Term.UOp UserOp.concat) (__eo_typeof t)
-  have hIdEq : id = Term.Binary 0 0 := by
-    dsimp [id]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+  have hIdEq : id = Term.Binary 0 0 := eo_nil_concat_eq hTypeNe
   have hIdList :
       __eo_is_list (Term.UOp UserOp.concat) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, __eo_requires,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_concat_eq, __eo_requires,
       __eo_is_ok, native_teq, native_ite, native_not, SmtEval.native_not]
   have hIdEval :
       __smtx_model_eval M (__eo_to_smt id) = SmtValue.Binary 0 0 := by
@@ -15431,7 +15126,7 @@ private theorem reConcat_l1_eq_concat_of_ne_id (id t : Term) :
       mkReConcat t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -15524,33 +15219,15 @@ private theorem reConcat_nil_eval_empty_of_is_list_nil_true
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __smtx_model_eval M (__eo_to_smt nil) =
       SmtValue.RegLan (native_str_to_re (native_string_lit "")) := by
-  cases nil
-  all_goals try simp [__eo_is_list_nil] at hNil
-  all_goals try contradiction
-  case Apply f x =>
-    cases f
-    all_goals try simp  at hNil
-    case UOp op =>
-      cases op
-      all_goals try simp  at hNil
-      case str_to_re =>
-        cases x
-        all_goals try simp  at hNil
-        case String s =>
-          by_cases hs : s = native_string_lit ""
-          · subst s
-            change __smtx_model_eval M
-                (SmtTerm.str_to_re (SmtTerm.String (native_string_lit ""))) =
-              SmtValue.RegLan (native_str_to_re (native_string_lit ""))
-            simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
-              native_str_to_re, impl_native_re_of_list, native_pack_string,
-              impl_native_string_to_values, native_pack_seq, native_unpack_seq,
-              native_string_lit_empty]
-          · cases s with
-            | nil =>
-                exact False.elim (hs native_string_lit_empty.symm)
-            | cons c cs =>
-                simp  at hNil
+  -- `hNil` holds only for the regular expression of the empty string.
+  rw [eo_is_list_nil_re_concat_nil_unique hNil, ← native_string_lit_empty]
+  change __smtx_model_eval M
+      (SmtTerm.str_to_re (SmtTerm.String (native_string_lit ""))) =
+    SmtValue.RegLan (native_str_to_re (native_string_lit ""))
+  simp [__smtx_model_eval, __smtx_model_eval_str_to_re,
+    native_str_to_re, impl_native_re_of_list, native_pack_string,
+    impl_native_string_to_values, native_pack_seq, native_unpack_seq,
+    native_string_lit_empty]
 
 private theorem reConcat_list_concat_rec_rel_eval
     (M : SmtModel) :
@@ -15749,7 +15426,7 @@ private theorem reConcat_get_a_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.re_concat) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_a_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               reConcat_l1_norm_rec_list_rel_eval M hM id hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -15761,37 +15438,6 @@ private theorem reConcat_get_a_norm_rec_rel_eval
         simpa [__get_a_norm_rec, __eo_l_1___get_a_norm_rec] using
           reConcat_l1_norm_rec_list_rel_eval M hM id hIdList hIdEval hIdCan hIdNe
             _ hTy
-
-private theorem reConcat_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.re_concat) t = Term.Boolean b := by
-  intro hNe
-  cases t
-  case Stuck =>
-    exact False.elim (hNe rfl)
-  case Apply f x =>
-    cases f
-    case UOp op =>
-      cases op
-      case str_to_re =>
-        cases x
-        case String s =>
-          by_cases hs : s = native_string_lit ""
-          · subst s
-            exact ⟨true, by simp [__eo_is_list_nil, native_string_lit_empty]⟩
-          · cases s with
-            | nil =>
-                exact False.elim (hs native_string_lit_empty.symm)
-            | cons c cs =>
-                exact ⟨false, by simp [__eo_is_list_nil]⟩
-        all_goals
-          exact ⟨false, by simp [__eo_is_list_nil]⟩
-      all_goals
-        exact ⟨false, by simp [__eo_is_list_nil]⟩
-    all_goals
-      exact ⟨false, by simp [__eo_is_list_nil]⟩
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
 
 private theorem reConcat_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) :
@@ -15829,8 +15475,8 @@ private theorem reConcat_singleton_elim_rel_eval
             intro h
             subst tail
             simp [__eo_is_list] at hTailList
-          rcases reConcat_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.re_concat) nofun
+            hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
           cases b
@@ -15877,14 +15523,11 @@ private theorem smt_value_rel_get_a_norm_re_concat
   let id := __eo_nil (Term.UOp UserOp.re_concat) (__eo_typeof t)
   have hIdEq : id = mkReEps := by
     dsimp [id, mkReEps]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+    rw [eo_nil_re_concat_eq hTypeNe, native_string_lit_empty]
   have hIdList :
       __eo_is_list (Term.UOp UserOp.re_concat) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_re_concat_eq,
       __eo_requires, __eo_is_ok, native_teq, native_ite, native_not,
       SmtEval.native_not, native_string_lit_empty]
   have hIdEval :
@@ -16138,7 +15781,7 @@ private theorem reUnion_l1_eq_union_of_ne_id (id t : Term) :
       mkReUnion t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -16188,10 +15831,8 @@ private theorem reUnion_nil_eval_none_of_is_list_nil_true
     __smtx_model_eval M (__eo_to_smt nil) =
       SmtValue.RegLan native_re_none := by
   intro hNilTrue
-  cases nil <;> simp [__eo_is_list_nil] at hNilTrue ⊢
-  case UOp op =>
-    cases op <;> simp  at hNilTrue ⊢
-    rw [model_eval_re_none_eq]
+  rw [eo_is_list_nil_re_union_nil_unique hNilTrue]
+  exact model_eval_re_none_eq M
 
 private theorem reUnion_list_concat_rec_rel_eval
     (M : SmtModel) :
@@ -16368,7 +16009,7 @@ private theorem reUnion_list_erase_all_rec_rel_eval
                   (__eo_to_smt (mkReUnion x (mkReUnion x y))))
                 hIH.2.2 hDup⟩
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (x := e) (y := x) hEq hENe hXNe
+              eo_eq_eq_false_of_distinct (x := e) (y := x) hEq hENe hXNe
             have hEraseEq :
                 __eo_list_erase_all_rec (mkReUnion x y) e =
                   mkReUnion x (__eo_list_erase_all_rec y e) := by
@@ -16535,16 +16176,6 @@ private theorem reUnion_list_setof_rec_rel_eval
                 (RuleProofs.smt_value_rel_refl
                   (__smtx_model_eval M (__eo_to_smt nil)))))
 
-/-- The only nil of `re_union` is `re_none`. -/
-private theorem aci_reUnion_nil_unique :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_union) t = Term.Boolean true ->
-      t = Term.UOp UserOp.re_none := by
-  intro t hNil
-  cases t <;> try cases hNil
-  case UOp op =>
-    cases op <;> try cases hNil
-    rfl
-
 private theorem reUnion_get_ai_norm_rec_rel_eval
     (M : SmtModel) (hM : model_wf M) (id : Term)
     (hIdList :
@@ -16600,7 +16231,8 @@ private theorem reUnion_get_ai_norm_rec_rel_eval
                   __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
               dsimp only [ry, rx, mkReUnion]
               rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
-                eo_list_concat_eq_rec_of_unique_nil aci_reUnion_nil_unique hYRec.1 hXRec.1,
+                eo_list_concat_eq_rec_of_unique_nil
+                  (fun _ h => eo_is_list_nil_re_union_nil_unique h) hYRec.1 hXRec.1,
                 aci_list_setof_of_is_list _ _ hListConcatRaw]
             have hListRel :=
               reUnion_list_concat_rec_rel_eval M ry rx hYRec.1 hXRec.1
@@ -16653,7 +16285,7 @@ private theorem reUnion_get_ai_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.re_union) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_ai_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               reUnion_l1_norm_rec_rel_eval M hM id hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -16665,18 +16297,6 @@ private theorem reUnion_get_ai_norm_rec_rel_eval
         simpa [__get_ai_norm_rec, __eo_l_1___get_ai_norm_rec] using
           reUnion_l1_norm_rec_rel_eval M hM id hIdList hIdEval hIdCan hIdNe
             _ hTy
-
-private theorem reUnion_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.re_union) t = Term.Boolean b := by
-  intro hNe
-  cases t
-  case Stuck =>
-    exact False.elim (hNe rfl)
-  case UOp op =>
-    cases op <;> simp [__eo_is_list_nil]
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
 
 private theorem reUnion_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) :
@@ -16713,8 +16333,8 @@ private theorem reUnion_singleton_elim_rel_eval
               (Term.UOp UserOp.re_union) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             reUnion_is_list_true_ne_stuck hTailList
-          rcases reUnion_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.re_union) nofun
+            hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
           cases b
@@ -16763,8 +16383,8 @@ private theorem reUnion_singleton_elim_reglan_eval
               (Term.UOp UserOp.re_union) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             reUnion_is_list_true_ne_stuck hTailList
-          rcases reUnion_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.re_union) nofun
+            hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
           cases b
@@ -16803,16 +16423,11 @@ private theorem reUnion_get_ai_norm_reglan_eval
     rw [h] at hTypeRegLan
     simp [__eo_to_smt_type] at hTypeRegLan
   let id := __eo_nil (Term.UOp UserOp.re_union) (__eo_typeof t)
-  have hIdEq : id = Term.UOp UserOp.re_none := by
-    dsimp [id]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+  have hIdEq : id = Term.UOp UserOp.re_none := eo_nil_re_union_eq hTypeNe
   have hIdList :
       __eo_is_list (Term.UOp UserOp.re_union) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_re_union_eq,
       __eo_requires, __eo_is_ok, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hIdEval :
@@ -16861,7 +16476,7 @@ private theorem reUnion_list_erase_rec_cons_ne
       mkReUnion x (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [mkReUnion, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
@@ -17081,7 +16696,7 @@ private theorem reUnion_get_elements_erase_rec_eq
           rw [← ih hYList hYCan hECan]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hXNe hENe
+          eo_eq_eq_false_of_distinct hEq hXNe hENe
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -17345,7 +16960,7 @@ private theorem reUnion_contains_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -17431,11 +17046,7 @@ private theorem reUnion_list_meq_contains_iff
         Term.Boolean true := by
     simpa [hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_union) c d =
         Term.Boolean true := by
@@ -17603,16 +17214,11 @@ private theorem smt_value_rel_get_ai_norm_re_union
     dsimp [t, id, mkReUnion] at hIdStuck ⊢
     simp [__get_ai_norm, __get_ai_norm_rec, __eo_list_singleton_elim,
       __eo_is_list, __eo_requires, hIdStuck, native_ite, native_teq]
-  have hIdEq : id = Term.UOp UserOp.re_none := by
-    dsimp [id]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+  have hIdEq : id = Term.UOp UserOp.re_none := eo_nil_re_union_eq hTypeNe
   have hIdList :
       __eo_is_list (Term.UOp UserOp.re_union) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_re_union_eq,
       __eo_requires, __eo_is_ok, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hIdEval :
@@ -17862,7 +17468,7 @@ private theorem reInter_l1_eq_inter_of_ne_id (id t : Term) :
       mkReInter t id := by
   intro hId hT hNe
   have hEq : __eo_eq id t = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local
+    eo_eq_eq_false_of_distinct
       (x := id) (y := t) (by
         intro h
         exact hNe h.symm) hId hT
@@ -17912,10 +17518,8 @@ private theorem reInter_nil_eval_all_of_is_list_nil_true
     __smtx_model_eval M (__eo_to_smt nil) =
       SmtValue.RegLan native_re_all := by
   intro hNilTrue
-  cases nil <;> simp [__eo_is_list_nil] at hNilTrue ⊢
-  case UOp op =>
-    cases op <;> simp  at hNilTrue ⊢
-    rw [model_eval_re_all_eq]
+  rw [eo_is_list_nil_re_inter_nil_unique hNilTrue]
+  exact model_eval_re_all_eq M
 
 private theorem reInter_list_concat_rec_rel_eval
     (M : SmtModel) :
@@ -18092,7 +17696,7 @@ private theorem reInter_list_erase_all_rec_rel_eval
                   (__eo_to_smt (mkReInter x (mkReInter x y))))
                 hIH.2.2 hDup⟩
           · have hEqTerm : __eo_eq e x = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (x := e) (y := x) hEq hENe hXNe
+              eo_eq_eq_false_of_distinct (x := e) (y := x) hEq hENe hXNe
             have hEraseEq :
                 __eo_list_erase_all_rec (mkReInter x y) e =
                   mkReInter x (__eo_list_erase_all_rec y e) := by
@@ -18259,16 +17863,6 @@ private theorem reInter_list_setof_rec_rel_eval
                 (RuleProofs.smt_value_rel_refl
                   (__smtx_model_eval M (__eo_to_smt nil)))))
 
-/-- The only nil of `re_inter` is `re_all`. -/
-private theorem aci_reInter_nil_unique :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
-      t = Term.UOp UserOp.re_all := by
-  intro t hNil
-  cases t <;> try cases hNil
-  case UOp op =>
-    cases op <;> try cases hNil
-    rfl
-
 private theorem reInter_get_ai_norm_rec_rel_eval
     (M : SmtModel) (hM : model_wf M) (id : Term)
     (hIdList :
@@ -18324,7 +17918,8 @@ private theorem reInter_get_ai_norm_rec_rel_eval
                   __eo_list_setof_rec (__eo_list_concat_rec ry rx) := by
               dsimp only [ry, rx, mkReInter]
               rw [aci_ai_norm_rec_unfold _ id y x (by decide) hIdNe,
-                eo_list_concat_eq_rec_of_unique_nil aci_reInter_nil_unique hYRec.1 hXRec.1,
+                eo_list_concat_eq_rec_of_unique_nil
+                  (fun _ h => eo_is_list_nil_re_inter_nil_unique h) hYRec.1 hXRec.1,
                 aci_list_setof_of_is_list _ _ hListConcatRaw]
             have hListRel :=
               reInter_list_concat_rec_rel_eval M ry rx hYRec.1 hXRec.1
@@ -18377,7 +17972,7 @@ private theorem reInter_get_ai_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.re_inter) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_ai_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq] using
               reInter_l1_norm_rec_rel_eval M hM id hIdList hIdEval
                 hIdCan hIdNe _ hTy
@@ -18389,18 +17984,6 @@ private theorem reInter_get_ai_norm_rec_rel_eval
         simpa [__get_ai_norm_rec, __eo_l_1___get_ai_norm_rec] using
           reInter_l1_norm_rec_rel_eval M hM id hIdList hIdEval hIdCan hIdNe
             _ hTy
-
-private theorem reInter_is_list_nil_boolean_of_ne_stuck (t : Term) :
-    t ≠ Term.Stuck ->
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean b := by
-  intro hNe
-  cases t
-  case Stuck =>
-    exact False.elim (hNe rfl)
-  case UOp op =>
-    cases op <;> simp [__eo_is_list_nil]
-  all_goals
-    exact ⟨false, by simp [__eo_is_list_nil]⟩
 
 private theorem reInter_singleton_elim_rel_eval
     (M : SmtModel) (c : Term) :
@@ -18437,8 +18020,8 @@ private theorem reInter_singleton_elim_rel_eval
               (Term.UOp UserOp.re_inter) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             reInter_is_list_true_ne_stuck hTailList
-          rcases reInter_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.re_inter) nofun
+            hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
           cases b
@@ -18487,8 +18070,8 @@ private theorem reInter_singleton_elim_reglan_eval
               (Term.UOp UserOp.re_inter) head tail hList
           have hTailNe : tail ≠ Term.Stuck :=
             reInter_is_list_true_ne_stuck hTailList
-          rcases reInter_is_list_nil_boolean_of_ne_stuck tail hTailNe with
-            ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.re_inter) nofun
+            hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite,
             native_teq]
           cases b
@@ -18527,16 +18110,11 @@ private theorem reInter_get_ai_norm_reglan_eval
     rw [h] at hTypeRegLan
     simp [__eo_to_smt_type] at hTypeRegLan
   let id := __eo_nil (Term.UOp UserOp.re_inter) (__eo_typeof t)
-  have hIdEq : id = Term.UOp UserOp.re_all := by
-    dsimp [id]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+  have hIdEq : id = Term.UOp UserOp.re_all := eo_nil_re_inter_eq hTypeNe
   have hIdList :
       __eo_is_list (Term.UOp UserOp.re_inter) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_re_inter_eq,
       __eo_requires, __eo_is_ok, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hIdEval :
@@ -18585,7 +18163,7 @@ private theorem reInter_list_erase_rec_cons_ne
       mkReInter x (__eo_list_erase_rec xs e) := by
   intro hNe hX hE hTail
   have hEqTerm : __eo_eq x e = Term.Boolean false :=
-    eo_eq_eq_false_of_ne_local hNe hX hE
+    eo_eq_eq_false_of_distinct hNe hX hE
   cases hRec : __eo_list_erase_rec xs e <;>
     simp [mkReInter, __eo_list_erase_rec, hEqTerm, __eo_ite,
       __eo_mk_apply, native_ite, native_teq, hRec] at hTail ⊢
@@ -18805,7 +18383,7 @@ private theorem reInter_get_elements_erase_rec_eq
           rw [← ih hYList hYCan hECan]
           exact hElemsTailNe
         have hNeTerm : __eo_eq x e = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hEq hXNe hENe
+          eo_eq_eq_false_of_distinct hEq hXNe hENe
         have hConsFnNe : Term.Apply Term.__eo_List_cons x ≠ Term.Stuck := by
           intro h
           cases h
@@ -19067,7 +18645,7 @@ private theorem reInter_contains_of_minclude_true
       have hNotEqTerm :
           __eo_not (__eo_eq z (__eo_get_elements_rec c)) = Term.Boolean true := by
         have hEqTerm : __eo_eq z (__eo_get_elements_rec c) = Term.Boolean false :=
-          eo_eq_eq_false_of_ne_local hZChanged hZNe hElemsCNe
+          eo_eq_eq_false_of_distinct hZChanged hZNe hElemsCNe
         simp [__eo_not, hEqTerm, native_not]
       have hTailInclRec :
           __eo_list_minclude_rec z (__eo_get_elements_rec xs)
@@ -19152,11 +18730,7 @@ private theorem reInter_list_meq_contains_iff
         Term.Boolean true := by
     simpa [hCList, hDList, __eo_requires, native_ite,
       native_teq, native_not, SmtEval.native_not] using eo_list_meq_and_of_eq_true hMeq
-  have hSplit := eo_and_eq_true_cases_local
-    (__eo_list_minclude_rec (__eo_get_elements_rec c)
-      (__eo_get_elements_rec d) (Term.Boolean true))
-    (__eo_list_minclude_rec (__eo_get_elements_rec d)
-      (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+  have hSplit := eo_and_eq_true_both hAnd
   have hInclCD :
       __eo_list_minclude (Term.UOp UserOp.re_inter) c d =
         Term.Boolean true := by
@@ -19324,16 +18898,11 @@ private theorem smt_value_rel_get_ai_norm_re_inter
     dsimp [t, id, mkReInter] at hIdStuck ⊢
     simp [__get_ai_norm, __get_ai_norm_rec, __eo_list_singleton_elim,
       __eo_is_list, __eo_requires, hIdStuck, native_ite, native_teq]
-  have hIdEq : id = Term.UOp UserOp.re_all := by
-    dsimp [id]
-    cases hTy : __eo_typeof t
-    case Stuck =>
-      exact False.elim (hTypeNe hTy)
-    all_goals rfl
+  have hIdEq : id = Term.UOp UserOp.re_all := eo_nil_re_inter_eq hTypeNe
   have hIdList :
       __eo_is_list (Term.UOp UserOp.re_inter) id = Term.Boolean true := by
     rw [hIdEq]
-    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+    simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_re_inter_eq,
       __eo_requires, __eo_is_ok, native_ite, native_teq, native_not,
       SmtEval.native_not]
   have hIdEval :
@@ -19542,7 +19111,7 @@ private theorem strConcat_get_a_norm_rec_rel_eval
               rw [hBad] at hTy
               cases hTy
             have hHeadEq : __eo_eq (Term.UOp UserOp.str_concat) g = Term.Boolean false :=
-              eo_eq_eq_false_of_ne_local (Ne.symm hG) (by simp) hGNe
+              eo_eq_eq_false_of_distinct (Ne.symm hG) (by simp) hGNe
             simpa [__get_a_norm_rec, hHeadEq, __eo_ite, native_ite, native_teq, hIdNe] using
               strConcat_l1_norm_rec_rel_eval M hM id T hIdNil hIdList
                 hIdTy _ hTy
@@ -19925,12 +19494,7 @@ private theorem bvXor_list_minclude_rel_eval
                 (__eo_get_elements_rec c) (Term.Boolean true)) =
             Term.Boolean true := by
         exact hCD
-      have hSplit := eo_and_eq_true_cases_local
-        (__eo_list_minclude_rec (__eo_get_elements_rec c)
-          (__eo_get_elements_rec (mkBvXor x xs)) (Term.Boolean true))
-        (__eo_list_minclude_rec
-          (__eo_get_elements_rec (mkBvXor x xs))
-          (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+      have hSplit := eo_and_eq_true_both hAnd
       have hInclCD :
           __eo_list_minclude (Term.UOp UserOp.bvxor) c
               (mkBvXor x xs) =
@@ -20032,11 +19596,7 @@ private theorem bvXor_list_minclude_rel_eval
                 (__eo_get_elements_rec c) (Term.Boolean true)) =
             Term.Boolean true := by
         exact hCD
-      have hSplit := eo_and_eq_true_cases_local
-        (__eo_list_minclude_rec (__eo_get_elements_rec c)
-          (__eo_get_elements_rec nil) (Term.Boolean true))
-        (__eo_list_minclude_rec (__eo_get_elements_rec nil)
-          (__eo_get_elements_rec c) (Term.Boolean true)) hAnd
+      have hSplit := eo_and_eq_true_both hAnd
       have hInclDC :
           __eo_list_minclude (Term.UOp UserOp.bvxor) nil c =
             Term.Boolean true := by

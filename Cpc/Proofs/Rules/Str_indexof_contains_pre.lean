@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
 import all Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
 public import Cpc.Proofs.RuleSupport.StrConcatUnifySupport
 import all Cpc.Proofs.RuleSupport.StrConcatUnifySupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -80,24 +81,6 @@ private theorem eqs5_of_requires_nested_and_eq_true_not_stuck
     RuleProofs.eq_of_eo_eq_true x₃ y₃ h₁₂₃.2,
     RuleProofs.eq_of_eo_eq_true x₄ y₄ h₃₄.2,
     RuleProofs.eq_of_eo_eq_true x₅ y₅ h₄₅.2⟩
-
-private theorem eo_typeof_str_indexof_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
-      C = Term.Int := by
-  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  next aA aB =>
-    have hCond : __eo_eq aA aB = Term.Boolean true :=
-      support_eo_requires_cond_eq_of_non_stuck h
-    have hBA : aB = aA :=
-      support_eq_of_eo_eq_true aA aB hCond
-    subst aB
-    exact ⟨aA, rfl, rfl, rfl⟩
-  next => exact absurd rfl h
 
 private theorem smtx_typeof_indexof_contains_pre_of_eo_seq
     (a T : Term)
@@ -340,7 +323,7 @@ private theorem facts___eo_prog_str_indexof_contains_pre_impl
           rw [smtx_eval_eq_term_eq, model_eval_gt_eq,
             smtx_eval_str_len_term_eq, hSEval,
             model_eval_numeral_eq,
-            StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+            RuleProofs.model_eval_boolean_eq] at hEval
           simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
             __smtx_model_eval_str_len, __smtx_model_eval_eq,
             native_veq, native_zlt] using hEval
@@ -369,7 +352,7 @@ private theorem facts___eo_prog_str_indexof_contains_pre_impl
           StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
           model_eval_str_substr_eq,
           hT₁Eval, hNEval, smtx_eval_str_len_term_eq, hT₁Eval,
-          hSEval, StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          hSEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_substr, __smtx_model_eval_str_len,
           __smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq, Smtm.native_unpack_pack_seq] using hEval
@@ -546,7 +529,7 @@ by
                                           (Term.Apply Term.str_concat t₁) t₂))
                                       (__eo_typeof needle) (__eo_typeof n) ≠
                                     Term.Stuck at hLeftNN
-                                  rcases eo_typeof_str_indexof_args_of_ne_stuck
+                                  rcases RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                                       (__eo_typeof
                                         (Term.Apply
                                           (Term.Apply Term.str_concat t₁) t₂))
@@ -556,7 +539,7 @@ by
                                   change __eo_typeof_str_indexof
                                       (__eo_typeof t₁) (__eo_typeof needle)
                                       (__eo_typeof n) ≠ Term.Stuck at hRightNN
-                                  rcases eo_typeof_str_indexof_args_of_ne_stuck
+                                  rcases RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                                       (__eo_typeof t₁) (__eo_typeof needle)
                                       (__eo_typeof n) hRightNN with
                                     ⟨U, hT₁TyU, hNeedleTyU, _hNTyU⟩

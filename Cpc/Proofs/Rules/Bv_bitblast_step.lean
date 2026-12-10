@@ -54,14 +54,6 @@ private def bitblastMulCounterResult : Term :=
     (bitblastCounterApp2 (Term.UOp UserOp.bvmul)
       (bitblastCounterBit true) (bitblastCounterBit false))
 
-private theorem bv_bitblast_requires_left_ne
-    {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) :
-    x ≠ Term.Stuck := by
-  intro hx
-  subst x
-  simp [__eo_requires, native_ite, native_teq, native_not] at h
-
 private theorem bv_bitblast_step_shape
     (A : Term)
     (h : __eo_prog_bv_bitblast_step A ≠ Term.Stuck) :
@@ -135,7 +127,7 @@ by
               have hExpandedEq : expanded = rhs :=
                 support_eo_requires_cond_eq_of_non_stuck hReqNe
               have hExpandedNe : expanded ≠ Term.Stuck :=
-                bv_bitblast_requires_left_ne hReqNe
+                eo_requires_cond_ne_stuck hReqNe
               have hRhsNe : rhs ≠ Term.Stuck := by
                 rw [← hExpandedEq]
                 exact hExpandedNe

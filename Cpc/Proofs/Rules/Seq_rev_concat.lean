@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.StrConcatSupport
 import all Cpc.Proofs.RuleSupport.StrConcatSupport
 public import Cpc.Proofs.RuleSupport.ConcatSplitSupport
 import all Cpc.Proofs.RuleSupport.ConcatSplitSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -74,29 +75,6 @@ private theorem eo_typeof_str_rev_arg_eq
 private theorem typeof_str_rev_seq (U : Term) :
     __eo_typeof_str_rev (Term.Apply Term.Seq U) = Term.Apply Term.Seq U := rfl
 
-/-- `__eo_typeof_str_concat A B = Seq U` forces both arguments to be `Seq U`. -/
-private theorem eo_typeof_str_concat_args_seq
-    (A B U : Term)
-    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
-    A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  unfold __eo_typeof_str_concat at h
-  split at h
-  · rename_i xA xB
-    -- h : __eo_requires (__eo_eq xA xB) (Boolean true) (Apply Seq xA) = Apply Seq U
-    have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
-        (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
-      rw [h]; exact Term.noConfusion
-    have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
-      rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
-        (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]; exact h
-    have hxAU : xA = U := (Term.Apply.inj hRes).2
-    have hCond : __eo_eq xA xB = Term.Boolean true :=
-      eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
-        (Term.Apply Term.Seq xA) hNe
-    have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
-    exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
-  · cases h
-
 /-! ## Program reduction -/
 
 /-- Raw reduction: only the three Stuck guards block the match. -/
@@ -122,13 +100,6 @@ private theorem prog_seq_rev_concat_raw
   -- of the equation lemma for the main arm from `hX1`, `hY1`, `hZ1`.
   simp [__eo_prog_seq_rev_concat, hX1, hY1, hZ1]
 
-/-- `__eo_mk_apply` collapses to `Term.Apply` when both arguments are non-stuck. -/
-private theorem mk_apply_collapse {f a : Term}
-    (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  -- `hF` and `hA` discharge the `Stuck` arms of `__eo_mk_apply`.
-  simp only [__eo_mk_apply]
-
 /-- `__eo_nil str_concat (typeof x) = __seq_empty (typeof x)` for sequence-typed `x`. -/
 private theorem eo_nil_str_concat_of_typeof_seq (x T : Term)
     (h : __eo_typeof x = Term.Apply Term.Seq T) :
@@ -140,15 +111,6 @@ private theorem seq_empty_seq_of_ne_char {T : Term} (hT : T ≠ Term.UOp UserOp.
     __seq_empty (Term.Apply Term.Seq T) =
       Term.UOp1 UserOp1.seq_empty (Term.Apply Term.Seq T) := by
   simp [__seq_empty, hT]
-
-private theorem seq_empty_seq_ne_stuck (A T : Term)
-    (h : A = Term.Apply Term.Seq T) : __seq_empty A ≠ Term.Stuck := by
-  subst A
-  by_cases hT : T = Term.UOp UserOp.Char
-  · subst hT
-    simp [__seq_empty]
-  · rw [seq_empty_seq_of_ne_char hT]
-    simp
 
 private theorem is_list_nil_seq_empty_seq (A T : Term)
     (h : A = Term.Apply Term.Seq T) :
@@ -195,7 +157,7 @@ private theorem prog_seq_rev_concat_eq
   have hTailMk :
       __eo_mk_apply (Term.Apply Term.str_concat z1) (__seq_empty (__eo_typeof x1)) =
         mkConcat z1 (__seq_empty (__eo_typeof x1)) :=
-    mk_apply_collapse (by simp) (seq_empty_seq_ne_stuck (__eo_typeof x1) T hX1Ty)
+    eo_mk_apply_apply_eq (by simp) (hX1Ty ▸ RuleProofs.seq_empty_seq_type_ne_stuck T)
   rw [hTailMk]
   -- reduce the list-concat to its recursive form
   have hTailList :
@@ -210,7 +172,7 @@ private theorem prog_seq_rev_concat_eq
       __eo_mk_apply Term.str_rev
           (__eo_list_singleton_elim Term.str_concat (mkConcat x1 y1)) =
         Term.Apply Term.str_rev (__str_nary_elim (mkConcat x1 y1)) :=
-    mk_apply_collapse (by simp) hElim
+    eo_mk_apply_apply_eq (by simp) hElim
   -- collapse the str_concat wrapper around the list-concat-rec
   have hLCNeStuck :
       __eo_list_concat_rec y1 (mkConcat z1 (__seq_empty (__eo_typeof x1))) ≠
@@ -222,10 +184,10 @@ private theorem prog_seq_rev_concat_eq
           (__eo_list_concat_rec y1 (mkConcat z1 (__seq_empty (__eo_typeof x1)))) =
         mkConcat x1
           (__eo_list_concat_rec y1 (mkConcat z1 (__seq_empty (__eo_typeof x1)))) :=
-    mk_apply_collapse (by simp) hLCNeStuck
+    eo_mk_apply_apply_eq (by simp) hLCNeStuck
   have hNILv0Ne :
       __seq_empty (__eo_typeof (Term.Apply Term.str_rev z1)) ≠ Term.Stuck :=
-    seq_empty_seq_ne_stuck (__eo_typeof (Term.Apply Term.str_rev z1)) Tz hRevZTy
+    hRevZTy ▸ RuleProofs.seq_empty_seq_type_ne_stuck Tz
   rw [hBigMk, hSEMk]
   simp [__eo_mk_apply, mkEq, mkConcat, hNILv0Ne]
 
@@ -235,15 +197,6 @@ private theorem prog_seq_rev_concat_eq
 private theorem eo_requires_stuck_right (a b : Term) :
     __eo_requires a b Term.Stuck = Term.Stuck := by
   simp [__eo_requires, native_ite]
-
-/-- `__eo_mk_apply _ Stuck = Stuck`, regardless of the first argument. -/
-private theorem mk_apply_right_stuck (a : Term) :
-    __eo_mk_apply a Term.Stuck = Term.Stuck := by
-  cases a <;> rfl
-
-/-- `__eo_mk_apply Stuck _ = Stuck`. -/
-private theorem mk_apply_left_stuck (a : Term) :
-    __eo_mk_apply Term.Stuck a = Term.Stuck := rfl
 
 /-- `__eo_list_concat str_concat a Stuck` is stuck. -/
 private theorem list_concat_right_stuck (a : Term) :
@@ -264,7 +217,7 @@ private theorem nilx_ne_stuck_of_prog_ne_stuck (x1 y1 z1 : Term)
   intro hNil
   apply hProg
   rw [prog_seq_rev_concat_raw x1 y1 z1 hX1 hY1 hZ1, hNil]
-  simp only [list_concat_right_stuck, mk_apply_right_stuck, mk_apply_left_stuck]
+  simp only [list_concat_right_stuck, eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
 
 /-- From `list_concat … ≠ Stuck` extract that the left argument is a list. -/
 private theorem is_list_left_of_list_concat_ne_stuck (a b : Term)
@@ -296,7 +249,7 @@ private theorem prog_stuck_of_lc_stuck (x1 y1 z1 : Term)
           (__eo_nil Term.str_concat (__eo_typeof x1))) = Term.Stuck) :
     __eo_prog_seq_rev_concat x1 y1 z1 = Term.Stuck := by
   rw [prog_seq_rev_concat_raw x1 y1 z1 hX1 hY1 hZ1, hLC]
-  simp only [mk_apply_right_stuck, mk_apply_left_stuck]
+  simp only [eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
 
 /-- If the program is not stuck, neither is its list concatenation, once
 the nil of `x1`'s type is computed. -/
@@ -310,7 +263,7 @@ private theorem lc_ne_stuck_of_prog (x1 y1 z1 T : Term)
   apply hProg
   apply prog_stuck_of_lc_stuck x1 y1 z1 hX1 hY1 hZ1
   rw [eo_nil_str_concat_of_typeof_seq x1 T hX1Ty,
-    mk_apply_collapse (by simp) (seq_empty_seq_ne_stuck (__eo_typeof x1) T hX1Ty)]
+    eo_mk_apply_apply_eq (by simp) (hX1Ty ▸ RuleProofs.seq_empty_seq_type_ne_stuck T)]
   exact h
 
 /-- Stuck propagation through the nary-elim slot. -/
@@ -320,7 +273,7 @@ private theorem prog_stuck_of_elim_stuck (x1 y1 z1 : Term)
         (Term.Apply (Term.Apply Term.str_concat x1) y1) = Term.Stuck) :
     __eo_prog_seq_rev_concat x1 y1 z1 = Term.Stuck := by
   rw [prog_seq_rev_concat_raw x1 y1 z1 hX1 hY1 hZ1, hElim]
-  simp only [mk_apply_right_stuck, mk_apply_left_stuck]
+  simp only [eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
 
 /-- Stuck propagation through the `nil` for `str_rev z1`. -/
 private theorem prog_stuck_of_nilv0_stuck (x1 y1 z1 : Term)
@@ -329,7 +282,7 @@ private theorem prog_stuck_of_nilv0_stuck (x1 y1 z1 : Term)
         Term.Stuck) :
     __eo_prog_seq_rev_concat x1 y1 z1 = Term.Stuck := by
   rw [prog_seq_rev_concat_raw x1 y1 z1 hX1 hY1 hZ1, hNil]
-  simp only [mk_apply_right_stuck, mk_apply_left_stuck]
+  simp only [eo_mk_apply_stuck_arg_eq, eo_mk_apply_stuck_fun_eq]
 
 /-- Master extraction: structural facts from the program being non-stuck. -/
 private theorem extract_facts (x1 y1 z1 : Term)
@@ -426,7 +379,7 @@ private theorem typeof_args_of_prog_bool (x1 y1 z1 : Term)
         (__eo_typeof (__eo_list_concat_rec y1
           (mkConcat z1 (__seq_empty (__eo_typeof x1)))))) ≠ Term.Stuck at hLhsNe
   obtain ⟨U, hUEq⟩ := eo_typeof_str_rev_arg_seq _ hLhsNe
-  obtain ⟨hX1U, hBigU⟩ := eo_typeof_str_concat_args_seq _ _ U hUEq
+  obtain ⟨hX1U, hBigU⟩ := RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ U hUEq
   -- U = T1
   have hUT1 : U = T1 := by
     have hcopy := hX1U; rw [hX1Ty] at hcopy; exact (Term.Apply.inj hcopy).2.symm
@@ -450,12 +403,12 @@ private theorem typeof_args_of_prog_bool (x1 y1 z1 : Term)
       (__eo_typeof (mkConcat (Term.Apply Term.str_rev (__str_nary_elim (mkConcat x1 y1)))
         (__seq_empty (__eo_typeof (Term.Apply Term.str_rev z1))))) =
         Term.Apply Term.Seq U at hRhsTy
-  obtain ⟨hRevZU, hInnerU⟩ := eo_typeof_str_concat_args_seq _ _ U hRhsTy
+  obtain ⟨hRevZU, hInnerU⟩ := RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ U hRhsTy
   change __eo_typeof_str_concat
       (__eo_typeof (Term.Apply Term.str_rev (__str_nary_elim (mkConcat x1 y1))))
       (__eo_typeof (__seq_empty (__eo_typeof (Term.Apply Term.str_rev z1)))) =
         Term.Apply Term.Seq U at hInnerU
-  obtain ⟨hRevSEU, hNilU⟩ := eo_typeof_str_concat_args_seq _ _ U hInnerU
+  obtain ⟨hRevSEU, hNilU⟩ := RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ U hInnerU
   have hSEU : __eo_typeof (__str_nary_elim (mkConcat x1 y1)) = Term.Apply Term.Seq U := by
     have : __eo_typeof_str_rev (__eo_typeof (__str_nary_elim (mkConcat x1 y1))) =
         Term.Apply Term.Seq U := hRevSEU
@@ -472,7 +425,7 @@ private theorem typeof_args_of_prog_bool (x1 y1 z1 : Term)
       rw [hSEconcat] at hSEU
       change __eo_typeof_str_concat (__eo_typeof x1) (__eo_typeof y1) =
         Term.Apply Term.Seq U at hSEU
-      obtain ⟨_, hY1U⟩ := eo_typeof_str_concat_args_seq _ _ U hSEU
+      obtain ⟨_, hY1U⟩ := RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ U hSEU
       exact hY1U
     · exact Or.inl hb
 

@@ -60,11 +60,6 @@ private theorem smtx_eval_str_leq_term_eq
         (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem prog_str_leq_empty_eq_of_ne_stuck (s : Term)
     (hs : s ≠ Term.Stuck) :
     __eo_prog_str_leq_empty s =
@@ -196,7 +191,7 @@ private theorem facts___eo_prog_str_leq_empty_impl
   change RuleProofs.smt_value_rel
       (__smtx_model_eval M (SmtTerm.str_leq (SmtTerm.String []) (__eo_to_smt s)))
       (__smtx_model_eval M (SmtTerm.Boolean true))
-  rw [smtx_eval_str_leq_term_eq, smtx_eval_boolean_term_eq, hSEval]
+  rw [smtx_eval_str_leq_term_eq, RuleProofs.model_eval_boolean_eq, hSEval]
   rw [show __smtx_model_eval M (SmtTerm.String []) =
       SmtValue.Seq (native_pack_string []) by
     rw [__smtx_model_eval.eq_def]]

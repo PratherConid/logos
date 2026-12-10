@@ -247,7 +247,7 @@ theorem str_multiset_overapprox_word_charChain_sound (M : SmtModel) (v : SmtValu
         change __eo_mk_apply
             (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) (Term.String [ch]))
             (__str_multiset_overapprox_word (charChainTerm rest)) = _
-        exact SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailNe
+        exact eo_mk_apply_apply_eq (by simp) hTailNe
       constructor
       · rw [hCons]
         exact ⟨by simp, hTailTL⟩
@@ -315,7 +315,7 @@ theorem eoListSeqValueCount_mk_apply_cons (M : SmtModel) (v : SmtValue)
     eoListSeqValueCount M v
         (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
       seqTermValueCount M v x + eoListSeqValueCount M v xs := by
-  rw [SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hxs]
+  rw [eo_mk_apply_apply_eq (by simp) hxs]
   rfl
 
 theorem eoListSeqValueCount_concat_rec
@@ -333,14 +333,15 @@ theorem eoListSeqValueCount_concat_rec
       obtain ⟨hf, hx, hy⟩ := hL
       have hTailNe : __eo_list_concat_rec y z ≠ Term.Stuck :=
         SetsEvalOpSupport.concat_rec_ne_stuck y z hy hR
-      rw [SetsEvalOpSupport.concat_rec_cons f x y z hR,
-        SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailNe]
+      rw [eo_list_concat_rec_cons_eq f x y z hR,
+        eo_mk_apply_apply_eq (by simp) hTailNe]
       simp [eoListSeqValueCount, ih hy hR, Nat.add_assoc, Nat.add_left_comm,
         Nat.add_comm]
   | case4 nil z hns hzs hncons =>
+      -- `simp only` discharges the catch-all arm's side conditions from `hns`, `hzs`
+      -- and `hncons`.
       have hEq : __eo_list_concat_rec nil z = z := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       rw [hEq]
       have hNil : eoListSeqValueCount M v nil = 0 := by
         cases nil <;> simp_all [eoListSeqValueCount]
@@ -359,7 +360,7 @@ theorem eoListSeqValueCount_erase_rec_le
   · obtain ⟨f, x, y, rfl⟩ := hCons
     obtain ⟨hf, hx, hy⟩ := hL
     rw [SetsEvalOpSupport.erase_rec_cons f x y a ha]
-    rw [eo_eq_val x a hx ha]
+    rw [eo_eq_boolean_eq hx ha]
     cases hteq : native_teq a x
     · have hTail := eoListSeqValueCount_erase_rec_le M v y a hy ha
       have hErTail : SetsEvalOpSupport.IsElemList (__eo_list_erase_rec y a) :=
@@ -367,7 +368,7 @@ theorem eoListSeqValueCount_erase_rec_le
       have hErTailNe : __eo_list_erase_rec y a ≠ Term.Stuck :=
         SetsEvalOpSupport.isElemList_ne_stuck hErTail
       rw [eo_ite_false,
-        SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hErTailNe]
+        eo_mk_apply_apply_eq (by simp) hErTailNe]
       simp [eoListSeqValueCount]
       omega
     · have hax : a = x := of_decide_eq_true hteq
@@ -375,9 +376,13 @@ theorem eoListSeqValueCount_erase_rec_le
       rw [eo_ite_true]
       simp [eoListSeqValueCount]
       omega
-  · have hEq : __eo_list_erase_rec L a = L := by
-      unfold __eo_list_erase_rec
-      split <;> simp_all
+  · -- `simp only` discharges the catch-all arm's side conditions from `hLNe`, `ha`
+    -- and `hNotCons`.
+    have hLNe := SetsEvalOpSupport.isElemList_ne_stuck hL
+    have hNotCons : ∀ f x y, L ≠ Term.Apply (Term.Apply f x) y :=
+      fun f x y hEq => hCons ⟨f, x, y, hEq⟩
+    have hEq : __eo_list_erase_rec L a = L := by
+      simp only [__eo_list_erase_rec]
     rw [hEq]
     omega
 termination_by L _ _ _ => sizeOf L
@@ -407,7 +412,7 @@ theorem mk_typedList_cons_isTL (x xs : Term)
     (hx : x ≠ Term.Stuck) (hxs : SetsEvalOpSupport.IsTL xs) :
     SetsEvalOpSupport.IsTL
       (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) := by
-  rw [SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp)
+  rw [eo_mk_apply_apply_eq (by simp)
     (SetsEvalOpSupport.isTL_ne_stuck hxs)]
   exact ⟨hx, hxs⟩
 
@@ -473,7 +478,10 @@ theorem eo_typeof_ne_stuck_of_smt_seq_type (t : Term) (T : SmtType)
 theorem eo_nil_typedList_eq (T : Term) (hT : T ≠ Term.Stuck) :
     __eo_nil (Term.UOp UserOp._at__at_TypedList_cons) T =
       Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) T := by
-  cases T <;> simp [__eo_nil, __eo_nil__at__at_TypedList_cons] at hT ⊢
+  -- Each arm reduces by `rfl`, so this needs no equation lemma of `__eo_nil`.
+  cases T
+  case Stuck => exact absurd rfl hT
+  all_goals rfl
 
 private theorem ctn_list_concat_args_ne_stuck (f a b : Term)
     (h : __eo_list_concat f a b ≠ Term.Stuck) :
@@ -619,7 +627,7 @@ theorem str_multiset_overapprox_sound
           exact valueCount_replace_le v (native_unpack_seq Ss)
             (native_unpack_seq Spat) (native_unpack_seq Srepl)
         omega
-  | case5 s =>
+  | case5 s hNotStuck hNotConcat hNotSubstr hNotReplace =>
       intro S T hTy hEval hNe
       have hsNe : s ≠ Term.Stuck := by
         intro hs
@@ -632,10 +640,11 @@ theorem str_multiset_overapprox_sound
       · have hOver :
             __str_multiset_overapprox s =
               Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) (__eo_typeof s) := by
-          unfold __str_multiset_overapprox
-          split <;> try simp_all
-          rw [eo_ite_true,
-            SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTyNe]
+          -- `simp only` takes the catch-all arm: its side conditions are the `case5`
+          -- hypotheses.
+          simp only [__str_multiset_overapprox]
+          rw [hEmptyTrue, eo_ite_true,
+            eo_mk_apply_apply_eq (by simp) hTyNe]
         constructor
         · rw [hOver]
           trivial
@@ -708,10 +717,11 @@ theorem str_multiset_overapprox_sound
               __str_multiset_overapprox s =
                 Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nil := by
-            unfold __str_multiset_overapprox
-            split <;> try simp_all
-            rw [eo_ite_false, eo_ite_false,
-              SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp)
+            -- `simp only` takes the catch-all arm: its side conditions are the `case5`
+            -- hypotheses.
+            simp only [__str_multiset_overapprox]
+            rw [hEmptyFalse, eo_ite_false, hStrFalse, eo_ite_false, hNilEq,
+              eo_mk_apply_apply_eq (by simp)
                 (SetsEvalOpSupport.isTL_ne_stuck hNilTL)]
           constructor
           · rw [hOver]
@@ -777,11 +787,12 @@ theorem eo_ite_true_cases_local {c t e : Term} :
     (c = Term.Boolean true ∧ t = Term.Boolean true) ∨
       (c = Term.Boolean false ∧ e = Term.Boolean true) := by
   intro h
-  cases c <;> simp [__eo_ite, native_teq, native_ite] at h
-  case Boolean b =>
-    cases b <;> simp at h
-    · exact Or.inr ⟨rfl, h⟩
-    · exact Or.inl ⟨rfl, h⟩
+  -- A non-`Stuck` `__eo_ite` has a Boolean condition: no case split on `c` is needed.
+  rcases eo_ite_cases_of_ne_stuck c t e (by rw [h]; simp) with rfl | rfl
+  · rw [eo_ite_true] at h
+    exact Or.inl ⟨rfl, h⟩
+  · rw [eo_ite_false] at h
+    exact Or.inr ⟨rfl, h⟩
 
 theorem term_ne_stuck_of_smt_seq_type (a : Term) (T : SmtType)
     (hTy : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T) :
@@ -865,8 +876,8 @@ theorem are_distinct_terms_type_seq_true_seq_distinct_local
       __are_distinct_terms_type a b
           (Term.Apply (Term.UOp UserOp.Seq) U) =
         __seq_distinct_terms a b U := by
-    rw [__are_distinct_terms_type.eq_def]
-    split <;> simp_all
+    -- `simp only` takes the `Seq` arm: `ha`, `hb` and `hU` are its side conditions.
+    simp only [__are_distinct_terms_type]
   rwa [hSeq] at hDistinct
 
 theorem seqUnit_opaque_distinct_false
@@ -924,10 +935,13 @@ theorem seqUnit_opaque_distinct_false
       hConcatConcat hConcatUnit hUnitConcat hUnitUnit
   change __are_distinct_terms_type (Term.Apply (Term.UOp UserOp.seq_unit) e) x
       (__eo_typeof_seq_unit (__eo_typeof e)) = Term.Boolean true at hDistinct
+  -- With `x ≠ Stuck`, `simp` takes the program's arms below without a case split on `x`.
+  have hxNe : x ≠ Term.Stuck := by
+    rintro rfl
+    cases hEmptyFalse
   by_cases hStuck : __eo_typeof e = Term.Stuck
   · rw [hStuck] at hDistinct
-    cases x <;> simp [__eo_typeof_seq_unit, __are_distinct_terms_type.eq_def]
-      at hDistinct
+    simp [__eo_typeof_seq_unit, __are_distinct_terms_type] at hDistinct
   have hSeqTy :
       __eo_typeof_seq_unit (__eo_typeof e) =
         Term.Apply (Term.UOp UserOp.Seq) (__eo_typeof e) := by
@@ -939,7 +953,7 @@ theorem seqUnit_opaque_distinct_false
     change __are_distinct_terms_type (Term.Apply (Term.UOp UserOp.seq_unit) e) x
         (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char)) =
       Term.Boolean true at hDistinct
-    cases x <;> simp [__are_distinct_terms_type, __eo_and, __eo_is_str,
+    simp [__are_distinct_terms_type, hxNe, __eo_and, __eo_is_str,
       __eo_is_str_internal, native_teq, SmtEval.native_and,
       SmtEval.native_not] at hDistinct
   · have hSeq := are_distinct_terms_type_seq_true_seq_distinct_local
@@ -1019,18 +1033,19 @@ theorem noAtomOverlapList_concat_rec
         SetsEvalOpSupport.concat_rec_ne_stuck y R
           (SetsEvalOpSupport.isTL_isElemList y hyTL)
           (SetsEvalOpSupport.isTL_ne_stuck hR)
-      rw [SetsEvalOpSupport.concat_rec_cons
+      rw [eo_list_concat_rec_cons_eq
         (Term.UOp UserOp._at__at_TypedList_cons) x y R
         (SetsEvalOpSupport.isTL_ne_stuck hR),
-        SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailConcatNe]
+        eo_mk_apply_apply_eq (by simp) hTailConcatNe]
       exact ⟨hElem, ih R hyTL hR hTailNo hNoR⟩
   | case2 U =>
       intro R hL hR _ hNoR
+      -- `simp only` passes the `Stuck` and cons arms, with `hRNe` for `R`.
+      have hRNe := SetsEvalOpSupport.isTL_ne_stuck hR
       have hEq :
           __eo_list_concat_rec
               (Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) U) R = R := by
-        unfold __eo_list_concat_rec
-        split <;> simp_all
+        simp only [__eo_list_concat_rec]
       rw [hEq]
       exact hNoR
   | case3 t _ _ =>
@@ -1102,7 +1117,7 @@ theorem str_multiset_overapprox_word_charChain_noAtom
         change __eo_mk_apply
             (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) (Term.String [ch]))
             (__str_multiset_overapprox_word (charChainTerm rest)) = _
-        exact SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailNe
+        exact eo_mk_apply_apply_eq (by simp) hTailNe
       rw [hCons]
       constructor
       · have hHeadTy :
@@ -1203,7 +1218,7 @@ theorem str_multiset_overapprox_noAtom
       · exact noAtomOverlapList_concat M hM T
           (__str_multiset_overapprox s) (__str_multiset_overapprox repl)
           hTLs hTLrepl hNoS hNoRepl hNe
-  | case5 s _hNotStuck hNotConcat _hNotSubstr _hNotReplace =>
+  | case5 s hNotStuck hNotConcat hNotSubstr hNotReplace =>
       intro T hTy hNe
       have hsNe : s ≠ Term.Stuck := by
         intro hs
@@ -1216,10 +1231,11 @@ theorem str_multiset_overapprox_noAtom
       · have hOver :
             __str_multiset_overapprox s =
               Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) (__eo_typeof s) := by
-          unfold __str_multiset_overapprox
-          split <;> try simp_all
-          rw [eo_ite_true,
-            SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTyNe]
+          -- `simp only` takes the catch-all arm: its side conditions are the `case5`
+          -- hypotheses.
+          simp only [__str_multiset_overapprox]
+          rw [hEmptyTrue, eo_ite_true,
+            eo_mk_apply_apply_eq (by simp) hTyNe]
         constructor
         · rw [hOver]
           trivial
@@ -1291,10 +1307,11 @@ theorem str_multiset_overapprox_noAtom
               __str_multiset_overapprox s =
                 Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nil := by
-            unfold __str_multiset_overapprox
-            split <;> try simp_all
-            rw [eo_ite_false, eo_ite_false,
-              SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp)
+            -- `simp only` takes the catch-all arm: its side conditions are the `case5`
+            -- hypotheses.
+            simp only [__str_multiset_overapprox]
+            rw [hEmptyFalse, eo_ite_false, hStrFalse, eo_ite_false, hNilEq,
+              eo_mk_apply_apply_eq (by simp)
                 (SetsEvalOpSupport.isTL_ne_stuck hNilTL)]
           constructor
           · rw [hOver]
@@ -1318,10 +1335,10 @@ theorem erase_rec_isTL :
         SetsEvalOpSupport.isTL_ne_stuck hTailTL
       rw [SetsEvalOpSupport.erase_rec_cons
         (Term.UOp UserOp._at__at_TypedList_cons) x y a ha,
-        eo_eq_val x a hxNe ha]
+        eo_eq_boolean_eq hxNe ha]
       cases hteq : native_teq a x
       · rw [eo_ite_false,
-          SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailNe]
+          eo_mk_apply_apply_eq (by simp) hTailNe]
         exact ⟨hxNe, hTailTL⟩
       · rw [eo_ite_true]
         exact hyTL
@@ -1331,8 +1348,8 @@ theorem erase_rec_isTL :
           __eo_list_erase_rec
               (Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) U) a =
             Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) U := by
-        unfold __eo_list_erase_rec
-        split <;> simp_all
+        -- `simp only` passes the `Stuck` and cons arms, with `ha` for `a`.
+        simp only [__eo_list_erase_rec]
       rw [hEq]
       trivial
   | case3 t _ _ =>
@@ -1357,10 +1374,10 @@ theorem noAtomOverlapList_erase_rec
         SetsEvalOpSupport.isTL_ne_stuck hTailTL
       rw [SetsEvalOpSupport.erase_rec_cons
         (Term.UOp UserOp._at__at_TypedList_cons) x y a ha,
-        eo_eq_val x a hxNe ha]
+        eo_eq_boolean_eq hxNe ha]
       cases hteq : native_teq a x
       · rw [eo_ite_false,
-          SetsEvalOpSupport.mk_apply_of_ne_stuck (by simp) hTailNe]
+          eo_mk_apply_apply_eq (by simp) hTailNe]
         exact ⟨hElem, hTailNoEr⟩
       · rw [eo_ite_true]
         exact hTailNo
@@ -1370,8 +1387,8 @@ theorem noAtomOverlapList_erase_rec
           __eo_list_erase_rec
               (Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) U) a =
             Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) U := by
-        unfold __eo_list_erase_rec
-        split <;> simp_all
+        -- `simp only` passes the `Stuck` and cons arms, with `ha` for `a`.
+        simp only [__eo_list_erase_rec]
       rw [hEq]
       exact hNo
   | case3 t _ _ =>
@@ -1426,7 +1443,8 @@ theorem str_multiset_subset_strict_concat_eq
         (__eo_ite (__eo_eq xs xs')
           (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nr)
           nr) := by
-  cases xs <;> first | exact absurd rfl hxs | (cases nr <;> first | exact absurd rfl hnr | rfl)
+  -- `simp only` takes the `str_concat` arm: `hxs` and `hnr` are its side conditions.
+  simp only [__str_is_multiset_subset_strict]
 
 theorem str_multiset_subset_strict_empty_eq
     (emp xs nr : Term)
@@ -1573,7 +1591,7 @@ theorem str_is_multiset_subset_strict_atomChain_count_lt
             (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) a) nr)
             nr) =
         Term.Boolean true at hStrict
-      rw [eo_eq_val xs xs' (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne] at hStrict
+      rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne] at hStrict
       cases hEq : native_teq xs' xs
       · rw [hEq, eo_ite_false] at hStrict
         obtain ⟨v, hv⟩ :=
@@ -1678,21 +1696,19 @@ theorem scratch_concat_seqUnit_len_one_tail_empty (e ss : Term)
     __str_is_empty ss = Term.Boolean true := by
   exact concatSeqUnit_len_one_tail_empty e ss hLen1
 
-theorem scratch_eq_of_eo_is_eq_true (a b : Term)
-    (h : __eo_is_eq a b = Term.Boolean true) :
-    a = b := by
-  simp [__eo_is_eq, native_teq, native_and, native_not,
-    SmtEval.native_and, SmtEval.native_not] at h
-  exact h.2.2.symm
-
 theorem scratch_eo_eq_seq_unit_false_of_elem_false (e1 e2 : Term)
     (h : __eo_eq e1 e2 = Term.Boolean false) :
     __eo_eq (Term.Apply (Term.UOp UserOp.seq_unit) e1)
       (Term.Apply (Term.UOp UserOp.seq_unit) e2) =
     Term.Boolean false := by
-  cases e1 <;> cases e2 <;>
-    simp [__eo_eq, native_teq] at h ⊢ <;>
-    exact h
+  -- `h` rules out `Stuck` operands; then both sides compare by `native_teq`.
+  by_cases h1 : e1 = Term.Stuck
+  · subst h1; simp [__eo_eq] at h
+  by_cases h2 : e2 = Term.Stuck
+  · subst h2; simp [__eo_eq] at h
+  rw [eo_eq_boolean_eq h1 h2] at h
+  rw [eo_eq_boolean_eq (by simp) (by simp)]
+  simpa [native_teq] using h
 
 theorem scratch_eo_eq_seq_unit_concat_false (e1 e2 ss : Term) :
     __eo_eq (Term.Apply (Term.UOp UserOp.seq_unit) e1)
@@ -1905,13 +1921,6 @@ theorem scratch_seq_concat_empty_head_guard
         simp [Term.seq_empty] at hWhole)
       hDistinct
 
-theorem scratch_eo_requires_true_result_of_ne_stuck (c r : Term)
-    (h : __eo_requires c (Term.Boolean true) r ≠ Term.Stuck) :
-    __eo_requires c (Term.Boolean true) r = r := by
-  cases c <;> simp [__eo_requires, native_teq, native_ite, native_not] at h ⊢
-  case Boolean b =>
-    cases b <;> simp at h ⊢
-
 theorem scratch_str_concat_type_left_seq_of_ne_stuck (A B : Term)
     (h :
       __eo_typeof_str_concat
@@ -1920,13 +1929,14 @@ theorem scratch_str_concat_type_left_seq_of_ne_stuck (A B : Term)
     __eo_typeof_str_concat
         (Term.Apply (Term.UOp UserOp.Seq) A) B =
       Term.Apply (Term.UOp UserOp.Seq) A := by
-  cases B <;> try exact False.elim (h rfl)
-  case Apply f arg =>
-    cases f <;> try exact False.elim (h rfl)
-    case UOp op =>
-      cases op <;> try exact False.elim (h rfl)
-      exact scratch_eo_requires_true_result_of_ne_stuck
-        (__eo_eq A arg) (Term.Apply (Term.UOp UserOp.Seq) A) h
+  -- Only the `Seq`/`Seq` arm is not `Stuck`; splitting `h` on the program's two arms
+  -- replaces the case splits on `B`, its head and its operator.
+  unfold __eo_typeof_str_concat at h
+  split at h
+  next T T2 hA =>
+    cases hA
+    exact eo_requires_result_eq _ _ _ h
+  next => exact absurd rfl h
 
 theorem scratch_str_concat_type_left_seq_char_tail_eq_char (A : Term)
     (h :
@@ -1935,10 +1945,10 @@ theorem scratch_str_concat_type_left_seq_char_tail_eq_char (A : Term)
         (Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char)) ≠
       Term.Stuck) :
     A = Term.UOp UserOp.Char := by
-  cases A <;> simp [__eo_typeof_str_concat, __eo_requires, __eo_eq,
-    native_teq, native_ite] at h
-  case UOp op =>
-    cases op <;> simp at h ⊢
+  -- `h` is the `__eo_requires` of the `Seq`/`Seq` arm, by definition.
+  have hEq : __eo_eq A (Term.UOp UserOp.Char) = Term.Boolean true :=
+    eo_requires_args_eq h
+  exact (support_eq_of_eo_eq_true _ _ hEq).symm
 
 theorem scratch_are_distinct_terms_type_seq_eq_seq_distinct
     {a b U : Term} (hU : U ≠ Term.UOp UserOp.Char) :
@@ -1951,8 +1961,8 @@ theorem scratch_are_distinct_terms_type_seq_eq_seq_distinct
   by_cases hb : b = Term.Stuck
   · subst b
     simp [__are_distinct_terms_type.eq_def, __seq_distinct_terms.eq_def]
-  rw [__are_distinct_terms_type.eq_def]
-  split <;> simp_all
+  -- `simp only` takes the `Seq` arm: `ha`, `hb` and `hU` are its side conditions.
+  simp only [__are_distinct_terms_type]
 
 theorem scratch_concat_seqUnit_char_distinct_false
     (e ss x : Term)
@@ -2164,7 +2174,7 @@ theorem scratch_singleton_done_witness
     ∃ v : SmtValue,
       eoListSeqValueCount M v xs = 0 ∧ 0 < seqTermValueCount M v s := by
   have hLenEq : __str_value_len s = Term.Numeral 1 :=
-    scratch_eq_of_eo_is_eq_true (__str_value_len s) (Term.Numeral 1) hLen1
+    eq_of_eo_is_eq_eq_true (__str_value_len s) (Term.Numeral 1) hLen1
   rcases value_len_numeral_cases s 1 hLenEq with
       ⟨w, rfl⟩ | ⟨e, ss, rfl⟩ | ⟨U, rfl⟩ | ⟨e, rfl⟩
   · obtain ⟨ch, rfl⟩ := scratch_string_singleton_of_len_one w hLenEq
@@ -2358,7 +2368,7 @@ theorem scratch_strict_count_lt
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nr)
                 nr) := by
-          rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+          rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
             hEq, eo_ite_false]
           exact hNrTL
         have hIteSeq :
@@ -2367,12 +2377,12 @@ theorem scratch_strict_count_lt
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nr)
                 nr) := by
-          rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+          rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
             hEq, eo_ite_false]
           exact hNrSeq
         obtain ⟨v, hv⟩ :=
           ih hssTy hXs'TL hNoXs' hIteTL hIteSeq hStrict
-        rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+        rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
           hEq, eo_ite_false] at hv
         have hErase :=
           eoListSeqValueCount_erase_le M v xs s hXsTL hsNe
@@ -2398,7 +2408,7 @@ theorem scratch_strict_count_lt
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nr)
                 nr) := by
-          rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+          rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
             hEq, eo_ite_true]
           exact hNrConsTL
         have hIteSeq :
@@ -2407,12 +2417,12 @@ theorem scratch_strict_count_lt
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) s) nr)
                 nr) := by
-          rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+          rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
             hEq, eo_ite_true]
           exact hNrConsSeq
         obtain ⟨v, hv⟩ :=
           ih hssTy hXs'TL hNoXs' hIteTL hIteSeq hStrict
-        rw [eo_eq_val xs _erased (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
+        rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne,
           hEq, eo_ite_true] at hv
         refine ⟨v, ?_⟩
         rw [hxsEq] at hv
@@ -2451,7 +2461,7 @@ theorem scratch_strict_count_lt
                 nr)
               nr) =
           Term.Boolean true at hStrict
-        rw [eo_eq_val xs xs' (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne] at hStrict
+        rw [eo_eq_boolean_eq (SetsEvalOpSupport.isTL_ne_stuck hXsTL) hXs'Ne] at hStrict
         cases hEq : native_teq xs' xs
         · rw [hEq, eo_ite_false] at hStrict
           obtain ⟨v, hv⟩ :=
@@ -2711,7 +2721,7 @@ theorem scratch_str_flatten_concat_string_eq
                 (Term.Numeral 0) (Term.Numeral 0))
               (Term.Numeral 0) := by
         rw [show __eo_is_neg (Term.Numeral 0) = Term.Boolean false by rfl]
-        exact eo_requires_self_eq_of_ne_stuck (Term.Boolean false) _ (by simp)
+        exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean false) _ (by simp)
       rw [hIsStr, eo_ite_true, hReqLen, scratch_eo_list_repeat_zero_eq_zero,
         scratch_iota_zero_list_eq_range,
         scratch_str_flatten_word_rec_range_eq_substrWord]
@@ -2771,7 +2781,7 @@ theorem scratch_str_flatten_concat_string_eq
               simp
               omega
             rw [hCountLen]]
-        exact eo_requires_self_eq_of_ne_stuck (Term.Boolean false) _ (by simp)
+        exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean false) _ (by simp)
       rw [hIsStr, eo_ite_true, hReqLen,
         scratch_eo_list_repeat_zero_eq (List.length cs + 1) hLen,
         scratch_iota_zero_list_eq_range,
@@ -2817,9 +2827,9 @@ theorem scratch_str_flatten_concat_string_stuck
         simp [__eo_list_repeat, native_ite, native_and, native_zlt_eq, hLe]
       have hWordRec : ∀ t,
           __str_flatten_word_rec Term.Stuck t = Term.Stuck := by
+        -- Each `t` reduces to the first or the last arm by `rfl`.
         intro t
-        unfold __str_flatten_word_rec
-        split <;> simp_all
+        cases t <;> rfl
       rw [hIsStr, eo_ite_true, hRep]
       simp [__iota_rec, __eo_requires, native_ite, native_teq, native_not,
         hWordRec, eo_list_concat_eq_guarded, __eo_is_list]
@@ -2852,24 +2862,16 @@ theorem scratch_str_flatten_eq_default_of_not_str_concat (x : Term)
     (hNotConcat : ¬ ∃ head tail : Term, x = mkConcat head tail) :
     __str_flatten x =
       __eo_requires x (__seq_empty (__eo_typeof x)) x := by
-  cases x with
-  | Stuck =>
-      rfl
-  | Apply f a =>
-      cases f with
-      | Apply g t =>
-          cases g with
-          | UOp op =>
-              by_cases hop : op = UserOp.str_concat
-              · subst op
-                exact False.elim (hNotConcat ⟨t, a, rfl⟩)
-              · simp [__str_flatten, hop]
-          | _ =>
-              simp [__str_flatten]
-      | _ =>
-          simp [__str_flatten]
-  | _ =>
-      simp [__str_flatten]
+  by_cases hx : x = Term.Stuck
+  · subst hx
+    rfl
+  -- `simp only` takes the last arm: `hx`, `hNot` and `hNotNested` are its side
+  -- conditions, so no case split on `x` is needed.
+  have hNot : ∀ head tail, x ≠ mkConcat head tail :=
+    fun head tail h => hNotConcat ⟨head, tail, h⟩
+  have hNotNested : ∀ t tail tail2, x ≠ mkConcat (mkConcat t tail) tail2 :=
+    fun _ _ _ => hNot _ _
+  simp only [__str_flatten]
 
 /-- Induction on a term by the arms of `__str_flatten`: a concatenation whose head is
 a concatenation, any other concatenation, and any other term (`Stuck` too). It stands
@@ -2973,20 +2975,13 @@ theorem scratch_smt_typeof_str_flatten_of_seq :
         rintro ⟨head, tail, hEq⟩
         exact hNotConcat head tail hEq
       rw [scratch_str_flatten_eq_default_of_not_str_concat t hNot] at hFlatNe ⊢
-      rw [eo_requires_eq_result_of_ne_stuck t (__seq_empty (__eo_typeof t)) t hFlatNe]
+      rw [eo_requires_result_eq t (__seq_empty (__eo_typeof t)) t hFlatNe]
       exact hTy
 
 theorem scratch_eo_list_concat_rec_charChain_nil_eq_tail (tail : Term) :
     __eo_list_concat_rec (charChainTerm []) tail = tail := by
   change __eo_list_concat_rec (Term.String []) tail = tail
-  have hNilNil :
-      __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
-        Term.Boolean true := by
-    simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq]
-    change decide (Term.String [] = Term.String []) = true
-    simp
-  exact eo_list_concat_rec_str_concat_nil_eq_of_nil_true (Term.String [])
-    tail hNilNil
+  exact eo_list_concat_rec_nil_eq _ _ nofun nofun
 
 theorem scratch_eo_list_concat_rec_charChain_cons_eq (c : native_Char)
     (cs : native_String) (tail : Term)
@@ -3081,7 +3076,7 @@ theorem scratch_flatSeqValueCount_list_concat (M : SmtModel) (v : SmtValue) :
   | case4 nil z hNil hZ hNot =>
       have hGet :
           __eo_get_nil_rec (Term.UOp UserOp.str_concat) nil ≠ Term.Stuck :=
-        eo_get_nil_rec_ne_stuck_of_is_list_true
+        eo_get_nil_rec_ne_stuck_of_is_list
           (Term.UOp UserOp.str_concat) nil hAList
       have hReq :
           __eo_requires
@@ -3091,21 +3086,11 @@ theorem scratch_flatSeqValueCount_list_concat (M : SmtModel) (v : SmtValue) :
       have hNilTrue :
           __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
             Term.Boolean true :=
-        eo_requires_eq_of_ne_stuck
-          (__eo_is_list_nil (Term.UOp UserOp.str_concat) nil)
-          (Term.Boolean true) nil hReq
+        eo_requires_args_eq hReq
       have hNilCases :
           (∃ A, nil = Term.UOp1 UserOp1.seq_empty A) ∨
-            nil = Term.String [] := by
-        cases nil <;>
-          simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
-            native_teq] at hNilTrue
-        case UOp1 op A =>
-          cases op <;> simp at hNilTrue
-          exact Or.inl ⟨A, rfl⟩
-        case String s =>
-          subst s
-          exact Or.inr rfl
+            nil = Term.String [] :=
+        (eo_is_list_nil_str_concat_cases hNilTrue).symm
       have hNilCount : flatSeqValueCount M v nil = 0 := by
         rcases hNilCases with ⟨A, rfl⟩ | rfl
         · have hSeqCount :
@@ -3225,7 +3210,7 @@ theorem scratch_flatSeqValueCount_str_flatten_le_eval
         rintro ⟨head, tail, hEq⟩
         exact hNotConcat head tail hEq
       rw [scratch_str_flatten_eq_default_of_not_str_concat t hNot] at hFlatNe ⊢
-      rw [eo_requires_eq_result_of_ne_stuck t (__seq_empty (__eo_typeof t)) t hFlatNe]
+      rw [eo_requires_result_eq t (__seq_empty (__eo_typeof t)) t hFlatNe]
       by_cases hEmpty : __str_is_empty t = Term.Boolean true
       · simp [flatSeqValueCount, hEmpty]
       · simp [flatSeqValueCount, hEmpty]

@@ -19,15 +19,6 @@ private theorem eo_to_smt_eq_eq (x y : Term) :
       SmtTerm.eq (__eo_to_smt x) (__eo_to_smt y) := by
   rfl
 
-private theorem smtx_model_eval_eq_false_of_ne_not_reglan_pair
-    {v w : SmtValue}
-    (hNe : v ≠ w)
-    (hReg : ¬ ∃ r1 r2, v = SmtValue.RegLan r1 ∧ w = SmtValue.RegLan r2) :
-    __smtx_model_eval_eq v w = SmtValue.Boolean false := by
-  cases v <;> cases w <;>
-    simp [__smtx_model_eval_eq, native_veq] at hNe hReg ⊢
-  all_goals exact hNe
-
 private theorem smt_model_eval_type_of_non_none
     (M : SmtModel) (hM : model_wf M) (x : SmtTerm)
     (hNN : __smtx_typeof x ≠ SmtType.None) :
@@ -476,7 +467,7 @@ private theorem dt_cycle_tuple_tail_path_eval_false
   have hSize :=
     dt_cycle_tuple_tail_path_eval_size_lt M hM hPath hCons hSTrans hTrans
   rw [eo_to_smt_eq_eq, smtx_eval_eq_term_eq]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan_pair
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       have hSizeEq := congrArg sizeOf hEq
@@ -487,37 +478,13 @@ private theorem dt_cycle_tuple_tail_path_eval_false
         dt_cycle_tuple_tail_path_eval_ne_reglan M hM hPath hCons hTrans
           r2 hTReg)
 
-private theorem eo_eq_self_of_ne_stuck
-    {t : Term} (hT : t ≠ Term.Stuck) :
-    __eo_eq t t = Term.Boolean true := by
-  cases t <;> simp [__eo_eq, native_teq] at hT ⊢
-
-private theorem eo_eq_false_of_ne_stuck_ne
-    {t s : Term} (hT : t ≠ Term.Stuck) (hS : s ≠ Term.Stuck)
-    (hNe : t ≠ s) :
-    __eo_eq t s = Term.Boolean false := by
-  have hNeRev : s ≠ t := by
-    intro hEq
-    exact hNe hEq.symm
-  cases t <;> cases s <;>
-    simp [__eo_eq, native_teq, hNeRev] at hT hS hNe hNeRev ⊢
-  all_goals contradiction
-
 private theorem eo_ite_true_true_cases
     {x y : Term} :
     __eo_ite x (Term.Boolean true) y = Term.Boolean true ->
       x = Term.Boolean true ∨
         (x = Term.Boolean false ∧ y = Term.Boolean true) := by
   intro h
-  cases x <;> simp [__eo_ite, native_ite, native_teq] at h
-  case Boolean b =>
-    cases b
-    · right
-      constructor
-      · rfl
-      · simpa [__eo_ite, native_ite, native_teq] using h
-    · left
-      rfl
+  exact (eo_ite_eq_true_cases x _ y h).imp And.left id
 
 /-- `__dt_find_cycle` is stuck when `arg2` is stuck. -/
 private theorem dt_find_cycle_arg2_stuck_eq (c isC rec : Term) (hC : c ≠ Term.Stuck) :
@@ -587,9 +554,9 @@ private theorem dt_find_cycle_nonapply_eq_of_true
   · constructor
     · exact hEq
     · subst s
-      rw [eo_eq_self_of_ne_stuck hC] at h
+      rw [eo_eq_self_true_of_ne_stuck _ hC] at h
       simpa [__eo_ite, native_ite, native_teq] using h
-  · rw [eo_eq_false_of_ne_stuck_ne hC hS hEq] at h
+  · rw [eo_eq_eq_false_of_distinct hEq hC hS] at h
     have hNoApp :
         ∀ f a, c = Term.Apply f a -> isC = Term.Boolean true -> False := by
       intro f a hApp _hTrue
@@ -631,9 +598,9 @@ private theorem dt_find_cycle_path_or_eq_of_true
         constructor
         · exact hEq
         · subst s
-          rw [eo_eq_self_of_ne_stuck hC] at h
+          rw [eo_eq_self_true_of_ne_stuck _ hC] at h
           simpa [__eo_ite, native_ite, native_teq] using h
-      · rw [eo_eq_false_of_ne_stuck_ne hC hS hEq] at h
+      · rw [eo_eq_eq_false_of_distinct hEq hC hS] at h
         simp [__eo_ite, native_ite, native_teq] at h
         by_cases hIsTrue : isC = Term.Boolean true
         · subst isC
@@ -699,15 +666,16 @@ private theorem ctorSpineRoot_of_is_cons_app_true
   cases t with
   | UOp op =>
       intro h
-      cases op <;>
-        simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-          __eo_dt_selectors_main, native_teq, native_ite, native_not,
-          SmtEval.native_not, SmtEval.native_and] at h ⊢
-      all_goals
-        first
-        | exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple⟩
-        | exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit⟩
-        | contradiction
+      -- Of the operators, only `tuple` and `tuple_unit` are constructors.
+      by_cases hTuple : op = UserOp.tuple
+      · subst op
+        exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple⟩
+      by_cases hUnit : op = UserOp.tuple_unit
+      · subst op
+        exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit⟩
+      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
+        __eo_dt_selectors_main, native_teq, native_ite, native_not,
+        SmtEval.native_not, SmtEval.native_and, Ne.symm hTuple, Ne.symm hUnit] at h
   | Apply f a =>
       intro h
       rcases ctorSpineRoot_of_is_cons_app_true f
@@ -717,110 +685,7 @@ private theorem ctorSpineRoot_of_is_cons_app_true
   | DtCons s d i =>
       intro _h
       exact ⟨Term.DtCons s d i, CtorSpineRoot.dtCons s d i⟩
-  | Stuck =>
-      intro h
-      simp [__is_cons_app] at h
-  | UOp1 op t =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UOp2 op t u =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UOp3 op t u v =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List_nil =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List_cons =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Bool =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Boolean b =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Numeral n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Rational q =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | String str =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Binary w n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | «Type» =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | FunType =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Var n T =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DatatypeType s d =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DatatypeTypeRef s =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DtcAppType T U =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DtSel s d i j =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | USort n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UConst n T =>
+  | _ =>
       intro h
       simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
         __eo_dt_selectors_main, native_teq, native_ite, native_not,
@@ -829,6 +694,18 @@ termination_by sizeOf t
 decreasing_by
   simp_wf
   omega
+
+/-- The `dt-cycle` program is stuck unless its argument is `(= (= s t) false)`. -/
+private theorem prog_dt_cycle_arg_shape_of_not_stuck (a1 : Term) :
+    __eo_prog_dt_cycle a1 ≠ Term.Stuck ->
+    ∃ s t, a1 =
+      Term.Apply (Term.Apply Term.eq (Term.Apply (Term.Apply Term.eq s) t))
+        (Term.Boolean false) := by
+  intro hProg
+  unfold __eo_prog_dt_cycle at hProg
+  split at hProg
+  · exact ⟨_, _, rfl⟩
+  · exact absurd rfl hProg
 
 private theorem prog_dt_cycle_shape_of_not_stuck
     (s t : Term) :
@@ -910,119 +787,82 @@ by
               have hATrans : RuleProofs.eo_has_smt_translation a1 := hATransPair.1
               have hProgRule : __eo_prog_dt_cycle a1 ≠ Term.Stuck := by
                 exact hProg
-              cases a1 with
-              | Apply f B =>
-                  cases B with
-                  | Boolean b =>
-                      cases b
-                      · cases f with
-                        | Apply g lhs =>
-                            cases g with
-                            | UOp op =>
-                                cases op with
-                                | eq =>
-                                    cases lhs with
-                                    | Apply f' s' =>
-                                        cases f' with
-                                        | Apply g' t' =>
-                                            cases g' with
-                                            | UOp op' =>
-                                                cases op' with
-                                                | eq =>
-                                                    let proven :=
-                                                      Term.Apply
-                                                        (Term.Apply Term.eq
-                                                          (Term.Apply
-                                                            (Term.Apply Term.eq t') s'))
-                                                        (Term.Boolean false)
-                                                    have hShape :=
-                                                      prog_dt_cycle_shape_of_not_stuck
-                                                        t' s' hProgRule
-                                                    have hCycle :
-                                                        __dt_find_cycle s' t'
-                                                            (__is_cons_app s')
-                                                            (Term.Boolean false) =
-                                                          Term.Boolean true :=
-                                                      hShape.1
-                                                    have hProgEq :
-                                                        __eo_prog_dt_cycle proven = proven := by
-                                                      simpa [proven] using hShape.2
-                                                    have hAType : __eo_typeof proven = Term.Bool := by
-                                                      have hResultTy' := hResultTy
-                                                      change __eo_typeof
-                                                          (__eo_prog_dt_cycle proven) =
-                                                        Term.Bool at hResultTy'
-                                                      rw [hProgEq] at hResultTy'
-                                                      exact hResultTy'
-                                                    have hABool :
-                                                        RuleProofs.eo_has_bool_type proven :=
-                                                      RuleProofs.eo_typeof_bool_implies_has_bool_type
-                                                        _ hATrans hAType
-                                                    refine ⟨?_, ?_⟩
-                                                    · intro _hTrue
-                                                      change eo_interprets M
-                                                        (__eo_prog_dt_cycle proven) true
-                                                      rw [hProgEq]
-                                                      have hInnerBool :
-                                                          RuleProofs.eo_has_bool_type
-                                                            (Term.Apply
-                                                              (Term.Apply Term.eq t') s') :=
-                                                        eo_eq_has_bool_type_of_eq_has_bool_type
-                                                          t' s' (Term.Boolean false) hABool
-                                                      have hInnerEvalFalse :
-                                                          __smtx_model_eval M
-                                                              (__eo_to_smt
-                                                                (Term.Apply
-                                                                  (Term.Apply Term.eq t') s')) =
-                                                            SmtValue.Boolean false :=
-                                                        dt_cycle_inner_eval_false
-                                                          M hM t' s' hInnerBool hCycle
-                                                      have hFalseEval :
-                                                          __smtx_model_eval M
-                                                              (__eo_to_smt (Term.Boolean false)) =
-                                                            SmtValue.Boolean false := by
-                                                        simp [__smtx_model_eval]
-                                                      have hRel :
-                                                          RuleProofs.smt_value_rel
-                                                            (__smtx_model_eval M
-                                                              (__eo_to_smt
-                                                                (Term.Apply
-                                                                  (Term.Apply Term.eq t') s')))
-                                                            (__smtx_model_eval M
-                                                              (__eo_to_smt (Term.Boolean false))) := by
-                                                        rw [hInnerEvalFalse, hFalseEval]
-                                                        exact RuleProofs.smt_value_rel_refl
-                                                          (SmtValue.Boolean false)
-                                                      exact RuleProofs.eo_interprets_eq_of_rel
-                                                        M
-                                                        (Term.Apply
-                                                          (Term.Apply Term.eq t') s')
-                                                        (Term.Boolean false)
-                                                        hABool hRel
-                                                    · change RuleProofs.eo_has_smt_translation
-                                                        (__eo_prog_dt_cycle proven)
-                                                      rw [hProgEq]
-                                                      exact RuleProofs.eo_has_smt_translation_of_has_bool_type
-                                                        _ hABool
-                                                | _ =>
-                                                    simp [__eo_prog_dt_cycle] at hProgRule
-                                            | _ =>
-                                                simp [__eo_prog_dt_cycle] at hProgRule
-                                        | _ =>
-                                            simp [__eo_prog_dt_cycle] at hProgRule
-                                    | _ =>
-                                        simp [__eo_prog_dt_cycle] at hProgRule
-                                | _ =>
-                                    simp [__eo_prog_dt_cycle] at hProgRule
-                            | _ =>
-                                simp [__eo_prog_dt_cycle] at hProgRule
-                        | _ =>
-                            simp [__eo_prog_dt_cycle] at hProgRule
-                      · simp [__eo_prog_dt_cycle] at hProgRule
-                  | _ =>
-                      simp [__eo_prog_dt_cycle] at hProgRule
-              | _ =>
-                  simp [__eo_prog_dt_cycle] at hProgRule
+              obtain ⟨t', s', rfl⟩ := prog_dt_cycle_arg_shape_of_not_stuck a1 hProgRule
+              let proven :=
+                Term.Apply
+                  (Term.Apply Term.eq
+                    (Term.Apply
+                      (Term.Apply Term.eq t') s'))
+                  (Term.Boolean false)
+              have hShape :=
+                prog_dt_cycle_shape_of_not_stuck
+                  t' s' hProgRule
+              have hCycle :
+                  __dt_find_cycle s' t'
+                      (__is_cons_app s')
+                      (Term.Boolean false) =
+                    Term.Boolean true :=
+                hShape.1
+              have hProgEq :
+                  __eo_prog_dt_cycle proven = proven := by
+                simpa [proven] using hShape.2
+              have hAType : __eo_typeof proven = Term.Bool := by
+                have hResultTy' := hResultTy
+                change __eo_typeof
+                    (__eo_prog_dt_cycle proven) =
+                  Term.Bool at hResultTy'
+                rw [hProgEq] at hResultTy'
+                exact hResultTy'
+              have hABool :
+                  RuleProofs.eo_has_bool_type proven :=
+                RuleProofs.eo_typeof_bool_implies_has_bool_type
+                  _ hATrans hAType
+              refine ⟨?_, ?_⟩
+              · intro _hTrue
+                change eo_interprets M
+                  (__eo_prog_dt_cycle proven) true
+                rw [hProgEq]
+                have hInnerBool :
+                    RuleProofs.eo_has_bool_type
+                      (Term.Apply
+                        (Term.Apply Term.eq t') s') :=
+                  eo_eq_has_bool_type_of_eq_has_bool_type
+                    t' s' (Term.Boolean false) hABool
+                have hInnerEvalFalse :
+                    __smtx_model_eval M
+                        (__eo_to_smt
+                          (Term.Apply
+                            (Term.Apply Term.eq t') s')) =
+                      SmtValue.Boolean false :=
+                  dt_cycle_inner_eval_false
+                    M hM t' s' hInnerBool hCycle
+                have hFalseEval :
+                    __smtx_model_eval M
+                        (__eo_to_smt (Term.Boolean false)) =
+                      SmtValue.Boolean false := by
+                  simp [__smtx_model_eval]
+                have hRel :
+                    RuleProofs.smt_value_rel
+                      (__smtx_model_eval M
+                        (__eo_to_smt
+                          (Term.Apply
+                            (Term.Apply Term.eq t') s')))
+                      (__smtx_model_eval M
+                        (__eo_to_smt (Term.Boolean false))) := by
+                  rw [hInnerEvalFalse, hFalseEval]
+                  exact RuleProofs.smt_value_rel_refl
+                    (SmtValue.Boolean false)
+                exact RuleProofs.eo_interprets_eq_of_rel
+                  M
+                  (Term.Apply
+                    (Term.Apply Term.eq t') s')
+                  (Term.Boolean false)
+                  hABool hRel
+              · change RuleProofs.eo_has_smt_translation
+                  (__eo_prog_dt_cycle proven)
+                rw [hProgEq]
+                exact RuleProofs.eo_has_smt_translation_of_has_bool_type
+                  _ hABool
           | cons _ _ =>
               change Term.Stuck ≠ Term.Stuck at hProg
               exact False.elim (hProg rfl)

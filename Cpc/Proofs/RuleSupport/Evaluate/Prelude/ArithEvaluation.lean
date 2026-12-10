@@ -86,8 +86,7 @@ theorem EvaluateProofInternal.native_to_real_qdiv_total_eval
     (n1 n2 : native_Int) :
     native_qdiv_total (native_to_real n1) (native_to_real n2) =
       native_mk_rational n1 n2 := by
-  rw [native_qdiv_total, native_to_real, native_to_real, native_mk_rational,
-    native_mk_rational, native_mk_rational]
+  simp only [native_qdiv_total, native_to_real, native_mk_rational]
   rw [Rat.div_def]
   have hInv :
       ((↑n2 / ↑(1 : Int) : Rat)⁻¹) =

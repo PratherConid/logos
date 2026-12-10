@@ -258,12 +258,6 @@ private theorem ite_cond_true_of_ne_none {g : native_Bool} {C : SmtType}
   · exact absurd rfl h
   · rfl
 
-private theorem ite_branch_of_ne_none {g : native_Bool} {C : SmtType}
-    (h : native_ite g C SmtType.None ≠ SmtType.None) :
-    native_ite g C SmtType.None = C := by
-  rw [ite_cond_true_of_ne_none h]
-  simp [native_ite]
-
 private theorem guard1_arg {A c ret : SmtType}
     (h : native_ite (native_Teq A c) ret SmtType.None ≠ SmtType.None) :
     A = c :=
@@ -529,18 +523,6 @@ private theorem seq_nth_types {A B : SmtType}
   unfold __smtx_typeof_seq_nth at h
   split at h
   · exact ⟨⟨by simp, by simp⟩, rfl⟩
-  · exact absurd rfl h
-
-private theorem ite_types {A B C : SmtType}
-    (h : __smtx_typeof_ite A B C ≠ SmtType.None) :
-    A = SmtType.Bool ∧ C = B ∧ B ≠ SmtType.None := by
-  unfold __smtx_typeof_ite at h
-  split at h
-  · have hBC : B = C := teq_eq (ite_cond_true_of_ne_none h)
-    refine ⟨rfl, hBC.symm, ?_⟩
-    intro hEq
-    rw [ite_branch_of_ne_none h] at h
-    exact h hEq
   · exact absurd rfl h
 
 private theorem guard_ne_none_parts {T U : SmtType}
@@ -1073,310 +1055,17 @@ private theorem typeof_cleanOrNone :
   | SmtTerm.Rational _ => Or.inr True.intro
   | SmtTerm.String _ => cleanOrNone_guard' (Or.inr cleanSeqChar)
   | SmtTerm.Binary _ _ => cleanOrNone_guard' (Or.inr True.intro)
-  | SmtTerm.Apply (SmtTerm.DtSel s d i j) x1 =>
-      cleanOrNone_typeof_guard_wf
-        (fun hw => cleanOrNone_apply _ (Or.inr (Or.inr (cleanType_of_wf hw))))
-  | SmtTerm.Apply (SmtTerm.DtTester s d i) x1 =>
-      cleanOrNone_typeof_guard
-        (cleanOrNone_apply _ (Or.inr (Or.inr True.intro)))
-  | SmtTerm.Apply (SmtTerm.None) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone SmtTerm.None)
-  | SmtTerm.Apply (SmtTerm.Boolean b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Boolean b))
-  | SmtTerm.Apply (SmtTerm.Numeral n) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Numeral n))
-  | SmtTerm.Apply (SmtTerm.Rational q) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Rational q))
-  | SmtTerm.Apply (SmtTerm.String s) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.String s))
-  | SmtTerm.Apply (SmtTerm.Binary w n) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Binary w n))
-  | SmtTerm.Apply (SmtTerm.Apply f y) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Apply f y))
-  | SmtTerm.Apply (SmtTerm.Var s T) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.Var s T))
-  | SmtTerm.Apply (SmtTerm.ite c a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.ite c a b))
-  | SmtTerm.Apply (SmtTerm.eq a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.eq a b))
-  | SmtTerm.Apply (SmtTerm.exists s T b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.exists s T b))
-  | SmtTerm.Apply (SmtTerm.forall s T b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.forall s T b))
-  | SmtTerm.Apply (SmtTerm.choice s T b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.choice s T b))
-  | SmtTerm.Apply (SmtTerm.bind bs b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bind bs b))
-  | SmtTerm.Apply (SmtTerm.lam s T b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.lam s T b))
-  | SmtTerm.Apply (SmtTerm.map_diff a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.map_diff a b))
-  | SmtTerm.Apply (SmtTerm.seq_diff a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.seq_diff a b))
-  | SmtTerm.Apply (SmtTerm.DtCons s d i) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.DtCons s d i))
-  | SmtTerm.Apply (SmtTerm.UConst s T) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.UConst s T))
-  | SmtTerm.Apply (SmtTerm.not a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.not a))
-  | SmtTerm.Apply (SmtTerm.or a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.or a b))
-  | SmtTerm.Apply (SmtTerm.and a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.and a b))
-  | SmtTerm.Apply (SmtTerm.imp a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.imp a b))
-  | SmtTerm.Apply (SmtTerm.xor a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.xor a b))
-  | SmtTerm.Apply (SmtTerm._at_purify a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm._at_purify a))
-  | SmtTerm.Apply (SmtTerm.plus a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.plus a b))
-  | SmtTerm.Apply (SmtTerm.neg a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.neg a b))
-  | SmtTerm.Apply (SmtTerm.mult a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.mult a b))
-  | SmtTerm.Apply (SmtTerm.lt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.lt a b))
-  | SmtTerm.Apply (SmtTerm.leq a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.leq a b))
-  | SmtTerm.Apply (SmtTerm.gt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.gt a b))
-  | SmtTerm.Apply (SmtTerm.geq a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.geq a b))
-  | SmtTerm.Apply (SmtTerm.to_real a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.to_real a))
-  | SmtTerm.Apply (SmtTerm.to_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.to_int a))
-  | SmtTerm.Apply (SmtTerm.is_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.is_int a))
-  | SmtTerm.Apply (SmtTerm.abs a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.abs a))
-  | SmtTerm.Apply (SmtTerm.uneg a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.uneg a))
-  | SmtTerm.Apply (SmtTerm.div a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.div a b))
-  | SmtTerm.Apply (SmtTerm.mod a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.mod a b))
-  | SmtTerm.Apply (SmtTerm.divisible a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.divisible a b))
-  | SmtTerm.Apply (SmtTerm.int_pow2 a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.int_pow2 a))
-  | SmtTerm.Apply (SmtTerm.int_log2 a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.int_log2 a))
-  | SmtTerm.Apply (SmtTerm.div_total a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.div_total a b))
-  | SmtTerm.Apply (SmtTerm.mod_total a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.mod_total a b))
-  | SmtTerm.Apply (SmtTerm.select a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.select a b))
-  | SmtTerm.Apply (SmtTerm.store a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.store a b c))
-  | SmtTerm.Apply (SmtTerm.concat a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.concat a b))
-  | SmtTerm.Apply (SmtTerm.extract a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.extract a b c))
-  | SmtTerm.Apply (SmtTerm.repeat a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.repeat a b))
-  | SmtTerm.Apply (SmtTerm.bvnot a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvnot a))
-  | SmtTerm.Apply (SmtTerm.bvand a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvand a b))
-  | SmtTerm.Apply (SmtTerm.bvor a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvor a b))
-  | SmtTerm.Apply (SmtTerm.bvnand a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvnand a b))
-  | SmtTerm.Apply (SmtTerm.bvnor a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvnor a b))
-  | SmtTerm.Apply (SmtTerm.bvxor a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvxor a b))
-  | SmtTerm.Apply (SmtTerm.bvxnor a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvxnor a b))
-  | SmtTerm.Apply (SmtTerm.bvcomp a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvcomp a b))
-  | SmtTerm.Apply (SmtTerm.bvneg a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvneg a))
-  | SmtTerm.Apply (SmtTerm.bvadd a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvadd a b))
-  | SmtTerm.Apply (SmtTerm.bvmul a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvmul a b))
-  | SmtTerm.Apply (SmtTerm.bvudiv a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvudiv a b))
-  | SmtTerm.Apply (SmtTerm.bvurem a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvurem a b))
-  | SmtTerm.Apply (SmtTerm.bvsub a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsub a b))
-  | SmtTerm.Apply (SmtTerm.bvsdiv a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsdiv a b))
-  | SmtTerm.Apply (SmtTerm.bvsrem a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsrem a b))
-  | SmtTerm.Apply (SmtTerm.bvsmod a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsmod a b))
-  | SmtTerm.Apply (SmtTerm.bvult a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvult a b))
-  | SmtTerm.Apply (SmtTerm.bvule a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvule a b))
-  | SmtTerm.Apply (SmtTerm.bvugt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvugt a b))
-  | SmtTerm.Apply (SmtTerm.bvuge a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvuge a b))
-  | SmtTerm.Apply (SmtTerm.bvslt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvslt a b))
-  | SmtTerm.Apply (SmtTerm.bvsle a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsle a b))
-  | SmtTerm.Apply (SmtTerm.bvsgt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsgt a b))
-  | SmtTerm.Apply (SmtTerm.bvsge a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsge a b))
-  | SmtTerm.Apply (SmtTerm.bvshl a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvshl a b))
-  | SmtTerm.Apply (SmtTerm.bvlshr a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvlshr a b))
-  | SmtTerm.Apply (SmtTerm.bvashr a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvashr a b))
-  | SmtTerm.Apply (SmtTerm.zero_extend a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.zero_extend a b))
-  | SmtTerm.Apply (SmtTerm.sign_extend a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.sign_extend a b))
-  | SmtTerm.Apply (SmtTerm.rotate_left a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.rotate_left a b))
-  | SmtTerm.Apply (SmtTerm.rotate_right a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.rotate_right a b))
-  | SmtTerm.Apply (SmtTerm.bvuaddo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvuaddo a b))
-  | SmtTerm.Apply (SmtTerm.bvnego a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvnego a))
-  | SmtTerm.Apply (SmtTerm.bvsaddo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsaddo a b))
-  | SmtTerm.Apply (SmtTerm.bvumulo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvumulo a b))
-  | SmtTerm.Apply (SmtTerm.bvsmulo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsmulo a b))
-  | SmtTerm.Apply (SmtTerm.bvusubo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvusubo a b))
-  | SmtTerm.Apply (SmtTerm.bvssubo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvssubo a b))
-  | SmtTerm.Apply (SmtTerm.bvsdivo a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.bvsdivo a b))
-  | SmtTerm.Apply (SmtTerm.seq_empty T) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.seq_empty T))
-  | SmtTerm.Apply (SmtTerm.str_len a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_len a))
-  | SmtTerm.Apply (SmtTerm.str_concat a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_concat a b))
-  | SmtTerm.Apply (SmtTerm.str_substr a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_substr a b c))
-  | SmtTerm.Apply (SmtTerm.str_contains a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_contains a b))
-  | SmtTerm.Apply (SmtTerm.str_replace a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_replace a b c))
-  | SmtTerm.Apply (SmtTerm.str_indexof a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_indexof a b c))
-  | SmtTerm.Apply (SmtTerm._at_strings_occur_index a b c) x1 =>
-      cleanOrNone_apply _
-        (typeof_cleanOrNone (SmtTerm._at_strings_occur_index a b c))
-  | SmtTerm.Apply (SmtTerm.str_at a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_at a b))
-  | SmtTerm.Apply (SmtTerm.str_prefixof a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_prefixof a b))
-  | SmtTerm.Apply (SmtTerm.str_suffixof a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_suffixof a b))
-  | SmtTerm.Apply (SmtTerm.str_rev a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_rev a))
-  | SmtTerm.Apply (SmtTerm.str_update a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_update a b c))
-  | SmtTerm.Apply (SmtTerm.str_to_lower a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_to_lower a))
-  | SmtTerm.Apply (SmtTerm.str_to_upper a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_to_upper a))
-  | SmtTerm.Apply (SmtTerm.str_to_code a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_to_code a))
-  | SmtTerm.Apply (SmtTerm.str_from_code a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_from_code a))
-  | SmtTerm.Apply (SmtTerm.str_is_digit a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_is_digit a))
-  | SmtTerm.Apply (SmtTerm.str_to_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_to_int a))
-  | SmtTerm.Apply (SmtTerm.str_from_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_from_int a))
-  | SmtTerm.Apply (SmtTerm.str_lt a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_lt a b))
-  | SmtTerm.Apply (SmtTerm.str_leq a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_leq a b))
-  | SmtTerm.Apply (SmtTerm.str_replace_all a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_replace_all a b c))
-  | SmtTerm.Apply (SmtTerm.str_replace_re a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_replace_re a b c))
-  | SmtTerm.Apply (SmtTerm.str_replace_re_all a b c) x1 =>
-      cleanOrNone_apply _
-        (typeof_cleanOrNone (SmtTerm.str_replace_re_all a b c))
-  | SmtTerm.Apply (SmtTerm.str_indexof_re a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_indexof_re a b c))
-  | SmtTerm.Apply (SmtTerm._at_strings_occur_index_re a b c) x1 =>
-      cleanOrNone_apply _
-        (typeof_cleanOrNone (SmtTerm._at_strings_occur_index_re a b c))
-  | SmtTerm.Apply SmtTerm.re_allchar x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone SmtTerm.re_allchar)
-  | SmtTerm.Apply SmtTerm.re_none x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone SmtTerm.re_none)
-  | SmtTerm.Apply SmtTerm.re_all x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone SmtTerm.re_all)
-  | SmtTerm.Apply (SmtTerm.str_to_re a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_to_re a))
-  | SmtTerm.Apply (SmtTerm.re_mult a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_mult a))
-  | SmtTerm.Apply (SmtTerm.re_plus a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_plus a))
-  | SmtTerm.Apply (SmtTerm.re_exp a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_exp a b))
-  | SmtTerm.Apply (SmtTerm.re_opt a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_opt a))
-  | SmtTerm.Apply (SmtTerm.re_comp a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_comp a))
-  | SmtTerm.Apply (SmtTerm.re_range a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_range a b))
-  | SmtTerm.Apply (SmtTerm.re_concat a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_concat a b))
-  | SmtTerm.Apply (SmtTerm.re_inter a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_inter a b))
-  | SmtTerm.Apply (SmtTerm.re_union a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_union a b))
-  | SmtTerm.Apply (SmtTerm.re_diff a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_diff a b))
-  | SmtTerm.Apply (SmtTerm.re_loop a b c) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.re_loop a b c))
-  | SmtTerm.Apply (SmtTerm.str_in_re a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.str_in_re a b))
-  | SmtTerm.Apply (SmtTerm.str_indexof_re_split a b c) x1 =>
-      cleanOrNone_apply _
-        (typeof_cleanOrNone (SmtTerm.str_indexof_re_split a b c))
-  | SmtTerm.Apply (SmtTerm.seq_unit a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.seq_unit a))
-  | SmtTerm.Apply (SmtTerm.seq_nth a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.seq_nth a b))
-  | SmtTerm.Apply (SmtTerm.set_empty T) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_empty T))
-  | SmtTerm.Apply (SmtTerm.set_singleton a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_singleton a))
-  | SmtTerm.Apply (SmtTerm.set_union a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_union a b))
-  | SmtTerm.Apply (SmtTerm.set_inter a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_inter a b))
-  | SmtTerm.Apply (SmtTerm.set_minus a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_minus a b))
-  | SmtTerm.Apply (SmtTerm.set_member a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_member a b))
-  | SmtTerm.Apply (SmtTerm.set_subset a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.set_subset a b))
-  | SmtTerm.Apply (SmtTerm.qdiv a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.qdiv a b))
-  | SmtTerm.Apply (SmtTerm.qdiv_total a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.qdiv_total a b))
-  | SmtTerm.Apply (SmtTerm.int_to_bv a b) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.int_to_bv a b))
-  | SmtTerm.Apply (SmtTerm.ubv_to_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.ubv_to_int a))
-  | SmtTerm.Apply (SmtTerm.sbv_to_int a) x1 =>
-      cleanOrNone_apply _ (typeof_cleanOrNone (SmtTerm.sbv_to_int a))
+  | SmtTerm.Apply f x1 => by
+      -- Only selector and tester heads have their own typing arm; every other head takes the
+      -- generic `__smtx_typeof_apply` arm, which is clean when the head's type is.
+      have ih := typeof_cleanOrNone f
+      cases f
+      case DtSel s d i j =>
+        exact cleanOrNone_typeof_guard_wf
+          (fun hw => cleanOrNone_apply _ (Or.inr (Or.inr (cleanType_of_wf hw))))
+      case DtTester s d i =>
+        exact cleanOrNone_typeof_guard (cleanOrNone_apply _ (Or.inr (Or.inr True.intro)))
+      all_goals exact cleanOrNone_apply _ ih
   | SmtTerm.Var _ T => cleanOrNone_typeof_guard_wf_self T
   | SmtTerm.ite c a b => cleanOrNone_ite _ _ (typeof_cleanOrNone a)
   | SmtTerm.eq a b => cleanOrNone_eq _ _
@@ -1563,6 +1252,11 @@ private theorem typeof_cleanOrNone :
 
 /-! ## Remaining helpers for the master walk -/
 
+/-! The walk's recursive calls on a constructor's arguments close their bounds with
+`arg_lt_ctor_size1` … `arg3_lt_ctor_size3` (`Closed/Support`): `sizeOf` of `C a₁ … aₖ` is
+`1 + sizeOf a₁ + … + sizeOf aₖ` by definition, so they close a bound by unification.
+`simp <;> omega` costs about 10 ms a call, and the walk makes over 300 of them. -/
+
 private theorem tnn_of_typeof_eq {x : SmtTerm} {c : SmtType}
     (h : __smtx_typeof x = c) (hc : c ≠ SmtType.None) :
     term_has_non_none_type x := by
@@ -1632,23 +1326,6 @@ private theorem int_to_bv_term_args {i : SmtTerm} {C : SmtType}
   unfold __smtx_typeof_int_to_bv at h
   split at h
   · exact ⟨⟨_, rfl⟩, rfl⟩
-  · exact absurd rfl h
-
-private theorem re_exp_term_args {i : SmtTerm} {C : SmtType}
-    (h : __smtx_typeof_re_exp i C ≠ SmtType.None) :
-    (∃ a, i = SmtTerm.Numeral a) ∧ C = SmtType.RegLan := by
-  unfold __smtx_typeof_re_exp at h
-  split at h
-  · exact ⟨⟨_, rfl⟩, rfl⟩
-  · exact absurd rfl h
-
-private theorem re_loop_term_args {i j : SmtTerm} {C : SmtType}
-    (h : __smtx_typeof_re_loop i j C ≠ SmtType.None) :
-    (∃ a, i = SmtTerm.Numeral a) ∧ (∃ b, j = SmtTerm.Numeral b) ∧
-      C = SmtType.RegLan := by
-  unfold __smtx_typeof_re_loop at h
-  split at h
-  · exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, rfl⟩
   · exact absurd rfl h
 
 /-! ### Congruence for the composite regex value operators -/
@@ -1896,709 +1573,241 @@ theorem smt_model_eval_rel_of_var_rel_lt
         fun u hU hTy' hNe =>
           eval_eq_of_rel_of_ty_ne_reglan hM hN (ih u hU hTy') hTy' hNe
       cases t
-      case None =>
-        exact RuleProofs.smt_value_rel_refl _
-      case Boolean b =>
-        exact RuleProofs.smt_value_rel_refl _
-      case Numeral n0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case Rational q =>
-        exact RuleProofs.smt_value_rel_refl _
-      case String s0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case Binary w n0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case DtCons s0 d0 i0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case DtSel s0 d0 i0 j0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case DtTester s0 d0 i0 =>
+      case None | Boolean | Numeral | Rational | String | Binary | DtCons | DtSel | DtTester
+          | re_allchar | re_none | re_all | seq_empty | set_empty =>
         exact RuleProofs.smt_value_rel_refl _
       case lam s0 T0 b0 =>
         -- A bare `lam` has no SMT type.
         exact False.elim (hTy rfl)
-      case re_allchar =>
-        exact RuleProofs.smt_value_rel_refl _
-      case re_none =>
-        exact RuleProofs.smt_value_rel_refl _
-      case re_all =>
-        exact RuleProofs.smt_value_rel_refl _
-      case seq_empty T0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case set_empty T0 =>
-        exact RuleProofs.smt_value_rel_refl _
-      case to_int x1 =>
+      case to_int x1 | is_int x1 | int_pow2 x1 | int_log2 x1 | str_to_lower x1 | str_to_upper x1
+          | str_to_code x1 | str_from_code x1 | str_is_digit x1 | str_to_int x1 | str_from_int x1
+          | str_to_re x1 | not x1 =>
         have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case is_int x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case int_pow2 x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case int_log2 x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_to_lower x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_to_upper x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_to_code x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_from_code x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_is_digit x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_to_int x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_from_int x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_to_re x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case not x1 =>
-        have hA := guard1_arg hTy
-        have e1 := ihEq x1 (by simp) (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
+        have e1 := ihEq x1 arg_lt_ctor_size1 (tnn_of_typeof_eq hA (by simp)) (by rw [hA]; simp)
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
       case to_real x1 =>
         have hA := to_real_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
-      case abs x1 =>
+      case abs x1 | uneg x1 =>
         have hA := arith1_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
-      case uneg x1 =>
-        have hA := arith1_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvnot x1 =>
+      case bvnot x1 | bvneg x1 =>
         have hA := bv1_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
-      case bvneg x1 =>
-        have hA := bv1_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvnego x1 =>
+      case bvnego x1 | ubv_to_int x1 | sbv_to_int x1 =>
         have hA := bv1_ret_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case ubv_to_int x1 =>
-        have hA := bv1_ret_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
-        simp only [__smtx_model_eval]
-        rw [e1]
-        exact RuleProofs.smt_value_rel_refl _
-      case sbv_to_int x1 =>
-        have hA := bv1_ret_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
       case str_len x1 =>
         have hA := seq1_ret_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
       case str_rev x1 =>
         have hA := seq1_arg hTy
-        have e1 := ihEq x1 (by simp) hA.1 hA.2
+        have e1 := ihEq x1 arg_lt_ctor_size1 hA.1 hA.2
         simp only [__smtx_model_eval]
         rw [e1]
         exact RuleProofs.smt_value_rel_refl _
-      case plus x1 x2 =>
+      case plus x1 x2 | neg x1 x2 | mult x1 x2 =>
         have hA := arith2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case neg x1 x2 =>
-        have hA := arith2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case mult x1 x2 =>
-        have hA := arith2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case lt x1 x2 =>
+      case lt x1 x2 | leq x1 x2 | gt x1 x2 | geq x1 x2 | qdiv_total x1 x2 =>
         have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case leq x1 x2 =>
-        have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case gt x1 x2 =>
-        have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case geq x1 x2 =>
-        have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case qdiv_total x1 x2 =>
-        have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case divisible x1 x2 =>
+      case divisible x1 x2 | div_total x1 x2 | mod_total x1 x2 | str_lt x1 x2 | str_leq x1 x2
+          | or x1 x2 | and x1 x2 | imp x1 x2 | xor x1 x2 | re_range x1 x2 =>
         have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case div_total x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case mod_total x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_lt x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_leq x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case or x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case and x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case imp x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case xor x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case concat x1 x2 =>
         have hA := concat_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case str_concat x1 x2 =>
         have hA := seq2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case str_contains x1 x2 =>
+      case str_contains x1 x2 | str_prefixof x1 x2 | str_suffixof x1 x2 =>
         have hA := seq2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case str_prefixof x1 x2 =>
-        have hA := seq2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_suffixof x1 x2 =>
-        have hA := seq2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case set_union x1 x2 =>
+      case set_union x1 x2 | set_inter x1 x2 | set_minus x1 x2 =>
         have hA := sets2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case set_inter x1 x2 =>
-        have hA := sets2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case set_minus x1 x2 =>
-        have hA := sets2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case set_subset x1 x2 =>
         have hA := sets2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case map_diff x1 x2 =>
         have hA := map_diff_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2, smtx_model_eval_map_diff_eq_of_usortDom hGlobals.usortDom]
         exact RuleProofs.smt_value_rel_refl _
       case seq_diff x1 x2 =>
         have hA := seq_diff_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case str_at x1 x2 =>
         have hA := str_at_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case bvand x1 x2 =>
+      case bvand x1 x2 | bvor x1 x2 | bvnand x1 x2 | bvnor x1 x2 | bvxor x1 x2 | bvxnor x1 x2
+          | bvadd x1 x2 | bvmul x1 x2 | bvudiv x1 x2 | bvurem x1 x2 | bvsub x1 x2 | bvsdiv x1 x2
+          | bvsrem x1 x2 | bvsmod x1 x2 | bvshl x1 x2 | bvlshr x1 x2 | bvashr x1 x2 =>
         have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
-      case bvor x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvnand x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvnor x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvxor x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvxnor x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvadd x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvmul x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvudiv x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvurem x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsub x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsdiv x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsrem x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsmod x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvshl x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvlshr x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvashr x1 x2 =>
-        have hA := bv2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvcomp x1 x2 =>
+      case bvcomp x1 x2 | bvult x1 x2 | bvule x1 x2 | bvugt x1 x2 | bvuge x1 x2 | bvslt x1 x2
+          | bvsle x1 x2 | bvsgt x1 x2 | bvsge x1 x2 | bvuaddo x1 x2 | bvsaddo x1 x2
+          | bvumulo x1 x2 | bvsmulo x1 x2 | bvusubo x1 x2 | bvssubo x1 x2 | bvsdivo x1 x2 =>
         have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvult x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvule x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvugt x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvuge x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvslt x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsle x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsgt x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsge x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvuaddo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsaddo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvumulo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsmulo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvusubo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvssubo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
-        exact RuleProofs.smt_value_rel_refl _
-      case bvsdivo x1 x2 =>
-        have hA := bv2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case str_substr x1 x2 x3 =>
         have hA := str_substr_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)) (by rw [hA.2.1]; simp)
-        have e3 := ihEq x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)) (by rw [hA.2.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp))
+          (by rw [hA.2.1]; simp)
+        have e3 := ihEq x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp))
+          (by rw [hA.2.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
         exact RuleProofs.smt_value_rel_refl _
-      case str_replace x1 x2 x3 =>
+      case str_replace x1 x2 x3 | str_replace_all x1 x2 x3 =>
         have hA := seq3_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1.1 hA.2.1.2
-        have e3 := ihEq x3 (by simp <;> omega) hA.2.2.1 hA.2.2.2
-        simp only [__smtx_model_eval]
-        rw [e1, e2, e3]
-        exact RuleProofs.smt_value_rel_refl _
-      case str_replace_all x1 x2 x3 =>
-        have hA := seq3_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1.1 hA.2.1.2
-        have e3 := ihEq x3 (by simp <;> omega) hA.2.2.1 hA.2.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size3 hA.2.1.1 hA.2.1.2
+        have e3 := ihEq x3 arg3_lt_ctor_size3 hA.2.2.1 hA.2.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
         exact RuleProofs.smt_value_rel_refl _
       case str_indexof x1 x2 x3 =>
         have hA := str_indexof_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1.1 hA.2.1.2
-        have e3 := ihEq x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)) (by rw [hA.2.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size3 hA.2.1.1 hA.2.1.2
+        have e3 := ihEq x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp))
+          (by rw [hA.2.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
         exact RuleProofs.smt_value_rel_refl _
       case _at_strings_occur_index x1 x2 x3 =>
         have hA := str_indexof_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1.1 hA.2.1.2
-        have e3 := ihEq x3 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.2.2 (by simp)) (by rw [hA.2.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size3 hA.2.1.1 hA.2.1.2
+        have e3 := ihEq x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp))
+          (by rw [hA.2.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
         exact RuleProofs.smt_value_rel_refl _
       case str_update x1 x2 x3 =>
         have hA := str_update_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)) (by rw [hA.2.1]; simp)
-        have e3 := ihEq x3 (by simp <;> omega) hA.2.2.1 hA.2.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp))
+          (by rw [hA.2.1]; simp)
+        have e3 := ihEq x3 arg3_lt_ctor_size3 hA.2.2.1 hA.2.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
-        exact RuleProofs.smt_value_rel_refl _
-      case re_range x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case re_mult x1 =>
         have hA := guard1_arg hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_mult_congr
-          (ih x1 (by simp) (tnn_of_typeof_eq hA (by simp)))
+          (ih x1 arg_lt_ctor_size1 (tnn_of_typeof_eq hA (by simp)))
       case re_comp x1 =>
         have hA := guard1_arg hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_comp_congr
-          (ih x1 (by simp) (tnn_of_typeof_eq hA (by simp)))
+          (ih x1 arg_lt_ctor_size1 (tnn_of_typeof_eq hA (by simp)))
       case re_plus x1 =>
         have hA := guard1_arg hTy
         simp only [__smtx_model_eval]
         exact rel_re_plus_congr
-          (ih x1 (by simp) (tnn_of_typeof_eq hA (by simp)))
+          (ih x1 arg_lt_ctor_size1 (tnn_of_typeof_eq hA (by simp)))
       case re_opt x1 =>
         have hA := guard1_arg hTy
         simp only [__smtx_model_eval]
         exact rel_re_opt_congr
-          (ih x1 (by simp) (tnn_of_typeof_eq hA (by simp)))
+          (ih x1 arg_lt_ctor_size1 (tnn_of_typeof_eq hA (by simp)))
       case re_concat x1 x2 =>
         have hA := guard2_args hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_concat_congr
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)))
       case re_inter x1 x2 =>
         have hA := guard2_args hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_inter_congr
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)))
       case re_union x1 x2 =>
         have hA := guard2_args hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_union_congr
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)))
       case re_diff x1 x2 =>
         have hA := guard2_args hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_re_diff_congr
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)))
       case str_in_re x1 x2 =>
         have hA := guard2_args hTy
         simp only [__smtx_model_eval]
@@ -2608,8 +1817,8 @@ theorem smt_model_eval_rel_of_var_rel_lt
               (tnn_of_typeof_eq hA.1 (by simp))
             rw [hA.1] at hp
             exact hp)
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)))
       case str_replace_re x1 x2 x3 =>
         have hA := guard3_args hTy
         simp only [__smtx_model_eval]
@@ -2624,9 +1833,9 @@ theorem smt_model_eval_rel_of_var_rel_lt
               (tnn_of_typeof_eq hA.2.2 (by simp))
             rw [hA.2.2] at hp
             exact hp)
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)))
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp)))
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp)))
       case str_replace_re_all x1 x2 x3 =>
         have hA := guard3_args hTy
         simp only [__smtx_model_eval]
@@ -2641,9 +1850,9 @@ theorem smt_model_eval_rel_of_var_rel_lt
               (tnn_of_typeof_eq hA.2.2 (by simp))
             rw [hA.2.2] at hp
             exact hp)
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)))
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp)))
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp)))
       case str_indexof_re x1 x2 x3 =>
         have hA := guard3_args hTy
         simp only [__smtx_model_eval]
@@ -2653,17 +1862,16 @@ theorem smt_model_eval_rel_of_var_rel_lt
               (tnn_of_typeof_eq hA.1 (by simp))
             rw [hA.1] at hp
             exact hp)
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)))
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp)))
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp)))
       case _at_strings_occur_index_re x1 x2 x3 =>
         have hA := guard3_args hTy
         have hX1Tnn : term_has_non_none_type x1 :=
           tnn_of_typeof_eq hA.1 (by simp)
-        have e1 := ihEq x1 (by simp <;> omega)
-          hX1Tnn (by rw [hA.1]; simp)
-        have e3 := ihEq x3 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.2.2 (by simp)) (by rw [hA.2.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size3 hX1Tnn (by rw [hA.1]; simp)
+        have e3 := ihEq x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp))
+          (by rw [hA.2.2]; simp)
         have hX1ValTy :
             __smtx_typeof_value (__smtx_model_eval N x1) =
               SmtType.Seq SmtType.Char := by
@@ -2673,7 +1881,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
         rw [e1, e3]
         exact rel_strings_occur_index_re_congr
           hX1ValTy
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp)))
       case str_indexof_re_split x1 x2 x3 =>
         have hA := guard3_args hTy
         simp only [__smtx_model_eval]
@@ -2683,43 +1891,32 @@ theorem smt_model_eval_rel_of_var_rel_lt
               (tnn_of_typeof_eq hA.1 (by simp))
             rw [hA.1] at hp
             exact hp)
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 (by simp)))
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.2 (by simp)))
+          (ih x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1 (by simp)))
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.2 (by simp)))
 
       case Var s0 T0 =>
         exact hVars s0 T0
       case UConst s0 T0 =>
         exact rel_of_eq (hGlobals.1 s0 T0)
       case _at_purify x1 =>
-        exact ih x1 (by simp) hTy
+        exact ih x1 arg_lt_ctor_size1 hTy
       case Apply f x1 =>
         exact apply_rel hM hN hGlobals hTy
-          (fun hfn => ih f (by simp <;> omega) hfn)
-          (fun hxn => ih x1 (by simp <;> omega) hxn)
-          (fun hxn hne => ihEq x1 (by simp <;> omega) hxn hne)
-      case div x1 x2 =>
+          (fun hfn => ih f arg1_lt_ctor_size2 hfn)
+          (fun hxn => ih x1 arg2_lt_ctor_size2 hxn)
+          (fun hxn hne => ihEq x1 arg2_lt_ctor_size2 hxn hne)
+      case div x1 x2 | mod x1 x2 =>
         have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
-        simp only [__smtx_model_eval]
-        rw [e1, e2, hGlobals.1, smtx_model_eval_apply_eq_of_globals hGlobals]
-        exact RuleProofs.smt_value_rel_refl _
-      case mod x1 x2 =>
-        have hA := guard2_args hTy
-        have e1 := ihEq x1 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
-        have e2 := ihEq x2 (by simp <;> omega)
-          (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hA.1 (by simp)) (by rw [hA.1]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 (by simp)) (by rw [hA.2]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2, hGlobals.1, smtx_model_eval_apply_eq_of_globals hGlobals]
         exact RuleProofs.smt_value_rel_refl _
       case qdiv x1 x2 =>
         have hA := arith2_ret_args hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1.1 hA.1.2
-        have e2 := ihEq x2 (by simp <;> omega) hA.2.1 hA.2.2
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1.1 hA.1.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hA.2.1 hA.2.2
         simp only [__smtx_model_eval]
         rw [e1, e2, hGlobals.1, smtx_model_eval_apply_eq_of_globals hGlobals]
         exact RuleProofs.smt_value_rel_refl _
@@ -2729,9 +1926,8 @@ theorem smt_model_eval_rel_of_var_rel_lt
           have h1 := typeof_cleanOrNone x1
           rw [hMap] at h1
           exact h1.resolve_left (by simp)
-        have e1 := ihEq x1 (by simp <;> omega)
-          (tnn_of_typeof_eq hMap (by simp)) (by rw [hMap]; simp)
-        have e2 := ihEq x2 (by simp <;> omega)
+        have e1 := ihEq x1 arg1_lt_ctor_size2 (tnn_of_typeof_eq hMap (by simp)) (by rw [hMap]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size2
           (tnn_of_typeof_eq hKey hClean.1.1) (by rw [hKey]; exact hClean.1.2.1)
         simp only [__smtx_model_eval]
         rw [e1, e2]
@@ -2742,11 +1938,10 @@ theorem smt_model_eval_rel_of_var_rel_lt
           have h1 := typeof_cleanOrNone x1
           rw [hMap] at h1
           exact h1.resolve_left (by simp)
-        have e1 := ihEq x1 (by simp <;> omega)
-          (tnn_of_typeof_eq hMap (by simp)) (by rw [hMap]; simp)
-        have e2 := ihEq x2 (by simp <;> omega)
+        have e1 := ihEq x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hMap (by simp)) (by rw [hMap]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size3
           (tnn_of_typeof_eq hKey hClean.1.1) (by rw [hKey]; exact hClean.1.2.1)
-        have e3 := ihEq x3 (by simp <;> omega)
+        have e3 := ihEq x3 arg3_lt_ctor_size3
           (tnn_of_typeof_eq hVal hClean.2.1) (by rw [hVal]; exact hClean.2.2.1)
         simp only [__smtx_model_eval]
         rw [e1, e2, e3]
@@ -2757,18 +1952,16 @@ theorem smt_model_eval_rel_of_var_rel_lt
           have h2 := typeof_cleanOrNone x2
           rw [hSet] at h2
           exact h2.resolve_left (by simp)
-        have e1 := ihEq x1 (by simp <;> omega)
+        have e1 := ihEq x1 arg1_lt_ctor_size2
           (tnn_of_typeof_eq hElem hClean.1) (by rw [hElem]; exact hClean.2.1)
-        have e2 := ihEq x2 (by simp <;> omega)
-          (tnn_of_typeof_eq hSet (by simp)) (by rw [hSet]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hSet (by simp)) (by rw [hSet]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2]
         exact RuleProofs.smt_value_rel_refl _
       case seq_nth x1 x2 =>
         obtain ⟨hA, hB⟩ := seq_nth_types hTy
-        have e1 := ihEq x1 (by simp <;> omega) hA.1 hA.2
-        have e2 := ihEq x2 (by simp <;> omega)
-          (tnn_of_typeof_eq hB (by simp)) (by rw [hB]; simp)
+        have e1 := ihEq x1 arg1_lt_ctor_size2 hA.1 hA.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hB (by simp)) (by rw [hB]; simp)
         simp only [__smtx_model_eval]
         rw [e1, e2, smtx_seq_nth_eq_of_globals hGlobals]
         exact RuleProofs.smt_value_rel_refl _
@@ -2776,7 +1969,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
         have hwf := guard_wf_self_types (T := SmtType.Seq (__smtx_typeof x1)) hTy
         have hClean : cleanType (SmtType.Seq (__smtx_typeof x1)) :=
           cleanType_of_wf hwf
-        have e := ihEq x1 (by simp) hClean.1 hClean.2.1
+        have e := ihEq x1 arg_lt_ctor_size1 hClean.1 hClean.2.1
         simp only [__smtx_model_eval]
         rw [e]
         exact RuleProofs.smt_value_rel_refl _
@@ -2784,76 +1977,75 @@ theorem smt_model_eval_rel_of_var_rel_lt
         have hwf := guard_wf_self_types (T := SmtType.Set (__smtx_typeof x1)) hTy
         have hClean : cleanType (SmtType.Set (__smtx_typeof x1)) :=
           cleanType_of_wf hwf
-        have e := ihEq x1 (by simp) hClean.1 hClean.2.1
+        have e := ihEq x1 arg_lt_ctor_size1 hClean.1 hClean.2.1
         simp only [__smtx_model_eval]
         rw [e]
         exact RuleProofs.smt_value_rel_refl _
       case extract x1 x2 x3 =>
         obtain ⟨⟨a, rfl⟩, ⟨b, rfl⟩, hC⟩ := extract_term_args hTy
-        have e3 := ihEq x3 (by simp <;> omega) hC.1 hC.2
+        have e3 := ihEq x3 arg3_lt_ctor_size3 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e3]
         exact RuleProofs.smt_value_rel_refl _
       case «repeat» x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := repeat_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega) hC.1 hC.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case zero_extend x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := zero_extend_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega) hC.1 hC.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case sign_extend x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := sign_extend_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega) hC.1 hC.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case rotate_left x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := rotate_left_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega) hC.1 hC.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case rotate_right x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := rotate_right_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega) hC.1 hC.2
+        have e2 := ihEq x2 arg2_lt_ctor_size2 hC.1 hC.2
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case int_to_bv x1 x2 =>
         obtain ⟨⟨a, rfl⟩, hC⟩ := int_to_bv_term_args hTy
-        have e2 := ihEq x2 (by simp <;> omega)
-          (tnn_of_typeof_eq hC (by simp)) (by rw [hC]; simp)
+        have e2 := ihEq x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hC (by simp)) (by rw [hC]; simp)
         simp only [__smtx_model_eval]
         rw [e2]
         exact RuleProofs.smt_value_rel_refl _
       case re_exp x1 x2 =>
-        obtain ⟨⟨a, rfl⟩, hC⟩ := re_exp_term_args hTy
+        obtain ⟨⟨a, rfl⟩, hC⟩ := smtx_typeof_re_exp_args_of_non_none hTy
         simp only [__smtx_model_eval]
         exact rel_re_exp_congr
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hC (by simp)))
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hC (by simp)))
       case re_loop x1 x2 x3 =>
-        obtain ⟨⟨a, rfl⟩, ⟨b, rfl⟩, hC⟩ := re_loop_term_args hTy
+        obtain ⟨⟨a, rfl⟩, ⟨b, rfl⟩, hC⟩ := smtx_typeof_re_loop_args_of_non_none hTy
         simp only [__smtx_model_eval]
         exact rel_re_loop_congr
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hC (by simp)))
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hC (by simp)))
       case eq x1 x2 =>
         have hA := eq_types hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_eq_congr _ _ _ _
-          (ih x1 (by simp <;> omega) hA.1)
-          (ih x2 (by simp <;> omega) (tnn_of_typeof_eq hA.2 hA.1))
+          (ih x1 arg1_lt_ctor_size2 hA.1)
+          (ih x2 arg2_lt_ctor_size2 (tnn_of_typeof_eq hA.2 hA.1))
       case ite x1 x2 x3 =>
-        have hA := ite_types hTy
+        have hA := RuleProofs.smtx_typeof_ite_args_of_ne_none hTy
         simp only [__smtx_model_eval]
         exact CongSupport.smt_value_rel_ite_congr _ _ _ _ _ _
-          (ih x1 (by simp <;> omega) (tnn_of_typeof_eq hA.1 (by simp)))
-          (ih x2 (by simp <;> omega) hA.2.2)
-          (ih x3 (by simp <;> omega) (tnn_of_typeof_eq hA.2.1 hA.2.2))
+          (ih x1 arg1_lt_ctor_size3 (tnn_of_typeof_eq hA.1 (by simp)))
+          (ih x2 arg2_lt_ctor_size3 hA.2.2)
+          (ih x3 arg3_lt_ctor_size3 (tnn_of_typeof_eq hA.2.1.symm hA.2.2))
       case «exists» s0 T0 body =>
         obtain ⟨hBTy, hTWf⟩ := quant_types hTy
         have hBtnn : term_has_non_none_type body :=
@@ -2868,7 +2060,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
         have hPN := model_total_typed_push hN s0 T0 v hTWf hvTy
           (by simpa [value_canonical, hGlobals.usortDom] using hvCanon)
         exact eval_eq_of_rel_of_ty_ne_reglan hPM hPN
-          (hRec (by simp <;> omega) hPM hPN (globals_push_push hGlobals s0 T0 v v)
+          (hRec arg3_lt_ctor_size3 hPM hPN (globals_push_push hGlobals s0 T0 v v)
             (modelVarRel_push_same hVars s0 T0 v) hBtnn)
           hBtnn (by rw [hBTy]; simp)
       case «forall» s0 T0 body =>
@@ -2885,7 +2077,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
         have hPN := model_total_typed_push hN s0 T0 v hTWf hvTy
           (by simpa [value_canonical, hGlobals.usortDom] using hvCanon)
         exact eval_eq_of_rel_of_ty_ne_reglan hPM hPN
-          (hRec (by simp <;> omega) hPM hPN (globals_push_push hGlobals s0 T0 v v)
+          (hRec arg3_lt_ctor_size3 hPM hPN (globals_push_push hGlobals s0 T0 v v)
             (modelVarRel_push_same hVars s0 T0 v) hBtnn)
           hBtnn (by rw [hBTy]; simp)
       case choice s0 T0 body =>
@@ -2901,7 +2093,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
         have hPN := model_total_typed_push hN s0 T0 v hTWf hvTy
           (by simpa [value_canonical, hGlobals.usortDom] using hvCanon)
         exact eval_eq_of_rel_of_ty_ne_reglan hPM hPN
-          (hRec (by simp <;> omega) hPM hPN (globals_push_push hGlobals s0 T0 v v)
+          (hRec arg3_lt_ctor_size3 hPM hPN (globals_push_push hGlobals s0 T0 v v)
             (modelVarRel_push_same hVars s0 T0 v) hBtnn)
           hBtnn (by rw [hBTy]; simp)
       case bind bs x2 =>
@@ -2929,7 +2121,7 @@ theorem smt_model_eval_rel_of_var_rel_lt
             ih v (by have := SmtBindings.Mem.sizeOf_lt_bind x2 hm; omega)
               (hvtnn s T v hm))
         rw [smtx_model_eval_bind_eq, smtx_model_eval_bind_eq]
-        exact hRec (by simp <;> omega) hPM hPN hG' hV' hX2Ne
+        exact hRec arg2_lt_ctor_size2 hPM hPN hG' hV' hX2Ne
 termination_by n
 decreasing_by
   all_goals omega

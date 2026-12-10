@@ -152,22 +152,6 @@ private def MulListTypeOrNil (t : Term) : Prop :=
   __smtx_typeof (__eo_to_smt t) = SmtType.Int ∨
     ∀ tail, __eo_list_concat_rec t tail = tail
 
-private theorem list_concat_rec_cons_of_right_ne_stuck
-    (f x xs z : Term) (hz : z ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) xs) z =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec xs z) := by
-  cases z <;> simp [__eo_list_concat_rec] at hz ⊢
-
-private theorem mk_apply_right_stuck (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  cases f <;> rfl
-
-private theorem mk_apply_eq_apply_of_ne_stuck (f x : Term)
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  -- `simp only` discharges the `Stuck` arms from `hf` and `hx`.
-  simp only [__eo_mk_apply]
-
 private theorem mult_list_concat_rec_right_type_ne_stuck (a z : Term)
     (hList : __eo_is_list multOp a = Term.Boolean true)
     (hTyNe : __eo_typeof (__eo_list_concat_rec a z) ≠ Term.Stuck) :
@@ -185,23 +169,23 @@ private theorem mult_list_concat_rec_right_type_ne_stuck (a z : Term)
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hTyNe
-        rw [list_concat_rec_cons_of_right_ne_stuck multOp x xs z hz,
-          h, mk_apply_right_stuck]
+        rw [eo_list_concat_rec_cons_eq multOp x xs z hz,
+          h, eo_mk_apply_stuck_arg_eq]
         rfl
       have hTailTyNe :
           __eo_typeof (__eo_list_concat_rec xs z) ≠ Term.Stuck := by
         intro h
         apply hTyNe
-        rw [list_concat_rec_cons_of_right_ne_stuck multOp x xs z hz,
-          mk_apply_eq_apply_of_ne_stuck _ _ (by simp [multOp]) hTailNe]
+        rw [eo_list_concat_rec_cons_eq multOp x xs z hz,
+          eo_mk_apply_apply_eq (by simp [multOp]) hTailNe]
         change __eo_typeof_plus (__eo_typeof x)
           (__eo_typeof (__eo_list_concat_rec xs z)) = Term.Stuck
         rw [h]
         cases hx : __eo_typeof x <;> simp [__eo_typeof_plus, hx]
       exact ih hTailList hTailTyNe
   | case4 nil z hNil hZ hNot =>
-      have hEq : __eo_list_concat_rec nil z = z := by
-        simp only [__eo_list_concat_rec]
+      have hEq : __eo_list_concat_rec nil z = z :=
+        eo_list_concat_rec_nil_eq nil z hNil hNot
       simpa [hEq] using hTyNe
 
 private theorem mult_list_type_or_nil_of_concat_type (a z : Term)
@@ -218,11 +202,11 @@ private theorem mult_list_type_or_nil_of_concat_type (a z : Term)
       subst f
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro hTail
-        rw [list_concat_rec_cons_of_right_ne_stuck multOp x xs z hz,
-          hTail, mk_apply_right_stuck] at hConcatTy
+        rw [eo_list_concat_rec_cons_eq multOp x xs z hz,
+          hTail, eo_mk_apply_stuck_arg_eq] at hConcatTy
         cases hConcatTy
-      rw [list_concat_rec_cons_of_right_ne_stuck multOp x xs z hz,
-        mk_apply_eq_apply_of_ne_stuck _ _ (by simp [multOp]) hTailNe]
+      rw [eo_list_concat_rec_cons_eq multOp x xs z hz,
+        eo_mk_apply_apply_eq (by simp [multOp]) hTailNe]
         at hConcatTy
       have hXTy := (typeof_mult_args_int_of_result_int x
         (__eo_list_concat_rec xs z) hConcatTy).1
@@ -245,15 +229,8 @@ private theorem mult_list_type_or_nil_of_concat_type (a z : Term)
         cases hXSmt
   | case4 nil z hNil hZ hNot =>
       apply Or.inr
-      intro tail
-      -- `tail` may be `Stuck`, so split on the arms: those for a stuck or
-      -- cons `nil` contradict `hNil` and `hNot`.
-      unfold __eo_list_concat_rec
-      split
-      · exact absurd rfl hNil
-      · rfl
-      · exact absurd rfl (hNot _ _ _)
-      · rfl
+      -- `tail` may be `Stuck`: the nil arm holds for it too.
+      exact fun tail => eo_list_concat_rec_nil_eq nil tail hNil hNot
 
 private theorem list_concat_left_is_list_of_ne_stuck {f a b : Term}
     (hConcat : __eo_list_concat f a b ≠ Term.Stuck) :

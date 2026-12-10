@@ -136,26 +136,6 @@ private theorem len_nonzero_seq_type_of_bool (u : Term)
   exact seq_arg_of_non_none_ret (op := SmtTerm.str_len)
     (typeof_str_len_eq (__eo_to_smt u)) hLenTerm
 
-private theorem cprop_mk_apply_fun_ne_stuck_of_ne_stuck (f x : Term)
-    (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    f ≠ Term.Stuck := by
-  intro hf
-  subst f
-  simp [__eo_mk_apply] at h
-
-private theorem cprop_mk_apply_arg_ne_stuck_of_ne_stuck (f x : Term)
-    (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    x ≠ Term.Stuck := by
-  intro hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
-
-private theorem cprop_mk_apply_eq_apply_of_args_ne_stuck (f x : Term)
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
-  simp only [__eo_mk_apply]
-
 private theorem cprop_seq_type_ne_stuck (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
     x ≠ Term.Stuck :=
@@ -857,11 +837,6 @@ private theorem substrWord_drop_suffix :
       rw [substrWord_cons_succ_nat_local c cs (cs.length - i) i]
       simpa using substrWord_drop_suffix cs i hi
 
-private theorem cprop_eo_requires_refl_local
-    (x z : Term) (hx : x ≠ Term.Stuck) :
-    __eo_requires x x z = z := by
-  simp [__eo_requires, native_ite, native_teq, native_not, hx]
-
 private theorem substrWord_is_list_local
     (s : native_String) :
     ∀ (n : Nat) (start : native_Int),
@@ -871,7 +846,7 @@ private theorem substrWord_is_list_local
   | 0, _start => rfl
   | n + 1, start => by
       simp only [RuleProofs.substrWord, __eo_is_list, __eo_get_nil_rec]
-      rw [cprop_eo_requires_refl_local (Term.UOp UserOp.str_concat)
+      rw [TranslationProofs.eo_requires_self_of_non_stuck (Term.UOp UserOp.str_concat)
         (__eo_get_nil_rec (Term.UOp UserOp.str_concat)
           (RuleProofs.substrWord s (start + 1) n)) (by simp)]
       change
@@ -1002,7 +977,7 @@ private theorem str_flatten_concat_string_eq
               (Term.Numeral 0) := by
         rw [show __eo_is_neg (Term.Numeral 0) = Term.Boolean false by
           rfl]
-        exact cprop_eo_requires_refl_local (Term.Boolean false) _ (by simp)
+        exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean false) _ (by simp)
       rw [hIsStr, eo_ite_true, hReqLen, eo_list_repeat_zero_eq_local_zero,
         iota_zero_list_eq_range_local,
         str_flatten_word_rec_range_eq_substrWord_local]
@@ -1062,7 +1037,7 @@ private theorem str_flatten_concat_string_eq
               simp
               omega
             rw [hCountLen]]
-        exact cprop_eo_requires_refl_local (Term.Boolean false) _ (by simp)
+        exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean false) _ (by simp)
       rw [hIsStr, eo_ite_true, hReqLen,
         eo_list_repeat_zero_eq_local (List.length cs + 1) hLen,
         iota_zero_list_eq_range_local,
@@ -1135,10 +1110,6 @@ private theorem term_ne_stuck_of_eo_is_list_true_local (f x : Term)
   subst x
   cases f <;> simp [__eo_is_list] at hList
 
-private theorem eo_eq_self_true_local (N : Term) (hN : N ≠ Term.Stuck) :
-    __eo_eq N N = Term.Boolean true := by
-  cases N <;> simp [__eo_eq, native_teq] at hN ⊢
-
 /-- A concatenation that is not stuck is of two lists ending in the same
 nil. -/
 private theorem eo_list_concat_nil_eq_of_ne_stuck_local (a z : Term)
@@ -1163,7 +1134,7 @@ private theorem eo_list_concat_eq_rec_of_nil_eq_local (a z : Term)
     __eo_list_concat (Term.UOp UserOp.str_concat) a z =
       __eo_list_concat_rec a z := by
   have hEq :=
-    eo_eq_self_true_local
+    TranslationProofs.eo_eq_self_of_non_stuck
       (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z)
       (eo_get_nil_rec_ne_stuck_of_is_list_true
         (Term.UOp UserOp.str_concat) z hListZ)
@@ -2005,16 +1976,6 @@ private theorem str_nary_intro_ne_stuck_of_smt_type_seq
         str_nary_intro_eq_self_of_is_list x (by simpa using hListBool)
       simpa [hIntroEq] using hxNe
 
-private theorem eo_is_str_false_of_not_string_ne_stuck (x : Term)
-    (hxNotString : ¬ ∃ s : native_String, x = Term.String s)
-    (hxNe : x ≠ Term.Stuck) :
-    __eo_is_str x = Term.Boolean false := by
-  cases x <;>
-    simp [__eo_is_str, __eo_is_str_internal, native_teq,
-      SmtEval.native_and, SmtEval.native_not] at hxNe ⊢
-  case String s =>
-    exact False.elim (hxNotString ⟨s, rfl⟩)
-
 private theorem eo_list_concat_ne_stuck_of_result_list_local
     (a z : Term)
     (hList :
@@ -2044,13 +2005,6 @@ private theorem eo_list_concat_args_list_of_result_list_local
       __eo_is_list (Term.UOp UserOp.str_concat) z = Term.Boolean true :=
   eo_list_concat_lists_of_ne_stuck (Term.UOp UserOp.str_concat) a z
     (eo_list_concat_ne_stuck_of_result_list_local a z hList)
-
-/-- The last arm of `__eo_list_concat_rec`, when no earlier arm matches. -/
-private theorem eo_list_concat_rec_other_eq
-    (nil z : Term) (hNil : nil ≠ Term.Stuck)
-    (hNilApply : ∀ (f a y : Term), nil ≠ Term.Apply (Term.Apply f a) y) (hZ : z ≠ Term.Stuck) :
-    __eo_list_concat_rec nil z = z := by
-  simp only [__eo_list_concat_rec]
 
 private theorem eo_list_concat_rec_assoc_local :
     ∀ (a b c : Term),
@@ -2114,12 +2068,8 @@ private theorem eo_list_concat_rec_assoc_local :
       rw [ih c hTailList hB hC]
   | case4 nil b hNilNe hBNe hNotCons =>
       intro c hA hB hC
-      rw [eo_list_concat_rec_other_eq nil b hNilNe hNotCons hBNe]
-      have hBCNe : __eo_list_concat_rec b c ≠ Term.Stuck :=
-        eo_list_concat_rec_ne_stuck_of_list
-          (Term.UOp UserOp.str_concat) b c hB hC
-      rw [eo_list_concat_rec_other_eq nil (__eo_list_concat_rec b c)
-        hNilNe hNotCons hBCNe]
+      rw [eo_list_concat_rec_nil_eq nil b hNilNe hNotCons,
+        eo_list_concat_rec_nil_eq nil (__eo_list_concat_rec b c) hNilNe hNotCons]
 
 private theorem eo_list_rev_rec_concat_rec_local :
     ∀ (a b acc : Term),
@@ -2166,7 +2116,7 @@ private theorem eo_list_rev_rec_concat_rec_local :
       exact ih (mkConcat head acc) hTailList hB hNewAccNe
   | case4 nil b hNilNe hBNe hNotCons =>
       intro acc hA hB hAccNe
-      rw [eo_list_concat_rec_other_eq nil b hNilNe hNotCons hBNe]
+      rw [eo_list_concat_rec_nil_eq nil b hNilNe hNotCons]
       have hNil :
           __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
             Term.Boolean true :=
@@ -2224,7 +2174,7 @@ private theorem eo_get_nil_rec_concat_rec_local :
       exact ih hTailList hB
   | case4 nil b hNilNe hBNe hNotCons =>
       intro hA hB
-      rw [eo_list_concat_rec_other_eq nil b hNilNe hNotCons hBNe]
+      rw [eo_list_concat_rec_nil_eq nil b hNilNe hNotCons]
 
 private theorem str_is_compatible_full_word_flatten_concat_raw_non_string_head_ne_false
     (head tail : Term) (T : SmtType) (wc : native_Char) (wcs : native_String)
@@ -2235,10 +2185,8 @@ private theorem str_is_compatible_full_word_flatten_concat_raw_non_string_head_n
         (RuleProofs.substrWord (wc :: wcs) 0 ((wc :: wcs).length))
         (__str_flatten (mkConcat head tail)) ≠
       Term.Boolean false := by
-  have hHeadNe : head ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_seq head T hHeadTy
   have hIsStr : __eo_is_str head = Term.Boolean false :=
-    eo_is_str_false_of_not_string_ne_stuck head hHeadNotString hHeadNe
+    eo_is_str_eq_false_of_not_string head hHeadNotString
   rw [RuleProofs.str_flatten_str_concat_eq head tail hHeadNotConcat, hIsStr, eo_ite_false]
   by_cases hTail : __str_flatten tail = Term.Stuck
   · rw [hTail]
@@ -2494,11 +2442,9 @@ private theorem str_is_compatible_full_word_flatten_rec_ne_false_of_append_eval
           exact False.elim
             (term_ne_stuck_of_smt_type_seq Term.Stuck T hHeadTy
               rfl)
-        · have hHeadNe : head ≠ Term.Stuck := hHeadStuck
-          have hIsStr :
+        · have hIsStr :
               __eo_is_str head = Term.Boolean false :=
-            eo_is_str_false_of_not_string_ne_stuck head
-              hHeadString hHeadNe
+            eo_is_str_eq_false_of_not_string head hHeadString
           by_cases hHeadConcat :
               ∃ h t : Term, head = mkConcat h t
           · rcases hHeadConcat with ⟨h, t, rfl⟩
@@ -2897,8 +2843,6 @@ private theorem eo_list_rev_str_flatten_intro_non_concat_non_string_eq
   have hIntroNe :
       __str_nary_intro x ≠ Term.Stuck :=
     str_nary_intro_ne_stuck_of_smt_type_seq x T hxTy
-  have hxNe : x ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_seq x T hxTy
   rcases str_nary_intro_not_str_concat_cases_typeof_empty x hNotConcat
       hIntroNe with hIntroEq | ⟨hIntroEq, hEmptyNil⟩
   · rw [hIntroEq, str_flatten_eq_default_of_not_str_concat x hNotConcat]
@@ -2924,7 +2868,7 @@ private theorem eo_list_rev_str_flatten_intro_non_concat_non_string_eq
         (__seq_empty (__eo_typeof x)) hEmptyNil
   · rw [hIntroEq]
     have hIsStr : __eo_is_str x = Term.Boolean false :=
-      eo_is_str_false_of_not_string_ne_stuck x hxNotString hxNe
+      eo_is_str_eq_false_of_not_string x hxNotString
     have hFlatEmpty :
         __str_flatten (__seq_empty (__eo_typeof x)) =
           __seq_empty (__eo_typeof x) :=
@@ -3142,11 +3086,9 @@ private theorem str_is_compatible_rev_rec_flatten_ne_false_of_append_eval
             exact False.elim
               (term_ne_stuck_of_smt_type_seq Term.Stuck T
                 hHeadTy rfl)
-          · have hHeadNe : head ≠ Term.Stuck := hHeadStuck
-            have hIsStr :
+          · have hIsStr :
                 __eo_is_str head = Term.Boolean false :=
-              eo_is_str_false_of_not_string_ne_stuck head
-                hHeadString hHeadNe
+              eo_is_str_eq_false_of_not_string head hHeadString
             have hAlignTail :
                 (native_unpack_seq sTail).reverse ++
                     ((native_unpack_seq sHead).reverse ++
@@ -3378,11 +3320,9 @@ private theorem str_flatten_get_nil_empty_of_seq_if_list :
           exact False.elim
             (term_ne_stuck_of_smt_type_seq Term.Stuck T
               hHeadTy rfl)
-        · have hHeadNe : head ≠ Term.Stuck := hHeadStuck
-          have hIsStr :
+        · have hIsStr :
               __eo_is_str head = Term.Boolean false :=
-            eo_is_str_false_of_not_string_ne_stuck head
-              hHeadString hHeadNe
+            eo_is_str_eq_false_of_not_string head hHeadString
           by_cases hHeadConcat :
               ∃ h t : Term, head = mkConcat h t
           · rcases hHeadConcat with ⟨h, t, rfl⟩
@@ -4067,12 +4007,12 @@ private theorem cprop_prefix_false_ne_of_prog
             (__eo_nil (Term.UOp UserOp.str_concat)
               (__eo_typeof (concatCPropPrefix (Term.Boolean false) t s)))) ≠
         Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+    eo_mk_apply_arg_ne_stuck_of_ne _ _
       (by
         simpa [concatCPropFormula, eo_ite_false] using hFormulaNe)
   have hFunNe :=
-    cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hRhsNe
-  exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hFunNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hRhsNe
+  exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hFunNe
 
 private theorem cprop_reverse_end_true_ne_of_prog
     (t s tc : Term)
@@ -4093,14 +4033,14 @@ private theorem cprop_reverse_end_true_ne_of_prog
               (__eo_typeof
                 (concatCPropReverseSuffix (Term.Boolean true) t s tc)))) ≠
         Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+    eo_mk_apply_arg_ne_stuck_of_ne _ _
       (by
         simpa [concatCPropFormula, eo_ite_true] using hFormulaNe)
   have hInnerNe :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRhsNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hRhsNe
   have hInnerFunNe :=
-    cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hInnerNe
-  exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hInnerFunNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hInnerNe
+  exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hInnerFunNe
 
 private theorem cprop_context_false_head_type
     (t s tc : Term)
@@ -4129,10 +4069,10 @@ private theorem cprop_context_false_head_type
     cprop_prefix_false_ne_of_prog t s tc hProg
   have hscNe : sc ≠ Term.Stuck := by
     have hOuterFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hPrefixNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hPrefixNe
     have hMidFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuterFun
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hMidFun
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterFun
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hMidFun
   have hNthTEq :
       __eo_list_nth (Term.UOp UserOp.str_concat) (__str_nary_intro t)
           (Term.Numeral 0) = tc := by
@@ -4206,7 +4146,7 @@ private theorem cprop_overlap_len_false_int_of_prog
   have hPrefixNe := cprop_prefix_false_ne_of_prog t s tc hProg
   have hKNe :
       concatCPropOverlapLen (Term.Boolean false) t s ≠ Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hPrefixNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hPrefixNe
   -- Reduce the `__eo_ite`s on `false` first, as in the `true` case: matching the
   -- lemma against them unfolds `__str_overlap_rec` inside `isDefEq`.
   simp only [concatCPropOverlapLen, eo_ite_false] at hKNe ⊢
@@ -4234,16 +4174,16 @@ private theorem cprop_prefix_false_seq_type
             (Term.Numeral 0)) k ≠ Term.Stuck := by
     simpa [concatCPropPrefix, sc, k] using hPrefixNe
   have hKNe : k ≠ Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOuterFun
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hOuterFun
   have hMidFunNe :
       __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.str_substr) sc)
         (Term.Numeral 0) ≠ Term.Stuck :=
-    cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuterFun
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterFun
   have hInnerFunNe :
       __eo_mk_apply (Term.UOp UserOp.str_substr) sc ≠ Term.Stuck :=
-    cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hMidFunNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hMidFunNe
   have hscNe : sc ≠ Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hInnerFunNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hInnerFunNe
   have hKTy :
       __smtx_typeof (__eo_to_smt k) = SmtType.Int := by
     simpa [k] using cprop_overlap_len_false_int_of_prog t s tc hProg
@@ -4281,8 +4221,7 @@ private theorem cprop_suffix_false_seq_type
   have hLenPfxEq :
       __eo_mk_apply (Term.UOp UserOp.str_len) pfx =
         Term.Apply (Term.UOp UserOp.str_len) pfx :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_len) pfx (by simp) hpfxNe
+    eo_mk_apply_apply_eq (by simp) hpfxNe
   have hLenPfxNe :
       __eo_mk_apply (Term.UOp UserOp.str_len) pfx ≠ Term.Stuck := by
     rw [hLenPfxEq]
@@ -4294,9 +4233,7 @@ private theorem cprop_suffix_false_seq_type
         Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
           (Term.Apply (Term.UOp UserOp.str_len) pfx) := by
     rw [hLenPfxEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.str_substr) tc)
-      (Term.Apply (Term.UOp UserOp.str_len) pfx) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hSubMidNe :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.str_substr) tc)
@@ -4313,10 +4250,7 @@ private theorem cprop_suffix_false_seq_type
             (Term.Apply (Term.UOp UserOp.str_len) tc))
           (Term.Apply (Term.UOp UserOp.str_len) pfx) := by
     rw [hLenPfxEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.neg)
-        (Term.Apply (Term.UOp UserOp.str_len) tc))
-      (Term.Apply (Term.UOp UserOp.str_len) pfx) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hNegLenNe :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.neg)
@@ -4341,13 +4275,7 @@ private theorem cprop_suffix_false_seq_type
               (Term.Apply (Term.UOp UserOp.str_len) tc))
             (Term.Apply (Term.UOp UserOp.str_len) pfx)) := by
     rw [hSubMidEq, hNegLenEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-        (Term.Apply (Term.UOp UserOp.str_len) pfx))
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.neg)
-          (Term.Apply (Term.UOp UserOp.str_len) tc))
-        (Term.Apply (Term.UOp UserOp.str_len) pfx)) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hSuffixEq :
       concatCPropSuffix (Term.Boolean false) t s tc =
         Term.Apply (Term.UOp UserOp._at_purify)
@@ -4360,16 +4288,7 @@ private theorem cprop_suffix_false_seq_type
               (Term.Apply (Term.UOp UserOp.str_len) pfx))) := by
     dsimp [concatCPropSuffix, pfx]
     rw [hOuterEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp._at_purify)
-      (Term.Apply
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-          (Term.Apply (Term.UOp UserOp.str_len) pfx))
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp.neg)
-            (Term.Apply (Term.UOp UserOp.str_len) tc))
-          (Term.Apply (Term.UOp UserOp.str_len) pfx)))
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hLenTcTy :
       __smtx_typeof (SmtTerm.str_len (__eo_to_smt tc)) = SmtType.Int :=
     smtx_typeof_str_len_seq (__eo_to_smt tc) T htcTy
@@ -4451,18 +4370,18 @@ private theorem cprop_context_false
               (__eo_nil (Term.UOp UserOp.str_concat)
                 (__eo_typeof (concatCPropPrefix (Term.Boolean false) t s)))) ≠
           Term.Stuck :=
-      cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+      eo_mk_apply_arg_ne_stuck_of_ne _ _
         (by
           simpa [concatCPropFormula, eo_ite_false] using hFormulaNe)
     have hFunNe :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hRhsNe
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hFunNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hRhsNe
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hFunNe
   have hscNe : sc ≠ Term.Stuck := by
     have hOuterFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hPrefixNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hPrefixNe
     have hMidFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuterFun
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hMidFun
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterFun
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hMidFun
   have hNthTEq :
       __eo_list_nth (Term.UOp UserOp.str_concat) (__str_nary_intro t)
           (Term.Numeral 0) = tc := by
@@ -4678,20 +4597,20 @@ private theorem cprop_context_true
                 (__eo_typeof
                   (concatCPropReverseSuffix (Term.Boolean true) t s tc)))) ≠
           Term.Stuck :=
-      cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+      eo_mk_apply_arg_ne_stuck_of_ne _ _
         (by
           simpa [concatCPropFormula, eo_ite_true] using hFormulaNe)
     have hInnerNe :=
-      cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hRhsNe
+      eo_mk_apply_arg_ne_stuck_of_ne _ _ hRhsNe
     have hInnerFunNe :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hInnerNe
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hInnerFunNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hInnerNe
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hInnerFunNe
   have hscNe : sc ≠ Term.Stuck := by
     have hOuterFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hReverseEndNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hReverseEndNe
     have hMidFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuterFun
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hMidFun
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterFun
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hMidFun
   have hNthTEq :
       __eo_list_nth (Term.UOp UserOp.str_concat)
           (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro t))
@@ -4928,10 +4847,10 @@ private theorem cprop_context_true_head_type
     cprop_reverse_end_true_ne_of_prog t s tc hProg
   have hscNe : sc ≠ Term.Stuck := by
     have hOuterFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hReverseEndNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hReverseEndNe
     have hMidFun :=
-      cprop_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuterFun
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hMidFun
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterFun
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hMidFun
   have hNthTEq :
       __eo_list_nth (Term.UOp UserOp.str_concat)
           (__eo_list_rev (Term.UOp UserOp.str_concat) (__str_nary_intro t))
@@ -5028,7 +4947,7 @@ private theorem cprop_overlap_len_true_int_of_prog
   have hEndNe := cprop_reverse_end_true_ne_of_prog t s tc hProg
   have hKNe :
       concatCPropOverlapLen (Term.Boolean true) t s ≠ Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hEndNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hEndNe
   -- Reduce the `__eo_ite`s on `true` first: matching the lemma against them
   -- would evaluate `DecidableEq Term` inside `isDefEq`.
   simp only [concatCPropOverlapLen, eo_ite_true] at hKNe ⊢
@@ -5053,14 +4972,13 @@ private theorem cprop_reverse_end_true_seq_type
   have hscNe : sc ≠ Term.Stuck :=
     cprop_seq_type_ne_stuck sc T (by simpa [sc] using hscTy)
   have hKNe : k ≠ Term.Stuck :=
-    cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hEndNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hEndNe
   have hKTy : __smtx_typeof (__eo_to_smt k) = SmtType.Int := by
     simpa [k] using cprop_overlap_len_true_int_of_prog t s tc hProg
   have hLenScEq :
       __eo_mk_apply (Term.UOp UserOp.str_len) sc =
         Term.Apply (Term.UOp UserOp.str_len) sc :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_len) sc (by simp) hscNe
+    eo_mk_apply_apply_eq (by simp) hscNe
   have hLenScNe :
       __eo_mk_apply (Term.UOp UserOp.str_len) sc ≠ Term.Stuck := by
     rw [hLenScEq]
@@ -5068,17 +4986,14 @@ private theorem cprop_reverse_end_true_seq_type
   have hSubFunEq :
       __eo_mk_apply (Term.UOp UserOp.str_substr) sc =
         Term.Apply (Term.UOp UserOp.str_substr) sc :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_substr) sc (by simp) hscNe
+    eo_mk_apply_apply_eq (by simp) hscNe
   have hNegFunEq :
       __eo_mk_apply (Term.UOp UserOp.neg)
           (__eo_mk_apply (Term.UOp UserOp.str_len) sc) =
         Term.Apply (Term.UOp UserOp.neg)
           (Term.Apply (Term.UOp UserOp.str_len) sc) := by
     rw [hLenScEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.neg) (Term.Apply (Term.UOp UserOp.str_len) sc)
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hNegEq :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.neg)
@@ -5087,10 +5002,7 @@ private theorem cprop_reverse_end_true_seq_type
           (Term.Apply (Term.UOp UserOp.neg)
             (Term.Apply (Term.UOp UserOp.str_len) sc)) k := by
     rw [hNegFunEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.neg)
-        (Term.Apply (Term.UOp UserOp.str_len) sc)) k
-      (by simp) hKNe
+    exact eo_mk_apply_apply_eq (by simp) hKNe
   have hNegNe :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.neg)
@@ -5110,12 +5022,7 @@ private theorem cprop_reverse_end_true_seq_type
             (Term.Apply (Term.UOp UserOp.neg)
               (Term.Apply (Term.UOp UserOp.str_len) sc)) k) := by
     rw [hSubFunEq, hNegEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.str_substr) sc)
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.neg)
-          (Term.Apply (Term.UOp UserOp.str_len) sc)) k)
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hOuterEq :
       __eo_mk_apply
           (__eo_mk_apply
@@ -5130,13 +5037,7 @@ private theorem cprop_reverse_end_true_seq_type
               (Term.Apply (Term.UOp UserOp.neg)
                 (Term.Apply (Term.UOp UserOp.str_len) sc)) k)) k := by
     rw [hSubMidEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.str_substr) sc)
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp.neg)
-            (Term.Apply (Term.UOp UserOp.str_len) sc)) k)) k
-      (by simp) hKNe
+    exact eo_mk_apply_apply_eq (by simp) hKNe
   have hEndEq :
       concatCPropReverseEnd (Term.Boolean true) t s =
         Term.Apply
@@ -5190,8 +5091,7 @@ private theorem cprop_reverse_suffix_true_seq_type
   have hLenEndEq :
       __eo_mk_apply (Term.UOp UserOp.str_len) endPart =
         Term.Apply (Term.UOp UserOp.str_len) endPart :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_len) endPart (by simp) hEndNe
+    eo_mk_apply_apply_eq (by simp) hEndNe
   have hLenEndNe :
       __eo_mk_apply (Term.UOp UserOp.str_len) endPart ≠ Term.Stuck := by
     rw [hLenEndEq]
@@ -5206,10 +5106,7 @@ private theorem cprop_reverse_suffix_true_seq_type
             (Term.Apply (Term.UOp UserOp.str_len) tc))
           (Term.Apply (Term.UOp UserOp.str_len) endPart) := by
     rw [hLenEndEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.neg)
-        (Term.Apply (Term.UOp UserOp.str_len) tc))
-      (Term.Apply (Term.UOp UserOp.str_len) endPart) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hNegNe :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.neg)
@@ -5234,13 +5131,7 @@ private theorem cprop_reverse_suffix_true_seq_type
               (Term.Apply (Term.UOp UserOp.str_len) tc))
             (Term.Apply (Term.UOp UserOp.str_len) endPart)) := by
     rw [hNegEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-        (Term.Numeral 0))
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.neg)
-          (Term.Apply (Term.UOp UserOp.str_len) tc))
-        (Term.Apply (Term.UOp UserOp.str_len) endPart)) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hSuffixEq :
       concatCPropReverseSuffix (Term.Boolean true) t s tc =
         Term.Apply (Term.UOp UserOp._at_purify)
@@ -5269,16 +5160,7 @@ private theorem cprop_reverse_suffix_true_seq_type
                 (Term.Apply (Term.UOp UserOp.str_len) tc))
               (Term.Apply (Term.UOp UserOp.str_len) endPart)))
     rw [hOuterEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp._at_purify)
-      (Term.Apply
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-          (Term.Numeral 0))
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp.neg)
-            (Term.Apply (Term.UOp UserOp.str_len) tc))
-          (Term.Apply (Term.UOp UserOp.str_len) endPart)))
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hZeroTy : __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int := by
     rw [typeof_numeral_eq]
   have hLenTcTy :
@@ -5339,8 +5221,7 @@ private theorem cprop_suffix_false_eval_of_prefix_eval
   have hLenPfxEq :
       __eo_mk_apply (Term.UOp UserOp.str_len) pfx =
         Term.Apply (Term.UOp UserOp.str_len) pfx :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_len) pfx (by simp) hpfxNe
+    eo_mk_apply_apply_eq (by simp) hpfxNe
   have hSubMidEq :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.str_substr) tc)
@@ -5348,9 +5229,7 @@ private theorem cprop_suffix_false_eval_of_prefix_eval
         Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
           (Term.Apply (Term.UOp UserOp.str_len) pfx) := by
     rw [hLenPfxEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.str_substr) tc)
-      (Term.Apply (Term.UOp UserOp.str_len) pfx) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hNegLenEq :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.neg)
@@ -5361,10 +5240,7 @@ private theorem cprop_suffix_false_eval_of_prefix_eval
             (Term.Apply (Term.UOp UserOp.str_len) tc))
           (Term.Apply (Term.UOp UserOp.str_len) pfx) := by
     rw [hLenPfxEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.neg)
-        (Term.Apply (Term.UOp UserOp.str_len) tc))
-      (Term.Apply (Term.UOp UserOp.str_len) pfx) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hOuterEq :
       __eo_mk_apply
           (__eo_mk_apply
@@ -5382,13 +5258,7 @@ private theorem cprop_suffix_false_eval_of_prefix_eval
               (Term.Apply (Term.UOp UserOp.str_len) tc))
             (Term.Apply (Term.UOp UserOp.str_len) pfx)) := by
     rw [hSubMidEq, hNegLenEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-        (Term.Apply (Term.UOp UserOp.str_len) pfx))
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.neg)
-          (Term.Apply (Term.UOp UserOp.str_len) tc))
-        (Term.Apply (Term.UOp UserOp.str_len) pfx)) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hSuffixEq :
       concatCPropSuffix (Term.Boolean false) t s tc =
         Term.Apply (Term.UOp UserOp._at_purify)
@@ -5401,16 +5271,7 @@ private theorem cprop_suffix_false_eval_of_prefix_eval
               (Term.Apply (Term.UOp UserOp.str_len) pfx))) := by
     dsimp [concatCPropSuffix, pfx]
     rw [hOuterEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp._at_purify)
-      (Term.Apply
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-          (Term.Apply (Term.UOp UserOp.str_len) pfx))
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp.neg)
-            (Term.Apply (Term.UOp UserOp.str_len) tc))
-          (Term.Apply (Term.UOp UserOp.str_len) pfx)))
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have htcValTy := smt_model_eval_preserves_type M hM (__eo_to_smt tc)
     (SmtType.Seq T) htcTy (seq_ne_none T) (type_inhabited_seq T)
   have hstTy : __smtx_typeof_seq_value st = SmtType.Seq T := by
@@ -5737,8 +5598,7 @@ private theorem cprop_reverse_suffix_true_eval_of_end_eval
   have hLenEndEq :
       __eo_mk_apply (Term.UOp UserOp.str_len) endPart =
         Term.Apply (Term.UOp UserOp.str_len) endPart :=
-    cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp.str_len) endPart (by simp) hEndNe
+    eo_mk_apply_apply_eq (by simp) hEndNe
   have hNegEq :
       __eo_mk_apply
           (Term.Apply (Term.UOp UserOp.neg)
@@ -5749,10 +5609,7 @@ private theorem cprop_reverse_suffix_true_eval_of_end_eval
             (Term.Apply (Term.UOp UserOp.str_len) tc))
           (Term.Apply (Term.UOp UserOp.str_len) endPart) := by
     rw [hLenEndEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.UOp UserOp.neg)
-        (Term.Apply (Term.UOp UserOp.str_len) tc))
-      (Term.Apply (Term.UOp UserOp.str_len) endPart) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hOuterEq :
       __eo_mk_apply
           (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
@@ -5769,13 +5626,7 @@ private theorem cprop_reverse_suffix_true_eval_of_end_eval
               (Term.Apply (Term.UOp UserOp.str_len) tc))
             (Term.Apply (Term.UOp UserOp.str_len) endPart)) := by
     rw [hNegEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-        (Term.Numeral 0))
-      (Term.Apply
-        (Term.Apply (Term.UOp UserOp.neg)
-          (Term.Apply (Term.UOp UserOp.str_len) tc))
-        (Term.Apply (Term.UOp UserOp.str_len) endPart)) (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hSuffixEq :
       concatCPropReverseSuffix (Term.Boolean true) t s tc =
         Term.Apply (Term.UOp UserOp._at_purify)
@@ -5804,16 +5655,7 @@ private theorem cprop_reverse_suffix_true_eval_of_end_eval
                 (Term.Apply (Term.UOp UserOp.str_len) tc))
               (Term.Apply (Term.UOp UserOp.str_len) endPart)))
     rw [hOuterEq]
-    exact cprop_mk_apply_eq_apply_of_args_ne_stuck
-      (Term.UOp UserOp._at_purify)
-      (Term.Apply
-        (Term.Apply (Term.Apply (Term.UOp UserOp.str_substr) tc)
-          (Term.Numeral 0))
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp.neg)
-            (Term.Apply (Term.UOp UserOp.str_len) tc))
-          (Term.Apply (Term.UOp UserOp.str_len) endPart)))
-      (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have htcValTy := smt_model_eval_preserves_type M hM (__eo_to_smt tc)
     (SmtType.Seq T) htcTy (seq_ne_none T) (type_inhabited_seq T)
   have hstTy : __smtx_typeof_seq_value st = SmtType.Seq T := by
@@ -6048,12 +5890,10 @@ private theorem cprop_false_formula_of_overlap_bounds
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) sfx =
           Term.Apply (Term.UOp UserOp.str_concat) sfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) sfx (by simp) hsfxNe
+      eo_mk_apply_apply_eq (by simp) hsfxNe
     rw [hFun]
     simpa [tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) sfx) nil
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) sfx) (x := nil)
         (by simp) hnilNe
   have hRhsGenEq :
       __eo_mk_apply
@@ -6064,12 +5904,10 @@ private theorem cprop_false_formula_of_overlap_bounds
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) pfx =
           Term.Apply (Term.UOp UserOp.str_concat) pfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) pfx (by simp) hpfxNe
+      eo_mk_apply_apply_eq (by simp) hpfxNe
     rw [hFun, hTailGenEq]
     simpa [rhs, tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) pfx) tail
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) pfx) (x := tail)
         (by simp) (by simp [tail, mkConcat])
   have hEqGenEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) tc)
@@ -6080,9 +5918,8 @@ private theorem cprop_false_formula_of_overlap_bounds
         mkEq tc rhs := by
     rw [hRhsGenEq]
     simpa [mkEq] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.eq) tc) rhs (by simp)
-        (by simp [rhs, mkConcat])
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.eq) tc) (x := rhs)
+        (by simp) (by simp [rhs, mkConcat])
   have hFormulaEq :
       concatCPropFormula (Term.Boolean false) t s tc = mkEq tc rhs := by
     simpa [concatCPropFormula, eo_ite_false, pfx, sfx, nil] using hEqGenEq
@@ -6249,12 +6086,10 @@ private theorem cprop_true_formula_of_overlap_bounds
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) rEnd =
           Term.Apply (Term.UOp UserOp.str_concat) rEnd :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) rEnd (by simp) hEndNe
+      eo_mk_apply_apply_eq (by simp) hEndNe
     rw [hFun]
     simpa [tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) rEnd) nil
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) rEnd) (x := nil)
         (by simp) hnilNe
   have hRhsGenEq :
       __eo_mk_apply
@@ -6265,12 +6100,10 @@ private theorem cprop_true_formula_of_overlap_bounds
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) rSfx =
           Term.Apply (Term.UOp UserOp.str_concat) rSfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) rSfx (by simp) hSfxNe
+      eo_mk_apply_apply_eq (by simp) hSfxNe
     rw [hFun, hTailGenEq]
     simpa [rhs, tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) rSfx) tail
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) rSfx) (x := tail)
         (by simp) (by simp [tail, mkConcat])
   have hEqGenEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) tc)
@@ -6281,9 +6114,8 @@ private theorem cprop_true_formula_of_overlap_bounds
         mkEq tc rhs := by
     rw [hRhsGenEq]
     simpa [mkEq] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.eq) tc) rhs (by simp)
-        (by simp [rhs, mkConcat])
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.eq) tc) (x := rhs)
+        (by simp) (by simp [rhs, mkConcat])
   have hFormulaEq :
       concatCPropFormula (Term.Boolean true) t s tc = mkEq tc rhs := by
     simpa [concatCPropFormula, eo_ite_true, rSfx, rEnd, nil] using hEqGenEq
@@ -6323,7 +6155,7 @@ private theorem facts_concat_cprop_false_formula
   let k := concatCPropOverlapLen (Term.Boolean false) t s
   have hPrefixNe := cprop_prefix_false_ne_of_prog t s tc hProg
   have hKNe : k ≠ Term.Stuck := by
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _
       (by simpa [k, concatCPropPrefix] using hPrefixNe)
   have hRecNe : __str_overlap_rec recS recT ≠ Term.Stuck := by
     apply cprop_eo_add_one_arg_ne_stuck
@@ -6543,7 +6375,7 @@ private theorem facts_concat_cprop_true_formula
   let k := concatCPropOverlapLen (Term.Boolean true) t s
   have hEndNe := cprop_reverse_end_true_ne_of_prog t s tc hProg
   have hKNe : k ≠ Term.Stuck := by
-    exact cprop_mk_apply_arg_ne_stuck_of_ne_stuck _ _
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _
       (by simpa [k, concatCPropReverseEnd] using hEndNe)
   have hRecNe : __str_overlap_rec recS recT ≠ Term.Stuck := by
     apply cprop_eo_add_one_arg_ne_stuck
@@ -6987,12 +6819,10 @@ private theorem concatCPropFormula_has_smt_translation_false
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) sfx =
           Term.Apply (Term.UOp UserOp.str_concat) sfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) sfx (by simp) hsfxNe
+      eo_mk_apply_apply_eq (by simp) hsfxNe
     rw [hFun]
     simpa [tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) sfx) nil
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) sfx) (x := nil)
         (by simp) hnilNe
   have hTailGenNe :
       __eo_mk_apply
@@ -7009,12 +6839,10 @@ private theorem concatCPropFormula_has_smt_translation_false
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) pfx =
           Term.Apply (Term.UOp UserOp.str_concat) pfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) pfx (by simp) hpfxNe
+      eo_mk_apply_apply_eq (by simp) hpfxNe
     rw [hFun, hTailGenEq]
     simpa [rhs, tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) pfx) tail
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) pfx) (x := tail)
         (by simp) (by simp [tail, mkConcat])
   have hEqGenEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) tc)
@@ -7025,9 +6853,8 @@ private theorem concatCPropFormula_has_smt_translation_false
         mkEq tc rhs := by
     rw [hRhsGenEq]
     simpa [mkEq] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.eq) tc) rhs (by simp)
-        (by simp [rhs, mkConcat])
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.eq) tc) (x := rhs)
+        (by simp) (by simp [rhs, mkConcat])
   have hFormulaEq :
       concatCPropFormula (Term.Boolean false) t s tc = mkEq tc rhs := by
     simpa [concatCPropFormula, eo_ite_false, pfx, sfx, nil] using hEqGenEq
@@ -7085,12 +6912,10 @@ private theorem concatCPropFormula_has_smt_translation_true
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) rEnd =
           Term.Apply (Term.UOp UserOp.str_concat) rEnd :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) rEnd (by simp) hEndNe
+      eo_mk_apply_apply_eq (by simp) hEndNe
     rw [hFun]
     simpa [tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) rEnd) nil
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) rEnd) (x := nil)
         (by simp) hnilNe
   have hRhsGenEq :
       __eo_mk_apply
@@ -7101,12 +6926,10 @@ private theorem concatCPropFormula_has_smt_translation_true
     have hFun :
         __eo_mk_apply (Term.UOp UserOp.str_concat) rSfx =
           Term.Apply (Term.UOp UserOp.str_concat) rSfx :=
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.UOp UserOp.str_concat) rSfx (by simp) hSfxNe
+      eo_mk_apply_apply_eq (by simp) hSfxNe
     rw [hFun, hTailGenEq]
     simpa [rhs, tail, mkConcat] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.str_concat) rSfx) tail
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.str_concat) rSfx) (x := tail)
         (by simp) (by simp [tail, mkConcat])
   have hEqGenEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) tc)
@@ -7117,9 +6940,8 @@ private theorem concatCPropFormula_has_smt_translation_true
         mkEq tc rhs := by
     rw [hRhsGenEq]
     simpa [mkEq] using
-      cprop_mk_apply_eq_apply_of_args_ne_stuck
-        (Term.Apply (Term.UOp UserOp.eq) tc) rhs (by simp)
-        (by simp [rhs, mkConcat])
+      eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.eq) tc) (x := rhs)
+        (by simp) (by simp [rhs, mkConcat])
   have hFormulaEq :
       concatCPropFormula (Term.Boolean true) t s tc = mkEq tc rhs := by
     simpa [concatCPropFormula, eo_ite_true, rSfx, rEnd, nil] using hEqGenEq

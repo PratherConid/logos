@@ -500,7 +500,7 @@ private theorem native_mod_div_pow2_eq_zero_of_le
   have hPowLe : native_int_pow2 w <= native_int_pow2 k :=
     native_int_pow2_le_of_le_nonneg hw hle
   have hDivZero : native_div_total x (native_int_pow2 k) = 0 := by
-    rw [native_div_total]
+    simp only [native_div_total]
     exact Int.ediv_eq_zero_of_lt hx0 (Int.lt_of_lt_of_le hxlt hPowLe)
   rw [hDivZero]
   simp [native_mod_total]
@@ -661,18 +661,6 @@ def bvLshrByConst2Program
   __eo_prog_bv_lshr_by_const_2 x amount sz
     (Proof.pf P1) (Proof.pf P2)
 
-private theorem shift_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private def bvShlByConst2Guard
     (x amount w amountRef1 xRef1 amountRef2 xRef2 wRef xRef3 : Term) :
     Term :=
@@ -705,11 +693,11 @@ private theorem bv_shl_by_const_2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvShlByConst2Guard at hGuard
-  rcases shift_and_true hGuard with ⟨hG5, hX3⟩
-  rcases shift_and_true hG5 with ⟨hG4, hW⟩
-  rcases shift_and_true hG4 with ⟨hG3, hX2⟩
-  rcases shift_and_true hG3 with ⟨hG2, hAmount2⟩
-  rcases shift_and_true hG2 with ⟨hAmount1, hX1⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hG5, hX3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG5 with ⟨hG4, hW⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG4 with ⟨hG3, hX2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG3 with ⟨hG2, hAmount2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG2 with ⟨hAmount1, hX1⟩
   exact ⟨support_eq_of_eo_eq_true amount amountRef1 hAmount1,
     support_eq_of_eo_eq_true x xRef1 hX1,
     support_eq_of_eo_eq_true amount amountRef2 hAmount2,
@@ -727,9 +715,9 @@ private theorem bv_lshr_by_const_2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvLshrByConst2Guard at hGuard
-  rcases shift_and_true hGuard with ⟨hG3, hX2⟩
-  rcases shift_and_true hG3 with ⟨hG2, hAmount2⟩
-  rcases shift_and_true hG2 with ⟨hAmount1, hX1⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hG3, hX2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG3 with ⟨hG2, hAmount2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG2 with ⟨hAmount1, hX1⟩
   exact ⟨support_eq_of_eo_eq_true amount amountRef1 hAmount1,
     support_eq_of_eo_eq_true x xRef1 hX1,
     support_eq_of_eo_eq_true amount amountRef2 hAmount2,
@@ -1101,7 +1089,7 @@ private theorem eval_repeat_rec_zero_bit :
       simp [__smtx_repeat_rec, native_nat_to_int,
         SmtEval.native_nat_to_int]
   | Nat.succ n => by
-      rw [__smtx_repeat_rec, eval_repeat_rec_zero_bit n]
+      simp only [__smtx_repeat_rec, eval_repeat_rec_zero_bit n]
       have hWidth :
           native_zplus (1 : native_Int) (native_nat_to_int n) =
             native_nat_to_int (Nat.succ n) := by
@@ -1124,7 +1112,7 @@ private theorem eval_repeat_rec_one_bit :
       simp [__smtx_repeat_rec, native_nat_to_int,
         SmtEval.native_nat_to_int, native_int_pow2, native_zexp_total]
   | Nat.succ n => by
-      rw [__smtx_repeat_rec, eval_repeat_rec_one_bit n]
+      simp only [__smtx_repeat_rec, eval_repeat_rec_one_bit n]
       have hPowSucc :
           native_int_pow2 (native_nat_to_int (Nat.succ n)) =
             2 * native_int_pow2 (native_nat_to_int n) := by
@@ -1242,7 +1230,11 @@ private theorem repeat_amount_context_local2
           (__eo_mk_apply (Term.UOp UserOp.BitVec)
             (__eo_mul rn widthTerm)) ≠ Term.Stuck := by
     unfold __eo_typeof_repeat at hRepeatNe
-    split at hRepeatNe <;> simp_all
+    split at hRepeatNe
+    · exact absurd rfl hRepeatNe
+    · cases ‹Term.Apply _ widthTerm = _›
+      exact ⟨‹_›, hRepeatNe⟩
+    · exact absurd rfl hRepeatNe
   have hGuard :
       __eo_gt rn (Term.Numeral 0) = Term.Boolean true :=
     support_eo_requires_cond_eq_of_non_stuck hParts.2
@@ -1782,13 +1774,13 @@ private theorem bv_ashr_by_const_2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvAshrByConst2Guard at hGuard
-  rcases shift_and_true hGuard with ⟨hG7, hX4⟩
-  rcases shift_and_true hG7 with ⟨hG6, hRn⟩
-  rcases shift_and_true hG6 with ⟨hG5, hX3⟩
-  rcases shift_and_true hG5 with ⟨hG4, hNm⟩
-  rcases shift_and_true hG4 with ⟨hG3, hX2⟩
-  rcases shift_and_true hG3 with ⟨hG2, hAmount2⟩
-  rcases shift_and_true hG2 with ⟨hAmount1, hX1⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hG7, hX4⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG7 with ⟨hG6, hRn⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG6 with ⟨hG5, hX3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG5 with ⟨hG4, hNm⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG4 with ⟨hG3, hX2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG3 with ⟨hG2, hAmount2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG2 with ⟨hAmount1, hX1⟩
   exact ⟨support_eq_of_eo_eq_true amount amountRef1 hAmount1,
     support_eq_of_eo_eq_true x xRef1 hX1,
     support_eq_of_eo_eq_true amount amountRef2 hAmount2,

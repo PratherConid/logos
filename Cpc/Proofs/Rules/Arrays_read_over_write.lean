@@ -134,47 +134,6 @@ private theorem smt_value_rel_select_store_other_of_native_veq_false
     rw [hLookup]
     exact RuleProofs.smt_value_rel_refl (__smtx_model_eval_select (SmtValue.Set ‹SmtMap›) j)
 
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at h
-  · by_cases hy : y = Term.Stuck
-    · subst y
-      simp [__eo_eq] at h
-    · have hDec : native_teq y x = true := by
-        simpa [__eo_eq, hx, hy] using h
-      simpa [native_teq] using hDec
-
-private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
-    __eo_requires (__eo_and (__eo_eq x1 x2) (__eo_eq y1 y2))
-      (Term.Boolean true) B ≠ Term.Stuck ->
-    x2 = x1 ∧ y2 = y1 := by
-  intro hProg
-  have hProg' := hProg
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at hProg'
-  have hAnd : __eo_and (__eo_eq x1 x2) (__eo_eq y1 y2) = Term.Boolean true := hProg'.1
-  have hBoth :
-      __eo_eq x1 x2 = Term.Boolean true ∧ __eo_eq y1 y2 = Term.Boolean true := by
-    have eq_stuck_or_bool :
-        ∀ a b : Term, __eo_eq a b = Term.Stuck ∨
-          ∃ c : native_Bool, __eo_eq a b = Term.Boolean c := by
-      intro a b
-      by_cases ha : a = Term.Stuck
-      · subst a
-        exact Or.inl (by simp [__eo_eq])
-      · by_cases hb : b = Term.Stuck
-        · subst b
-          exact Or.inl (by simp [__eo_eq])
-        · exact Or.inr ⟨native_teq b a, by simp [__eo_eq]⟩
-    rcases eq_stuck_or_bool x1 x2 with hX | ⟨b1, hX⟩
-    · simp [__eo_and, hX] at hAnd
-    rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
-    · simp [__eo_and, hX, hY] at hAnd
-    simpa [__eo_and, hX, hY, native_and] using hAnd
-  exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
-
 private theorem smt_type_ne_none_of_wf_rec
     {T : SmtType}
     (h : __smtx_type_wf_rec T = true) :
@@ -213,19 +172,14 @@ private theorem shape_of_prog_arrays_read_over_write_not_stuck
   · exact ⟨_, _, _, _, _, _, rfl, Proof.pf.inj ‹_›⟩
   · exact absurd rfl h
 
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
 private theorem requires_and_eq_self_true_body
     (i j body : Term)
     (hINotStuck : i ≠ Term.Stuck)
     (hJNotStuck : j ≠ Term.Stuck) :
     __eo_requires (__eo_and (__eo_eq i i) (__eo_eq j j))
       (Term.Boolean true) body = body := by
-  simp [__eo_requires, __eo_and, eo_eq_self_true_of_ne_stuck i hINotStuck,
-    eo_eq_self_true_of_ne_stuck j hJNotStuck, native_ite, native_teq,
+  simp [__eo_requires, __eo_and, TranslationProofs.eo_eq_self_of_non_stuck i hINotStuck,
+    TranslationProofs.eo_eq_self_of_non_stuck j hJNotStuck, native_ite, native_teq,
     native_not, SmtEval.native_not, SmtEval.native_and]
 
 private theorem smt_types_of_select_store_arg
@@ -347,7 +301,7 @@ private theorem typed___eo_prog_arrays_read_over_write_impl
   rw [prog_arrays_read_over_write_eq a i e j i2 j2] at hProg hResultTy
   have hAlign :
       i2 = i ∧ j2 = j :=
-    eqs_of_requires_and_eq_true_not_stuck i j i2 j2 body hProg
+    eqs_of_eo_requires_and_eq_ne_stuck i j i2 j2 body hProg
   have hi2 : i2 = i := hAlign.1
   have hj2 : j2 = j := hAlign.2
   subst i2
@@ -420,7 +374,7 @@ private theorem facts___eo_prog_arrays_read_over_write_impl
   rw [prog_arrays_read_over_write_eq a i e j i2 j2] at hProg
   have hAlign :
       i2 = i ∧ j2 = j :=
-    eqs_of_requires_and_eq_true_not_stuck i j i2 j2 body hProg
+    eqs_of_eo_requires_and_eq_ne_stuck i j i2 j2 body hProg
   have hi2 : i2 = i := hAlign.1
   have hj2 : j2 = j := hAlign.2
   subst i2

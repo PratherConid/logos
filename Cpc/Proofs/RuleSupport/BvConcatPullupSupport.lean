@@ -207,13 +207,13 @@ private theorem pullup1_guard_refs
       yRef2 = y ∧ ysRef = ys ∧ nymRef = nym ∧ yRef3 = y := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_cases hGuard with ⟨h7, hY3⟩
-  rcases eo_and_eq_true_cases h7 with ⟨h6, hNym⟩
-  rcases eo_and_eq_true_cases h6 with ⟨h5, hYs⟩
-  rcases eo_and_eq_true_cases h5 with ⟨h4, hY2⟩
-  rcases eo_and_eq_true_cases h4 with ⟨h3, hZ⟩
-  rcases eo_and_eq_true_cases h3 with ⟨h2, hNxm⟩
-  rcases eo_and_eq_true_cases h2 with ⟨hNy, hY1⟩
+  rcases eo_and_eq_true_both hGuard with ⟨h7, hY3⟩
+  rcases eo_and_eq_true_both h7 with ⟨h6, hNym⟩
+  rcases eo_and_eq_true_both h6 with ⟨h5, hYs⟩
+  rcases eo_and_eq_true_both h5 with ⟨h4, hY2⟩
+  rcases eo_and_eq_true_both h4 with ⟨h3, hZ⟩
+  rcases eo_and_eq_true_both h3 with ⟨h2, hNxm⟩
+  rcases eo_and_eq_true_both h2 with ⟨hNy, hY1⟩
   exact ⟨support_eq_of_eo_eq_true ny nyRef hNy,
     support_eq_of_eo_eq_true y yRef1 hY1,
     support_eq_of_eo_eq_true nxm nxmRef hNxm,
@@ -870,14 +870,6 @@ theorem bvConcatPullup1NilEq
   pullup_lhs_nil_eq op xs ws (bvConcatPullup1ConcatZYs z y ys)
     (pullup_eq_lhs_ne_stuck _ _ h)
 
-private theorem pullup_list_concat_rec_cons_of_right_ne_stuck
-    (f x xs z : Term) :
-    z ≠ Term.Stuck ->
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) xs) z =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec xs z) := by
-  intro hZ
-  cases z <;> first | exact absurd rfl hZ | rfl
-
 private theorem pullup_list_type_or_nil_of_concat_type
     (op : BvConcatPullupOp) (a z : Term) (w : Nat) :
     RuleProofs.eo_has_smt_translation a ->
@@ -903,9 +895,7 @@ private theorem pullup_list_type_or_nil_of_concat_type
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hResultNe
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hZNe,
-          h]
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hZNe, h]
         rfl
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResultTy
@@ -1105,8 +1095,7 @@ private theorem pullup_list_concat_rec_right_smt_non_none
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hWholeNe
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hZNe, h]
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hZNe, h]
         rfl
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResult
@@ -1177,8 +1166,7 @@ private theorem pullup_list_concat_rec_result_smt_type
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hWholeNe
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hZNe, h]
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hZNe, h]
         rfl
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResult ⊢
@@ -1299,8 +1287,7 @@ private theorem pullup_list_concat_rec_right_type_non_stuck
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hWholeNe
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hZNe, h]
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hZNe, h]
         rfl
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResult
@@ -1344,8 +1331,7 @@ private theorem pullup_list_concat_rec_result_eo_type
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
         apply hWholeNe
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hZNe, h]
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hZNe, h]
         rfl
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResult ⊢
@@ -1413,8 +1399,7 @@ private theorem pullup_list_type_or_nil_of_concat_eo_type
       subst f
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
-        rw [pullup_list_concat_rec_cons_of_right_ne_stuck
-          op.term x xs z hz, h] at hResultTy
+        rw [eo_list_concat_rec_cons_eq op.term x xs z hz, h] at hResultTy
         cases hResultTy
       rw [eo_list_concat_rec_cons_eq_of_tail_ne_stuck op.term x xs z hTailNe]
         at hResultTy
@@ -3206,19 +3191,19 @@ private theorem pullup2_guard_refs
       zR4 = z ∧ yR3 = y ∧ ysR3 = ys ∧ zR5 = z := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_cases hGuard with ⟨h13, hz5⟩
-  rcases eo_and_eq_true_cases h13 with ⟨h12, hys3⟩
-  rcases eo_and_eq_true_cases h12 with ⟨h11, hy3⟩
-  rcases eo_and_eq_true_cases h11 with ⟨h10, hz4⟩
-  rcases eo_and_eq_true_cases h10 with ⟨h9, hnym⟩
-  rcases eo_and_eq_true_cases h9 with ⟨h8, hys2⟩
-  rcases eo_and_eq_true_cases h8 with ⟨h7, hy2⟩
-  rcases eo_and_eq_true_cases h7 with ⟨h6, hz3⟩
-  rcases eo_and_eq_true_cases h6 with ⟨h5, hnxm⟩
-  rcases eo_and_eq_true_cases h5 with ⟨h4, hz2⟩
-  rcases eo_and_eq_true_cases h4 with ⟨h3, hys1⟩
-  rcases eo_and_eq_true_cases h3 with ⟨h2, hy1⟩
-  rcases eo_and_eq_true_cases h2 with ⟨hny, hz1⟩
+  rcases eo_and_eq_true_both hGuard with ⟨h13, hz5⟩
+  rcases eo_and_eq_true_both h13 with ⟨h12, hys3⟩
+  rcases eo_and_eq_true_both h12 with ⟨h11, hy3⟩
+  rcases eo_and_eq_true_both h11 with ⟨h10, hz4⟩
+  rcases eo_and_eq_true_both h10 with ⟨h9, hnym⟩
+  rcases eo_and_eq_true_both h9 with ⟨h8, hys2⟩
+  rcases eo_and_eq_true_both h8 with ⟨h7, hy2⟩
+  rcases eo_and_eq_true_both h7 with ⟨h6, hz3⟩
+  rcases eo_and_eq_true_both h6 with ⟨h5, hnxm⟩
+  rcases eo_and_eq_true_both h5 with ⟨h4, hz2⟩
+  rcases eo_and_eq_true_both h4 with ⟨h3, hys1⟩
+  rcases eo_and_eq_true_both h3 with ⟨h2, hy1⟩
+  rcases eo_and_eq_true_both h2 with ⟨hny, hz1⟩
   exact ⟨support_eq_of_eo_eq_true ny nyR hny,
     support_eq_of_eo_eq_true z zR1 hz1,
     support_eq_of_eo_eq_true y yR1 hy1,
@@ -4959,19 +4944,19 @@ private theorem pullup3_guard_refs
       nuR = nu ∧ uR4 = u ∧ numR = num ∧ uR5 = u := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  rcases eo_and_eq_true_cases hGuard with ⟨h13, hu5⟩
-  rcases eo_and_eq_true_cases h13 with ⟨h12, hnum⟩
-  rcases eo_and_eq_true_cases h12 with ⟨h11, hu4⟩
-  rcases eo_and_eq_true_cases h11 with ⟨h10, hnu⟩
-  rcases eo_and_eq_true_cases h10 with ⟨h9, hu3⟩
-  rcases eo_and_eq_true_cases h9 with ⟨h8, hy3⟩
-  rcases eo_and_eq_true_cases h8 with ⟨h7, hnyum⟩
-  rcases eo_and_eq_true_cases h7 with ⟨h6, hu2⟩
-  rcases eo_and_eq_true_cases h6 with ⟨h5, hy2⟩
-  rcases eo_and_eq_true_cases h5 with ⟨h4, hnyu⟩
-  rcases eo_and_eq_true_cases h4 with ⟨h3, hz1⟩
-  rcases eo_and_eq_true_cases h3 with ⟨h2, hy1⟩
-  rcases eo_and_eq_true_cases h2 with ⟨hnxm, hu1⟩
+  rcases eo_and_eq_true_both hGuard with ⟨h13, hu5⟩
+  rcases eo_and_eq_true_both h13 with ⟨h12, hnum⟩
+  rcases eo_and_eq_true_both h12 with ⟨h11, hu4⟩
+  rcases eo_and_eq_true_both h11 with ⟨h10, hnu⟩
+  rcases eo_and_eq_true_both h10 with ⟨h9, hu3⟩
+  rcases eo_and_eq_true_both h9 with ⟨h8, hy3⟩
+  rcases eo_and_eq_true_both h8 with ⟨h7, hnyum⟩
+  rcases eo_and_eq_true_both h7 with ⟨h6, hu2⟩
+  rcases eo_and_eq_true_both h6 with ⟨h5, hy2⟩
+  rcases eo_and_eq_true_both h5 with ⟨h4, hnyu⟩
+  rcases eo_and_eq_true_both h4 with ⟨h3, hz1⟩
+  rcases eo_and_eq_true_both h3 with ⟨h2, hy1⟩
+  rcases eo_and_eq_true_both h2 with ⟨hnxm, hu1⟩
   exact ⟨support_eq_of_eo_eq_true nxm nxmR hnxm,
     support_eq_of_eo_eq_true u uR1 hu1,
     support_eq_of_eo_eq_true y yR1 hy1,

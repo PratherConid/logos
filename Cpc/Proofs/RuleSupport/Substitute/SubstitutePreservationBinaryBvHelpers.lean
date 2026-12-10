@@ -24,31 +24,11 @@ theorem eo_typeof_concat_arg_types_of_ne_stuck
     ∃ n m,
       A = Term.Apply (Term.UOp UserOp.BitVec) n ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) m := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          exact ⟨n, m, rfl, rfl⟩
-                      | _ =>
-                          simp [__eo_typeof_concat] at h
-                  | _ =>
-                      simp [__eo_typeof_concat] at h
-              | _ =>
-                  simp [__eo_typeof_concat] at h
-          | _ =>
-              simp [__eo_typeof_concat] at h
-      | _ =>
-          simp [__eo_typeof_concat] at h
-  | _ =>
-      simp [__eo_typeof_concat] at h
+  -- Only the `BitVec n, BitVec m` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_concat at h
+  split at h
+  next => exact ⟨_, _, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_concat_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -64,6 +44,19 @@ theorem eo_typeof_concat_args_not_stuck_of_ne_stuck
     rw [hB] at hStuck
     cases hStuck
 
+/-- A bit-vector type whose SMT translation is not `None` has a non-negative
+numeral width. -/
+private theorem eo_bitvec_width_of_smt_type_non_none
+    {A : Term}
+    (hA : __eo_to_smt_type (Term.Apply (Term.UOp UserOp.BitVec) A) ≠
+      SmtType.None) :
+    ∃ n, A = Term.Numeral n ∧ native_zleq 0 n = true := by
+  cases A <;> simp [__eo_to_smt_type] at hA
+  case Numeral n =>
+    by_cases hn : native_zleq 0 n = true
+    · exact ⟨n, rfl, hn⟩
+    · simp [hn, native_ite] at hA
+
 theorem smt_concat_non_none_of_eo_bitvec_types_non_none
     {A B : Term}
     (hA : __eo_to_smt_type (Term.Apply (Term.UOp UserOp.BitVec) A) ≠
@@ -74,15 +67,9 @@ theorem smt_concat_non_none_of_eo_bitvec_types_non_none
         (__eo_to_smt_type (Term.Apply (Term.UOp UserOp.BitVec) A))
         (__eo_to_smt_type (Term.Apply (Term.UOp UserOp.BitVec) B)) ≠
       SmtType.None := by
-  cases A <;> simp [__eo_to_smt_type] at hA ⊢
-  case Numeral n =>
-    by_cases hn : native_zleq 0 n = true
-    · cases B <;> simp [__eo_to_smt_type] at hB ⊢
-      rename_i m
-      by_cases hm : native_zleq 0 m = true
-      · simp [hn, hm, native_ite, __smtx_typeof_concat]
-      · simp [hm, native_ite] at hB
-    · simp [hn, native_ite] at hA
+  obtain ⟨n, rfl, hn⟩ := eo_bitvec_width_of_smt_type_non_none hA
+  obtain ⟨m, rfl, hm⟩ := eo_bitvec_width_of_smt_type_non_none hB
+  simp [hn, hm, native_ite, __smtx_typeof_concat]
 
 theorem smt_concat_non_none_of_eo_typeof_concat_ne_stuck
     (X Y : Term)
@@ -118,40 +105,15 @@ theorem eo_typeof_bvand_arg_types_of_ne_stuck
     ∃ w,
       A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          have hReq :
-                              __eo_requires (__eo_eq n m)
-                                  (Term.Boolean true)
-                                  (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-                                Term.Stuck := by
-                            simpa [__eo_typeof_bvand] using h
-                          have hm : m = n :=
-                            support_eq_of_eo_eq_true n m
-                              (support_eo_requires_cond_eq_of_non_stuck hReq)
-                          exact ⟨n, rfl, by rw [hm]⟩
-                      | _ =>
-                          simp [__eo_typeof_bvand] at h
-                  | _ =>
-                      simp [__eo_typeof_bvand] at h
-              | _ =>
-                  simp [__eo_typeof_bvand] at h
-          | _ =>
-              simp [__eo_typeof_bvand] at h
-      | _ =>
-          simp [__eo_typeof_bvand] at h
-  | _ =>
-      simp [__eo_typeof_bvand] at h
+  -- Only the `BitVec m, BitVec m'` arm avoids the catch-all `Stuck` arm, and
+  -- its `__eo_requires` check gives `m' = m`.
+  unfold __eo_typeof_bvand at h
+  split at h
+  next =>
+    obtain rfl :=
+      support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_bvand_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -202,34 +164,26 @@ theorem smt_bv_binop_ret_eq_ret_of_non_none
     (h :
       __smtx_typeof_bv_op_2_ret A B ret ≠ SmtType.None) :
     __smtx_typeof_bv_op_2_ret A B ret = ret := by
-  cases A <;> cases B <;>
-    simp [__smtx_typeof_bv_op_2_ret] at h ⊢
-  case BitVec.BitVec n m =>
-    by_cases hnm : native_nateq n m = true
-    · simp [hnm, native_ite]
-    · simp [hnm, native_ite] at h
+  -- Only the `BitVec` arm can be non-`None`, and there `h` rules out the
+  -- `None` branch of its width check.
+  unfold __smtx_typeof_bv_op_2_ret at h ⊢
+  split at h
+  next =>
+    simp only [native_ite] at h ⊢
+    split at h
+    next hnm => simp only [hnm, ↓reduceIte]
+    next => contradiction
+  next => contradiction
 
 theorem eo_typeof_from_bools_arg_types_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof__at_from_bools A B ≠ Term.Stuck) :
     ∃ n, A = Term.Bool ∧ B = Term.Apply (Term.UOp UserOp.BitVec) n := by
-  cases A with
-  | Bool =>
-      cases B with
-      | Apply f n =>
-          cases f with
-          | UOp opB =>
-              cases opB with
-              | BitVec =>
-                  exact ⟨n, rfl, rfl⟩
-              | _ =>
-                  simp [__eo_typeof__at_from_bools] at h
-          | _ =>
-              simp [__eo_typeof__at_from_bools] at h
-      | _ =>
-          simp [__eo_typeof__at_from_bools] at h
-  | _ =>
-      simp [__eo_typeof__at_from_bools] at h
+  -- Only the `Bool, BitVec n` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof__at_from_bools at h
+  split at h
+  next => exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_from_bools_args_not_stuck_of_ne_stuck
     {A B : Term}
@@ -334,41 +288,15 @@ theorem eo_typeof_bvcomp_arg_types_of_ne_stuck
     ∃ w,
       A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          have hReq :
-                              __eo_requires (__eo_eq n m)
-                                  (Term.Boolean true)
-                                  (Term.Apply (Term.UOp UserOp.BitVec)
-                                    (Term.Numeral 1)) ≠
-                                Term.Stuck := by
-                            simpa [__eo_typeof_bvcomp] using h
-                          have hm : m = n :=
-                            support_eq_of_eo_eq_true n m
-                              (support_eo_requires_cond_eq_of_non_stuck hReq)
-                          exact ⟨n, rfl, by rw [hm]⟩
-                      | _ =>
-                          simp [__eo_typeof_bvcomp] at h
-                  | _ =>
-                      simp [__eo_typeof_bvcomp] at h
-              | _ =>
-                  simp [__eo_typeof_bvcomp] at h
-          | _ =>
-              simp [__eo_typeof_bvcomp] at h
-      | _ =>
-          simp [__eo_typeof_bvcomp] at h
-  | _ =>
-      simp [__eo_typeof_bvcomp] at h
+  -- Only the `BitVec m, BitVec m'` arm avoids the catch-all `Stuck` arm, and
+  -- its `__eo_requires` check gives `m' = m`.
+  unfold __eo_typeof_bvcomp at h
+  split at h
+  next =>
+    obtain rfl :=
+      support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem eo_typeof_bvult_arg_types_of_ne_stuck
     {A B : Term}
@@ -376,39 +304,15 @@ theorem eo_typeof_bvult_arg_types_of_ne_stuck
     ∃ w,
       A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
         B = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A with
-  | Apply f n =>
-      cases f with
-      | UOp opA =>
-          cases opA with
-          | BitVec =>
-              cases B with
-              | Apply g m =>
-                  cases g with
-                  | UOp opB =>
-                      cases opB with
-                      | BitVec =>
-                          have hReq :
-                              __eo_requires (__eo_eq n m)
-                                  (Term.Boolean true) Term.Bool ≠
-                                Term.Stuck := by
-                            simpa [__eo_typeof_bvult] using h
-                          have hm : m = n :=
-                            support_eq_of_eo_eq_true n m
-                              (support_eo_requires_cond_eq_of_non_stuck hReq)
-                          exact ⟨n, rfl, by rw [hm]⟩
-                      | _ =>
-                          simp [__eo_typeof_bvult] at h
-                  | _ =>
-                      simp [__eo_typeof_bvult] at h
-              | _ =>
-                  simp [__eo_typeof_bvult] at h
-          | _ =>
-              simp [__eo_typeof_bvult] at h
-      | _ =>
-          simp [__eo_typeof_bvult] at h
-  | _ =>
-      simp [__eo_typeof_bvult] at h
+  -- Only the `BitVec m, BitVec m'` arm avoids the catch-all `Stuck` arm, and
+  -- its `__eo_requires` check gives `m' = m`.
+  unfold __eo_typeof_bvult at h
+  split at h
+  next =>
+    obtain rfl :=
+      support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  next => contradiction
 
 theorem smt_bv_cmp_to_bv1_non_none_of_eo_typeof_bvcomp_ne_stuck
     (smtCmp : SmtTerm -> SmtTerm -> SmtTerm)

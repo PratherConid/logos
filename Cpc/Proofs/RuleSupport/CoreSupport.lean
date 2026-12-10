@@ -95,7 +95,7 @@ theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
   -- application in sync with the proposition `simp` rewrites underneath it.
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not] at hProg'
-  exact eq_of_eo_eq_true x y hProg'.1
+  exact support_eq_of_eo_eq_true x y hProg'.1
 
 theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     __eo_requires (__eo_and (__eo_eq x1 x2) (__eo_eq y1 y2))
@@ -123,7 +123,7 @@ theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
     rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
     · simp [__eo_and, hX, hY] at hAnd
     simpa [__eo_and, hX, hY, native_and] using hAnd
-  exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
+  exact ⟨support_eq_of_eo_eq_true x1 x2 hBoth.1, support_eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 /-- A Boolean conjunction evaluates to true only when both operands are true.
 
@@ -186,10 +186,6 @@ theorem native_veq_false_of_model_eval_eq_false
     rw [smtx_model_eval_eq_refl] at h
     cases h
 
-private theorem model_eval_eq_is_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b :=
-  bool_value_canonical (typeof_value_model_eval_eq_value v1 v2)
-
 theorem model_eval_eq_false_of_eq_false_eq_true
     (M : SmtModel) (x y : Term) :
   eo_interprets M
@@ -213,7 +209,7 @@ theorem model_eval_eq_false_of_eq_false_eq_true
             SmtValue.Boolean false := by
         rw [model_eval_boolean_eq]
       rw [hEqEval, hFalseEval] at hEval
-      rcases model_eval_eq_is_boolean
+      rcases eval_eq_boolean
           (__smtx_model_eval M (__eo_to_smt x))
           (__smtx_model_eval M (__eo_to_smt y)) with
         ⟨b, hInner⟩

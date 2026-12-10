@@ -770,25 +770,6 @@ theorem dt_sel_arg_non_reg_of_non_none
     apply hNN
     simp [hSel, __smtx_typeof, __smtx_typeof_apply]
 
-private theorem smt_apply_same_head_type_congr
-    (f x y : SmtTerm) :
-    __smtx_typeof x = __smtx_typeof y ->
-      __smtx_typeof (SmtTerm.Apply f x) =
-        __smtx_typeof (SmtTerm.Apply f y) := by
-  intro h
-  -- Only selector and tester heads have their own `Apply` arms, so split on those two heads
-  -- rather than on every constructor of `f`.
-  by_cases hSel : ∃ s d i j, f = SmtTerm.DtSel s d i j
-  · rcases hSel with ⟨s, d, i, j, rfl⟩
-    simp only [__smtx_typeof, h]
-  by_cases hTester : ∃ s d i, f = SmtTerm.DtTester s d i
-  · rcases hTester with ⟨s, d, i, rfl⟩
-    simp only [__smtx_typeof, h]
-  simp only [not_exists] at hSel hTester
-  -- The generic `Apply` arm: the simp discharger proves its side conditions from `hSel` and
-  -- `hTester`.
-  simp only [__smtx_typeof, h]
-
 private theorem eo_to_smt_updater_rec_type_congr
     (sel : SmtTerm) (n : native_Nat)
     (t u acc t' u' : SmtTerm) :
@@ -816,7 +797,7 @@ private theorem eo_to_smt_updater_rec_type_congr
         cases k with
         | zero =>
             simpa [__eo_to_smt_updater_rec] using
-              smt_apply_same_head_type_congr acc
+              smtx_typeof_apply_congr_arg acc
                 (native_ite (native_nateq j 0) u
                   (SmtTerm.Apply (SmtTerm.DtSel s d i 0) t))
                 (native_ite (native_nateq j 0) u'
@@ -1138,52 +1119,48 @@ theorem updater_args_non_reg_of_non_none
           A ≠ SmtType.None ∧ B ≠ SmtType.None ∧
           A ≠ SmtType.RegLan ∧ B ≠ SmtType.RegLan := by
   intro hNN
-  cases sel
-  case DtSel s d i j =>
-    have hIdx :
-        native_zlt (native_nat_to_int j)
-            (native_nat_to_int (smtx_decl_num_sels s d i)) =
-          true :=
-      TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
-        s d i j t u hNN
-    have hIteNN :
-        term_has_non_none_type
-          (SmtTerm.ite
-            (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
-            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-              (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i))
-            t) := by
-      unfold term_has_non_none_type
-      simpa [__eo_to_smt_updater, native_ite, hIdx] using hNN
-    rcases ite_args_of_non_none hIteNN with
-      ⟨T, hCond, hThen, _hElse, hTNN⟩
-    have hCondNN :
-        term_has_non_none_type
-          (SmtTerm.Apply (SmtTerm.DtTester s d i) t) := by
-      unfold term_has_non_none_type
-      rw [hCond]
-      simp
-    have htTy : __smtx_typeof t = SmtType.Datatype s d :=
-      dt_tester_arg_datatype_of_non_none hCondNN
-    have hRecNN :
-        __smtx_typeof
-            (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
-              (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i)) ≠
-          SmtType.None := by
-      rw [hThen]
-      exact hTNN
-    rcases eo_to_smt_updater_rec_update_arg_non_reg_of_non_none
-        s d i j (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i)
-        (by intro s d i j h; cases h)
-        (by intro s d i h; cases h)
-        hIdx hRecNN with
-      ⟨B, huB, hBNN, hBReg⟩
-    exact ⟨SmtType.Datatype s d, B, htTy, huB, by simp, hBNN,
-      by simp, hBReg⟩
-  all_goals
-    exfalso
-    apply hNN
-    simp [__eo_to_smt_updater]
+  -- Only a selector has a translated update; any other head translates to `None`.
+  obtain ⟨s, d, i, j, rfl⟩ := TranslationProofs.eo_to_smt_updater_dt_sel_of_non_none hNN
+  have hIdx :
+      native_zlt (native_nat_to_int j)
+          (native_nat_to_int (smtx_decl_num_sels s d i)) =
+        true :=
+    TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
+      s d i j t u hNN
+  have hIteNN :
+      term_has_non_none_type
+        (SmtTerm.ite
+          (SmtTerm.Apply (SmtTerm.DtTester s d i) t)
+          (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+            (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i))
+          t) := by
+    unfold term_has_non_none_type
+    simpa [__eo_to_smt_updater, native_ite, hIdx] using hNN
+  rcases ite_args_of_non_none hIteNN with
+    ⟨T, hCond, hThen, _hElse, hTNN⟩
+  have hCondNN :
+      term_has_non_none_type
+        (SmtTerm.Apply (SmtTerm.DtTester s d i) t) := by
+    unfold term_has_non_none_type
+    rw [hCond]
+    simp
+  have htTy : __smtx_typeof t = SmtType.Datatype s d :=
+    dt_tester_arg_datatype_of_non_none hCondNN
+  have hRecNN :
+      __smtx_typeof
+          (__eo_to_smt_updater_rec (SmtTerm.DtSel s d i j)
+            (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i)) ≠
+        SmtType.None := by
+    rw [hThen]
+    exact hTNN
+  rcases eo_to_smt_updater_rec_update_arg_non_reg_of_non_none
+      s d i j (smtx_decl_num_sels s d i) t u (SmtTerm.DtCons s d i)
+      (by intro s d i j h; cases h)
+      (by intro s d i h; cases h)
+      hIdx hRecNN with
+    ⟨B, huB, hBNN, hBReg⟩
+  exact ⟨SmtType.Datatype s d, B, htTy, huB, by simp, hBNN,
+    by simp, hBReg⟩
 
 private theorem smt_apply_same_head_eval_congr
     (M : SmtModel) (f x y : SmtTerm) :
@@ -1191,7 +1168,7 @@ private theorem smt_apply_same_head_eval_congr
       __smtx_model_eval M (SmtTerm.Apply f x) =
         __smtx_model_eval M (SmtTerm.Apply f y) := by
   intro h
-  -- As in `smt_apply_same_head_type_congr`: only selector and tester heads have their own
+  -- As in `smtx_typeof_apply_congr_arg`: only selector and tester heads have their own
   -- `Apply` arms, and the generic arm's side conditions come from `hSel` and `hTester`.
   by_cases hSel : ∃ s d i j, f = SmtTerm.DtSel s d i j
   · rcases hSel with ⟨s, d, i, j, rfl⟩

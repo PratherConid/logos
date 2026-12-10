@@ -91,7 +91,8 @@ theorem occur_index_re_ofNat_eq_reBound
 /-- Removing epsilon really makes the regex non-nullable. -/
 theorem nonemptyRe_nullable_false (r : SmtRegLan) :
     native_re_nullable (nonemptyRe r) = false := by
-  rw [nonemptyRe, native_re_diff, RuleProofs.native_re_nullable_mk_inter]
+  simp only [nonemptyRe, native_re_diff]
+  rw [RuleProofs.native_re_nullable_mk_inter]
   have hComp :
       native_re_nullable (native_re_comp SmtRegLan.epsilon) = false := by
     rfl
@@ -103,22 +104,22 @@ theorem in_nonemptyRe_iff
     (hValid : native_string_valid s = true) (hNe : s ≠ []) :
     RuleProofs.native_str_in_re s (nonemptyRe r) =
       RuleProofs.native_str_in_re s r := by
-  rw [nonemptyRe, native_re_diff, RuleProofs.native_str_in_re_re_inter,
-    RuleProofs.native_str_in_re_re_comp]
+  simp only [nonemptyRe, native_re_diff]
+  rw [RuleProofs.native_str_in_re_re_inter, RuleProofs.native_str_in_re_re_comp]
   have hEps : RuleProofs.native_str_in_re s SmtRegLan.epsilon = false := by
     cases s with
     | nil => exact False.elim (hNe rfl)
     | cons c cs =>
-        rw [RuleProofs.native_str_in_re]
-        simp only [hValid, ↓reduceIte, List.foldl_cons, native_re_deriv]
+        simp only [RuleProofs.native_str_in_re, hValid, ↓reduceIte, List.foldl_cons,
+          native_re_deriv]
         exact RuleProofs.nativeListInRe_empty cs
   simp [hValid, hEps]
 
 /-- The empty word is not in `nonemptyRe`. -/
 theorem empty_not_in_nonemptyRe (r : SmtRegLan) :
     RuleProofs.native_str_in_re [] (nonemptyRe r) = false := by
-  rw [nonemptyRe, native_re_diff, RuleProofs.native_str_in_re_re_inter,
-    RuleProofs.native_str_in_re_re_comp]
+  simp only [nonemptyRe, native_re_diff]
+  rw [RuleProofs.native_str_in_re_re_inter, RuleProofs.native_str_in_re_re_comp]
   simp [RuleProofs.native_str_in_re, RuleProofs.nativeListInRe,
     native_string_valid, native_re_nullable]
 
@@ -608,7 +609,7 @@ theorem replace_all_eq_of_find_nonempty_idx_aux
       | cons c cs =>
           have hn' : cs.length + 1 = outerN := by
             simpa using hn
-          rw [impl_native_re_find_nonempty_idx_aux] at hFind
+          simp only [impl_native_re_find_nonempty_idx_aux] at hFind
           cases hPref :
               native_re_positive_prefix_match_len? r (c :: cs) with
           | none =>
@@ -712,7 +713,7 @@ theorem replace_all_eq_self_of_find_nonempty_idx_aux_none
         impl_native_re_replace_all_nonempty_list_aux,
         native_re_positive_prefix_match_len?]
   | cons c cs ih =>
-      rw [impl_native_re_find_nonempty_idx_aux] at hFind
+      simp only [impl_native_re_find_nonempty_idx_aux] at hFind
       cases hPref :
           native_re_positive_prefix_match_len? r (c :: cs) with
       | none =>
@@ -767,7 +768,7 @@ theorem replace_all_length_diff_eq_scan_ends_aux
         Int.ofNat (impl_native_re_scan_ends_aux fuel r s pos).length
   | 0, pos, hPos, hFuel => by omega
   | fuel + 1, pos, hPos, hFuel => by
-      rw [impl_native_re_scan_ends_aux]
+      simp only [impl_native_re_scan_ends_aux]
       cases hFind : impl_native_re_find_nonempty_idx_from r s pos with
       | none =>
           have hOneSelf :=
@@ -856,7 +857,7 @@ private theorem scan_ends_aux_pairwise_bounds
   | 0, pos, hPos => by
       simp [impl_native_re_scan_ends_aux]
   | fuel + 1, pos, hPos => by
-      rw [impl_native_re_scan_ends_aux]
+      simp only [impl_native_re_scan_ends_aux]
       cases hFind : impl_native_re_find_nonempty_idx_from r s pos with
       | none => simp
       | some p =>
@@ -975,7 +976,7 @@ private theorem native_scan_has_steps
       scanSteps r s pos (impl_native_re_scan_ends_aux fuel r s pos)
   | 0, pos => by simp [impl_native_re_scan_ends_aux, scanSteps]
   | fuel + 1, pos => by
-      rw [impl_native_re_scan_ends_aux]
+      simp only [impl_native_re_scan_ends_aux]
       cases hFind : impl_native_re_find_nonempty_idx_from r s pos with
       | none => simp [scanSteps]
       | some p =>
@@ -1002,7 +1003,7 @@ private theorem native_scan_last_find_none
   | 0, pos => by
       simp [impl_native_re_scan_ends_aux]
   | fuel + 1, pos => by
-      rw [impl_native_re_scan_ends_aux]
+      simp only [impl_native_re_scan_ends_aux]
       cases hFind : impl_native_re_find_nonempty_idx_from r s pos with
       | none =>
           simp only [List.length_nil, List.getD_cons_zero]

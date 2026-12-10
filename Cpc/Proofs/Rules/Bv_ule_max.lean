@@ -14,16 +14,6 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
-private theorem eo_and_eq_true_left_local {x y : Term} :
-    __eo_and x y = Term.Boolean true -> x = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).1
-
-private theorem eo_and_eq_true_right_local {x y : Term} :
-    __eo_and x y = Term.Boolean true -> y = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).2
-
 /-- `__eo_prog_bv_ule_max` is stuck when `x` is stuck. -/
 private theorem prog_bv_ule_max_x_stuck_eq (n w : Term) (pf pf2 : Proof) :
     __eo_prog_bv_ule_max Term.Stuck n w pf pf2 = Term.Stuck := by
@@ -123,16 +113,16 @@ private theorem bv_ule_max_bound_vars
     pw = w ∧ px = x ∧ pn = n ∧ px' = x := by
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
-  have h123 := eo_and_eq_true_left_local hGuard
-  have h4 := eo_and_eq_true_right_local hGuard
-  have h12 := eo_and_eq_true_left_local h123
-  have h3 := eo_and_eq_true_right_local h123
-  have h1 := eo_and_eq_true_left_local h12
-  have h2 := eo_and_eq_true_right_local h12
-  exact ⟨RuleProofs.eq_of_eo_eq_true w pw h1,
-    RuleProofs.eq_of_eo_eq_true x px h2,
-    RuleProofs.eq_of_eo_eq_true n pn h3,
-    RuleProofs.eq_of_eo_eq_true x px' h4⟩
+  have h123 := (eo_and_eq_true_both hGuard).1
+  have h4 := (eo_and_eq_true_both hGuard).2
+  have h12 := (eo_and_eq_true_both h123).1
+  have h3 := (eo_and_eq_true_both h123).2
+  have h1 := (eo_and_eq_true_both h12).1
+  have h2 := (eo_and_eq_true_both h12).2
+  exact ⟨support_eq_of_eo_eq_true w pw h1,
+    support_eq_of_eo_eq_true x px h2,
+    support_eq_of_eo_eq_true n pn h3,
+    support_eq_of_eo_eq_true x px' h4⟩
 
 public theorem cmd_step_bv_ule_max_properties
     (M : SmtModel) (hM : model_wf M)

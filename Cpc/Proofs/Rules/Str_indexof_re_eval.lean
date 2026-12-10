@@ -339,7 +339,8 @@ private theorem native_str_substr_to_end
         omega
       have hSubEq :
           native_str_len s - i = Int.ofNat (s.length - Int.toNat i) := by
-        rw [native_str_len, ← Int.toNat_of_nonneg hNonneg]
+        simp only [native_str_len]
+        rw [← Int.toNat_of_nonneg hNonneg]
         exact (Int.ofNat_sub hLe).symm
       rw [Int.min_eq_right hLeMin, hSubEq]
       simp
@@ -836,11 +837,6 @@ private theorem str_indexof_re_eval_first_match_rec_eq_find_aux
           simp [hPref, __eo_ite, native_teq, native_ite]
           exact hTail
 
-private theorem str_first_match_rec_stuck_left_local (r rs n : Term) :
-    __str_first_match_rec Term.Stuck r rs n = Term.Stuck := by
-  unfold __str_first_match_rec
-  split <;> simp_all
-
 private theorem str_indexof_re_eval_idx_term_string_eq
     (w : native_String) (r : Term) :
     str_indexof_re_eval_idx_term (Term.String w) r =
@@ -995,7 +991,7 @@ private theorem str_indexof_re_eval_idx_term_eq
               __str_first_match_rec Term.Stuck r
                   (str_indexof_re_eval_match_regex r) (Term.Numeral 0) =
                 Term.Stuck := by
-            exact str_first_match_rec_stuck_left_local _ _ _
+            exact str_first_match_rec_stuck_left_eq _ _ _
           rw [str_indexof_re_eval_idx_term_string_eq]
           rw [hFlat, hRec]
           rfl)

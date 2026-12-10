@@ -70,7 +70,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_ite_core
     have hsimpa := hWholeTypeNe
     try simp [whole] at hsimpa ⊢
     exact hsimpa
-  rcases EvaluateProofInternal.eo_typeof_ite_args_of_ne_stuck
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck
       (__eo_typeof c) (__eo_typeof t) (__eo_typeof e) hOrigIteNe with
     ⟨_hCType, hThenElseEoEq, hThenTypeNe⟩
   have hWholeTypeEqThen :
@@ -79,7 +79,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_ite_core
       __eo_typeof_ite (__eo_typeof c) (__eo_typeof t) (__eo_typeof e) =
         __eo_typeof t
     rw [hCEoBool, ← hThenElseEoEq]
-    exact EvaluateProofInternal.eo_typeof_ite_bool_same_of_ne_stuck (__eo_typeof t) hThenTypeNe
+    exact RuleProofs.eo_typeof_ite_bool_self (__eo_typeof t) hThenTypeNe
   have hElseTypeNe : __eo_typeof e ≠ Term.Stuck := by
     rw [← hThenElseEoEq]
     exact hThenTypeNe
@@ -110,7 +110,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_ite_core
           (__eo_mk_apply
             (Term.Apply (Term.UOp UserOp.eq) whole) runIte) =
         Term.Bool at hEvalTy
-    rw [EvaluateProofInternal.evaluate_eo_mk_apply_eq_apply_of_ne_stuck _ _ hMkNe] at hEvalTy
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hMkNe] at hEvalTy
     exact hEvalTy
   have hRunIteEoType :
       __eo_typeof runIte = __eo_typeof whole := by
@@ -318,7 +318,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_int_to_bv_core
               (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral i)) x))
             runToBv) =
         Term.Bool at hEvalTy
-    rw [EvaluateProofInternal.evaluate_eo_mk_apply_eq_apply_of_ne_stuck _ _ hMkNe] at hEvalTy
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hMkNe] at hEvalTy
     exact hEvalTy
   have hRunToBvEoBv :
       __eo_typeof runToBv =
@@ -549,7 +549,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_apply_extract_core
                 x))
             runExt) =
         Term.Bool at hEvalTy
-    rw [EvaluateProofInternal.evaluate_eo_mk_apply_eq_apply_of_ne_stuck _ _ hMkNe] at hEvalTy
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hMkNe] at hEvalTy
     exact hEvalTy
   have hRunExtEoBv :
       __eo_typeof runExt =
@@ -773,10 +773,9 @@ theorem EvaluateProofInternal.run_evaluate_sound_active_apply_core
               have hRunYNe : __run_evaluate y ≠ Term.Stuck := by
                 intro hStuck
                 apply hRunEqNe
-                -- Unfold the one `eq` arm of `__run_evaluate` by `show`: `simp [__run_evaluate]`
+                -- Rewrite with the one `eq` arm of `__run_evaluate`: `simp [__run_evaluate]`
                 -- would make all of its equation lemmas in this module.
-                show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y))
-                    (__eo_is_q (__run_evaluate x))) _ _ = Term.Stuck
+                rw [EvaluateProofInternal.run_evaluate_apply_eq_def]
                 simp [hStuck, __eo_ite,
                   __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
                   __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,
@@ -786,8 +785,7 @@ theorem EvaluateProofInternal.run_evaluate_sound_active_apply_core
               have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
                 intro hStuck
                 apply hRunEqNe
-                show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y))
-                    (__eo_is_q (__run_evaluate x))) _ _ = Term.Stuck
+                rw [EvaluateProofInternal.run_evaluate_apply_eq_def]
                 simp [hStuck, __eo_ite,
                   __eo_and, __eo_is_q, __eo_is_q_internal, __eo_is_z,
                   __eo_is_z_internal, __eo_is_bin, __eo_is_bin_internal,

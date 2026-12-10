@@ -43,16 +43,6 @@ private theorem prog_str_in_re_contains_eq (t s : Term)
       Term.Apply (Term.Apply Term.eq (lhs t s)) (rhs t s) := by
   simp only [__eo_prog_str_in_re_contains]
 
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  unfold __eo_typeof_str_contains at h
-  split at h
-  · rename_i T U
-    exact ⟨T, rfl, by rw [RuleProofs.eq_of_requires_eq_true_not_stuck T U Term.Bool h]⟩
-  · exact absurd rfl h
-
 private theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
     A = Term.Apply Term.Seq Term.Char ∧ B = Term.RegLan := by
@@ -688,7 +678,7 @@ by
                         __eo_typeof a2 = Term.Apply Term.Seq U := by
                     change __eo_typeof_str_contains (__eo_typeof a1)
                         (__eo_typeof a2) ≠ Term.Stuck at hRhsNotStuck
-                    exact StrInReContainsProof.eo_typeof_str_contains_args_of_ne_stuck
+                    exact RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
                       (__eo_typeof a1) (__eo_typeof a2) hRhsNotStuck
                   rcases hContainsArgs with ⟨U, hA1SeqU, hA2SeqU⟩
                   have hA2Ty : __eo_typeof a2 = Term.Apply Term.Seq Term.Char := by

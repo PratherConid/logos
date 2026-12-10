@@ -568,23 +568,6 @@ private def mtTangentMkFormula
     (mtTangentMkLeft prodRel oneX oneA oneB zero x y a b)
     (mtTangentMkRhs firstYRel secondYRel x y a b)
 
-private theorem eo_mk_apply_ne_stuck_left {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck -> f ≠ Term.Stuck := by
-  intro h hf
-  subst f
-  simp [__eo_mk_apply] at h
-
-private theorem eo_mk_apply_ne_stuck_right {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck -> x ≠ Term.Stuck := by
-  intro h hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
-
-private theorem eo_mk_apply_eq_apply_of_ne_stuck
-    {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  simp only [__eo_mk_apply]
-
 private theorem eo_typeof_mk_binary_eq_of_nonstuck_type
     (op : UserOp) (A B T : Term)
     (hT : T ≠ Term.Stuck)
@@ -600,36 +583,24 @@ private theorem eo_typeof_mk_binary_eq_of_nonstuck_type
   unfold mtMkRel at hTopNe h
   have hHeadNe :
       __eo_mk_apply (Term.UOp op) A ≠ Term.Stuck :=
-    eo_mk_apply_ne_stuck_left hTopNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hTopNe
   have hBNe : B ≠ Term.Stuck :=
-    eo_mk_apply_ne_stuck_right hTopNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hTopNe
   have hOpNe : Term.UOp op ≠ Term.Stuck := by
     intro hOp
     cases hOp
   have hANe : A ≠ Term.Stuck :=
-    eo_mk_apply_ne_stuck_right hHeadNe
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hHeadNe
   have hHeadEq :
       __eo_mk_apply (Term.UOp op) A =
         Term.Apply (Term.UOp op) A :=
-    eo_mk_apply_eq_apply_of_ne_stuck hOpNe hANe
+    eo_mk_apply_apply_eq hOpNe hANe
   have hTopEq :
       __eo_mk_apply (__eo_mk_apply (Term.UOp op) A) B =
         Term.Apply (__eo_mk_apply (Term.UOp op) A) B :=
-    eo_mk_apply_eq_apply_of_ne_stuck hHeadNe hBNe
+    eo_mk_apply_apply_eq hHeadNe hBNe
   rw [hTopEq, hHeadEq] at h
   exact h
-
-private theorem eo_typeof_eq_bool_operands_not_stuck_local
-    (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · exact ⟨hA, hB⟩
 
 private theorem eo_typeof_mk_eq_left_type_ne_stuck
     (L R : Term)
@@ -639,7 +610,7 @@ private theorem eo_typeof_mk_eq_left_type_ne_stuck
     eo_typeof_mk_binary_eq_of_nonstuck_type UserOp.eq L R Term.Bool
       (by decide +kernel) h
   change __eo_typeof_eq (__eo_typeof L) (__eo_typeof R) = Term.Bool at hDirect
-  exact (eo_typeof_eq_bool_operands_not_stuck_local _ _ hDirect).1
+  exact (RuleProofs.eo_typeof_eq_bool_same _ _ hDirect).2
 
 private theorem eo_typeof_lt_eq_bool_of_nonstuck
     (A B : Term) :
@@ -958,25 +929,6 @@ private theorem arith_mult_tangent_arg_types_false
   rw [prog_eq_mk_false_of_ne_stuck x y a b hx hy ha hb] at h
   exact mtTangentMkFormula_arg_types_leq _ _ _ _ _ _ h
 
-/-- The neutral element of `mult` at `Int`, by `rfl`: `simp [__eo_nil]` would make
-the equation lemmas of its large match. -/
-private theorem eo_nil_mult_int :
-    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Int) = Term.Numeral 1 := rfl
-
-/-- The neutral element of `plus` at `Int`, by `rfl` (see `eo_nil_mult_int`). -/
-private theorem eo_nil_plus_int :
-    __eo_nil (Term.UOp UserOp.plus) (Term.UOp UserOp.Int) = Term.Numeral 0 := rfl
-
-/-- The neutral element of `mult` at `Real`, by `rfl` (see `eo_nil_mult_int`). -/
-private theorem eo_nil_mult_real :
-    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Real) =
-      Term.Rational (native_mk_rational 1 1) := rfl
-
-/-- The neutral element of `plus` at `Real`, by `rfl` (see `eo_nil_mult_int`). -/
-private theorem eo_nil_plus_real :
-    __eo_nil (Term.UOp UserOp.plus) (Term.UOp UserOp.Real) =
-      Term.Rational (native_mk_rational 0 1) := rfl
-
 private theorem prog_eq_int_true
     (x y a b : Term)
     (hTx : __eo_typeof x = Term.UOp UserOp.Int)
@@ -1011,7 +963,7 @@ private theorem prog_eq_int_true
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    eo_nil_mult_int, eo_nil_plus_int, hv5Ty, hTx, hTa, hTb]
+    eo_nil_mult_int_eq, eo_nil_plus_int_eq, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_int_false
     (x y a b : Term)
@@ -1047,7 +999,7 @@ private theorem prog_eq_int_false
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    eo_nil_mult_int, eo_nil_plus_int, hv5Ty, hTx, hTa, hTb]
+    eo_nil_mult_int_eq, eo_nil_plus_int_eq, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_real_true
     (x y a b : Term)
@@ -1088,7 +1040,7 @@ private theorem prog_eq_real_true
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    eo_nil_mult_real, eo_nil_plus_real, hv5Ty, hTx, hTa, hTb]
+    eo_nil_mult_real_eq, eo_nil_plus_real_eq, hv5Ty, hTx, hTa, hTb]
 
 private theorem prog_eq_real_false
     (x y a b : Term)
@@ -1129,7 +1081,7 @@ private theorem prog_eq_real_false
     decide +kernel
   simp [mtTangentFormula, mtRel, mtMul, mtPlus, mtSub, mtAnd, mtOr,
     mtTangentMkFormula, mtTangentMkLeft, mtTangentMkRhs, mtMkRel, __eo_mk_apply,
-    eo_nil_mult_real, eo_nil_plus_real, hv5Ty, hTx, hTa, hTb]
+    eo_nil_mult_real_eq, eo_nil_plus_real_eq, hv5Ty, hTx, hTa, hTb]
 
 private theorem tangent_true_int_properties
     (M : SmtModel) (hM : model_wf M) (x y a b : Term)

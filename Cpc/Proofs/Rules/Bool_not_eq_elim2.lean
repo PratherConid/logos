@@ -22,12 +22,6 @@ private theorem prog_bool_not_eq_elim2_eq_of_ne_stuck (x1 y1 : Term) :
   intro hX1 hY1
   simp only [__eo_prog_bool_not_eq_elim2]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
 private theorem eo_typeof_not_nonstuck_bool_arg (A : Term) :
     __eo_typeof_not A ≠ Term.Stuck ->
     A = Term.Bool := by
@@ -55,7 +49,7 @@ private theorem typeof_args_of_prog_bool_not_eq_elim2_bool (x1 y1 : Term) :
         (__eo_typeof_not (__eo_typeof_eq (__eo_typeof x1) (__eo_typeof y1)))
         (__eo_typeof_eq (__eo_typeof x1) (__eo_typeof_not (__eo_typeof y1))) =
         Term.Bool at hTy
-      rcases eo_typeof_eq_bool_same
+      rcases RuleProofs.eo_typeof_eq_bool_same
           (__eo_typeof_not (__eo_typeof_eq (__eo_typeof x1) (__eo_typeof y1)))
           (__eo_typeof_eq (__eo_typeof x1) (__eo_typeof_not (__eo_typeof y1)))
           hTy with
@@ -74,7 +68,7 @@ private theorem typeof_args_of_prog_bool_not_eq_elim2_bool (x1 y1 : Term) :
             Term.Bool := by
         rw [← hSides]
         exact hLeftBool
-      rcases eo_typeof_eq_bool_same (__eo_typeof x1)
+      rcases RuleProofs.eo_typeof_eq_bool_same (__eo_typeof x1)
           (__eo_typeof_not (__eo_typeof y1)) hRightBool with
         ⟨hXTypeEqNotYType, hXTypeNotStuck⟩
       have hNotYTypeNotStuck :

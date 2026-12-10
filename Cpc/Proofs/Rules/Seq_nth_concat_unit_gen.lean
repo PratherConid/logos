@@ -137,11 +137,6 @@ private theorem nthConcatTyped (t ts x ys n : Term)
     simp [__smtx_typeof_seq_nth, __smtx_typeof_guard_wf, hElem, native_ite]
   exact RuleProofs.eo_has_bool_type_eq_of_same_smt_type _ x hLhs (by rw [hLhs]; exact hx)
 
-private theorem nthConcatEvalNth (M : SmtModel) (x i : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_nth x i) =
-      __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M i) := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem nthConcatEvalUnit (M : SmtModel) (x : SmtTerm) :
     __smtx_model_eval M (SmtTerm.seq_unit x) =
       SmtValue.Seq (SmtSeq.cons (__smtx_model_eval M x)
@@ -244,7 +239,7 @@ private theorem nthConcatFacts (M : SmtModel) (hM : model_wf M) (t ts x ys n : T
     change __smtx_model_eval M (SmtTerm.seq_nth
       (SmtTerm.str_concat (__eo_to_smt t) (__eo_to_smt (nthConcatTail ts x ys)))
       (__eo_to_smt n)) = xv
-    simp only [nthConcatEvalNth, model_eval_str_concat_eq, hst, hFlatEq, hni, hi]
+    simp only [model_eval_seq_nth_eq, model_eval_str_concat_eq, hst, hFlatEq, hni, hi]
     simp [__smtx_model_eval_str_concat, native_seq_concat, Smtm.native_unpack_pack_seq,
       __smtx_seq_nth, ← List.append_assoc]
     simpa only [List.length_append, Int.natCast_add] using

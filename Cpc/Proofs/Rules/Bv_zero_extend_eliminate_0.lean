@@ -37,26 +37,21 @@ private theorem typeof_arg_of_prog_bv_zero_extend_eliminate_0_bool (x1 : Term) :
         (__eo_typeof_zero_extend (Term.UOp UserOp.Int) (Term.Numeral 0)
           (__eo_typeof x1))
         (__eo_typeof x1) = Term.Bool at hTy
-    cases hT : __eo_typeof x1 with
-    | Apply f w =>
-        cases f with
-        | UOp op =>
-            cases op <;>
-              simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-                __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-                native_teq, native_not, hT] at hTy ⊢
-            · cases w <;>
-                simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-                  __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-                  native_teq, native_not, hT] at hTy ⊢
-        | _ =>
-            simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-              __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-              native_teq, native_not, hT] at hTy
-    | _ =>
-        simp [__eo_typeof_eq, __eo_typeof_zero_extend, __eo_requires,
-          __eo_gt, __eo_eq, __eo_add, __eo_mk_apply, native_ite,
-          native_teq, native_not, hT] at hTy
+    generalize __eo_typeof x1 = T at hTy ⊢
+    have hZE :
+        __eo_typeof_zero_extend (Term.UOp UserOp.Int) (Term.Numeral 0) T ≠
+          Term.Stuck := by
+      intro h
+      simp [h, __eo_typeof_eq] at hTy
+    -- Only a `BitVec` type has a `zero_extend` type, and only a numeral width can be added to.
+    unfold __eo_typeof_zero_extend at hZE
+    split at hZE
+    · contradiction
+    · rename_i m _ _
+      cases m
+      case Numeral w => exact ⟨w, rfl⟩
+      all_goals exact absurd rfl hZE
+    · exact absurd rfl hZE
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 : Term) (w : native_Int) :

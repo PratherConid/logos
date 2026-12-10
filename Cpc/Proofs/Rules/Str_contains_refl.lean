@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -11,16 +12,6 @@ open Smtm
 
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
-
-private theorem eo_typeof_str_contains_self_arg_seq_of_ne_stuck
-    (T : Term)
-    (h : __eo_typeof_str_contains T T ≠ Term.Stuck) :
-    ∃ U, T = Term.Apply Term.Seq U := by
-  cases T <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -192,8 +183,9 @@ by
               have hA1Ty : ∃ T, __eo_typeof a1 = Term.Apply Term.Seq T := by
                 change __eo_typeof_str_contains (__eo_typeof a1) (__eo_typeof a1) ≠
                   Term.Stuck at hLhsNotStuck
-                exact eo_typeof_str_contains_self_arg_seq_of_ne_stuck
-                  (__eo_typeof a1) hLhsNotStuck
+                obtain ⟨U, hA1, -⟩ := RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
+                  (__eo_typeof a1) (__eo_typeof a1) hLhsNotStuck
+                exact ⟨U, hA1⟩
               have hProps :
                   StepRuleProperties M (premiseTermList s CIndexList.nil)
                     (__eo_prog_str_contains_refl a1) := by

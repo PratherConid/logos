@@ -33,37 +33,17 @@ private theorem eo_typeof_store_arg_types_of_ne_stuck
     subst E
     apply h
     cases I <;> rfl
-  have hAShape :
-      ∃ U T, A = Term.Apply (Term.Apply (Term.UOp UserOp.Array) U) T := by
-    cases A <;> simp [__eo_typeof_store, hINN, hENN] at h ⊢
-    case Apply f T =>
-      cases f <;> simp [__eo_typeof_store, hINN, hENN] at h ⊢
-      case Apply g U =>
-        cases g <;> simp [__eo_typeof_store, hINN, hENN] at h ⊢
-        case UOp op =>
-          cases op <;> simp [__eo_typeof_store, hINN, hENN] at h ⊢
-  rcases hAShape with ⟨U, T, hA⟩
-  have hReq :
-      __eo_requires (__eo_and (__eo_eq U I) (__eo_eq T E))
-          (Term.Boolean true)
-          (Term.Apply (Term.Apply (Term.UOp UserOp.Array) U) T) ≠
-        Term.Stuck := by
-    rw [hA] at h
-    simpa [__eo_typeof_store, hINN, hENN] using h
-  have hAnd :
-      __eo_and (__eo_eq U I) (__eo_eq T E) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hReq
-  have hUI :
-      __eo_eq U I = Term.Boolean true :=
-    (eo_and_eq_true_cases hAnd).1
-  have hTE :
-      __eo_eq T E = Term.Boolean true :=
-    (eo_and_eq_true_cases hAnd).2
-  have hI : I = U :=
-    support_eq_of_eo_eq_true U I hUI
-  have hE : E = T :=
-    support_eq_of_eo_eq_true T E hTE
-  exact ⟨U, T, hA, hI, hE, hINN, hENN⟩
+  -- Only the `Array U T` arm avoids the `Stuck` arms, and its `__eo_requires`
+  -- check gives `I = U` and `E = T`.
+  unfold __eo_typeof_store at h
+  split at h
+  next => contradiction
+  next => contradiction
+  next =>
+    have hAnd := support_eo_requires_cond_eq_of_non_stuck h
+    exact ⟨_, _, rfl, support_eq_of_eo_eq_true _ _ (eo_and_eq_true_both hAnd).1,
+      support_eq_of_eo_eq_true _ _ (eo_and_eq_true_both hAnd).2, hINN, hENN⟩
+  next => contradiction
 
 theorem substitute_simul_store_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
@@ -189,15 +169,8 @@ theorem substitute_simul_store_preserves_type_and_translation_of_typeof_ne_stuck
               SmtType.None := by
           simpa [hATy] using
             eo_to_smt_typeof_ne_none_of_has_smt_translation A hATrans
-        have hArraySmt :
-            __eo_to_smt_type
-                (Term.Apply (Term.Apply (Term.UOp UserOp.Array) U) T) =
-              SmtType.Map (__eo_to_smt_type U) (__eo_to_smt_type T) := by
-          cases hUSmt : __eo_to_smt_type U <;>
-            cases hTSmt : __eo_to_smt_type T <;>
-            simp [TranslationProofs.eo_to_smt_type_array,
-              __smtx_typeof_guard, native_ite, native_and, native_Teq,
-              hUSmt, hTSmt] at hArrayNN ⊢
+        have hArraySmt :=
+          TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none U T hArrayNN
         rw [typeof_store_eq, hASmt, hISmt, hESmt, hArraySmt]
         simp [__smtx_typeof_store, native_ite, native_Teq])
       hRecArr hRecIdx hRecVal

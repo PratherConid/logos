@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -50,16 +51,11 @@ private theorem typeof_args_of_prog_bv_shl_by_const_0_bool (x1 sz1 : Term) :
             (__eo_typeof_int_to_bv (__eo_typeof sz1) sz1 (Term.UOp UserOp.Int)))
           (__eo_typeof x1) =
         Term.Bool at hTy
-      -- No case split on the types is needed. Only a `BitVec` type for `x1`
-      -- avoids the catch-all arm of `__eo_typeof_bvand`.
-      obtain ⟨w, hXTy⟩ : ∃ w, __eo_typeof x1 = Term.Apply (Term.UOp UserOp.BitVec) w := by
-        by_contra hXTy
-        simp [__eo_typeof_eq, __eo_typeof_bvand, not_exists.mp hXTy] at hTy
-      -- Only an `Int` type for `sz1` avoids the catch-all arm of `__eo_typeof_int_to_bv`.
-      have hSzTy : __eo_typeof sz1 = Term.UOp UserOp.Int := by
-        by_contra hSzTy
-        simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_int_to_bv, hXTy, hSzTy,
-          hSz1] at hTy
+      -- Invert the type checks instead of splitting on the operators of both types.
+      rcases RuleProofs.eo_typeof_bvand_args_of_ne_stuck _ _
+          (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2 with ⟨w, hXTy, hIntTy, -⟩
+      have hSzTy : __eo_typeof sz1 = Term.UOp UserOp.Int :=
+        (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hIntTy]; nofun)).1
       have hEq : sz1 = w :=
         bv_width_eq_of_typeof_bvand_at_bv_right_bool w sz1 hSz1 hSzTy
           (by simpa [hXTy] using hTy)

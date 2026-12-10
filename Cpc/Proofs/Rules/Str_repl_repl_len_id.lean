@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -29,37 +30,6 @@ private abbrev replReplLenIdLhs (x y : Term) : Term :=
 private abbrev replReplLenIdConclusion (x y : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replReplLenIdLhs x y)) x
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -80,11 +50,6 @@ private theorem smtx_typeof_of_eo_seq
   simpa using hTyRaw.trans
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
-
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_indexof_zero_decomp_take_drop
     (xs pat : List SmtValue)
@@ -164,15 +129,18 @@ private theorem prog_str_repl_repl_len_id_info
       x0 = x ∧
       __eo_prog_str_repl_repl_len_id x y (Proof.pf P) =
         replReplLenIdConclusion x y := by
-  unfold __eo_prog_str_repl_repl_len_id at hProg
-  split at hProg <;> try contradiction
+  -- Split the program once; the goal's copy is generalized, so it needs no equation lemmas.
+  generalize hRes : __eo_prog_str_repl_repl_len_id x y (Proof.pf P) = res at hProg ⊢
+  unfold __eo_prog_str_repl_repl_len_id at hRes
+  split at hRes <;> try (subst hRes; contradiction)
   next heq =>
     cases heq
+    subst hRes
     rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg with
       ⟨hy, hx⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_repl_repl_len_id, __eo_requires, __eo_and, __eo_eq,
+    simp [__eo_requires, __eo_and, __eo_eq,
       SmtEval.native_ite, native_teq, native_and, SmtEval.native_not,
       replReplLenIdConclusion, replReplLenIdLhs]
 
@@ -262,7 +230,7 @@ private theorem facts___eo_prog_str_repl_repl_len_id_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
-          hYEval, hXEval, smtx_eval_boolean_term_eq] at hEval
+          hYEval, hXEval, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq (Int.ofNat (native_unpack_seq sx).length)
                 (Int.ofNat (native_unpack_seq sy).length) = true := by
@@ -355,7 +323,7 @@ by
                         change __eo_typeof_str_replace (__eo_typeof a1)
                             (__eo_typeof a2) (__eo_typeof a1) ≠
                           Term.Stuck at hLhsNotStuck
-                        rcases eo_typeof_str_replace_args_of_ne_stuck
+                        rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                             (__eo_typeof a1) (__eo_typeof a2)
                             (__eo_typeof a1) hLhsNotStuck with
                           ⟨T, hA1Ty, hA2Ty, _hA1Ty'⟩

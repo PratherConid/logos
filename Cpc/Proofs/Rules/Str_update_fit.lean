@@ -93,10 +93,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem prog_str_update_fit_info
     (t n r P Q : Term)
     (hProg : __eo_prog_str_update_fit t n r (Proof.pf P) (Proof.pf Q) ≠ Term.Stuck) :

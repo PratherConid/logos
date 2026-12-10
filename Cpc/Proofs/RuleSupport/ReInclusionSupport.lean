@@ -2775,14 +2775,6 @@ theorem str_flatten_concat_string_len_lt_local
   · exact hLen
   · exact False.elim (hNe (str_flatten_concat_string_stuck_local s tail hLen))
 
-private theorem eo_is_str_false_of_not_string
-    (t : Term) (ht : t ≠ Term.Stuck)
-    (hNot : ¬ ∃ w : native_String, t = Term.String w) :
-    __eo_is_str t = Term.Boolean false := by
-  cases t <;>
-    simp [__eo_is_str, __eo_is_str_internal, native_teq, native_not,
-      SmtEval.native_and] at ht hNot ⊢
-
 private theorem str_flatten_concat_nonstr_local
     (a rest : Term)
     (hNC : ∀ a1 a2 : Term, a = mkConcat a1 a2 → False)
@@ -2841,11 +2833,6 @@ private theorem eo_requires_stuck_result_local (x y : Term) :
       | false => rfl
       | true => rfl
 
-private theorem eo_mk_apply_stuck_right_local (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  exact Classical.byContradiction
-    (fun hNe => eo_mk_apply_arg_ne_stuck_of_ne_stuck f Term.Stuck hNe rfl)
-
 private theorem eo_list_concat_str_stuck_right_local (a : Term) :
     __eo_list_concat (Term.UOp UserOp.str_concat) a Term.Stuck =
       Term.Stuck := by
@@ -2899,7 +2886,7 @@ private theorem str_flatten_ne_stuck_is_list_local :
         intro hBad
         apply h
         rw [hBad, eo_list_concat_str_stuck_right_local,
-          eo_mk_apply_stuck_right_local]
+          eo_mk_apply_stuck_arg_eq]
         exact eo_ite_stuck_both_local _
       exact eo_is_list_cons_self_true_of_tail_list
         (Term.UOp UserOp.str_concat) t tail (by decide) (ih hTailNe)
@@ -3184,7 +3171,7 @@ private theorem str_flatten_list_eval_rel
           exact eo_list_concat_str_stuck_right_local _
         · have hStrFalse :
               __eo_is_str head = Term.Boolean false :=
-            eo_is_str_false_of_not_string head hHeadNe hString
+            eo_is_str_eq_false_of_not_string head hString
           have hFlatEq :
               __str_flatten (mkConcat head tail) =
                 __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) head)
@@ -3294,7 +3281,7 @@ private theorem str_flatten_list_eval_rel
         · have hsimpa := RuleProofs.smt_value_rel_trans _ _ _ hListConcatRel (RuleProofs.smt_value_rel_trans _ _ _ hLeftRel hRightRel); rw [hFlatEval, hPartsEvalCalc] at hsimpa; exact hsimpa
       · have hStrFalse :
             __eo_is_str head = Term.Boolean false :=
-          eo_is_str_false_of_not_string head hHeadNe hString
+          eo_is_str_eq_false_of_not_string head hString
         have hFlatEq :
             __str_flatten (mkConcat head tail) =
               mkConcat head (__str_flatten tail) :=
@@ -3901,6 +3888,8 @@ theorem re_flatten_false_eval_rel
         RuleProofs.smt_value_rel (SmtValue.RegLan flatRv)
           (SmtValue.RegLan rv) := by
   intro mode r
+  -- Each case rewrites with its own arm (`hFl`, from `Eo.re_flatten_*_eq`), so this module
+  -- doesn't make `__re_flatten`'s equation lemmas.
   induction mode, r using __re_flatten.induct with
   | case1 x =>
       intro rv hTy _hEval _hFlatNe
@@ -3909,15 +3898,17 @@ theorem re_flatten_false_eval_rel
       cases hTy
   | case2 =>
       intro rv _hTy hEval _hFlatNe
+      have hFl := re_flatten_true_empty_eq
       have hEmptyEval := smtx_model_eval_re_empty_string M
       rw [hEmptyEval] at hEval
       cases hEval
       refine ⟨native_str_to_re [], ?_, ?_, ?_⟩
-      · simpa [__re_flatten] using hEmptyEval
-      · simpa [__re_flatten] using smtx_typeof_re_empty_string
+      · simpa [hFl] using hEmptyEval
+      · simpa [hFl] using smtx_typeof_re_empty_string
       · exact RuleProofs.smt_value_rel_refl _
   | case3 s b ih =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_true_concat_str_eq s b
       let parts := __str_flatten (__str_nary_intro s)
       let flatB := __re_flatten (Term.Boolean true) b
       have hArgs :=
@@ -3965,7 +3956,7 @@ theorem re_flatten_false_eval_rel
       cases hEval
       have hSplitNe :
           __re_split_str_to_re parts flatB ≠ Term.Stuck := by
-        simpa [__re_flatten, parts, flatB] using hFlatNe
+        simpa [hFl, parts, flatB] using hFlatNe
       have hPartsNe : parts ≠ Term.Stuck :=
         re_split_str_to_re_parts_ne_stuck parts flatB hSplitNe
       have hFlatBNe : flatB ≠ Term.Stuck :=
@@ -3997,12 +3988,13 @@ theorem re_flatten_false_eval_rel
                 (native_str_to_re (native_unpack_string ss)) rb)) :=
         smt_value_rel_re_concat_local hHeadRel hFlatBRel
       refine ⟨rSplit, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, parts, flatB] using hSplitEval
-      · simpa [__re_flatten, parts, flatB] using hSplitTy
+      · simpa [hFl, parts, flatB] using hSplitEval
+      · simpa [hFl, parts, flatB] using hSplitTy
       · exact RuleProofs.smt_value_rel_trans _ _ _
           hSplitRel hConcatRel
   | case4 a1 a2 b ih1 ih2 =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_true_concat_concat_eq a1 a2 b
       have hArgs := re_concat_arg_types_of_reglan
         (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1) a2) b hTy
       rcases smt_model_eval_reglan_of_type M hM
@@ -4019,7 +4011,7 @@ theorem re_flatten_false_eval_rel
           (__re_flatten (Term.Boolean true)
             (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
           (__re_flatten (Term.Boolean true) b) ≠ Term.Stuck := by
-        simpa [__re_flatten] using hFlatNe
+        simpa [hFl] using hFlatNe
       have hXList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe0).1
       have hBList := (eo_list_concat_lists_of_ne_stuck _ _ _ hNe0).2
       have hFlatXNe : __re_flatten (Term.Boolean true)
@@ -4040,12 +4032,13 @@ theorem re_flatten_false_eval_rel
       rcases eval_list_concat_re_concat_rel_local M hM _ _ fxv fbv
           hFxTy hFbTy hFxEval hFbEval hNe0 with ⟨v, hVEval, hVTy, hVRel⟩
       refine ⟨v, ?_, ?_, ?_⟩
-      · simpa [__re_flatten] using hVEval
-      · simpa [__re_flatten] using hVTy
+      · simpa [hFl] using hVEval
+      · simpa [hFl] using hVTy
       · exact RuleProofs.smt_value_rel_trans _ _ _ hVRel
           (smt_value_rel_re_concat_local hFxRel hFbRel)
-  | case5 a b hNotStr _hNotNested ihA ihB =>
+  | case5 a b hNotStr hNotNested ihA ihB =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_true_concat_eq a b hNotStr hNotNested
       let flatA := __re_flatten (Term.Boolean false) a
       let flatB := __re_flatten (Term.Boolean true) b
       have hArgs := re_concat_arg_types_of_reglan a b hTy
@@ -4066,7 +4059,7 @@ theorem re_flatten_false_eval_rel
           __eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.re_concat) flatA) flatB ≠
             Term.Stuck := by
-        simpa [__re_flatten, flatA, flatB] using hFlatNe
+        simpa [hFl, flatA, flatB] using hFlatNe
       have hInnerNe :
           __eo_mk_apply (Term.UOp UserOp.re_concat) flatA ≠ Term.Stuck :=
         eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOutNe
@@ -4114,13 +4107,14 @@ theorem re_flatten_false_eval_rel
         RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_concat_of_reglan
           flatA flatB hFlatATy hFlatBTy
       refine ⟨native_re_concat flatRa flatRb, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, flatA, flatB, hOutEq, hInnerEq] using
+      · simpa [hFl, flatA, flatB, hOutEq, hInnerEq] using
           hFullEval
-      · simpa [__re_flatten, flatA, flatB, hOutEq, hInnerEq] using
+      · simpa [hFl, flatA, flatB, hOutEq, hInnerEq] using
           hFullTy
       · exact smt_value_rel_re_concat_local hFlatARel hFlatBRel
   | case6 s hNotEmpty =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_true_str_eq s hNotEmpty
       let parts := __str_flatten (__str_nary_intro s)
       let eps := Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])
       have hSTy : __smtx_typeof (__eo_to_smt s) =
@@ -4151,7 +4145,7 @@ theorem re_flatten_false_eval_rel
       cases hEval
       have hSplitNe :
           __re_split_str_to_re parts eps ≠ Term.Stuck := by
-        simpa [__re_flatten, parts, eps] using hFlatNe
+        simpa [hFl, parts, eps] using hFlatNe
       have hPartsNe : parts ≠ Term.Stuck :=
         re_split_str_to_re_parts_ne_stuck parts eps hSplitNe
       rcases str_flatten_nary_intro_eval_rel M hM s ss hSTy hSEval
@@ -4181,20 +4175,21 @@ theorem re_flatten_false_eval_rel
               (native_str_to_re (native_unpack_string ss))) :=
         smt_value_rel_str_to_re_of_seq_rel hPartsRel
       refine ⟨rSplit, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, parts, eps] using hSplitEval
-      · simpa [__re_flatten, parts, eps] using hSplitTy
+      · simpa [hFl, parts, eps] using hSplitEval
+      · simpa [hFl, parts, eps] using hSplitTy
       · exact RuleProofs.smt_value_rel_trans _ _ _
           hSplitRel
           (RuleProofs.smt_value_rel_trans _ _ _ hEmptyRight hHeadRel)
   | case7 c hCNe hEmpty hConcatStr _hNested hConcat hStr ih =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_true_other_eq c hCNe hConcat hStr
       let flatC := __re_flatten (Term.Boolean false) c
       let eps := Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])
       have hOutNe :
           __eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.re_concat) flatC) eps ≠
             Term.Stuck := by
-        simpa [__re_flatten, flatC, eps] using hFlatNe
+        simpa [hFl, flatC, eps] using hFlatNe
       have hInnerNe :
           __eo_mk_apply (Term.UOp UserOp.re_concat) flatC ≠ Term.Stuck :=
         eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOutNe
@@ -4247,24 +4242,27 @@ theorem re_flatten_false_eval_rel
             (SmtValue.RegLan rv) :=
         smt_value_rel_reglan_of_eq (native_re_concat_right_empty rv)
       refine ⟨native_re_concat flatRv (native_str_to_re []), ?_, ?_, ?_⟩
-      · have hsimpa := hFullEval; (try simp [__re_flatten, flatC, eps, hInnerEq] at hsimpa ⊢); exact hsimpa
-      · have hsimpa := hFullTy; (try simp [__re_flatten, flatC, eps, hInnerEq] at hsimpa ⊢); exact hsimpa
+      · have hsimpa := hFullEval; (try simp [hFl, flatC, eps, hInnerEq] at hsimpa ⊢); exact hsimpa
+      · have hsimpa := hFullTy; (try simp [hFl, flatC, eps, hInnerEq] at hsimpa ⊢); exact hsimpa
       · exact RuleProofs.smt_value_rel_trans _ _ _
           hConcatRel hRightEmpty
   | case8 =>
       intro rv hTy hEval _hFlatNe
+      have hFl := re_flatten_false_all_eq
       refine ⟨rv, ?_, ?_, ?_⟩
-      · simpa [__re_flatten] using hEval
-      · simpa [__re_flatten] using hTy
+      · simpa [hFl] using hEval
+      · simpa [hFl] using hTy
       · exact RuleProofs.smt_value_rel_refl _
   | case9 =>
       intro rv hTy hEval _hFlatNe
+      have hFl := re_flatten_false_none_eq
       refine ⟨rv, ?_, ?_, ?_⟩
-      · simpa [__re_flatten] using hEval
-      · simpa [__re_flatten] using hTy
+      · simpa [hFl] using hEval
+      · simpa [hFl] using hTy
       · exact RuleProofs.smt_value_rel_refl _
   | case10 body ih =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_false_mult_eq body
       let flatBody := __re_flatten (Term.Boolean true) body
       have hBodyTy := re_mult_arg_type_of_reglan body hTy
       rcases smt_model_eval_reglan_of_type M hM body hBodyTy with
@@ -4279,7 +4277,7 @@ theorem re_flatten_false_eval_rel
       have hOutNe :
           __eo_mk_apply (Term.UOp UserOp.re_mult) flatBody ≠
             Term.Stuck := by
-        simpa [__re_flatten, flatBody] using hFlatNe
+        simpa [hFl, flatBody] using hFlatNe
       have hFlatBodyNe : flatBody ≠ Term.Stuck :=
         eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hOutNe
       rcases ih rBody hBodyTy hBodyEval
@@ -4302,11 +4300,12 @@ theorem re_flatten_false_eval_rel
         RuleProofs.ReUnfoldNegSupport.smtx_typeof_re_mult_of_reglan
           flatBody hFlatBodyTy
       refine ⟨native_re_mult flatRBody, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, flatBody, hOutEq] using hFullEval
-      · simpa [__re_flatten, flatBody, hOutEq] using hFullTy
+      · simpa [hFl, flatBody, hOutEq] using hFullEval
+      · simpa [hFl, flatBody, hOutEq] using hFullTy
       · exact smt_value_rel_re_mult_local hFlatBodyRel
   | case11 c1 c2 ih1 ih2 =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_false_inter_eq c1 c2
       let flatC1 := __re_flatten (Term.Boolean true) c1
       let flatC2 := __re_flatten (Term.Boolean false) c2
       have hArgs := re_inter_arg_types_of_reglan c1 c2 hTy
@@ -4328,7 +4327,7 @@ theorem re_flatten_false_eval_rel
               (__eo_mk_apply (Term.UOp UserOp.re_inter) flatC1)
               flatC2 ≠
             Term.Stuck := by
-        simpa [__re_flatten, flatC1, flatC2] using hFlatNe
+        simpa [hFl, flatC1, flatC2] using hFlatNe
       have hInnerNe :
           __eo_mk_apply (Term.UOp UserOp.re_inter) flatC1 ≠
             Term.Stuck :=
@@ -4377,13 +4376,14 @@ theorem re_flatten_false_eval_rel
         smt_typeof_re_inter_of_reglan_local flatC1 flatC2
           hFlatC1Ty hFlatC2Ty
       refine ⟨native_re_inter flatR1 flatR2, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, flatC1, flatC2, hOutEq, hInnerEq] using
+      · simpa [hFl, flatC1, flatC2, hOutEq, hInnerEq] using
           hFullEval
-      · simpa [__re_flatten, flatC1, flatC2, hOutEq, hInnerEq] using
+      · simpa [hFl, flatC1, flatC2, hOutEq, hInnerEq] using
           hFullTy
       · exact smt_value_rel_re_inter_local hFlatC1Rel hFlatC2Rel
   | case12 c1 c2 ih1 ih2 =>
       intro rv hTy hEval hFlatNe
+      have hFl := re_flatten_false_union_eq c1 c2
       let flatC1 := __re_flatten (Term.Boolean true) c1
       let flatC2 := __re_flatten (Term.Boolean false) c2
       have hArgs := re_union_arg_types_of_reglan c1 c2 hTy
@@ -4405,7 +4405,7 @@ theorem re_flatten_false_eval_rel
               (__eo_mk_apply (Term.UOp UserOp.re_union) flatC1)
               flatC2 ≠
             Term.Stuck := by
-        simpa [__re_flatten, flatC1, flatC2] using hFlatNe
+        simpa [hFl, flatC1, flatC2] using hFlatNe
       have hInnerNe :
           __eo_mk_apply (Term.UOp UserOp.re_union) flatC1 ≠
             Term.Stuck :=
@@ -4454,21 +4454,22 @@ theorem re_flatten_false_eval_rel
         smt_typeof_re_union_of_reglan_local flatC1 flatC2
           hFlatC1Ty hFlatC2Ty
       refine ⟨native_re_union flatR1 flatR2, ?_, ?_, ?_⟩
-      · simpa [__re_flatten, flatC1, flatC2, hOutEq, hInnerEq] using
+      · simpa [hFl, flatC1, flatC2, hOutEq, hInnerEq] using
           hFullEval
-      · simpa [__re_flatten, flatC1, flatC2, hOutEq, hInnerEq] using
+      · simpa [hFl, flatC1, flatC2, hOutEq, hInnerEq] using
           hFullTy
       · exact smt_value_rel_re_union_local hFlatC1Rel hFlatC2Rel
   | case13 c hCNe hAll hNone hMult hInter hUnion =>
       intro rv hTy hEval _hFlatNe
+      have hFl := re_flatten_false_other_eq c hCNe hAll hNone hMult hInter hUnion
       refine ⟨rv, ?_, ?_, ?_⟩
-      · simpa [__re_flatten] using hEval
-      · simpa [__re_flatten] using hTy
+      · simpa [hFl] using hEval
+      · simpa [hFl] using hTy
       · exact RuleProofs.smt_value_rel_refl _
   | case14 x x_1 hTreeNe hEmpty hConcatStr _hNested hConcat
       hStr hTrue hAll hNone hMult hInter hUnion hFalse =>
       intro rv _hTy _hEval hFlatNe
-      simp [__re_flatten] at hFlatNe
+      exact absurd (re_flatten_other_eq x x_1 hTreeNe hTrue hFalse) hFlatNe
 
 theorem re_inclusion_side_native_includes
     (M : SmtModel) (hM : model_wf M)

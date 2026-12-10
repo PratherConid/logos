@@ -264,7 +264,7 @@ theorem EvaluateProofInternal.list_all_reverse_eq {α : Type} (p : α -> Bool) :
   | x :: xs => by
       rw [List.reverse_cons, List.all_append]
       rw [EvaluateProofInternal.list_all_reverse_eq p xs]
-      cases hp : p x <;> cases hx : xs.all p <;> simp [hp, hx]
+      simp [Bool.and_comm]
 
 theorem EvaluateProofInternal.str_to_int_result_string
     {str : native_String}
@@ -348,9 +348,8 @@ theorem EvaluateProofInternal.str_to_int_result_non_string
             (Term.Numeral 1) (Term.Numeral 0)))
         (__eo_mk_apply (Term.UOp UserOp.str_to_int) t) =
       Term.Apply (Term.UOp UserOp.str_to_int) t := by
-  rw [EvaluateProofInternal.eo_is_str_false_of_not_string t hNotString, eo_ite_false]
-  exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-    (by intro h; cases h) hTNe
+  rw [eo_is_str_eq_false_of_not_string t (fun ⟨s, hs⟩ => hNotString s hs), eo_ite_false]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) hTNe
 
 theorem EvaluateProofInternal.native_string_valid_reverse_local
     {str : native_String}
@@ -384,16 +383,6 @@ theorem EvaluateProofInternal.native_string_valid_substr_local
     simp [hGuard]
     exact native_string_valid_take _
       (native_string_valid_drop (Int.toNat i) hValid)
-
-theorem EvaluateProofInternal.eo_eq_true_eq_local
-    (x y : Term) :
-    __eo_eq x y = Term.Boolean true ->
-    x = y := by
-  intro h
-  have hyx : y = x := by
-    cases x <;> cases y <;> simp [__eo_eq, native_teq] at h ⊢ <;>
-      assumption
-  exact hyx.symm
 
 theorem EvaluateProofInternal.eo_requires_arg_eq_of_ne_stuck_local
     {x y z : Term} :

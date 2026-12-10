@@ -22,40 +22,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_self_of_non_stuck
-    (T U : Term) :
-    T ≠ Term.Stuck ->
-    __eo_requires T T U = U := by
-  intro hT
-  simp [__eo_requires, native_ite, native_not, native_teq, hT]
-
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro h
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [hxy, native_ite] at h
-
-private theorem eo_requires_result_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> __eo_requires x y z = z := by
-  intro h
-  unfold __eo_requires at h ⊢
-  by_cases hxy : native_teq x y = true
-  · by_cases hx : native_teq x Term.Stuck = true
-    · simp [hxy, hx, native_ite, SmtEval.native_not] at h
-    · simp [hxy, hx, native_ite, SmtEval.native_not]
-  · simp [hxy, native_ite] at h
-
-private theorem eo_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;> simp [__eo_and, __eo_requires, native_teq,
-    native_ite, SmtEval.native_and, SmtEval.native_not] at h ⊢
-  · exact h
-  · split at h <;> simp at h
-
 theorem prog_dt_cons_eq_condition_of_not_stuck
     (t s B : Term) :
     __eo_prog_dt_cons_eq
@@ -83,14 +49,10 @@ theorem prog_dt_cons_eq_eq_input_of_not_stuck
   have hCondNe : cond ≠ Term.Stuck := hCond.2
   subst B
   simpa [__eo_prog_dt_cons_eq, cond] using
-    eo_requires_self_of_non_stuck
+    TranslationProofs.eo_requires_self_of_non_stuck
       cond
       (Term.Apply (Term.Apply Term.eq (Term.Apply (Term.Apply Term.eq t) s)) cond)
       hCondNe
-
-private theorem and_concat_rec_true (z : Term) :
-    __eo_list_concat_rec (Term.Boolean true) z = z := by
-  cases z <;> simp [__eo_list_concat_rec]
 
 private theorem and_concat_rec_cons (x xs z : Term) :
     __eo_list_concat_rec xs z ≠ Term.Stuck ->
@@ -112,7 +74,7 @@ private theorem concat_rec_preserves_andList {c1 c2 : Term} :
   intro hC1 hC2
   induction hC1 generalizing c2 with
   | true =>
-      simpa [and_concat_rec_true] using hC2
+      rwa [eo_list_concat_rec_nil_eq (Term.Boolean true) c2 nofun nofun]
   | cons x xs hXs ih =>
       have hTail : CnfSupport.AndList (__eo_list_concat_rec xs c2) := ih hC2
       have hTailNe : __eo_list_concat_rec xs c2 ≠ Term.Stuck :=
@@ -140,23 +102,14 @@ private theorem list_concat_nonstuck_left {a b : Term} :
   simp [eo_list_concat_eq_guarded, __eo_is_list, __eo_requires,
     native_ite, native_teq] at hConcat
 
-private theorem model_eval_eq_is_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b :=
-  bool_value_canonical (typeof_value_model_eval_eq_value v1 v2)
-
 private theorem smtx_model_eval_eq_not_reglan_pair
     (v w : SmtValue)
     (h : ¬ ∃ r1 r2, v = SmtValue.RegLan r1 ∧ w = SmtValue.RegLan r2) :
     __smtx_model_eval_eq v w = SmtValue.Boolean (decide (v = w)) := by
-  cases v <;> cases w <;> simp [__smtx_model_eval_eq, native_veq] at h ⊢
-
-private theorem smtx_model_eval_eq_false_of_ne_not_reglan
-    {v w : SmtValue}
-    (hNe : v ≠ w)
-    (hReg : ¬ ∃ r1 r2, v = SmtValue.RegLan r1 ∧ w = SmtValue.RegLan r2) :
-    __smtx_model_eval_eq v w = SmtValue.Boolean false := by
-  rw [smtx_model_eval_eq_not_reglan_pair v w hReg]
-  simp [hNe]
+  unfold __smtx_model_eval_eq
+  split
+  · exact absurd ⟨_, _, rfl, rfl⟩ h
+  · rfl
 
 inductive SmtValueProperSubterm : SmtValue -> SmtValue -> Prop where
   | app_fun_self {f a : SmtValue} :
@@ -230,7 +183,7 @@ theorem smtx_model_eval_eq_false_of_proper_subterm
     {v w : SmtValue}
     (hSub : SmtValueProperSubterm v w) :
     __smtx_model_eval_eq v w = SmtValue.Boolean false := by
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (smtValueProperSubterm_ne hSub)
     (by
       rintro ⟨r1, r2, hV, hW⟩
@@ -247,70 +200,6 @@ private theorem smtx_model_eval_eq_apply_eq_and
     smtx_model_eval_eq_not_reglan_pair x y hX]
   simp [__smtx_model_eval_eq, native_veq, __smtx_model_eval_and,
     SmtEval.native_and]
-
-private theorem vsm_apply_ext_aux :
-    ∀ (n : Nat) (v w : SmtValue),
-      vsm_num_apply_args v = n ->
-      __smtx_apply_head_value v = __smtx_apply_head_value w ->
-      vsm_num_apply_args v = vsm_num_apply_args w ->
-      (∀ j, j < vsm_num_apply_args v ->
-        __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-          __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) ->
-      v = w := by
-  intro n
-  induction n with
-  | zero =>
-      intro v w hv hHead hCount _hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      all_goals
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        simp [__smtx_apply_head_value] at hHead ⊢
-        all_goals try exact hHead
-  | succ n ih =>
-      intro v w hv hHead hCount hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      case Apply f a =>
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        case Apply g b =>
-          have hCountFG : vsm_num_apply_args f = vsm_num_apply_args g := hCount
-          have hLast :
-              __smtx_apply_arg_nth_value (SmtValue.Apply f a) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply f a)) =
-                __smtx_apply_arg_nth_value (SmtValue.Apply g b) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply g b)) :=
-            hArgs (vsm_num_apply_args f) (by simp [vsm_num_apply_args])
-          have hab : a = b := by
-            simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
-              SmtEval.native_nateq, native_ite] using hLast
-          have hfg : f = g := by
-            apply ih f g hv
-            · simpa [__smtx_apply_head_value] using hHead
-            · exact hCountFG
-            · intro j hj
-              have hjTop : j < vsm_num_apply_args (SmtValue.Apply f a) := by
-                simp [vsm_num_apply_args]
-                exact Nat.lt_succ_of_lt hj
-              have hArg := hArgs j hjTop
-              have hNeF : j ≠ vsm_num_apply_args f := by omega
-              have hNeG : j ≠ vsm_num_apply_args g := by
-                intro hEq
-                apply hNeF
-                rw [hCountFG, hEq]
-              simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
-                SmtEval.native_nateq, hNeF, hNeG, native_ite] using hArg
-          subst hfg
-          subst hab
-          rfl
-
-private theorem vsm_apply_ext
-    (v w : SmtValue)
-    (hHead : __smtx_apply_head_value v = __smtx_apply_head_value w)
-    (hCount : vsm_num_apply_args v = vsm_num_apply_args w)
-    (hArgs : ∀ j, j < vsm_num_apply_args v ->
-      __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-        __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) :
-    v = w :=
-  vsm_apply_ext_aux (vsm_num_apply_args v) v w rfl hHead hCount hArgs
 
 def tuplePrependValueRec
     (tailD : SmtDatatype) (tailVal : SmtValue) : Nat -> SmtValue -> SmtValue
@@ -353,15 +242,6 @@ private theorem tuplePrependValueRec_eq_components
         · subst j
           exact hArg
         · exact hArgs j (by omega)
-
-private theorem smtx_model_eval_apply_of_dt_chain
-    (M : SmtModel) (v x : SmtValue)
-    (hHead : ∃ s d i, __smtx_apply_head_value v = SmtValue.DtCons s d i)
-    (hx : x ≠ SmtValue.NotValue) :
-    __smtx_model_eval_apply M v x = SmtValue.Apply v x := by
-  cases x <;> simp [__smtx_model_eval_apply] at hx ⊢
-  all_goals
-    cases v <;> simp [__smtx_apply_head_value] at hHead ⊢
 
 private theorem vsm_apply_arg_nth_ne_notvalue_of_non_none_aux :
     ∀ (n : Nat) (v : SmtValue),
@@ -450,16 +330,6 @@ private theorem tuple_value_arg_not_notvalue
     vsm_apply_arg_nth_ne_notvalue_of_non_none v hNN
       (by simpa [hCount] using hj)
   simpa [hCount] using hArg
-
-private theorem smtx_model_eval_apply_eq_apply_of_not_dt_ops
-    (M : SmtModel) (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
-    __smtx_model_eval M (SmtTerm.Apply f x) =
-      __smtx_model_eval_apply M (__smtx_model_eval M f) (__smtx_model_eval M x) := by
-  cases f <;> simp [__smtx_model_eval]
-  case DtSel s d i j => exact False.elim (hSel s d i j rfl)
-  case DtTester s d i => exact False.elim (hTester s d i rfl)
 
 private theorem tuple_prepend_rec_ne_dt_sel
     (tailD : SmtDatatype) (tail acc : SmtTerm)
@@ -590,17 +460,11 @@ private theorem tuple_prepend_rec_eval_eq_value_rec
                 (SmtTerm.DtSel (native_string_lit "@Tuple")
                   (__eo_to_smt_tuple_decl tailD) native_nat_zero k)
                 tail)) by
-          exact smtx_model_eval_apply_eq_apply_of_not_dt_ops M
-            (__eo_to_smt_tuple_prepend_rec
-              (__eo_to_smt_tuple_decl tailD) tailD tail k acc)
-            (SmtTerm.Apply
-              (SmtTerm.DtSel (native_string_lit "@Tuple")
-                (__eo_to_smt_tuple_decl tailD) native_nat_zero k)
-              tail)
+          exact generic_apply_eval_of_non_datatype_head
             (tuple_prepend_rec_ne_dt_sel tailD tail acc hAccNoSel k)
-            (tuple_prepend_rec_ne_dt_tester tailD tail acc hAccNoTester k)]
+            (tuple_prepend_rec_ne_dt_tester tailD tail acc hAccNoTester k) M]
       rw [ih, hArgEval]
-      exact smtx_model_eval_apply_of_dt_chain M
+      exact model_eval_apply_of_dt_cons_head M
         (tuplePrependValueRec tailD (__smtx_model_eval M tail) k
           (__smtx_model_eval M acc))
         (__smtx_apply_arg_nth_value (__smtx_model_eval M tail) k
@@ -1038,7 +902,7 @@ private theorem tuplePrependValueRec_seed_apply_eq_iff
       cases hSeed
       exact rfl
     have hTailVal : tailVal = tailVal' := by
-      apply vsm_apply_ext
+      apply smt_value_apply_ext
       · rw [hTailHead, hTailHead']
       · rw [hTailCount, hTailCount']
       · intro j hj
@@ -1050,11 +914,6 @@ private theorem tuplePrependValueRec_seed_apply_eq_iff
   · intro h
     rcases h with ⟨rfl, rfl⟩
     rfl
-
-private theorem eo_eq_eq_of_true {c c2 : Term} :
-    __eo_eq c c2 = Term.Boolean true ->
-    c2 = c := by
-  cases c <;> cases c2 <;> simp [__eo_eq, native_teq]
 
 private theorem eo_to_smt_eq_eq (x y : Term) :
     __eo_to_smt (Term.Apply (Term.Apply Term.eq x) y) =
@@ -1092,10 +951,12 @@ theorem eo_eq_has_bool_type_of_eq_has_bool_type
                 (__smtx_typeof (__eo_to_smt s)) ≠
               SmtType.None := by
           simpa [eo_to_smt_eq_eq, typeof_eq_eq] using hEqNN
-        cases ht : __smtx_typeof (__eo_to_smt t) <;>
-          cases hs : __smtx_typeof (__eo_to_smt s) <;>
-            simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite,
-              native_Teq, ht, hs] at hEqNN' ⊢ <;> exact hEqNN')
+        -- `__smtx_typeof_eq` is `None` unless both types are equal and not `None`.
+        by_cases hTS : __smtx_typeof (__eo_to_smt t) = __smtx_typeof (__eo_to_smt s)
+        · refine ⟨hTS, fun hT => hEqNN' ?_⟩
+          simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq, hT]
+        · simp [__smtx_typeof_eq, __smtx_typeof_guard, native_ite, native_Teq,
+            hTS] at hEqNN')
 
 private def tuplePrependHeadTypeOfType : SmtType -> SmtType
   | SmtType.Datatype _
@@ -1566,13 +1427,13 @@ theorem tuple_apply_model_eval_eq_false_of_component
               (__smtx_model_eval M (__eo_to_smt bs))) at hEval
     rw [hEval]
     rcases hComponent with hHead | hTail
-    · rcases model_eval_eq_is_boolean
+    · rcases RuleProofs.eval_eq_boolean
           (__smtx_model_eval M (__eo_to_smt as))
           (__smtx_model_eval M (__eo_to_smt bs)) with
         ⟨bt, hTailBool⟩
       rw [hHead, hTailBool]
       simp [__smtx_model_eval_and, SmtEval.native_and]
-    · rcases model_eval_eq_is_boolean
+    · rcases RuleProofs.eval_eq_boolean
           (__smtx_model_eval M (__eo_to_smt a))
           (__smtx_model_eval M (__eo_to_smt b)) with
         ⟨bh, hHeadBool⟩
@@ -2056,11 +1917,10 @@ private theorem dtConsSpineRoot_eval_head_of_type
         smt_model_eval_not_notvalue_of_non_none M hM (__eo_to_smt x) hXNN
       refine ⟨s', d', i', ?_⟩
       rw [hTo]
-      rw [smtx_model_eval_apply_eq_apply_of_not_dt_ops M
-        _ _
+      rw [generic_apply_eval_of_non_datatype_head
         (dtConsSpineRoot_to_smt_ne_dt_sel hSp)
-        (dtConsSpineRoot_to_smt_ne_dt_tester hSp)]
-      rw [smtx_model_eval_apply_of_dt_chain M
+        (dtConsSpineRoot_to_smt_ne_dt_tester hSp) M]
+      rw [model_eval_apply_of_dt_cons_head M
         _ _
         ⟨s', d', i', hEvalHead⟩ hxNot]
       simp [__smtx_apply_head_value, hEvalHead]
@@ -2100,11 +1960,10 @@ private theorem dtConsSpineRoot_apply_eval_eq_apply
   have hxNot :=
     smt_model_eval_not_notvalue_of_non_none M hM (__eo_to_smt x) hXNN
   rw [hTo]
-  rw [smtx_model_eval_apply_eq_apply_of_not_dt_ops M
-    (__eo_to_smt t) (__eo_to_smt x)
+  rw [generic_apply_eval_of_non_datatype_head (x := __eo_to_smt x)
     (dtConsSpineRoot_to_smt_ne_dt_sel hSp)
-    (dtConsSpineRoot_to_smt_ne_dt_tester hSp)]
-  exact smtx_model_eval_apply_of_dt_chain M
+    (dtConsSpineRoot_to_smt_ne_dt_tester hSp) M]
+  exact model_eval_apply_of_dt_cons_head M
     (__smtx_model_eval M (__eo_to_smt t))
     (__smtx_model_eval M (__eo_to_smt x))
     hEvalHead hxNot
@@ -2570,13 +2429,13 @@ private theorem dtCons_ctor_spine_eq_apply_eval_eq_false_of_component
     (__smtx_model_eval M (__eo_to_smt b))
     hFPair hArgPair]
   rcases hComponent with hHeadFalse | hArgFalse
-  · rcases model_eval_eq_is_boolean
+  · rcases RuleProofs.eval_eq_boolean
         (__smtx_model_eval M (__eo_to_smt a))
         (__smtx_model_eval M (__eo_to_smt b)) with
       ⟨ba, hArgBool⟩
     rw [hHeadFalse, hArgBool]
     simp [__smtx_model_eval_and, SmtEval.native_and]
-  · rcases model_eval_eq_is_boolean
+  · rcases RuleProofs.eval_eq_boolean
         (__smtx_model_eval M (__eo_to_smt f))
         (__smtx_model_eval M (__eo_to_smt g)) with
       ⟨bf, hHeadBool⟩
@@ -2812,16 +2671,20 @@ private theorem dtConsDistinct_base_guard_root
     dtConsDistinctBaseGuard c = Term.Boolean true ->
     CtorSpineRoot c c := by
   intro h
-  cases c <;>
-    simp [dtConsDistinctBaseGuard, __eo_is_eq, __eo_ite, __eo_is_ok,
-      __eo_dt_selectors, __eo_dt_selectors_main, native_ite, native_teq,
-      native_and, native_not, SmtEval.native_and, SmtEval.native_not] at h
-  case UOp op =>
-    cases op <;> simp at h
-    · exact CtorSpineRoot.tupleUnit
-    · exact CtorSpineRoot.tuple
-  case DtCons s d i =>
-    exact CtorSpineRoot.dtCons s d i
+  by_cases hTuple : Term.UOp UserOp.tuple = c
+  · subst c
+    exact CtorSpineRoot.tuple
+  by_cases hUnit : Term.UOp UserOp.tuple_unit = c
+  · subst c
+    exact CtorSpineRoot.tupleUnit
+  -- Otherwise the guard asks for `c`'s selectors, which only a constructor has.
+  cases c with
+  | DtCons s d i => exact CtorSpineRoot.dtCons s d i
+  | _ =>
+      simp [dtConsDistinctBaseGuard, __eo_is_eq, __eo_ite, __eo_is_ok,
+        __eo_dt_selectors, __eo_dt_selectors_main, native_ite, native_teq,
+        native_and, native_not, SmtEval.native_and, SmtEval.native_not, hTuple,
+        hUnit] at h
 
 private theorem dtConsDistinct_base_info {c d : Term} :
     __eo_requires
@@ -2842,8 +2705,8 @@ private theorem dtConsDistinct_base_info {c d : Term} :
   have hGuardAnd :
       __eo_and (dtConsDistinctBaseGuard c) (dtConsDistinctBaseGuard d) =
         Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReqNe
-  exact eo_and_true hGuardAnd
+    eo_requires_args_eq hReqNe
+  exact eo_and_eq_true_both hGuardAnd
 
 private theorem eo_not_eq_false_eq_true {x : Term} :
     __eo_not x = Term.Boolean false -> x = Term.Boolean true := by
@@ -2871,15 +2734,15 @@ private theorem dtConsDistinct_base_info_false {c d : Term} :
   have hGuardAnd :
       __eo_and (dtConsDistinctBaseGuard c) (dtConsDistinctBaseGuard d) =
         Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReqNe
+    eo_requires_args_eq hReqNe
   have hResult :
       __eo_not (__eo_eq c d) = Term.Boolean false := by
-    have hReqResult := eo_requires_result_eq_of_ne_stuck hReqNe
+    have hReqResult := eo_requires_result_eq _ _ _ hReqNe
     simpa [h] using hReqResult.symm
-  rcases eo_and_true hGuardAnd with ⟨hc, hd⟩
+  rcases eo_and_eq_true_both hGuardAnd with ⟨hc, hd⟩
   have hEqTrue : __eo_eq c d = Term.Boolean true :=
     eo_not_eq_false_eq_true hResult
-  exact ⟨hc, hd, (eo_eq_eq_of_true hEqTrue).symm⟩
+  exact ⟨hc, hd, (support_eq_of_eo_eq_true _ _ hEqTrue).symm⟩
 
 private theorem eo_ite_true_eq_false
     {c e : Term} :
@@ -2925,11 +2788,11 @@ private theorem dt_distinct_terms_false_same_root
         intro g y h
         exact hsApply ⟨g, y, h⟩
       have hHead : __dt_distinct_terms f s = Term.Boolean false := by
-        cases s <;> try (simp [__dt_distinct_terms] at hDistinct ⊢; exact hDistinct)
-        case Stuck =>
+        have hsNS : s ≠ Term.Stuck := by
+          rintro rfl
           simp [__dt_distinct_terms] at hDistinct
-        case Apply g y =>
-          exact False.elim (hsNotApply g y rfl)
+        -- `hsNS` and `hsNotApply` rule out the earlier arms.
+        simpa only [__dt_distinct_terms] using hDistinct
       rcases dt_distinct_terms_false_same_root f s hHead with
         ⟨root, hf, hs⟩
       exact ⟨root, CtorSpineRoot.app x hf, hs⟩
@@ -2939,9 +2802,11 @@ private theorem dt_distinct_terms_false_same_root
     by_cases hsApply : ∃ g y, s = Term.Apply g y
     · rcases hsApply with ⟨g, y, rfl⟩
       have hHead : __dt_distinct_terms t g = Term.Boolean false := by
-        cases t <;> try simpa only [__dt_distinct_terms] using hDistinct
-        case Apply f x =>
-          exact False.elim (htNotApply f x rfl)
+        have htNS : t ≠ Term.Stuck := by
+          rintro rfl
+          simp [__dt_distinct_terms] at hDistinct
+        -- `htNS` and `htNotApply` rule out the earlier arms.
+        simpa only [__dt_distinct_terms] using hDistinct
       rcases dt_distinct_terms_false_same_root t g hHead with
         ⟨root, ht, hg⟩
       exact ⟨root, ht, CtorSpineRoot.app y hg⟩
@@ -2954,14 +2819,15 @@ private theorem dt_distinct_terms_false_same_root
                 (dtConsDistinctBaseGuard s))
               (Term.Boolean true) (__eo_not (__eo_eq t s)) =
             Term.Boolean false := by
-        cases t <;> cases s <;>
-          try
-            (first
-              | exact False.elim (htNotApply _ _ rfl)
-              | exact False.elim (hsNotApply _ _ rfl))
-        all_goals
-          simp [__dt_distinct_terms] at hDistinct
-          try exact hDistinct
+        -- Neither term is an application, so only the last arm is left.
+        unfold __dt_distinct_terms at hDistinct
+        split at hDistinct
+        · cases hDistinct
+        · cases hDistinct
+        · exact False.elim (htNotApply _ _ rfl)
+        · exact False.elim (hsNotApply _ _ rfl)
+        · exact False.elim (htNotApply _ _ rfl)
+        · exact hDistinct
       rcases dtConsDistinct_base_info_false hBase with
         ⟨htGuard, _hsGuard, hEq⟩
       subst s
@@ -3003,14 +2869,15 @@ private theorem dt_distinct_terms_roots_of_nonapply_pair
           (__eo_and (dtConsDistinctBaseGuard t) (dtConsDistinctBaseGuard c))
           (Term.Boolean true) (__eo_not (__eo_eq t c)) =
         Term.Boolean true := by
-    cases t <;> cases c <;>
-      try
-        (first
-          | exact False.elim (htNotApply _ _ rfl)
-          | exact False.elim (hcNotApply _ _ rfl))
-    all_goals
-      simp [__dt_distinct_terms] at hDistinct
-      try exact hDistinct
+    -- Neither term is an application, so only the last arm is left.
+    unfold __dt_distinct_terms at hDistinct
+    split at hDistinct
+    · cases hDistinct
+    · cases hDistinct
+    · exact False.elim (htNotApply _ _ rfl)
+    · exact False.elim (hcNotApply _ _ rfl)
+    · exact False.elim (htNotApply _ _ rfl)
+    · exact hDistinct
   rcases dtConsDistinct_base_info hBase with ⟨htGuard, hcGuard⟩
   exact ⟨t, c, dtConsDistinct_base_guard_root t htGuard,
     dtConsDistinct_base_guard_root c hcGuard⟩
@@ -3024,11 +2891,11 @@ private theorem dt_distinct_terms_roots_of_right_nonapply
   by_cases htApply : ∃ f x, t = Term.Apply f x
   · rcases htApply with ⟨f, a, rfl⟩
     have hHead : __dt_distinct_terms f c = Term.Boolean true := by
-      cases c <;> try (simp [__dt_distinct_terms] at hDistinct ⊢; exact hDistinct)
-      case Stuck =>
+      have hcNS : c ≠ Term.Stuck := by
+        rintro rfl
         simp [__dt_distinct_terms] at hDistinct
-      case Apply g y =>
-        exact False.elim (hcNotApply g y rfl)
+      -- `hcNS` and `hcNotApply` rule out the earlier arms.
+      simpa only [__dt_distinct_terms] using hDistinct
     rcases dt_distinct_terms_roots_of_right_nonapply
         hcNotApply hHead with ⟨rt, rc, ht, hc⟩
     exact ⟨rt, rc, CtorSpineRoot.app a ht, hc⟩
@@ -3172,7 +3039,7 @@ theorem dt_distinct_terms_apply_left_nonapply_model_eval_eq_false
     ⟨rApp, rC, hAppRoot, hCRoot⟩
   rcases ctorSpineRoot_apply_eval_is_apply M hM hAppRoot hAppTrans with
     ⟨vf, vx, hEvalApp⟩
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       rw [hEvalApp] at hEq
@@ -3193,9 +3060,11 @@ private theorem dt_distinct_terms_roots_of_left_nonapply
   by_cases htApply : ∃ f x, t = Term.Apply f x
   · rcases htApply with ⟨f, a, rfl⟩
     have hHead : __dt_distinct_terms c f = Term.Boolean true := by
-      cases c <;> try simpa only [__dt_distinct_terms] using hDistinct
-      case Apply g y =>
-        exact False.elim (hcNotApply g y rfl)
+      have hcNS : c ≠ Term.Stuck := by
+        rintro rfl
+        simp [__dt_distinct_terms] at hDistinct
+      -- `hcNS` and `hcNotApply` rule out the earlier arms.
+      simpa only [__dt_distinct_terms] using hDistinct
     rcases dt_distinct_terms_roots_of_left_nonapply
         hcNotApply hHead with ⟨rc, rt, hc, ht⟩
     exact ⟨rc, rt, hc, CtorSpineRoot.app a ht⟩
@@ -3225,7 +3094,7 @@ theorem dt_distinct_terms_apply_right_nonapply_model_eval_eq_false
     ⟨rC, rApp, hCRoot, hAppRoot⟩
   rcases ctorSpineRoot_apply_eval_is_apply M hM hAppRoot hAppTrans with
     ⟨vg, vb, hEvalApp⟩
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       rw [hEvalApp] at hEq
@@ -3285,17 +3154,6 @@ private theorem dt_distinct_terms_true_roots
 termination_by sizeOf t + sizeOf s
 decreasing_by
   all_goals subst_vars; simp_wf; omega
-
-private theorem smt_eval_eq_false_implies_ne
-    {v w : SmtValue} :
-    __smtx_model_eval_eq v w = SmtValue.Boolean false ->
-    v ≠ w := by
-  intro hEq hSame
-  subst w
-  have hRefl : __smtx_model_eval_eq v v = SmtValue.Boolean true :=
-    RuleProofs.smtx_model_eval_eq_refl v
-  rw [hRefl] at hEq
-  cases hEq
 
 private theorem dtConsSpineRoot_head_translation_of_apply_translation
     {t : Term} {s : native_String} {d : DatatypeDecl} {i : native_Nat}
@@ -3393,11 +3251,10 @@ private theorem dtConsSpineRoot_eval_head_name_of_type
         smt_model_eval_not_notvalue_of_non_none M hM (__eo_to_smt x) hXNN
       refine ⟨d', i', ?_⟩
       rw [hTo]
-      rw [smtx_model_eval_apply_eq_apply_of_not_dt_ops M
-        _ _
+      rw [generic_apply_eval_of_non_datatype_head
         (dtConsSpineRoot_to_smt_ne_dt_sel hSp)
-        (dtConsSpineRoot_to_smt_ne_dt_tester hSp)]
-      rw [smtx_model_eval_apply_of_dt_chain M
+        (dtConsSpineRoot_to_smt_ne_dt_tester hSp) M]
+      rw [model_eval_apply_of_dt_cons_head M
         _ _
         ⟨s0, d', i', hEvalHead⟩ hxNot]
       simp [__smtx_apply_head_value, hEvalHead]
@@ -3539,9 +3396,9 @@ theorem dt_distinct_terms_apply_apply_model_eval_eq_false_of_head_component
   have hHeadNe :
       __smtx_model_eval M (__eo_to_smt f) ≠
         __smtx_model_eval M (__eo_to_smt g) :=
-    smt_eval_eq_false_implies_ne hHeadFalse
+    RuleProofs.ne_of_smtx_model_eval_eq_false hHeadFalse
   rw [hLeftEval, hRightEval]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       injection hEq with hHeadEq _hArgEq
@@ -3634,7 +3491,7 @@ theorem dt_distinct_terms_apply_apply_model_eval_eq_false_of_right_tuple_head
             (__smtx_typeof (__eo_to_smt y)) (__eo_to_smt b))) =
       SmtValue.Boolean false
   rw [hRightEval]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       have hHeads := congrArg __smtx_apply_head_value hEq
@@ -3731,7 +3588,7 @@ theorem dt_distinct_terms_apply_apply_model_eval_eq_false_of_left_tuple_head
           (__smtx_model_eval M (__eo_to_smt b))) =
       SmtValue.Boolean false
   rw [hLeftEval]
-  exact smtx_model_eval_eq_false_of_ne_not_reglan
+  exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
     (by
       intro hEq
       have hHeads := congrArg __smtx_apply_head_value hEq
@@ -3801,9 +3658,9 @@ theorem dt_distinct_terms_apply_apply_model_eval_eq_false_of_arg_component
       have hArgNe :
           __smtx_model_eval M (__eo_to_smt a) ≠
             __smtx_model_eval M (__eo_to_smt b) :=
-        smt_eval_eq_false_implies_ne hArgFalse
+        RuleProofs.ne_of_smtx_model_eval_eq_false hArgFalse
       rw [hLeftEval, hRightEval]
-      exact smtx_model_eval_eq_false_of_ne_not_reglan
+      exact RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
         (by
           intro hEq
           injection hEq with _ hArgEq
@@ -3908,134 +3765,19 @@ private theorem ctorSpineRoot_of_is_cons_app_true
     __is_cons_app t = Term.Boolean true ->
     ∃ root, CtorSpineRoot t root := by
   cases t with
-  | UOp op =>
-      intro h
-      cases op <;>
-        simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-          __eo_dt_selectors_main, native_teq, native_ite, native_not,
-          SmtEval.native_not, SmtEval.native_and] at h ⊢
-      all_goals
-        first
-        | exact ⟨Term.UOp UserOp.tuple, CtorSpineRoot.tuple⟩
-        | exact ⟨Term.UOp UserOp.tuple_unit, CtorSpineRoot.tupleUnit⟩
-        | contradiction
   | Apply f a =>
       intro h
       rcases ctorSpineRoot_of_is_cons_app_true f
           (by simpa [__is_cons_app] using h) with
         ⟨root, hRoot⟩
       exact ⟨root, CtorSpineRoot.app a hRoot⟩
-  | DtCons s d i =>
-      intro _h
-      exact ⟨Term.DtCons s d i, CtorSpineRoot.dtCons s d i⟩
   | Stuck =>
       intro h
       simp [__is_cons_app] at h
-  | UOp1 op t =>
+  | _ =>
+      -- Every other term takes the last arm of `__is_cons_app`, the base guard.
       intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UOp2 op t u =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UOp3 op t u v =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List_nil =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | __eo_List_cons =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Bool =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Boolean b =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Numeral n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Rational q =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | String str =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Binary w n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | «Type» =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | FunType =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | Var n T =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DatatypeType s d =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DatatypeTypeRef s =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DtcAppType T U =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | DtSel s d i j =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | USort n =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
-  | UConst n T =>
-      intro h
-      simp [__is_cons_app, __eo_is_eq, __eo_is_ok, __eo_dt_selectors,
-        __eo_dt_selectors_main, native_teq, native_ite, native_not,
-        SmtEval.native_not, SmtEval.native_and] at h
+      exact ⟨_, dtConsDistinct_base_guard_root _ h⟩
 termination_by sizeOf t
 decreasing_by
   simp_wf
@@ -4237,9 +3979,9 @@ private theorem mk_dt_cons_eq_base_root (c c2 : Term) :
     c2 = c ∧ CtorSpineRoot c c := by
   intro hReq
   have hGuard : dtConsDistinctBaseGuard c = Term.Boolean true := by
-    rw [eo_requires_result_eq_of_ne_stuck hReq] at hReq
-    exact eo_requires_arg_eq_of_ne_stuck hReq
-  exact ⟨eo_eq_eq_of_true (eo_requires_arg_eq_of_ne_stuck hReq),
+    rw [eo_requires_result_eq _ _ _ hReq] at hReq
+    exact eo_requires_args_eq hReq
+  exact ⟨support_eq_of_eo_eq_true _ _ (eo_requires_args_eq hReq),
     dtConsDistinct_base_guard_root c hGuard⟩
 
 private theorem mk_dt_cons_eq_same_ctor_spine
@@ -4366,7 +4108,7 @@ private theorem eval_eo_eq_is_boolean (M : SmtModel) (x y : Term) :
       __smtx_model_eval M (__eo_to_smt (Term.Apply (Term.Apply Term.eq x) y)) =
         SmtValue.Boolean b := by
   rw [eo_to_smt_eq_eq, smtx_eval_eq_term_eq]
-  exact model_eval_eq_is_boolean
+  exact RuleProofs.eval_eq_boolean
     (__smtx_model_eval M (__eo_to_smt x))
     (__smtx_model_eval M (__eo_to_smt y))
 
@@ -4381,15 +4123,11 @@ private theorem eval_and_bool_components
   intro hEval
   rcases hEval with ⟨b, hEval⟩
   rw [eo_to_smt_and_eq, RuleProofs.model_eval_and_eq] at hEval
-  cases hx : __smtx_model_eval M (__eo_to_smt x) <;>
-    cases hy : __smtx_model_eval M (__eo_to_smt y) <;>
-    simp [hx, hy, __smtx_model_eval_and, SmtEval.native_and] at hEval
-  case Boolean.Boolean bx byy =>
-    constructor
-    · refine ⟨bx, ?_⟩
-      rfl
-    · refine ⟨byy, ?_⟩
-      rfl
+  unfold __smtx_model_eval_and at hEval
+  split at hEval
+  · next bx byy hx hy =>
+      exact ⟨⟨bx, hx⟩, ⟨byy, hy⟩⟩
+  · cases hEval
 
 private theorem concat_rec_eval_eq_and
     (M : SmtModel) {c1 c2 : Term} :
@@ -4404,7 +4142,7 @@ private theorem concat_rec_eval_eq_and
   induction hC1 generalizing c2 with
   | true =>
       rcases hEval2 with ⟨b2, hEval2⟩
-      rw [and_concat_rec_true c2]
+      rw [eo_list_concat_rec_nil_eq (Term.Boolean true) c2 nofun nofun]
       rw [hEval2]
       cases b2 <;>
         simp [RuleProofs.model_eval_boolean_eq,
@@ -4429,8 +4167,7 @@ private theorem concat_rec_eval_eq_and
       rw [eo_to_smt_and_eq, RuleProofs.model_eval_and_eq]
       rw [ih hC2 ⟨bxs, hEvalXs⟩ ⟨b2, hEval2⟩]
       rw [hEvalX, hEvalXs, hEval2, hEvalAndXs]
-      cases bx <;> cases bxs <;> cases b2 <;>
-        simp [__smtx_model_eval_and, SmtEval.native_and]
+      simp [__smtx_model_eval_and, SmtEval.native_and, Bool.and_assoc]
 
 private theorem concat_eval_eq_and
     (M : SmtModel) {c1 c2 : Term} :
@@ -4456,7 +4193,7 @@ private theorem singleton_elim_eval_eq
     __smtx_model_eval M (__eo_to_smt (__eo_list_singleton_elim (Term.UOp UserOp.and) c)) =
       __smtx_model_eval M (__eo_to_smt c) := by
   intro hC hEval
-  rw [__eo_list_singleton_elim, CnfSupport.andList_is_list_true hC]
+  simp only [__eo_list_singleton_elim, CnfSupport.andList_is_list_true hC]
   simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not]
   cases hC with
   | true =>
@@ -4471,8 +4208,7 @@ private theorem singleton_elim_eval_eq
               __eo_list_singleton_elim_2
                 (Term.Apply (Term.Apply (Term.UOp UserOp.and) x) (Term.Boolean true)) =
               x := by
-            simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite, native_ite,
-              native_teq]
+            rfl
           have hEvalAndTrue :
               __smtx_model_eval M
                   (__eo_to_smt
@@ -4484,8 +4220,7 @@ private theorem singleton_elim_eval_eq
           rw [hSingleton]
           exact hEvalAndTrue.symm
       | cons y ys hYs =>
-          simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite, native_ite,
-            native_teq]
+          rfl
 
 private theorem mk_dt_cons_eq_base_andList
     (c c2 : Term) :
@@ -4542,7 +4277,7 @@ private theorem mk_dt_cons_eq_base_eval_eq
   simp [__eo_requires, native_ite, native_teq, native_not,
     SmtEval.native_not] at hReq'
   rcases hReq' with ⟨hEq, _hEqNe, hCons, hConsNe⟩
-  have hEq' : c2 = c := eo_eq_eq_of_true hEq
+  have hEq' : c2 = c := support_eq_of_eo_eq_true _ _ hEq
   have hBaseTrue :
       __eo_requires (__eo_eq c c2) (Term.Boolean true)
         (__eo_requires
@@ -4720,7 +4455,7 @@ private theorem mk_dt_cons_eq_eval_eq
     have hLeftEvalBool :
         ∃ bl : Bool, __smtx_model_eval M (__eo_to_smt left) = SmtValue.Boolean bl := by
       rw [hLeftEval]
-      exact model_eval_eq_is_boolean
+      exact RuleProofs.eval_eq_boolean
         (__smtx_model_eval M (__eo_to_smt f))
         (__smtx_model_eval M (__eo_to_smt g))
     rcases eval_eo_eq_is_boolean M a b with ⟨br, hEqABEval⟩
@@ -4769,7 +4504,7 @@ theorem dt_cons_eq_condition_rel
       ∃ b : Bool,
         __smtx_model_eval M (__eo_to_smt (__mk_dt_cons_eq t s)) = SmtValue.Boolean b := by
     rw [hMkEval]
-    exact model_eval_eq_is_boolean
+    exact RuleProofs.eval_eq_boolean
       (__smtx_model_eval M (__eo_to_smt t))
       (__smtx_model_eval M (__eo_to_smt s))
   have hCondEval :

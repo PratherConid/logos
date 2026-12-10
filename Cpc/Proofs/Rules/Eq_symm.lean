@@ -22,18 +22,6 @@ private theorem prog_eq_symm_eq_of_ne_stuck (t1 s1 : Term) :
   intro hT1 hS1
   simp only [__eo_prog_eq_symm]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
-private theorem eo_typeof_eq_nonstuck_bool (A B : Term) :
-    __eo_typeof_eq A B ≠ Term.Stuck ->
-    __eo_typeof_eq A B = Term.Bool := by
-  intro hNonStuck
-  exact RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck A B hNonStuck
-
 private theorem operand_types_of_prog_eq_symm_bool (t1 s1 : Term) :
     t1 ≠ Term.Stuck ->
     s1 ≠ Term.Stuck ->
@@ -43,15 +31,15 @@ private theorem operand_types_of_prog_eq_symm_bool (t1 s1 : Term) :
   rw [prog_eq_symm_eq_of_ne_stuck t1 s1 hT1 hS1] at hTy
   change __eo_typeof_eq (__eo_typeof_eq (__eo_typeof t1) (__eo_typeof s1))
     (__eo_typeof_eq (__eo_typeof s1) (__eo_typeof t1)) = Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same
+  rcases RuleProofs.eo_typeof_eq_bool_same
       (__eo_typeof_eq (__eo_typeof t1) (__eo_typeof s1))
       (__eo_typeof_eq (__eo_typeof s1) (__eo_typeof t1)) hTy with
     ⟨_hInnerTypes, hInnerLeftNonStuck⟩
   have hInnerLeftBool :
       __eo_typeof_eq (__eo_typeof t1) (__eo_typeof s1) = Term.Bool :=
-    eo_typeof_eq_nonstuck_bool (__eo_typeof t1) (__eo_typeof s1)
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck (__eo_typeof t1) (__eo_typeof s1)
       hInnerLeftNonStuck
-  exact eo_typeof_eq_bool_same (__eo_typeof t1) (__eo_typeof s1) hInnerLeftBool
+  exact RuleProofs.eo_typeof_eq_bool_same (__eo_typeof t1) (__eo_typeof s1) hInnerLeftBool
 
 private theorem smtx_model_eval_eq_false_symm_local
     {v1 v2 : SmtValue} :

@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationTernaryCore
 import all Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationTernaryCore
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -17,26 +18,6 @@ set_option maxHeartbeats 10000000
 set_option maxRecDepth 2000
 
 namespace SubstitutePreservationSupport
-
-private theorem eo_typeof_str_substr_arg_types_of_ne_stuck
-    {S I N : Term}
-    (h : __eo_typeof_str_substr S I N ≠ Term.Stuck) :
-    ∃ T,
-      S = Term.Apply (Term.UOp UserOp.Seq) T ∧
-        I = Term.UOp UserOp.Int ∧ N = Term.UOp UserOp.Int := by
-  cases S <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f T =>
-    cases f <;> simp [__eo_typeof_str_substr] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_substr] at h ⊢
-      case Seq =>
-        cases I <;> simp [__eo_typeof_str_substr] at h ⊢
-        case UOp opI =>
-          cases opI <;> simp [__eo_typeof_str_substr] at h ⊢
-          case Int =>
-            cases N <;> simp [__eo_typeof_str_substr] at h ⊢
-            case UOp opN =>
-              cases opN <;> simp [__eo_typeof_str_substr] at h ⊢
 
 theorem substitute_simul_str_substr_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
@@ -116,7 +97,7 @@ theorem substitute_simul_str_substr_preserves_type_and_translation_of_typeof_ne_
           __eo_typeof_str_substr (__eo_typeof S) (__eo_typeof I)
               (__eo_typeof N) ≠
             Term.Stuck at hApp
-        rcases eo_typeof_str_substr_arg_types_of_ne_stuck hApp with
+        rcases RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck _ _ _ hApp with
           ⟨T, hS, hI, hN⟩
         constructor
         · intro hSStuck
@@ -147,7 +128,7 @@ theorem substitute_simul_str_substr_preserves_type_and_translation_of_typeof_ne_
           __eo_typeof_str_substr (__eo_typeof S) (__eo_typeof I)
               (__eo_typeof N) ≠
             Term.Stuck at hApp
-        rcases eo_typeof_str_substr_arg_types_of_ne_stuck hApp with
+        rcases RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck _ _ _ hApp with
           ⟨T, hSTy, hITy, hNTy⟩
         have hSSmt :
             __smtx_typeof (__eo_to_smt S) =

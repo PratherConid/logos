@@ -1235,36 +1235,6 @@ private theorem arith_string_eo_ite_true
 
 local notation "eo_ite_true" => arith_string_eo_ite_true
 
-private theorem eo_or_true
-    {x y : Term} :
-    __eo_or x y = Term.Boolean true ->
-    x = Term.Boolean true ∨ y = Term.Boolean true := by
-  intro h
-  -- Only the Boolean arm of `__eo_or` can give `true`: split on its arms, not on
-  -- every pair of `Term` constructors.
-  unfold __eo_or at h
-  split at h
-  · simpa [SmtEval.native_or] using h
-  · rename_i w1 n1 w2 n2
-    by_cases hw : w1 = w2 <;>
-      simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not, hw] at h
-  · cases h
-
-private theorem eo_eq_true_eq
-    {x y : Term} :
-    __eo_eq x y = Term.Boolean true ->
-    x = y := by
-  intro h
-  by_cases hxSt : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at h
-  by_cases hySt : y = Term.Stuck
-  · subst y
-    simp [__eo_eq] at h
-  have hyx : y = x := by
-    simpa [__eo_eq, hxSt, hySt, native_teq] using h
-  exact hyx.symm
-
 private theorem str_arith_entail_is_approx_bool_top
     {n m : Term} {b : Bool} :
     __str_arith_entail_is_approx n m (Term.Boolean b) = Term.Boolean true ->
@@ -1285,7 +1255,7 @@ private theorem int_eval_le_of_eo_eq_true
     __eo_eq n m = Term.Boolean true ->
     zm <= zn := by
   intro hNEval hMEval hEq
-  have hEqTerms := eo_eq_true_eq hEq
+  have hEqTerms := (support_eq_of_eo_eq_true _ _ hEq).symm
   have hZEq := int_eval_eq_of_term_eq M hEqTerms hNEval hMEval
   rw [hZEq]
 
@@ -1296,7 +1266,7 @@ private theorem int_eval_ge_of_eo_eq_true
     __eo_eq n m = Term.Boolean true ->
     zn <= zm := by
   intro hNEval hMEval hEq
-  have hEqTerms := eo_eq_true_eq hEq
+  have hEqTerms := (support_eq_of_eo_eq_true _ _ hEq).symm
   have hZEq := int_eval_eq_of_term_eq M hEqTerms hNEval hMEval
   rw [hZEq]
 
@@ -2169,7 +2139,7 @@ private theorem str_from_int_len_l1_true_order
           int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval hSimple
         have hZMEq :
             zm = (1 : native_Int) :=
-          int_eval_eq_of_term_eq M (eo_eq_true_eq hOneEq) hMEval
+          int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hOneEq).symm hMEval
             (numeral_int_eval M 1)
         rw [hZn, hZMEq]
         have hPos := native_str_from_int_len_pos_of_nonneg z1 hN1Nonneg
@@ -2220,7 +2190,7 @@ private theorem str_from_int_len_l1_false_order
       int_nonneg_of_simple_rec_true M hM n1 z1 hN1Int hN1Eval hSimple
     have hZMEq :
         zm = z1 + 1 :=
-      int_eval_eq_of_term_eq M (eo_eq_true_eq hSuccEq) hMEval hSuccEval
+      int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hSuccEq).symm hMEval hSuccEval
     rw [hZn, hZMEq]
     exact native_str_from_int_len_le_succ z1 hN1Nonneg
   · rcases hRest with ⟨_, hIte2⟩
@@ -2231,7 +2201,7 @@ private theorem str_from_int_len_l1_false_order
         int_pos_of_simple_gt_zero_true M hM n1 z1 hN1Int hN1Eval hPred
       have hZMEq :
           zm = z1 :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hNEq) hMEval hN1Eval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hNEq).symm hMEval hN1Eval
       rw [hZn, hZMEq]
       exact native_str_from_int_len_le_self_of_pos z1 hN1Pos
     · rcases hRest2 with ⟨_, hIte3⟩
@@ -2308,7 +2278,7 @@ private theorem str_substr_len_l1_true_order
           (by simpa [lenS, sumN] using hPred)
       have hZMEq :
           zm = z2 :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hN2Eq) hMEval hN2Eval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hN2Eq).symm hMEval hN2Eval
       rw [hZn, hZMEq]
       by_cases hN2Nonneg : 0 <= z2
       · exact native_seq_extract_len_ge_arg_of_in_range
@@ -2340,7 +2310,7 @@ private theorem str_substr_len_l1_true_order
               (by simpa [lenS, sumN] using hPred)
           have hZMEq :
               zm = Int.ofNat (native_unpack_seq ss).length - z1 :=
-            int_eval_eq_of_term_eq M (eo_eq_true_eq hNegEq) hMEval hNegEval
+            int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hNegEq).symm hMEval hNegEval
           rw [hZn, hZMEq]
           exact native_seq_extract_len_ge_len_sub_start_of_covers_end
             (native_unpack_seq ss) z1 z2 hN1Nonneg hLenSLeSum
@@ -2401,7 +2371,7 @@ private theorem str_substr_len_l1_false_order
         int_nonneg_of_simple_rec_true M hM n2 z2 hN2Int hN2Eval hN2Simple
       have hZMEq :
           zm = z2 :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hN2Eq) hMEval hN2Eval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hN2Eq).symm hMEval hN2Eval
       rw [hZn, hZMEq]
       exact native_seq_extract_len_le_arg_of_nonneg
         (native_unpack_seq ss) z1 z2 hN2Nonneg
@@ -2410,7 +2380,7 @@ private theorem str_substr_len_l1_false_order
     · rcases hLenBranch with ⟨hLenEq, _⟩
       have hZMEq :
           zm = Int.ofNat (native_unpack_seq ss).length :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hLenEq) hMEval hLenSEval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hLenEq).symm hMEval hLenSEval
       rw [hZn, hZMEq]
       exact native_seq_extract_len_le_len (native_unpack_seq ss) z1 z2
     · rcases hRest2 with ⟨_, hIte3⟩
@@ -2428,7 +2398,7 @@ private theorem str_substr_len_l1_false_order
               (by simpa [lenS] using hPred)
           have hZMEq :
               zm = Int.ofNat (native_unpack_seq ss).length - z1 :=
-            int_eval_eq_of_term_eq M (eo_eq_true_eq hNegEq) hMEval hNegEval
+            int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hNegEq).symm hMEval hNegEval
           rw [hZn, hZMEq]
           exact native_seq_extract_len_le_len_sub_start_of_start_le_len
             (native_unpack_seq ss) z1 z2 hN1LeLenS
@@ -2510,7 +2480,7 @@ private theorem str_replace_len_l1_true_order
       have hLe :
           (native_unpack_seq tt).length <= (native_unpack_seq rr).length ∨
             (native_unpack_seq ss).length <= (native_unpack_seq rr).length := by
-        rcases eo_or_true hOr with hPred | hPred
+        rcases eo_or_eq_true_either hOr with hPred | hPred
         · have hLenTLeLenR :
               Int.ofNat (native_unpack_seq tt).length <=
                 Int.ofNat (native_unpack_seq rr).length :=
@@ -2531,7 +2501,7 @@ private theorem str_replace_len_l1_true_order
           exact Or.inr (Int.ofNat_le.mp hLenSLeLenR)
       have hZMEq :
           zm = Int.ofNat (native_unpack_seq ss).length :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hLenEq) hMEval hLenSEval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hLenEq).symm hMEval hLenSEval
       rw [hZn, hZMEq]
       exact native_seq_replace_len_ge_len_of_pat_le_repl_or_len_le_repl
         (native_unpack_seq ss) (native_unpack_seq tt) (native_unpack_seq rr) hLe
@@ -2548,7 +2518,7 @@ private theorem str_replace_len_l1_true_order
             zm =
               Int.ofNat (native_unpack_seq ss).length -
                 Int.ofNat (native_unpack_seq tt).length :=
-          int_eval_eq_of_term_eq M (eo_eq_true_eq hNegEq) hMEval hNegEval
+          int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hNegEq).symm hMEval hNegEval
         rw [hZn, hZMEq]
         exact native_seq_replace_len_ge_len_sub_pat
           (native_unpack_seq ss) (native_unpack_seq tt) (native_unpack_seq rr)
@@ -2629,7 +2599,7 @@ private theorem str_replace_len_l1_false_order
           (by simpa [lenT, lenR] using hPred)
       have hZMEq :
           zm = Int.ofNat (native_unpack_seq ss).length :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hLenEq) hMEval hLenSEval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hLenEq).symm hMEval hLenSEval
       rw [hZn, hZMEq]
       exact native_seq_replace_len_le_len_of_repl_le_pat
         (native_unpack_seq ss) (native_unpack_seq tt) (native_unpack_seq rr)
@@ -2641,7 +2611,7 @@ private theorem str_replace_len_l1_false_order
           zm =
             Int.ofNat (native_unpack_seq ss).length +
               Int.ofNat (native_unpack_seq rr).length :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hSumEq) hMEval hSumEval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hSumEq).symm hMEval hSumEval
       rw [hZn, hZMEq]
       exact native_seq_replace_len_le_len_add_repl
         (native_unpack_seq ss) (native_unpack_seq tt) (native_unpack_seq rr)
@@ -2676,7 +2646,7 @@ private theorem str_to_int_l1_true_order
   · rcases hMinusBranch with ⟨hMinusEq, _⟩
     have hMEq :
         zm = (-1 : native_Int) :=
-      int_eval_eq_of_term_eq M (eo_eq_true_eq hMinusEq) hMEval
+      int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hMinusEq).symm hMEval
         (numeral_int_eval M (-1))
     rcases str_to_int_eval_decomp M hM s zn hNInt hNEval with
       ⟨ss, _hSEval, hZn⟩
@@ -2726,7 +2696,7 @@ private theorem str_indexof_l1_true_order
   · rcases hMinusBranch with ⟨hMinusEq, _⟩
     have hMEq :
         zm = (-1 : native_Int) :=
-      int_eval_eq_of_term_eq M (eo_eq_true_eq hMinusEq) hMEval
+      int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hMinusEq).symm hMEval
         (numeral_int_eval M (-1))
     rcases str_indexof_eval_decomp M hM s t n0 zn hNInt hNEval with
       ⟨_T, ss, tt, z0, _hSTy, _hTTy, _hN0Ty, _hSEval, _hTEval,
@@ -2789,7 +2759,7 @@ private theorem str_indexof_l1_false_order
     · rcases hLenBranch with ⟨hLenEq, _⟩
       have hZMEq :
           zm = Int.ofNat (native_unpack_seq ss).length :=
-        int_eval_eq_of_term_eq M (eo_eq_true_eq hLenEq) hMEval hLenSEval
+        int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hLenEq).symm hMEval hLenSEval
       rw [hZn, hZMEq]
       exact native_seq_indexof_le_len (native_unpack_seq ss)
         (native_unpack_seq tt) z0
@@ -2823,7 +2793,7 @@ private theorem str_indexof_l1_false_order
             zm =
               Int.ofNat (native_unpack_seq ss).length -
                 Int.ofNat (native_unpack_seq tt).length :=
-          int_eval_eq_of_term_eq M (eo_eq_true_eq hNegEq) hMEval
+          int_eval_eq_of_term_eq M (support_eq_of_eo_eq_true _ _ hNegEq).symm hMEval
             (by simpa [lenS, lenT] using hNegEval)
         rw [hZn, hZMEq]
         exact native_seq_indexof_le_len_sub_pat_of_pat_le_len
@@ -2948,7 +2918,7 @@ private theorem str_arith_entail_is_approx_int_eval_order_bool
                   Term.Boolean true := by
               simpa [__eo_not, native_not, SmtEval.native_not] using hL1
             rcases eo_requires_true hReq with ⟨hCoeffEqCond, hBody⟩
-            have hCoeffEqTerms := eo_eq_true_eq hCoeffEqCond
+            have hCoeffEqTerms := (support_eq_of_eo_eq_true _ _ hCoeffEqCond).symm
             rcases mult_int_eval_decomp M hM n1
                 (Term.Apply (Term.Apply (Term.UOp UserOp.mult) n3) (Term.Numeral 1))
                 zn hNInt hNEval with
@@ -3026,7 +2996,7 @@ private theorem str_arith_entail_is_approx_int_eval_order_bool
                   Term.Boolean true := by
               simpa [__eo_not, native_not, SmtEval.native_not] using hL1
             rcases eo_requires_true hReq with ⟨hCoeffEqCond, hBody⟩
-            have hCoeffEqTerms := eo_eq_true_eq hCoeffEqCond
+            have hCoeffEqTerms := (support_eq_of_eo_eq_true _ _ hCoeffEqCond).symm
             rcases mult_int_eval_decomp M hM n1
                 (Term.Apply (Term.Apply (Term.UOp UserOp.mult) n3) (Term.Numeral 1))
                 zn hNInt hNEval with

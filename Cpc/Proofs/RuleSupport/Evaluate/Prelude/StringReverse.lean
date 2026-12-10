@@ -32,14 +32,13 @@ theorem EvaluateProofInternal.strCharChain_get_nil :
     ∀ s : native_String,
       __eo_get_nil_rec (Term.UOp UserOp.str_concat)
         (EvaluateProofInternal.strCharChain s) = Term.String []
-  | [] => by
-      simp [EvaluateProofInternal.strCharChain, __eo_get_nil_rec, __eo_is_list_nil,
-        __eo_is_list_nil_str_concat, __eo_eq, __eo_requires,
-        native_ite, native_teq, native_not]
+  | [] => rfl
   | _c :: cs => by
-      simp [EvaluateProofInternal.strCharChain, __eo_get_nil_rec, __eo_requires,
-        native_ite, native_teq, native_not]
-      exact EvaluateProofInternal.strCharChain_get_nil cs
+      change __eo_requires (Term.UOp UserOp.str_concat) (Term.UOp UserOp.str_concat)
+          (__eo_get_nil_rec (Term.UOp UserOp.str_concat)
+            (EvaluateProofInternal.strCharChain cs)) = Term.String []
+      rw [EvaluateProofInternal.strCharChain_get_nil cs]
+      rfl
 
 theorem EvaluateProofInternal.strCharChain_ne_stuck :
     ∀ s : native_String, EvaluateProofInternal.strCharChain s ≠ Term.Stuck
@@ -306,14 +305,6 @@ theorem EvaluateProofInternal.str_leq_eval_rec_strCharChain :
           change decide ((c : Int) < (d : Int)) = false
           exact decide_eq_false hnotInt
 
-theorem EvaluateProofInternal.eo_is_str_false_of_not_string
-    (t : Term)
-    (hNotString : ∀ s : native_String, t ≠ Term.String s) :
-    __eo_is_str t = Term.Boolean false := by
-  cases t <;>
-    simp [__eo_is_str, __eo_is_str_internal, native_teq, native_and,
-      native_not] at hNotString ⊢
-
 theorem EvaluateProofInternal.str_rev_result_string
     {s : native_String}
     (hNe :
@@ -356,9 +347,8 @@ theorem EvaluateProofInternal.str_rev_result_non_string
               (__str_flatten (__str_nary_intro t)))))
         (__eo_mk_apply (Term.UOp UserOp.str_rev) t) =
       Term.Apply (Term.UOp UserOp.str_rev) t := by
-  rw [EvaluateProofInternal.eo_is_str_false_of_not_string t hNotString, eo_ite_false]
-  exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-    (by intro h; cases h) hTNe
+  rw [eo_is_str_eq_false_of_not_string t (fun ⟨s, hs⟩ => hNotString s hs), eo_ite_false]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) hTNe
 
 theorem EvaluateProofInternal.str_leq_result_strings
     {s t : native_String}
@@ -423,15 +413,15 @@ theorem EvaluateProofInternal.str_leq_result_non_strings
   have hGuard :
       __eo_and (__eo_is_str s) (__eo_is_str t) =
         Term.Boolean false := by
-    cases s <;> cases t <;>
-      simp [__eo_is_str, __eo_is_str_internal, __eo_and, native_teq,
-        native_and, native_not] at hNotBoth hsNe htNe ⊢
+    by_cases hs : ∃ sx, s = Term.String sx
+    · obtain ⟨sx, rfl⟩ := hs
+      rw [eo_is_str_eq_false_of_not_string t (fun ⟨sy, hy⟩ => hNotBoth ⟨sx, sy, rfl, hy⟩)]
+      rfl
+    · rw [eo_is_str_eq_false_of_not_string s hs]
+      rfl
   rw [hGuard, eo_ite_false]
-  rw [EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck
-    (Term.UOp UserOp.str_leq) s (by intro h; cases h) hsNe]
-  exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck
-    (Term.Apply (Term.UOp UserOp.str_leq) s) t
-    (by intro h; cases h) htNe
+  rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.str_leq) (by intro h; cases h) hsNe]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) htNe
 
 theorem EvaluateProofInternal.eo_str_rev_result_arg_typeof_seq
     (t U : Term) :
@@ -526,9 +516,8 @@ theorem EvaluateProofInternal.str_to_lower_result_non_string
           (Term.Boolean true))
         (__eo_mk_apply (Term.UOp UserOp.str_to_lower) t) =
       Term.Apply (Term.UOp UserOp.str_to_lower) t := by
-  rw [EvaluateProofInternal.eo_is_str_false_of_not_string t hNotString, eo_ite_false]
-  exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-    (by intro h; cases h) hTNe
+  rw [eo_is_str_eq_false_of_not_string t (fun ⟨s, hs⟩ => hNotString s hs), eo_ite_false]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) hTNe
 
 theorem EvaluateProofInternal.str_to_upper_result_non_string
     {t : Term}
@@ -539,7 +528,6 @@ theorem EvaluateProofInternal.str_to_upper_result_non_string
           (Term.Boolean false))
         (__eo_mk_apply (Term.UOp UserOp.str_to_upper) t) =
       Term.Apply (Term.UOp UserOp.str_to_upper) t := by
-  rw [EvaluateProofInternal.eo_is_str_false_of_not_string t hNotString, eo_ite_false]
-  exact EvaluateProofInternal.eo_mk_apply_eq_apply_of_args_ne_stuck _ _
-    (by intro h; cases h) hTNe
+  rw [eo_is_str_eq_false_of_not_string t (fun ⟨s, hs⟩ => hNotString s hs), eo_ite_false]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) hTNe
 

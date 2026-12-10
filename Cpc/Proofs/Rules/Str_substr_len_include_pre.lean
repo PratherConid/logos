@@ -481,7 +481,7 @@ private theorem facts___eo_prog_str_substr_len_include_pre_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hNEval,
           smtx_eval_str_len_term_eq, hS1Eval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq (Int.ofNat (native_unpack_seq ss1).length) ni =
               true := by

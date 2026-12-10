@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -40,17 +41,6 @@ private abbrev substrRangeLhs (s n m : Term) : Term :=
 private abbrev substrRangeConclusion (s n m : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (substrRangeLhs s n m)) m
 
-private theorem eo_typeof_str_substr_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  -- Only the `Seq, Int, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_substr at h
-  split at h
-  next U => exact ⟨U, rfl, rfl, rfl⟩
-  next => exact absurd rfl h
-
 private theorem eo_typeof_str_len_str_substr_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_len (__eo_typeof_str_substr A B C) ≠ Term.Stuck) :
@@ -60,7 +50,7 @@ private theorem eo_typeof_str_len_str_substr_args_of_ne_stuck
     apply h
     rw [hStuck]
     simp [__eo_typeof_str_len]
-  exact eo_typeof_str_substr_args_of_ne_stuck A B C hSubstr
+  exact RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck A B C hSubstr
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -93,11 +83,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_extract_len_le_arg_of_nonneg
     (xs : List SmtValue) (i n : native_Int) :
@@ -191,30 +176,6 @@ private theorem native_seq_extract_length_eq_of_in_range
   · exact native_seq_extract_len_le_arg_of_nonneg xs i n hn
   · exact native_seq_extract_len_ge_arg_of_in_range xs i n hi hn hrange
 
-private theorem eqs_of_requires5_and_eq_true_not_stuck
-    (x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 B : Term) :
-    __eo_requires
-        (__eo_and
-          (__eo_and
-            (__eo_and
-              (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-              (__eo_eq x3 y3))
-            (__eo_eq x4 y4))
-          (__eo_eq x5 y5))
-        (Term.Boolean true) B ≠ Term.Stuck ->
-    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 ∧ y5 = x5 := by
-  intro hProg
-  rcases RuleProofs.eo_and_eq_true_args _ _
-      (support_eo_requires_cond_eq_of_non_stuck hProg) with ⟨h1234, h5⟩
-  rcases RuleProofs.eo_and_eq_true_args _ _ h1234 with ⟨h123, h4⟩
-  rcases RuleProofs.eo_and_eq_true_args _ _ h123 with ⟨h12, h3⟩
-  rcases RuleProofs.eo_and_eq_true_args _ _ h12 with ⟨h1, h2⟩
-  exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
-    RuleProofs.eq_of_eo_eq_true x2 y2 h2,
-    RuleProofs.eq_of_eo_eq_true x3 y3 h3,
-    RuleProofs.eq_of_eo_eq_true x4 y4 h4,
-    RuleProofs.eq_of_eo_eq_true x5 y5 h5⟩
-
 private theorem prog_str_len_substr_in_range_info
     (s n m Pn Pm Pr : Term)
     (hProg :
@@ -239,7 +200,7 @@ private theorem prog_str_len_substr_in_range_info
     cases heqM
     cases heqR
     have hGuard := support_eo_requires_cond_eq_of_non_stuck hProg
-    rcases eqs_of_requires5_and_eq_true_not_stuck
+    rcases eqs_of_eo_requires_and5_eq_ne_stuck
         _ _ _ _ _ _ _ _ _ _ _ hProg with
       ⟨hn0, hm0, hs0, hn1, hm1⟩
     subst_vars
@@ -368,7 +329,7 @@ private theorem facts___eo_prog_str_len_substr_in_range_impl
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hNEval,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 ni = true := by
           simpa [__smtx_model_eval_geq, __smtx_model_eval_leq,
             __smtx_model_eval_eq, native_veq] using hEval
@@ -383,7 +344,7 @@ private theorem facts___eo_prog_str_len_substr_in_range_impl
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hMEval,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 mi = true := by
           simpa [__smtx_model_eval_geq, __smtx_model_eval_leq,
             __smtx_model_eval_eq, native_veq] using hEval
@@ -403,7 +364,7 @@ private theorem facts___eo_prog_str_len_substr_in_range_impl
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, hSEval, model_eval_plus_eq,
           hNEval, model_eval_plus_eq, hMEval,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq
               (native_zplus ni (native_zplus mi 0))

@@ -388,7 +388,7 @@ theorem EvaluateProofInternal.native_int_log_rec10_pow_bound :
   | 0, remaining, hLe, _hPos => by
       omega
   | fuel + 1, remaining, hLe, hPos => by
-      rw [impl_native_int_log_rec]
+      simp only [impl_native_int_log_rec]
       by_cases hLt : remaining < 10
       · rw [ite_eq_left hLt]
         simpa using hLt

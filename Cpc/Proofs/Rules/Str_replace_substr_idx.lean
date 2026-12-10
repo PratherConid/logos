@@ -76,18 +76,6 @@ private abbrev premise (x t ts j : Term) : Term :=
               (Term.Numeral 0))))))
     (Term.Boolean true)
 
-private theorem fne {f x : Term} (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    f ≠ Term.Stuck :=
-  eo_mk_apply_fun_ne_stuck_of_ne_stuck f x h
-
-private theorem ane {f x : Term} (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    x ≠ Term.Stuck :=
-  eo_mk_apply_arg_ne_stuck_of_ne_stuck f x h
-
-private theorem mk {f x : Term} (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x :=
-  eo_mk_apply_eq_apply_of_ne_stuck f x h
-
 private theorem ne_of_is_list {a : Term}
     (h : __eo_is_list Term.str_concat a = Term.Boolean true) :
     a ≠ Term.Stuck := by
@@ -129,40 +117,46 @@ private theorem program_info
     have hBig := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hProg
     rw [eo_requires_eq_result_of_ne_stuck _ _ _ hProg]
     -- peel the outer equality
-    have hA := fne hBig
-    have hL := ane hA
-    have hR := ane hBig
+    have hA := eo_mk_apply_fun_ne_stuck_of_ne _ _ hBig
+    have hL := eo_mk_apply_arg_ne_stuck_of_ne _ _ hA
+    have hR := eo_mk_apply_arg_ne_stuck_of_ne _ _ hBig
     -- left side
-    have hL1 := fne hL
-    have hL2 := ane hL1
-    have hLj := ane hL2
+    have hL1 := eo_mk_apply_fun_ne_stuck_of_ne _ _ hL
+    have hL2 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hL1
+    have hLj := eo_mk_apply_arg_ne_stuck_of_ne _ _ hL2
     -- right side
-    have hR1 := fne hR
-    have hR2 := ane hR1
-    have hRj := ane hR2
+    have hR1 := eo_mk_apply_fun_ne_stuck_of_ne _ _ hR
+    have hR2 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hR1
+    have hRj := eo_mk_apply_arg_ne_stuck_of_ne _ _ hR2
     rcases eo_list_concat_lists_of_ne_stuck _ _ _ hLj with ⟨htsList, hTailJList⟩
     rcases eo_list_concat_lists_of_ne_stuck _ _ _ hRj with ⟨_, hTailRList⟩
     have hTJ := ne_of_is_list hTailJList
     have hTR := ne_of_is_list hTailRList
-    have hNil := ane hTJ
-    have hTR1 := fne hTR
-    have hTR2 := ane hTR1
-    have hE := ane hTR2
-    have hE1 := ane hE
-    have hE2 := ane hE1
-    have hE3 := fne hE2
-    have hN := ane hE3
-    have hN1 := ane hN
-    have hSE := ane hN1
-    rw [mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3, mk hN, mk hN1]
-      at hTailRList
-    rw [mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3, mk hN, mk hN1]
-      at hRj
-    rw [mk hTJ] at hTailJList
-    rw [mk hTJ] at hLj
-    rw [mk hBig, mk hA, mk hL, mk hL1, mk hL2, mk hR, mk hR1, mk hR2]
-    rw [mk hTJ, mk hTR, mk hTR1, mk hTR2, mk hE, mk hE1, mk hE2, mk hE3,
-      mk hN, mk hN1]
+    have hNil := eo_mk_apply_arg_ne_stuck_of_ne _ _ hTJ
+    have hTR1 := eo_mk_apply_fun_ne_stuck_of_ne _ _ hTR
+    have hTR2 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hTR1
+    have hE := eo_mk_apply_arg_ne_stuck_of_ne _ _ hTR2
+    have hE1 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hE
+    have hE2 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hE1
+    have hE3 := eo_mk_apply_fun_ne_stuck_of_ne _ _ hE2
+    have hN := eo_mk_apply_arg_ne_stuck_of_ne _ _ hE3
+    have hN1 := eo_mk_apply_arg_ne_stuck_of_ne _ _ hN
+    have hSE := eo_mk_apply_arg_ne_stuck_of_ne _ _ hN1
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR, eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR1,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR2, eo_mk_apply_apply_eq_of_ne_stuck _ _ hE,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hE1, eo_mk_apply_apply_eq_of_ne_stuck _ _ hE2,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hE3, eo_mk_apply_apply_eq_of_ne_stuck _ _ hN,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hN1] at hTailRList hRj
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hTJ] at hTailJList hLj
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hBig, eo_mk_apply_apply_eq_of_ne_stuck _ _ hA,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hL, eo_mk_apply_apply_eq_of_ne_stuck _ _ hL1,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hL2, eo_mk_apply_apply_eq_of_ne_stuck _ _ hR,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hR1, eo_mk_apply_apply_eq_of_ne_stuck _ _ hR2]
+    rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hTJ, eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR1, eo_mk_apply_apply_eq_of_ne_stuck _ _ hTR2,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hE, eo_mk_apply_apply_eq_of_ne_stuck _ _ hE1,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hE2, eo_mk_apply_apply_eq_of_ne_stuck _ _ hE3,
+      eo_mk_apply_apply_eq_of_ne_stuck _ _ hN, eo_mk_apply_apply_eq_of_ne_stuck _ _ hN1]
     exact ⟨rfl, htsList, hTailJList, hTailRList, hLj, hRj, hSE, rfl⟩
   · intro h; exact False.elim (h rfl)
 

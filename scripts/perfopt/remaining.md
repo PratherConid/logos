@@ -1,32 +1,33 @@
 # What is still slow
 
-Measured on branch `opt-slow-theorems` (December 2026), single-threaded, with the profiling flags.
-The `StrInReConsume` row was measured again after the follow-ups of branch `proof-opt`, with
-`time_file.py`.
+Measured on 2026-12-09 after the second pass (branch `proof-opt-2-2`), in a clean build with 8
+Lean processes of one thread each and the profiler on at 1 s (see `second-pass.md`).
 
-- **The whole proof** (890 modules) builds in 1.7 h (6,055 s).
-- **7 commands** are still at 10 s or more. They are listed below.
-- **The slowest module**, `Closed/Support` (208 s), has none of them: its time is spread over 372
-  theorems.
+- **The whole proof** (929 modules) builds in 949 s with 8 processes. Its modules take 3,867 s
+  together.
+- **11 commands** are still at 10 s or more. They are listed below. Each one was at 10 s or more
+  before the second half of the pass too, in the build of `06bfc7b1`.
+- **The slowest proof module,** `Rules/Aci_norm` (86 s), has none of them. Its slowest command
+  takes 2.0 s.
 
 ## Commands of 10 s or more
 
 | Command | Time | Why |
 |---|---|---|
-| `Translation/Base.eo_to_smt_boolean` | 48.7 s | intended: it makes `__eo_to_smt.eq_def` and the arm equations once, for every module below |
-| `ModelEval.model_eval_boolean_eq`, `ModelEval.typeof_boolean_eq` | 21.0 s, 19.6 s | intended: the same for `__smtx_model_eval` and `__smtx_typeof` |
-| `Rules/Bv_extract_mult_leading_bit.facts_bvExtractMultLeadingProgram` | 42.8 s | generator: the program's match splitter (16 discriminants) |
-| `BvConcatPullupSupport.bvConcatPullup3_premise_shape` | 21.4 s | generator: the program's match splitter |
-| `StrInReConsume/Basic.str_re_consume_rec_re_none_eq` | 11.3 s | intended: it makes `__str_re_consume_rec`'s equation lemmas once, for the arm theorems of `Basic` that Semantics, Reverse and Normalization rewrite with |
-| `Rules/Str_in_re_eval.cmd_step_str_in_re_eval_properties` | 10.1 s | borderline: 9.2 s in an earlier build |
-
-Four more measured 9–11 s across builds:
-- `Evaluate/Typeof.run_evaluate_typeof_apply_uop`;
-- `Evaluate/SoundFinal.run_evaluate_sound_active_apply_core`;
-- `TypedListSubstitutionSupport.eo_typeof_typed_list_cons_tail_typed_of_typed`;
-- `Substitute/SubstitutePreservationTernaryBviteOps.eo_typeof_bvite_arg_types_of_ne_stuck`.
+| `Translation/Base.eo_to_smt_boolean` | 49.4 s | intended: it makes `__eo_to_smt.eq_def` and the arm equations once, for every module below |
+| `ModelEval.model_eval_boolean_eq`, `ModelEval.typeof_boolean_eq` | 22.0 s, 20.8 s | intended: the same for `__smtx_model_eval` and `__smtx_typeof` |
+| `Rules/Bv_extract_mult_leading_bit.facts_bvExtractMultLeadingProgram` | 45.2 s | generator: the program's match splitter (16 discriminants) |
+| `BvConcatPullupSupport.bvConcatPullup3_premise_shape`, `bvConcatPullup2_premise_shape` | 24.8 s, 11.1 s | generator: the program's match splitter |
+| `BvExtractConcatSupport.prog_bv_extract_concat_2_other_eq`, `BvExtractSignExtend2Support.prog_bv_extract_sign_extend_2_other_eq`, `BvMultPow2NarySupport.prog_bv_mult_pow2_2_other_eq` | 11.9 s, 11.4 s, 10.2 s | generator: each states its program's stuck fall-through arm, so it makes the program's match splitter |
+| `StrInReConsume/Basic.str_re_consume_rec_re_none_eq` | 18.1 s | intended: it makes `__str_re_consume_rec`'s equation lemmas once, for the arm theorems of `Basic` that Semantics, Reverse and Normalization rewrite with |
+| `StrInReConsume/Reverse.str_re_consume_rec_unrev_semantic_local` | 10.3 s | borderline (11.3 s before the second half): one functional induction over `__str_re_consume_rec`'s mutual block, 24 cases in 628 lines |
 
 The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the support modules.
+
+Of the 28 commands of 5–10 s, 20 have the same cause as the generator rows above: 10 stuck
+fall-through arms (`prog_*_other_eq`, and `prog_bv_rotate_right_eliminate_1_x_stuck_eq`), and 10
+lemmas that unfold a large program and make its equation lemmas or splitter (`*_premise_shape`,
+`*_info`, `bv_rotate_left_decomp_program_eq_term_of_ne_stuck`).
 
 ## Follow-ups
 
@@ -34,10 +35,58 @@ The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the s
 - Expose the bodies of `__eo_typeof` and `__run_evaluate`, so that their equation lemmas can be
   made once and shared.
 - Split the `Stuck` checks out of the large program matches, so that their splitters are small.
+  That is the cause of 6 of the 11 commands above and 20 of the 28 commands of 5–10 s, and of
+  `StrReplaceFindSupport.prog_base_info` (4.5 s).
+- Split `RuleLemmas.cmd_step_proven_facts_of_invariants` (3,188 lines), which the generator
+  writes, into theorems of at most 1,500 lines. Then remove `Proofs/RuleLemmas.lean` from
+  `LONG_GENERATED_SKIPPED` in `scripts/check-proof-performance.py` (its TODO), so that check 4
+  covers it.
 - Make each long arm of a match function a definition of its own. The match function and the
   arm's theorem then both use it, and the theorem states `f pattern = f_arm args` without
   restating the arm. For now, proofs unfold such an arm in place with `simp only [f]` (see the
   `f.eq_N` item below). It may need changes to Ethos, so it waits.
+
+**Proofs under 10 s with a known cause** (time), from the second pass's agents:
+- `BvNaryXorSupport.nil_payload_eq_zero`, `BvNaryOrSupport.nil_payload_eq_zero` and
+  `BvNaryAndSupport.nil_payload_is_allOnes`, 5.7–5.8 s each: `cases nil <;> simp [__eo_is_list_nil,
+  …]` runs a `simp` with many definitions on each of `Term`'s constructors. The arms in
+  `Proofs/EoArms.lean` may avoid the split.
+- `SequenceSupport.smt_term_result_seq_components_wf_of_non_none`, 5.4 s: a catch-all
+  `all_goals simp` on about 115 `SmtTerm` goals. `simp only` doesn't close them, so it needs a
+  new structure.
+- `Closed/Support.smt_model_eval_eq_of_closedIn_lt`, 3.7 s: `simp [__smtx_model_eval]` in about
+  30 arms (see "`simp [f]` in many goals" in `fixes.md`).
+- `Rules/Bv_bitwise_slicing.bv_mk_bitwise_slicing_rec_f_stuck_eq`, 2.4 s.
+- `cases` on an operator with a `simp` for each, 1–2.3 s:
+  - `ArithMultSupport`'s `mk_arith_mult_pos_unfold_of_rel` and
+    `mk_arith_mult_pos_stuck_of_not_rel`;
+  - `Rules/Distinct_elim`'s `mk_distinct_elim_rec_eval` and `mk_distinct_elim_eval`;
+  - the `typeof_extract_diag_*` lemmas of `Rules/Bv_smod_eliminate` and
+    `Rules/Uf_sbv_to_int_elim`, over all of `UserOp`.
+- `Rules/Aci_norm`: `aciOrClause_of_is_list_true` and `aciAndClause_of_is_list_true` (2.0 and
+  1.9 s) are hidden product splits; the `aci{Or,And}_get_ai_norm_rec_{structural,true_iff}` lemmas
+  take 1.2–1.4 s each.
+- `Rules/Quant_miniscope_or.mini_or_of_is_true`, 1.9 s: functional induction over the mutual
+  block of `__is_quant_miniscope_or`. Induct on a bound of the measure instead.
+- `Closed/IsClosedRec`: some commands of 1–2.6 s do `cases op` and then `all_goals exact` with one
+  generic proof. Build that proof once, before `cases op`.
+
+**Shared lemmas left** (code quality), from the second pass's shared-lemma batch:
+- **Public duplicates that are still used:** `BvExtractRewriteSupport`'s
+  `bv_extract_support_{and,eq}_true`, `SequenceSupport`'s `eo_mk_apply_*`, `CnfSupport`'s
+  `typeof_or_eq_bool_{left,right}` (used by the four `Bool_*` rules), and `StrInReEvalSupport`'s
+  `eo_requires_*`. Point their uses at the lemmas of `Proofs/EoArms.lean` or `RuleProofs`, then
+  delete them.
+- **Private copies that can't be shared:** `StrInReEvalSupport`'s `native_re_nullable_mk_*`. An
+  import of their home module would clash with names the module already has.
+
+**Dead code** (code quality): about 7,500 lines of old proofs are kept in block comments:
+- `Translation/EoTypeofCore` (2,468 and 1,675 lines), `Translation/Inversions` (827) and
+  `StringEagerReductionSupport` (304) in Cpc;
+- `Rules/Str_in_re_concat_star_char` (291 and 137) in Cpc;
+- `Translation/EoTypeof` (1,324) and `Translation/Typeof` (521) in CpcMini.
+
+Delete them (ask first).
 
 **Generated names in proofs** (from before the pass; code quality, not time):
 - **Done:** the arms of `__smtx_model_eval` and `__smtx_typeof` (1,960 uses). Proofs name them:
@@ -73,40 +122,17 @@ The module paths are under `Cpc/Proofs/`, or `Cpc/Proofs/RuleSupport/` for the s
   - `Cong/ValueRel`'s `eo_typeof_apply_arg_stuck`;
   - the `bv_ite_*` wrappers, which fold the arm's right side into local definitions.
 
-**Proofs over 1,000 lines** (code quality, not time), then a CI check against them:
-- **The measure:** a theorem's non-blank lines, from `theorem` to the next top-level command.
-- **The proofs:** 17 theorems are over 1,000 lines, all in `Cpc/Proofs`. The longest are case
-  splits with a branch a constructor: `run_evaluate_typeof_apply_binary_uop` is one
-  `cases op with` over 45 binary operators.
+- **Left:** 45 `case h_<n>` tags, the names `split` gives its arms, in 5 files:
+  `BvBitblastSupport` (28), `Translation/Apply` (6), `Rules/Uf_bv2nat_geq_elim` (5),
+  `ResolutionSupport` (3) and `Rules/Seq_eval_op` (3). Like an `eq_N`, a tag is numbered by the
+  arm's position, so it changes meaning when the arms are reordered. Close each arm with `next`,
+  then add the tags to check 6.
 
-  | Theorem | Lines |
-  |---|---|
-  | `Evaluate/Typeof.run_evaluate_typeof_apply_binary_uop` | 3,842 |
-  | `SubstitutePreservationSupport.substitute_simul_special_head_preserves` | 3,577 |
-  | `SubstitutePreservationSupport.substitute_simul_apply_apply_head_preserves` | 3,514 |
-  | `RuleLemmas.cmd_step_proven_facts_of_invariants` (generated) | 3,147 |
-  | `Rules/Aci_norm.smt_value_rel_of_aci_norm_eq_true_normal_forms` | 2,361 |
-  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply` | 1,890 |
-  | `StrInReConsume/Reverse.str_re_consume_rec_unrev_semantic_local` | 1,822 |
-  | `Cong/TrueSpine.congTrueSpine_eq_true` | 1,704 |
-  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder_binary_uop` | 1,683 |
-  | `Cong/TypeSpine.congTypeSpine_eq_has_bool_type` | 1,617 |
-  | `SubstituteSimulEvalSupport.substitute_simul_eval_nonbinder` | 1,317 |
-  | `Evaluate/Typeof.run_evaluate_typeof_apply_uop` | 1,278 |
-  | `Rules/Concat_eq.step_concat_eq_core` | 1,255 |
-  | `StrReplaceReAllCaseSupport.str_replace_re_all_reduction_pred_true` | 1,101 |
-  | `RelCoincidenceSupport.smt_model_eval_rel_of_var_rel_lt` | 1,074 |
-  | `Translation/Full.eo_to_smt_typeof_matches_translation_and_valid` | 1,073 |
-  | `Translation/Apply.eo_to_smt_typeof_matches_translation_apply_uop_application_head_obligation` | 1,030 |
-- **The fix:** split each into theorems of at most 1,000 lines, such as one a branch (or a group
-  of similar branches) that the original theorem then cases into. Keep them in the same module:
-  a function of `Cpc/Logos.lean` named in another module has its equation lemmas made again
-  there. Time each module before and after (`time_file.py`), since a split can be slower.
-  `RuleLemmas` is generated: splitting it is a generator change (ask first).
-- **The check:** a textual script, like `scripts/check-rule-style.sh`, run in the
-  `proof-modularity` group of `scripts/run-ci.sh` (no build needed). It fails on a theorem over
-  1,000 lines, except the ones it lists, each with a TODO, as `check-command-heartbeats.py` does. It
-  can go in before the splits, listing the theorems above; each split then removes one.
+**Proofs over 1,000 lines:** done in the second pass. The 16 hand-written ones were split, and
+check 3 of `scripts/check-proof-performance.py` fails on a new one. Check 4 fails on a
+generated theorem over 1,500 lines. Only the generated
+`RuleLemmas.cmd_step_proven_facts_of_invariants` is left, and check 4 skips its file until the
+generator splits it (see the generator items).
 
 **The repo-wide `maxHeartbeats` increase** (time and robustness):
 - **The increase:** Lean's default is 200,000 (thousands of heartbeats, i.e. small allocations).

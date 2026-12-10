@@ -337,27 +337,27 @@ private theorem bvExtractMultLeadingMatchGuard_eqs
     r18 = yi ∧ r19 = low ∧ r20 = w ∧ r21 = high ∧ r22 = low := by
   unfold bvExtractMultLeadingMatchGuard at hGuard
   dsimp only [List.foldl] at hGuard
-  rcases eo_and_eq_true_cases hGuard with ⟨g21, e22⟩
-  rcases eo_and_eq_true_cases g21 with ⟨g20, e21⟩
-  rcases eo_and_eq_true_cases g20 with ⟨g19, e20⟩
-  rcases eo_and_eq_true_cases g19 with ⟨g18, e19⟩
-  rcases eo_and_eq_true_cases g18 with ⟨g17, e18⟩
-  rcases eo_and_eq_true_cases g17 with ⟨g16, e17⟩
-  rcases eo_and_eq_true_cases g16 with ⟨g15, e16⟩
-  rcases eo_and_eq_true_cases g15 with ⟨g14, e15⟩
-  rcases eo_and_eq_true_cases g14 with ⟨g13, e14⟩
-  rcases eo_and_eq_true_cases g13 with ⟨g12, e13⟩
-  rcases eo_and_eq_true_cases g12 with ⟨g11, e12⟩
-  rcases eo_and_eq_true_cases g11 with ⟨g10, e11⟩
-  rcases eo_and_eq_true_cases g10 with ⟨g9, e10⟩
-  rcases eo_and_eq_true_cases g9 with ⟨g8, e9⟩
-  rcases eo_and_eq_true_cases g8 with ⟨g7, e8⟩
-  rcases eo_and_eq_true_cases g7 with ⟨g6, e7⟩
-  rcases eo_and_eq_true_cases g6 with ⟨g5, e6⟩
-  rcases eo_and_eq_true_cases g5 with ⟨g4, e5⟩
-  rcases eo_and_eq_true_cases g4 with ⟨g3, e4⟩
-  rcases eo_and_eq_true_cases g3 with ⟨g2, e3⟩
-  rcases eo_and_eq_true_cases g2 with ⟨e1, e2⟩
+  rcases eo_and_eq_true_both hGuard with ⟨g21, e22⟩
+  rcases eo_and_eq_true_both g21 with ⟨g20, e21⟩
+  rcases eo_and_eq_true_both g20 with ⟨g19, e20⟩
+  rcases eo_and_eq_true_both g19 with ⟨g18, e19⟩
+  rcases eo_and_eq_true_both g18 with ⟨g17, e18⟩
+  rcases eo_and_eq_true_both g17 with ⟨g16, e17⟩
+  rcases eo_and_eq_true_both g16 with ⟨g15, e16⟩
+  rcases eo_and_eq_true_both g15 with ⟨g14, e15⟩
+  rcases eo_and_eq_true_both g14 with ⟨g13, e14⟩
+  rcases eo_and_eq_true_both g13 with ⟨g12, e13⟩
+  rcases eo_and_eq_true_both g12 with ⟨g11, e12⟩
+  rcases eo_and_eq_true_both g11 with ⟨g10, e11⟩
+  rcases eo_and_eq_true_both g10 with ⟨g9, e10⟩
+  rcases eo_and_eq_true_both g9 with ⟨g8, e9⟩
+  rcases eo_and_eq_true_both g8 with ⟨g7, e8⟩
+  rcases eo_and_eq_true_both g7 with ⟨g6, e7⟩
+  rcases eo_and_eq_true_both g6 with ⟨g5, e6⟩
+  rcases eo_and_eq_true_both g5 with ⟨g4, e5⟩
+  rcases eo_and_eq_true_both g4 with ⟨g3, e4⟩
+  rcases eo_and_eq_true_both g3 with ⟨g2, e3⟩
+  rcases eo_and_eq_true_both g2 with ⟨e1, e2⟩
   exact ⟨support_eq_of_eo_eq_true xin r1 e1,
     support_eq_of_eo_eq_true x r2 e2,
     support_eq_of_eo_eq_true xi r3 e3,

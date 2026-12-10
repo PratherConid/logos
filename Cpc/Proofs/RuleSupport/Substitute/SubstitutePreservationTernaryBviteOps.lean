@@ -32,34 +32,16 @@ private theorem eo_typeof_bvite_arg_types_of_ne_stuck
     subst Y
     apply h
     cases X <;> rfl
-  have hCTy :
-      C = Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
-    cases C <;> simp [__eo_typeof_bvite, hXNN, hYNN] at h ⊢
-    case Apply f w =>
-      cases f <;> simp [__eo_typeof_bvite, hXNN, hYNN] at h ⊢
-      case UOp op =>
-        cases op <;> simp [__eo_typeof_bvite, hXNN, hYNN] at h ⊢
-        case BitVec =>
-          cases w <;> simp [__eo_typeof_bvite, hXNN, hYNN] at h ⊢
-          case Numeral n =>
-            by_cases hn : n = 1
-            · subst n
-              rfl
-            · exfalso
-              apply h
-              simp [__eo_typeof_bvite, __eo_requires, __eo_eq, native_ite,
-                native_teq, native_not, hn]
-  have hReq :
-      __eo_requires (__eo_eq X Y) (Term.Boolean true) X ≠
-        Term.Stuck := by
-    rw [hCTy] at h
-    cases X <;> cases Y <;>
-      simp_all [__eo_typeof_bvite, __eo_requires, __eo_eq, native_ite,
-        native_teq]
-  have hYX : Y = X :=
-    support_eq_of_eo_eq_true X Y
-      (support_eo_requires_cond_eq_of_non_stuck hReq)
-  exact ⟨hCTy, hXNN, hYNN, hYX⟩
+  -- Only the `BitVec 1` arm avoids the `Stuck` arms, and its `__eo_requires`
+  -- check gives `Y = X`.
+  unfold __eo_typeof_bvite at h
+  split at h
+  next => contradiction
+  next => contradiction
+  next =>
+    exact ⟨rfl, hXNN, hYNN,
+      support_eq_of_eo_eq_true X Y (support_eo_requires_cond_eq_of_non_stuck h)⟩
+  next => contradiction
 
 theorem substitute_simul_bvite_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}

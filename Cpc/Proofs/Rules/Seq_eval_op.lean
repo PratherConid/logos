@@ -2130,12 +2130,6 @@ private theorem smtx_model_eval_seq_unit_term (M : SmtModel) (e : Term) :
             (__smtx_model_eval M (__eo_to_smt e)))))
   simp [__smtx_model_eval]
 
-private theorem smtx_model_eval_seq_nth_term
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_nth x y) =
-      __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 private theorem str_value_len_concat_head_seq_unit (x y : Term)
     (h : __str_value_len (mkConcat x y) ≠ Term.Stuck) :
     ∃ e, x = Term.Apply (Term.UOp UserOp.seq_unit) e := by
@@ -2368,7 +2362,7 @@ private theorem seq_element_list_nth_intro_seq_empty_stuck
               (Term.Apply (Term.UOp UserOp.Seq) U))) n) =
       Term.Stuck := by
   simpa [__str_nary_intro, __eo_list_singleton_intro, __eo_is_list,
-    __eo_get_nil_rec, __eo_is_ok, __eo_is_list_nil,
+    __eo_get_nil_rec, __eo_is_ok, eo_is_list_nil_str_concat_eq,
     __eo_is_list_nil_str_concat, __eo_requires, native_ite,
     SmtEval.native_ite, native_teq, native_not, SmtEval.native_not]
     using seq_element_list_nth_seq_empty_stuck U n
@@ -5543,7 +5537,7 @@ private theorem smt_value_rel_elim_rev_seq_unit_list
         have hNil :
             __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
               Term.Boolean true := by
-          simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat,
+          simp [nil, eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat,
             __eo_eq, native_teq]
         have hRevCons :
             __eo_list_rev (Term.UOp UserOp.str_concat) (mkConcat head nil) ≠
@@ -5563,7 +5557,7 @@ private theorem smt_value_rel_elim_rev_seq_unit_list
               hRevCons hElimCons⟩
     | cons ch rest =>
         simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_ok,
-          __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
+          eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat, __eo_eq,
           native_teq, native_ite, SmtEval.native_ite, native_not,
           SmtEval.native_not] at hTailList
   · subst ss
@@ -5670,7 +5664,7 @@ private theorem smt_value_rel_elim_rev_seq_unit_list
     have hNil :
         __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
           Term.Boolean true := by
-      simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat]
+      simp [nil, eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat]
     have hRevCons :
         __eo_list_rev (Term.UOp UserOp.str_concat) (mkConcat head nil) ≠
           Term.Stuck :=
@@ -5689,7 +5683,7 @@ private theorem smt_value_rel_elim_rev_seq_unit_list
           hRevCons hElimCons⟩
   · subst ss
     simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_ok,
-      __eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq, native_teq,
+      eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat, __eo_eq, native_teq,
       native_ite, SmtEval.native_ite, native_not, SmtEval.native_not]
       at hTailList
 termination_by ss
@@ -5757,7 +5751,7 @@ private theorem smt_value_rel_elim_rev_str_nary_intro_to_str_rev
     have hNil :
         __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
           Term.Boolean true := by
-      simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat]
+      simp [nil, eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat]
     have hNotConcat : ¬ ∃ head tail : Term, nil = mkConcat head tail := by
       intro hConcat
       rcases hConcat with ⟨head, tail, hEq⟩
@@ -5986,7 +5980,7 @@ private theorem seq_eval_sound_seq_nth
       (__smtx_model_eval M (__eo_to_smt e))
       (__smtx_model_eval M
         (SmtTerm.seq_nth (__eo_to_smt t) (__eo_to_smt n)))
-    rw [smtx_model_eval_seq_nth_term]
+    rw [model_eval_seq_nth_eq]
     have hNthRecUnit :
         __eo_list_nth_rec a n =
           Term.Apply (Term.UOp UserOp.seq_unit) e := by
@@ -9113,7 +9107,7 @@ private theorem seq_eval_sound_str_rev
       have hNil :
           __eo_is_list_nil (Term.UOp UserOp.str_concat) nil =
             Term.Boolean true := by
-        simp [nil, __eo_is_list_nil, __eo_is_list_nil_str_concat]
+        simp [nil, eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat]
       have hNotConcat : ¬ ∃ head tail : Term, nil = mkConcat head tail := by
         intro hConcat
         rcases hConcat with ⟨head, tail, hEq⟩

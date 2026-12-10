@@ -65,7 +65,7 @@ theorem EvaluateProofInternal.str_case_lower_guard_singleton
   change Term.Boolean (native_and (native_zlt (c : Int) 91)
     (native_zlt 64 (c : Int))) = _
   rw [hUpper, hLower]
-  cases decide (65 ≤ c) <;> cases decide (c ≤ 90) <;> rfl
+  exact congrArg Term.Boolean (Bool.and_comm _ _)
 
 theorem EvaluateProofInternal.str_case_upper_guard_singleton
     (c : native_Char) :
@@ -108,7 +108,7 @@ theorem EvaluateProofInternal.str_case_upper_guard_singleton
   change Term.Boolean (native_and (native_zlt (c : Int) 123)
     (native_zlt 96 (c : Int))) = _
   rw [hUpper, hLower]
-  cases decide (97 ≤ c) <;> cases decide (c ≤ 122) <;> rfl
+  exact congrArg Term.Boolean (Bool.and_comm _ _)
 
 theorem EvaluateProofInternal.str_case_conv_rec_lower_singleton
     {c : native_Char}
@@ -136,9 +136,8 @@ theorem EvaluateProofInternal.str_case_conv_rec_lower_singleton
     rw [hRange]
     rfl
   · have h90 : c ≤ 90 := by
-      cases h65d : decide (65 ≤ c) <;> cases h90d : decide (c ≤ 90) <;>
-        simp [h65d, h90d] at hRange
-      exact of_decide_eq_true h90d
+      simp at hRange
+      exact hRange.2
     have hGuardTrue :
         __eo_and (__eo_gt (Term.Numeral 91) (Term.Numeral (c : Int)))
           (__eo_gt (Term.Numeral (c : Int)) (Term.Numeral 64)) =
@@ -187,9 +186,8 @@ theorem EvaluateProofInternal.str_case_conv_rec_upper_singleton
     rw [hRange]
     rfl
   · have h97 : 97 ≤ c := by
-      cases h97d : decide (97 ≤ c) <;> cases h122d : decide (c ≤ 122) <;>
-        simp [h97d, h122d] at hRange
-      exact of_decide_eq_true h97d
+      simp at hRange
+      exact hRange.1
     have h32 : 32 ≤ c := Nat.le_trans (by decide) h97
     have hGuardTrue :
         __eo_and (__eo_gt (Term.Numeral 123) (Term.Numeral (c : Int)))
@@ -283,9 +281,8 @@ theorem EvaluateProofInternal.str_case_conv_lower_head_singleton
     rw [hRange]
     rfl
   · have h90 : c ≤ 90 := by
-      cases h65d : decide (65 ≤ c) <;> cases h90d : decide (c ≤ 90) <;>
-        simp [h65d, h90d] at hRange
-      exact of_decide_eq_true h90d
+      simp at hRange
+      exact hRange.2
     have hGuardTrue :
         __eo_and (__eo_gt (Term.Numeral 91) (Term.Numeral (c : Int)))
           (__eo_gt (Term.Numeral (c : Int)) (Term.Numeral 64)) =
@@ -333,9 +330,8 @@ theorem EvaluateProofInternal.str_case_conv_upper_head_singleton
     rw [hRange]
     rfl
   · have h97 : 97 ≤ c := by
-      cases h97d : decide (97 ≤ c) <;> cases h122d : decide (c ≤ 122) <;>
-        simp [h97d, h122d] at hRange
-      exact of_decide_eq_true h97d
+      simp at hRange
+      exact hRange.1
     have h32 : 32 ≤ c := Nat.le_trans (by decide) h97
     have hGuardTrue :
         __eo_and (__eo_gt (Term.Numeral 123) (Term.Numeral (c : Int)))

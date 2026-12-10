@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -208,23 +209,8 @@ abbrev concatClash2Conclusion (x y ys : Term) : Term :=
 
 theorem eo_typeof_str_concat_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_concat A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_concat] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_concat] at h ⊢
-            case Seq =>
-              have hEq := RuleProofs.eq_of_requires_eq_true_not_stuck
-                x y (Term.Apply Term.Seq x) h
-              subst y
-              simp
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U :=
+  RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck A B h
 
 theorem smtx_typeof_seq_of_eo_typeof
     (a T : Term)
@@ -288,9 +274,9 @@ theorem concat_clash_smt_seq_types_of_eo_type
     Term.Stuck at hLeftNe
   change __eo_typeof_str_concat (__eo_typeof y) (__eo_typeof ys) ≠
     Term.Stuck at hRightNe
-  rcases eo_typeof_str_concat_args_of_ne_stuck _ _ hLeftNe with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hLeftNe with
     ⟨U, hxEo, hxsEo⟩
-  rcases eo_typeof_str_concat_args_of_ne_stuck _ _ hRightNe with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hRightNe with
     ⟨V, hyEo, hysEo⟩
   have hUNe : U ≠ Term.Stuck := by
     intro hU
@@ -342,7 +328,7 @@ theorem concat_clash2_smt_seq_types_of_eo_type
     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hInnerTy).2
   change __eo_typeof_str_concat (__eo_typeof y) (__eo_typeof ys) ≠
     Term.Stuck at hRightNe
-  rcases eo_typeof_str_concat_args_of_ne_stuck _ _ hRightNe with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hRightNe with
     ⟨U, hyEo, hysEo⟩
   have hUNe : U ≠ Term.Stuck := by
     intro hU
@@ -362,15 +348,8 @@ theorem concat_clash2_smt_seq_types_of_eo_type
 
 theorem smtx_model_eval_eq_false_of_not_rel (v w : SmtValue)
     (h : ¬ RuleProofs.smt_value_rel v w) :
-    __smtx_model_eval_eq v w = SmtValue.Boolean false := by
-  rcases bool_value_canonical (typeof_value_model_eval_eq_value v w) with
-    ⟨b, hb⟩
-  cases b with
-  | false => exact hb
-  | true =>
-      exfalso
-      apply h
-      exact hb
+    __smtx_model_eval_eq v w = SmtValue.Boolean false :=
+  RuleProofs.eval_eq_false_of_not_smt_value_rel v w h
 
 theorem str_len_eq_unpack_length_eq
     (M : SmtModel) (x y : Term)
@@ -464,7 +443,7 @@ theorem concat_clash_model_eval_eq_false
     unfold RuleProofs.smt_value_rel at hHeadRel
     rw [hHeadFalse] at hHeadRel
     cases hHeadRel
-  exact smtx_model_eval_eq_false_of_not_rel _ _ hNotRel
+  exact RuleProofs.eval_eq_false_of_not_smt_value_rel _ _ hNotRel
 
 theorem concat_clash2_model_eval_eq_false
     (M : SmtModel) (hM : model_wf M) (x y ys : Term)
@@ -490,7 +469,7 @@ theorem concat_clash2_model_eval_eq_false
     unfold RuleProofs.smt_value_rel at hHeadRel
     rw [hHeadFalse] at hHeadRel
     cases hHeadRel
-  exact smtx_model_eval_eq_false_of_not_rel _ _ hNotRel
+  exact RuleProofs.eval_eq_false_of_not_smt_value_rel _ _ hNotRel
 
 theorem eo_interprets_concat_clash
     (M : SmtModel) (hM : model_wf M) (x xs y ys : Term)
@@ -587,9 +566,9 @@ theorem concat_clash_rev_list_concat_facts (a z : Term)
             (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z))
           (Term.Boolean true) (__eo_list_concat_rec a z))) ≠
     Term.Stuck at h
-  have hA := eo_requires_eq_of_ne_stuck _ _ _ h
-  have hInner := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
-  have hZ := eo_requires_eq_of_ne_stuck _ _ _ hInner
+  have hA := eo_requires_args_eq h
+  have hInner := eo_requires_result_ne_stuck h
+  have hZ := eo_requires_args_eq hInner
   exact ⟨hA, hZ⟩
 
 theorem concat_clash_rev_list_concat_eq_rec (a z : Term)
@@ -606,11 +585,11 @@ theorem concat_clash_rev_list_concat_eq_rec (a z : Term)
             (__eo_get_nil_rec (Term.UOp UserOp.str_concat) z))
           (Term.Boolean true) (__eo_list_concat_rec a z))) ≠
     Term.Stuck at h
-  have hOuter := eo_requires_eq_result_of_ne_stuck _ _ _ h
-  have hInnerNe := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h
-  have hInner := eo_requires_eq_result_of_ne_stuck _ _ _ hInnerNe
-  have hInner2Ne := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hInnerNe
-  have hInner2 := eo_requires_eq_result_of_ne_stuck _ _ _ hInner2Ne
+  have hOuter := eo_requires_result_eq _ _ _ h
+  have hInnerNe := eo_requires_result_ne_stuck h
+  have hInner := eo_requires_result_eq _ _ _ hInnerNe
+  have hInner2Ne := eo_requires_result_ne_stuck hInnerNe
+  have hInner2 := eo_requires_result_eq _ _ _ hInner2Ne
   rw [eo_list_concat_eq_guarded]
   exact hOuter.trans (hInner.trans hInner2)
 
@@ -693,7 +672,7 @@ theorem concat_clash_rev_list_concat_rec_right_type_ne_stuck
         rw [hRecEq] at hTy
         change __eo_typeof_str_concat (__eo_typeof x)
             (__eo_typeof (__eo_list_concat_rec y z)) ≠ Term.Stuck at hTy
-        rcases eo_typeof_str_concat_args_of_ne_stuck _ _ hTy with
+        rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hTy with
           ⟨U, _hxTy, hRecTy⟩
         rw [hRecTy]
         intro h
@@ -744,7 +723,7 @@ theorem concat_clash_rev_tail_smt_types
     rw [h]
     rfl
   have hZEQ : z = mkConcat head nil := by
-    simpa [z] using eo_mk_apply_eq_apply_of_ne_stuck
+    simpa [z] using eo_mk_apply_apply_eq_of_ne_stuck
       (Term.Apply (Term.UOp UserOp.str_concat) head) nil hZNe
   have hConcatEoTy :
       __eo_typeof_str_concat (__eo_typeof head) (__eo_typeof nil) ≠
@@ -754,7 +733,7 @@ theorem concat_clash_rev_tail_smt_types
     -- equation lemma of the whole `__eo_typeof`.
     rw [hZEQ] at hZEoTy
     exact hZEoTy
-  rcases eo_typeof_str_concat_args_of_ne_stuck _ _ hConcatEoTy with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hConcatEoTy with
     ⟨U, hHeadEoTy, hNilEoTy⟩
   have hNilTrans : RuleProofs.eo_has_smt_translation nil := by
     unfold RuleProofs.eo_has_smt_translation
@@ -855,7 +834,7 @@ theorem smt_value_rel_concat_clash_rev_tail
     rw [h] at hListZ
     simp [__eo_is_list] at hListZ
   have hZEQ : z = mkConcat head nil := by
-    simpa [z] using eo_mk_apply_eq_apply_of_ne_stuck
+    simpa [z] using eo_mk_apply_apply_eq_of_ne_stuck
       (Term.Apply (Term.UOp UserOp.str_concat) head) nil hZNe
   have hNilTy : __smtx_typeof (__eo_to_smt nil) = SmtType.Seq T := by
     simpa [nil] using concat_clash_rev_smt_typeof_nil tail T hTailTy
@@ -1155,7 +1134,7 @@ theorem concat_clash_rev_model_eval_eq_false
     unfold RuleProofs.smt_value_rel at hTailRel
     rw [hHeadFalse] at hTailRel
     cases hTailRel
-  exact smtx_model_eval_eq_false_of_not_rel _ _ hNotRel
+  exact RuleProofs.eval_eq_false_of_not_smt_value_rel _ _ hNotRel
 
 theorem concat_clash2_rev_model_eval_eq_false
     (M : SmtModel) (hM : model_wf M) (x y ys : Term)
@@ -1192,7 +1171,7 @@ theorem concat_clash2_rev_model_eval_eq_false
     unfold RuleProofs.smt_value_rel at hTailRel
     rw [hHeadFalse] at hTailRel
     cases hTailRel
-  exact smtx_model_eval_eq_false_of_not_rel _ _ hNotRel
+  exact RuleProofs.eval_eq_false_of_not_smt_value_rel _ _ hNotRel
 
 theorem eo_interprets_concat_clash_rev
     (M : SmtModel) (hM : model_wf M) (x xs y ys : Term)

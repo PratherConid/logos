@@ -245,6 +245,15 @@ theorem eo_interprets_true_not_false (M : SmtModel) (t : Term) :
           rw [hEvalTrue] at hEvalFalse
           cases hEvalFalse
 
+/-- A true `and` evaluation has two true operands. -/
+theorem smtx_model_eval_and_eq_true {v w : SmtValue}
+    (h : __smtx_model_eval_and v w = SmtValue.Boolean true) :
+    v = SmtValue.Boolean true ∧ w = SmtValue.Boolean true := by
+  unfold __smtx_model_eval_and at h
+  split at h
+  · simpa [SmtEval.native_and] using h
+  · cases h
+
 /-- Left-projection lemma for `eo_interprets_and`. -/
 theorem eo_interprets_and_left (M : SmtModel) (A B : Term) :
   eo_interprets M (Term.Apply (Term.Apply (Term.UOp UserOp.and) A) B) true ->
@@ -264,12 +273,7 @@ theorem eo_interprets_and_left (M : SmtModel) (A B : Term) :
           (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).1
       have hEvalA : __smtx_model_eval M (__eo_to_smt A) = SmtValue.Boolean true := by
         rw [model_eval_and_eq] at hEval
-        cases hAeval : __smtx_model_eval M (__eo_to_smt A) <;>
-          cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-          simp [hAeval, hBeval, __smtx_model_eval_and] at hEval
-        case Boolean.Boolean a b =>
-          cases a <;> cases b <;> simp [SmtEval.native_and] at hEval
-          simp
+        exact (smtx_model_eval_and_eq_true hEval).1
       exact smt_interprets.intro_true M (__eo_to_smt A) htyA hEvalA
 
 /-- Right-projection lemma for `eo_interprets_and`. -/
@@ -291,12 +295,7 @@ theorem eo_interprets_and_right (M : SmtModel) (A B : Term) :
           (typeof_and_eq (__eo_to_smt A) (__eo_to_smt B)) hNN).2
       have hEvalB : __smtx_model_eval M (__eo_to_smt B) = SmtValue.Boolean true := by
         rw [model_eval_and_eq] at hEval
-        cases hAeval : __smtx_model_eval M (__eo_to_smt A) <;>
-          cases hBeval : __smtx_model_eval M (__eo_to_smt B) <;>
-          simp [hAeval, hBeval, __smtx_model_eval_and] at hEval
-        case Boolean.Boolean a b =>
-          cases a <;> cases b <;> simp [SmtEval.native_and] at hEval
-          simp
+        exact (smtx_model_eval_and_eq_true hEval).2
       exact smt_interprets.intro_true M (__eo_to_smt B) htyB hEvalB
 
 /-- Introduction lemma for `eo_interprets_and`. -/
@@ -331,8 +330,10 @@ theorem smtx_model_eval_eq_true_iff_of_not_reglan_pair {v1 v2 : SmtValue}
     (hReg :
       ¬ ∃ r1 r2, v1 = SmtValue.RegLan r1 ∧ v2 = SmtValue.RegLan r2) :
     __smtx_model_eval_eq v1 v2 = SmtValue.Boolean true ↔ v1 = v2 := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_eq, native_veq] at hReg ⊢
+  unfold __smtx_model_eval_eq
+  split
+  · exact absurd ⟨_, _, rfl, rfl⟩ hReg
+  · simp [native_veq]
 
 /-- Relates SMT equality evaluation to Lean equality of sequences. -/
 private theorem smtx_model_eval_seq_eq_true_iff {s1 s2 : SmtSeq} :
@@ -550,6 +551,15 @@ theorem eval_eq_boolean (v w : SmtValue) :
   unfold __smtx_model_eval_eq
   split <;> exact ⟨_, rfl⟩
 
+/-- SMT equality of two values that are not related evaluates to `false`, as it is Boolean. -/
+theorem eval_eq_false_of_not_smt_value_rel (v w : SmtValue) :
+    ¬ smt_value_rel v w -> __smtx_model_eval_eq v w = SmtValue.Boolean false := by
+  intro h
+  rcases eval_eq_boolean v w with ⟨b, hb⟩
+  cases b
+  · exact hb
+  · exact absurd hb h
+
 /-- An SMT term is unsatisfiable iff it evaluates to `false` in every
 well-formed model. -/
 theorem smt_satisfiability_false_iff (t : SmtTerm) :
@@ -573,5 +583,92 @@ theorem eo_interprets_true_iff (M : SmtModel) (t : Term) :
     | intro_true hty hev => exact ⟨hty, hev⟩
   · rintro ⟨hty, hev⟩
     exact smt_interprets.intro_true _ _ hty hev
+
+/-- A non-`None` `ite` type has a Boolean condition and equal, non-`None` branch types. -/
+theorem smtx_typeof_ite_args_of_ne_none {c t e : SmtType} :
+    __smtx_typeof_ite c t e ≠ SmtType.None ->
+    c = SmtType.Bool ∧ t = e ∧ t ≠ SmtType.None := by
+  intro h
+  unfold __smtx_typeof_ite at h
+  split at h
+  · by_cases hte : t = e
+    · subst hte
+      simpa [native_ite, native_Teq] using h
+    · simp [native_ite, native_Teq, hte] at h
+  · exact absurd rfl h
+
+/-- The then-branch of an `ite` with a non-`None` type has a non-`None` type. -/
+theorem smtx_typeof_ite_then_ne_none (c x y : SmtTerm) :
+    __smtx_typeof (SmtTerm.ite c x y) ≠ SmtType.None ->
+    __smtx_typeof x ≠ SmtType.None := by
+  rw [typeof_ite_eq]
+  exact fun h => (smtx_typeof_ite_args_of_ne_none h).2.2
+
+/-- Two Boolean terms that are true in the same models have the same evaluation. -/
+theorem eo_eval_eq_of_interprets_true_iff
+    (M : SmtModel) (hM : model_wf M) (A B : Term) :
+    eo_has_bool_type A ->
+    eo_has_bool_type B ->
+    (eo_interprets M A true ↔ eo_interprets M B true) ->
+    __smtx_model_eval M (__eo_to_smt A) =
+      __smtx_model_eval M (__eo_to_smt B) := by
+  intro hABool hBBool hIff
+  rcases eo_eval_is_boolean_of_has_bool_type M hM A hABool with ⟨a, hEvalA⟩
+  rcases eo_eval_is_boolean_of_has_bool_type M hM B hBBool with ⟨b, hEvalB⟩
+  -- Equal Booleans close by the evaluations; different ones contradict `hIff`.
+  cases a <;> cases b
+  · rw [hEvalA, hEvalB]
+  · have hATrue : eo_interprets M A true :=
+      hIff.mpr (eo_interprets_of_bool_eval M B true hBBool hEvalB)
+    exact absurd (eo_interprets_of_bool_eval M A false hABool hEvalA)
+      (eo_interprets_true_not_false M A hATrue)
+  · have hBTrue : eo_interprets M B true :=
+      hIff.mp (eo_interprets_of_bool_eval M A true hABool hEvalA)
+    exact absurd (eo_interprets_of_bool_eval M B false hBBool hEvalB)
+      (eo_interprets_true_not_false M B hBTrue)
+  · rw [hEvalA, hEvalB]
+
+/-- A `not` evaluates to `true` exactly on `false`. -/
+theorem smtx_model_eval_not_eq_true_iff (v : SmtValue) :
+    __smtx_model_eval_not v = SmtValue.Boolean true ↔ v = SmtValue.Boolean false := by
+  cases v <;> simp [__smtx_model_eval_not, SmtEval.native_not]
+
+/-- Values whose equality evaluates to `false` are different, since equality is reflexive. -/
+theorem ne_of_smtx_model_eval_eq_false {v w : SmtValue} :
+    __smtx_model_eval_eq v w = SmtValue.Boolean false -> v ≠ w := by
+  rintro hEq rfl
+  rw [smtx_model_eval_eq_refl v] at hEq
+  cases hEq
+
+/-- Different values that are not both regular languages evaluate as unequal: only the `RegLan`
+arm of `__smtx_model_eval_eq` differs from Lean equality. -/
+theorem smtx_model_eval_eq_false_of_ne_of_not_reglan {v w : SmtValue}
+    (hNe : v ≠ w)
+    (hReg : ¬ ∃ r1 r2, v = SmtValue.RegLan r1 ∧ w = SmtValue.RegLan r2) :
+    __smtx_model_eval_eq v w = SmtValue.Boolean false := by
+  unfold __smtx_model_eval_eq
+  split
+  · exact absurd ⟨_, _, rfl, rfl⟩ hReg
+  · simp [native_veq, hNe]
+
+/-- `__eo_is_z` is `true` only on numerals (`Eo.eo_is_str_eq_true_string`'s sibling). -/
+theorem eo_is_z_eq_true_numeral {t : Term} (h : __eo_is_z t = Term.Boolean true) :
+    ∃ n, t = Term.Numeral n := by
+  simp only [__eo_is_z] at h
+  unfold __eo_is_z_internal at h
+  split at h
+  · simp [native_teq, native_and, native_not] at h
+  · exact ⟨_, rfl⟩
+  · simp [native_teq, native_and, native_not] at h
+
+/-- `__eo_is_bin` is `true` only on binary literals (`Eo.eo_is_str_eq_true_string`'s sibling). -/
+theorem eo_is_bin_eq_true_binary {t : Term} (h : __eo_is_bin t = Term.Boolean true) :
+    ∃ w n, t = Term.Binary w n := by
+  simp only [__eo_is_bin] at h
+  unfold __eo_is_bin_internal at h
+  split at h
+  · simp [native_teq, native_and, native_not] at h
+  · exact ⟨_, _, rfl⟩
+  · simp [native_teq, native_and, native_not] at h
 
 end RuleProofs

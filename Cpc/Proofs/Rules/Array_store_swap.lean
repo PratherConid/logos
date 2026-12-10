@@ -10,21 +10,10 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x :=
-  RuleProofs.eq_of_eo_eq_true x y h
-
 private theorem eq_of_requires_eq_true_not_stuck (x y B : Term) :
     __eo_requires (__eo_eq x y) (Term.Boolean true) B ≠ Term.Stuck ->
     y = x :=
   RuleProofs.eq_of_requires_eq_true_not_stuck x y B
-
-private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
-    __eo_requires (__eo_and (__eo_eq x1 x2) (__eo_eq y1 y2))
-      (Term.Boolean true) B ≠ Term.Stuck ->
-    x2 = x1 ∧ y2 = y1 :=
-  RuleProofs.eqs_of_requires_and_eq_true_not_stuck x1 y1 x2 y2 B
 
 private theorem array_index_eq_of_eq
     (I1 E1 I2 E2 : Term)
@@ -143,7 +132,7 @@ private theorem typeof_args_of_prog_array_store_swap_bool
   let body := Term.Apply (Term.Apply Term.eq lhs) rhs
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2
@@ -265,7 +254,7 @@ private theorem typed___eo_prog_array_store_swap_impl
       __smtx_typeof (__eo_to_smt t1) =
         SmtType.Map (__eo_to_smt_type (__eo_typeof i1)) (__eo_to_smt_type (__eo_typeof f1)) := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof i1) (__eo_typeof f1) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = __eo_to_smt_type (__eo_typeof i1) :=
@@ -346,7 +335,7 @@ private theorem typed___eo_prog_array_store_swap_impl
   rw [hProgEq] at hProg
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2
@@ -428,7 +417,7 @@ private theorem facts___eo_prog_array_store_swap_impl
   let body := Term.Apply (Term.Apply Term.eq lhs) rhs
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2

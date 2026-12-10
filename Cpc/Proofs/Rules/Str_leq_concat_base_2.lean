@@ -207,7 +207,7 @@ private theorem facts___eo_prog_str_leq_concat_base_2_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq, hTEval, hSEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hTPack : native_pack_string (native_unpack_string st) = st :=
     native_pack_string_unpack_string_of_typeof_seq_char st hStTy

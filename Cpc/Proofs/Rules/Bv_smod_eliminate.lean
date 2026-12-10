@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -14,35 +15,6 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_true_eq {x y : Term} :
-    __eo_eq x y = Term.Boolean true ->
-    y = x := by
-  intro h
-  exact RuleProofs.eq_of_eo_eq_true x y h
-
-private theorem eo_and_eq_true_left {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).1
-
-private theorem eo_and_eq_true_right {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    y = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).2
-
 private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
     x ≠ y ->
     __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck := by
@@ -50,8 +22,8 @@ private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
   by_cases hReq : __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck
   · exact hReq
   · have hEqTrue : __eo_eq x y = Term.Boolean true :=
-      eo_requires_arg_eq_of_ne_stuck hReq
-    have hYX : y = x := eo_eq_true_eq hEqTrue
+      eo_requires_args_eq hReq
+    have hYX : y = x := support_eq_of_eo_eq_true _ _ hEqTrue
     exact False.elim (hNe hYX.symm)
 
 private theorem bv_smod_guard_eqs_of_ne_stuck
@@ -70,25 +42,25 @@ private theorem bv_smod_guard_eqs_of_ne_stuck
             (__eo_eq wm pwm))
           (__eo_eq x px') =
         Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReq
+    eo_requires_args_eq hReq
   have hLeft :
       __eo_and (__eo_and (__eo_eq w pw) (__eo_eq x px))
           (__eo_eq wm pwm) =
         Term.Boolean true :=
-    eo_and_eq_true_left hGuard
+    (eo_and_eq_true_both hGuard).1
   have hXpx' : __eo_eq x px' = Term.Boolean true :=
-    eo_and_eq_true_right hGuard
+    (eo_and_eq_true_both hGuard).2
   have hLeftLeft :
       __eo_and (__eo_eq w pw) (__eo_eq x px) = Term.Boolean true :=
-    eo_and_eq_true_left hLeft
+    (eo_and_eq_true_both hLeft).1
   have hW : __eo_eq w pw = Term.Boolean true :=
-    eo_and_eq_true_left hLeftLeft
+    (eo_and_eq_true_both hLeftLeft).1
   have hX : __eo_eq x px = Term.Boolean true :=
-    eo_and_eq_true_right hLeftLeft
+    (eo_and_eq_true_both hLeftLeft).2
   have hWm : __eo_eq wm pwm = Term.Boolean true :=
-    eo_and_eq_true_right hLeft
-  exact ⟨eo_eq_true_eq hW, eo_eq_true_eq hX, eo_eq_true_eq hWm,
-    eo_eq_true_eq hXpx'⟩
+    (eo_and_eq_true_both hLeft).2
+  exact ⟨support_eq_of_eo_eq_true _ _ hW, support_eq_of_eo_eq_true _ _ hX,
+    support_eq_of_eo_eq_true _ _ hWm, support_eq_of_eo_eq_true _ _ hXpx'⟩
 
 /-- `__eo_prog_bv_smod_eliminate` is stuck when `x` is stuck. -/
 private theorem prog_bv_smod_eliminate_x_stuck_eq (y w wm : Term) (pf pf2 : Proof) :
@@ -394,10 +366,6 @@ private theorem requires_stuck_cond (b c : Term) :
   · simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not,
       hb]
 
-private theorem mk_apply_stuck_right (x : Term) :
-    __eo_mk_apply x Term.Stuck = Term.Stuck := by
-  cases x <;> rfl
-
 private theorem typeof_extract_diag_stuck_of_gt_stuck (A wm B : Term)
     (hA : A = Term.UOp UserOp.Int)
     (hgt : __eo_gt wm (Term.Numeral (-1 : native_Int)) = Term.Stuck) :
@@ -412,7 +380,7 @@ private theorem typeof_extract_diag_stuck_of_gt_stuck (A wm B : Term)
         | UOp o =>
             cases o <;>
               simp only [__eo_typeof_extract, hwmS, hgt, requires_stuck_cond,
-                mk_apply_stuck_right]
+                eo_mk_apply_stuck_arg_eq]
         | _ => simp only [__eo_typeof_extract, hwmS]
     | _ => simp only [__eo_typeof_extract, hwmS]
 
@@ -505,41 +473,6 @@ private theorem smodSignZero_type_forces_wm_numeral
     ⟨wmv, _w, hwm, _hX, _hLo, _hHi⟩
   exact ⟨wmv, hwm⟩
 
-private theorem typeof_ite_inv_nonstuck (C A B T : Term) :
-    __eo_typeof_ite C A B = T ->
-    T ≠ Term.Stuck ->
-    C = Term.Bool ∧ A = T ∧ B = T := by
-  intro h hT
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_ite] at h
-    exact False.elim (hT h.symm)
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_ite, hA] at h
-      exact False.elim (hT h.symm)
-    · by_cases hC : C = Term.Bool
-      · subst C
-        have hRed : __eo_typeof_ite Term.Bool A B =
-            __eo_requires (__eo_eq A B) (Term.Boolean true) A := by
-          simp [__eo_typeof_ite, hA, hB]
-        rw [hRed] at h
-        have hReqNe :
-            __eo_requires (__eo_eq A B) (Term.Boolean true) A ≠ Term.Stuck := by
-          rw [h]
-          exact hT
-        have hReq' := hReqNe
-        simp [__eo_requires, native_ite, native_teq, native_not,
-          SmtEval.native_not] at hReq'
-        have hBA : B = A := eo_eq_true_eq hReq'.1
-        subst B
-        rw [TranslationProofs.eo_requires_eo_eq_self_of_non_stuck A A hA] at h
-        exact ⟨rfl, h, h⟩
-      · have hStuck : __eo_typeof_ite C A B = Term.Stuck := by
-          simp [__eo_typeof_ite, hA, hB, hC]
-        rw [hStuck] at h
-        exact False.elim (hT h.symm)
-
 private theorem typeof_mk_ite_inv_nonstuck (C A B T : Term) :
     __eo_typeof
         (__eo_mk_apply
@@ -558,7 +491,8 @@ private theorem typeof_mk_ite_inv_nonstuck (C A B T : Term) :
       cases B <;> simp_all [__eo_mk_apply]
     rw [hMk] at h
     change __eo_typeof_ite (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) = T at h
-    exact typeof_ite_inv_nonstuck (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) T h hT
+    exact RuleProofs.eo_typeof_ite_eq_nonstuck_args
+      (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) T h hT
 
 private theorem typeof_mk_mk_ite_inv_nonstuck (C A B T : Term) :
     __eo_typeof
@@ -588,7 +522,8 @@ private theorem typeof_mk_mk_ite_inv_nonstuck (C A B T : Term) :
         cases B <;> simp_all [__eo_mk_apply]
       rw [hMkB] at h
       change __eo_typeof_ite (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) = T at h
-      exact typeof_ite_inv_nonstuck (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) T h hT
+      exact RuleProofs.eo_typeof_ite_eq_nonstuck_args
+        (__eo_typeof C) (__eo_typeof A) (__eo_typeof B) T h hT
 
 private theorem smodWidthZero_type_bitvec_inv (w : Term) (n : native_Int) :
     __eo_typeof (smodWidthZero w) =
@@ -827,7 +762,7 @@ private theorem smodAbs_type_bitvec_forces_signzero_bool
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral n) ≠ Term.Stuck := by
     intro h
     cases h
-  exact (typeof_ite_inv_nonstuck
+  exact (RuleProofs.eo_typeof_ite_eq_nonstuck_args
     (__eo_typeof (smodSignZero wm x)) (__eo_typeof x)
     (__eo_typeof (Term.Apply (Term.UOp UserOp.bvneg) x))
     (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral n))
@@ -1038,7 +973,7 @@ private theorem smodAddWithY_type_forces_width_bound
     intro hNil
     unfold smodAddWithY at hAddTy
     rw [hATy] at hAddTy
-    simp [__eo_nil, __eo_nil_bvadd, hNil, __eo_mk_apply] at hAddTy
+    simp [eo_nil_bvadd_eq, __eo_nil_bvadd, hNil, __eo_mk_apply] at hAddTy
     change Term.Stuck =
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral n) at hAddTy
     cases hAddTy
@@ -1318,9 +1253,10 @@ private theorem eval_smodElimRhs_num
   unfold smodElimRhs smodAddWithY
   dsimp only
   rw [hUType, hNegUType]
+  simp only [eo_nil_bvadd_eq]
   dsimp [smodBitZero, smodBitOne, smodWidthZero, smodExtract,
     smodEq, smodAnd, smodIte, smodSignZero, smodSignOne, smodAbs, smodUrem,
-    __eo_mk_apply, __eo_nil, __eo_nil_bvadd,
+    __eo_mk_apply, __eo_nil_bvadd,
     __eo_to_bin, __eo_mk_binary, __eo_typeof_bvand, __eo_typeof_ite,
     __eo_typeof_eq, __eo_typeof_int_to_bv, __eo_typeof_bvnot,
     __smtx_model_eval_bvsmod, native_ite, native_zplus, native_zneg]
@@ -1951,7 +1887,7 @@ private theorem trusted_bv_smod_eliminate_canonical_properties
     simpa [u, negU, v11, yOne, yPlusZero, addNeg, addPos, condEq,
       condX0Y0, condX1Y0, condX0Y1, branch3, branch2, branch1,
       topBranch, smodWidthZero, smodEq, smodAnd, smodIte,
-      __eo_mk_apply, __eo_nil, __eo_nil_bvadd, __eo_to_bin,
+      __eo_mk_apply, eo_nil_bvadd_eq, __eo_nil_bvadd, __eo_to_bin,
       __eo_mk_binary, hNonneg, hMax, native_ite, native_and, native_zplus, native_zneg,
       native_mod_total_zero_pow2_of_nonneg n hNonneg]
       using hTopBranchSmtTy

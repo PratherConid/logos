@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -40,37 +41,6 @@ private abbrev replaceEmptyRhs (t s : Term) : Term :=
 private abbrev replaceEmptyConclusion (t s r : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceEmptyLhs t s r))
     (replaceEmptyRhs t s)
-
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -108,12 +78,6 @@ private theorem term_apply_ne_stuck (f a : Term) :
   intro h
   cases h
 
-private theorem seq_empty_seq_ne_stuck (T : Term) :
-    __seq_empty (Term.Apply Term.Seq T) ≠ Term.Stuck := by
-  cases T <;> simp [__seq_empty, Term.Seq]
-  case UOp op =>
-    cases op <;> simp [__seq_empty, Term.Seq]
-
 private theorem mk_apply_apply_eq (f a b : Term)
     (hB : b ≠ Term.Stuck) :
     __eo_mk_apply (Term.Apply f a) b = Term.Apply (Term.Apply f a) b := by
@@ -131,7 +95,7 @@ private theorem generated_conclusion_eq
     rfl
   have hEmptyNotStuck : __seq_empty (__eo_typeof s) ≠ Term.Stuck := by
     rw [hSTy]
-    exact seq_empty_seq_ne_stuck T
+    exact RuleProofs.seq_empty_seq_type_ne_stuck T
   have hInner :
       __eo_mk_apply (Term.Apply Term.str_concat t)
           (__eo_nil Term.str_concat (__eo_typeof s)) =
@@ -481,7 +445,7 @@ by
                             change __eo_typeof_str_replace (__eo_typeof a1)
                                 (__eo_typeof a3) (__eo_typeof a2) ≠
                               Term.Stuck at hLhsNotStuck
-                            rcases eo_typeof_str_replace_args_of_ne_stuck
+                            rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                                 (__eo_typeof a1) (__eo_typeof a3)
                                 (__eo_typeof a2) hLhsNotStuck with
                               ⟨T, hA1Ty, hA3Ty, hA2Ty⟩

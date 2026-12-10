@@ -490,6 +490,18 @@ theorem model_eval_str_in_re_eq (M : SmtModel) (a b : SmtTerm) :
       __smtx_model_eval_str_in_re (__smtx_model_eval M a) (__smtx_model_eval M b) := by
   rw [__smtx_model_eval.eq_def]
 
+/-- The `seq_nth` arm of the generated `__smtx_model_eval`. -/
+theorem model_eval_seq_nth_eq (M : SmtModel) (a b : SmtTerm) :
+    __smtx_model_eval M (SmtTerm.seq_nth a b) =
+      __smtx_seq_nth M (__smtx_model_eval M a) (__smtx_model_eval M b) := by
+  rw [__smtx_model_eval.eq_def]
+
+/-- The `seq_diff` arm of the generated `__smtx_model_eval`. -/
+theorem model_eval_seq_diff_eq (M : SmtModel) (a b : SmtTerm) :
+    __smtx_model_eval M (SmtTerm.seq_diff a b) =
+      __smtx_model_eval_seq_diff (__smtx_model_eval M a) (__smtx_model_eval M b) := by
+  rw [__smtx_model_eval.eq_def]
+
 /-- The `qdiv` arm of the generated `__smtx_model_eval`. -/
 theorem model_eval_qdiv_eq (M : SmtModel) (a b : SmtTerm) :
     __smtx_model_eval M (SmtTerm.qdiv a b) =
@@ -872,6 +884,12 @@ theorem typeof_bvuaddo_eq (t1 t2 : SmtTerm) :
 theorem typeof_bvnego_eq (t : SmtTerm) :
     __smtx_typeof (SmtTerm.bvnego t) =
       __smtx_typeof_bv_op_1_ret (__smtx_typeof t) SmtType.Bool := by
+  rw [__smtx_typeof.eq_def] <;> simp only
+
+/-- Rewrites the typing equation for `sbv_to_int`. -/
+theorem typeof_sbv_to_int_eq (t : SmtTerm) :
+    __smtx_typeof (SmtTerm.sbv_to_int t) =
+      __smtx_typeof_bv_op_1_ret (__smtx_typeof t) SmtType.Int := by
   rw [__smtx_typeof.eq_def] <;> simp only
 
 /-- Rewrites the typing equation for `bvsaddo`. -/

@@ -734,11 +734,6 @@ theorem substFalseRel_pushSubstModel
       substActualsHaveSmtTypes_pushSubstModel_lookup_mapped
         M hActuals s T hMapped
 
-theorem smtx_model_eval_not_true_iff (v : SmtValue) :
-    __smtx_model_eval_not v = SmtValue.Boolean true ↔
-      v = SmtValue.Boolean false := by
-  cases v <;> simp [__smtx_model_eval_not, SmtEval.native_not]
-
 theorem smtx_model_eval_not_not_true_iff (v : SmtValue) :
     __smtx_model_eval_not (__smtx_model_eval_not v) =
         SmtValue.Boolean true ↔
@@ -792,7 +787,7 @@ theorem forall_instantiation_body_true
       have hExistsFalse :
           __smtx_model_eval M (SmtTerm.exists s ST tail) =
             SmtValue.Boolean false :=
-        (smtx_model_eval_not_true_iff
+        (RuleProofs.smtx_model_eval_not_eq_true_iff
           (__smtx_model_eval M (SmtTerm.exists s ST tail))).1 hOuterNot
       have hNoSat :
           ¬ ∃ w : SmtValue,
@@ -2342,8 +2337,8 @@ theorem quant_skolemize_apply_generic_eval
     generic_apply_eval (__eo_to_smt (Term._at_quantifiers_skolemize q idx))
       (__eo_to_smt x) :=
   generic_apply_eval_of_non_datatype_head
-    (eo_to_smt_quant_skolemize_top_ne_dt_sel_closed q idx)
-    (eo_to_smt_quant_skolemize_top_ne_dt_tester_closed q idx)
+    (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
+    (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_tester q idx)
 
 theorem at_const_apply_generic_eval
     (i j x : Term) :
@@ -5407,7 +5402,7 @@ theorem eo_to_smt_apply_apply_generic_of_head_has_smt_translation
   cases g <;> try rfl
   case UOp op =>
     -- Each special operator translates to `None` alone, which `hG` excludes.
-    apply eo_to_smt_apply_apply_uop_generic_of_not_smt_binop <;> rintro rfl <;>
+    apply SubstituteSupport.eo_to_smt_apply_apply_uop_generic_of_not_smt_binop <;> rintro rfl <;>
       exact hG TranslationProofs.smtx_typeof_none
   case UOp1 op idx =>
     cases op <;> try rfl
@@ -5678,127 +5673,6 @@ theorem eo_to_smt_apply_atom_head_generic
   | Apply f x => exact False.elim (hNotApply f x rfl)
   | _ => rfl
 
-def instantiate_uopHasUnarySmtTranslation : UserOp -> Bool
-  | UserOp.not
-  | UserOp.distinct
-  | UserOp._at_purify
-  | UserOp.to_real
-  | UserOp.to_int
-  | UserOp.is_int
-  | UserOp.abs
-  | UserOp.__eoo_neg_2
-  | UserOp.int_pow2
-  | UserOp.int_log2
-  | UserOp.int_ispow2
-  | UserOp._at_int_div_by_zero
-  | UserOp._at_mod_by_zero
-  | UserOp._at_bvsize
-  | UserOp.bvnot
-  | UserOp.bvneg
-  | UserOp.bvnego
-  | UserOp.bvredand
-  | UserOp.bvredor
-  | UserOp.str_len
-  | UserOp.str_rev
-  | UserOp.str_to_lower
-  | UserOp.str_to_upper
-  | UserOp.str_to_code
-  | UserOp.str_from_code
-  | UserOp.str_is_digit
-  | UserOp.str_to_int
-  | UserOp.str_from_int
-  | UserOp.str_to_re
-  | UserOp._at_strings_stoi_non_digit
-  | UserOp.re_mult
-  | UserOp.re_plus
-  | UserOp.re_opt
-  | UserOp.re_comp
-  | UserOp.seq_unit
-  | UserOp.set_singleton
-  | UserOp.set_choose
-  | UserOp.set_is_empty
-  | UserOp.set_is_singleton
-  | UserOp._at_div_by_zero
-  | UserOp.ubv_to_int
-  | UserOp.sbv_to_int => true
-  | _ => false
-
-theorem instantiate_typeof_apply_none_head_eq_none
-    (x : SmtTerm) :
-    __smtx_typeof (SmtTerm.Apply SmtTerm.None x) = SmtType.None := by
-  have hGeneric : generic_apply_type SmtTerm.None x :=
-    generic_apply_type_of_non_datatype_head
-      (by intro s d i j h; cases h)
-      (by intro s d i h; cases h)
-  rw [hGeneric]
-  simp [__smtx_typeof_apply]
-
-theorem instantiate_typeof_apply_reglan_head_eq_none
-    (f x : SmtTerm)
-    (hF : __smtx_typeof f = SmtType.RegLan)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
-    __smtx_typeof (SmtTerm.Apply f x) = SmtType.None := by
-  have hGeneric : generic_apply_type f x :=
-    generic_apply_type_of_non_datatype_head hSel hTester
-  rw [hGeneric, hF]
-  rfl
-
-theorem instantiate_typeof_apply_tuple_unit_head_eq_none
-    (x : SmtTerm) :
-    __smtx_typeof
-        (SmtTerm.Apply
-          (SmtTerm.DtCons (native_string_lit "@Tuple")
-            (__eo_to_smt_tuple_decl
-              (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) 0) x) =
-      SmtType.None := by
-  have hGeneric :
-      generic_apply_type
-        (SmtTerm.DtCons (native_string_lit "@Tuple")
-          (__eo_to_smt_tuple_decl
-            (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) 0) x :=
-    generic_apply_type_of_non_datatype_head
-      (by intro s d i j h; cases h)
-      (by intro s d i h; cases h)
-  rw [hGeneric]
-  simp [__eo_to_smt_tuple_decl,
-    TranslationProofs.smtx_typeof_tuple_unit_translation]
-  rfl
-
-theorem instantiate_uop_apply_typeof_none_of_not_unary_smt_translation
-    (op : UserOp) (x : Term) :
-    instantiate_uopHasUnarySmtTranslation op = false ->
-    __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) =
-      SmtType.None := by
-  intro hUnary
-  -- `hUnary` reduces to `true = false` on each operator with a unary translation.
-  cases op <;> cases hUnary
-  case re_allchar =>
-    exact instantiate_typeof_apply_reglan_head_eq_none
-      SmtTerm.re_allchar (__eo_to_smt x)
-      (by unfold __smtx_typeof; rfl)
-      (by intro s d i j h; cases h)
-      (by intro s d i h; cases h)
-  case re_none =>
-    exact instantiate_typeof_apply_reglan_head_eq_none
-      SmtTerm.re_none (__eo_to_smt x)
-      (by unfold __smtx_typeof; rfl)
-      (by intro s d i j h; cases h)
-      (by intro s d i h; cases h)
-  case re_all =>
-    exact instantiate_typeof_apply_reglan_head_eq_none
-      SmtTerm.re_all (__eo_to_smt x)
-      (by unfold __smtx_typeof; rfl)
-      (by intro s d i j h; cases h)
-      (by intro s d i h; cases h)
-  case tuple_unit =>
-    exact instantiate_typeof_apply_tuple_unit_head_eq_none (__eo_to_smt x)
-  all_goals
-    change
-      __smtx_typeof (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-        SmtType.None
-    exact instantiate_typeof_apply_none_head_eq_none (__eo_to_smt x)
-
 theorem instantiate_uop_apply_typeof_none_of_not_unary_special
     (op : UserOp) (x : Term)
     (hNot : Term.UOp op ≠ Term.UOp UserOp.not)
@@ -5846,7 +5720,7 @@ theorem instantiate_uop_apply_typeof_none_of_not_unary_special
     (hSetIsSingleton : Term.UOp op ≠ Term.UOp UserOp.set_is_singleton) :
     __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp op) x)) =
       SmtType.None := by
-  have hUnary : instantiate_uopHasUnarySmtTranslation op = false := by
+  have hUnary : SubstituteSupport.substitute_uopHasUnarySmtTranslation op = false := by
     -- The classifier reduces to `false` on every operator not listed below.
     cases op <;> try rfl
     case not => exact False.elim (hNot rfl)
@@ -5892,7 +5766,7 @@ theorem instantiate_uop_apply_typeof_none_of_not_unary_special
     case _at_div_by_zero => exact False.elim (hQdivByZero rfl)
     case ubv_to_int => exact False.elim (hUbvToInt rfl)
     case sbv_to_int => exact False.elim (hSbvToInt rfl)
-  exact instantiate_uop_apply_typeof_none_of_not_unary_smt_translation
+  exact SubstituteSupport.substitute_uop_apply_typeof_none_of_not_unary_smt_translation
     op x hUnary
 
 theorem eo_to_smt_atom_head_ne_dt_sel
@@ -8579,7 +8453,7 @@ private theorem substitute_simul_eval_nonbinder_binary_other_uop
   exact substFalse_eval_binary_uop_generic_apply op x1 a xs ss bvs
     hisr hxs hss hbvs
     (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
-    (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
+    (SubstituteSupport.eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
       h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
       h_lt h_leq h_gt h_geq h_div h_mod h_select
       h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat
@@ -8598,7 +8472,7 @@ private theorem substitute_simul_eval_nonbinder_binary_other_uop
       h_strings_num_occur h_strings_num_occur_re
       h_array_deq_diff h_sets_deq_diff
       h_tuple h_set_insert h_forall h_exists h_lambda)
-    (eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
+    (SubstituteSupport.eo_to_smt_apply_apply_uop_generic_of_not_smt_binop
       h_and h_or h_imp h_xor h_eq h_plus h_neg h_mult
       h_lt h_leq h_gt h_geq h_div h_mod h_select
       h_divisible h_div_total h_mod_total h_qdiv_total h_qdiv h_concat

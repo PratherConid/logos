@@ -51,7 +51,7 @@ private theorem prog_bv_ult_ones_eq_of_ne_stuck
   simp only [__eo_prog_bv_ult_ones]
   simp [bvUltOnesTerm, bvUltOnesDistinct, bvUltOnesList,
     bvAllOnesConst, __eo_requires, __eo_and, __eo_eq,
-    __eo_mk_apply, __eo_nil, __eo_nil__at__at_TypedList_cons,
+    __eo_mk_apply, eo_nil_typed_list_cons_eq, __eo_nil__at__at_TypedList_cons,
     native_ite, native_teq, native_not, SmtEval.native_not,
     SmtEval.native_and, hX, hN, hW, hXTy]
 
@@ -161,7 +161,7 @@ by
                           rw [hP1] at hReqNe
                           unfold bvAllOnesValuePrem at hReqNe
                           simp only [__eo_prog_bv_ult_ones] at hReqNe
-                          rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck
+                          rcases eqs_of_eo_requires_and_eq_ne_stuck
                               a2 a3 pn pw _ hReqNe with
                             ⟨hPn, hPw⟩
                           subst pn

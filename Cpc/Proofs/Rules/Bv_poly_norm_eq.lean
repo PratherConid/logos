@@ -10,50 +10,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-  __eo_requires x y z ≠ Term.Stuck ->
-  x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · exfalso
-    have hNe : native_teq x y = false := by
-      simp [native_teq, hxy]
-    simp [__eo_requires, hNe, native_ite] at hReq
-
-private theorem eo_requires_body_ne_stuck_of_ne_stuck
-    {x y z : Term} :
-  __eo_requires x y z ≠ Term.Stuck ->
-  z ≠ Term.Stuck := by
-  intro hReq
-  have hxy : x = y := eo_requires_arg_eq_of_ne_stuck hReq
-  by_cases hxSt : x = Term.Stuck
-  · subst x
-    subst y
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not] at hReq
-  · intro hz
-    subst z
-    have hReqSt : __eo_requires x y Term.Stuck = Term.Stuck := by
-      simp [__eo_requires, hxy, native_teq, native_ite, native_not,
-        SmtEval.native_not]
-    exact hReq hReqSt
-
-private theorem eo_eq_true_eq
-    {x y : Term} :
-  __eo_eq x y = Term.Boolean true ->
-  x = y := by
-  intro h
-  by_cases hxSt : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at h
-  by_cases hySt : y = Term.Stuck
-  · subst y
-    simp [__eo_eq] at h
-  have hyx : y = x := by
-    simpa [__eo_eq, hxSt, hySt, native_teq] using h
-  exact hyx.symm
-
 private theorem native_int_pow2_nat (w : Nat) :
     native_int_pow2 (native_nat_to_int w) = (2 ^ w : Int) := by
   have h : ¬ (↑w : Int) < 0 := by simp
@@ -404,42 +360,42 @@ private theorem prog_bv_poly_norm_eq_eq_arg_of_typeof_bool_shape
   -- The program's main arm is `__eo_requires guardSame … restOne` by definition.
   have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := hProg
   have hGuardSame : guardSame = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hOuter
+    eo_requires_args_eq hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hParts0 := eo_and_eq_true_cases hGuardSame
-  have hOneSame : one = one2 := eo_eq_true_eq hParts0.2
-  have hParts1 := eo_and_eq_true_cases hParts0.1
-  have hy2 : yb2 = yb2p := eo_eq_true_eq hParts1.2
-  have hParts2 := eo_and_eq_true_cases hParts1.1
-  have hy1 : yb1 = yb1p := eo_eq_true_eq hParts2.2
-  have hParts3 := eo_and_eq_true_cases hParts2.1
-  have hx1 : xb1 = xb1p := eo_eq_true_eq hParts3.1
-  have hx2 : xb2 = xb2p := eo_eq_true_eq hParts3.2
+    eo_requires_result_ne_stuck hOuter
+  have hParts0 := eo_and_eq_true_both hGuardSame
+  have hOneSame : one = one2 := (support_eq_of_eo_eq_true _ _ hParts0.2).symm
+  have hParts1 := eo_and_eq_true_both hParts0.1
+  have hy2 : yb2 = yb2p := (support_eq_of_eo_eq_true _ _ hParts1.2).symm
+  have hParts2 := eo_and_eq_true_both hParts1.1
+  have hy1 : yb1 = yb1p := (support_eq_of_eo_eq_true _ _ hParts2.2).symm
+  have hParts3 := eo_and_eq_true_both hParts2.1
+  have hx1 : xb1 = xb1p := (support_eq_of_eo_eq_true _ _ hParts3.1).symm
+  have hx2 : xb2 = xb2p := (support_eq_of_eo_eq_true _ _ hParts3.2).symm
   subst one2
   subst yb2p
   subst yb1p
   subst xb1p
   subst xb2p
   have hOne : __eo_to_z one = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestOne
+    eo_requires_args_eq hRestOne
   have hRestCx :
       __eo_requires (__eo_zmod (__eo_to_z cx) (Term.Numeral 2)) (Term.Numeral 1)
         (__eo_requires (__eo_zmod (__eo_to_z cy) (Term.Numeral 2)) (Term.Numeral 1)
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2))) ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hRestOne
+    eo_requires_result_ne_stuck hRestOne
   have hCxOdd : __eo_zmod (__eo_to_z cx) (Term.Numeral 2) = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestCx
+    eo_requires_args_eq hRestCx
   have hRestCy :
       __eo_requires (__eo_zmod (__eo_to_z cy) (Term.Numeral 2)) (Term.Numeral 1)
         (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2)) ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hRestCx
+    eo_requires_result_ne_stuck hRestCx
   have hCyOdd : __eo_zmod (__eo_to_z cy) (Term.Numeral 2) = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestCy
+    eo_requires_args_eq hRestCy
   show __eo_requires guardSame (Term.Boolean true) restOne = _
   simp [__eo_requires, hGuardSame, restOne, hOne, hCxOdd,
     hCyOdd, native_teq, native_ite, native_not, SmtEval.native_not]
@@ -557,42 +513,42 @@ private theorem facts___eo_prog_bv_poly_norm_eq_impl_shape
   -- The program's main arm is `__eo_requires guardSame … restOne` by definition.
   have hOuter : __eo_requires guardSame (Term.Boolean true) restOne ≠ Term.Stuck := hProg
   have hGuardSame : guardSame = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hOuter
+    eo_requires_args_eq hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hParts0 := eo_and_eq_true_cases hGuardSame
-  have hOneSame : one = one2 := eo_eq_true_eq hParts0.2
-  have hParts1 := eo_and_eq_true_cases hParts0.1
-  have hy2 : yb2 = yb2p := eo_eq_true_eq hParts1.2
-  have hParts2 := eo_and_eq_true_cases hParts1.1
-  have hy1 : yb1 = yb1p := eo_eq_true_eq hParts2.2
-  have hParts3 := eo_and_eq_true_cases hParts2.1
-  have hx1 : xb1 = xb1p := eo_eq_true_eq hParts3.1
-  have hx2 : xb2 = xb2p := eo_eq_true_eq hParts3.2
+    eo_requires_result_ne_stuck hOuter
+  have hParts0 := eo_and_eq_true_both hGuardSame
+  have hOneSame : one = one2 := (support_eq_of_eo_eq_true _ _ hParts0.2).symm
+  have hParts1 := eo_and_eq_true_both hParts0.1
+  have hy2 : yb2 = yb2p := (support_eq_of_eo_eq_true _ _ hParts1.2).symm
+  have hParts2 := eo_and_eq_true_both hParts1.1
+  have hy1 : yb1 = yb1p := (support_eq_of_eo_eq_true _ _ hParts2.2).symm
+  have hParts3 := eo_and_eq_true_both hParts2.1
+  have hx1 : xb1 = xb1p := (support_eq_of_eo_eq_true _ _ hParts3.1).symm
+  have hx2 : xb2 = xb2p := (support_eq_of_eo_eq_true _ _ hParts3.2).symm
   subst one2
   subst yb2p
   subst yb1p
   subst xb1p
   subst xb2p
   have hOne : __eo_to_z one = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestOne
+    eo_requires_args_eq hRestOne
   have hRestCx :
       __eo_requires (__eo_zmod (__eo_to_z cx) (Term.Numeral 2)) (Term.Numeral 1)
         (__eo_requires (__eo_zmod (__eo_to_z cy) (Term.Numeral 2)) (Term.Numeral 1)
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
             (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2))) ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hRestOne
+    eo_requires_result_ne_stuck hRestOne
   have hCxOdd : __eo_zmod (__eo_to_z cx) (Term.Numeral 2) = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestCx
+    eo_requires_args_eq hRestCx
   have hRestCy :
       __eo_requires (__eo_zmod (__eo_to_z cy) (Term.Numeral 2)) (Term.Numeral 1)
         (Term.Apply (Term.Apply (Term.UOp UserOp.eq)
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2))
           (Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2)) ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck hRestCx
+    eo_requires_result_ne_stuck hRestCx
   have hCyOdd : __eo_zmod (__eo_to_z cy) (Term.Numeral 2) = Term.Numeral 1 :=
-    eo_requires_arg_eq_of_ne_stuck hRestCy
+    eo_requires_args_eq hRestCy
   let eqX := Term.Apply (Term.Apply (Term.UOp UserOp.eq) xb1) xb2
   let eqY := Term.Apply (Term.Apply (Term.UOp UserOp.eq) yb1) yb2
   let diffX := Term.Apply (Term.Apply (Term.UOp UserOp.bvsub) xb1) xb2

@@ -61,12 +61,6 @@ theorem mk_trans_base_eq (t1 t2 : Term) :
   intro _ _
   simp [__mk_trans]
 
-/-- Derives `term_ne_stuck` from `smt_type_not_none`. -/
-theorem term_ne_stuck_of_smt_type_not_none (t : Term) :
-  __smtx_typeof (__eo_to_smt t) ≠ SmtType.None ->
-  t ≠ Term.Stuck := by
-  exact RuleProofs.term_ne_stuck_of_has_smt_translation t
-
 /-- Derives `mk_trans_shape` from `not_stuck`. -/
 private theorem mk_trans_shape_of_not_stuck (t1 t2 tail : Term) :
   t1 ≠ Term.Stuck ->
@@ -145,11 +139,11 @@ private theorem typed_mk_trans (M : SmtModel) (t1 t2 tail : Term) :
     simpa [eq12] using RuleProofs.eo_interprets_and_left M eq12 tail hChainTrue
   rcases RuleProofs.eo_eq_operands_same_smt_type M t1 t2 hEq12True with ⟨hTy12, hT1Ty⟩
   have hT1NotStuck : t1 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t1 hT1Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t1 hT1Ty
   have hT2Ty : __smtx_typeof (__eo_to_smt t2) ≠ SmtType.None := by
     rwa [← hTy12]
   have hT2NotStuck : t2 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t2 hT2Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t2 hT2Ty
   rcases mk_trans_shape_of_not_stuck t1 t2 tail hT1NotStuck hT2NotStuck hProg with hTail
   cases hTail with
   | inl hBase =>
@@ -215,11 +209,11 @@ private theorem typed_mk_trans_of_bool_chain (t1 t2 tail : Term) :
   rcases RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type t1 t2 hEq12Bool with
     ⟨hTy12, hT1Ty⟩
   have hT1NotStuck : t1 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t1 hT1Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t1 hT1Ty
   have hT2Ty : __smtx_typeof (__eo_to_smt t2) ≠ SmtType.None := by
     rwa [← hTy12]
   have hT2NotStuck : t2 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t2 hT2Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t2 hT2Ty
   rcases mk_trans_shape_of_not_stuck t1 t2 tail hT1NotStuck hT2NotStuck hProg with hTail
   cases hTail with
   | inl hBase =>
@@ -286,11 +280,11 @@ private theorem correct_mk_trans (M : SmtModel) (t1 t2 tail : Term) :
     simpa [eq12] using RuleProofs.eo_interprets_and_left M eq12 tail hChainTrue
   rcases RuleProofs.eo_eq_operands_same_smt_type M t1 t2 hEq12True with ⟨hTy12, hT1Ty⟩
   have hT1NotStuck : t1 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t1 hT1Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t1 hT1Ty
   have hT2Ty : __smtx_typeof (__eo_to_smt t2) ≠ SmtType.None := by
     rwa [← hTy12]
   have hT2NotStuck : t2 ≠ Term.Stuck :=
-    term_ne_stuck_of_smt_type_not_none t2 hT2Ty
+    RuleProofs.term_ne_stuck_of_has_smt_translation t2 hT2Ty
   rcases mk_trans_shape_of_not_stuck t1 t2 tail hT1NotStuck hT2NotStuck hProg with hTail
   cases hTail with
   | inl hBase =>

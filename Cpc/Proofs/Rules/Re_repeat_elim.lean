@@ -13,15 +13,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
 private theorem prog_re_repeat_elim_eq_of_ne_stuck (n1 x1 : Term) :
     n1 ≠ Term.Stuck ->
     x1 ≠ Term.Stuck ->
@@ -43,7 +34,7 @@ private theorem typeof_re_exp_inv (T i R : Term)
   split at hNe
   · exact False.elim (hNe rfl)
   · have hGt : __eo_gt i (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-      eo_requires_arg_eq_of_ne_stuck hNe
+      eo_requires_args_eq hNe
     cases i with
     | Numeral n =>
         have hLt : -1 < n := by

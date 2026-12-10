@@ -63,12 +63,16 @@ run_proof_hygiene() {
 #
 # The rule layer's one structural invariant rides along here, for the same
 # reason: a rule file importing another rule file makes the two a unit, and
-# check-rule-style.sh is textual and just as cheap.
+# check-rule-style.sh is textual and just as cheap. So is
+# check-proof-performance.py, which keeps out the proof patterns that made
+# single commands take tens of seconds.
 run_proof_modularity() {
   bash scripts/check-proof-modularity.sh
   python3 scripts/check-checker-boundary.py
   echo
   bash scripts/check-rule-style.sh
+  echo
+  python3 scripts/check-proof-performance.py
 }
 
 # The generated packages against the signature they came from, which this

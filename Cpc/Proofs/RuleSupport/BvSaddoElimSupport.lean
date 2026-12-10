@@ -68,22 +68,19 @@ def bvSaddoTerm (x y nm : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (bvSaddoLhs x y))
     (bvSaddoRhs x y nm)
 
-private theorem typeof_or_bool_args (A B : Term) :
-    __eo_typeof_or A B = Term.Bool -> A = Term.Bool ∧ B = Term.Bool := by
-  intro h
-  exact RuleProofs.eo_typeof_or_bool_args A B h
-
 private theorem typeof_bvSaddoAnd_inv {a b : Term} :
     __eo_typeof (bvSaddoAnd a b) = Term.Bool ->
     __eo_typeof a = Term.Bool ∧ __eo_typeof b = Term.Bool := by
   intro h
-  exact typeof_or_bool_args _ _ (by have hsimpa := h; (try simp [bvSaddoAnd] at hsimpa ⊢); exact hsimpa)
+  exact RuleProofs.eo_typeof_or_bool_args _ _
+    (by have hsimpa := h; (try simp [bvSaddoAnd] at hsimpa ⊢); exact hsimpa)
 
 private theorem typeof_bvSaddoOr_inv {a b : Term} :
     __eo_typeof (bvSaddoOr a b) = Term.Bool ->
     __eo_typeof a = Term.Bool ∧ __eo_typeof b = Term.Bool := by
   intro h
-  exact typeof_or_bool_args _ _ (by have hsimpa := h; (try simp [bvSaddoOr] at hsimpa ⊢); exact hsimpa)
+  exact RuleProofs.eo_typeof_or_bool_args _ _
+    (by have hsimpa := h; (try simp [bvSaddoOr] at hsimpa ⊢); exact hsimpa)
 
 private theorem bv_saddo_rhs_x_sign_bool {x y nm : Term} :
     __eo_typeof (bvSaddoRhs x y nm) = Term.Bool ->

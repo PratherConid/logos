@@ -46,30 +46,6 @@ private theorem smtx_eval_string_empty
       SmtValue.Seq (native_pack_string []) := by
   rw [__smtx_model_eval.eq_def]
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -130,7 +106,7 @@ private theorem typeof_args_of_concl_bool
     change __eo_typeof_str_contains
         (__eo_typeof (Term.Apply Term.str_from_int n))
         (__eo_typeof s) ≠ Term.Stuck at hLhsNotStuck
-    exact eo_typeof_str_contains_args_of_ne_stuck
+    exact RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
       (__eo_typeof (Term.Apply Term.str_from_int n)) (__eo_typeof s)
       hLhsNotStuck
   rcases hContainsArgs with ⟨T, hFromTy, hSTy⟩
@@ -331,7 +307,7 @@ private theorem premise_nonempty_seq
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean false
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq, hSEval,
-          smtx_eval_string_empty, smtx_eval_boolean_term_eq]
+          smtx_eval_string_empty, RuleProofs.model_eval_boolean_eq]
         rw [hSeqEmpty]
         simp [__smtx_model_eval_eq, native_veq]
       rw [hEvalFalse] at hEval
@@ -425,7 +401,7 @@ private theorem facts
           (SmtTerm.str_from_int (__eo_to_smt n)) (__eo_to_smt s)) =
       __smtx_model_eval M (SmtTerm.Boolean false)
     rw [smtx_eval_str_contains_term_eq, hFromEval, hSEval,
-      smtx_eval_boolean_term_eq]
+      RuleProofs.model_eval_boolean_eq]
     rw [RuleProofs.native_unpack_seq_pack_string] at hNoContains
     simpa [__smtx_model_eval_str_contains] using
       congrArg SmtValue.Boolean hNoContains

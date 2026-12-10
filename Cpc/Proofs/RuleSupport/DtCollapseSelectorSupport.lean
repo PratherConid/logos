@@ -1370,15 +1370,6 @@ private theorem eo_list_find_rec_cons_self_eq (x xs n : Term) :
   -- `hx` and `hn` discharge the stuck arms; the head compares equal to the target.
   simp [__eo_list_find_rec, __eo_eq, native_teq]
 
-private theorem eo_eq_eq_false_of_ne {x y : Term} :
-    x ≠ y ->
-    x ≠ Term.Stuck ->
-    y ≠ Term.Stuck ->
-    __eo_eq x y = Term.Boolean false := by
-  intro hNe hX hY
-  -- `hX` and `hY` discharge the stuck arms of `__eo_eq`.
-  simp [__eo_eq, native_teq, Ne.symm hNe]
-
 private theorem eo_list_find_rec_target_stuck (xs start : Term) :
     __eo_list_find_rec xs Term.Stuck start = Term.Stuck := by
   cases xs <;> simp [__eo_list_find_rec]
@@ -1401,7 +1392,7 @@ private theorem eo_list_find_rec_cons_ne_eq_tail
     cases start <;>
       simp [__eo_list_find_rec, __eo_add, eo_list_find_rec_target_stuck]
   · have hEqFalse : __eo_eq x target = Term.Boolean false :=
-      eo_eq_eq_false_of_ne hNe hx hTarget
+      eo_eq_eq_false_of_distinct hNe hx hTarget
     cases start <;>
       simp [__eo_list_find_rec, __eo_ite, __eo_add, hEqFalse, native_teq,
         eo_list_find_rec_start_stuck]
@@ -1432,7 +1423,7 @@ private theorem datatype_cons_selectors_rec_ctor_is_list_true
         Term.Boolean true
   | DatatypeCons.unit, rest, ai => by
       simp [__eo_datatype_cons_selectors_rec, __eo_is_list,
-        __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok, __eo_requires,
+        __eo_get_nil_rec, eo_is_list_nil_list_cons_eq, __eo_is_ok, __eo_requires,
         native_ite, native_teq, native_not, SmtEval.native_not]
   | DatatypeCons.cons U c, rest, ai => by
       let tail :=
@@ -1651,7 +1642,7 @@ private theorem assoc_nil_nth_eoTermList_list_find_nil_stuck
   by_cases hTarget : target = Term.Stuck
   · subst target
     simp [__eo_list_find, __eo_list_find_rec, __eo_is_list,
-      __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok, __eo_requires,
+      __eo_get_nil_rec, eo_is_list_nil_list_cons_eq, __eo_is_ok, __eo_requires,
       native_ite, native_teq, native_not, SmtEval.native_not,
       assoc_nil_nth_index_stuck]
   · have hFind :
@@ -1659,7 +1650,7 @@ private theorem assoc_nil_nth_eoTermList_list_find_nil_stuck
           Term.Numeral (-1 : native_Int) := by
       cases target <;>
         simp [__eo_list_find, __eo_list_find_rec, __eo_is_list,
-          __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok, __eo_requires,
+          __eo_get_nil_rec, eo_is_list_nil_list_cons_eq, __eo_is_ok, __eo_requires,
           native_ite, native_teq, native_not, SmtEval.native_not] at hTarget ⊢
     rw [hFind]
     simpa [show (-1 : native_Int) = Int.negSucc 0 by rfl] using
@@ -2041,7 +2032,7 @@ private theorem dt_eq_cons_dtcons_false_of_appHead_dtcons_ne
       have hEqFalse :
           __eo_eq (Term.DtCons s d i) (Term.DtCons ss' dd' ii') =
             Term.Boolean false :=
-        eo_eq_eq_false_of_ne hNe (by simp) (by simp)
+        eo_eq_eq_false_of_distinct hNe (by simp) (by simp)
       simp [__dt_eq_cons, __eo_requires, __eo_ite, __eo_is_eq,
         hTargetOk, hHeadOk, hEqFalse, native_ite, native_teq,
         native_not, SmtEval.native_not]
@@ -2827,7 +2818,7 @@ private theorem datatype_cons_selectors_rec_find_sel0_pair_eq_zero_of_assoc_ne_s
             Term.Numeral (-1 : native_Int) := by
         simp [__eo_datatype_cons_selectors_rec, __eo_list_find,
           __eo_list_find_rec, __eo_is_list, __eo_get_nil_rec,
-          __eo_is_list_nil, __eo_requires, __eo_is_ok, native_ite,
+          eo_is_list_nil_list_cons_eq, __eo_requires, __eo_is_ok, native_ite,
           native_teq, SmtEval.native_not]
       rw [hFind] at hAssoc
       simp [eoTermList, __assoc_nil_nth, __eo_l_1___assoc_nil_nth,
@@ -3005,7 +2996,7 @@ private theorem datatype_cons_selectors_rec_find_sel1_pair_eq_one_of_assoc_ne_st
             Term.Numeral (-1 : native_Int) := by
         simp [__eo_datatype_cons_selectors_rec, __eo_list_find,
           __eo_list_find_rec, __eo_is_list, __eo_get_nil_rec,
-          __eo_is_list_nil, __eo_requires, __eo_is_ok, native_ite,
+          eo_is_list_nil_list_cons_eq, __eo_requires, __eo_is_ok, native_ite,
           native_teq, SmtEval.native_not]
       rw [hFind] at hAssoc
       rw [assoc_nil_nth_pair_neg_one_stuck] at hAssoc
@@ -4698,20 +4689,7 @@ private theorem tuple_select_translation_of_non_none
   change ∃ d n, _ ∧ _ ∧ _ ∧
     __eo_to_smt_tuple_select
         (__smtx_typeof (__eo_to_smt t)) (__eo_to_smt idx) (__eo_to_smt t) = _
-  -- Splitting on the match, not on the type and the index, leaves only the tuple arm and the
-  -- fall-through.
-  unfold __eo_to_smt_tuple_select at hNN ⊢
-  split at hNN
-  · rename_i s s2 body n hTy hIdx
-    simp only [native_ite] at hNN
-    split at hNN
-    · rename_i hCond
-      simp at hCond
-      obtain ⟨⟨rfl, rfl⟩, hn⟩ := hCond
-      refine ⟨body, n, hTy, hIdx, hn, ?_⟩
-      simp [hn]
-    · exact absurd TranslationProofs.smtx_typeof_none hNN
-  · exact absurd TranslationProofs.smtx_typeof_none hNN
+  exact TranslationProofs.eo_to_smt_tuple_select_shape_of_non_none hNN
 
 private theorem tuple_select_translation_of_non_none_nat
     (idx t : Term) :
@@ -4870,13 +4848,6 @@ private theorem tuple_select_index_nat_of_collapse_hypotheses
     (Term.Apply (Term.UOp1 UserOp1.tuple_select idx) t) ti hBool
   exact tuple_select_translation_of_non_none_nat idx t hTypes.2
 
-private theorem assoc_nil_nth_raw_pair_neg_one_stuck (x y : Term) :
-    __assoc_nil_nth Term.__eo_List_cons
-        ((Term.__eo_List_cons.Apply x).Apply
-          ((Term.__eo_List_cons.Apply y).Apply Term.__eo_List_nil))
-        (Term.Numeral (-1 : native_Int)) = Term.Stuck := by
-  simpa [eoTermList] using assoc_nil_nth_pair_neg_one_stuck x y
-
 private theorem datatype_cons_selectors_rec_find_rec_tuple_select_stuck_or_neg
     (s : native_String) (d : DatatypeDecl) (i : native_Nat) (idx : Term) :
     ∀ (rest : Datatype) (ci ai : native_Nat) (start : Term),
@@ -4994,7 +4965,7 @@ private theorem tuple_select_find_dt_get_selectors_unit_tuple_stuck_or_neg
   by_cases hUnit : c = Term.UOp UserOp.tuple_unit
   · subst hUnit
     simp [__dt_get_selectors, __eo_list_find, __eo_list_find_rec,
-      __eo_is_list, __eo_get_nil_rec, __eo_is_list_nil,
+      __eo_is_list, __eo_get_nil_rec, eo_is_list_nil_list_cons_eq,
       __eo_is_ok, __eo_requires, native_ite, native_teq,
       native_not, SmtEval.native_not]
   · -- Every other constructor falls through to `__eo_dt_selectors`.
@@ -5240,26 +5211,6 @@ private theorem smt_typeof_tuple_head_extra_application_eq_none
     eo_typeof_tuple_head_extra_application_stuck g x tail hHead hNe
   rw [hEo] at hMatch
   simpa [__eo_to_smt_type] using hMatch
-
-private theorem tuple_select_guard_stuck_of_uop_head_unit_tuple_type
-    (op : UserOp) (idx x tail : Term) :
-    __eo_typeof (((Term.UOp op).Apply x).Apply tail) =
-      Term.UOp UserOp.UnitTuple ->
-    mkDtCollapseSelectorGuard (Term.UOp1 UserOp1.tuple_select idx)
-      (((Term.UOp op).Apply x).Apply tail) = Term.Stuck := by
-  intro hType
-  exact tuple_select_guard_stuck_of_unit_tuple_type idx _ hType
-
-private theorem tuple_select_guard_stuck_of_uop_head_tuple_type
-    (op : UserOp) (T1 T2 idx x tail : Term) :
-    op ≠ UserOp.tuple ->
-    __eo_typeof (((Term.UOp op).Apply x).Apply tail) =
-      Term.Apply (Term.Apply (Term.UOp UserOp.Tuple) T1) T2 ->
-    mkDtCollapseSelectorGuard (Term.UOp1 UserOp1.tuple_select idx)
-      (((Term.UOp op).Apply x).Apply tail) = Term.Stuck := by
-  intro hOp hType
-  exact tuple_select_guard_stuck_of_tuple_type_wrong_constructor T1 T2 idx _
-    (by simpa [appHead] using hOp) hType
 
 
 private theorem tuple_guard_projection_eq_true

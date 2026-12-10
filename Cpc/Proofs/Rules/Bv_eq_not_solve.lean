@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -28,19 +29,6 @@ private theorem prog_bv_eq_not_solve_other_eq
               (Term.Apply (Term.UOp UserOp.bvnot) y))))
         (Term.Boolean true) := by
   simp only [__eo_prog_bv_eq_not_solve]
-
-/-- The last arm of `__eo_typeof_eq`, when no earlier arm matches. -/
-private theorem eo_typeof_eq_other_eq (x a : Term) (hX : x ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_typeof_eq x a = __eo_requires (__eo_eq x a) (Term.Boolean true) Term.Bool := by
-  simp only [__eo_typeof_eq]
-
-private theorem typeof_eq_operands_eq_of_ne_stuck {P Q : Term}
-    (hP : P ≠ Term.Stuck) (hQ : Q ≠ Term.Stuck) :
-    __eo_typeof_eq P Q ≠ Term.Stuck ->
-    Q = P := by
-  intro hNe
-  rw [eo_typeof_eq_other_eq P Q hP hQ] at hNe
-  exact support_eq_of_eo_eq_true _ _ (support_eo_requires_cond_eq_of_non_stuck hNe)
 
 private theorem typeof_bvnot_ne_stuck_inv :
     (A : Term) ->
@@ -85,26 +73,15 @@ private theorem typeof_args_of_eq_not_solve_body_bool (x y : Term) :
     intro h
     rw [h] at hInner
     simp [__eo_typeof_eq] at hInner
-  have hPNe : __eo_typeof_bvnot (__eo_typeof x) ≠ Term.Stuck := by
-    intro h
-    apply hANe
-    rw [h]
-    simp [__eo_typeof_eq]
-  have hQNe : __eo_typeof y ≠ Term.Stuck := by
-    intro h
-    apply hANe
-    rw [h]
-    cases hP : __eo_typeof_bvnot (__eo_typeof x) <;>
-      simp [__eo_typeof_eq]
+  -- The operands of a type check that is not stuck are equal and not stuck.
+  obtain ⟨hPY, hPNe⟩ := RuleProofs.eo_typeof_eq_args_of_ne_stuck _ _ hANe
   rcases typeof_bvnot_ne_stuck_inv _ hPNe with ⟨u, hXTy⟩
   have hPVal :
       __eo_typeof_bvnot (__eo_typeof x) =
         Term.Apply (Term.UOp UserOp.BitVec) u := by
     rw [hXTy]
     simp [__eo_typeof_bvnot]
-  have hYP : __eo_typeof y = __eo_typeof_bvnot (__eo_typeof x) :=
-    typeof_eq_operands_eq_of_ne_stuck hPNe hQNe hANe
-  exact ⟨u, hXTy, hYP.trans hPVal⟩
+  exact ⟨u, hXTy, hPY.symm.trans hPVal⟩
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :

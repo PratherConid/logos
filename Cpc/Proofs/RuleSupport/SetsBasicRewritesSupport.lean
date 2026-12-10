@@ -68,27 +68,15 @@ theorem eo_typeof_set_union_ne_stuck_info
         B = Term.Apply (Term.UOp UserOp.Set) T ∧
           __eo_typeof_set_union A B =
             Term.Apply (Term.UOp UserOp.Set) T := by
-  cases A <;> try simp [__eo_typeof_set_union] at h
-  next f T =>
-    cases f <;> try simp [__eo_typeof_set_union] at h
-    next op =>
-      cases op <;> try simp [__eo_typeof_set_union] at h
-      cases B <;> try simp [__eo_typeof_set_union] at h
-      next g U =>
-        cases g <;> try simp [__eo_typeof_set_union] at h
-        next opB =>
-          cases opB <;> try simp [__eo_typeof_set_union] at h
-          have hEq : U = T :=
-            RuleProofs.eq_of_requires_eq_true_not_stuck T U
-              (Term.Apply (Term.UOp UserOp.Set) T) h
-          subst U
-          have hRes :
-              __eo_requires (__eo_eq T T) (Term.Boolean true)
-                  (Term.Apply (Term.UOp UserOp.Set) T) =
-                Term.Apply (Term.UOp UserOp.Set) T :=
-            req_result h
-          exact ⟨T, rfl, rfl, by
-            simpa [__eo_typeof_set_union] using hRes⟩
+  unfold __eo_typeof_set_union at h ⊢
+  split at h
+  next T U =>
+    have hEq : U = T :=
+      RuleProofs.eq_of_requires_eq_true_not_stuck T U
+        (Term.Apply (Term.UOp UserOp.Set) T) h
+    subst U
+    exact ⟨T, rfl, rfl, eo_requires_result_eq _ _ _ h⟩
+  next => exact absurd rfl h
 
 theorem eo_typeof_set_union_bool_info
     {x y rhs : Term}
@@ -104,7 +92,7 @@ theorem eo_typeof_set_union_bool_info
     have hsimpa := hTy
     try simp [mkEq, mkSetUnion] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hUnionNS⟩
   rcases eo_typeof_set_union_ne_stuck_info hUnionNS with
     ⟨T, hxTy, hyTy, hUnionTy⟩
@@ -117,23 +105,17 @@ theorem eo_typeof_set_subset_ne_stuck_info
       A = Term.Apply (Term.UOp UserOp.Set) T ∧
         B = Term.Apply (Term.UOp UserOp.Set) T ∧
           T ≠ Term.Stuck := by
-  cases A <;> try simp [__eo_typeof_set_subset] at h
-  next f T =>
-    cases f <;> try simp [__eo_typeof_set_subset] at h
-    next op =>
-      cases op <;> try simp [__eo_typeof_set_subset] at h
-      cases B <;> try simp [__eo_typeof_set_subset] at h
-      next g U =>
-        cases g <;> try simp [__eo_typeof_set_subset] at h
-        next opB =>
-          cases opB <;> try simp [__eo_typeof_set_subset] at h
-          have hEq : U = T :=
-            RuleProofs.eq_of_requires_eq_true_not_stuck T U Term.Bool h
-          subst U
-          refine ⟨T, rfl, rfl, ?_⟩
-          intro hStuck
-          subst hStuck
-          simp [__eo_requires, __eo_eq, native_ite, native_teq] at h
+  unfold __eo_typeof_set_subset at h
+  split at h
+  next T U =>
+    have hEq : U = T :=
+      RuleProofs.eq_of_requires_eq_true_not_stuck T U Term.Bool h
+    subst U
+    refine ⟨T, rfl, rfl, ?_⟩
+    intro hStuck
+    subst hStuck
+    simp [__eo_requires, __eo_eq, native_ite, native_teq] at h
+  next => exact absurd rfl h
 
 /-- Extracts the operand set types from a `(= (set_subset x y) rhs)` formula
     whose `__eo_typeof` is `Bool`. -/
@@ -156,7 +138,7 @@ theorem eo_typeof_set_subset_eq_bool_info
     have hsimpa := hTy
     try simp [mkEq] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hSubsetNS⟩
   rcases eo_typeof_set_subset_ne_stuck_info hSubsetNS with
     ⟨T, hxTy, hyTy, hTNS⟩
@@ -170,7 +152,7 @@ theorem eo_typeof_set_subset_eq_bool_info
   have hSubsetBool :
       __eo_typeof_set_subset (__eo_typeof x) (__eo_typeof y) = Term.Bool := by
     rw [hSubsetReq]
-    exact req_result (by rw [← hSubsetReq]; exact hSubsetNS)
+    exact eo_requires_result_eq _ _ _ (by rw [← hSubsetReq]; exact hSubsetNS)
   rw [← hSame, hSubsetBool]
 
 private theorem set_smt_types_of_eo_set_types
@@ -446,7 +428,7 @@ theorem eo_typeof_set_minus_self_bool_info
     have hsimpa := hTy
     try simp [mkEq, mkSetMinus] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hMinusNS⟩
   rcases eo_typeof_set_union_ne_stuck_info hMinusNS with
     ⟨U, hxTy, _hxTy', hMinusTy⟩
@@ -555,124 +537,12 @@ theorem prog_sets_union_emp1_info
             T0 = T ∧
               __eo_prog_sets_union_emp1 x y ty (Proof.pf P) =
                 mkEq (mkSetUnion x y) y := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_union_emp1] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_union_emp1, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg x0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetUnion x y) y
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_union_emp1,
-                                              hx, hy, mkEq, mkSetUnion,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              x0 = x ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              x T x0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_union_emp1 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq x0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_union_emp1,
-                                              hx, hy, mkEq, mkSetUnion,
-                                              mkSetEmpty]
-                                          refine ⟨T, x0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_union_emp1 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq x0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetUnion x y) y
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_union_emp1, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_union_emp1, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_union_emp1, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_union_emp1, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_union_emp1, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_union_emp1, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_union_emp1, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_union_emp1, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_union_emp1, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_union_emp1, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_union_emp1, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_union_emp1, hx, hy]
+  unfold __eo_prog_sets_union_emp1 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T x0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, x0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem eo_typeof_set_member_false_bool_info
     {x y : Term}
@@ -689,7 +559,7 @@ theorem eo_typeof_set_member_false_bool_info
     have hsimpa := hTy
     try simp [mkEq, mkSetMember] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, _hMemberNS⟩
   have hMemberBool :
       __eo_typeof_set_member (__eo_typeof x) (__eo_typeof y) =
@@ -816,23 +686,13 @@ theorem facts_set_member_empty_false
     (set_member_empty_rel_of_premise_bool M hM x y T hyTrans hTypeWf
       hPremBool hPrem)
 
-private theorem smtx_model_eval_eq_false_of_ne_not_reglan
-    {v₁ v₂ : SmtValue}
-    (hNe : v₁ ≠ v₂)
-    (hReg :
-      ¬ ∃ r₁ r₂, v₁ = SmtValue.RegLan r₁ ∧ v₂ = SmtValue.RegLan r₂) :
-    __smtx_model_eval_eq v₁ v₂ = SmtValue.Boolean false := by
-  cases v₁ <;> cases v₂ <;>
-    simp [__smtx_model_eval_eq, native_veq] at hNe hReg ⊢
-  all_goals exact hNe
-
 private theorem set_empty_value_set_singleton_value_model_eval_eq_false
     (T : SmtType) (v : SmtValue) :
     __smtx_model_eval_eq
         (SmtValue.Set (SmtMap.default T (SmtValue.Boolean false)))
         (__smtx_model_eval_set_singleton v) =
       SmtValue.Boolean false := by
-  apply smtx_model_eval_eq_false_of_ne_not_reglan
+  apply RuleProofs.smtx_model_eval_eq_false_of_ne_of_not_reglan
   · intro hEq
     simp [__smtx_model_eval_set_singleton] at hEq
   · rintro ⟨r₁, r₂, hReg₁, _hReg₂⟩
@@ -847,7 +707,7 @@ theorem eo_typeof_eq_false_inner_bool_info
     have hsimpa := hTy
     try simp [mkEq] at hsimpa ⊢
     exact hsimpa
-  exact (SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy).1
+  exact (RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy).1
 
 theorem eo_typeof_set_eq_singleton_bool_info
     {x y : Term}
@@ -861,7 +721,7 @@ theorem eo_typeof_set_eq_singleton_bool_info
     have hsimpa := hTy
     try simp [mkEq] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hXNotStuck⟩
   change __eo_typeof x = __eo_typeof_set_singleton (__eo_typeof y) at hSame
   by_cases hyStuck : __eo_typeof y = Term.Stuck
@@ -1028,135 +888,12 @@ theorem prog_sets_eq_singleton_emp_info
             T0 = T ∧
               __eo_prog_sets_eq_singleton_emp x y ty (Proof.pf P) =
                 mkEq (mkEq x (mkSetSingleton y)) (Term.Boolean false) := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_eq_singleton_emp] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_eq_singleton_emp, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg x0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B :=
-                                            mkEq (mkEq x (mkSetSingleton y))
-                                              (Term.Boolean false)
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B,
-                                              __eo_prog_sets_eq_singleton_emp,
-                                              hx, hy, mkEq, mkSetSingleton,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              x0 = x ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              x T x0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_eq_singleton_emp
-                                                  x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq x0
-                                                      (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B,
-                                              __eo_prog_sets_eq_singleton_emp,
-                                              hx, hy, mkEq, mkSetSingleton,
-                                              mkSetEmpty]
-                                          refine ⟨T, x0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_eq_singleton_emp x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq x0
-                                                    (mkSetEmpty T0))) =
-                                              mkEq (mkEq x (mkSetSingleton y))
-                                                (Term.Boolean false)
-                                          rw [hUnfold,
-                                            SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_eq_singleton_emp,
-                                            hx, hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_eq_singleton_emp,
-                                          hx, hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_eq_singleton_emp,
-                                      hx, hy, mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_eq_singleton_emp, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_eq_singleton_emp, hx, hy,
-                                mkEq, mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_eq_singleton_emp, hx, hy, hEq,
-                            mkEq, mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_eq_singleton_emp, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_eq_singleton_emp, hx, hy, mkEq,
-                      mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_eq_singleton_emp, hx, hy, mkEq,
-                  mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_eq_singleton_emp, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_eq_singleton_emp, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_eq_singleton_emp, hx, hy]
+  unfold __eo_prog_sets_eq_singleton_emp at hProg ⊢
+  split at hProg <;> try contradiction
+  next T x0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, x0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem prog_sets_member_emp_info
     (x y ty P : Term)
@@ -1169,126 +906,12 @@ theorem prog_sets_member_emp_info
             T0 = T ∧
               __eo_prog_sets_member_emp x y ty (Proof.pf P) =
                 mkEq (mkSetMember x y) (Term.Boolean false) := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_member_emp] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_member_emp, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg y0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetMember x y)
-                                            (Term.Boolean false)
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_member_emp,
-                                              hx, hy, mkEq, mkSetMember,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              y0 = y ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              y T y0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_member_emp x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq y0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_member_emp,
-                                              hx, hy, mkEq, mkSetMember,
-                                              mkSetEmpty]
-                                          refine ⟨T, y0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_member_emp x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq y0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetMember x y)
-                                                (Term.Boolean false)
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_member_emp, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_member_emp, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_member_emp, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_member_emp, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_member_emp, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_member_emp, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_member_emp, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_member_emp, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_member_emp, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_member_emp, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_member_emp, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_member_emp, hx, hy]
+  unfold __eo_prog_sets_member_emp at hProg ⊢
+  split at hProg <;> try contradiction
+  next T y0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, y0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem eo_typeof_set_inter_bool_info
     {x y rhs : Term}
@@ -1304,7 +927,7 @@ theorem eo_typeof_set_inter_bool_info
     have hsimpa := hTy
     try simp [mkEq, mkSetInter] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hInterNS⟩
   rcases eo_typeof_set_union_ne_stuck_info hInterNS with
     ⟨T, hxTy, hyTy, hInterTy⟩
@@ -1324,7 +947,7 @@ theorem eo_typeof_set_minus_bool_info
     have hsimpa := hTy
     try simp [mkEq, mkSetMinus] at hsimpa ⊢
     exact hsimpa
-  rcases SetsMemberSupport.eo_typeof_eq_eq_bool_info hEqTy with
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hEqTy with
     ⟨hSame, hMinusNS⟩
   rcases eo_typeof_set_union_ne_stuck_info hMinusNS with
     ⟨T, hxTy, hyTy, hMinusTy⟩
@@ -1866,124 +1489,12 @@ theorem prog_sets_inter_emp1_info
             T0 = T ∧
               __eo_prog_sets_inter_emp1 x y ty (Proof.pf P) =
                 mkEq (mkSetInter x y) x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_inter_emp1] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_inter_emp1, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg x0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetInter x y) x
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_inter_emp1,
-                                              hx, hy, mkEq, mkSetInter,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              x0 = x ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              x T x0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_inter_emp1 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq x0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_inter_emp1,
-                                              hx, hy, mkEq, mkSetInter,
-                                              mkSetEmpty]
-                                          refine ⟨T, x0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_inter_emp1 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq x0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetInter x y) x
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_inter_emp1, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_inter_emp1, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_inter_emp1, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_inter_emp1, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_inter_emp1, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_inter_emp1, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_inter_emp1, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_inter_emp1, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_inter_emp1, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_inter_emp1, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_inter_emp1, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_inter_emp1, hx, hy]
+  unfold __eo_prog_sets_inter_emp1 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T x0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, x0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem prog_sets_minus_emp1_info
     (x y ty P : Term)
@@ -1996,124 +1507,12 @@ theorem prog_sets_minus_emp1_info
             T0 = T ∧
               __eo_prog_sets_minus_emp1 x y ty (Proof.pf P) =
                 mkEq (mkSetMinus x y) x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_minus_emp1] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_minus_emp1, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg x0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetMinus x y) x
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_minus_emp1,
-                                              hx, hy, mkEq, mkSetMinus,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              x0 = x ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              x T x0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_minus_emp1 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq x0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq x x0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_minus_emp1,
-                                              hx, hy, mkEq, mkSetMinus,
-                                              mkSetEmpty]
-                                          refine ⟨T, x0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_minus_emp1 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq x0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetMinus x y) x
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_minus_emp1, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_minus_emp1, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_minus_emp1, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_minus_emp1, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_minus_emp1, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_minus_emp1, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_minus_emp1, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_minus_emp1, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_minus_emp1, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_minus_emp1, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_minus_emp1, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_minus_emp1, hx, hy]
+  unfold __eo_prog_sets_minus_emp1 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T x0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, x0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem prog_sets_union_emp2_info
     (x y ty P : Term)
@@ -2126,124 +1525,12 @@ theorem prog_sets_union_emp2_info
             T0 = T ∧
               __eo_prog_sets_union_emp2 x y ty (Proof.pf P) =
                 mkEq (mkSetUnion x y) x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_union_emp2] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_union_emp2, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg y0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetUnion x y) x
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_union_emp2,
-                                              hx, hy, mkEq, mkSetUnion,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              y0 = y ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              y T y0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_union_emp2 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq y0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_union_emp2,
-                                              hx, hy, mkEq, mkSetUnion,
-                                              mkSetEmpty]
-                                          refine ⟨T, y0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_union_emp2 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq y0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetUnion x y) x
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_union_emp2, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_union_emp2, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_union_emp2, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_union_emp2, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_union_emp2, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_union_emp2, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_union_emp2, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_union_emp2, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_union_emp2, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_union_emp2, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_union_emp2, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_union_emp2, hx, hy]
+  unfold __eo_prog_sets_union_emp2 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T y0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, y0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem prog_sets_inter_emp2_info
     (x y ty P : Term)
@@ -2256,124 +1543,12 @@ theorem prog_sets_inter_emp2_info
             T0 = T ∧
               __eo_prog_sets_inter_emp2 x y ty (Proof.pf P) =
                 mkEq (mkSetInter x y) y := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_inter_emp2] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_inter_emp2, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg y0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetInter x y) y
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_inter_emp2,
-                                              hx, hy, mkEq, mkSetInter,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              y0 = y ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              y T y0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_inter_emp2 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq y0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_inter_emp2,
-                                              hx, hy, mkEq, mkSetInter,
-                                              mkSetEmpty]
-                                          refine ⟨T, y0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_inter_emp2 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq y0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetInter x y) y
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_inter_emp2, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_inter_emp2, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_inter_emp2, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_inter_emp2, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_inter_emp2, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_inter_emp2, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_inter_emp2, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_inter_emp2, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_inter_emp2, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_inter_emp2, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_inter_emp2, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_inter_emp2, hx, hy]
+  unfold __eo_prog_sets_inter_emp2 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T y0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, y0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem prog_sets_minus_emp2_info
     (x y ty P : Term)
@@ -2386,124 +1561,12 @@ theorem prog_sets_minus_emp2_info
             T0 = T ∧
               __eo_prog_sets_minus_emp2 x y ty (Proof.pf P) =
                 mkEq (mkSetMinus x y) x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_prog_sets_minus_emp2] at hProg
-  by_cases hy : y = Term.Stuck
-  · subst y
-    simp [__eo_prog_sets_minus_emp2, hx] at hProg
-  cases ty with
-  | Apply f T =>
-      cases f with
-      | UOp op =>
-          by_cases hSet : op = UserOp.Set
-          · subst op
-            cases P with
-            | Apply pf rhs =>
-                cases pf with
-                | Apply pg y0 =>
-                    cases pg with
-                    | UOp eqOp =>
-                        by_cases hEq : eqOp = UserOp.eq
-                        · subst eqOp
-                          cases rhs with
-                          | UOp1 emptyOp setTy =>
-                              by_cases hEmpty : emptyOp = UserOp1.set_empty
-                              · subst emptyOp
-                                cases setTy with
-                                | Apply setF T0 =>
-                                    cases setF with
-                                    | UOp setOp =>
-                                        by_cases hSetTy : setOp = UserOp.Set
-                                        · subst setOp
-                                          let B := mkEq (mkSetMinus x y) x
-                                          have hReq :
-                                              __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B ≠
-                                                Term.Stuck := by
-                                            simpa [B, __eo_prog_sets_minus_emp2,
-                                              hx, hy, mkEq, mkSetMinus,
-                                              mkSetEmpty] using hProg
-                                          have hEqs :
-                                              y0 = y ∧ T0 = T :=
-                                            RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                                              y T y0 T0 B hReq
-                                          have hUnfold :
-                                              __eo_prog_sets_minus_emp2 x y
-                                                  (Term.Apply
-                                                    (Term.UOp UserOp.Set) T)
-                                                  (Proof.pf
-                                                    (mkEq y0 (mkSetEmpty T0))) =
-                                                __eo_requires
-                                                  (__eo_and (__eo_eq y y0)
-                                                    (__eo_eq T T0))
-                                                  (Term.Boolean true) B := by
-                                            simp [B, __eo_prog_sets_minus_emp2,
-                                              hx, hy, mkEq, mkSetMinus,
-                                              mkSetEmpty]
-                                          refine ⟨T, y0, T0, rfl, rfl,
-                                            hEqs.1, hEqs.2, ?_⟩
-                                          change
-                                            __eo_prog_sets_minus_emp2 x y
-                                                (Term.Apply
-                                                  (Term.UOp UserOp.Set) T)
-                                                (Proof.pf
-                                                  (mkEq y0 (mkSetEmpty T0))) =
-                                              mkEq (mkSetMinus x y) x
-                                          rw [hUnfold, SetsEvalOpSupport.req_result hReq]
-                                        · exfalso
-                                          apply hProg
-                                          simp [__eo_prog_sets_minus_emp2, hx,
-                                            hy, hSetTy, mkEq, mkSetEmpty]
-                                    | _ =>
-                                        exfalso
-                                        apply hProg
-                                        simp [__eo_prog_sets_minus_emp2, hx,
-                                          hy, mkEq, mkSetEmpty]
-                                | _ =>
-                                    exfalso
-                                    apply hProg
-                                    simp [__eo_prog_sets_minus_emp2, hx, hy,
-                                      mkEq, mkSetEmpty]
-                              · exfalso
-                                apply hProg
-                                simp [__eo_prog_sets_minus_emp2, hx, hy,
-                                  hEmpty, mkEq, mkSetEmpty]
-                          | _ =>
-                              exfalso
-                              apply hProg
-                              simp [__eo_prog_sets_minus_emp2, hx, hy, mkEq,
-                                mkSetEmpty]
-                        · exfalso
-                          apply hProg
-                          simp [__eo_prog_sets_minus_emp2, hx, hy, hEq, mkEq,
-                            mkSetEmpty]
-                    | _ =>
-                        exfalso
-                        apply hProg
-                        simp [__eo_prog_sets_minus_emp2, hx, hy, mkEq,
-                          mkSetEmpty]
-                | _ =>
-                    exfalso
-                    apply hProg
-                    simp [__eo_prog_sets_minus_emp2, hx, hy, mkEq, mkSetEmpty]
-            | _ =>
-                exfalso
-                apply hProg
-                simp [__eo_prog_sets_minus_emp2, hx, hy, mkEq, mkSetEmpty]
-          · exfalso
-            apply hProg
-            simp [__eo_prog_sets_minus_emp2, hx, hy, hSet]
-      | _ =>
-          exfalso
-          apply hProg
-          simp [__eo_prog_sets_minus_emp2, hx, hy]
-  | _ =>
-      exfalso
-      apply hProg
-      simp [__eo_prog_sets_minus_emp2, hx, hy]
+  unfold __eo_prog_sets_minus_emp2 at hProg ⊢
+  split at hProg <;> try contradiction
+  next T y0 T0 _ _ hP =>
+    cases hP
+    have hEqs := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ hProg
+    exact ⟨T, y0, T0, rfl, rfl, hEqs.1, hEqs.2, eo_requires_result_eq _ _ _ hProg⟩
 
 theorem typed_set_minus_self_eq_empty
     (x T : Term)
@@ -2677,7 +1740,8 @@ theorem map_diff_singleton_empty_eq
     intro i
     constructor
     · rintro ⟨_hiTy, _hiCan, hVeq⟩
-      rw [singleton_map_lookup v i A, __smtx_map_lookup] at hVeq
+      rw [singleton_map_lookup v i A] at hVeq
+      simp only [__smtx_map_lookup] at hVeq
       by_cases hvi : native_veq v i = true
       · exact (Smtm.eq_of_native_veq_true hvi).symm
       · have hvif : native_veq v i = false := by
@@ -2687,8 +1751,8 @@ theorem map_diff_singleton_empty_eq
     · intro hiv
       subst hiv
       refine ⟨hvTy, hvCan, ?_⟩
-      rw [singleton_map_lookup i i A, __smtx_map_lookup]
-      simp [native_ite, native_veq]
+      rw [singleton_map_lookup i i A]
+      simp [__smtx_map_lookup, native_ite, native_veq]
   have hTypm1 :
       __smtx_typeof_map_value
           (SmtMap.cons v (SmtValue.Boolean true)

@@ -50,6 +50,30 @@ theorem smtx_typeof_guard_of_non_none
     __smtx_typeof_guard T U = U := by
   cases T <;> simp [__smtx_typeof_guard, native_ite, native_Teq] at h ⊢
 
+/-- An array type that translates to a type other than `None` has index and element types that
+translate too: either one being `None` makes a guard, and so the array type, `None`. -/
+theorem eo_to_smt_type_array_args_non_none (A B : Term)
+    (h : __eo_to_smt_type (Term.Apply (Term.Apply (Term.UOp UserOp.Array) A) B) ≠
+      SmtType.None) :
+    __eo_to_smt_type A ≠ SmtType.None ∧ __eo_to_smt_type B ≠ SmtType.None := by
+  rw [eo_to_smt_type_array] at h
+  constructor
+  · intro hA
+    simp [hA, __smtx_typeof_guard, native_ite, native_Teq] at h
+  · intro hB
+    simp [hB, __smtx_typeof_guard, native_ite, native_Teq] at h
+
+/-- An array type that translates to a type other than `None` translates to the map type of its
+index and element types. -/
+theorem eo_to_smt_type_array_eq_map_of_non_none (A B : Term)
+    (h : __eo_to_smt_type (Term.Apply (Term.Apply (Term.UOp UserOp.Array) A) B) ≠
+      SmtType.None) :
+    __eo_to_smt_type (Term.Apply (Term.Apply (Term.UOp UserOp.Array) A) B) =
+      SmtType.Map (__eo_to_smt_type A) (__eo_to_smt_type B) := by
+  have hArgs := eo_to_smt_type_array_args_non_none A B h
+  rw [eo_to_smt_type_array, smtx_typeof_guard_of_non_none _ _ hArgs.1,
+    smtx_typeof_guard_of_non_none _ _ hArgs.2]
+
 /-- Extracts well-formedness through a non-`None` guard. -/
 theorem smtx_type_wf_guard_of_true
     (T U : SmtType)
@@ -2670,18 +2694,16 @@ private theorem eo_to_smt_array_deq_diff_ne_numeral
     __eo_to_smt_array_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.Numeral n := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_array_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_array_deq_diff at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_sets_deq_diff_ne_numeral
     (a b : SmtTerm) (n : native_Int) :
     __eo_to_smt_sets_deq_diff a (__smtx_typeof a) b (__smtx_typeof b) ≠
       SmtTerm.Numeral n := by
   intro h
-  cases ha : __smtx_typeof a <;> cases hb : __smtx_typeof b <;>
-    simp [__eo_to_smt_sets_deq_diff, ha, hb] at h <;>
-    cases h
+  unfold __eo_to_smt_sets_deq_diff at h
+  split at h <;> cases h
 
 /-- A non-`None` `_at_bv` translation has a numeral width and an integer value. -/
 theorem eo_to_smt_at_bv_of_non_none
@@ -2760,15 +2782,8 @@ private theorem eo_to_smt_distinct_ne_numeral
     (xs : Term) (n : native_Int) :
     __eo_to_smt_distinct xs ≠ SmtTerm.Numeral n := by
   intro h
-  cases xs <;> try cases h
-  case Apply f a =>
-    cases f <;> try cases h
-    case UOp op =>
-      cases op <;> cases h
-    case Apply g x =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> cases h
+  unfold __eo_to_smt_distinct at h
+  split at h <;> cases h
 
 private theorem eo_to_smt_tuple_select_ne_numeral
     (T : SmtType) (i t : SmtTerm) (n : native_Int) :
@@ -2785,11 +2800,12 @@ private theorem eo_to_smt_updater_ne_numeral
     (sel t u : SmtTerm) (n : native_Int) :
     __eo_to_smt_updater sel t u ≠ SmtTerm.Numeral n := by
   intro h
-  cases sel <;> try cases h
-  case DtSel s d i j =>
-    cases hIdx : native_zlt (native_nat_to_int j)
-        (native_nat_to_int (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)) <;>
-      simp [__eo_to_smt_updater, native_ite, hIdx] at h
+  -- Splitting on the match, not on `sel`, leaves only the selector arm and the fall-through.
+  unfold __eo_to_smt_updater at h
+  split at h
+  · simp only [native_ite] at h
+    split at h <;> cases h
+  · cases h
 
 theorem eo_to_smt_updater_dt_sel_guard_of_non_none
     (s : native_String) (dd : SmtDatatypeDecl) (i j : native_Nat) (t u : SmtTerm)
@@ -2819,6 +2835,39 @@ private theorem eo_to_smt_tuple_update_ne_numeral
     · cases h
   · cases h
 
+/-- An updater whose translation has a type updates through a datatype selector. -/
+theorem eo_to_smt_updater_dt_sel_of_non_none {f t u : SmtTerm}
+    (h : __smtx_typeof (__eo_to_smt_updater f t u) ≠ SmtType.None) :
+    ∃ s d i j, f = SmtTerm.DtSel s d i j := by
+  unfold __eo_to_smt_updater at h
+  split at h
+  · exact ⟨_, _, _, _, rfl⟩
+  · exact absurd smtx_typeof_none h
+
+/-- A tuple update whose translation has a type updates a `@Tuple` datatype, at a nonnegative
+numeral index. -/
+theorem eo_to_smt_tuple_update_shape_of_non_none
+    {T : SmtType} {i t u : SmtTerm}
+    (h : __smtx_typeof (__eo_to_smt_tuple_update T i t u) ≠ SmtType.None) :
+    ∃ body n,
+      T = SmtType.Datatype (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body) ∧
+        i = SmtTerm.Numeral n ∧ native_zleq 0 n = true ∧
+        __eo_to_smt_tuple_update T i t u =
+          __eo_to_smt_updater
+            (SmtTerm.DtSel (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body)
+              native_nat_zero (native_int_to_nat n)) t u := by
+  unfold __eo_to_smt_tuple_update at h ⊢
+  split at h
+  · rename_i s s2 body n
+    simp only [native_ite] at h ⊢
+    split at h
+    · rename_i hCond
+      simp [native_streq] at hCond
+      obtain ⟨⟨rfl, rfl⟩, hn⟩ := hCond
+      exact ⟨body, n, rfl, rfl, hn, by simp [native_streq, hn]⟩
+    · exact absurd smtx_typeof_none h
+  · exact absurd smtx_typeof_none h
+
 private theorem eo_to_smt_tuple_prepend_rec_ne_numeral
     (dd : SmtDatatypeDecl) (tailD : SmtDatatype)
     (tail : SmtTerm) (k : native_Nat)
@@ -2838,23 +2887,16 @@ private theorem eo_to_smt_tuple_prepend_of_type_ne_numeral
     __eo_to_smt_tuple_prepend_of_type tailTy head headTy tail ≠
       SmtTerm.Numeral n := by
   intro h
-  cases tailTy <;> simp [__eo_to_smt_tuple_prepend_of_type] at h
-  case Datatype s dd =>
-    cases dd with
-    | nil => simp at h
-    | cons s2 body rest =>
-        cases body with
-        | null => simp at h
-        | sum c bodyTail =>
-            cases bodyTail <;> cases rest <;>
-              simp at h
-            all_goals first
-              | cases h
-              | (split at h
-                 next =>
-                   exact eo_to_smt_tuple_prepend_rec_ne_numeral
-                     _ _ _ _ _ n (by intro hSeed; cases hSeed) h
-                 next => cases h)
+  -- Splitting on the match, not on the type's shape, leaves only the tuple arm and the
+  -- fall-through.
+  unfold __eo_to_smt_tuple_prepend_of_type at h
+  split at h
+  · simp only [native_ite] at h
+    split at h
+    · exact eo_to_smt_tuple_prepend_rec_ne_numeral
+        _ _ _ _ _ n (by intro hSeed; cases hSeed) h
+    · cases h
+  · cases h
 
 private theorem eo_to_smt_tuple_prepend_ne_numeral
     (head : SmtTerm) (headTy : SmtType) (tail : SmtTerm) (n : native_Int) :
@@ -2869,17 +2911,10 @@ private theorem eo_to_smt_exists_ne_numeral_of_not_nil
     (hxs : xs ≠ Term.__eo_List_nil) :
     __eo_to_smt_exists xs body ≠ SmtTerm.Numeral n := by
   intro h
-  cases xs <;> try cases h
-  case __eo_List_nil =>
-    exact False.elim (hxs rfl)
-  case Apply f a =>
-    cases f <;> try cases h
-    case Apply g x =>
-      cases g <;> try cases h
-      case __eo_List_cons =>
-        cases x <;> try cases h
-        case Var name T =>
-          cases name <;> cases h
+  unfold __eo_to_smt_exists at h
+  split at h
+  · exact hxs rfl
+  all_goals cases h
 
 private theorem eo_to_smt_apply_forall_ne_numeral
     (xs body : Term) (n : native_Int) :
@@ -4798,25 +4833,6 @@ theorem eo_to_smt_type_typeof_dt_cons
     eo_datatype_valid_of_smt_self_wf_rec s d hBaseDtWf
   exact (eo_to_smt_type_typeof_dt_cons_of_valid s d i hReserved hValid hNN).1
 
-/-- Stronger EO-side helper for `typeof_apply_dt_cons`. -/
-theorem eo_to_smt_type_typeof_apply_dt_cons_of_fun_like
-    (x U V : Term) (s : native_String) (d : Datatype) (i : native_Nat)
-    (hHead :
-      __eo_typeof (Term.DtCons s d i) = Term.Apply (Term.Apply Term.FunType U) V ∨
-        __eo_typeof (Term.DtCons s d i) = Term.DtcAppType U V)
-    (hx : __eo_typeof x = U)
-    (hU : __eo_to_smt_type U ≠ SmtType.None) :
-    __eo_to_smt_type (__eo_typeof (Term.Apply (Term.DtCons s d i) x)) =
-      __eo_to_smt_type V := by
-  apply eo_to_smt_type_typeof_apply_of_fun_like
-    (f := Term.DtCons s d i) (T := U) (U := V)
-  · change __eo_typeof (Term.Apply (Term.DtCons s d i) x) =
-      __eo_typeof_apply (__eo_typeof (Term.DtCons s d i)) (__eo_typeof x)
-    rfl
-  · exact hHead
-  · exact hx
-  · exact hU
-
 /-- Stronger EO-side helper for `typeof_apply_dt_sel`. -/
 theorem eo_to_smt_type_typeof_apply_dt_sel_of_datatype_type
     (x : Term) (s : native_String) (d : Datatype) (i j : native_Nat)
@@ -4912,10 +4928,12 @@ private theorem eo_typeof_is_of_non_stuck
     (hC : C ≠ Term.Stuck)
     (hD : D ≠ Term.Stuck) :
     __eo_typeof_is C D = Term.Bool := by
-  cases C <;> cases D <;> simp [__eo_typeof_is] at hC hD ⊢
+  -- No case split is needed: `simp` passes the `Stuck` arms by discharging their
+  -- side conditions with `hC` and `hD`.
+  simp [__eo_typeof_is]
 
-/-- Private EO-side helper for `update`. -/
-private theorem eo_typeof_update_of_non_stuck
+/-- EO-side helper for `update`: with `S` and `T` not `Stuck`, the type is `D`. -/
+theorem eo_typeof_update_of_non_stuck
     (S D T : Term)
     (hS : S ≠ Term.Stuck)
     (hT : T ≠ Term.Stuck) :
@@ -4934,7 +4952,9 @@ private theorem eo_typeof_tuple_select_of_non_stuck
     (hT : T ≠ Term.Stuck) :
     __eo_typeof_tuple_select (Term.UOp UserOp.Int) i T =
       __eo_list_nth (Term.UOp UserOp.Tuple) T i := by
-  cases i <;> cases T <;> simp [__eo_typeof_tuple_select] at hi hT ⊢
+  -- No case split is needed: `simp` passes the `Stuck` arms by discharging their
+  -- side conditions with `hi` and `hT`.
+  simp [__eo_typeof_tuple_select]
 
 /-- Private EO-side helper for `tuple_update`. -/
 private theorem eo_typeof_tuple_update_of_non_stuck
@@ -5214,21 +5234,11 @@ theorem eo_to_smt_type_typeof_apply_seq_unit_of_non_none
       SmtType.Seq (__eo_to_smt_type (__eo_typeof x)) := by
   change __eo_to_smt_type (__eo_typeof_seq_unit (__eo_typeof x)) =
     SmtType.Seq (__eo_to_smt_type (__eo_typeof x))
-  cases hTy : __eo_typeof x <;> simp [__eo_typeof_seq_unit, __eo_to_smt_type, hTy] at hx ⊢
-  case UOp a =>
-    exact smtx_typeof_guard_of_non_none _ _ hx
-  case Apply =>
-    exact smtx_typeof_guard_of_non_none _ _ hx
-  case DatatypeType =>
-    apply smtx_typeof_guard_of_non_none
-    simp [hx]
-  case DatatypeTypeRef =>
-    apply smtx_typeof_guard_of_non_none
-    simp [hx]
-  case DtcAppType a b =>
-    cases hA : __eo_to_smt_type a <;> cases hB : __eo_to_smt_type b <;>
-      simp [__smtx_typeof_guard, native_ite, native_Teq, hA, hB] at hx ⊢
-  all_goals simp [__smtx_typeof_guard, native_ite, native_Teq]
+  -- No case split on the type is needed: it is not `Stuck` (its translation is not `None`),
+  -- so `seq_unit` builds `Seq T`, whose guard passes.
+  have hNS := eo_term_ne_stuck_of_smt_type_non_none _ hx
+  simp only [__eo_typeof_seq_unit, eo_to_smt_type_seq]
+  exact smtx_typeof_guard_of_non_none _ _ hx
 
 /-- Simplifies EO-to-SMT type translation for `typeof_apply_set_singleton_of_non_none`. -/
 theorem eo_to_smt_type_typeof_apply_set_singleton_of_non_none
@@ -5238,21 +5248,11 @@ theorem eo_to_smt_type_typeof_apply_set_singleton_of_non_none
       SmtType.Set (__eo_to_smt_type (__eo_typeof x)) := by
   change __eo_to_smt_type (__eo_typeof_set_singleton (__eo_typeof x)) =
     SmtType.Set (__eo_to_smt_type (__eo_typeof x))
-  cases hTy : __eo_typeof x <;> simp [__eo_typeof_set_singleton, __eo_to_smt_type, hTy] at hx ⊢
-  case UOp a =>
-    exact smtx_typeof_guard_of_non_none _ _ hx
-  case Apply =>
-    exact smtx_typeof_guard_of_non_none _ _ hx
-  case DatatypeType =>
-    apply smtx_typeof_guard_of_non_none
-    simp [hx]
-  case DatatypeTypeRef =>
-    apply smtx_typeof_guard_of_non_none
-    simp [hx]
-  case DtcAppType a b =>
-    cases hA : __eo_to_smt_type a <;> cases hB : __eo_to_smt_type b <;>
-      simp [__smtx_typeof_guard, native_ite, native_Teq, hA, hB] at hx ⊢
-  all_goals simp [__smtx_typeof_guard, native_ite, native_Teq]
+  -- No case split on the type is needed: it is not `Stuck` (its translation is not `None`),
+  -- so `set_singleton` builds `Set T`, whose guard passes.
+  have hNS := eo_term_ne_stuck_of_smt_type_non_none _ hx
+  simp only [__eo_typeof_set_singleton, eo_to_smt_type_set]
+  exact smtx_typeof_guard_of_non_none _ _ hx
 
 /-- Stronger EO-side helper for `typeof_apply_at_bvsize`. -/
 theorem eo_to_smt_type_typeof_apply_at_bvsize_of_bitvec

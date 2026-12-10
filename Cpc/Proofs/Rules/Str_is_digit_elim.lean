@@ -64,11 +64,6 @@ private theorem smtx_eval_str_is_digit_term_eq
       __smtx_model_eval_str_is_digit (__smtx_model_eval M x) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem prog_str_is_digit_elim_eq_of_ne_stuck
     (s : Term) (hs : s ≠ Term.Stuck) :
     __eo_prog_str_is_digit_elim s = isDigitConclusion s := by
@@ -201,7 +196,7 @@ private theorem facts___eo_prog_str_is_digit_elim_impl
             (SmtTerm.Boolean true)))
     rw [smtx_eval_str_is_digit_term_eq, smtx_eval_and_term_eq,
       model_eval_leq_eq, smtx_eval_and_term_eq, model_eval_leq_eq,
-      smtx_eval_boolean_term_eq, smtx_eval_str_to_code_term_eq, hSEval]
+      RuleProofs.model_eval_boolean_eq, smtx_eval_str_to_code_term_eq, hSEval]
     rw [show __smtx_model_eval M (SmtTerm.Numeral 48) = SmtValue.Numeral 48 by
       rw [__smtx_model_eval.eq_def]]
     rw [show __smtx_model_eval M (SmtTerm.Numeral 57) = SmtValue.Numeral 57 by

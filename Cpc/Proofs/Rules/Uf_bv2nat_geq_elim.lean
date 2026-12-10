@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -50,59 +51,7 @@ private abbrev ufGeqElimConclusion (x n w : Term) : Term :=
 
 /-! ## Private eval / typeof term-equation rewrites (not in Support) -/
 
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-! ## Requires-guard / premise-shape helpers -/
-
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at h
-  · by_cases hy : y = Term.Stuck
-    · subst y
-      simp [__eo_eq] at h
-    · have hDec : native_teq y x = true := by
-        simpa [__eo_eq, hx, hy] using h
-      simpa [native_teq] using hDec
-
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
-private theorem eqs_of_requires_and_eq_true_not_stuck (x1 y1 x2 y2 B : Term) :
-    __eo_requires (__eo_and (__eo_eq x1 x2) (__eo_eq y1 y2))
-      (Term.Boolean true) B ≠ Term.Stuck ->
-    x2 = x1 ∧ y2 = y1 := by
-  intro hProg
-  have hProg' := hProg
-  simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at hProg'
-  have hAnd : __eo_and (__eo_eq x1 x2) (__eo_eq y1 y2) = Term.Boolean true := hProg'.1
-  have hBoth :
-      __eo_eq x1 x2 = Term.Boolean true ∧ __eo_eq y1 y2 = Term.Boolean true := by
-    have eq_stuck_or_bool :
-        ∀ a b : Term, __eo_eq a b = Term.Stuck ∨
-          ∃ c : native_Bool, __eo_eq a b = Term.Boolean c := by
-      intro a b
-      by_cases ha : a = Term.Stuck
-      · subst a
-        exact Or.inl (by simp [__eo_eq])
-      · by_cases hb : b = Term.Stuck
-        · subst b
-          exact Or.inl (by simp [__eo_eq])
-        · exact Or.inr ⟨native_teq b a, by simp [__eo_eq]⟩
-    rcases eq_stuck_or_bool x1 x2 with hX | ⟨b1, hX⟩
-    · simp [__eo_and, hX] at hAnd
-    rcases eq_stuck_or_bool y1 y2 with hY | ⟨b2, hY⟩
-    · simp [__eo_and, hX, hY] at hAnd
-    simp [__eo_and, hX, hY, native_and] at hAnd ⊢
-    exact hAnd
-  exact ⟨eq_of_eo_eq_true x1 x2 hBoth.1, eq_of_eo_eq_true y1 y2 hBoth.2⟩
 
 private theorem requires_and_eq_self_true_body
     (w x body : Term)
@@ -110,8 +59,8 @@ private theorem requires_and_eq_self_true_body
     (hXNotStuck : x ≠ Term.Stuck) :
     __eo_requires (__eo_and (__eo_eq w w) (__eo_eq x x))
       (Term.Boolean true) body = body := by
-  simp [__eo_requires, __eo_and, eo_eq_self_true_of_ne_stuck w hWNotStuck,
-    eo_eq_self_true_of_ne_stuck x hXNotStuck, native_ite, native_teq,
+  simp [__eo_requires, __eo_and, TranslationProofs.eo_eq_self_of_non_stuck w hWNotStuck,
+    TranslationProofs.eo_eq_self_of_non_stuck x hXNotStuck, native_ite, native_teq,
     native_not, SmtEval.native_not, SmtEval.native_and]
 
 /-- A non-stuck program forces all three args to be non-stuck. -/
@@ -204,7 +153,7 @@ private theorem typeof_lt_bool_inv (A B : Term)
       have hNe' := hNe
       simp [__eo_requires, native_ite, native_teq, native_not,
         SmtEval.native_not] at hNe'
-      have hBA : B = A := eq_of_eo_eq_true A B hNe'.1
+      have hBA : B = A := support_eq_of_eo_eq_true A B hNe'.1
       -- now arith A must be true (non-stuck), forcing A = Int or Real
       have hArith : __is_arith_type A = Term.Boolean true := hNe'.2.2.1
       have hAArith : A = Term.UOp UserOp.Int ∨ A = Term.UOp UserOp.Real := by
@@ -244,52 +193,6 @@ private theorem typeof_lt_bool_or_stuck (A B : Term) :
         · right; exact hI
       · right; exact hO
 
-/-- Inversion for `__eo_typeof_ite Bool U V = Bool`: forces both branches `Bool`. -/
-private theorem typeof_ite_bool_inv (U V : Term)
-    (h : __eo_typeof_ite Term.Bool U V = Term.Bool) :
-    U = Term.Bool ∧ V = Term.Bool := by
-  by_cases hU : U = Term.Stuck
-  · subst U; simp [__eo_typeof_ite] at h
-  · by_cases hV : V = Term.Stuck
-    · subst V; simp [__eo_typeof_ite] at h
-    · have hForm : __eo_typeof_ite Term.Bool U V =
-          __eo_requires (__eo_eq U V) (Term.Boolean true) U := by
-        simp only [__eo_typeof_ite]
-      rw [hForm] at h
-      have hNe : __eo_requires (__eo_eq U V) (Term.Boolean true) U ≠ Term.Stuck := by
-        rw [h]; intro hc; cases hc
-      have hNe' := hNe
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at hNe'
-      have hVU : V = U := eq_of_eo_eq_true U V hNe'.1
-      have hEqTrue : __eo_eq U V = Term.Boolean true := hNe'.1
-      -- The requires now reduces to its body `U`, so `U = Bool`.
-      have hUBool : U = Term.Bool := by
-        rw [hEqTrue] at h
-        simpa [__eo_requires, native_ite, native_teq, native_not,
-          SmtEval.native_not, hU] using h
-      exact ⟨hUBool, by rw [hVU]; exact hUBool⟩
-
-/-- `__eo_typeof_ite C U V = Stuck` whenever the guard type `C` is not `Bool`. -/
-private theorem typeof_ite_stuck_of_guard_ne_bool (C U V : Term)
-    (hC : C ≠ Term.Bool) :
-    __eo_typeof_ite C U V = Term.Stuck := by
-  unfold __eo_typeof_ite
-  split
-  · rfl
-  · rfl
-  · exact absurd rfl hC
-  · rfl
-
-/-- `__eo_typeof_ite C U V = Bool` forces the guard type `C` to be `Bool`. -/
-private theorem typeof_ite_guard_bool (C U V : Term)
-    (h : __eo_typeof_ite C U V = Term.Bool) :
-    C = Term.Bool := by
-  apply Classical.byContradiction
-  intro hC
-  rw [typeof_ite_stuck_of_guard_ne_bool C U V hC] at h
-  cases h
-
 /-- Inversion for `__eo_typeof_bvult A B = Bool`: forces both `BitVec` of the
     same width. -/
 private theorem typeof_bvult_bool_inv (A B : Term)
@@ -327,7 +230,7 @@ private theorem typeof_bvult_bool_inv (A B : Term)
                         have hNe' := hNe
                         simp [__eo_requires, native_ite, native_teq,
                           native_not, SmtEval.native_not] at hNe'
-                        exact hEq (eq_of_eo_eq_true mA mB hNe'.1).symm
+                        exact hEq (support_eq_of_eo_eq_true mA mB hNe'.1).symm
                 | _ => simp [__eo_typeof_bvult] at h
             | _ => simp [__eo_typeof_bvult] at h
       | _ => simp [__eo_typeof_bvult] at h
@@ -445,12 +348,13 @@ private theorem typeof_args_of_conclusion_bool (x n w : Term) :
   -- The ite requires its condition to be Bool; otherwise the ite is Stuck.
   have hGuardBool :
       __eo_typeof (geqTerm n (int_pow2Term w)) = Term.Bool :=
-    typeof_ite_guard_bool _ _ _ hRhsBool
+    (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hRhsBool (by decide)).1
   rw [hGuardBool] at hRhsBool
   -- typeof (Boolean false) = Bool, so ite reduces and forces the inner ite = Bool.
   have hBoolFalse : __eo_typeof (Term.Boolean false) = Term.Bool := rfl
   rw [hBoolFalse] at hRhsBool
-  rcases typeof_ite_bool_inv _ _ hRhsBool with ⟨_hBoolFalse2, hInnerBool⟩
+  rcases (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hRhsBool (by decide)).2 with
+    ⟨_hBoolFalse2, hInnerBool⟩
   -- Invert the inner ite.
   have hInnerForm :
       __eo_typeof (iteTerm (ltTerm n (Term.Numeral 0)) (Term.Boolean true)
@@ -463,11 +367,12 @@ private theorem typeof_args_of_conclusion_bool (x n w : Term) :
   rw [hInnerForm] at hInnerBool
   have hGuard2Bool :
       __eo_typeof (ltTerm n (Term.Numeral 0)) = Term.Bool :=
-    typeof_ite_guard_bool _ _ _ hInnerBool
+    (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hInnerBool (by decide)).1
   rw [hGuard2Bool] at hInnerBool
   have hBoolTrue : __eo_typeof (Term.Boolean true) = Term.Bool := rfl
   rw [hBoolTrue] at hInnerBool
-  rcases typeof_ite_bool_inv _ _ hInnerBool with ⟨_hBoolTrue2, hBvugeBool⟩
+  rcases (RuleProofs.eo_typeof_ite_eq_nonstuck_args _ _ _ _ hInnerBool (by decide)).2 with
+    ⟨_hBoolTrue2, hBvugeBool⟩
   -- Invert the bvuge.
   have hBvugeForm : __eo_typeof (bvugeTerm x (intToBvTerm w n)) =
       __eo_typeof_bvult (__eo_typeof x) (__eo_typeof (intToBvTerm w n)) := by
@@ -613,7 +518,7 @@ private theorem eval_lhs_matches_rhs
   · -- 2^k <= nv ⟹ a < 2^k <= nv ⟹ ¬ nv <= a ⟹ zleq nv a = false
     rw [hG1]
     simp only [__smtx_model_eval_ite]
-    rw [smtx_eval_boolean_term_eq]
+    rw [RuleProofs.model_eval_boolean_eq]
     have hle : native_int_pow2 k <= nv := by simpa [SmtEval.native_zleq] using hG1
     have : native_zleq nv a = false := by
       have : ¬ (nv <= a) := by simp only [native_Int] at *; omega
@@ -644,7 +549,7 @@ private theorem eval_lhs_matches_rhs
     · -- nv < 0 ≤ a ⟹ nv <= a ⟹ zleq nv a = true
       rw [hG2]
       simp only [__smtx_model_eval_ite]
-      rw [smtx_eval_boolean_term_eq]
+      rw [RuleProofs.model_eval_boolean_eq]
       have hlt0 : nv < 0 := by simpa [SmtEval.native_zlt] using hG2
       have : native_zleq nv a = true := by
         have : nv <= a := by simp only [native_Int] at *; omega
@@ -856,7 +761,7 @@ by
                             prog_uf_bv2nat_geq_elim_eq a1 a2 a3 lw lx hA1NS hA2NS hA3NS
                           rw [hProgEq] at hProgArg hResultTy
                           have hAlign : lw = a3 ∧ lx = a1 :=
-                            eqs_of_requires_and_eq_true_not_stuck a3 a1 lw lx
+                            eqs_of_eo_requires_and_eq_ne_stuck a3 a1 lw lx
                               (ufGeqElimConclusion a1 a2 a3) hProgArg
                           obtain ⟨hLw, hLx⟩ := hAlign
                           subst lw

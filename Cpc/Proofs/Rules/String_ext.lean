@@ -94,12 +94,6 @@ private theorem string_ext_deq_diff_int_imp_seq
     exact ⟨TA, hTA, hTB⟩
   next => cases h
 
-private theorem eo_mk_apply_eq (x y : Term)
-    (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
-    __eo_mk_apply x y = Term.Apply x y := by
-  -- `simp only` passes the `Stuck` arms with `hx` and `hy`.
-  simp only [__eo_mk_apply]
-
 private theorem eo_to_smt_stuck_none : __eo_to_smt Term.Stuck = SmtTerm.None := rfl
 
 private theorem ne_stuck_of_smt_typeof_seq (t : Term) (As : SmtType)
@@ -163,17 +157,17 @@ private theorem prog_string_ext_explicit
       (Term.Apply (Term.UOp UserOp.Seq) A) ≠ Term.Stuck := hDeqNeStuck
   simp only [__eo_prog_string_ext, stringExtD1, stringExtBounds, stringExtDeq]
   rw [hATy]
-  rw [eo_mk_apply_eq (Term.UOp UserOp.and) _ (by simp) hDeq']
-  rw [eo_mk_apply_eq (Term.Apply (Term.UOp UserOp.and)
+  rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.and) (by simp) hDeq']
+  rw [eo_mk_apply_apply_eq (f := Term.Apply (Term.UOp UserOp.and)
       (__str_mk_ext_deq a b
         (Term.Apply (Term.Apply (Term.UOp UserOp._at_strings_deq_diff) a) b)
-        (Term.Apply (Term.UOp UserOp.Seq) A))) _ (by simp) (by simp)]
-  rw [eo_mk_apply_eq (Term.UOp UserOp.or) _ (by simp) (by simp)]
-  rw [eo_mk_apply_eq _ (Term.Boolean false) (by simp) (by simp)]
-  rw [eo_mk_apply_eq ((Term.UOp UserOp.or).Apply
+        (Term.Apply (Term.UOp UserOp.Seq) A))) (by simp) (by simp)]
+  rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.or) (by simp) (by simp)]
+  rw [eo_mk_apply_apply_eq (x := Term.Boolean false) (by simp) (by simp)]
+  rw [eo_mk_apply_apply_eq (f := (Term.UOp UserOp.or).Apply
       ((Term.UOp UserOp.not).Apply
         (((Term.UOp UserOp.eq).Apply ((Term.UOp UserOp.str_len).Apply a)).Apply
-          ((Term.UOp UserOp.str_len).Apply b)))) _ (by simp) (by simp)]
+          ((Term.UOp UserOp.str_len).Apply b)))) (by simp) (by simp)]
 
 /-- From the result being Bool, extract equal Seq element types for `a` and `b`. -/
 private theorem string_ext_result_imp_seq_types
@@ -611,20 +605,6 @@ private theorem getD_lt_eq (d d' : SmtValue) (l : List SmtValue) (j : Nat)
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem h, Option.getD_some, Option.getD_some]
 
-/-! ### Eval-layer rewrites for SMT operators not covered by `RuleSupport.Support`.
-
-`__smtx_model_eval` does not reduce definitionally (it is a huge `noncomputable` match),
-so we peel one constructor at a time with these stable equation lemmas, mirroring the
-public `smtx_eval_*_term_eq` lemmas. -/
-private theorem eval_seq_nth_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_nth x y) =
-      __smtx_seq_nth M (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-private theorem eval_seq_diff_eq (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_diff x y) =
-      __smtx_model_eval_seq_diff (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 /-! ### Translation (`__eo_to_smt`) normal forms for the conclusion's atoms (all `rfl`). -/
 private theorem tr_D1 (a b : Term) :
     __eo_to_smt (stringExtD1 a b) =
@@ -827,7 +807,7 @@ private theorem facts___eo_prog_string_ext_impl
     have hSeqDiffEval :
         __smtx_model_eval M (SmtTerm.seq_diff (__eo_to_smt a) (__eo_to_smt b))
           = SmtValue.Numeral (Int.ofNat j) := by
-      rw [eval_seq_diff_eq, hAEval, hBEval, hKval0]
+      rw [model_eval_seq_diff_eq, hAEval, hBEval, hKval0]
     apply RuleProofs.eo_interprets_or_right_intro M hM _ _ hD1Bool
     apply RuleProofs.eo_interprets_or_left_intro M hM _ _ _
       RuleProofs.eo_has_bool_type_false
@@ -849,7 +829,7 @@ private theorem facts___eo_prog_string_ext_impl
         rw [SmtValue.Seq.injEq] at h
         exact hjDiff (by simpa using native_pack_seq_inj _ h)
       · rw [ite_eq_right hChar, tr_deq_nth, smtx_eval_not_term_eq, smtx_eval_eq_term_eq,
-          eval_seq_nth_eq, eval_seq_nth_eq, hAEval, hBEval, hSeqDiffEval]
+          model_eval_seq_nth_eq, model_eval_seq_nth_eq, hAEval, hBEval, hSeqDiffEval]
         have hnth1 : __smtx_seq_nth M (SmtValue.Seq s1) (SmtValue.Numeral (Int.ofNat j))
             = (native_unpack_seq s1).getD j SmtValue.NotValue := by
           simp only [__smtx_seq_nth, ssm_seq_nth_ofNat]

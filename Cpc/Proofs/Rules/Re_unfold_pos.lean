@@ -1049,14 +1049,6 @@ private theorem term_ne_stuck_of_smt_type_seq_char (t : Term) :
   change __smtx_typeof SmtTerm.None = SmtType.Seq SmtType.Char at hTy
   simp at hTy
 
-private theorem eo_mk_apply_ne_stuck_of_ne_stuck (f x : Term) :
-    f ≠ Term.Stuck ->
-    x ≠ Term.Stuck ->
-    __eo_mk_apply f x ≠ Term.Stuck := by
-  intro hf hx
-  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
-  simp [__eo_mk_apply]
-
 private theorem native_unpack_string_substr_left
     (ss : SmtSeq) (left right : native_String)
     (hTy : __smtx_typeof_seq_value ss = SmtType.Seq SmtType.Char)
@@ -1508,7 +1500,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
           have hConcatAppNe :
               __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
                   tailFirst ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.str_concat) s1)
               tailFirst (by simp) hTailFirstNe
           have hConcatAppEq :
@@ -1519,7 +1511,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
               __eo_mk_apply
                   (Term.UOp UserOp._at__at_pair) first ≠
                 Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.UOp UserOp._at__at_pair) first
               (by simp) hFirstNe
           have hFinalNe :
@@ -1527,7 +1519,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
                   (__eo_mk_apply
                     (Term.UOp UserOp._at__at_pair) first)
                   tailGuard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (__eo_mk_apply
                 (Term.UOp UserOp._at__at_pair) first)
               tailGuard hPairFunNe hTailGuardNe
@@ -1650,7 +1642,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
               __eo_mk_apply
                   (Term.Apply (Term.UOp UserOp.str_concat) comp)
                   tailFirst ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.str_concat) comp)
               tailFirst (by simp) hTailFirstNe
           have hConcatAppEq :
@@ -1663,7 +1655,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
                   (Term.Apply (Term.UOp UserOp.and)
                     (mkStrInRe comp r1))
                   tailGuard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.and)
                 (mkStrInRe comp r1))
               tailGuard (by simp) hTailGuardNe
@@ -1676,7 +1668,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
           have hPairFunNe :
               __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
                 Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.UOp UserOp._at__at_pair) first
               (by simp) hFirstNe
           have hFinalNe :
@@ -1684,7 +1676,7 @@ private theorem re_unfold_pos_concat_rec_eval_true
                   (__eo_mk_apply
                     (Term.UOp UserOp._at__at_pair) first)
                   guard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (__eo_mk_apply
                 (Term.UOp UserOp._at__at_pair) first)
               guard hPairFunNe hGuardNe
@@ -1844,7 +1836,7 @@ private theorem re_unfold_pos_concat_rec_types
           have hConcatAppNe :
               __eo_mk_apply (Term.Apply (Term.UOp UserOp.str_concat) s1)
                   tailFirst ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.str_concat) s1)
               tailFirst (by simp) hTailFirstNe
           have hConcatAppEq :
@@ -1855,7 +1847,7 @@ private theorem re_unfold_pos_concat_rec_types
               __eo_mk_apply
                   (Term.UOp UserOp._at__at_pair) first ≠
                 Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.UOp UserOp._at__at_pair) first
               (by simp) hFirstNe
           have hFinalNe :
@@ -1863,7 +1855,7 @@ private theorem re_unfold_pos_concat_rec_types
                   (__eo_mk_apply
                     (Term.UOp UserOp._at__at_pair) first)
                   tailGuard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (__eo_mk_apply
                 (Term.UOp UserOp._at__at_pair) first)
               tailGuard hPairFunNe hTailGuardNe
@@ -1924,7 +1916,7 @@ private theorem re_unfold_pos_concat_rec_types
               __eo_mk_apply
                   (Term.Apply (Term.UOp UserOp.str_concat) comp)
                   tailFirst ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.str_concat) comp)
               tailFirst (by simp) hTailFirstNe
           have hConcatAppEq :
@@ -1937,7 +1929,7 @@ private theorem re_unfold_pos_concat_rec_types
                   (Term.Apply (Term.UOp UserOp.and)
                     (mkStrInRe comp r1))
                   tailGuard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.Apply (Term.UOp UserOp.and)
                 (mkStrInRe comp r1))
               tailGuard (by simp) hTailGuardNe
@@ -1950,7 +1942,7 @@ private theorem re_unfold_pos_concat_rec_types
           have hPairFunNe :
               __eo_mk_apply (Term.UOp UserOp._at__at_pair) first ≠
                 Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (Term.UOp UserOp._at__at_pair) first
               (by simp) hFirstNe
           have hFinalNe :
@@ -1958,7 +1950,7 @@ private theorem re_unfold_pos_concat_rec_types
                   (__eo_mk_apply
                     (Term.UOp UserOp._at__at_pair) first)
                   guard ≠ Term.Stuck :=
-            eo_mk_apply_ne_stuck_of_ne_stuck
+            eo_mk_apply_ne_stuck_of_args
               (__eo_mk_apply
                 (Term.UOp UserOp._at__at_pair) first)
               guard hPairFunNe hGuardNe
@@ -2552,7 +2544,7 @@ theorem re_unfold_pos_concat_eval_true_and_bool
   have hEqAppNe :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) t) first ≠
         Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (Term.Apply (Term.UOp UserOp.eq) t) first (by simp) hFirstNe
   have hEqAppEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) t) first = eqTerm := by
@@ -2566,7 +2558,7 @@ theorem re_unfold_pos_concat_eval_true_and_bool
       (RuleProofs.eo_has_smt_translation_of_has_bool_type guard hGuardBool)
   have hAndFunNe :
       __eo_mk_apply (Term.UOp UserOp.and) eqTerm ≠ Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (Term.UOp UserOp.and) eqTerm (by simp) hEqTermNe
   have hAndFunEq :
       __eo_mk_apply (Term.UOp UserOp.and) eqTerm =
@@ -2575,7 +2567,7 @@ theorem re_unfold_pos_concat_eval_true_and_bool
   have hAndAppNe :
       __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.and) eqTerm) guard ≠
         Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (__eo_mk_apply (Term.UOp UserOp.and) eqTerm) guard
       hAndFunNe hGuardNe0
   have hAndAppEq :
@@ -2707,7 +2699,7 @@ theorem re_unfold_pos_concat_has_bool_type
   have hEqAppNe :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) t) first ≠
         Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (Term.Apply (Term.UOp UserOp.eq) t) first (by simp) hFirstNe
   have hEqAppEq :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.eq) t) first = eqTerm := by
@@ -2721,7 +2713,7 @@ theorem re_unfold_pos_concat_has_bool_type
       (RuleProofs.eo_has_smt_translation_of_has_bool_type guard hGuardBool)
   have hAndFunNe :
       __eo_mk_apply (Term.UOp UserOp.and) eqTerm ≠ Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (Term.UOp UserOp.and) eqTerm (by simp) hEqTermNe
   have hAndFunEq :
       __eo_mk_apply (Term.UOp UserOp.and) eqTerm =
@@ -2730,7 +2722,7 @@ theorem re_unfold_pos_concat_has_bool_type
   have hAndAppNe :
       __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.and) eqTerm) guard ≠
         Term.Stuck :=
-    eo_mk_apply_ne_stuck_of_ne_stuck
+    eo_mk_apply_ne_stuck_of_args
       (__eo_mk_apply (Term.UOp UserOp.and) eqTerm) guard
       hAndFunNe hGuardNe0
   have hAndAppEq :

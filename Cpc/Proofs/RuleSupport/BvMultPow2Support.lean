@@ -1537,14 +1537,14 @@ theorem bv_mult_pow2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvMultPow2Guard at hGuard
-  rcases eo_and_eq_true_cases hGuard with ⟨hG8, hN3⟩
-  rcases eo_and_eq_true_cases hG8 with ⟨hG7, hSize4⟩
-  rcases eo_and_eq_true_cases hG7 with ⟨hG6, hSize3⟩
-  rcases eo_and_eq_true_cases hG6 with ⟨hG5, hU⟩
-  rcases eo_and_eq_true_cases hG5 with ⟨hG4, hN2⟩
-  rcases eo_and_eq_true_cases hG4 with ⟨hG3, hSize2⟩
-  rcases eo_and_eq_true_cases hG3 with ⟨hG2, hExponent⟩
-  rcases eo_and_eq_true_cases hG2 with ⟨hSize1, hN1⟩
+  rcases eo_and_eq_true_both hGuard with ⟨hG8, hN3⟩
+  rcases eo_and_eq_true_both hG8 with ⟨hG7, hSize4⟩
+  rcases eo_and_eq_true_both hG7 with ⟨hG6, hSize3⟩
+  rcases eo_and_eq_true_both hG6 with ⟨hG5, hU⟩
+  rcases eo_and_eq_true_both hG5 with ⟨hG4, hN2⟩
+  rcases eo_and_eq_true_both hG4 with ⟨hG3, hSize2⟩
+  rcases eo_and_eq_true_both hG3 with ⟨hG2, hExponent⟩
+  rcases eo_and_eq_true_both hG2 with ⟨hSize1, hN1⟩
   exact ⟨support_eq_of_eo_eq_true size sizeRef1 hSize1,
     support_eq_of_eo_eq_true n nRef1 hN1,
     support_eq_of_eo_eq_true exponent exponentRef hExponent,

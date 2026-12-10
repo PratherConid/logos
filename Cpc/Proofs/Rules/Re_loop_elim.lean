@@ -17,39 +17,6 @@ private abbrev mkReLoopEq (l u r rhs : Term) : Term :=
       (Term.Apply (Term.UOp2 UserOp2.re_loop l u) r))
     rhs
 
-private theorem eo_requires_eq_result_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro h
-  by_cases hxy : x = y
-  · subst y
-    by_cases hx : x = Term.Stuck
-    · subst x
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at h
-    · simp [__eo_requires, hx, native_ite, native_teq, native_not,
-        SmtEval.native_not]
-  · simp [__eo_requires, hxy, native_ite, native_teq] at h
-
-private theorem eo_requires_result_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    z ≠ Term.Stuck := by
-  intro h hz
-  have hReq : __eo_requires x y z = z :=
-    eo_requires_eq_result_of_ne_stuck x y z h
-  exact h (by rw [hReq, hz])
-
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
 private theorem re_loop_translation_types
     (lo hi : native_Int) (r rhs : Term)
     (hTrans :
@@ -113,14 +80,14 @@ private theorem re_loop_elim_prog_eq_arg_of_ne_stuck
             (Term.Apply (Term.UOp UserOp.eq)
               (Term.Apply (Term.UOp2 UserOp2.re_loop l u) r))
             rhs) :=
-    eo_requires_eq_result_of_ne_stuck _ _ _ hProg
+    eo_requires_result_eq _ _ _ hProg
   have hInnerNe :
       __eo_requires expansion rhs
         (Term.Apply
           (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.UOp2 UserOp2.re_loop l u) r))
           rhs) ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hProg
+    eo_requires_result_ne_stuck hProg
   have hInner :
       __eo_requires expansion rhs
         (Term.Apply
@@ -131,7 +98,7 @@ private theorem re_loop_elim_prog_eq_arg_of_ne_stuck
           (Term.Apply (Term.UOp UserOp.eq)
             (Term.Apply (Term.UOp2 UserOp2.re_loop l u) r))
           rhs :=
-    eo_requires_eq_result_of_ne_stuck _ _ _ hInnerNe
+    eo_requires_result_eq _ _ _ hInnerNe
   exact hOuter.trans hInner
 
 /-- The guard `__eo_is_neg (__eo_add (__eo_neg l) u) = false` of `re_loop_elim` holds
@@ -169,7 +136,7 @@ private theorem re_loop_elim_canonical_true
   -- rational bounds have no SMT translation.
   have hGuard : __eo_is_neg (__eo_add (__eo_neg l) u) = Term.Boolean false := by
     simp only [__eo_prog_re_loop_elim] at hProgNe
-    exact eo_requires_arg_eq_of_ne_stuck hProgNe
+    exact eo_requires_args_eq hProgNe
   rcases re_loop_bounds_of_is_neg_false hGuard with
     ⟨qlo, qhi, rfl, rfl⟩ | ⟨lo, hi, rfl, rfl⟩
   · exfalso
@@ -208,7 +175,7 @@ private theorem re_loop_elim_canonical_true
       __eo_is_neg
           (__eo_add (__eo_neg (Term.Numeral lo)) (Term.Numeral hi)) =
         Term.Boolean false :=
-    eo_requires_arg_eq_of_ne_stuck hOuterNe
+    eo_requires_args_eq hOuterNe
   have hDiffNonneg : 0 ≤ hi - lo := by
     have hNotNeg : native_zlt (-lo + hi) 0 = false := by
       simpa [__eo_neg, __eo_add, __eo_is_neg, native_zplus,
@@ -222,9 +189,9 @@ private theorem re_loop_elim_canonical_true
     exact (Int.not_lt.mp hNotLt)
   have hInnerNe :
       __eo_requires expansion rhs orig ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hOuterNe
+    eo_requires_result_ne_stuck hOuterNe
   have hExpandedEq : expansion = rhs :=
-    eo_requires_arg_eq_of_ne_stuck hInnerNe
+    eo_requires_args_eq hInnerNe
   have hExpNe : expansion ≠ Term.Stuck := by
     intro h
     apply hInnerNe

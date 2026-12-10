@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -23,24 +24,6 @@ private abbrev substrFullEqLhs (s n : Term) : Term :=
 
 private abbrev substrFullEqConclusion (s n : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (substrFullEqLhs s n)) s
-
-private theorem eo_typeof_str_substr_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp opb =>
-          cases opb <;> simp at h ⊢
-          case Int =>
-            cases C <;> simp at h ⊢
-            case UOp opc =>
-              cases opc <;> simp at h ⊢
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -328,7 +311,7 @@ by
                         change __eo_typeof_str_substr (__eo_typeof a1)
                             (__eo_typeof (Term.Numeral 0)) (__eo_typeof a2) ≠
                               Term.Stuck at hLhsNotStuck
-                        exact eo_typeof_str_substr_args_of_ne_stuck
+                        exact RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck
                           (__eo_typeof a1) (__eo_typeof (Term.Numeral 0))
                           (__eo_typeof a2) hLhsNotStuck
                       rcases hArgTypes with ⟨T, hA1Ty, _hZeroTy, hA2Ty⟩

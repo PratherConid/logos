@@ -89,7 +89,7 @@ private theorem typed___eo_prog_array_store_self_impl
       __smtx_typeof (__eo_to_smt t1) =
         SmtType.Map (__eo_to_smt_type (__eo_typeof i1)) (__eo_to_smt_type (__eo_typeof sel)) := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof i1) (__eo_typeof sel) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = __eo_to_smt_type (__eo_typeof i1) :=
@@ -158,7 +158,7 @@ private theorem facts___eo_prog_array_store_self_impl
       __smtx_typeof (__eo_to_smt t1) =
         SmtType.Map (__eo_to_smt_type (__eo_typeof i1)) (__eo_to_smt_type (__eo_typeof sel)) := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof i1) (__eo_typeof sel) hT1TyNonNone)
   have hEvalT1Ty :
       __smtx_typeof_value (__smtx_model_eval M (__eo_to_smt t1)) =

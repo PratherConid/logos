@@ -87,14 +87,6 @@ theorem false_of_non_string_var_has_smt_translation
   case String s =>
     exact False.elim (hName s rfl)
 
-theorem eo_requires_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro h
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [hxy, native_ite] at h
-
 theorem eo_requires_result_eq_of_ne_stuck {x y z : Term} :
     __eo_requires x y z ≠ Term.Stuck ->
       __eo_requires x y z = z := by
@@ -105,19 +97,6 @@ theorem eo_requires_result_eq_of_ne_stuck {x y z : Term} :
     · simp [hxy, hx, native_ite, SmtEval.native_not] at h
     · simp [hxy, hx, native_ite, SmtEval.native_not]
   · simp [hxy, native_ite] at h
-
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x := by
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_eq] at h
-  · by_cases hy : y = Term.Stuck
-    · subst y
-      simp [__eo_eq] at h
-    · have hDec : native_teq y x = true := by
-        simpa [__eo_eq, hx, hy] using h
-      simpa [native_teq] using hDec
 
 private theorem eo_to_smt_type_eq_of_top_valid
     {T U : Term}
@@ -154,25 +133,15 @@ theorem eo_mk_apply_fun_ne_stuck_of_ne_stuck {f x : Term} :
   subst f
   cases x <;> simp [__eo_mk_apply] at h
 
-theorem eo_mk_apply_arg_ne_stuck_of_ne_stuck {f x : Term} :
-    __eo_mk_apply f x ≠ Term.Stuck ->
-      x ≠ Term.Stuck := by
-  intro h hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
-
 theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  have hf := eo_mk_apply_fun_ne_stuck_of_ne_stuck h
-  have hx := eo_mk_apply_arg_ne_stuck_of_ne_stuck h
-  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
-  simp only [__eo_mk_apply]
+    __eo_mk_apply f x = Term.Apply f x :=
+  eo_mk_apply_apply_eq_of_ne_stuck f x h
 
 theorem eo_mk_apply_eq_apply_of_typeof_ne_stuck {f x : Term}
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x :=
-  eo_mk_apply_eq_apply_of_ne_stuck f x (term_ne_stuck_of_typeof_ne_stuck hTy)
+  eo_mk_apply_apply_eq_of_ne_stuck f x (term_ne_stuck_of_typeof_ne_stuck hTy)
 
 theorem eo_mk_apply_ne_stuck_of_typeof_ne_stuck {f x : Term}
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
@@ -795,7 +764,7 @@ theorem substitute_simul_rec_apply_head_ne_stuck_of_typeof_ne_stuck
         Term.Stuck := by
     rwa [hSubstEq] at hTy
   exact
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck
+    eo_mk_apply_fun_ne_stuck_of_ne _ _
       (eo_mk_apply_ne_stuck_of_typeof_ne_stuck hTyMk)
 
 theorem substitute_simul_rec_apply_arg_typeof_ne_stuck_of_typeof_ne_stuck
@@ -949,7 +918,7 @@ theorem substitute_simul_quant_eq_of_typeof_ne_stuck
     rw [hSubstEq, hReqStuck]
     rfl
   rw [hSubstEq]
-  exact eo_requires_result_eq_of_ne_stuck hReqNe
+  exact eo_requires_result_eq _ _ _ hReqNe
 
 theorem substitute_simul_quant_eq_of_ne_stuck
     (q v vs a xs ss bvs : Term)
@@ -994,7 +963,7 @@ theorem substitute_simul_quant_eq_of_ne_stuck
     intro hReqStuck
     exact hNe (by rw [hSubstEq, hReqStuck])
   rw [hSubstEq]
-  exact eo_requires_result_eq_of_ne_stuck hReqNe
+  exact eo_requires_result_eq _ _ _ hReqNe
 
 theorem substitute_simul_quant_typeof_eq_of_typeof_ne_stuck
     (q v vs a xs ss bvs : Term)
@@ -1086,7 +1055,7 @@ theorem substitute_simul_rec_atom_eq_self_of_ne_stuck
       (Term.Boolean isRename) F xs ss bvs
       hisr hxs hss hbvs hNotApply hNotVar hNotStuck
   rw [hHeadEq] at hSubstNe ⊢
-  exact eo_requires_result_eq_of_ne_stuck hSubstNe
+  exact eo_requires_result_eq _ _ _ hSubstNe
 
 theorem substitute_simul_rec_atom_typeof_eq_of_typeof_ne_stuck
     {isRename : Bool}
@@ -1853,15 +1822,15 @@ theorem substitute_simul_binary_op_typeof_eq_of_typeof_ne_stuck
     eo_mk_apply_ne_stuck_of_typeof_ne_stuck hTyMk
   have hInnerNe :
       __eo_mk_apply (Term.UOp op) xSub ≠ Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck hOuterNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterNe
   have hInnerMk :
       __eo_mk_apply (Term.UOp op) xSub =
         Term.Apply (Term.UOp op) xSub :=
-    eo_mk_apply_eq_apply_of_ne_stuck (Term.UOp op) xSub hInnerNe
+    eo_mk_apply_apply_eq_of_ne_stuck (Term.UOp op) xSub hInnerNe
   have hOuterMk :
       __eo_mk_apply (Term.Apply (Term.UOp op) xSub) ySub =
         Term.Apply (Term.Apply (Term.UOp op) xSub) ySub :=
-    eo_mk_apply_eq_apply_of_ne_stuck
+    eo_mk_apply_apply_eq_of_ne_stuck
       (Term.Apply (Term.UOp op) xSub) ySub (by
       rw [← hInnerMk]
       exact hOuterNe)

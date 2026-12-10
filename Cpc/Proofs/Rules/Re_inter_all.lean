@@ -63,15 +63,6 @@ private theorem prog_re_inter_all_other_eq
           (__eo_list_concat (Term.UOp UserOp.re_inter) xs ys)) := by
   simp only [__eo_prog_re_inter_all]
 
-private theorem reInter_nil_unique_local :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
-      t = Term.UOp UserOp.re_all := by
-  intro t hNil
-  cases t <;> try cases hNil
-  case UOp op =>
-    cases op <;> try cases hNil
-    rfl
-
 private theorem smtx_typeof_sigma :
     __smtx_typeof (__eo_to_smt sigma) = SmtType.RegLan := by
   change __smtx_typeof (SmtTerm.re_mult SmtTerm.re_allchar) =
@@ -151,8 +142,8 @@ private theorem type_and_facts
         Term.Boolean true := by
     have hReduce :
         joined xs ys = __eo_list_concat_rec xs ys := by
-      exact eo_list_concat_eq_rec_of_unique_nil reInter_nil_unique_local
-        hXsList hYsList
+      exact eo_list_concat_eq_rec_of_unique_nil
+        (fun _ h => eo_is_list_nil_re_inter_nil_unique h) hXsList hYsList
     rw [hReduce]
     exact eo_list_concat_rec_is_list_true_of_lists
       (Term.UOp UserOp.re_inter) xs ys hXsList hYsList

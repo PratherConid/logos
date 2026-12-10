@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -13,18 +14,6 @@ open Smtm
 
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
-
-private theorem eo_typeof_str_replace_id_args_of_ne_stuck
-    (T U : Term)
-    (h : __eo_typeof_str_replace T U U ≠ Term.Stuck) :
-    ∃ V, T = Term.Apply Term.Seq V ∧ U = Term.Apply Term.Seq V := by
-  -- Only the `Seq, Seq, Seq` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_replace at h
-  split at h
-  · obtain ⟨rfl, -⟩ := RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h
-    exact ⟨_, rfl, rfl⟩
-  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -272,8 +261,9 @@ by
                         __eo_typeof a2 = Term.Apply Term.Seq T := by
                     change __eo_typeof_str_replace (__eo_typeof a1) (__eo_typeof a2)
                       (__eo_typeof a2) ≠ Term.Stuck at hLhsNotStuck
-                    exact eo_typeof_str_replace_id_args_of_ne_stuck
-                      (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
+                    obtain ⟨V, hT, hU, -⟩ :=
+                      RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck _ _ _ hLhsNotStuck
+                    exact ⟨V, hT, hU⟩
                   rcases hArgTypes with ⟨T, hA1Ty, hA2Ty⟩
                   have hProps :
                       StepRuleProperties M (premiseTermList s CIndexList.nil)

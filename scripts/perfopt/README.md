@@ -6,6 +6,7 @@ How to run a pass that cuts the build time of the proofs (`Cpc/Proofs`), theorem
 - `fixes.md`: the causes of slow elaboration found so far, with the fix for each.
 - `remaining.md`: what is still slow, and the follow-ups.
 - `first-pass.md`: what the first pass changed, theorem by theorem, and the time each change saved.
+- `second-pass.md`: what the second pass changed, and the time it saved.
 - [The second pass](#the-second-pass-the-same-fixes-everywhere), below the steps, applies the
   first pass's fixes to the whole proof.
 - Tools:
@@ -104,7 +105,8 @@ python3 scripts/perfopt/slow_units.py --modules scratch/perfopt/logs/full-build.
 
 - **Clean, then fetch Mathlib:** the clean removes Mathlib's oleans too. Without
   `lake exe cache get`, the build compiles Mathlib from source. So never build with `--clean`.
-- **Duration:** a full build takes about 1.7 h (see `remaining.md`).
+- **Duration:** a full build took 1.7 h with `--jobs 1` after the first pass, and 949 s with
+  `--jobs 8` after the second (see `remaining.md`).
 - **If the cap stops the build:** run it again. It resumes, and Lake keeps what it finished.
 - **The profiler tree:** the build log nests each slow command's tree under its line, with one
   `[Elab.step]` per tactic. It shows where the time goes, but it is long: each combinator
@@ -208,7 +210,7 @@ these changes:
   - an induction hypothesis rebuilt in every arm, or a recursive call in a tactic `let`;
   - `injection` in a large context;
   - equation lemmas made again in many modules.
-- **Long theorems:** the theorems over 1,000 lines (see `remaining.md`), with their CI check.
+- **Long theorems:** the theorems over 1,000 lines, with their CI check.
   Shorter theorems are split only for time, as in the first pass.
 - **Left alone:** occurrences that cost nothing and are none of the "everywhere" patterns, such as
   `injection` in a small context. Generated files and anything that needs Ethos also stay (see
@@ -240,23 +242,43 @@ these changes:
      dozens of steps, each of which re-reads the agent's whole context, for changes the two
      module runs show as well.
    - **Memory:** each agent runs under its own cap (`time_file.py --cap`), about 1.1 times its
-     modules' peak RSS plus 0.2 GB. Use RSS, not PSS: a build's PSS is low because many
-     processes share the same `.olean` pages, but one agent's run shares few of them and comes
-     close to its RSS (a cap from PSS stopped a 1.5 GB RSS module at 1.27 GB). The caps add up to
-     the available memory minus 2 GB (10.5 GB in the second pass). Most rule modules need about
-     1.7–2 GB, and the large ones go to batches with a larger cap, while fewer agents run.
+     modules' peak RSS plus 0.2 GB. Use RSS, not PSS. A peak measured while other Lean processes
+     run, in a build or in several `time_file.py` runs at once, is a PSS that is too low: they
+     share the imports' `.olean` pages, and PSS splits each shared page among them. One agent's
+     run shares few of them and comes close to its RSS. The imports alone take about 1.3 GB for
+     a rule module.
+     - **Too-low caps:** a cap from PSS stopped a 1.5 GB RSS module at 1.27 GB. Later, caps
+       from six runs at once (peaks of 0.4–1.5 GB, so most caps were 1.2 GB) stopped five of
+       six agents at 1.22–1.37 GB, while their imports were loading.
+     - **Fix:** measure each module alone, or add the shared pages back, about 1 GB, to such a
+       peak.
+     - **Budget:** the caps add up to the available memory minus 2 GB (10.5 GB in the second
+       pass). Most rule modules need about 1.7–2 GB, and the large ones go to batches with a
+       larger cap, while fewer agents run.
    - **Then build:** once the agents are done, build the changed modules and their importers
      (`build-all-cpc-rules.sh --with-checker`) and fix what fails.
    - **Shared lemmas last:** a fix that adds lemmas for other modules to use, such as shared arm
      theorems for equation lemmas made again in many modules, needs its module built before its
-     users change. These go in a later batch, after that build.
-5. **CI checks:** a textual script, run in the `proof-modularity` group of `scripts/run-ci.sh`,
-   fails on:
+     users change. These go in a later batch, after that build, in three phases:
+     - **Add:** agents add the lemmas in their home modules only, then a build.
+     - **Replace:** a script replaces the plain copies (private, same statement), after a dry
+       run that compiles each edited module. Agents, in batches of disjoint modules, do the
+       copies whose uses need changes.
+     - **Delete:** the duplicates and theorems that nothing uses any more. List them with a
+       script, delete, and let a build confirm it.
+
+     A private declaration that another module reaches through `import all` stays until that
+     use is repointed. A file shared by Cpc and CpcMini (`check-proof-modularity.sh`, check 1)
+     uses only what both packages have.
+5. **CI checks:** `scripts/check-proof-performance.py`, run in the `proof-modularity` group of
+   `scripts/run-ci.sh`, fails on:
    - an `rw` with a generated match function;
    - a `split … <;> simp_all`;
-   - a theorem over 1,000 lines.
+   - a theorem over 1,000 lines;
+   - a generated theorem over 1,500 lines (`Proofs/RuleLemmas.lean` is skipped, with a TODO,
+     until the generator splits its long theorem).
 
-   It lists each exception with its reason.
+   Its docstring says why each is slow, and it lists each exception with its reason.
 6. **Check and finish:**
    - Run step 4 with a clean build with `--jobs 8`: clean, then `lake exe cache get`. It gives the
      times after the pass, which `--before` compares with the measurement build.

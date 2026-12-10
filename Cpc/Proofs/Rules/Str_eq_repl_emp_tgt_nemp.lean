@@ -227,7 +227,7 @@ private theorem facts___eo_prog_str_eq_repl_emp_tgt_nemp_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq, hZEval, hEmpEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hSxTy :
       __smtx_typeof_seq_value sx = SmtType.Seq (__eo_to_smt_type T) := by
@@ -306,7 +306,7 @@ private theorem facts___eo_prog_str_eq_repl_emp_tgt_nemp_impl
     rw [smtx_eval_eq_term_eq, model_eval_str_replace_eq,
       smtx_eval_and_term_eq, smtx_eval_eq_term_eq, smtx_eval_and_term_eq,
       smtx_eval_not_term_eq, smtx_eval_eq_term_eq, hXEval, hYEval, hZEval,
-      hEmpEval, smtx_eval_boolean_term_eq]
+      hEmpEval, RuleProofs.model_eval_boolean_eq]
     simp [__smtx_model_eval_str_replace, __smtx_model_eval_eq,
       __smtx_model_eval_and, __smtx_model_eval_not, native_veq, native_and,
       SmtEval.native_not, hValueIff]

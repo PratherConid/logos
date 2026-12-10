@@ -174,21 +174,6 @@ private theorem sr_native_pack_unpack_string
   rw [hMap]
   simpa [hElem] using native_pack_unpack_seq ss
 
-/-- String extraction commutes with the sequence encoding used by SMT values. -/
-private theorem sr_native_seq_extract_pack_string
-    (s : native_String) (i n : native_Int) :
-    native_pack_seq SmtType.Char
-        (native_seq_extract (impl_native_string_to_values s) i n) =
-      native_pack_string (native_str_substr s i n) := by
-  simp only [native_pack_string, impl_native_string_to_values,
-    native_seq_extract, native_str_substr, native_str_len]
-  simp only [List.length_map, apply_ite, List.map_nil,
-    List.map_take, List.map_drop]
-  -- The two guards differ only in their `Decidable` instances: `exact` unifies them, `rw` doesn't.
-  split
-  next h => exact ite_eq_left h
-  next h => exact ite_eq_right h
-
 /-- The generated evaluator retains the packed sequence's inferred element
     type at extraction sites; for strings, that type is `Char`. -/
 private theorem sr_native_seq_extract_pack_string_eval
@@ -201,7 +186,7 @@ private theorem sr_native_seq_extract_pack_string_eval
         SmtType.Char := by
     simp [native_pack_string, elem_typeof_pack_seq]
   rw [hElem]
-  exact sr_native_seq_extract_pack_string s i n
+  exact RuleProofs.native_pack_seq_extract_string_values s i n
 
 /-- The generated `Int.ofNat` constructor and Lean's ordinary natural-number
     cast denote the same integer. -/
@@ -223,7 +208,7 @@ private theorem sr_native_unpack_extract_pack_string
     simp [native_pack_string, elem_typeof_pack_seq]
   rw [hElem]
   have h := congrArg native_unpack_string
-    (sr_native_seq_extract_pack_string s i n)
+    (RuleProofs.native_pack_seq_extract_string_values s i n)
   simpa [sr_native_unpack_pack_string] using h
 
 @[simp] private theorem sr_native_unpack_extract_pack_string_char
@@ -233,7 +218,7 @@ private theorem sr_native_unpack_extract_pack_string
           (native_seq_extract (impl_native_string_to_values s) i n)) =
       native_str_substr s i n := by
   have h := congrArg native_unpack_string
-    (sr_native_seq_extract_pack_string s i n)
+    (RuleProofs.native_pack_seq_extract_string_values s i n)
   simpa [sr_native_unpack_pack_string] using h
 
 @[simp] private theorem sr_native_unpack_seq_extract_pack_string
@@ -1330,13 +1315,6 @@ private theorem sr_native_seq_extract_valid_ofNat
       Int.ofNat_lt.mpr (Nat.pos_of_ne_zero hk)
     simpa using native_seq_extract_eq_drop_take xs i (Int.ofNat k)
       hNonneg hkPos
-
-/-- A true generated syntactic-equality test identifies its operands. -/
-private theorem sr_eq_of_eo_is_eq_true (a b : Term)
-    (h : __eo_is_eq a b = Term.Boolean true) : a = b := by
-  simp [__eo_is_eq, native_teq, native_and, native_not,
-    SmtEval.native_and, SmtEval.native_not] at h
-  exact h.2.2.symm
 
 /-- At an in-bounds index, native update has exactly the decomposition used by
     the generated string-reduction predicate. -/
@@ -3013,7 +2991,7 @@ private theorem str_to_lower_reduction_pred_true
                 Smtm.native_unpack_pack_seq,
                 sr_native_unpack_pack_string,
                 sr_native_unpack_pack_string_length, List.length_map,
-                sr_native_seq_extract_pack_string,
+                RuleProofs.native_pack_seq_extract_string_values,
                 sr_native_unpack_extract_pack_string,
                 hCode, hk0, hklt,
                 hNotLenLe]
@@ -3047,7 +3025,7 @@ private theorem str_to_lower_reduction_pred_true
                 Smtm.native_unpack_pack_seq,
                 sr_native_unpack_pack_string,
                 sr_native_unpack_pack_string_length, List.length_map,
-                sr_native_seq_extract_pack_string,
+                RuleProofs.native_pack_seq_extract_string_values,
                 sr_native_unpack_extract_pack_string,
                 hk0, hklt, hLenLe]
               left
@@ -3071,7 +3049,7 @@ private theorem str_to_lower_reduction_pred_true
               Smtm.native_unpack_pack_seq,
               sr_native_unpack_pack_string,
               sr_native_unpack_pack_string_length, List.length_map,
-              sr_native_seq_extract_pack_string,
+              RuleProofs.native_pack_seq_extract_string_values,
               sr_native_unpack_extract_pack_string,
               hk0, hkNeg]
         exact sr_eval_forall_encoding_true M idxName SmtType.Int
@@ -3258,7 +3236,7 @@ private theorem str_to_upper_reduction_pred_true
                 Smtm.native_unpack_pack_seq,
                 sr_native_unpack_pack_string,
                 sr_native_unpack_pack_string_length, List.length_map,
-                sr_native_seq_extract_pack_string,
+                RuleProofs.native_pack_seq_extract_string_values,
                 sr_native_unpack_extract_pack_string,
                 hCode, hk0, hklt,
                 hNotLenLe]
@@ -3292,7 +3270,7 @@ private theorem str_to_upper_reduction_pred_true
                 Smtm.native_unpack_pack_seq,
                 sr_native_unpack_pack_string,
                 sr_native_unpack_pack_string_length, List.length_map,
-                sr_native_seq_extract_pack_string,
+                RuleProofs.native_pack_seq_extract_string_values,
                 sr_native_unpack_extract_pack_string,
                 hk0, hklt, hLenLe]
               left
@@ -3316,7 +3294,7 @@ private theorem str_to_upper_reduction_pred_true
               Smtm.native_unpack_pack_seq,
               sr_native_unpack_pack_string,
               sr_native_unpack_pack_string_length, List.length_map,
-              sr_native_seq_extract_pack_string,
+              RuleProofs.native_pack_seq_extract_string_values,
               sr_native_unpack_extract_pack_string,
               hk0, hkNeg]
         exact sr_eval_forall_encoding_true M idxName SmtType.Int
@@ -4285,7 +4263,7 @@ private theorem str_leq_reduction_pred_true
             Smtm.native_unpack_pack_seq,
             sr_native_unpack_pack_string,
             sr_native_pack_string_eq_iff,
-            sr_native_seq_extract_pack_string,
+            RuleProofs.native_pack_seq_extract_string_values,
             sr_native_seq_extract_pack_string_eval,
             sr_native_unpack_extract_pack_string,
             hPrefixStringY, hPrefixStringX, hPrefix, native_veq]
@@ -4310,7 +4288,7 @@ private theorem str_leq_reduction_pred_true
               __smtx_model_eval_str_to_code, native_zleq,
               Smtm.native_unpack_pack_seq,
               sr_native_unpack_pack_string,
-              sr_native_seq_extract_pack_string,
+              RuleProofs.native_pack_seq_extract_string_values,
               sr_native_unpack_extract_pack_string,
               hLeqB, hNotLe]
             rw [sr_int_natCast_eq_ofNat j]
@@ -4330,7 +4308,7 @@ private theorem str_leq_reduction_pred_true
               __smtx_model_eval_str_to_code, native_zleq,
               Smtm.native_unpack_pack_seq,
               sr_native_unpack_pack_string,
-              sr_native_seq_extract_pack_string,
+              RuleProofs.native_pack_seq_extract_string_values,
               sr_native_unpack_extract_pack_string,
               hLeqB, hNotLe]
             rw [sr_int_natCast_eq_ofNat j]
@@ -6334,7 +6312,7 @@ private theorem str_update_reduction_pred_true
           | true =>
             have hLenEq :
                 __str_value_len x = Term.Numeral 1 :=
-              sr_eq_of_eo_is_eq_true
+              eq_of_eo_is_eq_eq_true
                 (__str_value_len x) (Term.Numeral 1) hShortcut
             have hYsLen : ys.length = 1 := by
               simpa [tr, ys, hXEval] using
@@ -7050,7 +7028,7 @@ private theorem str_indexof_re_reduction_pred_true
               __smtx_model_eval_str_in_re,
               __smtx_model_eval_str_substr, ivar, lvar,
               hSEvalPush, hREvalPush, hIdxEval, hLenEval,
-              sr_native_seq_extract_pack_string,
+              RuleProofs.native_pack_seq_extract_string_values,
               sr_native_unpack_extract_pack_string,
               sr_native_unpack_pack_string, __smtx_model_eval]
           have hEndEval :
@@ -7197,7 +7175,7 @@ private theorem str_indexof_re_reduction_pred_true
                 __smtx_model_eval_str_in_re,
                 __smtx_model_eval_str_substr, lvar, hSEvalPush,
                 hREvalPush, hResultEvalPush, hLenEval,
-                sr_native_seq_extract_pack_string,
+                RuleProofs.native_pack_seq_extract_string_values,
                 sr_native_unpack_extract_pack_string,
                 sr_native_unpack_pack_string,
                 __smtx_model_eval]

@@ -273,14 +273,8 @@ private theorem eoVarKey_eq_of_toSmt_eq_of_type_wf
     rfl
   · have hValid : TranslationProofs.eo_type_valid T :=
       TranslationProofs.eo_type_valid_of_smt_wf T hWf
-    have hValidRec : TranslationProofs.eo_type_valid_rec [] T := by
-      cases T with
-      | UOp op =>
-          cases op
-          case RegLan => exact False.elim (hReg rfl)
-          all_goals exact hValid
-      | _ => simpa [TranslationProofs.eo_type_valid,
-            TranslationProofs.eo_type_valid_rec] using hValid
+    -- Both predicates unfold to the same `noNoneTy` check.
+    have hValidRec : TranslationProofs.eo_type_valid_rec [] T := hValid
     have hTT' : T = T' :=
       TranslationProofs.eo_to_smt_type_eq_of_valid
         (T := T) (U := T') hValidRec hType
@@ -618,11 +612,6 @@ theorem contains_var_env_false_disjoint
       · simpa [hHead] using hHeadNot
       · exact ih hTailFree key hTailMem
 
-private theorem eo_mk_apply_eq
-    {f a : Term} (hf : f ≠ Term.Stuck) (ha : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hf ha ⊢
-
 /-- Pointwise relation between an original binder environment and the binder
 environment obtained by true-mode substitution. -/
 inductive BinderRenaming
@@ -701,8 +690,14 @@ theorem binderRenaming_of_substitute
   induction hSourceEnv with
   | nil =>
       refine ⟨Term.__eo_List_nil, [], BinderRenaming.nil, ?_⟩
-      simp [__substitute_simul_rec, __is_closed_rec, __eo_requires,
-        native_ite, native_teq, native_not, SmtEval.native_not]
+      rw [SubstituteSupport.substitute_simul_rec_atom
+        (Term.Boolean true) Term.__eo_List_nil vs ts Term.__eo_List_nil
+        hisr hvs hts hnil
+        (by intro f a h; cases h)
+        (by intro name ty h; cases h)
+        (by intro h; cases h)]
+      -- The closedness check of a ground atom evaluates by `rfl`.
+      rfl
   | @cons s T sourceTail sourceVars hTailEnv ih =>
       have hHeadTargetNot : ((s, T) : EoVarKey) ∉ targetKeys pairs :=
         hDisjoint (s, T) (List.Mem.head _)
@@ -723,8 +718,8 @@ theorem binderRenaming_of_substitute
           (by intro f a h; cases h)
           (by intro name ty h; cases h)
           (by intro h; cases h)]
-        simp [__is_closed_rec, __eo_requires, native_ite, native_teq,
-          native_not, SmtEval.native_not]
+        -- The closedness check of a ground atom evaluates by `rfl`.
+        rfl
       by_cases hSourceMem : ((s, T) : EoVarKey) ∈ sourceKeys pairs
       · have hSourceFind :
             __eo_is_neg
@@ -778,7 +773,7 @@ theorem binderRenaming_of_substitute
               intro q v tail hEq
               injection hEq with _ hArg
               cases hArg), hInner, hTailSub]
-          exact eo_mk_apply_eq (by intro h; cases h) hTargetTailNe
+          exact eo_mk_apply_apply_eq (by intro h; cases h) hTargetTailNe
         exact ⟨target, _, BinderRenaming.mapped hPair hTailRename, hWhole⟩
       · have hSourceFind :
             __eo_is_neg
@@ -825,7 +820,7 @@ theorem binderRenaming_of_substitute
               intro q v tail hEq
               injection hEq with _ hArg
               cases hArg), hInner, hTailSub]
-          exact eo_mk_apply_eq (by intro h; cases h) hTargetTailNe
+          exact eo_mk_apply_apply_eq (by intro h; cases h) hTargetTailNe
         exact ⟨target, _,
           BinderRenaming.unmapped hSourceMem hTargetNotMem hTailRename, hWhole⟩
 
@@ -858,8 +853,8 @@ theorem renamingLists_of_substitute_var_env
         (by intro f a h; cases h)
         (by intro name ty h; cases h)
         (by intro h; cases h)]
-      simp [__is_closed_rec, __eo_requires, native_ite, native_teq,
-        native_not, SmtEval.native_not]
+      -- The closedness check of a ground atom evaluates by `rfl`.
+      rfl
   | @cons s T sourceTail sourceVars hTailEnv ih =>
       rcases ih with ⟨targetTail, binderPairs, hTailRename, hTailSub⟩
       have hTargetTailNe : targetTail ≠ Term.Stuck :=
@@ -873,8 +868,8 @@ theorem renamingLists_of_substitute_var_env
           (by intro f a h; cases h)
           (by intro name ty h; cases h)
           (by intro h; cases h)]
-        simp [__is_closed_rec, __eo_requires, native_ite, native_teq,
-          native_not, SmtEval.native_not]
+        -- The closedness check of a ground atom evaluates by `rfl`.
+        rfl
       have hAssemble (t : native_String)
           (hHeadSub :
             __substitute_simul_rec (Term.Boolean true)
@@ -922,7 +917,7 @@ theorem renamingLists_of_substitute_var_env
               intro q v tail hEq
               injection hEq with _ hArg
               cases hArg), hInner, hTailSub]
-          exact eo_mk_apply_eq (by intro h; cases h) hTargetTailNe
+          exact eo_mk_apply_apply_eq (by intro h; cases h) hTargetTailNe
         exact ⟨target, RenamingLists.cons hTailRename, hWhole⟩
       by_cases hBoundMem : ((s, T) : EoVarKey) ∈ bvsVars
       · have hBoundFind :
@@ -1392,7 +1387,7 @@ private theorem contains_false_of_isNonbinderSubterm
         simp only [InstantiateRule.IsNonbinderSubterm] at hSubterm
         subst b
         exact hNoFree
-  termination_by sizeOf root
+  termination_by structural root
   exact go root hSubterm hNoFree
 
 /-! ### Lambda spines in rename mode -/
@@ -2109,11 +2104,13 @@ theorem prog_alpha_equiv_shape
   have hvs : vs ≠ Term.Stuck := by
     intro h
     subst vs
-    exact hNe (by cases t <;> rfl)
+    -- `ht` discharges the side condition of the `vs = Stuck` arm.
+    exact hNe (by simp only [__eo_prog_alpha_equiv])
   have hts : ts ≠ Term.Stuck := by
     intro h
     subst ts
-    exact hNe (by cases t <;> cases vs <;> rfl)
+    -- `ht` and `hvs` discharge the side conditions of the `ts = Stuck` arm.
+    exact hNe (by simp only [__eo_prog_alpha_equiv])
   let outerGuard :=
     __eo_and
       (__eo_and

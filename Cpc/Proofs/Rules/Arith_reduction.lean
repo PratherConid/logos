@@ -310,11 +310,6 @@ private theorem native_mod_total_as_div_remainder
   unfold native_mod_total native_zplus native_zneg
   simpa [native_zmult, native_div_total, p, r] using hArith
 
-private theorem eo_is_z_true_iff_numeral (t : Term) :
-    __eo_is_z t = Term.Boolean true ↔ ∃ n, t = Term.Numeral n := by
-  cases t <;> simp [__eo_is_z, __eo_is_z_internal, native_teq,
-    native_and, native_not]
-
 private theorem eo_is_z_eq_false_of_not_true
     (t : Term) (h : __eo_is_z t ≠ Term.Boolean true) :
     __eo_is_z t = Term.Boolean false := by
@@ -750,12 +745,6 @@ private theorem typed_arith_reduction_qdiv
       native_ite, native_Teq,
       hArgs.1, hArgs.2]
 
-/-- The neutral element of `mult` at `Real`, by `rfl`: `simp [__eo_nil]` would make
-the equation lemmas of its large match. -/
-private theorem eo_nil_mult_real :
-    __eo_nil (Term.UOp UserOp.mult) (Term.UOp UserOp.Real) =
-      Term.Rational (native_mk_rational 1 1) := rfl
-
 private theorem typed_arith_reduction_qdiv_total
     (u v : Term)
     (hTrans :
@@ -790,7 +779,7 @@ private theorem typed_arith_reduction_qdiv_total
       rfl
     unfold RuleProofs.eo_has_bool_type
     simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real, hVToRealTy]
+      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real_eq, hVToRealTy]
     change
       __smtx_typeof
           (SmtTerm.and
@@ -843,7 +832,7 @@ private theorem typed_arith_reduction_qdiv_total
       RuleProofs.term_ne_stuck_of_has_smt_translation v hVTrans
     unfold RuleProofs.eo_has_bool_type
     simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real]
+      native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real_eq]
     change
       __smtx_typeof
           (SmtTerm.and
@@ -1090,7 +1079,7 @@ private theorem typed_arith_reduction_div_total
     int_binop_args_of_non_none (op := SmtTerm.div_total) (R := SmtType.Int)
       (typeof_div_total_eq (__eo_to_smt a) (__eo_to_smt b)) hDivNN
   by_cases hIsZ : __eo_is_z b = Term.Boolean true
-  · rcases (eo_is_z_true_iff_numeral b).mp hIsZ with ⟨n, rfl⟩
+  · rcases RuleProofs.eo_is_z_eq_true_numeral hIsZ with ⟨n, rfl⟩
     have hNZ : n ≠ 0 := by
       intro h0
       subst h0
@@ -1333,7 +1322,7 @@ private theorem typed_arith_reduction_mod_total
     int_binop_args_of_non_none (op := SmtTerm.mod_total) (R := SmtType.Int)
       (typeof_mod_total_eq (__eo_to_smt a) (__eo_to_smt b)) hModNN
   by_cases hIsZ : __eo_is_z b = Term.Boolean true
-  · rcases (eo_is_z_true_iff_numeral b).mp hIsZ with ⟨n, rfl⟩
+  · rcases RuleProofs.eo_is_z_eq_true_numeral hIsZ with ⟨n, rfl⟩
     have hNZ : n ≠ 0 := by
       intro h0
       subst h0
@@ -1995,7 +1984,7 @@ private theorem facts_arith_reduction_qdiv_total
               (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) u) v))) =
           SmtValue.Boolean true
       simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real, hVToRealTy]
+        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real_eq, hVToRealTy]
       change
         __smtx_model_eval M
             (SmtTerm.and
@@ -2083,7 +2072,7 @@ private theorem facts_arith_reduction_qdiv_total
               (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) u) v))) =
           SmtValue.Boolean true
       simp [__arith_reduction_pred, __eo_mk_apply, __eo_eq, __eo_ite,
-        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real]
+        native_teq, native_ite, hUEoTy, hVEoTy, eo_nil_mult_real_eq]
       change
         __smtx_model_eval M
             (SmtTerm.and
@@ -2515,7 +2504,7 @@ private theorem facts_arith_reduction_div_total
   refine smt_interprets.intro_true M _ ?_ ?_
   · simpa [RuleProofs.eo_has_bool_type] using hBool
   · by_cases hIsZ : __eo_is_z b = Term.Boolean true
-    · rcases (eo_is_z_true_iff_numeral b).mp hIsZ with ⟨n, rfl⟩
+    · rcases RuleProofs.eo_is_z_eq_true_numeral hIsZ with ⟨n, rfl⟩
       have hNZ : n ≠ 0 := by
         intro h0
         subst h0
@@ -2657,7 +2646,7 @@ private theorem facts_arith_reduction_mod_total
   refine smt_interprets.intro_true M _ ?_ ?_
   · simpa [RuleProofs.eo_has_bool_type] using hBool
   · by_cases hIsZ : __eo_is_z b = Term.Boolean true
-    · rcases (eo_is_z_true_iff_numeral b).mp hIsZ with ⟨n, rfl⟩
+    · rcases RuleProofs.eo_is_z_eq_true_numeral hIsZ with ⟨n, rfl⟩
       have hNZ : n ≠ 0 := by
         intro h0
         subst h0

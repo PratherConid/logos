@@ -105,17 +105,12 @@ by
                                                   px3, pu2, px4, pl1, px5, pa3, px6,
                                                   hP1, hP2, hP3, hP4⟩
                                               have hReqNe := hProgLocal
-                                              rw [hP1, hP2, hP3, hP4] at hReqNe
-                                              unfold bvRotateNonzeroPrem
-                                                bvRotateLeftUpper1PremRaw
-                                                bvRotateUpper2Prem
-                                                bvRotateLeftLowerPremRaw
-                                                bvRotateWidthMinusOneTerm
-                                                bvRotateModTerm at hReqNe
-                                              -- `simp` passes the program's `Stuck` arms with `hXNe` … `hL1Ne`
-                                              -- from the context, leaving its main arm's `__eo_requires`.
-                                              unfold __eo_prog_bv_rotate_left_eliminate_1 at hReqNe
-                                              simp only at hReqNe
+                                              rw [hP1, hP2, hP3, hP4,
+                                                prog_bv_rotate_left_eliminate_1_main_eq
+                                                  x amount u1 u2 l1 pa1 px1 pu1 px2
+                                                  pa2 px3 pu2 px4 pl1 px5 pa3 px6
+                                                  hXNe hAmountNe hU1Ne hU2Ne hL1Ne]
+                                                at hReqNe
                                               rcases bv_rotate_left_decomp_guard_eqs
                                                   x amount u1 u2 l1 pa1 px1 pu1 px2
                                                   pa2 px3 pu2 px4 pl1 px5 pa3 px6 _

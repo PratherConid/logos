@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -56,22 +57,6 @@ private theorem eqs4_of_requires_nested_and_eq_true_not_stuck
     RuleProofs.eq_of_eo_eq_true x3 y3 hMid.2,
     RuleProofs.eq_of_eo_eq_true x4 y4 hTop.2⟩
 
-private theorem eo_typeof_str_indexof_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
-      C = Term.Int := by
-  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  next T U =>
-    have hUT : U = T :=
-      support_eq_of_eo_eq_true T U (support_eo_requires_cond_eq_of_non_stuck h)
-    subst U
-    exact ⟨T, rfl, rfl, rfl⟩
-  next => exact absurd rfl h
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -103,16 +88,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_str_len_find_emp_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_len x) =
-      __smtx_model_eval_str_len (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_prefix_eq_nil_left (xs : List SmtValue) :
     native_seq_prefix_eq [] xs = true := by
@@ -295,7 +270,7 @@ private theorem facts___eo_prog_str_indexof_find_emp_impl
             (SmtTerm.eq (SmtTerm.str_len (__eo_to_smt emp))
               (SmtTerm.Numeral 0)) =
           SmtValue.Boolean true at hEval
-        rw [smtx_eval_eq_term_eq, smtx_eval_str_len_find_emp_term_eq,
+        rw [smtx_eval_eq_term_eq, smtx_eval_str_len_term_eq,
           hEmpEval, model_eval_numeral_eq] at hEval
         simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,
           native_veq] using hEval
@@ -313,8 +288,8 @@ private theorem facts___eo_prog_str_indexof_find_emp_impl
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
-          smtx_eval_str_len_find_emp_term_eq, hTEval, hNEval,
-          smtx_eval_boolean_term_eq] at hEval
+          smtx_eval_str_len_term_eq, hTEval, hNEval,
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_geq, __smtx_model_eval_leq,
           __smtx_model_eval_str_len, __smtx_model_eval_eq,
           native_veq, native_zleq] using hEval
@@ -329,7 +304,7 @@ private theorem facts___eo_prog_str_indexof_find_emp_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           hNEval, model_eval_numeral_eq,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_geq, __smtx_model_eval_leq,
           __smtx_model_eval_eq, native_veq, native_zleq] using hEval
   have hIndexof :
@@ -443,7 +418,7 @@ by
                                     change __eo_typeof_str_indexof (__eo_typeof a1)
                                         (__eo_typeof a2) (__eo_typeof a3) ≠
                                       Term.Stuck at hLhsNotStuck
-                                    exact eo_typeof_str_indexof_args_of_ne_stuck
+                                    exact RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                                       (__eo_typeof a1) (__eo_typeof a2)
                                       (__eo_typeof a3) hLhsNotStuck
                                   refine ⟨?_, ?_⟩

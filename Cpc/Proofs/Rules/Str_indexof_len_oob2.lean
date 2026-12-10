@@ -9,6 +9,7 @@ public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
 public import Cpc.Proofs.RuleSupport.StrConcatUnifySupport
 import all Cpc.Proofs.RuleSupport.StrConcatUnifySupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -17,24 +18,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
-
-private theorem eo_typeof_str_indexof_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
-      C = Term.Int := by
-  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  next aA aB =>
-    have hCond : __eo_eq aA aB = Term.Boolean true :=
-      support_eo_requires_cond_eq_of_non_stuck h
-    have hBA : aB = aA :=
-      support_eq_of_eo_eq_true aA aB hCond
-    subst aB
-    exact ⟨aA, rfl, rfl, rfl⟩
-  next => exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -67,10 +50,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 
 private abbrev needle (s w ss : Term) := mkConcat w (mkConcat s ss)
@@ -167,7 +146,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M)
       change __smtx_model_eval M (SmtTerm.eq (SmtTerm.gt (SmtTerm.str_len (__eo_to_smt w))
         (SmtTerm.Numeral 0)) (SmtTerm.Boolean true)) = SmtValue.Boolean true at he
       simp only [smtx_eval_eq_term_eq, model_eval_gt_eq, smtx_eval_str_len_term_eq,
-        model_eval_numeral_eq, smtx_eval_boolean_term_eq, hwe] at he
+        model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq, hwe] at he
       simpa [__smtx_model_eval_eq, __smtx_model_eval_gt, __smtx_model_eval_lt,
         __smtx_model_eval_str_len, native_seq_len, native_veq, native_zlt] using he
   have hLong : (native_unpack_seq ts).length <
@@ -232,7 +211,8 @@ public theorem cmd_step_str_indexof_len_oob2_properties
                     rw [hp] at hTy ⊢
                     have hl : __eo_typeof (lhs t s w ss n) ≠ Term.Stuck :=
                       (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
-                    rcases eo_typeof_str_indexof_args_of_ne_stuck _ _ _ hl with ⟨T, ht, hneedle, hn⟩
+                    rcases RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck _ _ _ hl
+                        with ⟨T, ht, hneedle, hn⟩
                     rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq w (mkConcat s ss) T hneedle with ⟨hw, hinner⟩
                     rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq s ss T hinner with ⟨hs, hss⟩
                     have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht

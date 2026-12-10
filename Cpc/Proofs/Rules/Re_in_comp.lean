@@ -12,14 +12,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
-    (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
-    T = Term.RegLan := by
-  unfold __eo_typeof_re_mult at h
-  split at h
-  · rfl
-  · exact absurd rfl h
-
 private theorem eo_typeof_str_in_re_eq_types_of_ne_stuck (T R : Term)
     (h : __eo_typeof_str_in_re T R ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧ R = Term.RegLan := by
@@ -296,7 +288,7 @@ by
                       change __eo_typeof (Term.Apply Term.re_comp a2) ≠ Term.Stuck
                       rw [hLhsTypes.2]
                       decide +kernel
-                    exact eo_typeof_re_mult_eq_reglan_of_ne_stuck
+                    exact RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck
                       (__eo_typeof a2) hCompNotStuck
                   have hProps :
                       StepRuleProperties M (premiseTermList s CIndexList.nil)

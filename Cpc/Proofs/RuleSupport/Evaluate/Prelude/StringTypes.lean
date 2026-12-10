@@ -132,11 +132,11 @@ theorem EvaluateProofInternal.eo_concat_typeof_seq_char_of_left_seq_char_and_ne_
     (hNe : __eo_concat a b ≠ Term.Stuck) :
     __eo_typeof (__eo_concat a b) =
       Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) := by
-  cases a <;> cases b <;> simp [__eo_concat] at hA hNe ⊢
-  case String.String s t =>
-    rfl
-  all_goals
-    cases hA
+  unfold __eo_concat at hNe ⊢
+  split at hNe
+  · rfl
+  · cases hA
+  · exact absurd rfl hNe
 
 theorem EvaluateProofInternal.str_case_conv_rec_strCharChain_typeof_seq_char_of_ne_stuck :
     ∀ (s : native_String) (isLower : native_Bool),
@@ -370,9 +370,9 @@ theorem EvaluateProofInternal.str_to_int_eval_rec_strCharChain_typeof_int_of_ne_
           (native_zplus (native_zmult d e) n) hTailNe
       · have hBad :
             native_zlt d 10 = false ∨ native_zlt d 0 = true := by
-          cases h10 : native_zlt d 10 <;>
-            cases h0 : native_zlt d 0 <;>
-            simp [h10, h0] at hGuard ⊢
+          cases h10 : native_zlt d 10
+          · exact Or.inl rfl
+          · exact Or.inr (by simpa [h10] using hGuard)
         rcases hBad with h10 | h0
         · unfold EvaluateProofInternal.strCharChain
           unfold __str_to_int_eval_rec

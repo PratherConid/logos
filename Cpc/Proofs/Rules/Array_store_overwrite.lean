@@ -150,7 +150,7 @@ private theorem typed___eo_prog_array_store_overwrite_impl
       __smtx_typeof (__eo_to_smt t1) =
         SmtType.Map (__eo_to_smt_type (__eo_typeof i1)) (__eo_to_smt_type (__eo_typeof f1)) := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof i1) (__eo_typeof f1) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = __eo_to_smt_type (__eo_typeof i1) :=

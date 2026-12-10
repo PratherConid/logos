@@ -209,7 +209,7 @@ private theorem facts___eo_prog_str_repl_repl_src_inv_no_ctn3_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-          hXEval, hZEval, smtx_eval_boolean_term_eq] at hEval
+          hXEval, hZEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval
   have hWAbsent :
@@ -224,7 +224,7 @@ private theorem facts___eo_prog_str_repl_repl_src_inv_no_ctn3_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-          hXEval, hWEval, smtx_eval_boolean_term_eq] at hEval
+          hXEval, hWEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval
   have hEvalEq :

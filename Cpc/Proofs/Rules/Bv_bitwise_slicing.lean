@@ -173,7 +173,8 @@ private theorem nilval_bvor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
     -- the nil test holds of binaries only (`eo::is_bin`)
-    cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvor, __eo_is_eq, __eo_to_z,
+    rw [eo_is_list_nil_bvor_eq] at hnil
+    cases y <;> simp_all [__eo_is_list_nil_bvor, __eo_is_eq, __eo_to_z,
       __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
@@ -182,7 +183,8 @@ private theorem nilval_bvxor (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy) : vy = 0 := by
   have hz : __eo_to_z y = Term.Numeral 0 := by
     -- the nil test holds of binaries only (`eo::is_bin`)
-    cases y <;> simp_all [__eo_is_list_nil, __eo_is_list_nil_bvxor, __eo_is_eq, __eo_to_z,
+    rw [eo_is_list_nil_bvxor_eq] at hnil
+    cases y <;> simp_all [__eo_is_list_nil_bvxor, __eo_is_eq, __eo_to_z,
       __eo_and, __eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
   exact to_z_numeral_eval M y W vy 0 hz hev
 
@@ -193,13 +195,12 @@ private theorem nilval_bvand (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     (hev : __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary ↑W vy)
     (h0 : 0 ≤ vy) (h1 : vy < (2:Int)^W) : vy = (2:Int)^W - 1 := by
   have hp : (0:Int) < (2:Int)^W := by exact_mod_cast Nat.two_pow_pos W
+  rw [eo_is_list_nil_bvand_eq] at hnil
   cases y
   case Binary w' n' =>
     rw [eval_bin] at hev; injection hev with hw hn; subst w'; subst n'
     have ht := hnil
-    simp only [show __eo_is_list_nil (Term.UOp UserOp.bvand) (Term.Binary ↑W vy)
-        = __eo_is_list_nil_bvand (Term.Binary ↑W vy) from rfl,
-      __eo_is_list_nil_bvand, __eo_is_eq, __eo_not, __eo_to_z,
+    simp only [__eo_is_list_nil_bvand, __eo_is_eq, __eo_not, __eo_to_z,
       native_and, native_not, native_teq] at ht
     simp only [Term.Boolean.injEq, Term.Numeral.injEq, decide_eq_true_eq, reduceCtorEq,
       Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_false_iff, true_and] at ht
@@ -212,7 +213,7 @@ private theorem nilval_bvand (M : SmtModel) (y : Term) (W : Nat) (vy : Int)
     have ht' : (0:Int) = (2:Int)^W - vy - 1 := ht
     omega
   all_goals exfalso; revert hnil <;>
-    simp [__eo_is_list_nil, __eo_is_list_nil_bvand, __eo_is_eq, __eo_not, __eo_to_z,
+    simp [__eo_is_list_nil_bvand, __eo_is_eq, __eo_not, __eo_to_z,
       native_and, native_not, native_teq]
 
 private theorem eval_extract (M : SmtModel) (X : Term) (hi lo w xn : Int)
@@ -614,7 +615,7 @@ private theorem nil_bound_bvand (W : Nat) (cn : Int) (hi lo : Nat)
   have hNil :
       __eo_not (__eo_to_bin (Term.Numeral (↑hi - ↑lo + 1)) (Term.Numeral 0))
         ≠ Term.Stuck := by
-    simpa [__eo_nil, __eo_nil_bvand, typeof_extract_slice W cn hi lo hhiW _hlo] using h
+    simpa [eo_nil_bvand_eq, __eo_nil_bvand, typeof_extract_slice W cn hi lo hhiW _hlo] using h
   have hToBin :=
     eo_not_arg_ne_stuck_of_ne hNil
   have hBound := to_bin_zero_bound_of_ne _ hToBin
@@ -629,7 +630,7 @@ private theorem nil_bound_bvor (W : Nat) (cn : Int) (hi lo : Nat)
   have hMeq : (↑hi - ↑lo + 1 : Int) = ↑(hi + 1 - lo) := by omega
   have hToBin :
       __eo_to_bin (Term.Numeral (↑hi - ↑lo + 1)) (Term.Numeral 0) ≠ Term.Stuck := by
-    simpa [__eo_nil, __eo_nil_bvor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
+    simpa [eo_nil_bvor_eq, __eo_nil_bvor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
   have hBound := to_bin_zero_bound_of_ne _ hToBin
   rwa [hMeq] at hBound
 
@@ -642,7 +643,7 @@ private theorem nil_bound_bvxor (W : Nat) (cn : Int) (hi lo : Nat)
   have hMeq : (↑hi - ↑lo + 1 : Int) = ↑(hi + 1 - lo) := by omega
   have hToBin :
       __eo_to_bin (Term.Numeral (↑hi - ↑lo + 1)) (Term.Numeral 0) ≠ Term.Stuck := by
-    simpa [__eo_nil, __eo_nil_bvxor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
+    simpa [eo_nil_bvxor_eq, __eo_nil_bvxor, typeof_extract_slice W cn hi lo hhiW _hlo] using h
   have hBound := to_bin_zero_bound_of_ne _ hToBin
   rwa [hMeq] at hBound
 
@@ -1014,23 +1015,6 @@ private theorem concat_rempty (m p : Nat) (h : p < 2^m) :
   rw [show (↑p * (1:Int) + 0) = ↑p from by omega]
   exact Int.emod_eq_of_lt (Int.natCast_nonneg _) (by exact_mod_cast h)
 
-private theorem eo_mk_apply_ne {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  simp only [__eo_mk_apply]
-
-private theorem eo_mk_apply_left_ne_stuck_of_ne {f x : Term}
-    (h : __eo_mk_apply f x ≠ Term.Stuck) : f ≠ Term.Stuck := by
-  intro hf
-  subst f
-  exact h rfl
-
-private theorem eo_mk_apply_right_ne_stuck_of_ne {f x : Term}
-    (h : __eo_mk_apply f x ≠ Term.Stuck) : x ≠ Term.Stuck := by
-  intro hx
-  subst x
-  apply h
-  cases f <;> rfl
-
 -- bs is a `@from_bools` list of length L (ending in `Binary 0 0`).
 inductive FB : Term → Nat → Prop
   | nil : FB (Term.Binary 0 0) 0
@@ -1086,8 +1070,8 @@ private theorem const_to_bitlist_FB (W cn : Int) :
           (__eo_eq (__eo_extract (Term.Binary W cn) (Term.Numeral i) (Term.Numeral i))
             (Term.Binary 1 1)))
           (__bv_const_to_bitlist_rec (Term.Binary W cn) xs)) (n + 1)
-      rw [eo_mk_apply_ne (by intro h; cases h) hbit,
-          eo_mk_apply_ne (by intro h; cases h) hrecne]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) hbit,
+          eo_mk_apply_apply_eq (by intro h; cases h) hrecne]
       exact FB.cons _ _ _ hbit ih
 
 private theorem list_rev_rec_nil (acc : Term) (h : acc ≠ Term.Stuck) :
@@ -1124,7 +1108,7 @@ private theorem lrr_ne_stuck (k : Nat) :
             (k + 1)
           = __eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) (Term.Numeral 0))
             (__eo_list_repeat_rec (Term.UOp UserOp._at__at_TypedList_cons) (Term.Numeral 0) k)
-          from rfl, eo_mk_apply_ne (by intro h; cases h) ih]
+          from rfl, eo_mk_apply_apply_eq (by intro h; cases h) ih]
       intro h; cases h
 
 -- The index list `iota_rec (list_repeat cons 0 k) n` is an `IL` of length `k`.
@@ -1145,28 +1129,24 @@ private theorem iota_repeat_IL : ∀ (k : Nat) (n : Int),
           = __eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) (Term.Numeral 0))
             (__eo_list_repeat_rec (Term.UOp UserOp._at__at_TypedList_cons) (Term.Numeral 0) k)
           from rfl,
-          eo_mk_apply_ne (by intro h; cases h) (lrr_ne_stuck k)]
+          eo_mk_apply_apply_eq (by intro h; cases h) (lrr_ne_stuck k)]
       show IL (__eo_mk_apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) (Term.Numeral n))
           (__iota_rec (__eo_list_repeat_rec (Term.UOp UserOp._at__at_TypedList_cons)
             (Term.Numeral 0) k) (__eo_add (Term.Numeral n) (Term.Numeral 1)))) (k + 1)
       rw [show __eo_add (Term.Numeral n) (Term.Numeral 1) = Term.Numeral (n + 1) from rfl,
-          eo_mk_apply_ne (by intro h; cases h) (IL_ne_stuck (ih (n + 1)))]
+          eo_mk_apply_apply_eq (by intro h; cases h) (IL_ne_stuck (ih (n + 1)))]
       exact IL.cons n _ k (ih (n + 1))
-
-private theorem requires_refl (t X : Term) (h : t ≠ Term.Stuck) :
-    __eo_requires t t X = X := by
-  simp [__eo_requires, native_teq, native_ite, native_not, h]
 
 private theorem FB_get_nil {bs : Term} {n : Nat} (h : FB bs n) :
     __eo_get_nil_rec (Term.UOp UserOp._at_from_bools) bs = Term.Binary 0 0 := by
   induction h with
   | nil =>
       show __eo_requires (Term.Boolean true) (Term.Boolean true) (Term.Binary 0 0) = Term.Binary 0 0
-      exact requires_refl _ _ (by intro hh; cases hh)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)
   | cons b bs' L hb hbs' ih =>
       show __eo_requires (Term.UOp UserOp._at_from_bools) (Term.UOp UserOp._at_from_bools)
           (__eo_get_nil_rec (Term.UOp UserOp._at_from_bools) bs') = Term.Binary 0 0
-      rw [requires_refl _ _ (by intro hh; cases hh)]; exact ih
+      rw [TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)]; exact ih
 
 private theorem FB_is_list {bs : Term} {n : Nat} (h : FB bs n) :
     __eo_is_list (Term.UOp UserOp._at_from_bools) bs = Term.Boolean true := by
@@ -1198,11 +1178,12 @@ private theorem bitlist_FB (W : Nat) (cn : Int) (hW : (W : Int) < 4294967296) :
     show Term.Boolean (native_zlt (↑W) 0) = Term.Boolean false
     rw [show native_zlt (↑W) 0 = false from by
       rw [native_zlt_eq]; exact decide_eq_false (show ¬((↑W:Int) < 0) by omega)]
-  rw [hneg, requires_refl _ _ (by intro h; cases h)]
+  rw [hneg, TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro h; cases h)]
   have hcbl := const_to_bitlist_FB ↑W cn _ W (iota_repeat_IL W 0)
   show FB (__eo_requires (__eo_is_list (Term.UOp UserOp._at_from_bools) _) (Term.Boolean true)
       (__eo_list_rev_rec _ (__eo_get_nil_rec (Term.UOp UserOp._at_from_bools) _))) W
-  rw [FB_is_list hcbl, FB_get_nil hcbl, requires_refl _ _ (by intro h; cases h)]
+  rw [FB_is_list hcbl, FB_get_nil hcbl,
+      TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro h; cases h)]
   simpa using list_rev_rec_FB hcbl FB.nil
 
 private theorem ne_stuck_of_eval_bin (M : SmtModel) (t : Term) (w n : Int)
@@ -1217,31 +1198,6 @@ private theorem eo_ite_true (X Y : Term) : __eo_ite (Term.Boolean true) X Y = X 
   simp [__eo_ite, native_teq, native_ite]
 private theorem eo_ite_false (X Y : Term) : __eo_ite (Term.Boolean false) X Y = Y := by
   simp [__eo_ite, native_teq, native_ite]
-private theorem eo_eq_ne {b bn : Term} (hb : b ≠ Term.Stuck) (hbn : bn ≠ Term.Stuck) :
-    __eo_eq b bn = Term.Boolean (native_teq bn b) := by
-  simp only [__eo_eq]
-
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_requires_left_ne_stuck_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x ≠ Term.Stuck := by
-  intro hReq hx
-  have hStuck : __eo_requires x y z = Term.Stuck := by
-    subst x
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not]
-  exact hReq hStuck
-
-private theorem eo_requires_payload_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck → z ≠ Term.Stuck := by
-  intro hReq hz; apply hReq; subst z
-  simp [__eo_requires, native_ite, native_teq, native_not]
 
 private theorem gnr_cons (f g x y : Term) (hf : f ≠ Term.Stuck) :
     __eo_get_nil_rec f (Term.Apply (Term.Apply g x) y)
@@ -1259,9 +1215,9 @@ private theorem is_list_cons_inv_gen (f g x y : Term) (hfne : f ≠ Term.Stuck)
   rw [eo_is_list_other_eq f _ hfne (by intro hh; cases hh), gnr_cons f g x y hfne] at h
   have hZ : __eo_requires f g (__eo_get_nil_rec f y) ≠ Term.Stuck := by
     intro hs; rw [hs] at h; simp [__eo_is_ok, native_not, native_teq] at h
-  have hgy : __eo_get_nil_rec f y ≠ Term.Stuck := eo_requires_payload_ne_stuck hZ
+  have hgy : __eo_get_nil_rec f y ≠ Term.Stuck := eo_requires_result_ne_stuck hZ
   have hyne : y ≠ Term.Stuck := by rintro rfl; exact hgy (gnr_stuck f)
-  refine ⟨(eo_requires_arg_eq_of_ne_stuck hZ).symm, ?_⟩
+  refine ⟨(eo_requires_args_eq hZ).symm, ?_⟩
   rw [eo_is_list_other_eq f y hfne hyne]
   simp [__eo_is_ok, native_not, native_teq, hgy]
 
@@ -1280,33 +1236,11 @@ private def BvConcatListCanonical (M : SmtModel) : Term -> Prop
       BvEvalCanonical M x ∧ BvConcatListCanonical M xs
   | t => BvEvalCanonical M t
 
-private theorem concat_is_list_nil_bool (y : Term) (hy : y ≠ Term.Stuck) :
-    ∃ b, __eo_is_list_nil (Term.UOp UserOp.concat) y = Term.Boolean b := by
-  cases y with
-  | Stuck => exact (hy rfl).elim
-  | Binary w n =>
-    by_cases hw : w = 0
-    · by_cases hn : n = 0
-      · subst w; subst n; exact ⟨true, rfl⟩
-      · exact ⟨false, by simp [__eo_is_list_nil, hn]⟩
-    · exact ⟨false, by simp [__eo_is_list_nil, hw]⟩
-  | _ => exact ⟨false, rfl⟩
-
 private theorem concat_nil_eval_binary_zero_of_is_list_nil_true (M : SmtModel) (y : Term)
     (h : __eo_is_list_nil (Term.UOp UserOp.concat) y = Term.Boolean true) :
     __smtx_model_eval M (__eo_to_smt y) = SmtValue.Binary 0 0 := by
-  cases y with
-  | Binary w n =>
-      have hEq : w = 0 ∧ n = 0 := by
-        by_cases hw : w = 0
-        · by_cases hn : n = 0
-          · exact ⟨hw, hn⟩
-          · simp [__eo_is_list_nil, hn] at h
-        · simp [__eo_is_list_nil, hw] at h
-      rcases hEq with ⟨rfl, rfl⟩
-      exact eval_bin M 0 0
-  | _ =>
-      simp_all [__eo_is_list_nil, reduceCtorEq]
+  rw [eo_is_list_nil_concat_nil_unique h]
+  exact eval_bin M 0 0
 
 private theorem bvconcat_right_empty_rel_of_canonical (M : SmtModel) (x nil : Term)
     (hx : BvEvalCanonical M x)
@@ -1361,7 +1295,8 @@ private theorem bvconcat_singleton_elim_rel_eval (M : SmtModel) (c : Term) :
             intro h
             subst tail
             simp [__eo_is_list] at hTailList
-          rcases concat_is_list_nil_bool tail hTailNe with ⟨b, hNil⟩
+          rcases eo_is_list_nil_boolean_of_ne_stuck (f := Term.UOp UserOp.concat)
+              (by intro h; cases h) hTailNe with ⟨b, hNil⟩
           simp [__eo_list_singleton_elim_2, hNil, __eo_ite, native_ite, native_teq]
           cases b
           · exact RuleProofs.smt_value_rel_refl
@@ -1476,10 +1411,10 @@ private theorem base_eval_op (op : BvOpSpec) (M : SmtModel) (W : Nat) (cn : Int)
       (__eo_typeof ((Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ((0:Nat):Int))).Apply
         (Term.Binary ↑W cn))) ≠ Term.Stuck := by
     rw [op.hnilterm W cn s 0 hsW (by omega) hMle]; intro h; cases h
-  rw [eo_mk_apply_ne (by intro h; cases h) hNILne,
-      eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h),
-      eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h),
-      eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)]
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hNILne,
+      eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h),
+      eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h),
+      eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)]
   rw [eval_concat M _ (Term.Binary 0 0) _ _ _ _
         (slice_eval_op op M W cn a an hc0 ha0 ha s 0 hsW (by omega) hMle) (eval_bin M 0 0),
       concat_rempty (s + 1 - 0) (((op.opnat cn.toNat an.toNat) / 2^0) % 2^(s + 1 - 0))
@@ -1515,25 +1450,25 @@ private theorem emit_eval_op (op : BvOpSpec) (M : SmtModel) (W : Nat) (cn : Int)
         rw [hbr]]
   have eA : __eo_mk_apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)
       = Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
   have eB : __eo_mk_apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a = Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a :=
-    eo_mk_apply_ne (by intro h; cases h) hane
+    eo_mk_apply_apply_eq (by intro h; cases h) hane
   simp only [eA, eB]
   have hNILne : __eo_nil (op.f)
       (__eo_typeof (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn))) ≠ Term.Stuck := by
     rw [op.hnilterm W cn s (L' + 1) hsW (by omega) hMle]; intro h; cases h
   have eC : __eo_mk_apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn))
       = Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)) :=
-    eo_mk_apply_ne op.hfne (by intro h; cases h)
+    eo_mk_apply_apply_eq op.hfne (by intro h; cases h)
   have eD : __eo_mk_apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a)
       = Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a) :=
-    eo_mk_apply_ne op.hfne (by intro h; cases h)
+    eo_mk_apply_apply_eq op.hfne (by intro h; cases h)
   simp only [eC, eD]
   have eE : __eo_mk_apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a))
         (__eo_nil (op.f) (__eo_typeof (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn))))
       = Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a))
         (__eo_nil (op.f) (__eo_typeof (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))) :=
-    eo_mk_apply_ne (by intro h; cases h) hNILne
+    eo_mk_apply_apply_eq (by intro h; cases h) hNILne
   simp only [eE]
   have eF : __eo_mk_apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))
         (Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a))
@@ -1541,7 +1476,7 @@ private theorem emit_eval_op (op : BvOpSpec) (M : SmtModel) (W : Nat) (cn : Int)
       = Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))
         (Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a))
           (__eo_nil (op.f) (__eo_typeof (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn))))) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
   simp only [eF]
   have eG : __eo_mk_apply (Term.UOp UserOp.concat)
         (Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))
@@ -1551,8 +1486,8 @@ private theorem emit_eval_op (op : BvOpSpec) (M : SmtModel) (W : Nat) (cn : Int)
         (Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))
           (Term.Apply (Term.Apply (op.f) (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a))
             (__eo_nil (op.f) (__eo_typeof (Term.Apply (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) (Term.Binary ↑W cn)))))) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
-  rw [eG, eo_mk_apply_ne (by intro h; cases h) hrestne]
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
+  rw [eG, eo_mk_apply_apply_eq (by intro h; cases h) hrestne]
   rw [eval_concat M _ rest _ _ _ _
         (slice_eval_op op M W cn a an hc0 ha0 ha s (L' + 1) hsW (by omega) hMle) hrest]
   rw [show s + 1 - (L' + 1) = s - L' from by omega]
@@ -1586,10 +1521,10 @@ private theorem base_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
         (Term.Numeral ((0:Nat):Int))).Apply (Term.Binary ↑W cn))) ≠ Term.Stuck := by
     rw [op.hnilterm W cn s 0 hsW (by omega) hMle]
     intro h; cases h
-  rw [eo_mk_apply_ne (by intro h; cases h) hNILne,
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h),
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h),
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)]
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hNILne,
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h),
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h),
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)]
   refine ⟨?_, binary_zero_concat_canonical M⟩
   let p : Nat := ((op.opnat cn.toNat an.toNat) / 2^0) % 2^(s + 1 - 0)
   exact ⟨s + 1 - 0, (p : Int),
@@ -1633,12 +1568,12 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
       = Term.Apply
         (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1)))
         (Term.Binary ↑W cn) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
   have eB : __eo_mk_apply
       (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a
       = Term.Apply
         (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a :=
-    eo_mk_apply_ne (by intro h; cases h) hane
+    eo_mk_apply_apply_eq (by intro h; cases h) hane
   simp only [eA, eB]
   have hNILne : __eo_nil (op.f)
       (__eo_typeof (Term.Apply
@@ -1654,14 +1589,14 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
         (Term.Apply
           (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1)))
           (Term.Binary ↑W cn)) :=
-    eo_mk_apply_ne op.hfne (by intro h; cases h)
+    eo_mk_apply_apply_eq op.hfne (by intro h; cases h)
   have eD : __eo_mk_apply (op.f)
       (Term.Apply
         (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a)
       = Term.Apply (op.f)
         (Term.Apply
           (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1))) a) :=
-    eo_mk_apply_ne op.hfne (by intro h; cases h)
+    eo_mk_apply_apply_eq op.hfne (by intro h; cases h)
   simp only [eC, eD]
   have eE : __eo_mk_apply
         (Term.Apply (op.f)
@@ -1677,7 +1612,7 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
         (__eo_nil (op.f) (__eo_typeof (Term.Apply
           (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1)))
           (Term.Binary ↑W cn)))) :=
-    eo_mk_apply_ne (by intro h; cases h) hNILne
+    eo_mk_apply_apply_eq (by intro h; cases h) hNILne
   simp only [eE]
   have eF : __eo_mk_apply
         (Term.Apply (op.f)
@@ -1703,7 +1638,7 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
           (__eo_nil (op.f) (__eo_typeof (Term.Apply
             (Term.UOp2 UserOp2.extract (Term.Numeral ↑s) (Term.Numeral ↑(L' + 1)))
             (Term.Binary ↑W cn))))) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
   simp only [eF]
   have eG : __eo_mk_apply (Term.UOp UserOp.concat)
         (Term.Apply
@@ -1735,8 +1670,8 @@ private theorem emit_concat_canonical_op (op : BvOpSpec) (M : SmtModel) (W : Nat
               (Term.UOp2 UserOp2.extract (Term.Numeral ↑s)
                 (Term.Numeral ↑(L' + 1)))
               (Term.Binary ↑W cn)))))) :=
-    eo_mk_apply_ne (by intro h; cases h) (by intro h; cases h)
-  rw [eG, eo_mk_apply_ne (by intro h; cases h) hrestne]
+    eo_mk_apply_apply_eq (by intro h; cases h) (by intro h; cases h)
+  rw [eG, eo_mk_apply_apply_eq (by intro h; cases h) hrestne]
   refine ⟨?_, hrestCan⟩
   let p : Nat := ((op.opnat cn.toNat an.toNat) / 2^(L' + 1)) %
     2^(s + 1 - (L' + 1))
@@ -1794,10 +1729,10 @@ private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
       intro bn hbn s hLs hsW hThisNe
       simp only [__bv_mk_bitwise_slicing_rec] at hThisNe ⊢
       have hMle : ((s + 1 - 0 : Nat) : Int) < 4294967296 := by
-        have hConcatLeft := eo_mk_apply_left_ne_stuck_of_ne hThisNe
-        have hSlice := eo_mk_apply_right_ne_stuck_of_ne hConcatLeft
-        have hInner := eo_mk_apply_right_ne_stuck_of_ne hSlice
-        have hNilNe := eo_mk_apply_right_ne_stuck_of_ne hInner
+        have hConcatLeft := eo_mk_apply_fun_ne_stuck_of_ne _ _ hThisNe
+        have hSlice := eo_mk_apply_arg_ne_stuck_of_ne _ _ hConcatLeft
+        have hInner := eo_mk_apply_arg_ne_stuck_of_ne _ _ hSlice
+        have hNilNe := eo_mk_apply_arg_ne_stuck_of_ne _ _ hInner
         exact op.hnilbound W cn s 0 hsW (by omega) hNilNe
       constructor
       · exact base_eval_op op M W cn a an hc0 ha0 ha s hsW hMle
@@ -1807,7 +1742,7 @@ private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
       rw [show ((↑(L' + 1) : Int) - 1) = ↑L' from by push_cast; omega] at hThisNe ⊢
       simp only [__bv_mk_bitwise_slicing_rec] at hThisNe ⊢
       rw [show __eo_add (Term.Numeral ↑L') (Term.Numeral (-1)) =
-          Term.Numeral ((↑L' : Int) - 1) from rfl, eo_eq_ne hb hbn] at hThisNe ⊢
+          Term.Numeral ((↑L' : Int) - 1) from rfl, eo_eq_boolean_eq hb hbn] at hThisNe ⊢
       cases hbb : native_teq bn b
       · rw [hbb] at hThisNe
         rw [eo_ite_false] at hThisNe ⊢
@@ -1819,13 +1754,13 @@ private theorem rec_inv_can_op_of_ne (op : BvOpSpec) (M : SmtModel) (W : Nat)
         have hrestNe :
             __bv_mk_bitwise_slicing_rec op.f (Term.Binary ↑W cn) a bs' b
               (Term.Numeral ↑L') (Term.Numeral ((↑L' : Int) - 1)) ≠ Term.Stuck :=
-          eo_mk_apply_right_ne_stuck_of_ne hThisNe
+          eo_mk_apply_arg_ne_stuck_of_ne _ _ hThisNe
         rcases ih b hb L' (by omega) (by omega) hrestNe with
           ⟨hrestEval, hrestCan⟩
-        have hConcatLeft := eo_mk_apply_left_ne_stuck_of_ne hThisNe
-        have hSlice := eo_mk_apply_right_ne_stuck_of_ne hConcatLeft
-        have hInner := eo_mk_apply_right_ne_stuck_of_ne hSlice
-        have hNilNe := eo_mk_apply_right_ne_stuck_of_ne hInner
+        have hConcatLeft := eo_mk_apply_fun_ne_stuck_of_ne _ _ hThisNe
+        have hSlice := eo_mk_apply_arg_ne_stuck_of_ne _ _ hConcatLeft
+        have hInner := eo_mk_apply_arg_ne_stuck_of_ne _ _ hSlice
+        have hNilNe := eo_mk_apply_arg_ne_stuck_of_ne _ _ hInner
         have hLo : L' + 1 ≤ s :=
           extract_slice_lower_le_of_nil_ne op.f W cn s (L' + 1) hsW hNilNe
         have hMle : ((s + 1 - (L' + 1) : Nat) : Int) < 4294967296 :=
@@ -1861,12 +1796,7 @@ private theorem zero_width_rec_stuck_op (op : BvOpSpec)
             (Term.Binary 0 0)) =
         Term.Stuck := by
     decide +kernel
-  simp [hType, __eo_nil, __eo_mk_apply]
-
-private theorem is_bin_eq {a : Term} (h : __eo_is_bin a = Term.Boolean true) :
-    ∃ w n, a = Term.Binary w n := by
-  cases a <;>
-    simp_all [__eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
+  simp [hType, eo_nil_stuck_eq, __eo_mk_apply]
 
 private theorem is_bin_binary (w n : Int) : __eo_is_bin (Term.Binary w n) = Term.Boolean true := by
   simp [__eo_is_bin, __eo_is_bin_internal, native_and, native_not, native_teq, reduceCtorEq]
@@ -1905,7 +1835,7 @@ private theorem is_list_cons_self (op : BvOpSpec) (x y : Term)
     rw [← eo_is_list_other_eq op.f y op.hfne hyne]
     exact hy
   rw [eo_is_list_other_eq op.f _ op.hfne (by intro h; cases h), gnr_cons op.f op.f x y op.hfne]
-  rw [requires_refl op.f _ op.hfne]
+  rw [TranslationProofs.eo_requires_self_of_non_stuck op.f _ op.hfne]
   exact hyok
 
 private theorem fold_eval (op : BvOpSpec) (M : SmtModel) (W : Nat) :
@@ -1922,7 +1852,7 @@ private theorem fold_eval (op : BvOpSpec) (M : SmtModel) (W : Nat) :
   have hpc : ((2^W : Nat) : Int) = (2:Int)^W := by norm_cast
   induction hsp with
   | head a1 b cn vb hcn0 hcn1 hev hbin htyb hlistb hvb0 hvb1 hbev =>
-      obtain ⟨w', n', rfl⟩ := is_bin_eq hbin
+      obtain ⟨w', n', rfl⟩ := RuleProofs.eo_is_bin_eq_true_binary hbin
       rw [eval_bin] at hev
       injection hev with hw hn; subst w'; subst n'
       refine ⟨cn, vb, ?_, hcn0, hcn1, ?_, ?_, ?_, hvb0, hvb1, ?_⟩
@@ -1962,20 +1892,20 @@ private theorem fold_eval (op : BvOpSpec) (M : SmtModel) (W : Nat) :
             (__eo_mk_apply (Term.Apply op.f a1)
               (__eo_list_erase_rec b (Term.Binary ↑W cnb)))) = Term.Boolean true
         rw [eq_binary_false a1 ↑W cnb ha1ne hbin, eo_ite_false,
-          eo_mk_apply_ne (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb)]
+          eo_mk_apply_apply_eq (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb)]
         exact is_list_cons_self op a1 _ hlistle
       · show __smtx_typeof (__eo_to_smt (__eo_ite (__eo_eq a1 (Term.Binary ↑W cnb)) b
             (__eo_mk_apply (Term.Apply op.f a1)
               (__eo_list_erase_rec b (Term.Binary ↑W cnb))))) = SmtType.BitVec ↑W
         rw [eq_binary_false a1 ↑W cnb ha1ne hbin, eo_ite_false,
-          eo_mk_apply_ne (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb)]
+          eo_mk_apply_apply_eq (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb)]
         rw [op.htypeof a1 _, htya, htyle]
         simp [__smtx_typeof_bv_op_2, native_nateq, SmtEval.native_nateq, native_ite]
       · show __smtx_model_eval M (__eo_to_smt (__eo_ite (__eo_eq a1 (Term.Binary ↑W cnb)) b
             (__eo_mk_apply (Term.Apply op.f a1)
               (__eo_list_erase_rec b (Term.Binary ↑W cnb))))) = _
         rw [eq_binary_false a1 ↑W cnb ha1ne hbin, eo_ite_false,
-            eo_mk_apply_ne (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb),
+            eo_mk_apply_apply_eq (by intro h; cases h) (ne_stuck_of_eval_bin M _ ↑W vleb hleb),
             op.heval M a1 _ ↑W va ↑W vleb hev hleb,
             op.hvalN W va vleb hva0 hva1 hvleb0 hvleb1]
       · have hevb' : __smtx_model_eval M (__eo_to_smt b)
@@ -2070,7 +2000,8 @@ private theorem sing_elim_eval (op : BvOpSpec) (M : SmtModel) (hM : model_wf M) 
   have hcollapse : __eo_list_singleton_elim op.f Z = __eo_list_singleton_elim_2 Z := by
     show __eo_requires (__eo_is_list op.f Z) (Term.Boolean true) (__eo_list_singleton_elim_2 Z)
       = __eo_list_singleton_elim_2 Z
-    rw [hlist]; exact requires_refl (Term.Boolean true) _ (by intro h; cases h)
+    rw [hlist]; exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean true) _
+        (by intro h; cases h)
   rw [hcollapse]
   cases Z <;> try rfl
   rename_i Z1 rest
@@ -2243,12 +2174,13 @@ private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
   have hReqNe : __eo_requires guard (Term.Boolean true) body ≠ Term.Stuck :=
     list_singleton_elim_arg_ne_stuck hOuterNe
   have hGuardTrue : guard = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReqNe
+    eo_requires_args_eq hReqNe
   have hReqEq : __eo_requires guard (Term.Boolean true) body = body := by
     rw [hGuardTrue]
-    exact requires_refl (Term.Boolean true) body (by intro h; cases h)
+    exact TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean true) body
+        (by intro h; cases h)
   have hRecNe : body ≠ Term.Stuck :=
-    eo_requires_payload_ne_stuck hReqNe
+    eo_requires_result_ne_stuck hReqNe
   have hConstNe : c ≠ Term.Stuck :=
     rec_const_arg_ne_stuck hRecNe
   have hErasedNe : erased ≠ Term.Stuck :=
@@ -2262,7 +2194,7 @@ private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
         __eo_requires (__eo_is_list op.f lhs) (Term.Boolean true)
           (__eo_list_erase_rec lhs c) ≠ Term.Stuck := by
       simpa [__eo_list_erase, lhs, c] using hEraseRawNe
-    exact eo_requires_arg_eq_of_ne_stuck hEraseReq
+    exact eo_requires_args_eq hEraseReq
   obtain ⟨W, hty1, hty2⟩ := bv_binop_args_of_non_none
     (op := fun _ _ => __eo_to_smt lhs)
     (t1 := __eo_to_smt a1) (t2 := __eo_to_smt a2)
@@ -2287,7 +2219,8 @@ private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
     change __eo_requires (__eo_is_list op.f lhs) (Term.Boolean true)
         (__eo_list_erase_rec lhs c) = __eo_list_erase_rec lhs (Term.Binary ↑W cn)
     rw [hList]
-    rw [requires_refl (Term.Boolean true) _ (by intro h; cases h), hcEq]
+    rw [TranslationProofs.eo_requires_self_of_non_stuck (Term.Boolean true) _ (by intro h; cases h),
+        hcEq]
   have hErasedEval :
       __smtx_model_eval M (__eo_to_smt erased) = SmtValue.Binary ↑W vle := by
     have hEraseNN : term_has_non_none_type
@@ -2373,7 +2306,7 @@ private theorem bv_bitwise_slicing_eval_rel_op (op : BvOpSpec)
             (__eo_requires guard (Term.Boolean true) body)) ≠ Term.Stuck := by
       simpa [__eo_list_singleton_elim] using hOuterNe
     have hListReq :=
-      eo_requires_arg_eq_of_ne_stuck hOuterReq
+      eo_requires_args_eq hOuterReq
     simpa [hReqEq] using hListReq
   have hOuterRel :
       RuleProofs.smt_value_rel
@@ -2454,7 +2387,7 @@ private theorem bv_bitwise_slicing_eval_rel (M : SmtModel) (hM : model_wf M)
     apply list_singleton_elim_arg_ne_stuck
     simpa [body, guard, __bv_mk_bitwise_slicing] using hExpandedNe
   have hGuardTrue : guard = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReqNe
+    eo_requires_args_eq hReqNe
   rcases bitwise_guard_true_cases f hGuardTrue with hAnd | hRest
   · subst f
     exact bv_bitwise_slicing_eval_rel_op bvOpAnd M hM a1 a2 hExpandedNe hRepNN
@@ -2511,9 +2444,9 @@ by
                 simpa [__eo_prog_bv_bitwise_slicing, expanded, orig] using
                   hProgNe'
               have hExpandedEq : expanded = rhs :=
-                eo_requires_arg_eq_of_ne_stuck hReqNe
+                eo_requires_args_eq hReqNe
               have hExpandedNe : expanded ≠ Term.Stuck :=
-                eo_requires_left_ne_stuck_of_ne_stuck hReqNe
+                eo_requires_cond_ne_stuck hReqNe
               have hRhsNe : rhs ≠ Term.Stuck := by
                 rw [← hExpandedEq]; exact hExpandedNe
               have hProgEq :

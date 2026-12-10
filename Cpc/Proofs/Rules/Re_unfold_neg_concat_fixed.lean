@@ -60,7 +60,7 @@ theorem eo_get_nil_rec_re_concat_eq_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __eo_get_nil_rec (Term.UOp UserOp.re_concat) nil = nil := by
-  have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
+  have hNilEq := eo_is_list_nil_re_concat_nil_unique hNil
   subst nil
   -- A concrete term: `rfl` evaluates it without `__eo_is_list_nil`'s equation lemmas.
   rfl
@@ -69,7 +69,7 @@ theorem eo_is_list_re_concat_nil_true_of_nil_true (nil : Term)
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __eo_is_list (Term.UOp UserOp.re_concat) nil = Term.Boolean true := by
-  have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
+  have hNilEq := eo_is_list_nil_re_concat_nil_unique hNil
   subst nil
   rfl
 
@@ -78,7 +78,7 @@ theorem eo_list_rev_rec_re_concat_nil_eq_of_nil_true
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __eo_list_rev_rec nil acc = acc := by
-  have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
+  have hNilEq := eo_is_list_nil_re_concat_nil_unique hNil
   subst nil
   cases acc <;> rfl
 
@@ -87,9 +87,9 @@ theorem eo_list_concat_rec_re_concat_nil_eq_of_nil_true
     (hNil :
       __eo_is_list_nil (Term.UOp UserOp.re_concat) nil = Term.Boolean true) :
     __eo_list_concat_rec nil z = z := by
-  have hNilEq := reConcat_nil_eq_empty_of_is_list_nil_true hNil
-  subst nil
-  cases z <;> rfl
+  rw [eo_is_list_nil_re_concat_nil_unique hNil]
+  -- The nil `str.to_re ""` is neither `Stuck` nor a cons.
+  exact eo_list_concat_rec_nil_eq _ z nofun (fun _ _ _ => nofun)
 
 theorem eo_list_concat_rec_re_concat_cons_eq_of_tail_ne_stuck
     (head tail z : Term)
@@ -450,7 +450,7 @@ theorem eo_get_nil_rec_re_concat_eq_empty_of_is_list_true (a : Term)
         Term.Boolean true :=
     eo_is_list_nil_get_nil_rec_of_is_list_true
       (Term.UOp UserOp.re_concat) a hList
-  exact reConcat_nil_eq_empty_of_is_list_nil_true hNil
+  exact eo_is_list_nil_re_concat_nil_unique hNil
 
 theorem smtx_typeof_reConcatNil :
     __smtx_typeof (__eo_to_smt reConcatNil) = SmtType.RegLan := by

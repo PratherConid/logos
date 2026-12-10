@@ -35,6 +35,24 @@ theorem eo_to_smt_exists_cons_of_type_wf
       SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists vs F) := by
   exact eo_to_smt_exists_cons s T vs F
 
+/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
+and any other term, which translates to `None` whatever the body. -/
+theorem eo_to_smt_exists_list_cases (xs : Term) :
+    xs = Term.__eo_List_nil ∨
+      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
+      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
+  by_cases hNil : xs = Term.__eo_List_nil
+  · exact Or.inl hNil
+  by_cases hCons :
+      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
+  · exact Or.inr (Or.inl hCons)
+  refine Or.inr (Or.inr fun F => ?_)
+  unfold __eo_to_smt_exists
+  split
+  · exact absurd rfl hNil
+  · exact absurd ⟨_, _, _, rfl⟩ hCons
+  · rfl
+
 /-- Simplifies EO-to-SMT translation for `quantifiers_skolemize_zero`. -/
 @[simp] theorem eo_to_smt_quantifiers_skolemize_zero
     (s : native_String) (T vs : Term) (G : SmtTerm) :

@@ -96,24 +96,6 @@ private theorem smtx_model_eval_not_not_true_iff
       v = SmtValue.Boolean true := by
   cases v <;> simp [__smtx_model_eval_not, SmtEval.native_not]
 
-/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
-and any other term, which translates to `None` whatever the body. -/
-private theorem eo_to_smt_exists_cases (xs : Term) :
-    xs = Term.__eo_List_nil ∨
-      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
-      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
-  by_cases hNil : xs = Term.__eo_List_nil
-  · exact Or.inl hNil
-  by_cases hCons :
-      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
-  · exact Or.inr (Or.inl hCons)
-  refine Or.inr (Or.inr fun F => ?_)
-  unfold __eo_to_smt_exists
-  split
-  · exact absurd rfl hNil
-  · exact absurd ⟨_, _, _, rfl⟩ hCons
-  · rfl
-
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
     (M : SmtModel) (xs : Term) (body : SmtTerm) :
     __smtx_model_eval M (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.not body))) =
@@ -121,7 +103,7 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
       __smtx_model_eval M (__eo_to_smt_exists xs body) = SmtValue.Boolean true := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · simpa [__eo_to_smt_exists, __smtx_model_eval] using
       smtx_model_eval_not_not_true_iff (__smtx_model_eval M body)
   · classical
@@ -167,7 +149,7 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
       __smtx_model_eval M (__eo_to_smt_exists xs body) := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · rcases smt_model_eval_bool_is_boolean M hM body hBody with ⟨b, hb⟩
     simp [__eo_to_smt_exists, __smtx_model_eval, hb, __smtx_model_eval_not,
       SmtEval.native_not]

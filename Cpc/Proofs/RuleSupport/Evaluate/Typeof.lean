@@ -12,13 +12,22 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
+/-! The proofs below unfold one arm of `__run_evaluate` by definition: a hypothesis restated in
+the arm's form, or `show`. `simp [__run_evaluate]` would make all of its equation lemmas in this
+module, which is slow. -/
+
 def EvaluateProofInternal.RunEvaluateTypeofGoal (t : Term) : Prop :=
   RuleProofs.eo_has_smt_translation t ->
   __run_evaluate t ≠ Term.Stuck ->
   __eo_typeof (__run_evaluate t) = __eo_typeof t
 
-theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
+/-- `run_evaluate_typeof_apply_uop` for the Boolean, arithmetic and bit-vector operators. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop_bool_arith_bv
     (op : UserOp) (x : Term)
+    (hOp : op = UserOp.not ∨ op = UserOp.bvnot ∨ op = UserOp.bvneg ∨ op = UserOp.to_real ∨
+      op = UserOp.to_int ∨ op = UserOp.is_int ∨ op = UserOp.__eoo_neg_2 ∨ op = UserOp.abs ∨
+      op = UserOp.int_pow2 ∨ op = UserOp.int_log2 ∨ op = UserOp.int_ispow2 ∨
+      op = UserOp._at_bvsize ∨ op = UserOp.ubv_to_int ∨ op = UserOp.sbv_to_int)
     (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
     (hRun :
       __run_evaluate (Term.Apply (Term.UOp op) x) ≠
@@ -28,144 +37,285 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
     (hRunNe : __run_evaluate (Term.Apply (Term.UOp op) x) ≠ Term.Stuck) :
     __eo_typeof (__run_evaluate (Term.Apply (Term.UOp op) x)) =
       __eo_typeof (Term.Apply (Term.UOp op) x) := by
-  cases op with
-  | not =>
-      have hNotBool :
-          RuleProofs.eo_has_bool_type
-            (Term.Apply (Term.UOp UserOp.not) x) :=
-        EvaluateProofInternal.has_bool_type_not_of_has_translation x hTrans
-      have hXBool : RuleProofs.eo_has_bool_type x :=
-        RuleProofs.eo_has_bool_type_not_arg x hNotBool
-      have hXTrans : RuleProofs.eo_has_smt_translation x :=
-        RuleProofs.eo_has_smt_translation_of_has_bool_type x hXBool
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBool : __eo_typeof x = Term.Bool :=
-        TranslationProofs.eo_to_smt_type_eq_bool
-          (hXMatch.symm.trans hXBool)
-      have hRunNotNe : __eo_not (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_not_arg_ne_stuck hRunNotNe
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXBool : __eo_typeof (__run_evaluate x) = Term.Bool :=
-        hXPres.trans hXEoBool
-      cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_not] at hRunNotNe hRunXBool ⊢
-      all_goals
-        first
-        | change Term.Bool = __eo_typeof_not (__eo_typeof x)
-          rw [hXEoBool]
-          rfl
-        | cases hRunXBool
-  | bvnot =>
-      have hBvNotNN :
-          term_has_non_none_type
-            (SmtTerm.bvnot (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases bv_unop_arg_of_non_none
-          (op := SmtTerm.bvnot) (t := __eo_to_smt x)
-          (by rw [typeof_bvnot_eq])
-          hBvNotNN with
-        ⟨w, hXTy⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTy]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBv :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        TranslationProofs.eo_to_smt_type_eq_bitvec
-          (hXMatch.symm.trans hXTy)
-      have hRunNotNe : __eo_not (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_not_arg_ne_stuck hRunNotNe
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXBv :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        hXPres.trans hXEoBv
-      cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_not] at hRunNotNe hRunXBv ⊢
-      all_goals
-        cases hRunXBv
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `not`
+    have hNotBool :
+        RuleProofs.eo_has_bool_type
+          (Term.Apply (Term.UOp UserOp.not) x) :=
+      EvaluateProofInternal.has_bool_type_not_of_has_translation x hTrans
+    have hXBool : RuleProofs.eo_has_bool_type x :=
+      RuleProofs.eo_has_bool_type_not_arg x hNotBool
+    have hXTrans : RuleProofs.eo_has_smt_translation x :=
+      RuleProofs.eo_has_smt_translation_of_has_bool_type x hXBool
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBool : __eo_typeof x = Term.Bool :=
+      TranslationProofs.eo_to_smt_type_eq_bool
+        (hXMatch.symm.trans hXBool)
+    have hRunNotNe : __eo_not (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_not_arg_ne_stuck hRunNotNe
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXBool : __eo_typeof (__run_evaluate x) = Term.Bool :=
+      hXPres.trans hXEoBool
+    show __eo_typeof (__eo_not (__run_evaluate x)) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_not] at hRunNotNe hRunXBool ⊢
+    all_goals
+      first
+      | change Term.Bool = __eo_typeof_not (__eo_typeof x)
+        rw [hXEoBool]
+        rfl
+      | cases hRunXBool
+  · -- `bvnot`
+    have hBvNotNN :
+        term_has_non_none_type
+          (SmtTerm.bvnot (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases bv_unop_arg_of_non_none
+        (op := SmtTerm.bvnot) (t := __eo_to_smt x)
+        (by rw [typeof_bvnot_eq])
+        hBvNotNN with
+      ⟨w, hXTy⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTy]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBv :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      TranslationProofs.eo_to_smt_type_eq_bitvec
+        (hXMatch.symm.trans hXTy)
+    have hRunNotNe : __eo_not (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_not_arg_ne_stuck hRunNotNe
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXBv :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      hXPres.trans hXEoBv
+    show __eo_typeof (__eo_not (__run_evaluate x)) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_not] at hRunNotNe hRunXBv ⊢
+    all_goals
+      cases hRunXBv
+      change __eo_lit_type_Binary _ =
+        __eo_typeof_bvnot (__eo_typeof x)
+      simp [__eo_lit_type_Binary, __eo_len, __eo_mk_apply,
+        __eo_typeof_bvnot, hXEoBv]
+  · -- `bvneg`
+    have hBvNegNN :
+        term_has_non_none_type
+          (SmtTerm.bvneg (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases bv_unop_arg_of_non_none
+        (op := SmtTerm.bvneg) (t := __eo_to_smt x)
+        (by rw [typeof_bvneg_eq])
+        hBvNegNN with
+      ⟨w, hXTy⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTy]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBv :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      TranslationProofs.eo_to_smt_type_eq_bitvec
+        (hXMatch.symm.trans hXTy)
+    have hRunNegNe : __eo_neg (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_neg_arg_ne_stuck hRunNegNe
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXBv :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      hXPres.trans hXEoBv
+    show __eo_typeof (__eo_neg (__run_evaluate x)) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_neg] at hRunNegNe hRunXBv ⊢
+    all_goals
+      try cases hRunXBv
+      try
         change __eo_lit_type_Binary _ =
           __eo_typeof_bvnot (__eo_typeof x)
         simp [__eo_lit_type_Binary, __eo_len, __eo_mk_apply,
           __eo_typeof_bvnot, hXEoBv]
-  | bvneg =>
-      have hBvNegNN :
-          term_has_non_none_type
-            (SmtTerm.bvneg (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases bv_unop_arg_of_non_none
-          (op := SmtTerm.bvneg) (t := __eo_to_smt x)
-          (by rw [typeof_bvneg_eq])
-          hBvNegNN with
-        ⟨w, hXTy⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTy]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBv :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        TranslationProofs.eo_to_smt_type_eq_bitvec
-          (hXMatch.symm.trans hXTy)
-      have hRunNegNe : __eo_neg (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_neg_arg_ne_stuck hRunNegNe
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXBv :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        hXPres.trans hXEoBv
-      cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_neg] at hRunNegNe hRunXBv ⊢
-      all_goals
-        try cases hRunXBv
-        try
-          change __eo_lit_type_Binary _ =
-            __eo_typeof_bvnot (__eo_typeof x)
-          simp [__eo_lit_type_Binary, __eo_len, __eo_mk_apply,
-            __eo_typeof_bvnot, hXEoBv]
-  | to_real =>
-      have hToRealNN :
-          term_has_non_none_type
-            (SmtTerm.to_real (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hRunToQNe :
-          __eo_to_q (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_to_q_arg_ne_stuck hRunToQNe
-      have hXInt := to_real_arg_of_non_none (t := __eo_to_smt x) hToRealNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
+  · -- `to_real`
+    have hToRealNN :
+        term_has_non_none_type
+          (SmtTerm.to_real (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hRunToQNe :
+        __eo_to_q (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_to_q_arg_ne_stuck hRunToQNe
+    have hXInt := to_real_arg_of_non_none (t := __eo_to_smt x) hToRealNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunXEoInt :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+      hXPres.trans hXEoInt
+    show __eo_typeof (__eo_to_q (__run_evaluate x)) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_to_q] at hRunToQNe hRunXEoInt ⊢
+    all_goals
+      first
+      | change Term.UOp UserOp.Real =
+          Term.UOp UserOp.Int at hRunXEoInt
+        cases hRunXEoInt
+      | change Term.UOp UserOp.Real =
+          __eo_typeof_to_real (__eo_typeof x)
+        rw [hXEoInt]
+        rfl
+  · -- `to_int`
+    have hToIntNN :
+        term_has_non_none_type
+          (SmtTerm.to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hRunToZNe :
+        __eo_to_z (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_to_z_arg_ne_stuck hRunToZNe
+    have hXReal :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
+      real_arg_of_non_none (op := SmtTerm.to_int)
+        (typeof_to_int_eq (__eo_to_smt x)) hToIntNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXReal]
+      simp
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoReal : __eo_typeof x = Term.UOp UserOp.Real :=
+      TranslationProofs.eo_to_smt_type_eq_real
+        (hXMatch.symm.trans hXReal)
+    have hRunXEoReal :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Real :=
+      hXPres.trans hXEoReal
+    show __eo_typeof (__eo_to_z (__run_evaluate x)) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_to_z] at hRunToZNe hRunXEoReal ⊢
+    all_goals
+      first
+      | change Term.UOp UserOp.Int =
+          Term.UOp UserOp.Real at hRunXEoReal
+        cases hRunXEoReal
+      | change
+          Term.Apply (Term.UOp UserOp.BitVec) _ =
+            Term.UOp UserOp.Real at hRunXEoReal
+        cases hRunXEoReal
+      | change
+          Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
+            Term.UOp UserOp.Real at hRunXEoReal
+        cases hRunXEoReal
+      | change Term.UOp UserOp.Int =
+          __eo_typeof_to_int (__eo_typeof x)
+        rw [hXEoReal]
+        rfl
+  · -- `is_int`
+    have hIsIntNN :
+        term_has_non_none_type
+          (SmtTerm.is_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hRunEqNe :
+        __eo_eq (__eo_to_q (__eo_to_z (__run_evaluate x)))
+            (__eo_to_q (__run_evaluate x)) ≠ Term.Stuck := hRunNe
+    have hRunToQNe :
+        __eo_to_q (__run_evaluate x) ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_eq_right_ne_stuck hRunEqNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_to_q_arg_ne_stuck hRunToQNe
+    have hXReal :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
+      real_arg_of_non_none (op := SmtTerm.is_int)
+        (typeof_is_int_eq (__eo_to_smt x)) hIsIntNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXReal]
+      simp
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoReal : __eo_typeof x = Term.UOp UserOp.Real :=
+      TranslationProofs.eo_to_smt_type_eq_real
+        (hXMatch.symm.trans hXReal)
+    have hRunXEoReal :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Real :=
+      hXPres.trans hXEoReal
+    show __eo_typeof (__eo_eq (__eo_to_q (__eo_to_z (__run_evaluate x)))
+      (__eo_to_q (__run_evaluate x))) = _
+    cases hRunX : __run_evaluate x <;>
+      simp [hRunX, __eo_to_q] at hRunToQNe hRunXEoReal ⊢
+    all_goals
+      first
+      | change Term.UOp UserOp.Int =
+          Term.UOp UserOp.Real at hRunXEoReal
+        cases hRunXEoReal
+      | change Term.Bool =
+          __eo_typeof_is_int (__eo_typeof x)
+        rw [hXEoReal]
+        rfl
+  · -- `__eoo_neg_2`
+    have hUnegNN :
+        term_has_non_none_type
+          (SmtTerm.uneg (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hRunNegNe :
+        __eo_neg (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_neg_arg_ne_stuck hRunNegNe
+    rcases arith_unop_arg_of_non_none
+        (op := SmtTerm.uneg) (t := __eo_to_smt x)
+        (typeof_uneg_eq (__eo_to_smt x)) hUnegNN with
+      hXInt | hXReal
+    · have hXTrans : RuleProofs.eo_has_smt_translation x := by
         unfold RuleProofs.eo_has_smt_translation
         rw [hXInt]
         simp
@@ -178,37 +328,28 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
         TranslationProofs.eo_to_smt_type_eq_int
           (hXMatch.symm.trans hXInt)
       have hRunXEoInt :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+          __eo_typeof (__run_evaluate x) =
+            Term.UOp UserOp.Int :=
         hXPres.trans hXEoInt
+      show __eo_typeof (__eo_neg (__run_evaluate x)) = _
       cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_to_q] at hRunToQNe hRunXEoInt ⊢
+        simp [hRunX, __eo_neg] at hRunNegNe hRunXEoInt ⊢
       all_goals
         first
         | change Term.UOp UserOp.Real =
             Term.UOp UserOp.Int at hRunXEoInt
           cases hRunXEoInt
-        | change Term.UOp UserOp.Real =
-            __eo_typeof_to_real (__eo_typeof x)
+        | change
+            Term.Apply (Term.UOp UserOp.BitVec) _ =
+              Term.UOp UserOp.Int at hRunXEoInt
+          cases hRunXEoInt
+        | change Term.UOp UserOp.Int =
+            __eo_typeof_abs (__eo_typeof x)
           rw [hXEoInt]
-          rfl
-  | to_int =>
-      have hToIntNN :
-          term_has_non_none_type
-            (SmtTerm.to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hRunToZNe :
-          __eo_to_z (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_to_z_arg_ne_stuck hRunToZNe
-      have hXReal :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
-        real_arg_of_non_none (op := SmtTerm.to_int)
-          (typeof_to_int_eq (__eo_to_smt x)) hToIntNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
+          simp [__eo_typeof_abs, __eo_requires,
+            __is_arith_type, native_ite, native_teq,
+            native_not, SmtEval.native_not]
+    · have hXTrans : RuleProofs.eo_has_smt_translation x := by
         unfold RuleProofs.eo_has_smt_translation
         rw [hXReal]
         simp
@@ -221,10 +362,12 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
         TranslationProofs.eo_to_smt_type_eq_real
           (hXMatch.symm.trans hXReal)
       have hRunXEoReal :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Real :=
+          __eo_typeof (__run_evaluate x) =
+            Term.UOp UserOp.Real :=
         hXPres.trans hXEoReal
+      show __eo_typeof (__eo_neg (__run_evaluate x)) = _
       cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_to_z] at hRunToZNe hRunXEoReal ⊢
+        simp [hRunX, __eo_neg] at hRunNegNe hRunXEoReal ⊢
       all_goals
         first
         | change Term.UOp UserOp.Int =
@@ -234,36 +377,70 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
             Term.Apply (Term.UOp UserOp.BitVec) _ =
               Term.UOp UserOp.Real at hRunXEoReal
           cases hRunXEoReal
-        | change
-            Term.Apply (Term.UOp UserOp.Seq) (Term.UOp UserOp.Char) =
-              Term.UOp UserOp.Real at hRunXEoReal
-          cases hRunXEoReal
-        | change Term.UOp UserOp.Int =
-            __eo_typeof_to_int (__eo_typeof x)
+        | change Term.UOp UserOp.Real =
+            __eo_typeof_abs (__eo_typeof x)
           rw [hXEoReal]
-          rfl
-  | is_int =>
-      have hIsIntNN :
-          term_has_non_none_type
-            (SmtTerm.is_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hRunEqNe :
-          __eo_eq (__eo_to_q (__eo_to_z (__run_evaluate x)))
-              (__eo_to_q (__run_evaluate x)) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunToQNe :
-          __eo_to_q (__run_evaluate x) ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_eq_right_ne_stuck hRunEqNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_to_q_arg_ne_stuck hRunToQNe
-      have hXReal :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Real :=
-        real_arg_of_non_none (op := SmtTerm.is_int)
-          (typeof_is_int_eq (__eo_to_smt x)) hIsIntNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
+          simp [__eo_typeof_abs, __eo_requires,
+            __is_arith_type, native_ite, native_teq,
+            native_not, SmtEval.native_not]
+  · -- `abs`
+    have hAbsNN :
+        term_has_non_none_type
+          (SmtTerm.abs (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hRunAbsNe :
+        __eo_ite (__eo_is_neg (__run_evaluate x))
+            (__eo_neg (__run_evaluate x))
+            (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunIsNegNe :
+        __eo_is_neg (__run_evaluate x) ≠ Term.Stuck :=
+        EvaluateProofInternal.eo_ite_cond_ne_stuck hRunAbsNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
+      EvaluateProofInternal.eo_is_neg_arg_ne_stuck hRunIsNegNe
+    rcases abs_arg_of_non_none hAbsNN with hXInt | hXReal
+    · have hXTrans : RuleProofs.eo_has_smt_translation x := by
+        unfold RuleProofs.eo_has_smt_translation
+        rw [hXInt]
+        simp
+      have hXPres :=
+        recX hXTrans hRunXNe
+      have hXMatch :=
+        TranslationProofs.eo_to_smt_typeof_matches_translation
+          x hXTrans
+      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+        TranslationProofs.eo_to_smt_type_eq_int
+          (hXMatch.symm.trans hXInt)
+      have hRunXEoInt :
+          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+        hXPres.trans hXEoInt
+      show __eo_typeof (__eo_ite (__eo_is_neg (__run_evaluate x))
+        (__eo_neg (__run_evaluate x)) (__run_evaluate x)) = _
+      cases hRunX : __run_evaluate x <;>
+        simp [hRunX, __eo_is_neg, __eo_ite,
+          __eo_neg, native_ite, native_teq] at hRunAbsNe hRunXEoInt ⊢
+      all_goals
+        first
+        | change Term.UOp UserOp.Real =
+            Term.UOp UserOp.Int at hRunXEoInt
+          cases hRunXEoInt
+        | change
+            Term.Apply (Term.UOp UserOp.BitVec) _ =
+              Term.UOp UserOp.Int at hRunXEoInt
+          cases hRunXEoInt
+        | rename_i n
+          cases hNeg : native_zlt n 0 <;>
+            simp [hNeg, __eo_lit_type_Numeral]
+          all_goals
+            change Term.UOp UserOp.Int =
+              __eo_typeof_abs (__eo_typeof x)
+            rw [hXEoInt]
+            simp [__eo_typeof_abs, __eo_requires,
+              __is_arith_type, native_ite, native_teq,
+              native_not, SmtEval.native_not]
+    · have hXTrans : RuleProofs.eo_has_smt_translation x := by
         unfold RuleProofs.eo_has_smt_translation
         rw [hXReal]
         simp
@@ -278,239 +455,66 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
       have hRunXEoReal :
           __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Real :=
         hXPres.trans hXEoReal
+      show __eo_typeof (__eo_ite (__eo_is_neg (__run_evaluate x))
+        (__eo_neg (__run_evaluate x)) (__run_evaluate x)) = _
       cases hRunX : __run_evaluate x <;>
-        simp [__run_evaluate, hRunX, __eo_to_q] at hRunToQNe hRunXEoReal ⊢
+        simp [hRunX, __eo_is_neg, __eo_ite,
+          __eo_neg, native_ite, native_teq] at hRunAbsNe hRunXEoReal ⊢
       all_goals
         first
         | change Term.UOp UserOp.Int =
             Term.UOp UserOp.Real at hRunXEoReal
           cases hRunXEoReal
-        | change Term.Bool =
-            __eo_typeof_is_int (__eo_typeof x)
-          rw [hXEoReal]
-          rfl
-  | __eoo_neg_2 =>
-      have hUnegNN :
-          term_has_non_none_type
-            (SmtTerm.uneg (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hRunNegNe :
-          __eo_neg (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_neg_arg_ne_stuck hRunNegNe
-      rcases arith_unop_arg_of_non_none
-          (op := SmtTerm.uneg) (t := __eo_to_smt x)
-          (typeof_uneg_eq (__eo_to_smt x)) hUnegNN with
-        hXInt | hXReal
-      · have hXTrans : RuleProofs.eo_has_smt_translation x := by
-          unfold RuleProofs.eo_has_smt_translation
-          rw [hXInt]
-          simp
-        have hXPres :=
-          recX hXTrans hRunXNe
-        have hXMatch :=
-          TranslationProofs.eo_to_smt_typeof_matches_translation
-            x hXTrans
-        have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-          TranslationProofs.eo_to_smt_type_eq_int
-            (hXMatch.symm.trans hXInt)
-        have hRunXEoInt :
-            __eo_typeof (__run_evaluate x) =
-              Term.UOp UserOp.Int :=
-          hXPres.trans hXEoInt
-        cases hRunX : __run_evaluate x <;>
-          simp [__run_evaluate, hRunX, __eo_neg] at hRunNegNe hRunXEoInt ⊢
-        all_goals
-          first
-          | change Term.UOp UserOp.Real =
-              Term.UOp UserOp.Int at hRunXEoInt
-            cases hRunXEoInt
-          | change
-              Term.Apply (Term.UOp UserOp.BitVec) _ =
-                Term.UOp UserOp.Int at hRunXEoInt
-            cases hRunXEoInt
-          | change Term.UOp UserOp.Int =
-              __eo_typeof_abs (__eo_typeof x)
-            rw [hXEoInt]
-            simp [__eo_typeof_abs, __eo_requires,
-              __is_arith_type, native_ite, native_teq,
-              native_not, SmtEval.native_not]
-      · have hXTrans : RuleProofs.eo_has_smt_translation x := by
-          unfold RuleProofs.eo_has_smt_translation
-          rw [hXReal]
-          simp
-        have hXPres :=
-          recX hXTrans hRunXNe
-        have hXMatch :=
-          TranslationProofs.eo_to_smt_typeof_matches_translation
-            x hXTrans
-        have hXEoReal : __eo_typeof x = Term.UOp UserOp.Real :=
-          TranslationProofs.eo_to_smt_type_eq_real
-            (hXMatch.symm.trans hXReal)
-        have hRunXEoReal :
-            __eo_typeof (__run_evaluate x) =
-              Term.UOp UserOp.Real :=
-          hXPres.trans hXEoReal
-        cases hRunX : __run_evaluate x <;>
-          simp [__run_evaluate, hRunX, __eo_neg] at hRunNegNe hRunXEoReal ⊢
-        all_goals
-          first
-          | change Term.UOp UserOp.Int =
+        | change
+            Term.Apply (Term.UOp UserOp.BitVec) _ =
               Term.UOp UserOp.Real at hRunXEoReal
-            cases hRunXEoReal
-          | change
-              Term.Apply (Term.UOp UserOp.BitVec) _ =
-                Term.UOp UserOp.Real at hRunXEoReal
-            cases hRunXEoReal
-          | change Term.UOp UserOp.Real =
+          cases hRunXEoReal
+        | rename_i q
+          cases hNeg : native_qlt q (native_mk_rational 0 1) <;>
+            simp [hNeg, __eo_lit_type_Rational]
+          all_goals
+            change Term.UOp UserOp.Real =
               __eo_typeof_abs (__eo_typeof x)
             rw [hXEoReal]
             simp [__eo_typeof_abs, __eo_requires,
               __is_arith_type, native_ite, native_teq,
               native_not, SmtEval.native_not]
-  | abs =>
-      have hAbsNN :
-          term_has_non_none_type
-            (SmtTerm.abs (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hRunAbsNe :
-          __eo_ite (__eo_is_neg (__run_evaluate x))
-              (__eo_neg (__run_evaluate x))
-              (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunIsNegNe :
-          __eo_is_neg (__run_evaluate x) ≠ Term.Stuck :=
-          EvaluateProofInternal.eo_ite_cond_ne_stuck hRunAbsNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
-        EvaluateProofInternal.eo_is_neg_arg_ne_stuck hRunIsNegNe
-      rcases abs_arg_of_non_none hAbsNN with hXInt | hXReal
-      · have hXTrans : RuleProofs.eo_has_smt_translation x := by
-          unfold RuleProofs.eo_has_smt_translation
-          rw [hXInt]
-          simp
-        have hXPres :=
-          recX hXTrans hRunXNe
-        have hXMatch :=
-          TranslationProofs.eo_to_smt_typeof_matches_translation
-            x hXTrans
-        have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-          TranslationProofs.eo_to_smt_type_eq_int
-            (hXMatch.symm.trans hXInt)
-        have hRunXEoInt :
-            __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
-          hXPres.trans hXEoInt
-        cases hRunX : __run_evaluate x <;>
-          simp [__run_evaluate, hRunX, __eo_is_neg, __eo_ite,
-            __eo_neg, native_ite, native_teq] at hRunAbsNe hRunXEoInt ⊢
-        all_goals
-          first
-          | change Term.UOp UserOp.Real =
-              Term.UOp UserOp.Int at hRunXEoInt
-            cases hRunXEoInt
-          | change
-              Term.Apply (Term.UOp UserOp.BitVec) _ =
-                Term.UOp UserOp.Int at hRunXEoInt
-            cases hRunXEoInt
-          | rename_i n
-            cases hNeg : native_zlt n 0 <;>
-              simp [hNeg, __eo_lit_type_Numeral]
-            all_goals
-              change Term.UOp UserOp.Int =
-                __eo_typeof_abs (__eo_typeof x)
-              rw [hXEoInt]
-              simp [__eo_typeof_abs, __eo_requires,
-                __is_arith_type, native_ite, native_teq,
-                native_not, SmtEval.native_not]
-      · have hXTrans : RuleProofs.eo_has_smt_translation x := by
-          unfold RuleProofs.eo_has_smt_translation
-          rw [hXReal]
-          simp
-        have hXPres :=
-          recX hXTrans hRunXNe
-        have hXMatch :=
-          TranslationProofs.eo_to_smt_typeof_matches_translation
-            x hXTrans
-        have hXEoReal : __eo_typeof x = Term.UOp UserOp.Real :=
-          TranslationProofs.eo_to_smt_type_eq_real
-            (hXMatch.symm.trans hXReal)
-        have hRunXEoReal :
-            __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Real :=
-          hXPres.trans hXEoReal
-        cases hRunX : __run_evaluate x <;>
-          simp [__run_evaluate, hRunX, __eo_is_neg, __eo_ite,
-            __eo_neg, native_ite, native_teq] at hRunAbsNe hRunXEoReal ⊢
-        all_goals
-          first
-          | change Term.UOp UserOp.Int =
-              Term.UOp UserOp.Real at hRunXEoReal
-            cases hRunXEoReal
-          | change
-              Term.Apply (Term.UOp UserOp.BitVec) _ =
-                Term.UOp UserOp.Real at hRunXEoReal
-            cases hRunXEoReal
-          | rename_i q
-            cases hNeg : native_qlt q (native_mk_rational 0 1) <;>
-              simp [hNeg, __eo_lit_type_Rational]
-            all_goals
-              change Term.UOp UserOp.Real =
-                __eo_typeof_abs (__eo_typeof x)
-              rw [hXEoReal]
-              simp [__eo_typeof_abs, __eo_requires,
-                __is_arith_type, native_ite, native_teq,
-                native_not, SmtEval.native_not]
-  | int_pow2 =>
-      have hPowNN :
-          term_has_non_none_type
-            (SmtTerm.int_pow2 (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXInt :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.int_pow2)
-          (typeof_int_pow2_eq (__eo_to_smt x)) hPowNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXInt]
-        simp
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunNe
-        simp [__run_evaluate, hStuck, __eo_is_z,
-          __eo_is_z_internal, __eo_is_neg, __eo_ite,
-          __eo_pow, __eo_mk_apply, native_ite, native_teq,
-          native_not, native_and]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-        TranslationProofs.eo_to_smt_type_eq_int
-          (hXMatch.symm.trans hXInt)
-      have hRunXEoInt :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
-        hXPres.trans hXEoInt
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_z (__run_evaluate x))
-                (__eo_ite (__eo_is_neg (__run_evaluate x))
-                  (Term.Numeral 0)
-                  (__eo_pow (Term.Numeral 2) (__run_evaluate x)))
-                (__eo_mk_apply (Term.UOp UserOp.int_pow2)
-                  (__run_evaluate x))) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_int_pow2_body_typeof_int (__run_evaluate x) hRunXEoInt
-          (fun hB => hRunNe hB)
-      change
+  · -- `int_pow2`
+    have hPowNN :
+        term_has_non_none_type
+          (SmtTerm.int_pow2 (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXInt :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.int_pow2)
+        (typeof_int_pow2_eq (__eo_to_smt x)) hPowNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunNe
+      show __eo_ite (__eo_is_z (__run_evaluate x)) _ _ = Term.Stuck
+      simp [hStuck, __eo_is_z,
+        __eo_is_z_internal, __eo_is_neg, __eo_ite,
+        __eo_pow, __eo_mk_apply, native_ite, native_teq,
+        native_not, native_and]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunXEoInt :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+      hXPres.trans hXEoInt
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_z (__run_evaluate x))
               (__eo_ite (__eo_is_neg (__run_evaluate x))
@@ -518,54 +522,56 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                 (__eo_pow (Term.Numeral 2) (__run_evaluate x)))
               (__eo_mk_apply (Term.UOp UserOp.int_pow2)
                 (__run_evaluate x))) =
-          __eo_typeof_int_pow2 (__eo_typeof x)
-      rw [hRunBodyTy, hXEoInt]
-      rfl
-  | int_log2 =>
-      have hLogNN :
-          term_has_non_none_type
-            (SmtTerm.int_log2 (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXInt :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_ret_arg_of_non_none (op := SmtTerm.int_log2)
-          (typeof_int_log2_eq (__eo_to_smt x)) hLogNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXInt]
-        simp
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunNe
-        simp [__run_evaluate, hStuck, __eo_is_z,
-          __eo_is_z_internal, __eo_is_neg, __eo_ite,
-          __eo_log, __eo_mk_apply, native_ite, native_teq,
-          native_not, native_and]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-        TranslationProofs.eo_to_smt_type_eq_int
-          (hXMatch.symm.trans hXInt)
-      have hRunXEoInt :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
-        hXPres.trans hXEoInt
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_z (__run_evaluate x))
-                (__eo_ite (__eo_is_neg (__run_evaluate x))
-                  (Term.Numeral 0)
-                  (__eo_log (Term.Numeral 2) (__run_evaluate x)))
-                (__eo_mk_apply (Term.UOp UserOp.int_log2)
-                  (__run_evaluate x))) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_int_log2_body_typeof_int (__run_evaluate x) hRunXEoInt
-      change
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_int_pow2_body_typeof_int (__run_evaluate x) hRunXEoInt
+        (fun hB => hRunNe hB)
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_z (__run_evaluate x))
+            (__eo_ite (__eo_is_neg (__run_evaluate x))
+              (Term.Numeral 0)
+              (__eo_pow (Term.Numeral 2) (__run_evaluate x)))
+            (__eo_mk_apply (Term.UOp UserOp.int_pow2)
+              (__run_evaluate x))) =
+        __eo_typeof_int_pow2 (__eo_typeof x)
+    rw [hRunBodyTy, hXEoInt]
+    rfl
+  · -- `int_log2`
+    have hLogNN :
+        term_has_non_none_type
+          (SmtTerm.int_log2 (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXInt :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_ret_arg_of_non_none (op := SmtTerm.int_log2)
+        (typeof_int_log2_eq (__eo_to_smt x)) hLogNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunNe
+      show __eo_ite (__eo_is_z (__run_evaluate x)) _ _ = Term.Stuck
+      simp [hStuck, __eo_is_z,
+        __eo_is_z_internal, __eo_is_neg, __eo_ite,
+        __eo_log, __eo_mk_apply, native_ite, native_teq,
+        native_not, native_and]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunXEoInt :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+      hXPres.trans hXEoInt
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_z (__run_evaluate x))
               (__eo_ite (__eo_is_neg (__run_evaluate x))
@@ -573,86 +579,78 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                 (__eo_log (Term.Numeral 2) (__run_evaluate x)))
               (__eo_mk_apply (Term.UOp UserOp.int_log2)
                 (__run_evaluate x))) =
-          __eo_typeof_int_pow2 (__eo_typeof x)
-      rw [hRunBodyTy, hXEoInt]
-      rfl
-  | int_ispow2 =>
-      let geqTerm :=
-        SmtTerm.geq (__eo_to_smt x) (SmtTerm.Numeral 0)
-      let eqTerm :=
-        SmtTerm.eq (__eo_to_smt x)
-          (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt x)))
-      have hIspowNN :
-          term_has_non_none_type (SmtTerm.and geqTerm eqTerm) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation, geqTerm, eqTerm] at hsimpa ⊢
-        exact hsimpa
-      have hArgs :
-          __smtx_typeof geqTerm = SmtType.Bool ∧
-            __smtx_typeof eqTerm = SmtType.Bool :=
-        bool_binop_args_bool_of_non_none (op := SmtTerm.and)
-          (typeof_and_eq geqTerm eqTerm) hIspowNN
-      have hGeqNN : term_has_non_none_type geqTerm := by
-        unfold term_has_non_none_type
-        rw [hArgs.1]
-        simp
-      have hGeqArgs :
-          (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
-              __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int) ∨
-            (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
-              __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Real) :=
-        arith_binop_ret_bool_args_of_non_none (op := SmtTerm.geq)
-          (typeof_geq_eq (__eo_to_smt x) (SmtTerm.Numeral 0))
-          hGeqNN
-      have hXInt :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int := by
-        rcases hGeqArgs with hInt | hReal
-        · exact hInt.1
-        · have hZeroReal := hReal.2
-          rw [typeof_numeral_eq] at hZeroReal
-          simp at hZeroReal
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXInt]
-        simp
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunNe
-        simp [__run_evaluate, hStuck, __eo_is_z,
-          __eo_is_z_internal, __eo_ite, __eo_mk_apply,
-          native_ite, native_teq, native_not, native_and]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-        TranslationProofs.eo_to_smt_type_eq_int
-          (hXMatch.symm.trans hXInt)
-      have hRunXEoInt :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
-        hXPres.trans hXEoInt
-      have hRunBodyTy :
-          __eo_typeof
-              (let isNeg := __eo_is_neg (__run_evaluate x)
-               let isZ := __eo_is_z (__run_evaluate x)
-               __eo_ite isZ
-                (__eo_ite isNeg (Term.Boolean false)
-                  (__eo_eq (__run_evaluate x)
-                    (__eo_pow (Term.Numeral 2)
-                      (__eo_ite isZ
-                        (__eo_ite isNeg (Term.Numeral 0)
-                          (__eo_log (Term.Numeral 2)
-                            (__run_evaluate x)))
-                        (__eo_mk_apply (Term.UOp UserOp.int_log2)
-                          (__run_evaluate x))))))
-                (__eo_mk_apply (Term.UOp UserOp.int_ispow2)
-                  (__run_evaluate x))) =
-            Term.Bool :=
-        EvaluateProofInternal.eo_int_ispow2_body_typeof_bool (__run_evaluate x)
-          hRunXEoInt (fun hB => hRunNe hB)
-      change
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_int_log2_body_typeof_int (__run_evaluate x) hRunXEoInt
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_z (__run_evaluate x))
+            (__eo_ite (__eo_is_neg (__run_evaluate x))
+              (Term.Numeral 0)
+              (__eo_log (Term.Numeral 2) (__run_evaluate x)))
+            (__eo_mk_apply (Term.UOp UserOp.int_log2)
+              (__run_evaluate x))) =
+        __eo_typeof_int_pow2 (__eo_typeof x)
+    rw [hRunBodyTy, hXEoInt]
+    rfl
+  · -- `int_ispow2`
+    let geqTerm :=
+      SmtTerm.geq (__eo_to_smt x) (SmtTerm.Numeral 0)
+    let eqTerm :=
+      SmtTerm.eq (__eo_to_smt x)
+        (SmtTerm.int_pow2 (SmtTerm.int_log2 (__eo_to_smt x)))
+    have hIspowNN :
+        term_has_non_none_type (SmtTerm.and geqTerm eqTerm) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation, geqTerm, eqTerm] at hsimpa ⊢
+      exact hsimpa
+    have hArgs :
+        __smtx_typeof geqTerm = SmtType.Bool ∧
+          __smtx_typeof eqTerm = SmtType.Bool :=
+      bool_binop_args_bool_of_non_none (op := SmtTerm.and)
+        (typeof_and_eq geqTerm eqTerm) hIspowNN
+    have hGeqNN : term_has_non_none_type geqTerm := by
+      unfold term_has_non_none_type
+      rw [hArgs.1]
+      simp
+    have hGeqArgs :
+        (__smtx_typeof (__eo_to_smt x) = SmtType.Int ∧
+            __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Int) ∨
+          (__smtx_typeof (__eo_to_smt x) = SmtType.Real ∧
+            __smtx_typeof (SmtTerm.Numeral 0) = SmtType.Real) :=
+      arith_binop_ret_bool_args_of_non_none (op := SmtTerm.geq)
+        (typeof_geq_eq (__eo_to_smt x) (SmtTerm.Numeral 0))
+        hGeqNN
+    have hXInt :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Int := by
+      rcases hGeqArgs with hInt | hReal
+      · exact hInt.1
+      · have hZeroReal := hReal.2
+        rw [typeof_numeral_eq] at hZeroReal
+        simp at hZeroReal
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunNe
+      show __eo_ite (__eo_is_z (__run_evaluate x)) _ _ = Term.Stuck
+      simp [hStuck, __eo_is_z,
+        __eo_is_z_internal, __eo_ite, __eo_mk_apply,
+        native_ite, native_teq, native_not, native_and]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunXEoInt :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+      hXPres.trans hXEoInt
+    have hRunBodyTy :
         __eo_typeof
             (let isNeg := __eo_is_neg (__run_evaluate x)
              let isZ := __eo_is_z (__run_evaluate x)
@@ -668,249 +666,270 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                         (__run_evaluate x))))))
               (__eo_mk_apply (Term.UOp UserOp.int_ispow2)
                 (__run_evaluate x))) =
-          __eo_typeof_int_ispow2 (__eo_typeof x)
-      rw [hRunBodyTy, hXEoInt]
-      rfl
-  | _at_bvsize =>
-      have hBvsizeNN :
-          term_has_non_none_type
-            (let _v0 := __eo_to_smt_bv_size
-                (__smtx_typeof (__eo_to_smt x))
-             native_ite (native_zleq 0 _v0)
-              (SmtTerm._at_purify (SmtTerm.Numeral _v0))
-              SmtTerm.None) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hArgExists :
-          ∃ w : native_Nat,
-            __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w := by
-        apply TranslationProofs.smtx_bv_sizeof_term_non_none
-          (t := __eo_to_smt x)
-        unfold term_has_non_none_type at hBvsizeNN
-        exact hBvsizeNN
-      rcases hArgExists with ⟨w, hXTy⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTy]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBv :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        TranslationProofs.eo_to_smt_type_eq_bitvec
-          (hXMatch.symm.trans hXTy)
-      change
-        __eo_typeof (__bv_bitwidth (__eo_typeof x)) =
-          __eo_typeof__at_bvsize (__eo_typeof x)
-      rw [hXEoBv]
-      change
-        __eo_lit_type_Numeral
-            (Term.Numeral (native_nat_to_int w)) =
-          Term.UOp UserOp.Int
-      rfl
-  | str_len =>
-      have hLenNN :
-          term_has_non_none_type
-            (SmtTerm.str_len (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases seq_arg_of_non_none_ret (op := SmtTerm.str_len)
-          (typeof_str_len_eq (__eo_to_smt x)) hLenNN with
-        ⟨T, hXTySeq⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTySeq]
-        simp
-      rcases EvaluateProofInternal.eo_typeof_seq_of_smt_type_seq x hXTrans hXTySeq with
-        ⟨U, hXEoSeq, _hUSmt⟩
-      have hRunLenNe :
-          __eo_len (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunLenTy :
-          __eo_typeof (__eo_len (__run_evaluate x)) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_len_typeof_int_of_ne_stuck (__run_evaluate x) hRunLenNe
-      change
-        __eo_typeof (__eo_len (__run_evaluate x)) =
-          __eo_typeof_str_len (__eo_typeof x)
-      rw [hRunLenTy, hXEoSeq]
-      rfl
-  | ubv_to_int =>
-      have hUbvNN :
-          term_has_non_none_type
-            (SmtTerm.ubv_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases bv_unop_ret_arg_of_non_none
-          (op := SmtTerm.ubv_to_int) (ret := SmtType.Int)
-          (by rw [smtx_typeof_ubv_to_int_term_eq]) hUbvNN with
-        ⟨w, hXTy⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTy]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBv :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        TranslationProofs.eo_to_smt_type_eq_bitvec
-          (hXMatch.symm.trans hXTy)
-      have hRunToZNe :
-          __eo_to_z (__run_evaluate x) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunToZTy :
-          __eo_typeof (__eo_to_z (__run_evaluate x)) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_to_z_typeof_int_of_ne_stuck (__run_evaluate x) hRunToZNe
-      change
+          Term.Bool :=
+      EvaluateProofInternal.eo_int_ispow2_body_typeof_bool (__run_evaluate x)
+        hRunXEoInt (fun hB => hRunNe hB)
+    change
+      __eo_typeof
+          (let isNeg := __eo_is_neg (__run_evaluate x)
+           let isZ := __eo_is_z (__run_evaluate x)
+           __eo_ite isZ
+            (__eo_ite isNeg (Term.Boolean false)
+              (__eo_eq (__run_evaluate x)
+                (__eo_pow (Term.Numeral 2)
+                  (__eo_ite isZ
+                    (__eo_ite isNeg (Term.Numeral 0)
+                      (__eo_log (Term.Numeral 2)
+                        (__run_evaluate x)))
+                    (__eo_mk_apply (Term.UOp UserOp.int_log2)
+                      (__run_evaluate x))))))
+            (__eo_mk_apply (Term.UOp UserOp.int_ispow2)
+              (__run_evaluate x))) =
+        __eo_typeof_int_ispow2 (__eo_typeof x)
+    rw [hRunBodyTy, hXEoInt]
+    rfl
+  · -- `_at_bvsize`
+    have hBvsizeNN :
+        term_has_non_none_type
+          (let _v0 := __eo_to_smt_bv_size
+              (__smtx_typeof (__eo_to_smt x))
+           native_ite (native_zleq 0 _v0)
+            (SmtTerm._at_purify (SmtTerm.Numeral _v0))
+            SmtTerm.None) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hArgExists :
+        ∃ w : native_Nat,
+          __smtx_typeof (__eo_to_smt x) = SmtType.BitVec w := by
+      apply TranslationProofs.smtx_bv_sizeof_term_non_none
+        (t := __eo_to_smt x)
+      unfold term_has_non_none_type at hBvsizeNN
+      exact hBvsizeNN
+    rcases hArgExists with ⟨w, hXTy⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTy]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBv :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      TranslationProofs.eo_to_smt_type_eq_bitvec
+        (hXMatch.symm.trans hXTy)
+    change
+      __eo_typeof (__bv_bitwidth (__eo_typeof x)) =
+        __eo_typeof__at_bvsize (__eo_typeof x)
+    rw [hXEoBv]
+    change
+      __eo_lit_type_Numeral
+          (Term.Numeral (native_nat_to_int w)) =
+        Term.UOp UserOp.Int
+    rfl
+  · -- `ubv_to_int`
+    have hUbvNN :
+        term_has_non_none_type
+          (SmtTerm.ubv_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases bv_unop_ret_arg_of_non_none
+        (op := SmtTerm.ubv_to_int) (ret := SmtType.Int)
+        (by rw [smtx_typeof_ubv_to_int_term_eq]) hUbvNN with
+      ⟨w, hXTy⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTy]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBv :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      TranslationProofs.eo_to_smt_type_eq_bitvec
+        (hXMatch.symm.trans hXTy)
+    have hRunToZNe :
+        __eo_to_z (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunToZTy :
         __eo_typeof (__eo_to_z (__run_evaluate x)) =
-          __eo_typeof__at_bvsize (__eo_typeof x)
-      rw [hRunToZTy, hXEoBv]
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_to_z_typeof_int_of_ne_stuck (__run_evaluate x) hRunToZNe
+    change
+      __eo_typeof (__eo_to_z (__run_evaluate x)) =
+        __eo_typeof__at_bvsize (__eo_typeof x)
+    rw [hRunToZTy, hXEoBv]
+    rfl
+  · -- `sbv_to_int`
+    have hSbvNN :
+        term_has_non_none_type
+          (SmtTerm.sbv_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases bv_unop_ret_arg_of_non_none
+        (op := SmtTerm.sbv_to_int) (ret := SmtType.Int)
+        (typeof_sbv_to_int_eq _)
+        hSbvNN with
+      ⟨w, hXTy⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTy]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoBv :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      TranslationProofs.eo_to_smt_type_eq_bitvec
+        (hXMatch.symm.trans hXTy)
+    have hRunBodyNe :
+        EvaluateProofInternal.eo_eval_sbv_to_int_rhs x ≠ Term.Stuck :=
+      hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      dsimp [EvaluateProofInternal.eo_eval_sbv_to_int_rhs]
+      rw [hStuck]
+      rw [show
+          __eo_eq (__bv_bitwidth (__eo_typeof Term.Stuck))
+              (Term.Numeral 0) =
+            Term.Stuck by
+        rfl]
       rfl
-  | sbv_to_int =>
-      have hSbvNN :
-          term_has_non_none_type
-            (SmtTerm.sbv_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases bv_unop_ret_arg_of_non_none
-          (op := SmtTerm.sbv_to_int) (ret := SmtType.Int)
-          (by rw [__smtx_typeof.eq_def] <;> simp only)
-          hSbvNN with
-        ⟨w, hXTy⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTy]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoBv :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        TranslationProofs.eo_to_smt_type_eq_bitvec
-          (hXMatch.symm.trans hXTy)
-      have hRunBodyNe :
-          EvaluateProofInternal.eo_eval_sbv_to_int_rhs x ≠ Term.Stuck := by
-        simpa [EvaluateProofInternal.eo_eval_sbv_to_int_rhs, __run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        dsimp [EvaluateProofInternal.eo_eval_sbv_to_int_rhs]
-        rw [hStuck]
-        rw [show
-            __eo_eq (__bv_bitwidth (__eo_typeof Term.Stuck))
-                (Term.Numeral 0) =
-              Term.Stuck by
-          rfl]
-        rfl
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoBv :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.BitVec)
-              (Term.Numeral (native_nat_to_int w)) :=
-        hXPres.trans hXEoBv
-      by_cases hwZero : w = 0
-      · subst w
-        have hRunBodyEq :
-            EvaluateProofInternal.eo_eval_sbv_to_int_rhs x = Term.Numeral 0 := by
-          simpa [native_nat_to_int, SmtEval.native_nat_to_int] using
-            EvaluateProofInternal.eo_eval_sbv_to_int_rhs_eq_zero_of_run_typeof_zero
-              x hRunXEoBv
-        change
-          __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
-            __eo_typeof__at_bvsize (__eo_typeof x)
-        rw [hRunBodyEq, hXEoBv]
-        rfl
-      · have hwNatPos : 0 < w := Nat.pos_of_ne_zero hwZero
-        have hwIntPos : 0 < native_nat_to_int w := by
-          have hCast : (Int.ofNat 0) < (Int.ofNat w) :=
-            Int.ofNat_lt.mpr hwNatPos
-          simpa [native_nat_to_int, SmtEval.native_nat_to_int]
-            using hCast
-        have hRunBodyTy :
-            __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
-              Term.UOp UserOp.Int :=
-          EvaluateProofInternal.eo_eval_sbv_to_int_rhs_typeof_int_of_pos_run_typeof
-            x hRunXEoBv hwIntPos hRunBodyNe
-        change
-          __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
-            __eo_typeof__at_bvsize (__eo_typeof x)
-        rw [hRunBodyTy, hXEoBv]
-        rfl
-  | str_to_code =>
-      have hCodeNN :
-          term_has_non_none_type
-            (SmtTerm.str_to_code (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXTyChar :
-          __smtx_typeof (__eo_to_smt x) =
-            SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_code)
-          (typeof_str_to_code_eq (__eo_to_smt x)) hCodeNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTyChar]
-        simp
-      have hXEoSeqChar :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
-      have hRunBodyNe :
-          (let len := __eo_len (__run_evaluate x)
-           __eo_ite (__eo_eq len (Term.Numeral 1))
-            (__eo_to_z (__run_evaluate x))
-            (__eo_ite (__eo_is_z len)
-              (Term.Numeral (-1 : native_Int))
-              (__eo_mk_apply (Term.UOp UserOp.str_to_code)
-                (__run_evaluate x)))) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        simp [hStuck, __eo_len, __eo_eq, __eo_ite, __eo_is_z,
-          __eo_is_z_internal, __eo_to_z, __eo_mk_apply,
-          native_ite, native_teq, native_not, native_and]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoSeqChar :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        hXPres.trans hXEoSeqChar
-      have hRunBodyTy :
-          __eo_typeof
-              (let len := __eo_len (__run_evaluate x)
-               __eo_ite (__eo_eq len (Term.Numeral 1))
-                (__eo_to_z (__run_evaluate x))
-                (__eo_ite (__eo_is_z len)
-                  (Term.Numeral (-1 : native_Int))
-                  (__eo_mk_apply (Term.UOp UserOp.str_to_code)
-                    (__run_evaluate x)))) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_str_to_code_body_typeof_int (__run_evaluate x)
-          hRunXEoSeqChar hRunBodyNe
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoBv :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.BitVec)
+            (Term.Numeral (native_nat_to_int w)) :=
+      hXPres.trans hXEoBv
+    by_cases hwZero : w = 0
+    · subst w
+      have hRunBodyEq :
+          EvaluateProofInternal.eo_eval_sbv_to_int_rhs x = Term.Numeral 0 := by
+        simpa [native_nat_to_int, SmtEval.native_nat_to_int] using
+          EvaluateProofInternal.eo_eval_sbv_to_int_rhs_eq_zero_of_run_typeof_zero
+            x hRunXEoBv
       change
+        __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
+          __eo_typeof__at_bvsize (__eo_typeof x)
+      rw [hRunBodyEq, hXEoBv]
+      rfl
+    · have hwNatPos : 0 < w := Nat.pos_of_ne_zero hwZero
+      have hwIntPos : 0 < native_nat_to_int w := by
+        have hCast : (Int.ofNat 0) < (Int.ofNat w) :=
+          Int.ofNat_lt.mpr hwNatPos
+        simpa [native_nat_to_int, SmtEval.native_nat_to_int]
+          using hCast
+      have hRunBodyTy :
+          __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
+            Term.UOp UserOp.Int :=
+        EvaluateProofInternal.eo_eval_sbv_to_int_rhs_typeof_int_of_pos_run_typeof
+          x hRunXEoBv hwIntPos hRunBodyNe
+      change
+        __eo_typeof (EvaluateProofInternal.eo_eval_sbv_to_int_rhs x) =
+          __eo_typeof__at_bvsize (__eo_typeof x)
+      rw [hRunBodyTy, hXEoBv]
+      rfl
+
+/-- `run_evaluate_typeof_apply_uop` for the string operators. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop_str
+    (op : UserOp) (x : Term)
+    (hOp : op = UserOp.str_len ∨ op = UserOp.str_to_code ∨ op = UserOp.str_to_int ∨
+      op = UserOp.str_from_int ∨ op = UserOp.str_from_code ∨ op = UserOp.str_to_lower ∨
+      op = UserOp.str_to_upper ∨ op = UserOp.str_rev)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.UOp op) x) ≠
+        Term.Apply (Term.UOp op) x)
+    (hTrans :
+      RuleProofs.eo_has_smt_translation (Term.Apply (Term.UOp op) x))
+    (hRunNe : __run_evaluate (Term.Apply (Term.UOp op) x) ≠ Term.Stuck) :
+    __eo_typeof (__run_evaluate (Term.Apply (Term.UOp op) x)) =
+      __eo_typeof (Term.Apply (Term.UOp op) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `str_len`
+    have hLenNN :
+        term_has_non_none_type
+          (SmtTerm.str_len (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases seq_arg_of_non_none_ret (op := SmtTerm.str_len)
+        (typeof_str_len_eq (__eo_to_smt x)) hLenNN with
+      ⟨T, hXTySeq⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTySeq]
+      simp
+    rcases EvaluateProofInternal.eo_typeof_seq_of_smt_type_seq x hXTrans hXTySeq with
+      ⟨U, hXEoSeq, _hUSmt⟩
+    have hRunLenNe :
+        __eo_len (__run_evaluate x) ≠ Term.Stuck := hRunNe
+    have hRunLenTy :
+        __eo_typeof (__eo_len (__run_evaluate x)) =
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_len_typeof_int_of_ne_stuck (__run_evaluate x) hRunLenNe
+    change
+      __eo_typeof (__eo_len (__run_evaluate x)) =
+        __eo_typeof_str_len (__eo_typeof x)
+    rw [hRunLenTy, hXEoSeq]
+    rfl
+  · -- `str_to_code`
+    have hCodeNN :
+        term_has_non_none_type
+          (SmtTerm.str_to_code (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXTyChar :
+        __smtx_typeof (__eo_to_smt x) =
+          SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_code)
+        (typeof_str_to_code_eq (__eo_to_smt x)) hCodeNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTyChar]
+      simp
+    have hXEoSeqChar :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
+    have hRunBodyNe :
+        (let len := __eo_len (__run_evaluate x)
+         __eo_ite (__eo_eq len (Term.Numeral 1))
+          (__eo_to_z (__run_evaluate x))
+          (__eo_ite (__eo_is_z len)
+            (Term.Numeral (-1 : native_Int))
+            (__eo_mk_apply (Term.UOp UserOp.str_to_code)
+              (__run_evaluate x)))) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      simp [hStuck, __eo_len, __eo_eq, __eo_ite, __eo_is_z,
+        __eo_is_z_internal, __eo_to_z, __eo_mk_apply,
+        native_ite, native_teq, native_not, native_and]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoSeqChar :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      hXPres.trans hXEoSeqChar
+    have hRunBodyTy :
         __eo_typeof
             (let len := __eo_len (__run_evaluate x)
              __eo_ite (__eo_eq len (Term.Numeral 1))
@@ -919,73 +938,68 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                 (Term.Numeral (-1 : native_Int))
                 (__eo_mk_apply (Term.UOp UserOp.str_to_code)
                   (__run_evaluate x)))) =
-          __eo_typeof_str_to_code (__eo_typeof x)
-      rw [hRunBodyTy, hXEoSeqChar]
-      rfl
-  | str_to_int =>
-      have hIntNN :
-          term_has_non_none_type
-            (SmtTerm.str_to_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXTyChar :
-          __smtx_typeof (__eo_to_smt x) =
-            SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_int)
-          (typeof_str_to_int_eq (__eo_to_smt x)) hIntNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTyChar]
-        simp
-      have hXEoSeqChar :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
-      have hRunBodyNe :
-          __eo_ite (__eo_is_str (__run_evaluate x))
-            (__eo_ite (__eo_eq (__run_evaluate x) (Term.String []))
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_str_to_code_body_typeof_int (__run_evaluate x)
+        hRunXEoSeqChar hRunBodyNe
+    change
+      __eo_typeof
+          (let len := __eo_len (__run_evaluate x)
+           __eo_ite (__eo_eq len (Term.Numeral 1))
+            (__eo_to_z (__run_evaluate x))
+            (__eo_ite (__eo_is_z len)
               (Term.Numeral (-1 : native_Int))
-              (__str_to_int_eval_rec
-                (__eo_list_rev (Term.UOp UserOp.str_concat)
-                  (__str_flatten
-                    (__str_nary_intro (__run_evaluate x))))
-                (Term.Numeral 1) (Term.Numeral 0)))
-            (__eo_mk_apply (Term.UOp UserOp.str_to_int)
-              (__run_evaluate x)) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        simp [hStuck, __eo_is_str, __eo_is_str_internal,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoSeqChar :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        hXPres.trans hXEoSeqChar
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_str (__run_evaluate x))
-                (__eo_ite
-                  (__eo_eq (__run_evaluate x) (Term.String []))
-                  (Term.Numeral (-1 : native_Int))
-                  (__str_to_int_eval_rec
-                    (__eo_list_rev (Term.UOp UserOp.str_concat)
-                      (__str_flatten
-                        (__str_nary_intro (__run_evaluate x))))
-                    (Term.Numeral 1) (Term.Numeral 0)))
-                (__eo_mk_apply (Term.UOp UserOp.str_to_int)
-                  (__run_evaluate x))) =
-            Term.UOp UserOp.Int :=
-        EvaluateProofInternal.eo_str_to_int_body_typeof_int (__run_evaluate x)
-          hRunXEoSeqChar hRunBodyNe
-      change
+              (__eo_mk_apply (Term.UOp UserOp.str_to_code)
+                (__run_evaluate x)))) =
+        __eo_typeof_str_to_code (__eo_typeof x)
+    rw [hRunBodyTy, hXEoSeqChar]
+    rfl
+  · -- `str_to_int`
+    have hIntNN :
+        term_has_non_none_type
+          (SmtTerm.str_to_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXTyChar :
+        __smtx_typeof (__eo_to_smt x) =
+          SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_int)
+        (typeof_str_to_int_eq (__eo_to_smt x)) hIntNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTyChar]
+      simp
+    have hXEoSeqChar :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
+    have hRunBodyNe :
+        __eo_ite (__eo_is_str (__run_evaluate x))
+          (__eo_ite (__eo_eq (__run_evaluate x) (Term.String []))
+            (Term.Numeral (-1 : native_Int))
+            (__str_to_int_eval_rec
+              (__eo_list_rev (Term.UOp UserOp.str_concat)
+                (__str_flatten
+                  (__str_nary_intro (__run_evaluate x))))
+              (Term.Numeral 1) (Term.Numeral 0)))
+          (__eo_mk_apply (Term.UOp UserOp.str_to_int)
+            (__run_evaluate x)) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      simp [hStuck, __eo_is_str, __eo_is_str_internal,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoSeqChar :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      hXPres.trans hXEoSeqChar
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_str (__run_evaluate x))
               (__eo_ite
@@ -998,157 +1012,157 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                   (Term.Numeral 1) (Term.Numeral 0)))
               (__eo_mk_apply (Term.UOp UserOp.str_to_int)
                 (__run_evaluate x))) =
-          __eo_typeof_str_to_code (__eo_typeof x)
-      rw [hRunBodyTy, hXEoSeqChar]
-      rfl
-  | str_from_int =>
-      have hFromNN :
-          term_has_non_none_type
-            (SmtTerm.str_from_int (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXInt :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_arg_of_non_none_ret (op := SmtTerm.str_from_int)
-          (typeof_str_from_int_eq (__eo_to_smt x)) hFromNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXInt]
-        simp
-      have hRunBodyNe :
-          EvaluateProofInternal.eo_eval_str_from_int_rhs x ≠ Term.Stuck := by
-        simpa [EvaluateProofInternal.eo_eval_str_from_int_rhs, __run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        dsimp [EvaluateProofInternal.eo_eval_str_from_int_rhs]
-        rw [hStuck]
-        simp [__eo_is_z, __eo_is_z_internal, __eo_ite,
-          __eo_mk_apply, native_and, native_not, native_ite,
-          native_teq]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-        TranslationProofs.eo_to_smt_type_eq_int
-          (hXMatch.symm.trans hXInt)
-      have hRunXEoInt :
-          __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
-        hXPres.trans hXEoInt
-      have hRunBodyTy :
-          __eo_typeof (EvaluateProofInternal.eo_eval_str_from_int_rhs x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_eval_str_from_int_rhs_typeof_seq_char x hRunXEoInt
-          hRunBodyNe
-      change
-        __eo_typeof (EvaluateProofInternal.eo_eval_str_from_int_rhs x) =
-          __eo_typeof_str_from_code (__eo_typeof x)
-      rw [hRunBodyTy, hXEoInt]
-      rfl
-  | str_from_code =>
-      have hFromNN :
-          term_has_non_none_type
-            (SmtTerm.str_from_code (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXInt :
-          __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
-        int_arg_of_non_none_ret (op := SmtTerm.str_from_code)
-          (typeof_str_from_code_eq (__eo_to_smt x)) hFromNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXInt]
-        simp
-      have hXMatch :=
-        TranslationProofs.eo_to_smt_typeof_matches_translation
-          x hXTrans
-      have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
-        TranslationProofs.eo_to_smt_type_eq_int
-          (hXMatch.symm.trans hXInt)
-      have hRunBodyNe :
-          EvaluateProofInternal.eo_eval_str_from_code_rhs x ≠ Term.Stuck := by
-        simpa [EvaluateProofInternal.eo_eval_str_from_code_rhs, __run_evaluate] using hRunNe
-      have hActive :
-          EvaluateProofInternal.eo_eval_str_from_code_rhs x ≠
-            Term.Apply (Term.UOp UserOp.str_from_code) x := by
-        intro hSelf
-        apply hRun
-        simpa [EvaluateProofInternal.eo_eval_str_from_code_rhs, __run_evaluate] using hSelf
-      have hRunBodyTy :
-          __eo_typeof (EvaluateProofInternal.eo_eval_str_from_code_rhs x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_eval_str_from_code_rhs_typeof_seq_char x hXEoInt
-          hRunBodyNe hActive
-      change
-        __eo_typeof (EvaluateProofInternal.eo_eval_str_from_code_rhs x) =
-          __eo_typeof_str_from_code (__eo_typeof x)
-      rw [hRunBodyTy, hXEoInt]
-      rfl
-  | str_to_lower =>
-      have hLowerNN :
-          term_has_non_none_type
-            (SmtTerm.str_to_lower (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXTyChar :
-          __smtx_typeof (__eo_to_smt x) =
-            SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_lower)
-          (typeof_str_to_lower_eq (__eo_to_smt x)) hLowerNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTyChar]
-        simp
-      have hXEoSeqChar :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
-      have hRunBodyNe :
-          __eo_ite (__eo_is_str (__run_evaluate x))
-            (__str_case_conv_rec
-              (__str_flatten (__str_nary_intro (__run_evaluate x)))
-              (Term.Boolean true))
-            (__eo_mk_apply (Term.UOp UserOp.str_to_lower)
-              (__run_evaluate x)) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        simp [hStuck, __eo_is_str, __eo_is_str_internal,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoSeqChar :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        hXPres.trans hXEoSeqChar
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_str (__run_evaluate x))
-                (__str_case_conv_rec
+          Term.UOp UserOp.Int :=
+      EvaluateProofInternal.eo_str_to_int_body_typeof_int (__run_evaluate x)
+        hRunXEoSeqChar hRunBodyNe
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_str (__run_evaluate x))
+            (__eo_ite
+              (__eo_eq (__run_evaluate x) (Term.String []))
+              (Term.Numeral (-1 : native_Int))
+              (__str_to_int_eval_rec
+                (__eo_list_rev (Term.UOp UserOp.str_concat)
                   (__str_flatten
-                    (__str_nary_intro (__run_evaluate x)))
-                  (Term.Boolean true))
-                (__eo_mk_apply (Term.UOp UserOp.str_to_lower)
-                  (__run_evaluate x))) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_str_to_lower_body_typeof_seq_char (__run_evaluate x)
-          hRunXEoSeqChar hRunBodyNe
-      change
+                    (__str_nary_intro (__run_evaluate x))))
+                (Term.Numeral 1) (Term.Numeral 0)))
+            (__eo_mk_apply (Term.UOp UserOp.str_to_int)
+              (__run_evaluate x))) =
+        __eo_typeof_str_to_code (__eo_typeof x)
+    rw [hRunBodyTy, hXEoSeqChar]
+    rfl
+  · -- `str_from_int`
+    have hFromNN :
+        term_has_non_none_type
+          (SmtTerm.str_from_int (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXInt :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_arg_of_non_none_ret (op := SmtTerm.str_from_int)
+        (typeof_str_from_int_eq (__eo_to_smt x)) hFromNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hRunBodyNe :
+        EvaluateProofInternal.eo_eval_str_from_int_rhs x ≠ Term.Stuck :=
+      hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      dsimp [EvaluateProofInternal.eo_eval_str_from_int_rhs]
+      rw [hStuck]
+      simp [__eo_is_z, __eo_is_z_internal, __eo_ite,
+        __eo_mk_apply, native_and, native_not, native_ite,
+        native_teq]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunXEoInt :
+        __eo_typeof (__run_evaluate x) = Term.UOp UserOp.Int :=
+      hXPres.trans hXEoInt
+    have hRunBodyTy :
+        __eo_typeof (EvaluateProofInternal.eo_eval_str_from_int_rhs x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_eval_str_from_int_rhs_typeof_seq_char x hRunXEoInt
+        hRunBodyNe
+    change
+      __eo_typeof (EvaluateProofInternal.eo_eval_str_from_int_rhs x) =
+        __eo_typeof_str_from_code (__eo_typeof x)
+    rw [hRunBodyTy, hXEoInt]
+    rfl
+  · -- `str_from_code`
+    have hFromNN :
+        term_has_non_none_type
+          (SmtTerm.str_from_code (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXInt :
+        __smtx_typeof (__eo_to_smt x) = SmtType.Int :=
+      int_arg_of_non_none_ret (op := SmtTerm.str_from_code)
+        (typeof_str_from_code_eq (__eo_to_smt x)) hFromNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXInt]
+      simp
+    have hXMatch :=
+      TranslationProofs.eo_to_smt_typeof_matches_translation
+        x hXTrans
+    have hXEoInt : __eo_typeof x = Term.UOp UserOp.Int :=
+      TranslationProofs.eo_to_smt_type_eq_int
+        (hXMatch.symm.trans hXInt)
+    have hRunBodyNe :
+        EvaluateProofInternal.eo_eval_str_from_code_rhs x ≠ Term.Stuck :=
+      hRunNe
+    have hActive :
+        EvaluateProofInternal.eo_eval_str_from_code_rhs x ≠
+          Term.Apply (Term.UOp UserOp.str_from_code) x :=
+      hRun
+    have hRunBodyTy :
+        __eo_typeof (EvaluateProofInternal.eo_eval_str_from_code_rhs x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_eval_str_from_code_rhs_typeof_seq_char x hXEoInt
+        hRunBodyNe hActive
+    change
+      __eo_typeof (EvaluateProofInternal.eo_eval_str_from_code_rhs x) =
+        __eo_typeof_str_from_code (__eo_typeof x)
+    rw [hRunBodyTy, hXEoInt]
+    rfl
+  · -- `str_to_lower`
+    have hLowerNN :
+        term_has_non_none_type
+          (SmtTerm.str_to_lower (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXTyChar :
+        __smtx_typeof (__eo_to_smt x) =
+          SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_lower)
+        (typeof_str_to_lower_eq (__eo_to_smt x)) hLowerNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTyChar]
+      simp
+    have hXEoSeqChar :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
+    have hRunBodyNe :
+        __eo_ite (__eo_is_str (__run_evaluate x))
+          (__str_case_conv_rec
+            (__str_flatten (__str_nary_intro (__run_evaluate x)))
+            (Term.Boolean true))
+          (__eo_mk_apply (Term.UOp UserOp.str_to_lower)
+            (__run_evaluate x)) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      simp [hStuck, __eo_is_str, __eo_is_str_internal,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoSeqChar :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      hXPres.trans hXEoSeqChar
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_str (__run_evaluate x))
               (__str_case_conv_rec
@@ -1157,66 +1171,65 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                 (Term.Boolean true))
               (__eo_mk_apply (Term.UOp UserOp.str_to_lower)
                 (__run_evaluate x))) =
-          __eo_typeof_str_to_lower (__eo_typeof x)
-      rw [hRunBodyTy, hXEoSeqChar]
-      rfl
-  | str_to_upper =>
-      have hUpperNN :
-          term_has_non_none_type
-            (SmtTerm.str_to_upper (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      have hXTyChar :
-          __smtx_typeof (__eo_to_smt x) =
-            SmtType.Seq SmtType.Char :=
-        seq_char_arg_of_non_none (op := SmtTerm.str_to_upper)
-          (typeof_str_to_upper_eq (__eo_to_smt x)) hUpperNN
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTyChar]
-        simp
-      have hXEoSeqChar :
-          __eo_typeof x =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
-      have hRunBodyNe :
-          __eo_ite (__eo_is_str (__run_evaluate x))
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_str_to_lower_body_typeof_seq_char (__run_evaluate x)
+        hRunXEoSeqChar hRunBodyNe
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_str (__run_evaluate x))
             (__str_case_conv_rec
-              (__str_flatten (__str_nary_intro (__run_evaluate x)))
-              (Term.Boolean false))
-            (__eo_mk_apply (Term.UOp UserOp.str_to_upper)
-              (__run_evaluate x)) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        simp [hStuck, __eo_is_str, __eo_is_str_internal,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoSeqChar :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        hXPres.trans hXEoSeqChar
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_str (__run_evaluate x))
-                (__str_case_conv_rec
-                  (__str_flatten
-                    (__str_nary_intro (__run_evaluate x)))
-                  (Term.Boolean false))
-                (__eo_mk_apply (Term.UOp UserOp.str_to_upper)
-                  (__run_evaluate x))) =
-            Term.Apply (Term.UOp UserOp.Seq)
-              (Term.UOp UserOp.Char) :=
-        EvaluateProofInternal.eo_str_to_upper_body_typeof_seq_char (__run_evaluate x)
-          hRunXEoSeqChar hRunBodyNe
-      change
+              (__str_flatten
+                (__str_nary_intro (__run_evaluate x)))
+              (Term.Boolean true))
+            (__eo_mk_apply (Term.UOp UserOp.str_to_lower)
+              (__run_evaluate x))) =
+        __eo_typeof_str_to_lower (__eo_typeof x)
+    rw [hRunBodyTy, hXEoSeqChar]
+    rfl
+  · -- `str_to_upper`
+    have hUpperNN :
+        term_has_non_none_type
+          (SmtTerm.str_to_upper (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    have hXTyChar :
+        __smtx_typeof (__eo_to_smt x) =
+          SmtType.Seq SmtType.Char :=
+      seq_char_arg_of_non_none (op := SmtTerm.str_to_upper)
+        (typeof_str_to_upper_eq (__eo_to_smt x)) hUpperNN
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTyChar]
+      simp
+    have hXEoSeqChar :
+        __eo_typeof x =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_typeof_seq_char_of_smt_type_seq_char x hXTrans hXTyChar
+    have hRunBodyNe :
+        __eo_ite (__eo_is_str (__run_evaluate x))
+          (__str_case_conv_rec
+            (__str_flatten (__str_nary_intro (__run_evaluate x)))
+            (Term.Boolean false))
+          (__eo_mk_apply (Term.UOp UserOp.str_to_upper)
+            (__run_evaluate x)) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      simp [hStuck, __eo_is_str, __eo_is_str_internal,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoSeqChar :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      hXPres.trans hXEoSeqChar
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_str (__run_evaluate x))
               (__str_case_conv_rec
@@ -1225,62 +1238,61 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                 (Term.Boolean false))
               (__eo_mk_apply (Term.UOp UserOp.str_to_upper)
                 (__run_evaluate x))) =
-          __eo_typeof_str_to_lower (__eo_typeof x)
-      rw [hRunBodyTy, hXEoSeqChar]
-      rfl
-  | str_rev =>
-      have hRevNN :
-          term_has_non_none_type
-            (SmtTerm.str_rev (__eo_to_smt x)) := by
-        unfold term_has_non_none_type
-        have hsimpa := hTrans
-        try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
-        exact hsimpa
-      rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
-          (typeof_str_rev_eq (__eo_to_smt x)) hRevNN with
-        ⟨T, hXTySeq⟩
-      have hXTrans : RuleProofs.eo_has_smt_translation x := by
-        unfold RuleProofs.eo_has_smt_translation
-        rw [hXTySeq]
-        simp
-      rcases EvaluateProofInternal.eo_typeof_seq_of_smt_type_seq x hXTrans hXTySeq with
-        ⟨U, hXEoSeq, _hUSmt⟩
-      have hRunBodyNe :
-          __eo_ite (__eo_is_str (__run_evaluate x))
-            (__str_nary_elim
-              (__str_collect
-                (__eo_list_rev (Term.UOp UserOp.str_concat)
-                  (__str_flatten
-                    (__str_nary_intro (__run_evaluate x))))))
-            (__eo_mk_apply (Term.UOp UserOp.str_rev)
-              (__run_evaluate x)) ≠ Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
-      have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
-        intro hStuck
-        apply hRunBodyNe
-        simp [hStuck, __eo_is_str, __eo_is_str_internal,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
-      have hXPres :=
-        recX hXTrans hRunXNe
-      have hRunXEoSeq :
-          __eo_typeof (__run_evaluate x) =
-            Term.Apply (Term.UOp UserOp.Seq) U :=
-        hXPres.trans hXEoSeq
-      have hRunBodyTy :
-          __eo_typeof
-              (__eo_ite (__eo_is_str (__run_evaluate x))
-                (__str_nary_elim
-                  (__str_collect
-                    (__eo_list_rev (Term.UOp UserOp.str_concat)
-                      (__str_flatten
-                        (__str_nary_intro (__run_evaluate x))))))
-                (__eo_mk_apply (Term.UOp UserOp.str_rev)
-                  (__run_evaluate x))) =
-            Term.Apply (Term.UOp UserOp.Seq) U :=
-        EvaluateProofInternal.eo_str_rev_body_typeof_seq (__run_evaluate x) U
-          hRunXEoSeq hRunBodyNe
-      change
+          Term.Apply (Term.UOp UserOp.Seq)
+            (Term.UOp UserOp.Char) :=
+      EvaluateProofInternal.eo_str_to_upper_body_typeof_seq_char (__run_evaluate x)
+        hRunXEoSeqChar hRunBodyNe
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_str (__run_evaluate x))
+            (__str_case_conv_rec
+              (__str_flatten
+                (__str_nary_intro (__run_evaluate x)))
+              (Term.Boolean false))
+            (__eo_mk_apply (Term.UOp UserOp.str_to_upper)
+              (__run_evaluate x))) =
+        __eo_typeof_str_to_lower (__eo_typeof x)
+    rw [hRunBodyTy, hXEoSeqChar]
+    rfl
+  · -- `str_rev`
+    have hRevNN :
+        term_has_non_none_type
+          (SmtTerm.str_rev (__eo_to_smt x)) := by
+      unfold term_has_non_none_type
+      have hsimpa := hTrans
+      try simp [RuleProofs.eo_has_smt_translation] at hsimpa ⊢
+      exact hsimpa
+    rcases seq_arg_of_non_none (op := SmtTerm.str_rev)
+        (typeof_str_rev_eq (__eo_to_smt x)) hRevNN with
+      ⟨T, hXTySeq⟩
+    have hXTrans : RuleProofs.eo_has_smt_translation x := by
+      unfold RuleProofs.eo_has_smt_translation
+      rw [hXTySeq]
+      simp
+    rcases EvaluateProofInternal.eo_typeof_seq_of_smt_type_seq x hXTrans hXTySeq with
+      ⟨U, hXEoSeq, _hUSmt⟩
+    have hRunBodyNe :
+        __eo_ite (__eo_is_str (__run_evaluate x))
+          (__str_nary_elim
+            (__str_collect
+              (__eo_list_rev (Term.UOp UserOp.str_concat)
+                (__str_flatten
+                  (__str_nary_intro (__run_evaluate x))))))
+          (__eo_mk_apply (Term.UOp UserOp.str_rev)
+            (__run_evaluate x)) ≠ Term.Stuck := hRunNe
+    have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
+      intro hStuck
+      apply hRunBodyNe
+      simp [hStuck, __eo_is_str, __eo_is_str_internal,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
+    have hXPres :=
+      recX hXTrans hRunXNe
+    have hRunXEoSeq :
+        __eo_typeof (__run_evaluate x) =
+          Term.Apply (Term.UOp UserOp.Seq) U :=
+      hXPres.trans hXEoSeq
+    have hRunBodyTy :
         __eo_typeof
             (__eo_ite (__eo_is_str (__run_evaluate x))
               (__str_nary_elim
@@ -1290,14 +1302,52 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
                       (__str_nary_intro (__run_evaluate x))))))
               (__eo_mk_apply (Term.UOp UserOp.str_rev)
                 (__run_evaluate x))) =
-          __eo_typeof_str_rev (__eo_typeof x)
-      rw [hRunBodyTy, hXEoSeq]
-      rfl
+          Term.Apply (Term.UOp UserOp.Seq) U :=
+      EvaluateProofInternal.eo_str_rev_body_typeof_seq (__run_evaluate x) U
+        hRunXEoSeq hRunBodyNe
+    change
+      __eo_typeof
+          (__eo_ite (__eo_is_str (__run_evaluate x))
+            (__str_nary_elim
+              (__str_collect
+                (__eo_list_rev (Term.UOp UserOp.str_concat)
+                  (__str_flatten
+                    (__str_nary_intro (__run_evaluate x))))))
+            (__eo_mk_apply (Term.UOp UserOp.str_rev)
+              (__run_evaluate x))) =
+        __eo_typeof_str_rev (__eo_typeof x)
+    rw [hRunBodyTy, hXEoSeq]
+    rfl
+
+theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop
+    (op : UserOp) (x : Term)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.UOp op) x) ≠
+        Term.Apply (Term.UOp op) x)
+    (hTrans :
+      RuleProofs.eo_has_smt_translation (Term.Apply (Term.UOp op) x))
+    (hRunNe : __run_evaluate (Term.Apply (Term.UOp op) x) ≠ Term.Stuck) :
+    __eo_typeof (__run_evaluate (Term.Apply (Term.UOp op) x)) =
+      __eo_typeof (Term.Apply (Term.UOp op) x) := by
+  cases op with
+  | not | bvnot | bvneg | to_real | to_int | is_int | __eoo_neg_2 | abs | int_pow2 | int_log2
+    | int_ispow2 | _at_bvsize | ubv_to_int | sbv_to_int =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_uop_bool_arith_bv _ x (by simp)
+      recX hRun hTrans hRunNe
+  | str_len | str_to_code | str_to_int | str_from_int | str_from_code | str_to_lower | str_to_upper
+    | str_rev =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_uop_str _ x (by simp)
+      recX hRun hTrans hRunNe
   | _ =>
     exact False.elim (hRun rfl)
 
-theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
+/-- `run_evaluate_typeof_apply_binary_uop` for equality, the Boolean operators, and `+`, `*`
+and `-`. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_bool_arith
     (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.eq ∨ op = UserOp.and ∨ op = UserOp.or ∨ op = UserOp.xor ∨ op = UserOp.imp ∨
+      op = UserOp.plus ∨ op = UserOp.mult ∨ op = UserOp.neg)
     (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
     (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
     (hRun :
@@ -1311,8 +1361,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     __eo_typeof
         (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
       __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
-  cases op with
-  | eq =>
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `eq`
     rcases eq_operands_same_smt_type_of_eq_has_smt_translation
         y x hTrans with
       ⟨hYXTy, hYNonNone⟩
@@ -1343,30 +1393,31 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __run_evaluate
             (Term.Apply
               (Term.Apply (Term.UOp UserOp.eq) y) x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck := by
       intro hStuck
       apply hRunEqNe
-      cases hx : __run_evaluate x <;>
-        simp [__run_evaluate, hStuck, hx, __eo_ite,
-          __eo_and, __eo_is_q, __eo_is_q_internal,
-          __eo_is_z, __eo_is_z_internal, __eo_is_bin,
-          __eo_is_bin_internal, __eo_is_str,
-          __eo_is_str_internal, __eo_is_bool,
-          __eo_is_bool_internal, __eo_mk_apply, native_ite,
-          native_and, native_not, native_teq]
+      show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y)) (__eo_is_q (__run_evaluate x)))
+        _ _ = Term.Stuck
+      simp [hStuck, __eo_ite,
+        __eo_and, __eo_is_q, __eo_is_q_internal,
+        __eo_is_z, __eo_is_z_internal, __eo_is_bin,
+        __eo_is_bin_internal, __eo_is_str,
+        __eo_is_str_internal, __eo_is_bool,
+        __eo_is_bool_internal, __eo_mk_apply, native_ite,
+        native_and, native_not, native_teq]
     have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
       intro hStuck
       apply hRunEqNe
-      cases hy : __run_evaluate y <;>
-        simp [__run_evaluate, hStuck, hy, __eo_ite,
-          __eo_and, __eo_is_q, __eo_is_q_internal,
-          __eo_is_z, __eo_is_z_internal, __eo_is_bin,
-          __eo_is_bin_internal, __eo_is_str,
-          __eo_is_str_internal, __eo_is_bool,
-          __eo_is_bool_internal, __eo_mk_apply, native_ite,
-          native_and, native_not, native_teq]
+      show __eo_ite (__eo_and (__eo_is_q (__run_evaluate y)) (__eo_is_q (__run_evaluate x)))
+        _ _ = Term.Stuck
+      simp [hStuck, hRunYNe, __eo_ite,
+        __eo_and, __eo_is_q, __eo_is_q_internal,
+        __eo_is_z, __eo_is_z_internal, __eo_is_bin,
+        __eo_is_bin_internal, __eo_is_str,
+        __eo_is_str_internal, __eo_is_bool,
+        __eo_is_bool_internal, __eo_mk_apply, native_ite,
+        native_and, native_not, native_teq]
     have hYPres :=
       recY hYTrans hRunYNe
     have hXPres :=
@@ -1421,7 +1472,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.eq) y) x)) =
         __eo_typeof_eq (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hOrigTy]
-  | and =>
+  · -- `and`
     have hAndBool :
         RuleProofs.eo_has_bool_type
           (Term.Apply
@@ -1451,8 +1502,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         (hXMatch.symm.trans hXBool)
     have hRunAndNe :
         __eo_and (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_and_left_ne_stuck hRunAndNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -1482,7 +1532,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_or (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoBool, hXEoBool]
     rfl
-  | or =>
+  · -- `or`
     have hOrBool :
         RuleProofs.eo_has_bool_type
           (Term.Apply
@@ -1512,8 +1562,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         (hXMatch.symm.trans hXBool)
     have hRunOrNe :
         __eo_or (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_or_left_ne_stuck hRunOrNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -1543,7 +1592,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_or (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoBool, hXEoBool]
     rfl
-  | xor =>
+  · -- `xor`
     have hXorBool :
         RuleProofs.eo_has_bool_type
           (Term.Apply
@@ -1573,8 +1622,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         (hXMatch.symm.trans hXBool)
     have hRunXorNe :
         __eo_xor (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_xor_left_ne_stuck hRunXorNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -1604,7 +1652,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_or (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoBool, hXEoBool]
     rfl
-  | imp =>
+  · -- `imp`
     have hImpBool :
         RuleProofs.eo_has_bool_type
           (Term.Apply
@@ -1635,8 +1683,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunImpNe :
         __eo_or (__eo_not (__run_evaluate y))
             (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunNotYNe :
         __eo_not (__run_evaluate y) ≠ Term.Stuck :=
       EvaluateProofInternal.eo_or_left_ne_stuck hRunImpNe
@@ -1674,7 +1721,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_or (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoBool, hXEoBool]
     rfl
-  | plus =>
+  · -- `plus`
     have hPlusNN :
         term_has_non_none_type
           (SmtTerm.plus (__eo_to_smt y)
@@ -1685,8 +1732,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunAddNe :
         __eo_add (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_add_left_ne_stuck hRunAddNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -1797,7 +1843,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_plus, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | mult =>
+  · -- `mult`
     have hMultNN :
         term_has_non_none_type
           (SmtTerm.mult (__eo_to_smt y)
@@ -1808,8 +1854,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunMulNe :
         __eo_mul (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_mul_left_ne_stuck hRunMulNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -1920,7 +1965,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_plus, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | neg =>
+  · -- `neg`
     have hNegNN :
         term_has_non_none_type
           (SmtTerm.neg (__eo_to_smt y)
@@ -1932,8 +1977,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunSubNe :
         __eo_add (__run_evaluate y)
             (__eo_neg (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_add_left_ne_stuck hRunSubNe
     have hRunNegXNe :
@@ -2059,7 +2103,26 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_plus, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | lt =>
+
+/-- `run_evaluate_typeof_apply_binary_uop` for the arithmetic comparisons. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_arith_cmp
+    (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.lt ∨ op = UserOp.gt ∨ op = UserOp.leq ∨ op = UserOp.geq)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl
+  · -- `lt`
     have hLtNN :
         term_has_non_none_type
           (SmtTerm.lt (__eo_to_smt y)
@@ -2072,8 +2135,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_is_neg
             (__eo_add (__run_evaluate y)
               (__eo_neg (__run_evaluate x))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunAddNe :
         __eo_add (__run_evaluate y)
             (__eo_neg (__run_evaluate x)) ≠
@@ -2226,7 +2288,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_lt, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | gt =>
+  · -- `gt`
     have hGtNN :
         term_has_non_none_type
           (SmtTerm.gt (__eo_to_smt y)
@@ -2239,8 +2301,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_is_neg
             (__eo_add (__run_evaluate x)
               (__eo_neg (__run_evaluate y))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunAddNe :
         __eo_add (__run_evaluate x)
             (__eo_neg (__run_evaluate y)) ≠
@@ -2393,7 +2454,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_lt, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | leq =>
+  · -- `leq`
     have hLeqNN :
         term_has_non_none_type
           (SmtTerm.leq (__eo_to_smt y)
@@ -2409,8 +2470,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
          __eo_or (__eo_is_neg d)
           (__eo_eq (__eo_to_q d)
             (Term.Rational (native_mk_rational 0 1)))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunIsNegNe :
         __eo_is_neg
             (__eo_add (__run_evaluate y)
@@ -2556,7 +2616,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_lt, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | geq =>
+  · -- `geq`
     have hGeqNN :
         term_has_non_none_type
           (SmtTerm.geq (__eo_to_smt y)
@@ -2572,8 +2632,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
          __eo_or (__eo_is_neg d)
           (__eo_eq (__eo_to_q d)
             (Term.Rational (native_mk_rational 0 1)))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunIsNegNe :
         __eo_is_neg
             (__eo_add (__run_evaluate x)
@@ -2719,7 +2778,27 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_lt, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | div =>
+
+/-- `run_evaluate_typeof_apply_binary_uop` for integer and real division and modulus. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_arith_div
+    (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.div ∨ op = UserOp.mod ∨ op = UserOp.qdiv ∨ op = UserOp.qdiv_total ∨
+      op = UserOp.div_total ∨ op = UserOp.mod_total)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `div`
     have hDivNN :
         term_has_non_none_type
           (SmtTerm.div (__eo_to_smt y)
@@ -2730,8 +2809,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunDivNe :
         __eo_zdiv (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_zdiv_left_ne_stuck hRunDivNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -2789,7 +2867,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_div (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoInt, hXEoInt]
     rfl
-  | mod =>
+  · -- `mod`
     have hModNN :
         term_has_non_none_type
           (SmtTerm.mod (__eo_to_smt y)
@@ -2800,8 +2878,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunModNe :
         __eo_zmod (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_zmod_left_ne_stuck hRunModNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -2859,7 +2936,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_div (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoInt, hXEoInt]
     rfl
-  | qdiv =>
+  · -- `qdiv`
     have hQDivNN :
         term_has_non_none_type
           (SmtTerm.qdiv (__eo_to_smt y)
@@ -2871,8 +2948,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunQDivNe :
         __eo_qdiv (__eo_to_q (__run_evaluate y))
             (__eo_to_q (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunToQYNe :
         __eo_to_q (__run_evaluate y) ≠ Term.Stuck :=
       EvaluateProofInternal.eo_qdiv_left_ne_stuck hRunQDivNe
@@ -3027,7 +3103,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | qdiv_total =>
+  · -- `qdiv_total`
     have hQDivTotalNN :
         term_has_non_none_type
           (SmtTerm.qdiv_total (__eo_to_smt y)
@@ -3043,8 +3119,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (Term.Rational (native_mk_rational 0 1))
             (__eo_qdiv (__eo_to_q (__run_evaluate y))
               (__eo_to_q (__run_evaluate x))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     rcases arith_binop_ret_args_of_non_none
         (op := SmtTerm.qdiv_total) (R := SmtType.Real)
         (t1 := __eo_to_smt y) (t2 := __eo_to_smt x)
@@ -3158,7 +3233,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simp [__eo_typeof_qdiv, __eo_requires, __eo_eq,
         __is_arith_type, native_ite, native_teq,
         native_not, SmtEval.native_not]
-  | div_total =>
+  · -- `div_total`
     have hDivTotalNN :
         term_has_non_none_type
           (SmtTerm.div_total (__eo_to_smt y)
@@ -3173,8 +3248,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (Term.Numeral 0)
             (__eo_zdiv (__run_evaluate y)
               (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hCondNe :
         __eo_eq (__run_evaluate x) (Term.Numeral 0) ≠
           Term.Stuck :=
@@ -3238,7 +3312,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_div (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoInt, hXEoInt]
     rfl
-  | mod_total =>
+  · -- `mod_total`
     have hModTotalNN :
         term_has_non_none_type
           (SmtTerm.mod_total (__eo_to_smt y)
@@ -3253,8 +3327,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (__run_evaluate y)
             (__eo_zmod (__run_evaluate y)
               (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hCondNe :
         __eo_eq (__run_evaluate x) (Term.Numeral 0) ≠
           Term.Stuck :=
@@ -3326,7 +3399,29 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_div (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoInt, hXEoInt]
     rfl
-  | bvand =>
+
+/-- `run_evaluate_typeof_apply_binary_uop` for the bit-vector bitwise and arithmetic operators
+and `concat`. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_bv
+    (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.bvand ∨ op = UserOp.bvor ∨ op = UserOp.bvxor ∨ op = UserOp.concat ∨
+      op = UserOp.bvadd ∨ op = UserOp.bvmul ∨ op = UserOp.bvsub ∨ op = UserOp.bvudiv ∨
+      op = UserOp.bvurem)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `bvand`
     have hBvAndNN :
         term_has_non_none_type
           (SmtTerm.bvand (__eo_to_smt y)
@@ -3335,8 +3430,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simpa [RuleProofs.eo_has_smt_translation] using hTrans
     have hRunAndNe :
         __eo_and (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_and_left_ne_stuck hRunAndNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3403,7 +3497,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | bvor =>
+  · -- `bvor`
     have hBvOrNN :
         term_has_non_none_type
           (SmtTerm.bvor (__eo_to_smt y)
@@ -3412,8 +3506,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simpa [RuleProofs.eo_has_smt_translation] using hTrans
     have hRunOrNe :
         __eo_or (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_or_left_ne_stuck hRunOrNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3480,7 +3573,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | bvxor =>
+  · -- `bvxor`
     have hBvXorNN :
         term_has_non_none_type
           (SmtTerm.bvxor (__eo_to_smt y)
@@ -3489,8 +3582,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simpa [RuleProofs.eo_has_smt_translation] using hTrans
     have hRunXorNe :
         __eo_xor (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_xor_left_ne_stuck hRunXorNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3557,7 +3649,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | concat =>
+  · -- `concat`
     have hConcatNN :
         term_has_non_none_type
           (SmtTerm.concat (__eo_to_smt y)
@@ -3566,8 +3658,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simpa [RuleProofs.eo_has_smt_translation] using hTrans
     have hRunConcatNe :
         __eo_concat (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_concat_left_ne_stuck hRunConcatNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3633,7 +3724,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_concat (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_concat, __eo_add, __eo_mk_apply]
-  | bvadd =>
+  · -- `bvadd`
     have hBvAddNN :
         term_has_non_none_type
           (SmtTerm.bvadd (__eo_to_smt y)
@@ -3644,8 +3735,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunAddNe :
         __eo_add (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_add_left_ne_stuck hRunAddNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3712,7 +3802,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | bvmul =>
+  · -- `bvmul`
     have hBvMulNN :
         term_has_non_none_type
           (SmtTerm.bvmul (__eo_to_smt y)
@@ -3723,8 +3813,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact hsimpa
     have hRunMulNe :
         __eo_mul (__run_evaluate y) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_mul_left_ne_stuck hRunMulNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -3791,7 +3880,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | bvsub =>
+  · -- `bvsub`
     have hBvSubNN :
         term_has_non_none_type
           (SmtTerm.bvsub (__eo_to_smt y)
@@ -3803,8 +3892,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunSubNe :
         __eo_add (__run_evaluate y)
             (__eo_neg (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_add_left_ne_stuck hRunSubNe
     have hRunNegXNe :
@@ -3882,7 +3970,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoBv, hXEoBv]
     simp [__eo_typeof_bvand, __eo_requires, __eo_eq,
       native_ite, native_teq, native_not]
-  | bvudiv =>
+  · -- `bvudiv`
     have hBvUdivNN :
         term_has_non_none_type
           (SmtTerm.bvudiv (__eo_to_smt y)
@@ -4000,7 +4088,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvudiv) y) x)) =
         __eo_typeof_bvand (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvurem =>
+  · -- `bvurem`
     have hBvUremNN :
         term_has_non_none_type
           (SmtTerm.bvurem (__eo_to_smt y)
@@ -4112,7 +4200,28 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvurem) y) x)) =
         __eo_typeof_bvand (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvult =>
+
+/-- `run_evaluate_typeof_apply_binary_uop` for the bit-vector comparisons and shifts. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_bv_cmp_shift
+    (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.bvult ∨ op = UserOp.bvugt ∨ op = UserOp.bvule ∨ op = UserOp.bvuge ∨
+      op = UserOp.bvslt ∨ op = UserOp.bvsle ∨ op = UserOp.bvsgt ∨ op = UserOp.bvsge ∨
+      op = UserOp.bvshl ∨ op = UserOp.bvlshr ∨ op = UserOp.bvashr)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `bvult`
     have hBvUltNN :
         term_has_non_none_type
           (SmtTerm.bvult (__eo_to_smt y)
@@ -4124,8 +4233,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunCmpNe :
         __eo_gt (__eo_to_z (__run_evaluate x))
             (__eo_to_z (__run_evaluate y)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (__eo_gt (__eo_to_z (__run_evaluate x))
@@ -4150,7 +4258,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (__eo_to_z (__run_evaluate y))) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvugt =>
+  · -- `bvugt`
     have hBvUgtNN :
         term_has_non_none_type
           (SmtTerm.bvugt (__eo_to_smt y)
@@ -4162,8 +4270,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunCmpNe :
         __eo_gt (__eo_to_z (__run_evaluate y))
             (__eo_to_z (__run_evaluate x)) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (__eo_gt (__eo_to_z (__run_evaluate y))
@@ -4188,7 +4295,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (__eo_to_z (__run_evaluate x))) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvule =>
+  · -- `bvule`
     have hBvUleNN :
         term_has_non_none_type
           (SmtTerm.bvule (__eo_to_smt y)
@@ -4201,8 +4308,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     let ry := __run_evaluate y
     have hRunOrNe :
         __eo_or (__eo_gt rx ry) (__eo_eq ry rx) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate, rx, ry] using hRunNe
+          Term.Stuck := hRunNe
     have hGtNe : __eo_gt rx ry ≠ Term.Stuck :=
       EvaluateProofInternal.eo_or_left_ne_stuck hRunOrNe
     have hEqNe : __eo_eq ry rx ≠ Term.Stuck :=
@@ -4233,7 +4339,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
           (__eo_or (__eo_gt rx ry) (__eo_eq ry rx)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvuge =>
+  · -- `bvuge`
     have hBvUgeNN :
         term_has_non_none_type
           (SmtTerm.bvuge (__eo_to_smt y)
@@ -4246,8 +4352,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     let ry := __run_evaluate y
     have hRunOrNe :
         __eo_or (__eo_gt ry rx) (__eo_eq ry rx) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate, rx, ry] using hRunNe
+          Term.Stuck := hRunNe
     have hGtNe : __eo_gt ry rx ≠ Term.Stuck :=
       EvaluateProofInternal.eo_or_left_ne_stuck hRunOrNe
     have hEqNe : __eo_eq ry rx ≠ Term.Stuck :=
@@ -4278,7 +4383,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
           (__eo_or (__eo_gt ry rx) (__eo_eq ry rx)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvslt =>
+  · -- `bvslt`
     have hBvSltNN :
         term_has_non_none_type
           (SmtTerm.bvslt (__eo_to_smt y)
@@ -4304,7 +4409,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck _ _ hRunCmpNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvslt) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvslt_eq])
         hBvSltNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
@@ -4320,7 +4425,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvslt) y) x)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvsle =>
+  · -- `bvsle`
     have hBvSleNN :
         term_has_non_none_type
           (SmtTerm.bvsle (__eo_to_smt y)
@@ -4355,7 +4460,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         hRunOrNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvsle) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvsle_eq])
         hBvSleNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
@@ -4371,7 +4476,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvsle) y) x)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvsgt =>
+  · -- `bvsgt`
     have hBvSgtNN :
         term_has_non_none_type
           (SmtTerm.bvsgt (__eo_to_smt y)
@@ -4397,7 +4502,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       exact EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck _ _ hRunCmpNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvsgt) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvsgt_eq])
         hBvSgtNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
@@ -4413,7 +4518,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvsgt) y) x)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvsge =>
+  · -- `bvsge`
     have hBvSgeNN :
         term_has_non_none_type
           (SmtTerm.bvsge (__eo_to_smt y)
@@ -4448,7 +4553,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         hRunOrNe
     rcases bv_binop_ret_args_of_non_none
         (op := SmtTerm.bvsge) (ret := SmtType.Bool)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvsge_eq])
         hBvSgeNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hRhsTy :
@@ -4464,7 +4569,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvsge) y) x)) =
         __eo_typeof_bvult (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvshl =>
+  · -- `bvshl`
     have hBvShlNN :
         term_has_non_none_type
           (SmtTerm.bvshl (__eo_to_smt y)
@@ -4476,7 +4581,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvshl) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvshl_eq])
         hBvShlNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYEoBv :=
@@ -4524,7 +4629,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvshl) y) x)) =
         __eo_typeof_bvand (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvlshr =>
+  · -- `bvlshr`
     have hBvLshrNN :
         term_has_non_none_type
           (SmtTerm.bvlshr (__eo_to_smt y)
@@ -4536,7 +4641,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvlshr) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvlshr_eq])
         hBvLshrNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYEoBv :=
@@ -4584,7 +4689,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvlshr) y) x)) =
         __eo_typeof_bvand (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | bvashr =>
+  · -- `bvashr`
     have hBvAshrNN :
         term_has_non_none_type
           (SmtTerm.bvashr (__eo_to_smt y)
@@ -4596,7 +4701,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rcases bv_binop_args_of_non_none
         (op := SmtTerm.bvashr) (t1 := __eo_to_smt y)
         (t2 := __eo_to_smt x)
-        (by rw [__smtx_typeof.eq_def] <;> simp only)
+        (by rw [typeof_bvashr_eq])
         hBvAshrNN with
       ⟨w, hYTyBv, hXTyBv⟩
     have hYEoBv :=
@@ -4641,7 +4746,27 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
               (Term.Apply (Term.UOp UserOp.bvashr) y) x)) =
         __eo_typeof_bvand (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hRhsTy]
-  | str_concat =>
+
+/-- `run_evaluate_typeof_apply_binary_uop` for the binary string operators. -/
+private theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_str
+    (op : UserOp) (y x : Term)
+    (hOp : op = UserOp.str_concat ∨ op = UserOp.str_at ∨ op = UserOp.str_prefixof ∨
+      op = UserOp.str_suffixof ∨ op = UserOp.str_contains ∨ op = UserOp.str_leq)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  rcases hOp with rfl | rfl | rfl | rfl | rfl | rfl
+  · -- `str_concat`
     have hConcatNN :
         term_has_non_none_type
           (SmtTerm.str_concat (__eo_to_smt y)
@@ -4650,8 +4775,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
       simpa [RuleProofs.eo_has_smt_translation] using hTrans
     have hRunConcatNe :
         __eo_concat (__run_evaluate y)
-            (__run_evaluate x) ≠ Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+            (__run_evaluate x) ≠ Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_concat_left_ne_stuck hRunConcatNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -4695,8 +4819,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hYSeqValid
-    have hUEq : __eo_eq UY UY = Term.Boolean true := by
-      cases UY <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq UY UY = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck UY hUNe
     have hYPres :=
       recY hYTrans hRunYNe
     have hXPres :=
@@ -4726,7 +4850,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoSeq, hXEoSeq]
     simp [__eo_typeof_str_concat, __eo_requires,
       hUEq, native_ite, native_teq, native_not]
-  | str_at =>
+  · -- `str_at`
     have hAtNN :
         term_has_non_none_type
           (SmtTerm.str_at (__eo_to_smt y)
@@ -4738,8 +4862,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     have hRunAtNe :
         __eo_extract (__run_evaluate y)
             (__run_evaluate x) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck :=
       EvaluateProofInternal.eo_extract_target_ne_stuck hRunAtNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
@@ -4785,7 +4908,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
           (__eo_typeof x)
     rw [hRunBodyTy, hYEoSeq, hXEoInt]
     rfl
-  | str_prefixof =>
+  · -- `str_prefixof`
     have hPrefixNN :
         term_has_non_none_type
           (SmtTerm.str_prefixof (__eo_to_smt y)
@@ -4833,16 +4956,15 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hYSeqValid
-    have hUEq : __eo_eq UY UY = Term.Boolean true := by
-      cases UY <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq UY UY = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck UY hUNe
     have hRunPrefixNe :
         __eo_eq (__run_evaluate y)
             (__eo_extract (__run_evaluate x)
               (Term.Numeral 0)
               (__eo_add (__eo_len (__run_evaluate y))
                 (Term.Numeral (-1 : native_Int)))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (__eo_eq (__run_evaluate y)
@@ -4864,7 +4986,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoSeq, hXEoSeq]
     simp [__eo_typeof_str_contains, __eo_requires,
       hUEq, native_ite, native_teq, native_not]
-  | str_suffixof =>
+  · -- `str_suffixof`
     have hSuffixNN :
         term_has_non_none_type
           (SmtTerm.str_suffixof (__eo_to_smt y)
@@ -4912,8 +5034,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hYSeqValid
-    have hUEq : __eo_eq UY UY = Term.Boolean true := by
-      cases UY <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq UY UY = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck UY hUNe
     have hRunSuffixNe :
         (let _v0 := __run_evaluate x
          let _v1 := __eo_len _v0
@@ -4923,8 +5045,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (__eo_add _v1 (__eo_neg (__eo_len _v2)))
             (__eo_add _v1
               (Term.Numeral (-1 : native_Int))))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (let _v0 := __run_evaluate x
@@ -4952,7 +5073,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoSeq, hXEoSeq]
     simp [__eo_typeof_str_contains, __eo_requires,
       hUEq, native_ite, native_teq, native_not]
-  | str_contains =>
+  · -- `str_contains`
     have hContainsNN :
         term_has_non_none_type
           (SmtTerm.str_contains (__eo_to_smt y)
@@ -5000,14 +5121,13 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hYSeqValid
-    have hUEq : __eo_eq UY UY = Term.Boolean true := by
-      cases UY <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq UY UY = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck UY hUNe
     have hRunContainsNe :
         __eo_not
             (__eo_is_neg
               (__eo_find (__run_evaluate y)
-                (__run_evaluate x))) ≠ Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+                (__run_evaluate x))) ≠ Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (__eo_not
@@ -5029,7 +5149,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
     rw [hRunBodyTy, hYEoSeq, hXEoSeq]
     simp [__eo_typeof_str_contains, __eo_requires,
       hUEq, native_ite, native_teq, native_not]
-  | str_leq =>
+  · -- `str_leq`
     have hLeqNN :
         term_has_non_none_type
           (SmtTerm.str_leq (__eo_to_smt y)
@@ -5069,24 +5189,21 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
             (__eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.str_leq)
                 (__run_evaluate y))
-              (__run_evaluate x)) ≠ Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+              (__run_evaluate x)) ≠ Term.Stuck := hRunNe
     have hRunYNe : __run_evaluate y ≠ Term.Stuck := by
       intro hStuck
       apply hRunLeqNe
       rw [hStuck]
-      cases hx : __run_evaluate x <;>
-        simp [__eo_is_str, __eo_is_str_internal, __eo_and,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
+      simp [__eo_is_str, __eo_is_str_internal, __eo_and,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
     have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
       intro hStuck
       apply hRunLeqNe
       rw [hStuck]
-      cases hy : __run_evaluate y <;>
-        simp [__eo_is_str, __eo_is_str_internal, __eo_and,
-          __eo_ite, __eo_mk_apply, native_and, native_not,
-          native_ite, native_teq]
+      simp [hRunYNe, __eo_is_str, __eo_is_str_internal, __eo_and,
+        __eo_ite, __eo_mk_apply, native_and, native_not,
+        native_ite, native_teq]
     have hYPres :=
       recY hYTrans hRunYNe
     have hXPres :=
@@ -5136,6 +5253,41 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
         __eo_typeof_str_lt (__eo_typeof y) (__eo_typeof x)
     rw [hRunBodyTy, hYEoChar, hXEoChar]
     rfl
+
+theorem EvaluateProofInternal.run_evaluate_typeof_apply_binary_uop
+    (op : UserOp) (y x : Term)
+    (recY : EvaluateProofInternal.RunEvaluateTypeofGoal y)
+    (recX : EvaluateProofInternal.RunEvaluateTypeofGoal x)
+    (hRun :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Apply (Term.Apply (Term.UOp op) y) x)
+    (hTrans : RuleProofs.eo_has_smt_translation
+      (Term.Apply (Term.Apply (Term.UOp op) y) x))
+    (hRunNe :
+      __run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x) ≠
+        Term.Stuck) :
+    __eo_typeof
+        (__run_evaluate (Term.Apply (Term.Apply (Term.UOp op) y) x)) =
+      __eo_typeof (Term.Apply (Term.Apply (Term.UOp op) y) x) := by
+  cases op with
+  | eq | and | or | xor | imp | plus | mult | neg =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_bool_arith _ y x (by simp)
+      recY recX hRun hTrans hRunNe
+  | lt | gt | leq | geq =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_arith_cmp _ y x (by simp)
+      recY recX hRun hTrans hRunNe
+  | div | mod | qdiv | qdiv_total | div_total | mod_total =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_arith_div _ y x (by simp)
+      recY recX hRun hTrans hRunNe
+  | bvand | bvor | bvxor | concat | bvadd | bvmul | bvsub | bvudiv | bvurem =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_bv _ y x (by simp)
+      recY recX hRun hTrans hRunNe
+  | bvult | bvugt | bvule | bvuge | bvslt | bvsle | bvsgt | bvsge | bvshl | bvlshr | bvashr =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_bv_cmp_shift _ y x (by simp)
+      recY recX hRun hTrans hRunNe
+  | str_concat | str_at | str_prefixof | str_suffixof | str_contains | str_leq =>
+    exact EvaluateProofInternal.run_evaluate_typeof_apply_binary_str _ y x (by simp)
+      recY recX hRun hTrans hRunNe
   | _ =>
     exact False.elim (hRun rfl)
 
@@ -5266,13 +5418,11 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
           __eo_typeof y := by
       rw [hBEoBool, ← hYEoEq]
       exact
-        EvaluateProofInternal.eo_typeof_ite_bool_same_of_ne_stuck
-          (__eo_typeof y) hYTypeNe
+        RuleProofs.eo_typeof_ite_bool_self (__eo_typeof y) hYTypeNe
     have hRunIteNe :
         __eo_ite (__run_evaluate b) (__run_evaluate y)
             (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     rcases EvaluateProofInternal.eo_ite_selected_nonstuck_of_nonstuck
         (__run_evaluate b) (__run_evaluate y)
         (__run_evaluate x) hRunIteNe with
@@ -5347,8 +5497,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
            __eo_extract (__run_evaluate b) runY
             (__eo_add (__eo_add runY (__run_evaluate x))
               (Term.Numeral (-1 : native_Int)))) ≠
-            Term.Stuck := by
-        simpa [__run_evaluate] using hRunNe
+            Term.Stuck := hRunNe
       have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
         EvaluateProofInternal.eo_extract_target_ne_stuck
           (by simpa using hRunSubstrNe)
@@ -5418,8 +5567,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hBSeqValid
-    have hUEq : __eo_eq U U = Term.Boolean true := by
-      cases U <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq U U = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck U hUNe
     have hRunReplaceNe :
         (let runB := __run_evaluate b
          let runY := __run_evaluate y
@@ -5432,8 +5581,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
               (__run_evaluate x))
             (__eo_extract runB
               (__eo_add idx (__eo_len runY)) (__eo_len runB)))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
       EvaluateProofInternal.eo_str_replace_body_source_ne_stuck_of_ne_stuck
         (__run_evaluate b) (__run_evaluate y)
@@ -5542,8 +5690,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hBSeqValid
-    have hUEq : __eo_eq U U = Term.Boolean true := by
-      cases U <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq U U = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck U hUNe
     have hXMatch :=
       TranslationProofs.eo_to_smt_typeof_matches_translation
         x hXTrans
@@ -5562,8 +5710,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
           (__eo_ite (__eo_gt (__run_evaluate x) lenS)
             (Term.Numeral (-1 : native_Int))
             (__eo_ite (__eo_is_neg find) find
-              (__eo_add x find)))) ≠ Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+              (__eo_add x find)))) ≠ Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
           (let lenS := __eo_len (__run_evaluate b)
@@ -5649,8 +5796,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
         TranslationProofs.eo_type_valid_rec, TranslationProofs.noNoneTy,
         __eo_to_smt_type, __smtx_typeof_guard, native_ite,
         native_Teq] using hBSeqValid
-    have hUEq : __eo_eq U U = Term.Boolean true := by
-      cases U <;> simp [__eo_eq, native_teq] at hUNe ⊢
+    have hUEq : __eo_eq U U = Term.Boolean true :=
+      RuleProofs.eo_eq_self_of_ne_stuck U hUNe
     have hYMatch :=
       TranslationProofs.eo_to_smt_typeof_matches_translation
         y hYTrans
@@ -5676,8 +5823,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_ternary_uop
                   (Term.Numeral (-1 : native_Int)))))
             (__eo_extract runB
               (__eo_add runY (__eo_len runX)) lenS))) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBNe : __run_evaluate b ≠ Term.Stuck :=
       EvaluateProofInternal.eo_str_update_body_source_ne_stuck_of_ne_stuck
         (__run_evaluate b) (__run_evaluate y)
@@ -5839,7 +5985,11 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop1
           Term.Stuck := by
       intro hStuck
       apply hRunNe
-      simp [__run_evaluate, __eo_is_z, __eo_is_z_internal,
+      show __eo_ite (__eo_and (__eo_is_z (Term.Numeral i))
+          (__eo_not (__eo_is_neg (Term.Numeral i))))
+        (__bv_eval_concat (__eo_list_repeat (Term.UOp UserOp.concat) (__run_evaluate x)
+          (Term.Numeral i))) _ = Term.Stuck
+      simp [__eo_is_z, __eo_is_z_internal,
         __eo_is_neg, __eo_not, __eo_and, __eo_ite, native_ite,
         native_teq, native_and, native_not, SmtEval.native_not,
         hiNotNeg, hStuck]
@@ -5925,8 +6075,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop1
             (__eo_add
               (__bv_bitwidth (__eo_typeof (__run_evaluate x)))
               (Term.Numeral i))
-            (__eo_to_z (__run_evaluate x)) ≠ Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+            (__eo_to_z (__run_evaluate x)) ≠ Term.Stuck := hRunNe
     have hRunToZNe :
         __eo_to_z (__run_evaluate x) ≠ Term.Stuck :=
       EvaluateProofInternal.eo_to_bin_value_ne_stuck hRunZeroNe
@@ -5999,9 +6148,8 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop1
       EvaluateProofInternal.eo_typeof_eq_bitvec_of_smt_bitvec x w hxSmtTy
     have hRunSignNe :
         EvaluateProofInternal.eo_eval_sign_extend_rhs (__run_evaluate x)
-            (Term.Numeral i) ≠ Term.Stuck := by
-      simpa [__run_evaluate, EvaluateProofInternal.eo_eval_sign_extend_rhs] using
-        hRunNe
+            (Term.Numeral i) ≠ Term.Stuck :=
+      hRunNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck := by
       intro hStuck
       apply hRunSignNe
@@ -6120,8 +6268,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop1
         (hXMatch.symm.trans hxSmtTy)
     have hRunToBvNe :
         __eo_to_bin (Term.Numeral i) (__run_evaluate x) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunBodyTy :
         __eo_typeof
             (__eo_to_bin (Term.Numeral i)
@@ -6182,8 +6329,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_apply_uop2
     have hRunExtNe :
         __eo_extract (__run_evaluate x)
             (Term.Numeral j) (Term.Numeral i) ≠
-          Term.Stuck := by
-      simpa [__run_evaluate] using hRunNe
+          Term.Stuck := hRunNe
     have hRunXNe : __run_evaluate x ≠ Term.Stuck :=
       EvaluateProofInternal.eo_extract_target_ne_stuck hRunExtNe
     have hXPres :=
@@ -6300,6 +6446,7 @@ theorem EvaluateProofInternal.run_evaluate_typeof_eq_of_has_smt_translation_and_
     | _ =>
         exact False.elim (hRun rfl)
 termination_by sizeOf t
+decreasing_by all_goals (subst_vars; first | assumption | simp +arith)
 
 theorem EvaluateProofInternal.eo_prog_evaluate_typeof_bool_of_has_smt_translation
     (t : Term)

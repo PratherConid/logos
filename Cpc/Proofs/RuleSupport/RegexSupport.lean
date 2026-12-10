@@ -77,11 +77,13 @@ theorem native_re_nullable_mk_union (r s : SmtRegLan) :
       simp
     · simp [native_re_nullable]
 
-private theorem native_re_mk_union_self (r : SmtRegLan) :
+/-- The union of a regular language with itself is that language. -/
+theorem native_re_mk_union_self (r : SmtRegLan) :
     native_re_mk_union r r = r := by
   cases r <;> simp [native_re_mk_union, native_re_union]
 
-private theorem native_re_mk_union_eq_union_of_ne
+/-- `native_re_mk_union` builds the plain union of two distinct nonempty languages. -/
+theorem native_re_mk_union_eq_union_of_ne
     (r s : SmtRegLan) :
     r ≠ SmtRegLan.empty ->
     s ≠ SmtRegLan.empty ->
@@ -120,7 +122,8 @@ theorem native_re_mk_inter_self (r : SmtRegLan) :
     native_re_mk_inter r r = r := by
   cases r <;> simp [native_re_mk_inter, native_re_inter]
 
-private theorem native_re_mk_inter_eq_inter_of_ne
+/-- `native_re_mk_inter` builds the plain intersection of two distinct nonempty languages. -/
+theorem native_re_mk_inter_eq_inter_of_ne
     (r s : SmtRegLan) :
     r ≠ SmtRegLan.empty ->
     s ≠ SmtRegLan.empty ->
@@ -195,7 +198,9 @@ theorem nativeListInRe_mk_concat_epsilon_right
       nativeListInRe xs r := by
   cases r <;> simp [native_re_mk_concat, native_re_concat, nativeListInRe_empty]
 
-private theorem native_re_mk_concat_eq_concat_of_ne
+/-- `native_re_mk_concat` builds the plain concatenation when neither side is empty or
+`epsilon`. -/
+theorem native_re_mk_concat_eq_concat_of_ne
     (r s : SmtRegLan) :
     r ≠ SmtRegLan.empty ->
     s ≠ SmtRegLan.empty ->

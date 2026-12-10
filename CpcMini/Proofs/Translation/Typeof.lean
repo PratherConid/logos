@@ -32,24 +32,6 @@ private theorem eo_typeof_eq_self_of_not_stuck
       SmtEval.native_not]
   exact False.elim (hA rfl)
 
-/-- A translated datatype-constructor application type is never an SMT function type. -/
-private theorem smtx_typeof_guard_dtc_app_ne_fun
-    (T U A B : SmtType) :
-    __smtx_typeof_guard T (__smtx_typeof_guard U (SmtType.DtcAppType T U)) ≠ SmtType.FunType A B := by
-  cases T <;> cases U <;> simp [__smtx_typeof_guard, native_ite, native_Teq]
-
-/-- A translated function type is never an SMT constructor-application type. -/
-private theorem smtx_typeof_guard_fun_ne_dtc_app
-    (T U A B : SmtType) :
-    __smtx_typeof_guard T (__smtx_typeof_guard U (SmtType.FunType T U)) ≠ SmtType.DtcAppType A B := by
-  cases T <;> cases U <;> simp [__smtx_typeof_guard, native_ite, native_Teq]
-
-/-- A translated sequence type is never an SMT constructor-application type. -/
-private theorem smtx_typeof_guard_seq_ne_dtc_app
-    (T A B : SmtType) :
-    __smtx_typeof_guard T (SmtType.Seq T) ≠ SmtType.DtcAppType A B := by
-  cases T <;> simp [__smtx_typeof_guard, native_ite, native_Teq]
-
 /-- Derives `eo_typeof_bool` from `smt_bool`. -/
 private theorem eo_to_smt_type_eq_bool
     {T : Term} :
@@ -145,11 +127,8 @@ private theorem smtx_typeof_eq_operands_of_non_none
     __smtx_typeof t1 = __smtx_typeof t2 ∧
       __smtx_typeof t1 ≠ SmtType.None := by
   unfold term_has_non_none_type at ht
-  cases h1 : __smtx_typeof t1 <;> cases h2 : __smtx_typeof t2 <;>
-    simp [__smtx_typeof, __smtx_typeof_eq, __smtx_typeof_guard,
-      native_ite, native_Teq, h1, h2] at ht ⊢
-  all_goals
-    exact ht
+  rw [typeof_eq_eq] at ht
+  exact TranslationProofs.smtx_typeof_eq_non_none ht
 
 /-- Computes EO typing for generic double applications. -/
 private theorem eo_typeof_double_apply_generic
@@ -764,8 +743,9 @@ private theorem eo_type_valid_drop_refs_of_not_ref
   | Apply f x =>
       cases f with
       | UOp op =>
-          cases op <;> cases x <;>
-            simp [TranslationProofs.eo_type_valid_rec] at h ⊢ <;> assumption
+          cases op <;> try (simp [TranslationProofs.eo_type_valid_rec] at h ⊢ <;> assumption)
+          case BitVec =>
+            cases x <;> simp [TranslationProofs.eo_type_valid_rec] at h ⊢ <;> assumption
       | Apply g y =>
           cases g <;> simp [TranslationProofs.eo_type_valid_rec] at h ⊢ <;> assumption
       | _ => simp [TranslationProofs.eo_type_valid_rec] at h
@@ -919,7 +899,7 @@ private theorem eo_to_smt_type_typeof_dt_cons_rec_of_valid
       have hEq :
           __eo_typeof_dt_cons_rec T (Datatype.sum c d) (native_nat_succ i) =
             __eo_typeof_dt_cons_rec T d i := by
-        cases T <;> cases c <;> simp [__eo_typeof_dt_cons_rec]
+        by_cases hStuck : T = Term.Stuck <;> simp [__eo_typeof_dt_cons_rec, hStuck]
       rw [hEq]
       simpa [__eo_to_smt_datatype, __smtx_typeof_dt_cons_rec] using
         eo_to_smt_type_typeof_dt_cons_rec_of_valid hT hD.2 hNN'

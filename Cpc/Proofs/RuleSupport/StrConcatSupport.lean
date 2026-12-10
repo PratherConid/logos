@@ -146,13 +146,6 @@ theorem strConcat_eval_seq_empty_typeof
       SmtValue.Seq (SmtSeq.empty T) :=
   eval_seq_empty_typeof M x T hxTy
 
-theorem strConcat_is_list_nil_seq_empty_typeof_of_seq
-    (x : Term) (T : SmtType)
-    (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :
-    __eo_is_list_nil (Term.UOp UserOp.str_concat)
-      (__seq_empty (__eo_typeof x)) = Term.Boolean true :=
-  eo_is_list_nil_str_concat_seq_empty_typeof_of_seq x T hxTy
-
 theorem strConcat_smt_value_rel_right_empty_typeof
     (M : SmtModel) (hM : model_wf M) (x : Term) (T : SmtType)
     (hxTy : __smtx_typeof (__eo_to_smt x) = SmtType.Seq T) :

@@ -198,7 +198,7 @@ theorem eo_requires_body_ne_stuck_of_ne_stuck
   __eo_requires x y z ≠ Term.Stuck ->
   z ≠ Term.Stuck := by
   intro hReq
-  have hxy : x = y := eo_requires_arg_eq_of_ne_stuck hReq
+  have hxy : x = y := eo_requires_args_eq hReq
   by_cases hxSt : x = Term.Stuck
   · subst x
     subst y
@@ -209,22 +209,6 @@ theorem eo_requires_body_ne_stuck_of_ne_stuck
       simp [__eo_requires, hxy, native_teq, native_ite, native_not,
         SmtEval.native_not]
     exact hReq hReqSt
-
-theorem eo_and_true
-    {x y : Term} :
-  __eo_and x y = Term.Boolean true ->
-  x = Term.Boolean true ∧ y = Term.Boolean true := by
-  intro h
-  -- Only the Boolean arm of `__eo_and` can give `true`: split on its arms, not on
-  -- every pair of `Term` constructors.
-  unfold __eo_and at h
-  split at h
-  · rename_i b1 b2
-    cases b1 <;> cases b2 <;> simp [SmtEval.native_and] at h ⊢
-  · rename_i w1 n1 w2 n2
-    by_cases hw : w1 = w2 <;>
-      simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not, hw] at h
-  · cases h
 
 theorem eo_eq_true_eq
     {x y : Term} :
@@ -251,7 +235,7 @@ theorem is_eq_maybe_to_real_true
     simp [__is_eq_maybe_to_real] at h
   by_cases hdSt : d = Term.Stuck
   · subst d
-    cases x <;> simp [__is_eq_maybe_to_real] at h
+    simp [__is_eq_maybe_to_real] at h
   by_cases hxd : x = d
   · exact Or.inl hxd
   · right
@@ -264,23 +248,24 @@ theorem is_eq_maybe_to_real_true
       simp [__eo_eq, native_teq, hdx]
     have hL1 : __eo_l_1___is_eq_maybe_to_real x d = Term.Boolean true := by
       simpa [__is_eq_maybe_to_real, __eo_ite, native_ite, hIteFalse, hIteTrueFalse] using h
-    cases x with
-    | Apply f z =>
-        cases f with
-        | UOp op =>
-            cases op <;> simp [__eo_l_1___is_eq_maybe_to_real, __eo_requires,
-              __eo_eq, native_teq, native_ite, native_not, SmtEval.native_not] at hL1 ⊢
-            by_cases hzSt : z = Term.Stuck
-            · subst z
-              simp at hL1
-            · by_cases hzd : z = d
-              · exact hzd
-              · have hdz : ¬d = z := by
-                  intro hdz
-                  exact hzd hdz.symm
-                simp [hdz] at hL1
-        | _ => simp [__eo_l_1___is_eq_maybe_to_real] at hL1
-    | _ => simp [__eo_l_1___is_eq_maybe_to_real] at hL1
+    -- Only the `to_real` arm of `__eo_l_1___is_eq_maybe_to_real` can give `true`: split on
+    -- its arms, not on the term, its head and every operator.
+    unfold __eo_l_1___is_eq_maybe_to_real at hL1
+    split at hL1
+    · cases hL1
+    · rename_i z _
+      simp [__eo_requires, __eo_eq, native_teq, native_ite, native_not,
+        SmtEval.native_not] at hL1 ⊢
+      by_cases hzSt : z = Term.Stuck
+      · subst z
+        simp at hL1
+      · by_cases hzd : z = d
+        · exact hzd
+        · have hdz : ¬d = z := by
+            intro hdz
+            exact hzd hdz.symm
+          simp [hdz] at hL1
+    · cases hL1
 
 theorem native_to_real_neg
     (n : native_Int) :
@@ -498,17 +483,16 @@ theorem arith_atom_denote_real_eq_of_smt_value_rel
     (__smtx_model_eval M (__eo_to_smt b)) ->
   arith_atom_denote_real M a = arith_atom_denote_real M b := by
   intro hRel
-  unfold RuleProofs.smt_value_rel at hRel
   unfold arith_atom_denote_real
-  cases hA : __smtx_model_eval M (__eo_to_smt a) <;>
-    cases hB : __smtx_model_eval M (__eo_to_smt b) <;>
-    simp [__smtx_model_eval_eq, native_veq, __smtx_to_real_coerce, hA, hB] at hRel ⊢
-  all_goals
-    try subst_vars
-    try rfl
-    try exact hRel
-    try exact hRel.symm
-    try exact False.elim hRel
+  -- Related values are equal, except a pair of regular languages: both of those coerce to
+  -- `NotValue`.
+  by_cases hReg :
+      ∃ r1 r2, __smtx_model_eval M (__eo_to_smt a) = SmtValue.RegLan r1 ∧
+        __smtx_model_eval M (__eo_to_smt b) = SmtValue.RegLan r2
+  · rcases hReg with ⟨r1, r2, hA, hB⟩
+    rw [hA, hB]
+    rfl
+  · rw [(RuleProofs.smt_value_rel_iff_eq _ _ hReg).mp hRel]
 
 theorem arith_atom_denote_real_of_to_q
     (M : SmtModel) (t : Term) (q : native_Rat) :
@@ -683,13 +667,15 @@ theorem eo_or_false
   __eo_or x y = Term.Boolean false ->
   x = Term.Boolean false ∧ y = Term.Boolean false := by
   intro h
-  cases x <;> cases y <;>
-    simp [__eo_or, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp [SmtEval.native_or] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
+  -- Only the Boolean arm of `__eo_or` can give `false`: split on its arms, not on
+  -- every pair of `Term` constructors.
+  unfold __eo_or at h
+  split at h
+  · simpa [SmtEval.native_or] using h
+  · rename_i w1 n1 w2 n2
+    by_cases hw : w1 = w2 <;>
+      simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not, hw] at h
+  · cases h
 
 theorem eo_eq_false_ne
     {x y : Term} :
@@ -725,7 +711,7 @@ theorem is_poly_norm_rel_consts_true_info
           Term.Boolean true ∧
         __is_poly_norm_rel_consts_rel (Term.Apply (Term.Apply r cx) cy) =
           Term.Boolean true := by
-    exact eo_and_true (by simpa [__is_poly_norm_rel_consts] using h)
+    exact eo_and_eq_true_both (by simpa [__is_poly_norm_rel_consts] using h)
   have hOrFalse :
       __eo_or
           (__eo_eq (__eo_to_q cx) (Term.Rational (native_mk_rational 0 1)))
@@ -773,8 +759,8 @@ theorem same_sign_of_is_poly_norm_rel_consts_rel_true_lt
   have hSignEq :
       arith_poly_norm_rel_const_sign cx =
         arith_poly_norm_rel_const_sign cy := by
-    exact eo_eq_true_eq (by
-      simpa [__is_poly_norm_rel_consts_rel, arith_poly_norm_rel_const_sign] using hRel)
+    exact (support_eq_of_eo_eq_true _ _ (by
+      simpa [__is_poly_norm_rel_consts_rel, arith_poly_norm_rel_const_sign] using hRel)).symm
   rw [arith_poly_norm_rel_const_sign_of_to_q cx c hcx,
     arith_poly_norm_rel_const_sign_of_to_q cy d hcy] at hSignEq
   exact rat_same_sign_of_sign_term_eq hSignEq hc0 hd0
@@ -1442,6 +1428,19 @@ theorem arith_atom_denote_real_of_scaled_factor
     simp [hCx, hX, hOne, __smtx_model_eval_mult, 
       ]
 
+/-- `__is_poly_norm_rel_consts_rel` is `true` only for the five arithmetic relations. -/
+private theorem rel_eq_of_is_poly_norm_rel_consts_rel_true {r cx cy : Term}
+    (h : __is_poly_norm_rel_consts_rel (Term.Apply (Term.Apply r cx) cy) = Term.Boolean true) :
+    r = Term.UOp UserOp.eq ∨ r = Term.UOp UserOp.lt ∨ r = Term.UOp UserOp.leq ∨
+      r = Term.UOp UserOp.gt ∨ r = Term.UOp UserOp.geq := by
+  -- Split on the arms, not on the head and every operator. In each relation's arm the
+  -- equation of the shapes gives `r`; the `Stuck` and last arms contradict `h`.
+  unfold __is_poly_norm_rel_consts_rel at h
+  split at h
+  all_goals first
+    | (rename_i hShape; cases hShape <;> simp)
+    | cases h
+
 theorem arith_rel_smt_value_rel_of_scaled
     (M : SmtModel)
     (r cx cy x1 x2 y1 y2 : Term) (c d : native_Rat) (qx qy : native_Real)
@@ -1508,84 +1507,77 @@ theorem arith_rel_smt_value_rel_of_scaled
       have hcx : (c : native_Real) * qx = 0 := by
         rw [hScaled', hy0, mul_zero]
       exact (rat_scaled_zero_iff hc0').mp hcx
-  cases r
-  case UOp op =>
-    cases op
-    case eq =>
-      have hBool :
-          native_req qx (native_mk_real 0 1) =
-            native_req qy (native_mk_real 0 1) := by
-        rw [native_mk_real_zero]
-        exact native_qeq_zero_eq_of_iff hZeroIff
-      rw [hEqX, hEqY, hBool]
-      exact RuleProofs.smt_value_rel_refl _
-    case lt =>
-      have hSameSign :=
-        same_sign_of_is_poly_norm_rel_consts_rel_true_lt
-          hConstsRel hCx hCy hc0 hd0
-      have hSigns :
-          (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
-        rcases hSameSign with hPos | hNeg
-        · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
-        · exact rat_same_sign_core_neg hScaled' (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
-      have hBool :
-          native_rlt qx (native_mk_real 0 1) =
-            native_rlt qy (native_mk_real 0 1) := by
-        rw [native_mk_real_zero]
-        exact native_qlt_zero_eq_of_iff hSigns.1
-      rw [hLtX, hLtY, hBool]
-      exact RuleProofs.smt_value_rel_refl _
-    case leq =>
-      have hSameSign :=
-        same_sign_of_is_poly_norm_rel_consts_rel_true_leq
-          hConstsRel hCx hCy hc0 hd0
-      have hSigns :
-          (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
-        rcases hSameSign with hPos | hNeg
-        · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
-        · exact rat_same_sign_core_neg hScaled' (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
-      have hBool :
-          native_rleq qx (native_mk_real 0 1) =
-            native_rleq qy (native_mk_real 0 1) := by
-        rw [native_mk_real_zero]
-        exact native_qleq_zero_eq_of_sign hSigns.1 hSigns.2.2
-      rw [hLeX, hLeY, hBool]
-      exact RuleProofs.smt_value_rel_refl _
-    case gt =>
-      have hSameSign :=
-        same_sign_of_is_poly_norm_rel_consts_rel_true_gt
-          hConstsRel hCx hCy hc0 hd0
-      have hSigns :
-          (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
-        rcases hSameSign with hPos | hNeg
-        · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
-        · exact rat_same_sign_core_neg hScaled' (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
-      have hBool :
-          native_rlt (native_mk_real 0 1) qx =
-            native_rlt (native_mk_real 0 1) qy := by
-        rw [native_mk_real_zero]
-        exact native_qgt_zero_eq_of_iff hSigns.2.1
-      rw [hGtX, hGtY, hBool]
-      exact RuleProofs.smt_value_rel_refl _
-    case geq =>
-      have hSameSign :=
-        same_sign_of_is_poly_norm_rel_consts_rel_true_geq
-          hConstsRel hCx hCy hc0 hd0
-      have hSigns :
-          (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
-        rcases hSameSign with hPos | hNeg
-        · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
-        · exact rat_same_sign_core_neg hScaled' (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
-      have hBool :
-          native_rleq (native_mk_real 0 1) qx =
-            native_rleq (native_mk_real 0 1) qy := by
-        rw [native_mk_real_zero]
-        exact native_qgeq_zero_eq_of_sign hSigns.2.1 hSigns.2.2
-      rw [hGeX, hGeY, hBool]
-      exact RuleProofs.smt_value_rel_refl _
-    all_goals
-      exfalso
-      simp [__is_poly_norm_rel_consts_rel] at hConstsRel
-  all_goals
-    exfalso
-    simp [__is_poly_norm_rel_consts_rel] at hConstsRel
+  -- Only the five relations make `__is_poly_norm_rel_consts_rel` true.
+  rcases rel_eq_of_is_poly_norm_rel_consts_rel_true hConstsRel with
+    rfl | rfl | rfl | rfl | rfl
+  · have hBool :
+        native_req qx (native_mk_real 0 1) =
+          native_req qy (native_mk_real 0 1) := by
+      rw [native_mk_real_zero]
+      exact native_qeq_zero_eq_of_iff hZeroIff
+    rw [hEqX, hEqY, hBool]
+    exact RuleProofs.smt_value_rel_refl _
+  · have hSameSign :=
+      same_sign_of_is_poly_norm_rel_consts_rel_true_lt
+        hConstsRel hCx hCy hc0 hd0
+    have hSigns :
+        (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
+      rcases hSameSign with hPos | hNeg
+      · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
+      · exact rat_same_sign_core_neg hScaled'
+          (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
+    have hBool :
+        native_rlt qx (native_mk_real 0 1) =
+          native_rlt qy (native_mk_real 0 1) := by
+      rw [native_mk_real_zero]
+      exact native_qlt_zero_eq_of_iff hSigns.1
+    rw [hLtX, hLtY, hBool]
+    exact RuleProofs.smt_value_rel_refl _
+  · have hSameSign :=
+      same_sign_of_is_poly_norm_rel_consts_rel_true_leq
+        hConstsRel hCx hCy hc0 hd0
+    have hSigns :
+        (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
+      rcases hSameSign with hPos | hNeg
+      · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
+      · exact rat_same_sign_core_neg hScaled'
+          (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
+    have hBool :
+        native_rleq qx (native_mk_real 0 1) =
+          native_rleq qy (native_mk_real 0 1) := by
+      rw [native_mk_real_zero]
+      exact native_qleq_zero_eq_of_sign hSigns.1 hSigns.2.2
+    rw [hLeX, hLeY, hBool]
+    exact RuleProofs.smt_value_rel_refl _
+  · have hSameSign :=
+      same_sign_of_is_poly_norm_rel_consts_rel_true_gt
+        hConstsRel hCx hCy hc0 hd0
+    have hSigns :
+        (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
+      rcases hSameSign with hPos | hNeg
+      · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
+      · exact rat_same_sign_core_neg hScaled'
+          (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
+    have hBool :
+        native_rlt (native_mk_real 0 1) qx =
+          native_rlt (native_mk_real 0 1) qy := by
+      rw [native_mk_real_zero]
+      exact native_qgt_zero_eq_of_iff hSigns.2.1
+    rw [hGtX, hGtY, hBool]
+    exact RuleProofs.smt_value_rel_refl _
+  · have hSameSign :=
+      same_sign_of_is_poly_norm_rel_consts_rel_true_geq
+        hConstsRel hCx hCy hc0 hd0
+    have hSigns :
+        (qx < 0 ↔ qy < 0) ∧ (0 < qx ↔ 0 < qy) ∧ (qx = 0 ↔ qy = 0) := by
+      rcases hSameSign with hPos | hNeg
+      · exact rat_same_sign_core_pos hScaled' (Rat.cast_pos.mpr hPos.1) (Rat.cast_pos.mpr hPos.2)
+      · exact rat_same_sign_core_neg hScaled'
+          (Rat.cast_lt_zero.mpr hNeg.1) (Rat.cast_lt_zero.mpr hNeg.2)
+    have hBool :
+        native_rleq (native_mk_real 0 1) qx =
+          native_rleq (native_mk_real 0 1) qy := by
+      rw [native_mk_real_zero]
+      exact native_qgeq_zero_eq_of_sign hSigns.2.1 hSigns.2.2
+    rw [hGeX, hGeY, hBool]
+    exact RuleProofs.smt_value_rel_refl _

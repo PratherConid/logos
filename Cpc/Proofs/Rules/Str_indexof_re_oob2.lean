@@ -80,10 +80,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem prog_str_indexof_re_oob2_info
     (t r n P : Term)
     (hProg : __eo_prog_str_indexof_re_oob2 t r n (Proof.pf P) ≠
@@ -201,7 +197,7 @@ private theorem facts___eo_prog_str_indexof_re_oob2_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_gt_eq,
           model_eval_numeral_eq, hNEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_eq, native_veq, native_zlt] using hEval
   have hEvalEq :

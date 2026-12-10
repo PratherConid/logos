@@ -22,12 +22,6 @@ private theorem prog_ite_false_cond_eq_of_ne_stuck (x1 y1 : Term) :
   intro hX1 hY1
   simp only [__eo_prog_ite_false_cond]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
 private theorem branch_types_of_prog_ite_false_cond_bool (x1 y1 : Term) :
     x1 ≠ Term.Stuck ->
     y1 ≠ Term.Stuck ->
@@ -38,7 +32,7 @@ private theorem branch_types_of_prog_ite_false_cond_bool (x1 y1 : Term) :
   change __eo_typeof_eq
     (__eo_typeof_ite Term.Bool (__eo_typeof x1) (__eo_typeof y1))
     (__eo_typeof y1) = Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same
+  rcases RuleProofs.eo_typeof_eq_bool_same
       (__eo_typeof_ite Term.Bool (__eo_typeof x1) (__eo_typeof y1))
       (__eo_typeof y1) hTy with ⟨_hIteEq, hIteNonStuck⟩
   -- Invert the `ite` type check with the shared lemma, not a split on both branch types.

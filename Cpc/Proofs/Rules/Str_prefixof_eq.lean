@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -29,26 +30,6 @@ private abbrev prefixEqRhs (s t : Term) : Term :=
 private abbrev prefixEqConclusion (s t : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (prefixEqLhs s t)) (prefixEqRhs s t)
 
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -69,10 +50,6 @@ private theorem smtx_typeof_of_eo_seq
   simpa using hTyRaw.trans
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_extract_zero_nat_any
     (xs : List SmtValue) (n : Nat) :
@@ -247,7 +224,7 @@ private theorem facts___eo_prog_str_prefixof_eq_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
-          hSEval, hTEval, smtx_eval_boolean_term_eq] at hEval
+          hSEval, hTEval, RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq (Int.ofNat (native_unpack_seq sy).length)
               (Int.ofNat (native_unpack_seq sx).length) = true := by
@@ -336,7 +313,7 @@ by
                             __eo_typeof a2 = Term.Apply Term.Seq T := by
                         change __eo_typeof_str_contains (__eo_typeof a1)
                             (__eo_typeof a2) ≠ Term.Stuck at hLhsNotStuck
-                        exact eo_typeof_str_contains_args_of_ne_stuck
+                        exact RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
                           (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
                       refine ⟨?_, ?_⟩
                       · intro hTrue

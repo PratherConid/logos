@@ -71,26 +71,6 @@ abbrev posConclusion (r m a b : Term) : Term :=
 abbrev negConclusion (r m a b : Term) : Term :=
   __arith_rel_inv r (scale m a) (scale m b)
 
-private theorem eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
-    (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x :=
-  CnfSupport.mk_apply_eq_apply (CnfSupport.mk_apply_ne_stuck_left h)
-    (CnfSupport.mk_apply_ne_stuck_right h)
-
-private theorem eo_mk_apply_fun_ne_stuck_of_ne_stuck (f x : Term)
-    (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    f ≠ Term.Stuck := by
-  intro hf
-  subst f
-  simp [__eo_mk_apply] at h
-
-private theorem eo_mk_apply_arg_ne_stuck_of_ne_stuck (f x : Term)
-    (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    x ≠ Term.Stuck := by
-  intro hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
-
 private theorem scale_mk_eq_of_ne_stuck (m x : Term)
     (h :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.mult) m)
@@ -102,9 +82,9 @@ private theorem scale_mk_eq_of_ne_stuck (m x : Term)
   have hInner :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.mult) x) (arithOne m) ≠
         Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hInner]
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ h
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ h]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hInner]
 
 private theorem arith_rel_inv_left_ne_stuck_of_ne_stuck (r x y : Term)
     (h : __arith_rel_inv r x y ≠ Term.Stuck) :
@@ -162,13 +142,13 @@ private theorem mk_arith_mult_pos_eq_of_ne_stuck
   rw [hUnfold] at h ⊢
   have hFun :
       __eo_mk_apply r lhsMk ≠ Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ h
   have hLhs : lhsMk ≠ Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hFun
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hFun
   have hRhs : rhsMk ≠ Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hFun]
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ h
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ h]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hFun]
   change Term.Apply (Term.Apply r lhsMk) rhsMk =
     Term.Apply (Term.Apply r (scale m a)) (scale m b)
   rw [show lhsMk = scale m a by
@@ -248,7 +228,7 @@ private theorem prog_arith_mult_pos_eq_of_ne_stuck
   simp [__eo_prog_arith_mult_pos] at h ⊢
   have hConcl :
       __mk_arith_mult_pos m (Term.Apply (Term.Apply r a) b) ≠ Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ h
   have hImp :
       __eo_mk_apply (Term.UOp UserOp.imp)
           (__eo_mk_apply
@@ -257,7 +237,7 @@ private theorem prog_arith_mult_pos_eq_of_ne_stuck
             (Term.Apply (Term.Apply (Term.UOp UserOp.and)
               (Term.Apply (Term.Apply r a) b)) (Term.Boolean true))) ≠
         Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ h
   have hAnte :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.and)
@@ -265,21 +245,21 @@ private theorem prog_arith_mult_pos_eq_of_ne_stuck
           (Term.Apply (Term.Apply (Term.UOp UserOp.and)
             (Term.Apply (Term.Apply r a) b)) (Term.Boolean true)) ≠
         Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hImp
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hImp
   have hAnd :
       __eo_mk_apply (Term.UOp UserOp.and)
         (__eo_mk_apply (Term.Apply (Term.UOp UserOp.gt) m) (arithZero m)) ≠
         Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hAnte
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hAnte
   have hSign :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.gt) m) (arithZero m) ≠
         Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hAnd
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hImp]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hAnte]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hAnd]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hSign]
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hAnd
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ h]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hImp]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hAnte]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hAnd]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hSign]
   rw [mk_arith_mult_pos_eq_of_ne_stuck m r a b hRel hConcl]
 
 private theorem prog_arith_mult_neg_eq_of_ne_stuck
@@ -298,7 +278,7 @@ private theorem prog_arith_mult_neg_eq_of_ne_stuck
   simp [__eo_prog_arith_mult_neg] at h ⊢
   have hConcl :
       __mk_arith_mult_neg m (Term.Apply (Term.Apply r a) b) ≠ Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ h
   have hImp :
       __eo_mk_apply (Term.UOp UserOp.imp)
           (__eo_mk_apply
@@ -307,7 +287,7 @@ private theorem prog_arith_mult_neg_eq_of_ne_stuck
             (Term.Apply (Term.Apply (Term.UOp UserOp.and)
               (Term.Apply (Term.Apply r a) b)) (Term.Boolean true))) ≠
         Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ h
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ h
   have hAnte :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.and)
@@ -315,21 +295,21 @@ private theorem prog_arith_mult_neg_eq_of_ne_stuck
           (Term.Apply (Term.Apply (Term.UOp UserOp.and)
             (Term.Apply (Term.Apply r a) b)) (Term.Boolean true)) ≠
         Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hImp
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hImp
   have hAnd :
       __eo_mk_apply (Term.UOp UserOp.and)
         (__eo_mk_apply (Term.Apply (Term.UOp UserOp.lt) m) (arithZero m)) ≠
         Term.Stuck :=
-    eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hAnte
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hAnte
   have hSign :
       __eo_mk_apply (Term.Apply (Term.UOp UserOp.lt) m) (arithZero m) ≠
         Term.Stuck :=
-    eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hAnd
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hImp]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hAnte]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hAnd]
-  rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hSign]
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hAnd
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ h]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hImp]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hAnte]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hAnd]
+  rw [eo_mk_apply_apply_eq_of_ne_stuck _ _ hSign]
   rw [mk_arith_mult_neg_eq_of_ne_stuck m r a b hConcl]
 
 theorem native_to_real_lt_eq (a b : native_Int) :
@@ -579,13 +559,12 @@ private theorem arith_one_denote
   rcases hTy with hTy | hTy
   · have hToQ :
         __eo_to_q (arithOne m) = Term.Rational (native_mk_rational 1 1) := by
-      simp [arithOne, __eo_nil, __eo_nil_mult, __arith_mk_one, hTy,
-        __eo_to_q, native_to_real_one]
+      simp [arithOne, hTy, eo_nil_mult_int_eq, __eo_to_q, native_to_real_one]
     simpa using arith_atom_denote_real_of_to_q M (arithOne m)
       (native_mk_rational 1 1) hToQ
   · have hToQ :
         __eo_to_q (arithOne m) = Term.Rational (native_mk_rational 1 1) := by
-      simp [arithOne, __eo_nil, __eo_nil_mult, __arith_mk_one, hTy, __eo_to_q]
+      simp [arithOne, hTy, eo_nil_mult_real_eq, __eo_to_q]
     simpa using arith_atom_denote_real_of_to_q M (arithOne m)
       (native_mk_rational 1 1) hToQ
 
@@ -768,7 +747,7 @@ private theorem scale_smt_type_of_eo_type
     rw [typeof_mult_eq]
     have hOne : __smtx_typeof (__eo_to_smt (arithOne m)) = SmtType.Int := by
       rw [show arithOne m = Term.Numeral 1 by
-        simp [arithOne, __eo_nil, __eo_nil_mult, __arith_mk_one, hM]]
+        simp only [arithOne, hM, eo_nil_mult_int_eq]]
       rw [eo_to_smt_numeral_eq, typeof_numeral_eq]
     have hxSmtInt : __smtx_typeof (__eo_to_smt x) = SmtType.Int := by
       rw [hxSmt, hmSmtInt]
@@ -791,7 +770,7 @@ private theorem scale_smt_type_of_eo_type
     rw [typeof_mult_eq]
     have hOne : __smtx_typeof (__eo_to_smt (arithOne m)) = SmtType.Real := by
       rw [show arithOne m = Term.Rational (native_mk_rational 1 1) by
-        simp [arithOne, __eo_nil, __eo_nil_mult, __arith_mk_one, hM]]
+        simp only [arithOne, hM, eo_nil_mult_real_eq]]
       rw [eo_to_smt_rational_eq, typeof_rational_eq]
     have hxSmtReal : __smtx_typeof (__eo_to_smt x) = SmtType.Real := by
       rw [hxSmt, hmSmtReal]
@@ -1668,7 +1647,7 @@ private theorem prog_arith_mult_pos_mk_ne_stuck
     subst F
     cases m <;> simp [__eo_prog_arith_mult_pos] at hProg
   simp [__eo_prog_arith_mult_pos] at hProg
-  exact eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hProg
+  exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hProg
 
 private theorem prog_arith_mult_neg_mk_ne_stuck
     (m F : Term) :
@@ -1684,7 +1663,7 @@ private theorem prog_arith_mult_neg_mk_ne_stuck
     subst F
     cases m <;> simp [__eo_prog_arith_mult_neg] at hProg
   simp [__eo_prog_arith_mult_neg] at hProg
-  exact eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ hProg
+  exact eo_mk_apply_arg_ne_stuck_of_ne _ _ hProg
 
 /-- `__mk_arith_mult_pos` is stuck when no earlier arm matches. -/
 private theorem mk_arith_mult_pos_other_eq
@@ -2014,35 +1993,6 @@ private theorem false_of_typeof_stuck_bool :
   change Term.Stuck = Term.Bool at h
   cases h
 
-private theorem get_nil_ne_of_is_list_true (f xs : Term) :
-    __eo_is_list f xs = Term.Boolean true ->
-    __eo_get_nil_rec f xs ≠ Term.Stuck := by
-  intro h hs
-  by_cases hf : f = Term.Stuck
-  · subst f
-    simp [__eo_is_list] at h
-  by_cases hxs : xs = Term.Stuck
-  · subst xs
-    simp [__eo_is_list] at h
-  simp [__eo_is_list, __eo_is_ok, hs, native_teq, native_not,
-    SmtEval.native_not] at h
-
-private theorem list_concat_rec_nil_of_ne_stuck {b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Numeral 1) b = b := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
-
-private theorem list_concat_rec_real_nil_of_ne_stuck {b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Rational (native_mk_rational 1 1)) b = b := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
-
-private theorem list_concat_rec_cons_of_ne_stuck {f x xs b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) xs) b =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec xs b) := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
-
 private theorem eo_type_int_of_smt_type_int (t : Term)
     (hTy : __smtx_typeof (__eo_to_smt t) = SmtType.Int) :
     __eo_typeof t = Term.UOp UserOp.Int := by
@@ -2060,10 +2010,6 @@ private theorem eo_type_real_of_smt_type_real (t : Term)
   have hEoSmt : __eo_to_smt_type (__eo_typeof t) = SmtType.Real := by
     rw [← hMatch, hTy]
   exact TranslationProofs.eo_to_smt_type_eq_real hEoSmt
-
-private theorem eq_of_eo_eq_true {a b : Term} :
-    __eo_eq a b = Term.Boolean true -> a = b := fun h =>
-  (support_eq_of_eo_eq_true a b h).symm
 
 private theorem bool_of_false_eval
     {M : SmtModel} {t : Term} {b : Bool} :
@@ -2256,13 +2202,6 @@ private theorem intAbs_eq_of_natAbs_eq
     {a b : native_Int} (h : Int.natAbs a = Int.natAbs b) :
     intAbs a = intAbs b := by
   simpa [intAbs, h]
-
-private theorem eq_of_eo_eq_true {a b : Term} :
-    __eo_eq a b = Term.Boolean true -> a = b := by
-  intro h
-  have hba : b = a := by
-    cases a <;> cases b <;> simpa [__eo_eq, native_teq] using h
-  exact hba.symm
 
 private theorem eo_eq_self_of_ne_stuck {t : Term} (h : t ≠ Term.Stuck) :
     __eo_eq t t = Term.Boolean true := by
@@ -2845,7 +2784,7 @@ private theorem MultListFactors.is_list
   | nilReal => decide +kernel
   | cons _ _ _ ih =>
       unfold __eo_is_list __eo_is_ok
-      have hne := get_nil_ne_of_is_list_true _ _ ih
+      have hne := eo_get_nil_rec_ne_stuck_of_is_list _ _ ih
       simp [__eo_get_nil_rec, __eo_requires, hne, native_ite, native_teq,
         native_not, SmtEval.native_not, multOp]
 
@@ -2856,14 +2795,14 @@ private theorem MultListFactors.concat_rec
     MultListFactors M (__eo_list_concat_rec a b) kb (va ++ vb) := by
   induction ha with
   | nilInt =>
-      rw [list_concat_rec_nil_of_ne_stuck (MultListFactors.ne_stuck hb)]
+      rw [eo_list_concat_rec_nil_eq (Term.Numeral 1) _ nofun nofun]
       simpa using hb
   | nilReal =>
-      rw [list_concat_rec_real_nil_of_ne_stuck (MultListFactors.ne_stuck hb)]
+      rw [eo_list_concat_rec_nil_eq (Term.Rational (native_mk_rational 1 1)) _ nofun nofun]
       simpa using hb
   | cons hxTy hxEval _ ih =>
       have hTailNe := MultListFactors.ne_stuck ih
-      rw [list_concat_rec_cons_of_ne_stuck (MultListFactors.ne_stuck hb)]
+      rw [eo_list_concat_rec_cons_eq _ _ _ _ (MultListFactors.ne_stuck hb)]
       simpa [__eo_mk_apply, hTailNe, multOp] using
         (MultListFactors.cons hxTy hxEval ih)
 
@@ -2923,13 +2862,13 @@ private theorem MultListFactors.singleton
       have hEoTy := eo_type_int_of_smt_type_int t hTy
       have hCons := MultListFactors.cons hTy hEval
         (MultListFactors.nilInt (M := M))
-      simpa [multSingleton, multOp, __eo_nil, __eo_nil_mult, __arith_mk_one,
+      simpa [multSingleton, multOp, eo_nil_mult_int_eq,
         hEoTy, __eo_mk_apply, ArithValue.kind] using hCons
   | real q =>
       have hEoTy := eo_type_real_of_smt_type_real t hTy
       have hCons := MultListFactors.cons hTy hEval
         (MultListFactors.nilReal (M := M))
-      simpa [multSingleton, multOp, __eo_nil, __eo_nil_mult, __arith_mk_one,
+      simpa [multSingleton, multOp, eo_nil_mult_real_eq,
         hEoTy, __eo_mk_apply, ArithValue.kind, native_mk_real] using hCons
 
 private theorem eo_typeof_plus_eq_int_args (A B : Term) :
@@ -3958,7 +3897,7 @@ private theorem arith_mult_abs_comparison_rec_has_bool_type
             · simp [hCond, __eo_ite, native_teq, native_ite,
                 __eo_l_2___mk_arith_mult_abs_comparison_rec] at hTy
               exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy))
-            · exact False.elim (hSame (eq_of_eo_eq_true hCond))
+            · exact False.elim (hSame (support_eq_of_eo_eq_true _ _ hCond).symm)
         | _ =>
             simp [hCond, __eo_ite, native_teq, native_ite] at hTy
             exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy)))
@@ -4047,7 +3986,7 @@ private theorem arith_mult_abs_comparison_rec_has_bool_type
             cases c
             · simp [hCond, __eo_ite, native_teq, native_ite] at hTy ⊢
               exact ihL1 hFType hAcc hTy
-            · exact False.elim (hSame (eq_of_eo_eq_true hCond))
+            · exact False.elim (hSame (support_eq_of_eo_eq_true _ _ hCond).symm)
         | _ =>
             simp [hCond, __eo_ite, native_teq, native_ite] at hTy
             exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy)))
@@ -4286,7 +4225,7 @@ private theorem facts_arith_mult_abs_comparison_rec
             · simp [hCond, __eo_ite, native_teq, native_ite,
                 __eo_l_2___mk_arith_mult_abs_comparison_rec] at hTy
               exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy))
-            · exact False.elim (hSame (eq_of_eo_eq_true hCond))
+            · exact False.elim (hSame (support_eq_of_eo_eq_true _ _ hCond).symm)
         | _ =>
             simp [hCond, __eo_ite, native_teq, native_ite] at hTy
             exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy)))
@@ -4383,7 +4322,7 @@ private theorem facts_arith_mult_abs_comparison_rec
             cases c
             · simp [hCond, __eo_ite, native_teq, native_ite] at hTy ⊢
               exact ihL1 hFTrue hAcc hTy
-            · exact False.elim (hSame (eq_of_eo_eq_true hCond))
+            · exact False.elim (hSame (support_eq_of_eo_eq_true _ _ hCond).symm)
         | _ =>
             simp [hCond, __eo_ite, native_teq, native_ite] at hTy
             exact False.elim (false_of_typeof_stuck_bool (by simpa using hTy)))

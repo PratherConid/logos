@@ -1003,12 +1003,6 @@ theorem congTrueSpine_sets_deq_diff_eq_true
         · rfl)
       x₁ x₂ rhs
 
-private theorem smtx_model_eval_seq_diff_term_eq
-    (M : SmtModel) (x y : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.seq_diff x y) =
-      __smtx_model_eval_seq_diff (__smtx_model_eval M x) (__smtx_model_eval M y) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
 theorem strings_deq_diff_args_non_reg_of_non_none
     (a b : SmtTerm) :
     __smtx_typeof (SmtTerm.seq_diff a b) ≠ SmtType.None ->
@@ -1047,7 +1041,7 @@ theorem congTrueSpine_strings_deq_diff_eq_true
     UserOp._at_strings_deq_diff SmtTerm.seq_diff __smtx_model_eval_seq_diff
     (by intro a b; rfl)
     strings_deq_diff_args_non_reg_of_non_none
-    (by intro a b; rw [smtx_model_eval_seq_diff_term_eq])
+    (by intro a b; rw [model_eval_seq_diff_eq])
     x₁ x₂ rhs
 
 def stringsStoiResultTerm (a b : SmtTerm) : SmtTerm :=
@@ -2314,22 +2308,6 @@ private theorem regl_tchoice_congr_bodies
               SmtValue.Boolean true) from hPredEq]
       exact hSat₂
     rw [dite_eq_right hSat₁, dite_eq_right hSat₂]
-
-private theorem regl_typeof_occur_index_eq (a b c : SmtTerm) :
-    __smtx_typeof (SmtTerm._at_strings_occur_index a b c) =
-      __smtx_typeof_str_indexof (__smtx_typeof a) (__smtx_typeof b)
-        (__smtx_typeof c) := by
-  rw [__smtx_typeof.eq_def] <;> simp only
-
-private theorem regl_typeof_occur_index_re_eq (a b c : SmtTerm) :
-    __smtx_typeof (SmtTerm._at_strings_occur_index_re a b c) =
-      native_ite (native_Teq (__smtx_typeof a) (SmtType.Seq SmtType.Char))
-        (native_ite (native_Teq (__smtx_typeof b) SmtType.RegLan)
-          (native_ite (native_Teq (__smtx_typeof c) SmtType.Int)
-            SmtType.Int SmtType.None)
-          SmtType.None)
-        SmtType.None := by
-  rw [__smtx_typeof.eq_def] <;> simp only
 
 private theorem regl_eval_occur_index_term_eq (M : SmtModel)
     (a b c : SmtTerm) :

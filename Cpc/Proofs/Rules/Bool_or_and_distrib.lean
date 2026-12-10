@@ -332,34 +332,6 @@ private theorem typed___eo_prog_bool_or_and_distrib_impl (y1 y2 ys z zs : Term) 
     (lhsOrAndDistrib y1 y2 ys z zs) (rhsOrAndDistrib y1 y2 ys z zs)
     hLeftBool hRhsBool
 
-private theorem bool_eval_eq_of_true_iff
-    (M : SmtModel) (hM : model_wf M) (A B : Term) :
-    RuleProofs.eo_has_bool_type A ->
-    RuleProofs.eo_has_bool_type B ->
-    (eo_interprets M A true ↔ eo_interprets M B true) ->
-    __smtx_model_eval M (__eo_to_smt A) =
-      __smtx_model_eval M (__eo_to_smt B) := by
-  intro hABool hBBool hIff
-  rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM A hABool with
-    ⟨a, hEvalA⟩
-  rcases RuleProofs.eo_eval_is_boolean_of_has_bool_type M hM B hBBool with
-    ⟨b, hEvalB⟩
-  cases a <;> cases b
-  · rw [hEvalA, hEvalB]
-  · have hBTrue : eo_interprets M B true :=
-      RuleProofs.eo_interprets_of_bool_eval M B true hBBool hEvalB
-    have hATrue : eo_interprets M A true := hIff.mpr hBTrue
-    have hAFalse : eo_interprets M A false :=
-      RuleProofs.eo_interprets_of_bool_eval M A false hABool hEvalA
-    exact False.elim ((RuleProofs.eo_interprets_true_not_false M A hATrue) hAFalse)
-  · have hATrue : eo_interprets M A true :=
-      RuleProofs.eo_interprets_of_bool_eval M A true hABool hEvalA
-    have hBTrue : eo_interprets M B true := hIff.mp hATrue
-    have hBFalse : eo_interprets M B false :=
-      RuleProofs.eo_interprets_of_bool_eval M B false hBBool hEvalB
-    exact False.elim ((RuleProofs.eo_interprets_true_not_false M B hBTrue) hBFalse)
-  · rw [hEvalA, hEvalB]
-
 private theorem facts___eo_prog_bool_or_and_distrib_impl
     (M : SmtModel) (hM : model_wf M) (y1 y2 ys z zs : Term) :
     RuleProofs.eo_has_smt_translation y1 ->
@@ -443,7 +415,7 @@ private theorem facts___eo_prog_bool_or_and_distrib_impl
     have hSingletonEval :
         __smtx_model_eval M (__eo_to_smt (singletonAnd y2 ys)) =
           __smtx_model_eval M (__eo_to_smt (tailAnd y2 ys)) :=
-      bool_eval_eq_of_true_iff M hM (singletonAnd y2 ys) (tailAnd y2 ys)
+      RuleProofs.eo_eval_eq_of_interprets_true_iff M hM (singletonAnd y2 ys) (tailAnd y2 ys)
         hSingletonBool hTailAndBool
         (CnfSupport.andList_singleton_elim_true_iff M hTailList hTailAndBool)
     have hSingletonNe : singletonAnd y2 ys ≠ Term.Stuck :=

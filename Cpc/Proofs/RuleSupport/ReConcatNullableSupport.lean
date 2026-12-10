@@ -48,10 +48,6 @@ theorem eo_eq_eq_true {t s : Term} (h : __eo_eq t s = Term.Boolean true) : s = t
 
 /-! ## Small reductions -/
 
-theorem mk_apply_ne_stuck_eq {a w : Term} (ha : a ≠ Term.Stuck) (hw : w ≠ Term.Stuck) :
-    __eo_mk_apply a w = Term.Apply a w := by
-  simp only [__eo_mk_apply]
-
 end RuleProofs
 end
 
@@ -83,7 +79,7 @@ theorem mk_apply_eq_apply_eq_of_ne_stuck {x y : Term}
     (hx : x ≠ Term.Stuck) (hy : y ≠ Term.Stuck) :
     __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) x) y =
       Term.Apply (Term.Apply (Term.UOp UserOp.eq) x) y := by
-  rw [mk_apply_ne_stuck_eq (by simp) hx, mk_apply_ne_stuck_eq (by simp) hy]
+  rw [eo_mk_apply_apply_eq (by simp) hx, eo_mk_apply_apply_eq (by simp) hy]
 
 theorem term_ne_stuck_of_eval_reglan (M : SmtModel) (t : Term) (r : SmtRegLan)
     (h : __smtx_model_eval M (__eo_to_smt t) = SmtValue.RegLan r) : t ≠ Term.Stuck := by
@@ -91,11 +87,6 @@ theorem term_ne_stuck_of_eval_reglan (M : SmtModel) (t : Term) (r : SmtRegLan)
   subst hStuck
   change __smtx_model_eval M SmtTerm.None = SmtValue.RegLan r at h
   simp [__smtx_model_eval] at h
-
-theorem list_concat_rec_cons (f x y z : Term) (hz : z ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) y) z =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec y z) := by
-  cases z <;> first | (exact absurd rfl hz) | rfl
 
 /-- `RegLan` semantic equality, read as extensional membership over valid strings. -/
 theorem reglan_rel_valid_eq {r s : SmtRegLan} {str : native_String}
@@ -184,8 +175,8 @@ theorem list_concat_rec_ne_stuck :
       have hTailList :=
         eo_is_list_tail_true_of_cons_self (Term.UOp UserOp.re_concat) x y hList
       have hTail := ih hTailList hX
-      rw [list_concat_rec_cons (Term.UOp UserOp.re_concat) x y z hX,
-        mk_apply_ne_stuck_eq (by simp) hTail]
+      rw [eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y z hX,
+        eo_mk_apply_apply_eq (by simp) hTail]
       simp
   | case4 nil z hns hzs hncons =>
       intro hList hX
@@ -216,10 +207,10 @@ theorem list_concat_rec_rel_right (M : SmtModel) :
       have hLY := list_concat_rec_ne_stuck y z hTailList hX
       have hLY' := list_concat_rec_ne_stuck y X' hTailList hX'
       have ihApplied := ih hTailList hX X' hX' hXX
-      rw [list_concat_rec_cons (Term.UOp UserOp.re_concat) x y z hX,
-        mk_apply_ne_stuck_eq (by simp) hLY,
-        list_concat_rec_cons (Term.UOp UserOp.re_concat) x y X' hX',
-        mk_apply_ne_stuck_eq (by simp) hLY']
+      rw [eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y z hX,
+        eo_mk_apply_apply_eq (by simp) hLY,
+        eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y X' hX',
+        eo_mk_apply_apply_eq (by simp) hLY']
       have hev : ∀ Z : Term,
           __smtx_model_eval M
               (__eo_to_smt (Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) x) Z)) =
@@ -239,14 +230,6 @@ theorem list_concat_rec_rel_right (M : SmtModel) :
         simp only [__eo_list_concat_rec]
       rw [hEqz, hEqz']; exact hXX
 
-/-- The only nil of `re_concat` is `(str.to_re "")`. -/
-theorem reConcat_nil_unique :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_concat) t = Term.Boolean true ->
-      t = Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) := by
-  intro t h
-  unfold __eo_is_list_nil at h
-  split at h <;> first | rfl | simp_all
-
 /-- `__eo_list_concat` of `re_concat` reduces to `__eo_list_concat_rec` for
 two proper lists: they end in the same nil, the only one `re_concat` has. -/
 theorem list_concat_reduce (f a b : Term)
@@ -255,7 +238,7 @@ theorem list_concat_reduce (f a b : Term)
     (hf : f = Term.UOp UserOp.re_concat := by rfl) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   subst hf
-  exact eo_list_concat_eq_rec_of_unique_nil reConcat_nil_unique ha hb
+  exact eo_list_concat_eq_rec_of_unique_nil (fun _ h => eo_is_list_nil_re_concat_nil_unique h) ha hb
 
 /-- `__eo_list_concat_rec` of two proper `re_concat` lists is again a proper list. -/
 theorem list_concat_rec_is_list :
@@ -275,8 +258,8 @@ theorem list_concat_rec_is_list :
       have hTailList :=
         eo_is_list_tail_true_of_cons_self (Term.UOp UserOp.re_concat) x y hList
       have hLY := list_concat_rec_ne_stuck y z hTailList hz
-      rw [list_concat_rec_cons (Term.UOp UserOp.re_concat) x y z hz,
-        mk_apply_ne_stuck_eq (by simp) hLY]
+      rw [eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y z hz,
+        eo_mk_apply_apply_eq (by simp) hLY]
       exact eo_is_list_cons_self_true_of_tail_list (Term.UOp UserOp.re_concat) x
         (__eo_list_concat_rec y z) (by simp) (ih hTailList hz2)
   | case4 nil z hns hzs hncons =>
@@ -338,11 +321,11 @@ theorem list_concat_rec_tail_typeof_ne_stuck :
       subst f
       have hTailList :=
         eo_is_list_tail_true_of_cons_self (Term.UOp UserOp.re_concat) x y hList
-      rw [list_concat_rec_cons (Term.UOp UserOp.re_concat) x y z hz] at hNe
+      rw [eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y z hz] at hNe
       by_cases hTailNe : __eo_list_concat_rec y z = Term.Stuck
-      · rw [hTailNe, mk_apply_right_stuck] at hNe
+      · rw [hTailNe, eo_mk_apply_stuck_arg_eq] at hNe
         exact absurd rfl hNe
-      · rw [mk_apply_ne_stuck_eq (by simp) hTailNe] at hNe
+      · rw [eo_mk_apply_apply_eq (by simp) hTailNe] at hNe
         have hInv := eo_typeof_re_concat_term_args x (__eo_list_concat_rec y z) hNe
         have hTailTyNe : __eo_typeof (__eo_list_concat_rec y z) ≠ Term.Stuck := by
           rw [hInv.2]; decide
@@ -385,8 +368,8 @@ theorem reConcat_list_concat_rec_smt_typeof_reglan :
         rw [hyReg]; decide
       have ihRes : __smtx_typeof (__eo_to_smt (__eo_list_concat_rec y z)) = SmtType.RegLan :=
         ih hTailList hYNN hzReglan
-      rw [list_concat_rec_cons (Term.UOp UserOp.re_concat) x y z hz,
-          mk_apply_ne_stuck_eq (by simp) hLYne]
+      rw [eo_list_concat_rec_cons_eq (Term.UOp UserOp.re_concat) x y z hz,
+          eo_mk_apply_apply_eq (by simp) hLYne]
       exact ReUnfoldNegSupport.smtx_typeof_re_concat_of_reglan x (__eo_list_concat_rec y z)
         hxReg ihRes
   | case4 nil z hns hzs hncons =>

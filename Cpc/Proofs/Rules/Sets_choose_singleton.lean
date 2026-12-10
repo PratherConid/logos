@@ -125,7 +125,7 @@ private theorem typed___eo_prog_sets_choose_singleton_impl
               (Term.Apply (Term.UOp UserOp.set_choose)
                 (Term.Apply (Term.UOp UserOp.set_singleton) a1)))
             a1 := by
-      cases a1 <;> simp [__eo_prog_sets_choose_singleton] at ha1NS ⊢
+      simp only [__eo_prog_sets_choose_singleton]
     simpa [lhs, rhs] using hProgRaw
   rw [hProg]; exact hBoolEq
 
@@ -149,7 +149,7 @@ private theorem facts___eo_prog_sets_choose_singleton_impl
               (Term.Apply (Term.UOp UserOp.set_choose)
                 (Term.Apply (Term.UOp UserOp.set_singleton) a1)))
             a1 := by
-      cases a1 <;> simp [__eo_prog_sets_choose_singleton] at ha1NS ⊢
+      simp only [__eo_prog_sets_choose_singleton]
     simpa [lhs, rhs] using hProgRaw
   have hBoolEq :
       RuleProofs.eo_has_bool_type (Term.Apply (Term.Apply Term.eq lhs) rhs) := by
@@ -183,7 +183,7 @@ private theorem facts___eo_prog_sets_choose_singleton_impl
     rw [hElemTy]
     rw [smtx_eval_map_diff_term_eq, smtx_eval_set_singleton_term_eq',
       smtx_eval_set_empty_term_eq']
-    rw [__smtx_model_eval_set_singleton, __smtx_map_diff]
+    simp only [__smtx_model_eval_set_singleton, __smtx_map_diff]
     rw [hA1EvalTy]
     exact map_diff_singleton_empty_eq
       (__smtx_model_eval M (__eo_to_smt a1)) (__smtx_typeof (__eo_to_smt a1))

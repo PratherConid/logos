@@ -182,7 +182,7 @@ private theorem facts___eo_prog_str_contains_repl_self_tgt_leq_one_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
           smtx_eval_str_len_term_eq, hWEval, model_eval_numeral_eq,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLenInt :
             (Int.ofNat (native_unpack_seq sw).length : Int) ≤ 1 := by
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_eq,

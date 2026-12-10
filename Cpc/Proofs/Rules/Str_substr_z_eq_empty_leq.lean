@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -38,37 +39,6 @@ private abbrev substrZRhs (m : Term) : Term :=
 private abbrev substrZConclusion (s r m : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (substrZLhs s r m)) (substrZRhs m)
 
-private theorem eo_typeof_str_substr_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp opb =>
-          cases opb <;> simp at h ⊢
-          case Int =>
-            cases C <;> simp at h ⊢
-            case UOp opc =>
-              cases opc <;> simp at h ⊢
-
-private theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not] at h ⊢
-      exact h
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -100,11 +70,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_extract_zero_nat_any
     (xs : List SmtValue) (n : Nat) :
@@ -206,14 +171,6 @@ private theorem native_veq_zero_substr_empty_eq_leq
           simp [native_pack_seq] at hPackEq
     simp [native_veq, native_zleq, hSeqNe, hn]
 
-private theorem eqs_of_requires2_and_eq_true_not_stuck {x1 y1 x2 y2 body : Term}
-    (h :
-      __eo_requires
-        (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-        (Term.Boolean true) body ≠ Term.Stuck) :
-    y1 = x1 ∧ y2 = x2 := by
-  exact RuleProofs.eqs_of_requires_and_eq_true_not_stuck x1 x2 y1 y2 body h
-
 private theorem prog_str_substr_z_eq_empty_leq_info
     (s r m P Q : Term)
     (hProg :
@@ -231,7 +188,7 @@ private theorem prog_str_substr_z_eq_empty_leq_info
   next heqP heqQ =>
     cases heqP
     cases heqQ
-    rcases eqs_of_requires2_and_eq_true_not_stuck hProg with ⟨hs, hr⟩
+    rcases eqs_of_eo_requires_and_eq_ne_stuck _ _ _ _ _ hProg with ⟨hs, hr⟩
     subst_vars
     refine ⟨_, _, rfl, rfl, rfl, rfl, ?_⟩
     simp [__eo_prog_str_substr_z_eq_empty_leq, __eo_requires, __eo_and,
@@ -300,7 +257,7 @@ private theorem facts___eo_prog_str_substr_z_eq_empty_leq_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq,
           smtx_eval_str_len_term_eq, hSEval,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq] at hEval
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, __smtx_model_eval_str_len,
           native_veq, SmtEval.native_zeq] using hEval
   have hSNonempty : native_unpack_seq ss ≠ [] := by
@@ -449,7 +406,7 @@ by
                               have hLhsTy : __eo_typeof lhs = Term.Bool := by
                                 change __eo_typeof_eq (__eo_typeof extract)
                                     (__eo_typeof a2) = Term.Bool
-                                exact eo_typeof_eq_bool_of_ne_stuck
+                                exact RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
                                   (__eo_typeof extract) (__eo_typeof a2)
                                   hOuterOperands.1
                               have hInnerOperands :=
@@ -463,7 +420,7 @@ by
                                 change __eo_typeof_str_substr (__eo_typeof a1)
                                     (__eo_typeof (Term.Numeral 0))
                                     (__eo_typeof a3) ≠ Term.Stuck at hSubstrNotStuck
-                                exact eo_typeof_str_substr_args_of_ne_stuck
+                                exact RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck
                                   (__eo_typeof a1)
                                   (__eo_typeof (Term.Numeral 0))
                                   (__eo_typeof a3) hSubstrNotStuck

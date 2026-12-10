@@ -21,6 +21,28 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
+/-! The bounds for a recursive call on a constructor's argument. `sizeOf` of `C a₁ … aₖ` is
+`1 + sizeOf a₁ + … + sizeOf aₖ` by definition, so these close such a bound by unification,
+where `by simp <;> omega` runs `simp` and `omega` again at every call. -/
+
+/-- The argument of a one-argument constructor is smaller than the term. -/
+theorem arg_lt_ctor_size1 {a : Nat} : a < 1 + a := by omega
+
+/-- The first argument of a two-argument constructor is smaller than the term. -/
+theorem arg1_lt_ctor_size2 {a b : Nat} : a < 1 + a + b := by omega
+
+/-- The second argument of a two-argument constructor is smaller than the term. -/
+theorem arg2_lt_ctor_size2 {a b : Nat} : b < 1 + a + b := by omega
+
+/-- The first argument of a three-argument constructor is smaller than the term. -/
+theorem arg1_lt_ctor_size3 {a b c : Nat} : a < 1 + a + b + c := by omega
+
+/-- The second argument of a three-argument constructor is smaller than the term. -/
+theorem arg2_lt_ctor_size3 {a b c : Nat} : b < 1 + a + b + c := by omega
+
+/-- The third argument of a three-argument constructor is smaller than the term. -/
+theorem arg3_lt_ctor_size3 {a b c : Nat} : c < 1 + a + b + c := by omega
+
 abbrev SmtVarKey : Type := native_String × SmtType
 
 /-- The variables a `let` binds, in the order of its bindings. -/
@@ -620,22 +642,6 @@ by
   rw [SmtBindingsClosedIn.iff_mem] at hClosed ⊢
   exact fun s T v hm => SmtTermClosedIn.mono hSub (hClosed s T v hm)
 
-/-- Bound terms that are each closed in some environment are all closed in one. -/
-theorem SmtBindingsClosedIn.exists_env :
-    ∀ (bs : SmtBindings),
-      (∀ s T v, SmtBindings.Mem bs s T v -> ∃ vars : List SmtVarKey, SmtTermClosedIn vars v) ->
-      ∃ vars : List SmtVarKey, SmtBindingsClosedIn vars bs
-  | SmtBindings.nil, _ => ⟨[], trivial⟩
-  | SmtBindings.cons s T v bs, h => by
-      rcases h s T v (SmtBindings.Mem.head s T v bs) with ⟨varsV, hV⟩
-      rcases SmtBindingsClosedIn.exists_env bs
-          (fun s' T' v' hm => h s' T' v' (SmtBindings.Mem.tail s T v hm)) with ⟨varsB, hB⟩
-      refine ⟨varsV ++ varsB, ?_, ?_⟩
-      · exact SmtTermClosedIn.mono
-          (by intro s' T' hMem; exact List.mem_append_left _ hMem) hV
-      · exact SmtBindingsClosedIn.mono
-          (by intro s' T' hMem; exact List.mem_append_right _ hMem) hB
-
 theorem SmtTermClosedIn.weaken_cons
     {t : SmtTerm} {vars : List SmtVarKey} {s : native_String} {T : SmtType}
     (hClosed : SmtTermClosedIn vars t) :
@@ -733,20 +739,6 @@ theorem SmtTermClosedIn.exists_env
   termination_by structural bs
   exact go t
 
-theorem eo_and_eq_true_cases {a b : Term} :
-  __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true :=
-by
-  intro h
-  unfold __eo_and at h
-  split at h
-  · simp only [Term.Boolean.injEq, native_and, Bool.and_eq_true] at h
-    simp [h]
-  · -- The bit-vector arm gives a `Binary` or `Stuck`, never `true`.
-    simp [__eo_requires, native_ite, native_teq] at h
-    split at h <;> contradiction
-  · contradiction
-
 theorem eo_is_closed_eq_true_rec_nil
     {P : Term}
     (hClosed : __eo_is_closed P = Term.Boolean true) :
@@ -770,6 +762,11 @@ inductive EoSmtVarEnv : Term -> List SmtVarKey -> Prop where
             (Term.Var (Term.String s) T)) env)
           ((s, __eo_to_smt_type T) :: vars)
 
+/-- An environment related to a binder stack is a list, so it is not `Stuck`. -/
+theorem EoSmtVarEnv.env_ne_stuck {env : Term} {vars : List SmtVarKey}
+    (hEnv : EoSmtVarEnv env vars) : env ≠ Term.Stuck := by
+  cases hEnv <;> nofun
+
 theorem EoSmtVarEnv.get_nil_ok :
     ∀ {env : Term} {vars : List SmtVarKey},
       EoSmtVarEnv env vars ->
@@ -777,7 +774,7 @@ theorem EoSmtVarEnv.get_nil_ok :
           Term.Boolean true
   | _, _, EoSmtVarEnv.nil =>
       by
-        simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
+        simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_list_cons_eq,
           __eo_is_ok, native_ite, native_teq, native_not]
   | _, _, EoSmtVarEnv.cons hTail =>
       by
@@ -790,7 +787,7 @@ theorem EoSmtVarEnv.get_nil_eq :
         __eo_get_nil_rec Term.__eo_List_cons env = Term.__eo_List_nil
   | _, _, EoSmtVarEnv.nil =>
       by
-        simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
+        simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_list_cons_eq,
           native_ite, native_teq, native_not]
   | _, _, EoSmtVarEnv.cons hTail =>
       by
@@ -981,10 +978,10 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      exact (eo_and_eq_true_cases
+      exact (eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)).2
   | cons hTail =>
-      exact (eo_and_eq_true_cases
+      exact (eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)).2
 
 theorem eo_is_closed_rec_apply_eq_true_cases_of_not_quantifier
@@ -1006,7 +1003,7 @@ by
   -- generic `Apply` arm of `__eo_is_closed_rec` applies.
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact <;>
-    exact eo_and_eq_true_cases
+    exact eo_and_eq_true_both
       (by simpa [__eo_is_closed_rec, hNotForall, hNotExists, hNotLambda] using hClosed)
 
 theorem eo_is_closed_rec_binary_uop_eq_true_cases
@@ -1027,18 +1024,18 @@ by
   | nil =>
       have hEnv' : EoSmtVarEnvPerm Term.__eo_List_nil vars :=
         ⟨_, EoSmtVarEnv.nil, hEquiv⟩
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by
           simpa [__eo_is_closed_rec, hNotForall, hNotExists, hNotLambda]
             using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.2, hOuter.2⟩
   | cons hTail =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by
           simpa [__eo_is_closed_rec, hNotForall, hNotExists, hNotLambda]
             using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.2, hOuter.2⟩
 
 theorem eo_is_closed_rec_ternary_uop_eq_true_cases
@@ -1058,14 +1055,14 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
       have hInner :=
         eo_is_closed_rec_binary_uop_eq_true_cases (hNotLambda := hNotLambda) hNotForall hNotExists
           ⟨_, EoSmtVarEnv.nil, hEquiv⟩ hOuter.1
       exact ⟨hInner.1, hInner.2, hOuter.2⟩
   | cons hTail =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
       have hInner :=
         eo_is_closed_rec_binary_uop_eq_true_cases (hNotLambda := hNotLambda) hNotForall hNotExists
@@ -1127,10 +1124,10 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      exact eo_and_eq_true_cases
+      exact eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
   | cons hTail =>
-      exact eo_and_eq_true_cases
+      exact eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
 
 theorem eo_is_closed_rec_uop3_eq_true_cases
@@ -1146,14 +1143,14 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.1, hInner.2, hOuter.2⟩
   | cons hTail =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.1, hInner.2, hOuter.2⟩
 
 theorem eo_is_closed_rec_apply_uop1_eq_true_cases
@@ -1168,11 +1165,11 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
       exact ⟨hOuter.1, hOuter.2⟩
   | cons hTail =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
       exact ⟨hOuter.1, hOuter.2⟩
 
@@ -1189,14 +1186,14 @@ by
   rcases hEnv with ⟨exactVars, hExact, hEquiv⟩
   cases hExact with
   | nil =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.1, hInner.2, hOuter.2⟩
   | cons hTail =>
-      have hOuter := eo_and_eq_true_cases
+      have hOuter := eo_and_eq_true_both
         (by simpa [__eo_is_closed_rec] using hClosed)
-      have hInner := eo_and_eq_true_cases hOuter.1
+      have hInner := eo_and_eq_true_both hOuter.1
       exact ⟨hInner.1, hInner.2, hOuter.2⟩
 
 theorem eo_is_closed_rec_apply_apply_uop1_eq_true_cases
@@ -7957,8 +7954,8 @@ by
         exact smtx_model_eval_uconst_eq_of_env hAgree
       case Apply f x =>
         exact smtx_model_eval_apply_eq_of_env hAgree
-          (hRec (by simp <;> omega) hClosed.1 hAgree)
-          (hRec (by simp) hClosed.2 hAgree)
+          (hRec arg1_lt_ctor_size2 hClosed.1 hAgree)
+          (hRec arg2_lt_ctor_size2 hClosed.2 hAgree)
       case «exists» s T body =>
         exact smtx_model_eval_exists_eq_of_body_eval_eq hAgree.globals.usortDom
           (fun v =>
@@ -8079,12 +8076,12 @@ by
           smtx_model_eval_apply_eq_of_globals hAgree.globals,
           smtx_seq_nth_eq_of_globals hAgree.globals]
       all_goals try
-        rw [hEvalSame _ hClosed.1 (by simp <;> omega),
-          hEvalSame _ hClosed.2 (by simp <;> omega)]
+        rw [hEvalSame _ hClosed.1 arg1_lt_ctor_size2,
+          hEvalSame _ hClosed.2 arg2_lt_ctor_size2]
       all_goals try
-        rw [hEvalSame _ hClosed.1 (by simp <;> omega),
-          hEvalSame _ hClosed.2.1 (by simp <;> omega),
-          hEvalSame _ hClosed.2.2 (by simp <;> omega)]
+        rw [hEvalSame _ hClosed.1 arg1_lt_ctor_size3,
+          hEvalSame _ hClosed.2.1 arg2_lt_ctor_size3,
+          hEvalSame _ hClosed.2.2 arg3_lt_ctor_size3]
       all_goals try
         simp [smtx_model_eval_map_diff_eq_of_usortDom hAgree.globals.usortDom]
       all_goals try

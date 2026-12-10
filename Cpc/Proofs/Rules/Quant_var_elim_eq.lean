@@ -64,10 +64,6 @@ private inductive QuantVarElimEqCase (x F G : Term) : Prop where
       G = qsubst (__eo_list_singleton_elim (Term.UOp UserOp.or) tail) x t ->
       QuantVarElimEqCase x F G
 
-private theorem eo_eq_self_true (x : Term) (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
 private theorem eval_eo_var_lookup (M : SmtModel) (s : native_String) (T : Term) :
     __smtx_model_eval M (__eo_to_smt (Term.Var (Term.String s) T)) =
       native_model_var_lookup M s (__eo_to_smt_type T) := by
@@ -263,8 +259,12 @@ private theorem smtx_typeof_or_args_of_bool (A B : SmtTerm) :
     __smtx_typeof A = SmtType.Bool ∧ __smtx_typeof B = SmtType.Bool := by
   intro hTy
   rw [typeof_or_eq] at hTy
-  cases hA : __smtx_typeof A <;> cases hB : __smtx_typeof B <;>
-    simp [hA, hB, native_ite, native_Teq] at hTy ⊢
+  -- Each `native_ite` gives `None` unless its operand is Boolean.
+  by_cases hA : __smtx_typeof A = SmtType.Bool
+  · by_cases hB : __smtx_typeof B = SmtType.Bool
+    · exact ⟨hA, hB⟩
+    · simp [native_ite, native_Teq, hA, hB] at hTy
+  · simp [native_ite, native_Teq, hA] at hTy
 
 private theorem qnot_arg_has_bool_type {A : Term}
     (h : RuleProofs.eo_has_bool_type (qnot A)) :
@@ -295,13 +295,6 @@ private theorem or_eval_true_right_of_left_false {b : SmtValue}
     (h : __smtx_model_eval_or (SmtValue.Boolean false) b = SmtValue.Boolean true) :
     b = SmtValue.Boolean true := by
   cases b <;> simp_all [__smtx_model_eval_or, SmtEval.native_or]
-
-private theorem eval_eq_is_boolean (v w : SmtValue) :
-    ∃ b, __smtx_model_eval_eq v w = SmtValue.Boolean b := by
-  unfold __smtx_model_eval_eq
-  split
-  · exact ⟨_, rfl⟩
-  · exact ⟨_, rfl⟩
 
 /-! ### EO combinator helpers -/
 
@@ -338,15 +331,6 @@ private theorem eq_of_eo_ite_false {c a b G : Term}
   rw [← hMk]
   exact (eo_ite_eq_false_branch a b hc).symm
 
-private theorem eo_eq_eq_of_ne_stuck {a b : Term}
-    (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) :
-    __eo_eq a b = Term.Boolean (native_teq b a) := by
-  unfold __eo_eq
-  split
-  · exact absurd rfl (by assumption)
-  · exact absurd rfl (by assumption)
-  · rfl
-
 /-! ### Or-list (`is_list`/`singleton_elim`) structure -/
 
 private theorem is_list_or_cases (tail : Term)
@@ -354,52 +338,12 @@ private theorem is_list_or_cases (tail : Term)
     tail = Term.Boolean false ∨
       ∃ b rest, tail = qor b rest ∧
         __eo_is_list (Term.UOp UserOp.or) rest = Term.Boolean true := by
-  cases tail with
-  | Boolean b =>
-      cases b with
-      | false => exact Or.inl rfl
-      | true =>
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok,
-            __eo_requires, native_ite, native_teq, SmtEval.native_not] at hIsList
-  | Apply f1 rest =>
-      cases f1 with
-      | Apply g b =>
-          have hRecNe :
-              __eo_get_nil_rec (Term.UOp UserOp.or)
-                  (Term.Apply (Term.Apply g b) rest) ≠ Term.Stuck := by
-            intro hEq
-            rw [show __eo_is_list (Term.UOp UserOp.or)
-                  (Term.Apply (Term.Apply g b) rest) =
-                __eo_is_ok (__eo_get_nil_rec (Term.UOp UserOp.or)
-                  (Term.Apply (Term.Apply g b) rest)) from rfl,
-              hEq] at hIsList
-            simp [__eo_is_ok, native_teq, SmtEval.native_not] at hIsList
-          rw [show __eo_get_nil_rec (Term.UOp UserOp.or)
-                (Term.Apply (Term.Apply g b) rest) =
-              __eo_requires (Term.UOp UserOp.or) g
-                (__eo_get_nil_rec (Term.UOp UserOp.or) rest) from rfl] at hRecNe
-          have hg : (Term.UOp UserOp.or) = g :=
-            instantiate_eo_requires_arg_eq_of_ne_stuck hRecNe
-          have hTailRec :
-              __eo_get_nil_rec (Term.UOp UserOp.or) rest ≠ Term.Stuck := by
-            intro hEq
-            rw [instantiate_eo_requires_result_eq_of_ne_stuck hRecNe, hEq]
-              at hRecNe
-            exact hRecNe rfl
-          have hRestNe : rest ≠ Term.Stuck := by
-            intro hEq
-            rw [hEq] at hTailRec
-            exact hTailRec rfl
-          refine Or.inr ⟨b, rest, by rw [← hg]; rfl, ?_⟩
-          rw [eo_is_list_other_eq (f := Term.UOp UserOp.or)
-            (a := rest) (by simp) hRestNe]
-          simp [__eo_is_ok, native_teq, SmtEval.native_not, hTailRec]
-      | _ =>
-          simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok,
-            __eo_requires, native_ite, native_teq, SmtEval.native_not] at hIsList
-  | _ =>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, __eo_is_ok,
-        __eo_requires, native_ite, native_teq, SmtEval.native_not] at hIsList
+  -- The or-list shape lemma decides the case without the equation lemmas of
+  -- `__eo_is_list_nil`.
+  cases CnfSupport.orList_of_is_list_true hIsList with
+  | false => exact Or.inl rfl
+  | cons b rest hRest =>
+      exact Or.inr ⟨b, rest, rfl, CnfSupport.orList_is_list_true hRest⟩
 
 private theorem singleton_elim_or_eq_elim2_of_is_list (tail : Term)
     (hIsList : __eo_is_list (Term.UOp UserOp.or) tail = Term.Boolean true) :
@@ -434,8 +378,7 @@ private theorem singleton_elim_or_facts (tail : Term)
         show __eo_ite
             (__eo_is_list_nil (Term.UOp UserOp.or) (Term.Boolean false)) b
             (qor b (Term.Boolean false)) = b
-        rw [show __eo_is_list_nil (Term.UOp UserOp.or) (Term.Boolean false) =
-          Term.Boolean true from rfl]
+        rw [eo_is_list_nil_or_eq]
         exact eo_ite_eq_true_branch _ _ rfl
       rw [hElim2]
       have hArgs := qor_args_have_bool_type hTailBool
@@ -453,8 +396,7 @@ private theorem singleton_elim_or_facts (tail : Term)
         show __eo_ite
             (__eo_is_list_nil (Term.UOp UserOp.or) (qor b2 rest2)) b
             (qor b (qor b2 rest2)) = qor b (qor b2 rest2)
-        rw [show __eo_is_list_nil (Term.UOp UserOp.or) (qor b2 rest2) =
-          Term.Boolean false from rfl]
+        rw [eo_is_list_nil_or_other_eq (by nofun) (by nofun)]
         exact eo_ite_eq_false_branch _ _ rfl
       rw [hElim2]
       exact ⟨hTailBool, fun N _ => rfl⟩
@@ -607,75 +549,14 @@ private theorem quant_var_elim_eq_shape_of_not_stuck
       __mk_quant_var_elim_eq x F = G ∧
       __eo_prog_quant_var_elim_eq a1 = quantVarElimEqFormula x F G := by
   intro hProg
-  cases a1 with
-  | Apply lhs G =>
-      cases lhs with
-      | Apply eqHead lhsArg =>
-          cases eqHead with
-          | UOp opEq =>
-              cases opEq with
-              | eq =>
-                  cases lhsArg with
-                  | Apply forallHead F =>
-                      cases forallHead with
-                      | Apply forallOp xs =>
-                          cases forallOp with
-                          | UOp opForall =>
-                              cases opForall with
-                              | «forall» =>
-                                  cases xs with
-                                  | Apply consHead nilTerm =>
-                                      cases consHead with
-                                      | Apply consOp x =>
-                                          cases consOp <;>
-                                            try simp [__eo_prog_quant_var_elim_eq]
-                                              at hProg
-                                          case __eo_List_cons =>
-                                            cases nilTerm <;>
-                                              try simp at hProg
-                                            case __eo_List_nil =>
-                                              let formula := quantVarElimEqFormula x F G
-                                              let guard := __mk_quant_var_elim_eq x F
-                                              have hReqNe :
-                                                  __eo_requires guard G formula ≠
-                                                    Term.Stuck := by
-                                                simpa [formula, guard,
-                                                  __eo_prog_quant_var_elim_eq,
-                                                  quantVarElimEqFormula, qeq,
-                                                  qforall, qsingle, qcons] using hProg
-                                              have hGuard : guard = G :=
-                                                instantiate_eo_requires_arg_eq_of_ne_stuck
-                                                  hReqNe
-                                              have hProgEq :
-                                                  __eo_prog_quant_var_elim_eq formula =
-                                                    formula := by
-                                                change __eo_requires guard G formula =
-                                                  formula
-                                                exact
-                                                  instantiate_eo_requires_result_eq_of_ne_stuck
-                                                    hReqNe
-                                              exact ⟨x, F, G, rfl, by simpa [guard] using hGuard,
-                                                hProgEq⟩
-                                      | _ =>
-                                          simp [__eo_prog_quant_var_elim_eq] at hProg
-                                  | _ =>
-                                      simp [__eo_prog_quant_var_elim_eq] at hProg
-                              | _ =>
-                                  simp [__eo_prog_quant_var_elim_eq] at hProg
-                          | _ =>
-                              simp [__eo_prog_quant_var_elim_eq] at hProg
-                      | _ =>
-                          simp [__eo_prog_quant_var_elim_eq] at hProg
-                  | _ =>
-                      simp [__eo_prog_quant_var_elim_eq] at hProg
-              | _ =>
-                  simp [__eo_prog_quant_var_elim_eq] at hProg
-          | _ =>
-              simp [__eo_prog_quant_var_elim_eq] at hProg
-      | _ =>
-          simp [__eo_prog_quant_var_elim_eq] at hProg
-  | _ =>
-      simp [__eo_prog_quant_var_elim_eq] at hProg
+  -- Splitting the program's own match reaches its one non-`Stuck` arm without a
+  -- `cases` on every constructor of each nested term.
+  have hProg' := hProg
+  unfold __eo_prog_quant_var_elim_eq at hProg'
+  split at hProg'
+  · exact ⟨_, _, _, rfl, instantiate_eo_requires_arg_eq_of_ne_stuck hProg',
+      instantiate_eo_requires_result_eq_of_ne_stuck hProg⟩
+  · exact absurd rfl hProg'
 
 /-! ### The `diseq` case: `(forall x. ¬(x = t)) = false` -/
 
@@ -1013,7 +894,7 @@ private theorem quant_var_elim_eq_or_interprets
             rw [qeq_to_smt, smtx_eval_eq_term, hEvalX, hEvalTv]
           rcases smt_model_eval_bool_is_boolean _ hPushTot
               (__eo_to_smt tail) hTailBool with ⟨bT, hbT⟩
-          rcases eval_eq_is_boolean v (__smtx_model_eval M (__eo_to_smt t)) with
+          rcases RuleProofs.eval_eq_boolean v (__smtx_model_eval M (__eo_to_smt t)) with
             ⟨bE, hbE⟩
           cases bE with
           | false =>
@@ -1102,7 +983,7 @@ private theorem mk_case_not_arm (xn xT x2 t G : Term)
   have hxne : (Term.Var xn xT) ≠ Term.Stuck := by simp
   by_cases hx2 : x2 = Term.Var xn xT
   · subst hx2
-    have hMk2 := eq_of_eo_ite_true (eo_eq_self_true _ hxne) hMk
+    have hMk2 := eq_of_eo_ite_true (TranslationProofs.eo_eq_self_of_non_stuck _ hxne) hMk
     obtain ⟨hCond, hGeq⟩ := requires_facts_of_eq_ne_stuck hMk2 hG
     refine QuantVarElimEqCase.diseq t rfl ?_ ?_
     · simpa [qsingle, qcons] using hCond
@@ -1111,7 +992,7 @@ private theorem mk_case_not_arm (xn xT x2 t G : Term)
     · subst hx2s
       exact absurd (show Term.Stuck = G from hMk).symm hG
     · have hEqFalse : __eo_eq (Term.Var xn xT) x2 = Term.Boolean false := by
-        rw [eo_eq_eq_of_ne_stuck hxne hx2s]
+        rw [eo_eq_boolean_eq hxne hx2s]
         simp [native_teq, hx2]
       exact absurd (eq_of_eo_ite_false hEqFalse hMk).symm hG
 

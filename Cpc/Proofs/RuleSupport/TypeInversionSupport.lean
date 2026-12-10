@@ -64,22 +64,24 @@ theorem eo_typeof_eq_args_of_ne_stuck (A B : Term)
 theorem eo_typeof_or_bool_args (A B : Term)
     (h : __eo_typeof_or A B = Term.Bool) :
     A = Term.Bool ∧ B = Term.Bool := by
-  cases A <;> try simp [__eo_typeof_or] at h
-  case Bool =>
-    cases B <;> try simp at h
-    case Bool =>
-      simp at h ⊢
+  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms, not on both operands.
+  unfold __eo_typeof_or at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · cases h
 
 /-- The EO arithmetic-type predicate recognizes exactly `Int` and `Real`.
 
-Only the single inspected operand is split here; callers do not enumerate a
+Only the predicate's arms are split here; callers do not enumerate a
 cross-product of two `Term`s and two `UserOp`s. -/
 theorem is_arith_type_true_cases (A : Term)
     (h : __is_arith_type A = Term.Boolean true) :
     A = Term.Int ∨ A = Term.Real := by
-  cases A <;> simp [__is_arith_type] at h ⊢
-  case UOp op =>
-    cases op <;> simp at h ⊢
+  unfold __is_arith_type at h
+  split at h
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+  · contradiction
 
 /-- A non-stuck EO arithmetic-relation type check is necessarily Boolean. -/
 theorem eo_typeof_lt_eq_bool_of_ne_stuck (A B : Term)
@@ -259,24 +261,20 @@ theorem eo_typeof_ite_bool_self (T : Term) (hT : T ≠ Term.Stuck) :
 theorem eo_typeof_bvnot_arg_bitvec_of_ne_stuck (A : Term)
     (h : __eo_typeof_bvnot A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> try simp [__eo_typeof_bvnot] at h
-  case Apply f w =>
-    cases f <;> try simp at h
-    case UOp op =>
-      cases op <;> try simp at h
-      case BitVec => exact ⟨w, rfl⟩
+  unfold __eo_typeof_bvnot at h
+  split at h
+  · exact ⟨_, rfl⟩
+  · contradiction
 
 /-- Invert a non-stuck reduction-and type check by following only the
 accepted `BitVec` application shape. -/
 theorem eo_typeof_bvredand_arg_bitvec_of_ne_stuck (A : Term)
     (h : __eo_typeof_bvredand A ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> try simp [__eo_typeof_bvredand] at h
-  case Apply f w =>
-    cases f <;> try simp at h
-    case UOp op =>
-      cases op <;> try simp at h
-      case BitVec => exact ⟨w, rfl⟩
+  unfold __eo_typeof_bvredand at h
+  split at h
+  · exact ⟨_, rfl⟩
+  · contradiction
 
 /-- Invert a non-stuck bit-vector comparison type check without enumerating
 the Cartesian product of both operand shapes. -/
@@ -284,28 +282,13 @@ theorem eo_typeof_bvcomp_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_bvcomp A B ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
       B = Term.Apply (Term.UOp UserOp.BitVec) w := by
-  cases A <;> try simp [__eo_typeof_bvcomp] at h
-  case Apply f n =>
-    cases f <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case BitVec =>
-        cases B <;> try simp at h
-        case Apply g m =>
-          cases g <;> try simp at h
-          case UOp opB =>
-            cases opB <;> try simp at h
-            case BitVec =>
-              have hReq :
-                  __eo_requires (__eo_eq n m) (Term.Boolean true)
-                      (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1)) ≠
-                    Term.Stuck := by
-                simpa [__eo_typeof_bvcomp] using h
-              have hm : m = n :=
-                support_eq_of_eo_eq_true n m
-                  (support_eo_requires_cond_eq_of_non_stuck hReq)
-              subst m
-              exact ⟨n, rfl, rfl⟩
+  unfold __eo_typeof_bvcomp at h
+  split at h
+  · next n m =>
+    obtain rfl := support_eq_of_eo_eq_true n m
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  · contradiction
 
 /-- Invert a non-stuck bit-vector comparison type check by following only the
 `BitVec` application shape accepted by `__eo_typeof_bvult`. -/
@@ -313,31 +296,16 @@ theorem eo_typeof_bvult_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_bvult A B ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
       B = Term.Apply (Term.UOp UserOp.BitVec) w ∧ w ≠ Term.Stuck := by
-  cases A <;> try simp [__eo_typeof_bvult] at h
-  case Apply f n =>
-    cases f <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case BitVec =>
-        cases B <;> try simp at h
-        case Apply g m =>
-          cases g <;> try simp at h
-          case UOp opB =>
-            cases opB <;> try simp at h
-            case BitVec =>
-              have hReq :
-                  __eo_requires (__eo_eq n m) (Term.Boolean true) Term.Bool ≠
-                    Term.Stuck := by
-                simpa [__eo_typeof_bvult] using h
-              have hm : m = n :=
-                support_eq_of_eo_eq_true n m
-                  (support_eo_requires_cond_eq_of_non_stuck hReq)
-              subst m
-              have hn : n ≠ Term.Stuck := by
-                intro hn
-                subst n
-                simp [__eo_requires, __eo_eq, native_ite, native_teq] at h
-              exact ⟨n, rfl, rfl, hn⟩
+  unfold __eo_typeof_bvult at h
+  split at h
+  · next n m =>
+    obtain rfl := support_eq_of_eo_eq_true n m
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    refine ⟨_, rfl, rfl, ?_⟩
+    -- A `Stuck` width makes the equality guard `Stuck`.
+    rintro rfl
+    exact h rfl
+  · contradiction
 
 /-- Invert a non-stuck bit-vector binary-operation type check by following
 only the accepted `BitVec` application shape. -/
@@ -345,32 +313,16 @@ theorem eo_typeof_bvand_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_bvand A B ≠ Term.Stuck) :
     ∃ w, A = Term.Apply (Term.UOp UserOp.BitVec) w ∧
       B = Term.Apply (Term.UOp UserOp.BitVec) w ∧ w ≠ Term.Stuck := by
-  cases A <;> try simp [__eo_typeof_bvand] at h
-  case Apply f n =>
-    cases f <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case BitVec =>
-        cases B <;> try simp at h
-        case Apply g m =>
-          cases g <;> try simp at h
-          case UOp opB =>
-            cases opB <;> try simp at h
-            case BitVec =>
-              have hReq :
-                  __eo_requires (__eo_eq n m) (Term.Boolean true)
-                      (Term.Apply (Term.UOp UserOp.BitVec) n) ≠
-                    Term.Stuck := by
-                simpa [__eo_typeof_bvand] using h
-              have hm : m = n :=
-                support_eq_of_eo_eq_true n m
-                  (support_eo_requires_cond_eq_of_non_stuck hReq)
-              subst m
-              have hn : n ≠ Term.Stuck := by
-                intro hn
-                subst n
-                simp [__eo_requires, __eo_eq, native_ite, native_teq] at h
-              exact ⟨n, rfl, rfl, hn⟩
+  unfold __eo_typeof_bvand at h
+  split at h
+  · next n m =>
+    obtain rfl := support_eq_of_eo_eq_true n m
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    refine ⟨_, rfl, rfl, ?_⟩
+    -- A `Stuck` width makes the equality guard `Stuck`.
+    rintro rfl
+    exact h rfl
+  · contradiction
 
 /-- Invert a non-stuck bit-vector concatenation type check: only the
 `BitVec, BitVec` arm of `__eo_typeof_concat` is not `Stuck`. -/
@@ -392,5 +344,177 @@ theorem eo_typeof_re_concat_args_reglan_of_ne_stuck (A B : Term)
   split at h
   · exact ⟨rfl, rfl⟩
   · contradiction
+
+/-- Invert a non-stuck Boolean connective type check: only the `Bool, Bool`
+arm of `__eo_typeof_or` is not `Stuck`. -/
+theorem eo_typeof_or_bool_args_of_ne_stuck {A B : Term}
+    (h : __eo_typeof_or A B ≠ Term.Stuck) :
+    A = Term.Bool ∧ B = Term.Bool := by
+  unfold __eo_typeof_or at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck `int_to_bv` type check: only the arm with an `Int`
+width type and an `Int` argument type is not `Stuck`. -/
+theorem eo_typeof_int_to_bv_args_int_of_ne_stuck (A w B : Term)
+    (h : __eo_typeof_int_to_bv A w B ≠ Term.Stuck) :
+    A = Term.Int ∧ B = Term.Int := by
+  unfold __eo_typeof_int_to_bv at h
+  split at h
+  · contradiction
+  · exact ⟨rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck regular-expression closure type check (`re.*`, `re.+`,
+`re.opt`, …): only the `RegLan` arm of `__eo_typeof_re_mult` is not
+`Stuck`. -/
+theorem eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck (T : Term)
+    (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
+    T = Term.RegLan := by
+  unfold __eo_typeof_re_mult at h
+  split at h
+  · rfl
+  · contradiction
+
+/-- Invert a non-stuck `str.to_code` / `str.to_int` type check: only the
+string arm of `__eo_typeof_str_to_code` is not `Stuck`. -/
+theorem eo_typeof_str_to_code_arg_string_of_ne_stuck (A : Term)
+    (h : __eo_typeof_str_to_code A ≠ Term.Stuck) :
+    A = Term.Apply Term.Seq Term.Char := by
+  unfold __eo_typeof_str_to_code at h
+  split at h
+  · rfl
+  · contradiction
+
+/-- Invert a non-stuck sequence concatenation type check: only the
+`Seq, Seq` arm of `__eo_typeof_str_concat` is not `Stuck`, and its guard
+makes the element types equal. -/
+theorem eo_typeof_str_concat_args_seq_of_ne_stuck (A B : Term)
+    (h : __eo_typeof_str_concat A B ≠ Term.Stuck) :
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
+  unfold __eo_typeof_str_concat at h
+  split at h
+  · next T T2 =>
+    obtain rfl := support_eq_of_eo_eq_true T T2
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  · contradiction
+
+/-- A sequence concatenation of type `Seq U` has operands of type `Seq U`. -/
+theorem eo_typeof_str_concat_args_of_eq_seq (A B U : Term)
+    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
+    A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
+  obtain ⟨T, rfl, rfl⟩ :=
+    eo_typeof_str_concat_args_seq_of_ne_stuck A B (by rw [h]; nofun)
+  -- With a non-stuck element type the guard passes and the type is `Seq T`.
+  have hT : T ≠ Term.Stuck := by
+    rintro rfl
+    cases h
+  have hRes :
+      __eo_typeof_str_concat (Term.Apply Term.Seq T) (Term.Apply Term.Seq T) =
+        Term.Apply Term.Seq T :=
+    TranslationProofs.eo_requires_eo_eq_self_of_non_stuck T _ hT
+  rw [hRes] at h
+  exact ⟨h, h⟩
+
+/-- Invert a non-stuck `str.contains` (or `str.prefixof`, `str.suffixof`)
+type check: only the `Seq, Seq` arm of `__eo_typeof_str_contains` is not
+`Stuck`, and its guard makes the element types equal. -/
+theorem eo_typeof_str_contains_args_seq_of_ne_stuck (A B : Term)
+    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
+  unfold __eo_typeof_str_contains at h
+  split at h
+  · next T T2 =>
+    obtain rfl := support_eq_of_eo_eq_true T T2
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck `str.substr` type check: only the `Seq, Int, Int` arm
+of `__eo_typeof_str_substr` is not `Stuck`. -/
+theorem eo_typeof_str_substr_args_seq_int_of_ne_stuck (A B C : Term)
+    (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
+  unfold __eo_typeof_str_substr at h
+  split at h
+  · exact ⟨_, rfl, rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck `str.indexof` type check: only the `Seq, Seq, Int` arm
+of `__eo_typeof_str_indexof` is not `Stuck`, and its guard makes the element
+types equal. -/
+theorem eo_typeof_str_indexof_args_seq_of_ne_stuck (A B C : Term)
+    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
+    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
+      C = Term.Int := by
+  unfold __eo_typeof_str_indexof at h
+  split at h
+  · next T T2 =>
+    obtain rfl := support_eq_of_eo_eq_true T T2
+      (support_eo_requires_cond_eq_of_non_stuck h)
+    exact ⟨_, rfl, rfl, rfl⟩
+  · contradiction
+
+/-- Invert a non-stuck `str.replace` (or `str.replace_all`) type check: only
+the `Seq, Seq, Seq` arm of `__eo_typeof_str_replace` is not `Stuck`, and its
+two guards make the element types equal. -/
+theorem eo_typeof_str_replace_args_seq_of_ne_stuck (A B C : Term)
+    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
+      C = Term.Apply Term.Seq U := by
+  unfold __eo_typeof_str_replace at h
+  split at h
+  · next T T2 T3 =>
+    have hAnd := support_eo_requires_cond_eq_of_non_stuck h
+    -- A `Stuck` element type makes the conjunction of the guards `Stuck`.
+    by_cases hT : T = Term.Stuck
+    · subst T
+      simp [__eo_eq, __eo_and] at hAnd
+    by_cases hT2 : T2 = Term.Stuck
+    · subst T2
+      simp [__eo_eq, __eo_and] at hAnd
+    by_cases hT3 : T3 = Term.Stuck
+    · subst T3
+      simp [__eo_eq, __eo_and] at hAnd
+    simp [__eo_eq, __eo_and, native_and, native_teq] at hAnd
+    obtain ⟨rfl, rfl⟩ := hAnd
+    exact ⟨_, rfl, rfl, rfl⟩
+  · contradiction
+
+/-- The empty sequence of a sequence type is not `Stuck`. -/
+theorem seq_empty_seq_type_ne_stuck (T : Term) :
+    __seq_empty (Term.Apply Term.Seq T) ≠ Term.Stuck := by
+  unfold __seq_empty
+  split
+  · contradiction
+  · nofun
+  · nofun
+
+/-- A non-stuck type of the empty sequence of `Seq T` is `Seq T`. -/
+theorem eo_typeof_seq_empty_seq_type_of_ne_stuck (T : Term)
+    (h : __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) ≠ Term.Stuck) :
+    __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) =
+      Term.Apply Term.Seq T := by
+  by_cases hChar : T = Term.Char
+  · subst T
+    rfl
+  · have hDefault :
+        __seq_empty (Term.Apply Term.Seq T) =
+          Term.seq_empty (Term.Apply Term.Seq T) := by
+      simp [__seq_empty, hChar]
+    rw [hDefault] at h ⊢
+    change __eo_typeof_seq_empty
+        (__eo_typeof_Seq (__eo_typeof T)) (Term.Apply Term.Seq T) ≠
+      Term.Stuck at h
+    change __eo_typeof_seq_empty
+        (__eo_typeof_Seq (__eo_typeof T)) (Term.Apply Term.Seq T) =
+      Term.Apply Term.Seq T
+    -- Only a `Type` element type gives `__eo_typeof_Seq` a non-stuck result.
+    unfold __eo_typeof_Seq at h ⊢
+    split at h
+    · rfl
+    · contradiction
 
 end RuleProofs

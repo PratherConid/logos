@@ -37,24 +37,6 @@ theorem EvaluateProofInternal.elem_typeof_pack_seq_local (T : SmtType) :
       simp [native_pack_seq, __smtx_elem_typeof_seq_value,
         EvaluateProofInternal.elem_typeof_pack_seq_local T xs]
 
-theorem EvaluateProofInternal.native_seq_extract_pack_string
-    (s : native_String) (i n : native_Int) :
-    native_pack_seq SmtType.Char
-        (native_seq_extract (native_unpack_seq (native_pack_string s)) i n) =
-      native_pack_string (native_str_substr s i n) := by
-  simp only [native_pack_string, native_seq_extract, native_str_substr,
-    native_str_len, EvaluateProofInternal.native_unpack_pack_seq_local]
-  by_cases h : (i < 0 ∨ n ≤ 0) ∨ ↑s.length ≤ i
-  · simp [h]
-  · simp [h, List.map_take, List.map_drop]
-
-theorem EvaluateProofInternal.native_seq_extract_pack_string_one
-    (s : native_String) (i : native_Int) :
-    native_pack_seq SmtType.Char
-        (native_seq_extract (native_unpack_seq (native_pack_string s)) i 1) =
-      native_pack_string (native_str_substr s i 1) :=
-  EvaluateProofInternal.native_seq_extract_pack_string s i 1
-
 theorem EvaluateProofInternal.native_pack_string_injective :
     Function.Injective native_pack_string := by
   intro s t h
@@ -146,7 +128,8 @@ theorem EvaluateProofInternal.native_seq_indexof_rec_map_char_prefix
   | zero =>
       simp [native_seq_indexof_rec, impl_native_str_indexof_rec]
   | succ fuel ih =>
-      rw [Smtm.native_seq_indexof_rec.eq_def, impl_native_str_indexof_rec]
+      rw [Smtm.native_seq_indexof_rec.eq_def]
+      simp only [impl_native_str_indexof_rec]
       rw [EvaluateProofInternal.native_seq_prefix_eq_map_char]
       rw [show (pre ++ cur).drop pre.length = cur by simp]
       by_cases hPrefix : native_string_prefix_eq pat cur = true

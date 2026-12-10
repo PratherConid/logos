@@ -37,17 +37,16 @@ theorem model_eval_not_canonical
 theorem model_eval_or_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_or v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_or, value_canonical,
-      __smtx_value_canonical]
+  -- Split on the function's arms, not on both values (196 goals).
+  unfold __smtx_model_eval_or
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level Boolean conjunction always returns a canonical value. -/
 theorem model_eval_and_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_and v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_and, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_and
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level implication always returns a canonical value. -/
 theorem model_eval_imp_canonical
@@ -67,41 +66,36 @@ theorem model_eval_xor_canonical
 theorem model_eval_plus_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_plus v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_plus, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_plus
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level arithmetic subtraction always returns a canonical value. -/
 theorem model_eval_sub_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval__ v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval__, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval__
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level arithmetic multiplication always returns a canonical value. -/
 theorem model_eval_mult_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_mult v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_mult, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_mult
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level less-than always returns a canonical value. -/
 theorem model_eval_lt_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_lt v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_lt, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_lt
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 /-- Value-level less-or-equal always returns a canonical value. -/
 theorem model_eval_leq_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_leq v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_leq, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_leq
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 theorem model_eval_gt_canonical
     (v1 v2 : SmtValue) :
@@ -169,23 +163,20 @@ theorem model_eval_int_log2_canonical
 theorem model_eval_div_total_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_div_total v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_div_total, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_div_total
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 theorem model_eval_mod_total_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_mod_total v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_mod_total, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_mod_total
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 theorem model_eval_qdiv_total_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_qdiv_total v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_qdiv_total, value_canonical,
-      __smtx_value_canonical]
+  unfold __smtx_model_eval_qdiv_total
+  split <;> simp [value_canonical, __smtx_value_canonical]
 
 theorem model_eval_apply_fun_canonical
     (M : SmtModel)
@@ -260,14 +251,14 @@ theorem model_eval_apply_canonical
       rcases fun_value_canonical hFun with ⟨fid, rfl⟩
       exact model_eval_apply_fun_canonical M hM fid A B x hxTy (hFunWF rfl)
   | inr hDtc =>
-      cases f <;> cases x <;>
-        simp [__smtx_model_eval_apply, __smtx_typeof_value,
-          value_canonical, __smtx_value_canonical,
-          SmtEval.native_and] at hDtc hf hx ⊢
-      all_goals
-        first
-        | assumption
-        | constructor <;> assumption
+      -- Split on the function's arms, not on both values (196 goals).
+      unfold __smtx_model_eval_apply
+      split
+      · exact value_canonical_notValue
+      · exact value_canonical_apply hf hx
+      · exact value_canonical_apply hf hx
+      · simp [__smtx_typeof_value] at hDtc
+      · exact value_canonical_notValue
 
 /-- Value-level SMT `ite` preserves canonicality of the selected branch. -/
 theorem model_eval_ite_canonical
@@ -275,11 +266,11 @@ theorem model_eval_ite_canonical
     (ht : value_canonical uc t)
     (he : value_canonical uc e) :
     value_canonical uc (__smtx_model_eval_ite c t e) := by
-  cases c <;>
-    try
-      simpa [__smtx_model_eval_ite] using value_canonical_notValue
-  · cases ‹native_Bool› <;>
-      simp [__smtx_model_eval_ite, ht, he]
+  unfold __smtx_model_eval_ite
+  split
+  · exact ht
+  · exact he
+  · exact value_canonical_notValue
 
 theorem value_canonical_binary_mod
     (w n : native_Int) :
@@ -292,14 +283,15 @@ theorem value_canonical_binary_mod
 theorem model_eval_concat_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_concat v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_concat, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_concat
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_extract_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval_extract v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval_extract, value_canonical_notValue, value_canonical_binary_mod]
+  -- Split on the function's arms, not on the three values (2,744 goals).
+  unfold __smtx_model_eval_extract
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_repeat_rec_canonical :
     ∀ n v, value_canonical uc (__smtx_repeat_rec n v)
@@ -314,9 +306,8 @@ theorem model_eval_repeat_rec_canonical :
 theorem model_eval_repeat_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_repeat v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_repeat, value_canonical_notValue,
-      model_eval_repeat_rec_canonical]
+  unfold __smtx_model_eval_repeat
+  split <;> simp [value_canonical_notValue, model_eval_repeat_rec_canonical]
 
 theorem model_eval_bvnot_canonical
     (v : SmtValue) :
@@ -327,20 +318,20 @@ theorem model_eval_bvnot_canonical
 theorem model_eval_bvand_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvand v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvand, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvand
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvor_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvor v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvor, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvor
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvxor_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvxor v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvxor, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvxor
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvnand_canonical
     (v1 v2 : SmtValue) :
@@ -381,26 +372,26 @@ theorem model_eval_bvneg_canonical
 theorem model_eval_bvadd_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvadd v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvadd, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvadd
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvmul_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvmul v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvmul, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvmul
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvudiv_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvudiv v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvudiv, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvudiv
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvurem_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvurem v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvurem, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvurem
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvsub_canonical
     (v1 v2 : SmtValue) :
@@ -411,8 +402,8 @@ theorem model_eval_bvsub_canonical
 theorem model_eval_bvugt_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvugt v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvugt, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_bvugt
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_bvult_canonical
     (v1 v2 : SmtValue) :
@@ -433,26 +424,26 @@ theorem model_eval_bvule_canonical
 theorem model_eval_bvshl_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvshl v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvshl, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvshl
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_bvlshr_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvlshr v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvlshr, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_bvlshr
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_sign_extend_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_sign_extend v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_sign_extend, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_sign_extend
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_int_to_bv_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_int_to_bv v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_int_to_bv, value_canonical_notValue, value_canonical_binary_mod]
+  unfold __smtx_model_eval_int_to_bv
+  split <;> simp [value_canonical_notValue, value_canonical_binary_mod]
 
 theorem model_eval_ubv_to_int_canonical
     (v : SmtValue) :
@@ -469,8 +460,8 @@ theorem model_eval_sbv_to_int_canonical
 theorem model_eval_bvuaddo_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvuaddo v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvuaddo, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_bvuaddo
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_bvnego_canonical
     (v : SmtValue) :
@@ -481,20 +472,20 @@ theorem model_eval_bvnego_canonical
 theorem model_eval_bvsaddo_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvsaddo v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvsaddo, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_bvsaddo
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_bvumulo_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvumulo v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvumulo, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_bvumulo
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_bvsmulo_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_bvsmulo v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_bvsmulo, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_bvsmulo
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_bvusubo_canonical
     (v1 v2 : SmtValue) :
@@ -710,18 +701,18 @@ theorem model_eval_str_concat_canonical
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_str_concat v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_str_concat] using value_canonical_notValue
-  case Seq.Seq s1 s2 =>
+  -- Split on the function's arms, not on both values (196 goals).
+  unfold __smtx_model_eval_str_concat
+  split
+  next s1 s2 =>
     have hs1 : __smtx_seq_canonical uc s1 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv1
     have hs2 : __smtx_seq_canonical uc s2 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv2
-    simpa [__smtx_model_eval_str_concat, value_canonical,
-      __smtx_value_canonical, native_seq_concat] using
+    simpa [value_canonical, __smtx_value_canonical, native_seq_concat] using
       seq_canonical_pack_unpack_concat (__smtx_elem_typeof_seq_value s1)
         hs1 hs2
+  · exact value_canonical_notValue
 
 theorem model_eval_str_rev_canonical
     {v : SmtValue}
@@ -742,24 +733,16 @@ theorem model_eval_str_substr_canonical
     {v i n : SmtValue}
     (hv : value_canonical uc v) :
     value_canonical uc (__smtx_model_eval_str_substr v i n) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_substr] using value_canonical_notValue
-  case Seq s =>
-    cases i <;>
-      try
-        simpa [__smtx_model_eval_str_substr] using value_canonical_notValue
-    case Numeral start =>
-      cases n <;>
-        try
-          simpa [__smtx_model_eval_str_substr] using value_canonical_notValue
-      case Numeral len =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        simpa [__smtx_model_eval_str_substr, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_extract (__smtx_elem_typeof_seq_value s)
-            hs start len
+  -- Split on the function's arms, not on each value in turn.
+  unfold __smtx_model_eval_str_substr
+  split
+  next s start len =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_extract (__smtx_elem_typeof_seq_value s)
+        hs start len
+  · exact value_canonical_notValue
 
 theorem model_eval_str_replace_canonical
     {v pat repl : SmtValue}
@@ -767,28 +750,19 @@ theorem model_eval_str_replace_canonical
     (hpat : value_canonical uc pat)
     (hrepl : value_canonical uc repl) :
     value_canonical uc (__smtx_model_eval_str_replace v pat repl) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_replace] using value_canonical_notValue
-  case Seq s =>
-    cases pat <;>
-      try
-        simpa [__smtx_model_eval_str_replace] using value_canonical_notValue
-    case Seq p =>
-      cases repl <;>
-        try
-          simpa [__smtx_model_eval_str_replace] using value_canonical_notValue
-      case Seq r =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        have hpatSeq : __smtx_seq_canonical uc p = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hpat
-        have hreplSeq : __smtx_seq_canonical uc r = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hrepl
-        simpa [__smtx_model_eval_str_replace, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_replace (__smtx_elem_typeof_seq_value s)
-            hs hpatSeq hreplSeq
+  unfold __smtx_model_eval_str_replace
+  split
+  next s p r =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    have hpatSeq : __smtx_seq_canonical uc p = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hpat
+    have hreplSeq : __smtx_seq_canonical uc r = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hrepl
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_replace (__smtx_elem_typeof_seq_value s)
+        hs hpatSeq hreplSeq
+  · exact value_canonical_notValue
 
 theorem model_eval_str_at_canonical
     {v i : SmtValue}
@@ -802,26 +776,17 @@ theorem model_eval_str_update_canonical
     (hv : value_canonical uc v)
     (hrepl : value_canonical uc repl) :
     value_canonical uc (__smtx_model_eval_str_update v i repl) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_update] using value_canonical_notValue
-  case Seq s =>
-    cases i <;>
-      try
-        simpa [__smtx_model_eval_str_update] using value_canonical_notValue
-    case Numeral n =>
-      cases repl <;>
-        try
-          simpa [__smtx_model_eval_str_update] using value_canonical_notValue
-      case Seq r =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        have hreplSeq : __smtx_seq_canonical uc r = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hrepl
-        simpa [__smtx_model_eval_str_update, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_update (__smtx_elem_typeof_seq_value s)
-            hs hreplSeq n
+  unfold __smtx_model_eval_str_update
+  split
+  next s n r =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    have hreplSeq : __smtx_seq_canonical uc r = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hrepl
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_update (__smtx_elem_typeof_seq_value s)
+        hs hreplSeq n
+  · exact value_canonical_notValue
 
 theorem model_eval_str_to_lower_canonical
     {v : SmtValue}
@@ -887,28 +852,19 @@ theorem model_eval_str_replace_all_canonical
     (hpat : value_canonical uc pat)
     (hrepl : value_canonical uc repl) :
     value_canonical uc (__smtx_model_eval_str_replace_all v pat repl) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_replace_all] using value_canonical_notValue
-  case Seq s =>
-    cases pat <;>
-      try
-        simpa [__smtx_model_eval_str_replace_all] using value_canonical_notValue
-    case Seq p =>
-      cases repl <;>
-        try
-          simpa [__smtx_model_eval_str_replace_all] using value_canonical_notValue
-      case Seq r =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        have hpatSeq : __smtx_seq_canonical uc p = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hpat
-        have hreplSeq : __smtx_seq_canonical uc r = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hrepl
-        simpa [__smtx_model_eval_str_replace_all, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_replace_all (__smtx_elem_typeof_seq_value s)
-            hs hpatSeq hreplSeq
+  unfold __smtx_model_eval_str_replace_all
+  split
+  next s p r =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    have hpatSeq : __smtx_seq_canonical uc p = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hpat
+    have hreplSeq : __smtx_seq_canonical uc r = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hrepl
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_replace_all (__smtx_elem_typeof_seq_value s)
+        hs hpatSeq hreplSeq
+  · exact value_canonical_notValue
 
 theorem model_eval_str_replace_re_canonical
     {v repl : SmtValue}
@@ -916,27 +872,18 @@ theorem model_eval_str_replace_re_canonical
     (hv : value_canonical uc v)
     (hrepl : value_canonical uc repl) :
     value_canonical uc (__smtx_model_eval_str_replace_re v re repl) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_replace_re] using value_canonical_notValue
-  case Seq s =>
-    cases re <;>
-      try
-        simpa [__smtx_model_eval_str_replace_re] using value_canonical_notValue
-    case RegLan r =>
-      cases repl <;>
-        try
-          simpa [__smtx_model_eval_str_replace_re] using value_canonical_notValue
-      case Seq replacement =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        have hreplacement :
-            __smtx_seq_canonical uc replacement = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hrepl
-        simpa [__smtx_model_eval_str_replace_re, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_replace_re
-            (__smtx_elem_typeof_seq_value s) r hs hreplacement
+  unfold __smtx_model_eval_str_replace_re
+  split
+  next s r replacement =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    have hreplacement :
+        __smtx_seq_canonical uc replacement = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hrepl
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_replace_re
+        (__smtx_elem_typeof_seq_value s) r hs hreplacement
+  · exact value_canonical_notValue
 
 theorem model_eval_str_replace_re_all_canonical
     {v repl : SmtValue}
@@ -944,27 +891,18 @@ theorem model_eval_str_replace_re_all_canonical
     (hv : value_canonical uc v)
     (hrepl : value_canonical uc repl) :
     value_canonical uc (__smtx_model_eval_str_replace_re_all v re repl) := by
-  cases v <;>
-    try
-      simpa [__smtx_model_eval_str_replace_re_all] using value_canonical_notValue
-  case Seq s =>
-    cases re <;>
-      try
-        simpa [__smtx_model_eval_str_replace_re_all] using value_canonical_notValue
-    case RegLan r =>
-      cases repl <;>
-        try
-          simpa [__smtx_model_eval_str_replace_re_all] using value_canonical_notValue
-      case Seq replacement =>
-        have hs : __smtx_seq_canonical uc s = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hv
-        have hreplacement :
-            __smtx_seq_canonical uc replacement = true := by
-          simpa [value_canonical, __smtx_value_canonical] using hrepl
-        simpa [__smtx_model_eval_str_replace_re_all, value_canonical,
-          __smtx_value_canonical] using
-          seq_canonical_pack_unpack_replace_re_all
-            (__smtx_elem_typeof_seq_value s) r hs hreplacement
+  unfold __smtx_model_eval_str_replace_re_all
+  split
+  next s r replacement =>
+    have hs : __smtx_seq_canonical uc s = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hv
+    have hreplacement :
+        __smtx_seq_canonical uc replacement = true := by
+      simpa [value_canonical, __smtx_value_canonical] using hrepl
+    simpa [value_canonical, __smtx_value_canonical] using
+      seq_canonical_pack_unpack_replace_re_all
+        (__smtx_elem_typeof_seq_value s) r hs hreplacement
+  · exact value_canonical_notValue
 
 theorem model_eval_str_len_canonical
     (v : SmtValue) :
@@ -975,39 +913,38 @@ theorem model_eval_str_len_canonical
 theorem model_eval_str_contains_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_contains v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_str_contains, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_str_contains
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_str_indexof_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_indexof v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval_str_indexof, value_canonical_notValue, value_canonical_numeral]
+  unfold __smtx_model_eval_str_indexof
+  split <;> simp [value_canonical_notValue, value_canonical_numeral]
 
 theorem model_eval_str_indexof_re_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_indexof_re v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval_str_indexof_re, value_canonical_notValue, value_canonical_numeral]
+  unfold __smtx_model_eval_str_indexof_re
+  split <;> simp [value_canonical_notValue, value_canonical_numeral]
 
 theorem model_eval_at_strings_occur_index_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval__at_strings_occur_index v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval__at_strings_occur_index, value_canonical_notValue, value_canonical_numeral]
+  unfold __smtx_model_eval__at_strings_occur_index
+  split <;> simp [value_canonical_notValue, value_canonical_numeral]
 
 theorem model_eval_at_strings_occur_index_re_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval__at_strings_occur_index_re v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval__at_strings_occur_index_re, value_canonical_notValue, value_canonical_numeral]
+  unfold __smtx_model_eval__at_strings_occur_index_re
+  split <;> simp [value_canonical_notValue, value_canonical_numeral]
 
 theorem model_eval_str_indexof_re_split_canonical
     (v1 v2 v3 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_indexof_re_split v1 v2 v3) := by
-  cases v1 <;> cases v2 <;> cases v3 <;>
-    simp [__smtx_model_eval_str_indexof_re_split, value_canonical_notValue,
-      value_canonical_numeral]
+  unfold __smtx_model_eval_str_indexof_re_split
+  split <;> simp [value_canonical_notValue, value_canonical_numeral]
 
 theorem model_eval_str_to_code_canonical
     (v : SmtValue) :
@@ -1040,8 +977,13 @@ private theorem native_re_mk_concat_canonical
     (hr1 : __smtx_re_canonical r1 = true)
     (hr2 : __smtx_re_canonical r2 = true) :
     __smtx_re_canonical (native_re_mk_concat r1 r2) = true := by
-  cases r1 <;> cases r2 <;>
-    simp_all [native_re_mk_concat, native_re_concat, __smtx_re_canonical, native_and]
+  unfold native_re_mk_concat native_re_concat
+  split
+  · rfl
+  · rfl
+  · exact hr2
+  · exact hr1
+  · simp [__smtx_re_canonical, native_and, hr1, hr2]
 
 private theorem native_re_mk_inter_canonical
     {r1 r2 : SmtRegLan}
@@ -1132,28 +1074,15 @@ private theorem native_re_range_canonical_of_typed
     (hs1 : list_typed SmtType.Char s1)
     (hs2 : list_typed SmtType.Char s2) :
     __smtx_re_canonical (native_re_range s1 s2) = true := by
-  cases s1 with
-  | nil =>
-      simp [native_re_range, __smtx_re_canonical]
-  | cons c1 s1Tail =>
-      cases s1Tail with
-      | nil =>
-          cases s2 with
-          | nil =>
-              simp [native_re_range, __smtx_re_canonical]
-          | cons c2 s2Tail =>
-              cases s2Tail with
-              | nil =>
-                  rcases hs1 with ⟨hc1, _⟩
-                  rcases hs2 with ⟨hc2, _⟩
-                  rcases char_value_canonical hc1 with ⟨d1, rfl, hd1⟩
-                  rcases char_value_canonical hc2 with ⟨d2, rfl, hd2⟩
-                  simp [native_re_range, __smtx_re_canonical, native_and,
-                    native_re_elem_valid, hd1, hd2]
-              | cons _ _ =>
-                  simp [native_re_range, __smtx_re_canonical]
-      | cons _ _ =>
-          simp [native_re_range, __smtx_re_canonical]
+  -- `simp only` takes the inner match; `unfold` would leave the outer, trivial one.
+  simp only [native_re_range]
+  split
+  · rcases hs1 with ⟨hc1, _⟩
+    rcases hs2 with ⟨hc2, _⟩
+    rcases char_value_canonical hc1 with ⟨d1, rfl, hd1⟩
+    rcases char_value_canonical hc2 with ⟨d2, rfl, hd2⟩
+    simp [__smtx_re_canonical, native_and, native_re_elem_valid, hd1, hd2]
+  · rfl
 
 private theorem empty_regex_value_canonical :
     value_canonical uc
@@ -1196,68 +1125,64 @@ theorem model_eval_re_concat_canonical
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_re_concat v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_re_concat] using value_canonical_notValue
-  case RegLan.RegLan r1 r2 =>
+  unfold __smtx_model_eval_re_concat
+  split
+  next r1 r2 =>
     have hr1 : __smtx_re_canonical r1 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv1
     have hr2 : __smtx_re_canonical r2 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv2
-    simpa [__smtx_model_eval_re_concat] using
-      value_canonical_reglan (native_re_concat r1 r2)
-        (native_re_concat_canonical_of_canonical hr1 hr2)
+    exact value_canonical_reglan (native_re_concat r1 r2)
+      (native_re_concat_canonical_of_canonical hr1 hr2)
+  · exact value_canonical_notValue
 
 theorem model_eval_re_inter_canonical
     {v1 v2 : SmtValue}
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_re_inter v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_re_inter] using value_canonical_notValue
-  case RegLan.RegLan r1 r2 =>
+  unfold __smtx_model_eval_re_inter
+  split
+  next r1 r2 =>
     have hr1 : __smtx_re_canonical r1 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv1
     have hr2 : __smtx_re_canonical r2 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv2
-    simpa [__smtx_model_eval_re_inter] using
-      value_canonical_reglan (native_re_inter r1 r2)
-        (native_re_inter_canonical_of_canonical hr1 hr2)
+    exact value_canonical_reglan (native_re_inter r1 r2)
+      (native_re_inter_canonical_of_canonical hr1 hr2)
+  · exact value_canonical_notValue
 
 theorem model_eval_re_union_canonical
     {v1 v2 : SmtValue}
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_re_union v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_re_union] using value_canonical_notValue
-  case RegLan.RegLan r1 r2 =>
+  unfold __smtx_model_eval_re_union
+  split
+  next r1 r2 =>
     have hr1 : __smtx_re_canonical r1 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv1
     have hr2 : __smtx_re_canonical r2 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv2
-    simpa [__smtx_model_eval_re_union] using
-      value_canonical_reglan (native_re_union r1 r2)
-        (native_re_union_canonical_of_canonical hr1 hr2)
+    exact value_canonical_reglan (native_re_union r1 r2)
+      (native_re_union_canonical_of_canonical hr1 hr2)
+  · exact value_canonical_notValue
 
 theorem model_eval_re_diff_canonical
     {v1 v2 : SmtValue}
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_re_diff v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_re_diff] using value_canonical_notValue
-  case RegLan.RegLan r1 r2 =>
+  unfold __smtx_model_eval_re_diff
+  split
+  next r1 r2 =>
     have hr1 : __smtx_re_canonical r1 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv1
     have hr2 : __smtx_re_canonical r2 = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv2
-    simpa [__smtx_model_eval_re_diff] using
-      value_canonical_reglan (native_re_diff r1 r2)
-        (native_re_diff_canonical_of_canonical hr1 hr2)
+    exact value_canonical_reglan (native_re_diff r1 r2)
+      (native_re_diff_canonical_of_canonical hr1 hr2)
+  · exact value_canonical_notValue
 
 theorem model_eval_re_plus_canonical
     {v : SmtValue}
@@ -1322,12 +1247,10 @@ theorem model_eval_re_exp_canonical
     {v2 : SmtValue}
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_re_exp v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_re_exp] using value_canonical_notValue
-  case Numeral.RegLan n r =>
-    simpa [__smtx_model_eval_re_exp] using
-      model_eval_re_exp_rec_canonical (native_int_to_nat n) hv2
+  unfold __smtx_model_eval_re_exp
+  split
+  · exact model_eval_re_exp_rec_canonical _ hv2
+  · exact value_canonical_notValue
 
 theorem model_eval_re_loop_rec_canonical :
     ∀ n v1 v2 {v3}, value_canonical uc v3 ->
@@ -1366,14 +1289,14 @@ theorem model_eval_re_loop_canonical (huc : usort_dom_wf uc)
 theorem model_eval_str_in_re_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_in_re v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_str_in_re, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_str_in_re
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_str_lt_canonical
     (v1 v2 : SmtValue) :
     value_canonical uc (__smtx_model_eval_str_lt v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    simp [__smtx_model_eval_str_lt, value_canonical_notValue, value_canonical_boolean]
+  unfold __smtx_model_eval_str_lt
+  split <;> simp [value_canonical_notValue, value_canonical_boolean]
 
 theorem model_eval_str_leq_canonical
     (v1 v2 : SmtValue) :
@@ -1487,11 +1410,9 @@ theorem model_eval_set_inter_canonical
     (hv1 : value_canonical uc v1)
     (_hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_set_inter v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_set_inter, __smtx_set_inter] using
-        value_canonical_notValue
-  case Set.Set m1 m2 =>
+  unfold __smtx_model_eval_set_inter __smtx_set_inter
+  split
+  next m1 m2 =>
     have hm1 : __smtx_map_canonical uc m1 = true := by
       have hParts := hv1
       simp [value_canonical, __smtx_value_canonical,
@@ -1506,17 +1427,16 @@ theorem model_eval_set_inter_canonical
             (acc := SmtMap.default
               (__smtx_index_typeof_map (__smtx_typeof_map_value m1))
               (SmtValue.Boolean false)))
+  · exact value_canonical_notValue
 
 theorem model_eval_set_minus_canonical
     {v1 v2 : SmtValue}
     (hv1 : value_canonical uc v1)
     (_hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_set_minus v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_set_minus, __smtx_set_minus] using
-        value_canonical_notValue
-  case Set.Set m1 m2 =>
+  unfold __smtx_model_eval_set_minus __smtx_set_minus
+  split
+  next m1 m2 =>
     have hm1 : __smtx_map_canonical uc m1 = true := by
       have hParts := hv1
       simp [value_canonical, __smtx_value_canonical,
@@ -1531,17 +1451,16 @@ theorem model_eval_set_minus_canonical
             (acc := SmtMap.default
               (__smtx_index_typeof_map (__smtx_typeof_map_value m1))
               (SmtValue.Boolean false)))
+  · exact value_canonical_notValue
 
 theorem model_eval_set_union_canonical
     {v1 v2 : SmtValue}
     (hv1 : value_canonical uc v1)
     (hv2 : value_canonical uc v2) :
     value_canonical uc (__smtx_model_eval_set_union v1 v2) := by
-  cases v1 <;> cases v2 <;>
-    try
-      simpa [__smtx_model_eval_set_union, __smtx_set_union] using
-        value_canonical_notValue
-  case Set.Set m1 m2 =>
+  unfold __smtx_model_eval_set_union __smtx_set_union
+  split
+  next m1 m2 =>
     have hm1 : __smtx_map_canonical uc m1 = true := by
       have hParts := hv1
       simp [value_canonical, __smtx_value_canonical,
@@ -1565,6 +1484,7 @@ theorem model_eval_set_union_canonical
             (m2 := SmtMap.default (__smtx_index_typeof_map (__smtx_typeof_map_value m1))
               (SmtValue.Boolean false))
             (acc := m2))
+  · exact value_canonical_notValue
 
 theorem model_eval_seq_nth_wrong_canonical
     (M : SmtModel)
@@ -1631,68 +1551,35 @@ theorem model_eval_seq_nth_canonical
       __smtx_type_wf
         (SmtType.Map (SmtType.Seq T) (SmtType.Map SmtType.Int T)) = true) :
     value_canonical M.usortDom (__smtx_seq_nth M v i) := by
-  cases v <;> cases i <;>
-    try
-      simpa [__smtx_seq_nth] using value_canonical_notValue
-  case Seq.Numeral s n =>
+  unfold __smtx_seq_nth
+  split
+  next s n =>
     have hs : __smtx_seq_canonical M.usortDom s = true := by
       simpa [value_canonical, __smtx_value_canonical] using hv
     have hsTy : __smtx_typeof_seq_value s = SmtType.Seq T := by
       simpa [__smtx_typeof_value] using hvTy
-    simp only [__smtx_seq_nth]
     rw [hsTy]
     exact seq_nth_aux_canonical hs
       (model_eval_seq_nth_wrong_canonical M hM s n T hMapWF)
+  · exact value_canonical_notValue
 
 theorem vsm_apply_arg_nth_canonical :
     ∀ {v : SmtValue} {n npos : native_Nat},
       value_canonical uc v ->
-        value_canonical uc (__smtx_apply_arg_nth_value v n npos)
-  | SmtValue.Apply f a, n, npos, hv => by
-      cases npos with
-      | zero =>
-          simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-      | succ npos =>
-          have hf : value_canonical uc f := by
-            have hParts := hv
-            simp [value_canonical, __smtx_value_canonical,
-              SmtEval.native_and] at hParts
-            exact hParts.1
-          have ha : value_canonical uc a := by
-            have hParts := hv
-            simp [value_canonical, __smtx_value_canonical,
-              SmtEval.native_and] at hParts
-            exact hParts.2
-          cases hEq : native_nateq n npos
-          · simpa [__smtx_apply_arg_nth_value, native_ite, hEq] using
-              vsm_apply_arg_nth_canonical hf
-          · simpa [__smtx_apply_arg_nth_value, native_ite, hEq] using ha
-  | SmtValue.NotValue, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Boolean b, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Numeral k, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Real q, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Binary w k, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Map m, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Fun fid A B, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Set m, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Seq s, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.Char c, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.UValue u k, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.RegLan r, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
-  | SmtValue.DtCons s d i, n, npos, hv => by
-      simpa [__smtx_apply_arg_nth_value] using value_canonical_notValue
+        value_canonical uc (__smtx_apply_arg_nth_value v n npos) := by
+  intro v n npos hv
+  unfold __smtx_apply_arg_nth_value
+  split
+  next f a npos =>
+    have hParts : value_canonical uc f ∧ value_canonical uc a := by
+      simpa [value_canonical, __smtx_value_canonical, SmtEval.native_and] using hv
+    cases hEq : native_nateq n npos
+    · simpa [native_ite, hEq] using vsm_apply_arg_nth_canonical hParts.1
+    · simpa [native_ite, hEq] using hParts.2
+  -- Every other value, and position `0`, give `NotValue`.
+  · exact value_canonical_notValue
+termination_by v _ _ _ => v
+decreasing_by all_goals (subst_vars; simp +arith)
 
 theorem model_eval_dt_sel_wrong_canonical
     (M : SmtModel)

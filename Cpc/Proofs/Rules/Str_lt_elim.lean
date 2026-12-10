@@ -55,12 +55,6 @@ private theorem smtx_eval_str_leq_term_eq
         (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-/-- Stable rewrite for evaluating SMT Boolean literal terms. -/
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 /-- `str_lt` of a native string with itself is `false` (irreflexivity). -/
 private theorem native_str_lt_self (x : native_String) :
     native_str_lt x x = false := by
@@ -195,7 +189,7 @@ private theorem facts___eo_prog_str_lt_elim_impl
           (SmtTerm.Boolean true)) from rfl]
   rw [smtx_eval_str_lt_term_eq, smtx_eval_and_term_eq, smtx_eval_not_term_eq,
     smtx_eval_eq_term_eq, smtx_eval_and_term_eq, smtx_eval_str_leq_term_eq,
-    smtx_eval_boolean_term_eq]
+    RuleProofs.model_eval_boolean_eq]
   rw [← str_lt_elim_value_identity]
   exact RuleProofs.smt_value_rel_refl _
 

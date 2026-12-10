@@ -286,7 +286,7 @@ theorem str_membership_rebuild_of_eo_is_eq_eps
   have hReEq :
       __str_membership_re t =
         Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) :=
-    eq_of_eo_is_eq_true_consume_local (__str_membership_re t)
+    eq_of_eo_is_eq_eq_true (__str_membership_re t)
       (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])) hRe
   exact str_membership_re_eq_eps_rebuild t hReEq
 
@@ -4018,10 +4018,9 @@ theorem StrInReConsumeInternal.consume_eo_is_list_nil_str_concat_of_str_is_empty
     (e : Term) (he : __str_is_empty e = Term.Boolean true) :
     __eo_is_list_nil (Term.UOp UserOp.str_concat) e =
       Term.Boolean true := by
-  rcases StrInReConsumeInternal.consume_str_is_empty_cases e he with ⟨U, rfl⟩ | rfl
-  · simp [__eo_is_list_nil, __eo_is_list_nil_str_concat]
-  · simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq,
-      native_teq]
+  -- Both empty forms are concrete, so `rfl` reduces `__eo_is_list_nil`: `simp` with it would
+  -- make all of its equation lemmas in this module.
+  rcases StrInReConsumeInternal.consume_str_is_empty_cases e he with ⟨U, rfl⟩ | rfl <;> rfl
 
 theorem StrInReConsumeInternal.consume_eo_get_nil_rec_atom_chain (xs : List Term)
     (e : Term) (he : __str_is_empty e = Term.Boolean true) :
@@ -10795,15 +10794,8 @@ theorem str_re_consume_range_concat_no_prefix_of_tail_no_prefix_evals_local
         ∀ pre suf : native_String,
           pre ++ suf = native_unpack_string ss ->
             native_str_in_re pre rv = false := by
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
-      (__eo_and (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-        (__eo_is_eq (__eo_len s5) (Term.Numeral 1))) hLen with
-    ⟨hS1Len, hRangeLens⟩
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-      (__eo_is_eq (__eo_len s5) (Term.Numeral 1)) hRangeLens with
-    ⟨hS3Len, hS5Len⟩
+  rcases eo_and_eq_true_both hLen with ⟨hS1Len, hRangeLens⟩
+  rcases eo_and_eq_true_both hRangeLens with ⟨hS3Len, hS5Len⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s1 hS1Ty
       hS1Len with ⟨c, hS1Eq⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s3 hS3Ty
@@ -10946,15 +10938,8 @@ theorem str_re_consume_range_concat_residual_of_tail_residual_evals_local
         native_str_in_re (native_unpack_string ss)
             (native_re_concat rv qv) =
           native_str_in_re (native_unpack_string ss') qv := by
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
-      (__eo_and (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-        (__eo_is_eq (__eo_len s5) (Term.Numeral 1))) hLen with
-    ⟨hS1Len, hRangeLens⟩
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-      (__eo_is_eq (__eo_len s5) (Term.Numeral 1)) hRangeLens with
-    ⟨hS3Len, hS5Len⟩
+  rcases eo_and_eq_true_both hLen with ⟨hS1Len, hRangeLens⟩
+  rcases eo_and_eq_true_both hRangeLens with ⟨hS3Len, hS5Len⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s1 hS1Ty
       hS1Len with
     ⟨c, hS1Eq⟩
@@ -11520,15 +11505,8 @@ theorem str_re_consume_model_rel_of_str_concat_re_range_prefix
       simp
     exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
       (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
-      (__eo_and (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-        (__eo_is_eq (__eo_len s5) (Term.Numeral 1))) hLen with
-    ⟨hS1Len, hRangeLens⟩
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-      (__eo_is_eq (__eo_len s5) (Term.Numeral 1)) hRangeLens with
-    ⟨hS3Len, hS5Len⟩
+  rcases eo_and_eq_true_both hLen with ⟨hS1Len, hRangeLens⟩
+  rcases eo_and_eq_true_both hRangeLens with ⟨hS3Len, hS5Len⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s1 hS1Ty
       hS1Len with ⟨c, hS1Eq⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s3
@@ -12694,15 +12672,8 @@ theorem str_re_consume_rec_str_concat_re_range_mismatch_model_rel
       simp
     exact seq_char_binop_args_of_non_none (op := SmtTerm.re_range)
       (typeof_re_range_eq (__eo_to_smt s3) (__eo_to_smt s5)) hNN
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
-      (__eo_and (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-        (__eo_is_eq (__eo_len s5) (Term.Numeral 1))) hLen with
-    ⟨hS1Len, hRangeLens⟩
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s3) (Term.Numeral 1))
-      (__eo_is_eq (__eo_len s5) (Term.Numeral 1)) hRangeLens with
-    ⟨hS3Len, hS5Len⟩
+  rcases eo_and_eq_true_both hLen with ⟨hS1Len, hRangeLens⟩
+  rcases eo_and_eq_true_both hRangeLens with ⟨hS3Len, hS5Len⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s1 hS1Ty
       hS1Len with ⟨c, hS1Eq⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s3
@@ -12888,10 +12859,7 @@ theorem str_re_consume_rec_str_concat_str_to_re_len_mismatch_model_rel
       simp
     exact seq_char_arg_of_non_none (op := SmtTerm.str_to_re)
       (typeof_str_to_re_eq (__eo_to_smt s3)) hNN
-  rcases eo_and_eq_true_local
-      (__eo_is_eq (__eo_len s1) (Term.Numeral 1))
-      (__eo_is_eq (__eo_len s3) (Term.Numeral 1)) hLen with
-    ⟨hS1Len, hS3Len⟩
+  rcases eo_and_eq_true_both hLen with ⟨hS1Len, hS3Len⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s1 hS1Ty
       hS1Len with ⟨c, hS1Eq⟩
   rcases str_re_consume_string_singleton_of_seq_type_len_one s3 hS3Ty

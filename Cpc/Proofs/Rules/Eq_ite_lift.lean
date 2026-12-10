@@ -34,29 +34,6 @@ private theorem prog_eq_ite_lift_eq_of_ne_stuck (C1 t1 s1 r1 : Term) :
   · exact absurd rfl hr1
   · rfl
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
-private theorem eo_typeof_eq_args_of_ne_stuck (A B : Term) :
-    __eo_typeof_eq A B ≠ Term.Stuck ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_eq_args_of_ne_stuck A B h
-
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
-
-private theorem eo_typeof_ite_bool_self (X : Term) (hX : X ≠ Term.Stuck) :
-    __eo_typeof_ite Term.Bool X X = X := by
-  exact RuleProofs.eo_typeof_ite_bool_self X hX
-
 private theorem smt_type_ite_same_as_then
     (c x y : Term) :
   RuleProofs.eo_has_bool_type c ->
@@ -118,11 +95,11 @@ private theorem args_of_prog_eq_ite_lift (C1 t1 s1 r1 : Term) :
       (__eo_typeof (Term.Apply (Term.Apply (Term.Apply Term.ite C1)
         (Term.Apply (Term.Apply Term.eq t1) r1))
         (Term.Apply (Term.Apply Term.eq s1) r1))) = Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same _ _ hTy with ⟨_hSides, hLNonStuck⟩
-  rcases eo_typeof_eq_args_of_ne_stuck
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hTy with ⟨_hSides, hLNonStuck⟩
+  rcases RuleProofs.eo_typeof_eq_args_of_ne_stuck
       (__eo_typeof (Term.Apply (Term.Apply (Term.Apply Term.ite C1) t1) s1))
       (__eo_typeof r1) hLNonStuck with ⟨hIteEqR, hIteNonStuck⟩
-  rcases eo_typeof_ite_args_of_ne_stuck (__eo_typeof C1) (__eo_typeof t1)
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck (__eo_typeof C1) (__eo_typeof t1)
       (__eo_typeof s1) hIteNonStuck with ⟨hCType, hTS, hTNonStuck⟩
   have hIteRed :
       __eo_typeof (Term.Apply (Term.Apply (Term.Apply Term.ite C1) t1) s1) =
@@ -130,7 +107,7 @@ private theorem args_of_prog_eq_ite_lift (C1 t1 s1 r1 : Term) :
     change __eo_typeof_ite (__eo_typeof C1) (__eo_typeof t1) (__eo_typeof s1) =
       __eo_typeof t1
     rw [hCType, ← hTS]
-    exact eo_typeof_ite_bool_self (__eo_typeof t1) hTNonStuck
+    exact RuleProofs.eo_typeof_ite_bool_self (__eo_typeof t1) hTNonStuck
   have hTR : __eo_typeof t1 = __eo_typeof r1 := by
     rw [← hIteRed]; exact hIteEqR
   exact ⟨hCType, hTS, hTR, hTNonStuck⟩

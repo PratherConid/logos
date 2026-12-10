@@ -22,9 +22,8 @@ private theorem prog_sets_inter_comm_eq_of_ne_stuck
     (hy : y ≠ Term.Stuck) :
     __eo_prog_sets_inter_comm x y =
       mkSetEq (mkSetInter x y) (mkSetInter y x) := by
-  cases x <;> cases y <;>
-    simp [__eo_prog_sets_inter_comm, mkSetEq, mkSetInter,
-      SetsBasicRewritesSupport.mkEq, SetsBasicRewritesSupport.mkSetInter] at hx hy ⊢
+  simp only [__eo_prog_sets_inter_comm]
+  rfl
 
 private theorem smtx_typeof_of_eo_set
     (a T : Term)
@@ -161,16 +160,8 @@ private theorem set_inter_comm_rel
       hMxTy hMyTy hMxCan hMxDef]
     rw [set_inter_lookup (mx := my) (my := mx) (A := A) (i := v)
       hMyTy hMxTy hMyCan hMyDef]
-    have hMxLookupTy :
-        __smtx_typeof_value (__smtx_map_lookup mx v) = SmtType.Bool :=
-      set_map_lookup_bool (m := mx) (A := A) (i := v) hMxTy
-    have hMyLookupTy :
-        __smtx_typeof_value (__smtx_map_lookup my v) = SmtType.Bool :=
-      set_map_lookup_bool (m := my) (A := A) (i := v) hMyTy
-    rcases bool_value_canonical hMxLookupTy with ⟨bx, hbx⟩
-    rcases bool_value_canonical hMyLookupTy with ⟨byy, hbyy⟩
-    rw [hbx, hbyy]
-    cases bx <;> cases byy <;> simp [native_ite, native_veq, SmtEval.native_and]
+    -- Both lookups are the same conjunction with its arguments swapped.
+    simp only [SmtEval.native_and, Bool.and_comm]
   simpa [__smtx_set_inter, left, right] using
     RuleProofs.smt_value_rel_set_of_lookup_eq left right hLeftCan hRightCan
       hLeaf hLookup

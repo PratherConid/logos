@@ -13,23 +13,6 @@ set_option linter.unusedVariables false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
-
-private theorem eo_typeof_ite_bool_self (X : Term) (hX : X ≠ Term.Stuck) :
-    __eo_typeof_ite Term.Bool X X = X := by
-  exact RuleProofs.eo_typeof_ite_bool_self X hX
-
 private theorem smt_type_ite_same_as_then
     (c x y : Term) :
   RuleProofs.eo_has_bool_type c ->
@@ -107,13 +90,13 @@ private theorem args_of_prog_ite_then_neg_lookahead_bool (c1 x1 y1 z1 : Term) :
       (__eo_typeof z1))
     (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof y1) (__eo_typeof z1)) =
     Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same _ _ hTy with ⟨_hSides, hLeftNonStuck⟩
-  rcases eo_typeof_ite_args_of_ne_stuck (__eo_typeof c1)
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hTy with ⟨_hSides, hLeftNonStuck⟩
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck (__eo_typeof c1)
       (__eo_typeof_ite (__eo_typeof_not (__eo_typeof c1)) (__eo_typeof x1)
         (__eo_typeof y1))
       (__eo_typeof z1) hLeftNonStuck with
     ⟨hC1Type, hInnerEqZ, hInnerNonStuck⟩
-  rcases eo_typeof_ite_args_of_ne_stuck (__eo_typeof_not (__eo_typeof c1))
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck (__eo_typeof_not (__eo_typeof c1))
       (__eo_typeof x1) (__eo_typeof y1) hInnerNonStuck with
     ⟨_hNotType, hXY, hXNonStuck⟩
   have hInnerEqX :
@@ -124,7 +107,7 @@ private theorem args_of_prog_ite_then_neg_lookahead_bool (c1 x1 y1 z1 : Term) :
     change __eo_typeof_ite Term.Bool (__eo_typeof x1) (__eo_typeof y1) =
       __eo_typeof x1
     rw [← hXY]
-    exact eo_typeof_ite_bool_self (__eo_typeof x1) hXNonStuck
+    exact RuleProofs.eo_typeof_ite_bool_self (__eo_typeof x1) hXNonStuck
   exact ⟨hC1Type, hXY, hInnerEqX.symm.trans hInnerEqZ, hXNonStuck⟩
 
 private theorem typed___eo_prog_ite_then_neg_lookahead_impl (c1 x1 y1 z1 : Term) :
@@ -168,7 +151,7 @@ private theorem typed___eo_prog_ite_then_neg_lookahead_impl (c1 x1 y1 z1 : Term)
     rw [hC1Type]
     change __eo_typeof_ite Term.Bool (__eo_typeof x1) (__eo_typeof y1) =
       __eo_typeof z1
-    rw [← hXY, eo_typeof_ite_bool_self (__eo_typeof x1) hXNonStuck]
+    rw [← hXY, RuleProofs.eo_typeof_ite_bool_self (__eo_typeof x1) hXNonStuck]
     exact hXZ
   have hSmtXY : __smtx_typeof (__eo_to_smt x1) = __smtx_typeof (__eo_to_smt y1) :=
     smt_branches_eq_of_typeof_eq x1 y1 hX1Trans hY1Trans hXY

@@ -15,17 +15,6 @@ private def arithStringPredEntailFormula (n : Term) : Term :=
     (Term.Apply (Term.Apply (Term.UOp UserOp.geq) n) (Term.Numeral 0)))
     (Term.Boolean true)
 
-private theorem requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hEq : x = y
-  · exact hEq
-  · exfalso
-    have hTeq : native_teq x y = false := by
-      simp [native_teq, hEq]
-    simp [__eo_requires, hTeq, native_ite] at hReq
-
 private theorem arith_string_pred_entail_shape_of_ne_stuck
     (a1 : Term) :
   __eo_prog_arith_string_pred_entail a1 ≠ Term.Stuck ->
@@ -71,7 +60,7 @@ private theorem arith_string_pred_entail_shape_of_ne_stuck
                                                   __str_arith_entail_simple_rec
                                                       (__get_arith_poly_norm n) =
                                                     Term.Boolean true :=
-                                                requires_arg_eq_of_ne_stuck hReq
+                                                eo_requires_args_eq hReq
                                               have hProgEq :
                                                   __eo_prog_arith_string_pred_entail
                                                       (arithStringPredEntailFormula n) =

@@ -24,8 +24,8 @@ private theorem prog_sets_subset_elim_eq_of_ne_stuck
     (hx : x ≠ Term.Stuck)
     (hy : y ≠ Term.Stuck) :
     __eo_prog_sets_subset_elim x y = setsSubsetElimFormula x y := by
-  cases x <;> cases y <;> simp [__eo_prog_sets_subset_elim, setsSubsetElimFormula]
-    at hx hy ⊢
+  simp only [__eo_prog_sets_subset_elim]
+  rfl
 
 private theorem setsSubsetElim_eo_arg_types
     {x y : Term}
@@ -247,16 +247,14 @@ private theorem facts___eo_prog_sets_subset_elim_impl
           SmtValue.Boolean
             (native_veq (__smtx_set_inter (SmtValue.Set mx) (SmtValue.Set my))
               (SmtValue.Set mx)) by
-        cases hI : __smtx_set_inter (SmtValue.Set mx) (SmtValue.Set my) <;>
-          simp [__smtx_model_eval_eq, native_veq]]
+        simp [__smtx_model_eval_eq]]
     rw [show
         __smtx_model_eval_eq (__smtx_set_union (SmtValue.Set mx) (SmtValue.Set my))
             (SmtValue.Set my) =
           SmtValue.Boolean
             (native_veq (__smtx_set_union (SmtValue.Set mx) (SmtValue.Set my))
               (SmtValue.Set my)) by
-        cases hU : __smtx_set_union (SmtValue.Set mx) (SmtValue.Set my) <;>
-          simp [__smtx_model_eval_eq, native_veq]]
+        simp [__smtx_model_eval_eq]]
     rw [hVeqEq]
   have hRel :
       RuleProofs.smt_value_rel

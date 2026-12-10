@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -13,15 +14,6 @@ set_option maxHeartbeats 10000000
 private theorem native_string_lit_empty :
     native_string_lit "" = ([] : native_String) := by
   simp [native_string_lit]
-
-private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
-    (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
-    T = Term.RegLan := by
-  cases T with
-  | UOp op =>
-      cases op <;> simp [__eo_typeof_re_mult] at h ⊢
-  | _ =>
-      simp [__eo_typeof_re_mult] at h
 
 private theorem smtx_model_eval_re_plus_elim
     (v : SmtValue) :
@@ -272,7 +264,8 @@ by
                 have hTypeNotStuck : __eo_typeof_re_mult (__eo_typeof a1) ≠ Term.Stuck := by
                   change __eo_typeof (Term.Apply Term.re_plus a1) ≠ Term.Stuck
                   exact hLhsNotStuck
-                exact eo_typeof_re_mult_eq_reglan_of_ne_stuck (__eo_typeof a1) hTypeNotStuck
+                exact RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck (__eo_typeof a1)
+                    hTypeNotStuck
               have hProps :
                   StepRuleProperties M (premiseTermList s CIndexList.nil)
                     (__eo_prog_re_plus_elim a1) := by

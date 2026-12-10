@@ -73,10 +73,7 @@ private theorem typed___eo_prog_re_in_cstring_impl
   have hProg :
       __eo_prog_re_in_cstring a1 a2 =
         Term.Apply (Term.Apply Term.eq (lhs a1 a2)) (rhs a1 a2) := by
-    cases hA1 : a1 <;>
-      first | exact False.elim (hA1NotStuck hA1) | all_goals
-        cases hA2 : a2 <;>
-          first | exact False.elim (hA2NotStuck hA2) | rfl
+    simp only [__eo_prog_re_in_cstring]
   rw [hProg]
   exact hBoolEq
 
@@ -133,10 +130,7 @@ private theorem facts___eo_prog_re_in_cstring_impl
     have hProg :
         __eo_prog_re_in_cstring a1 a2 =
           Term.Apply (Term.Apply Term.eq (lhs a1 a2)) (rhs a1 a2) := by
-      cases hA1 : a1 <;>
-        first | exact False.elim (hA1NotStuck hA1) | all_goals
-          cases hA2 : a2 <;>
-            first | exact False.elim (hA2NotStuck hA2) | rfl
+      simp only [__eo_prog_re_in_cstring]
     rwa [hProg] at hTyped
   have hEvalEq :
       __smtx_model_eval M (__eo_to_smt (lhs a1 a2)) =
@@ -174,10 +168,7 @@ private theorem facts___eo_prog_re_in_cstring_impl
   have hProg :
       __eo_prog_re_in_cstring a1 a2 =
         Term.Apply (Term.Apply Term.eq (lhs a1 a2)) (rhs a1 a2) := by
-    cases hA1 : a1 <;>
-      first | exact False.elim (hA1NotStuck hA1) | all_goals
-        cases hA2 : a2 <;>
-          first | exact False.elim (hA2NotStuck hA2) | rfl
+    simp only [__eo_prog_re_in_cstring]
   rw [hProg]
   exact RuleProofs.eo_interprets_eq_of_rel M (lhs a1 a2) (rhs a1 a2) hBoolEq <| by
     rw [hEvalEq]
@@ -233,10 +224,8 @@ by
                           (Term.Apply Term.eq
                             (ReInCStringProof.lhs a1 a2))
                           (ReInCStringProof.rhs a1 a2) := by
-                    cases hA1 : a1 <;>
-                      first | exact False.elim (hA1NotStuck hA1) | all_goals
-                        cases hA2 : a2 <;>
-                          first | exact False.elim (hA2NotStuck hA2) | rfl
+                    change __eo_prog_re_in_cstring a1 a2 = _
+                    simp only [__eo_prog_re_in_cstring]
                   rw [hProgEq] at hResultTy
                   change __eo_typeof_eq
                       (__eo_typeof (ReInCStringProof.lhs a1 a2))

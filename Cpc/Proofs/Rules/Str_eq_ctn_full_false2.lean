@@ -31,10 +31,6 @@ private theorem smtx_eval_str_contains_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem smtx_typeof_boolean_term_eq (b : native_Bool) :
     __smtx_typeof (SmtTerm.Boolean b) = SmtType.Bool := by
   rw [__smtx_typeof.eq_def]
@@ -187,7 +183,7 @@ private theorem facts___eo_prog_str_eq_ctn_full_false2_impl
                 (SmtTerm.Boolean false)) =
             SmtValue.Boolean false
           rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-            hXEval, hYEval, smtx_eval_boolean_term_eq]
+            hXEval, hYEval, RuleProofs.model_eval_boolean_eq]
           rw [hSeqEq]
           simp [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
             native_seq_contains_self, native_veq]
@@ -199,7 +195,7 @@ private theorem facts___eo_prog_str_eq_ctn_full_false2_impl
         change __smtx_model_eval M
             (SmtTerm.eq (__eo_to_smt x) (__eo_to_smt y)) =
           __smtx_model_eval M (SmtTerm.Boolean false)
-        rw [smtx_eval_eq_term_eq, hXEval, hYEval, smtx_eval_boolean_term_eq]
+        rw [smtx_eval_eq_term_eq, hXEval, hYEval, RuleProofs.model_eval_boolean_eq]
         simp [__smtx_model_eval_eq, native_veq, hSeqNe]
       rw [hProgEq]
       exact RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBoolEq <| by

@@ -589,26 +589,6 @@ private theorem dtConsSpineRoot_to_smt_ne_dt_tester
       rw [dtConsSpineRoot_apply_generic hSp x] at hEq
       cases hEq
 
-private theorem smtx_model_eval_apply_eq_apply_of_not_dt_ops
-    (M : SmtModel) (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
-    __smtx_model_eval M (SmtTerm.Apply f x) =
-      __smtx_model_eval_apply M (__smtx_model_eval M f) (__smtx_model_eval M x) := by
-  -- No split on `f`: `simp only` proves the generic arm's side conditions
-  -- from `hSel` and `hTester`.
-  simp only [__smtx_model_eval]
-
-private theorem smtx_model_eval_apply_of_dt_chain
-    (M : SmtModel) (v x : SmtValue)
-    (hHead : ∃ s d i, __smtx_apply_head_value v = SmtValue.DtCons s d i)
-    (hx : x ≠ SmtValue.NotValue) :
-    __smtx_model_eval_apply M v x = SmtValue.Apply v x := by
-  -- Split on `v` only: its head is a constructor, so `v` is a constructor or
-  -- an application, and `simp` discharges `x ≠ NotValue` from `hx`.
-  cases v <;> simp [__smtx_apply_head_value] at hHead
-  all_goals simp [__smtx_model_eval_apply]
-
 private theorem smt_model_eval_not_notvalue_of_non_none
     (M : SmtModel) (hM : model_wf M) (x : SmtTerm)
     (hNN : __smtx_typeof x ≠ SmtType.None) :
@@ -662,11 +642,10 @@ private theorem dtConsSpineRoot_eval_head
       have hxNot :=
         smt_model_eval_not_notvalue_of_non_none M hM (__eo_to_smt x) hXNN
       rw [hTo]
-      rw [smtx_model_eval_apply_eq_apply_of_not_dt_ops M
-        _ _
+      rw [generic_apply_eval_of_non_datatype_head
         (dtConsSpineRoot_to_smt_ne_dt_sel hSp)
-        (dtConsSpineRoot_to_smt_ne_dt_tester hSp)]
-      rw [smtx_model_eval_apply_of_dt_chain M
+        (dtConsSpineRoot_to_smt_ne_dt_tester hSp) M]
+      rw [model_eval_apply_of_dt_cons_head M
         _ _
         ⟨s0, __eo_to_smt_datatype_decl d0, i0, hEvalHead⟩ hxNot]
       simp [__smtx_apply_head_value, hEvalHead]
@@ -712,17 +691,6 @@ private theorem smt_datatype_dt_wf_rec_of_typeof
   Smtm.datatype_wf_rec_of_type_wf
     (Smtm.smt_datatype_wf_of_non_none_type x s d hxTy)
 
-private theorem eo_requires_eq_result_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    __eo_requires T U V = V := by
-  intro hReq
-  by_cases hEq : native_teq T U = true
-  · by_cases hOk : native_not (native_teq T Term.Stuck) = true
-    · simp [__eo_requires, native_ite, hEq, hOk]
-    · simp [__eo_requires, native_ite, hEq, hOk] at hReq
-  · simp [__eo_requires, native_ite, hEq] at hReq
-
 private theorem eo_list_find_rec_cases_local (L c n : Term) :
     __eo_list_find_rec L c n = Term.Stuck ∨
     __eo_list_find_rec L c n = Term.Numeral (-1) ∨
@@ -748,20 +716,6 @@ private theorem eo_requires_eq_of_ne_stuck_l (T U V : Term) :
     · exact ⟨rfl, by simp [__eo_requires, native_ite, native_teq, native_not, hS]⟩
   · simp [__eo_requires, native_ite, native_teq, hEq] at h
 
-private theorem eo_eq_true_l {a b : Term} :
-    __eo_eq a b = Term.Boolean true -> a = b := by
-  intro h
-  rw [__eo_eq.eq_def] at h
-  split at h
-  · cases h
-  · cases h
-  · simp [native_teq] at h
-    exact h.symm
-
-private theorem eo_eq_self_l {a : Term} (ha : a ≠ Term.Stuck) :
-    __eo_eq a a = Term.Boolean true := by
-  cases a <;> simp_all [__eo_eq, native_teq]
-
 private theorem eo_l1_nth_cases_local (f L n : Term) :
     __eo_l_1___assoc_nil_nth f L n ≠ Term.Stuck ->
       ∃ x y, L = Term.Apply (Term.Apply f x) y ∧
@@ -773,7 +727,7 @@ private theorem eo_l1_nth_cases_local (f L n : Term) :
   · exact absurd rfl h
   · exact absurd rfl h
   · obtain ⟨hEq, hRes⟩ := eo_requires_eq_of_ne_stuck_l _ _ _ h
-    have hfg := eo_eq_true_l hEq
+    have hfg := (support_eq_of_eo_eq_true _ _ hEq).symm
     subst hfg
     exact ⟨_, _, rfl, hRes⟩
   · exact absurd rfl h
@@ -793,7 +747,7 @@ private theorem assoc_nil_nth_cases_local (f L n : Term) :
   · exact absurd rfl hNe
   · rename_i g x1 x2 hf
     by_cases hc : __eo_eq f g = Term.Boolean true
-    · have hfg := eo_eq_true_l hc
+    · have hfg := (support_eq_of_eo_eq_true _ _ hc).symm
       subst hfg
       refine ⟨_, _, rfl, Or.inl ⟨rfl, ?_⟩⟩
       simp [__eo_ite, native_ite, native_teq, hc]
@@ -807,7 +761,7 @@ private theorem assoc_nil_nth_cases_local (f L n : Term) :
         · exfalso
           rcases eo_l1_nth_cases_local _ _ _ hL1 with ⟨x, y, hL, _⟩
           cases hL
-          rw [eo_eq_self_l hf] at hc'
+          rw [TranslationProofs.eo_eq_self_of_non_stuck _ hf] at hc'
           cases hc'
       · simp [__eo_ite, native_ite, native_teq, hc, hc']
   · rename_i hNotZero
@@ -873,7 +827,7 @@ private theorem assoc_nil_nth_find_rec_local (c : Term) :
         cases hL'
         rw [hEq] at hFind
         rcases eo_ite_eq_cases_l hFind (by intro h'; cases h') with ⟨hxc, h1⟩ | ⟨hxc, h1⟩
-      · rw [hNth]; exact eo_eq_true_l hxc
+      · rw [hNth]; exact (support_eq_of_eo_eq_true _ _ hxc).symm
       · cases h0
         simp only [__eo_add, native_zplus] at h1
         rcases eo_list_find_rec_ge_local c y (k + 1) (k + 0) (by omega) h1 with h2 | h2 <;> omega
@@ -966,7 +920,7 @@ private theorem eq_args_of_prog_dt_collapse_tester_ne_stuck
     have hCi := dt_inst_cons_of_eq_local (__eo_typeof t) c hCiNe
     rw [hCi] at hGuardCi
     exact ⟨c, t, b, rfl, hGuardCi,
-      eo_requires_eq_result_of_ne_stuck_local _ _ _ hProg⟩
+      eo_requires_result_eq _ _ _ hProg⟩
   next => contradiction
 
 private theorem prog_dt_collapse_tester_eq_arg_of_typeof_bool

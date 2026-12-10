@@ -33,7 +33,7 @@ private theorem prog_distinct_binary_elim_type_not_stuck
     · contradiction
     · by_cases hS : s1 = Term.Stuck
       · contradiction
-      · simp [__eo_prog_distinct_binary_elim, __eo_mk_apply, __eo_nil, hTType]
+      · simp [__eo_prog_distinct_binary_elim, __eo_mk_apply, eo_nil_stuck_eq, hTType]
   exact hProg hStuck
 
 private theorem prog_distinct_binary_elim_eq
@@ -55,7 +55,7 @@ private theorem prog_distinct_binary_elim_eq
   · contradiction
   · by_cases hS : s1 = Term.Stuck
     · contradiction
-    · simp [__eo_prog_distinct_binary_elim, __eo_mk_apply, __eo_nil,
+    · simp [__eo_prog_distinct_binary_elim, __eo_mk_apply, eo_nil_typed_list_cons_eq,
         __eo_nil__at__at_TypedList_cons]
 
 private theorem operand_types_of_prog_distinct_binary_elim_bool

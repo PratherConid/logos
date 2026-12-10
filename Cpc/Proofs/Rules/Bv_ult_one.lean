@@ -171,9 +171,8 @@ private theorem typeof_args_of_bv_ult_one_term_bool (x n : Term) :
           (RuleProofs.eo_typeof_eq_bool_same _ _ hTy).2
       -- Only an `Int`-typed width avoids the stuck arm of
       -- `__eo_typeof_int_to_bv`.
-      have hNTy : __eo_typeof n = Term.UOp UserOp.Int := by
-        by_contra hNTy
-        simp [__eo_typeof_int_to_bv, hNTy] at hBvTy
+      have hNTy : __eo_typeof n = Term.UOp UserOp.Int :=
+        (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ (by rw [hBvTy]; nofun)).1
       rw [hXTy] at hTy
       exact ⟨w, hXTy,
         bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool w n hN hNTy hTy, hW⟩
@@ -255,10 +254,6 @@ private theorem native_int_pow2_one_lt_of_pos
   simp [hnot]
   exact_mod_cast hNat
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem bool_of_true_eval
     {M : SmtModel} {t : Term} {b : Bool} :
     eo_interprets M t true ->
@@ -320,7 +315,7 @@ private theorem bv_ult_one_prem_width_pos
           (SmtTerm.Boolean true)) =
       SmtValue.Boolean (native_zlt 0 n)
     rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hEvalSize,
-      model_eval_numeral_eq, smtx_eval_boolean_term_eq]
+      model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt,
       __smtx_model_eval_eq, native_zlt, SmtEval.native_zlt, native_veq,
       hWidthEq]

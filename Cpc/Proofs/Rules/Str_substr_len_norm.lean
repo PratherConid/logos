@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -29,24 +30,6 @@ private abbrev substrLenNormRhs (s n : Term) : Term :=
 private abbrev substrLenNormConclusion (s n m : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (substrLenNormLhs s n m))
     (substrLenNormRhs s n)
-
-private theorem eo_typeof_str_substr_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_substr A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp opb =>
-          cases opb <;> simp at h ⊢
-          case Int =>
-            cases C <;> simp at h ⊢
-            case UOp opc =>
-              cases opc <;> simp at h ⊢
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -79,11 +62,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_extract_len_norm
     (xs : List SmtValue) (i m : native_Int)
@@ -300,7 +278,7 @@ private theorem facts___eo_prog_str_substr_len_norm_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq, hMEval,
           smtx_eval_str_len_term_eq, hSEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq (native_seq_len (native_unpack_seq ss)) mi = true := by
           simpa [__smtx_model_eval_geq, __smtx_model_eval_leq,
@@ -401,7 +379,7 @@ by
                             change __eo_typeof_str_substr (__eo_typeof a1)
                                 (__eo_typeof a2) (__eo_typeof a3) ≠
                               Term.Stuck at hLhsNotStuck
-                            exact eo_typeof_str_substr_args_of_ne_stuck
+                            exact RuleProofs.eo_typeof_str_substr_args_seq_int_of_ne_stuck
                               (__eo_typeof a1) (__eo_typeof a2)
                               (__eo_typeof a3) hLhsNotStuck
                           refine ⟨?_, ?_⟩

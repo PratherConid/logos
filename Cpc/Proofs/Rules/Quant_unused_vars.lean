@@ -563,55 +563,6 @@ by
                 (__eo_to_smt F))
         exact hExistsEq
 
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro h
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [hxy, native_ite] at h
-
-private theorem eo_requires_result_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> __eo_requires x y z = z := by
-  intro h
-  unfold __eo_requires at h ⊢
-  by_cases hxy : native_teq x y = true
-  · by_cases hx : native_teq x Term.Stuck = true
-    · simp [hxy, hx, native_ite, SmtEval.native_not] at h
-    · simp [hxy, hx, native_ite, SmtEval.native_not]
-  · simp [hxy, native_ite] at h
-
-private theorem body_ne_stuck_of_requires_ne_stuck {x y B : Term} :
-    __eo_requires x y B ≠ Term.Stuck ->
-    B ≠ Term.Stuck := by
-  intro hReq hB
-  subst B
-  unfold __eo_requires at hReq
-  by_cases hEq : native_teq x y = true
-  · by_cases hStuck : native_teq x Term.Stuck = true
-    · simp [hEq, hStuck, native_ite] at hReq
-    · have hStuckFalse : native_teq x Term.Stuck = false := by
-        cases h : native_teq x Term.Stuck <;> simp [h] at hStuck ⊢
-      simp [hEq, hStuckFalse, native_ite] at hReq
-  · have hEqFalse : native_teq x y = false := by
-      cases h : native_teq x y <;> simp [h] at hEq ⊢
-    simp [hEqFalse, native_ite] at hReq
-
-private theorem eo_or_eq_true_cases_local (x y : Term) :
-    __eo_or x y = Term.Boolean true ->
-    x = Term.Boolean true ∨ y = Term.Boolean true := by
-  intro h
-  -- Split on the arms of `__eo_or`: only two Booleans give a Boolean.
-  unfold __eo_or at h
-  split at h
-  next b1 b2 => simpa [native_or] using h
-  next w1 n1 w2 n2 =>
-    have hW : Term.Numeral w1 = Term.Numeral w2 :=
-      support_eo_requires_cond_eq_of_non_stuck (by rw [h]; simp)
-    cases hW
-    simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at h
-  next => cases h
-
 private theorem eo_requires_true_nonstuck_eq
     {c r : Term}
     (hNonstuck : __eo_requires c (Term.Boolean true) r ≠ Term.Stuck) :
@@ -633,33 +584,6 @@ private theorem eo_l1_get_unused_vars_nonstuck_eq
 by
   -- `simp`'s discharger takes the second arm past the `Stuck` arm with `hG`.
   simp [__eo_l_1___get_unused_vars]
-
-private theorem eo_eq_self_true
-    {t : Term}
-    (hT : t ≠ Term.Stuck) :
-  __eo_eq t t = Term.Boolean true :=
-by
-  -- `simp`'s discharger takes the last arm past the `Stuck` arms with `hT`.
-  simp [__eo_eq, native_teq]
-
-private theorem eo_eq_true_eq
-    {a b : Term}
-    (hEq : __eo_eq a b = Term.Boolean true) :
-  a = b :=
-  (support_eq_of_eo_eq_true a b hEq).symm
-
-private theorem eo_eq_false_of_ne_local
-    {x y : Term}
-    (hNe : x ≠ y)
-    (hX : x ≠ Term.Stuck)
-    (hY : y ≠ Term.Stuck) :
-  __eo_eq x y = Term.Boolean false :=
-by
-  have hNeSymm : y ≠ x := by
-    intro h
-    exact hNe h.symm
-  -- The `Stuck` arms of `__eo_eq` are discharged from `hX` and `hY`.
-  simp [__eo_eq, native_teq, hNeSymm]
 
 private theorem eo_prepend_if_true_eq_local
     {f x res : Term}
@@ -989,7 +913,7 @@ private theorem eo_minclude_rec_true_flag_true
   by_cases hEq : y = orig
   · have hEqTerm : __eo_eq y orig = Term.Boolean true := by
       subst orig
-      exact eo_eq_self_true hY
+      exact TranslationProofs.eo_eq_self_of_non_stuck _ hY
     have hFlag :
         __eo_not (__eo_eq y orig) = Term.Boolean false := by
       simp [__eo_not, hEqTerm, native_not]
@@ -997,7 +921,7 @@ private theorem eo_minclude_rec_true_flag_true
     -- `simp`'s discharger takes the `false`-flag arm past the `Stuck` arms with `hY`, `hZ`.
     simp [__eo_list_minclude_rec] at hIncl
   · have hEqTerm : __eo_eq y orig = Term.Boolean false :=
-      eo_eq_false_of_ne_local hEq hY hOrig
+      eo_eq_eq_false_of_distinct hEq hY hOrig
     simp [__eo_not, hEqTerm, native_not]
 
 private theorem eo_var_env_minclude_rec_mem_subset :
@@ -1045,7 +969,8 @@ private theorem eo_var_env_minclude_rec_mem_subset :
                     a :=
                 eo_var_env_erase_rec_eq_self_of_not_mem hA hMemA
               have hEqTerm : __eo_eq erased a = Term.Boolean true := by
-                simpa [erased, hEraseEq] using eo_eq_self_true hA.ne_stuck
+                simpa [erased, hEraseEq] using
+                  TranslationProofs.eo_eq_self_of_non_stuck _ hA.ne_stuck
               simp [__eo_not, hEqTerm, native_not] at hFlag
         | tail _ hTailMem =>
             have hErasedMem :
@@ -1110,7 +1035,7 @@ private theorem eo_var_env_diff_rec_mem_or :
             have hCond : __eo_eq erased b = Term.Boolean true := by
               subst erased
               rw [hEq]
-              exact eo_eq_self_true hB.ne_stuck
+              exact TranslationProofs.eo_eq_self_of_non_stuck _ hB.ne_stuck
             have hPrep :
                 __eo_prepend_if (Term.Boolean true) Term.__eo_List_cons
                     (Term.Var (Term.String s) T)
@@ -1173,7 +1098,7 @@ private theorem eo_var_env_diff_rec_mem_or :
               intro h
               exact hEq h.symm
             have hCond : __eo_eq erased b = Term.Boolean false :=
-              eo_eq_false_of_ne_local hEq hErased'.ne_stuck hB.ne_stuck
+              eo_eq_eq_false_of_distinct hEq hErased'.ne_stuck hB.ne_stuck
             have hPrep :
                 __eo_prepend_if (Term.Boolean false) Term.__eo_List_cons
                     (Term.Var (Term.String s) T)
@@ -1260,9 +1185,9 @@ private theorem get_unused_vars_same_quant_body_eq
         (__eo_list_setof Term.__eo_List_cons x) y) :=
 by
   have hQEq : __eo_eq Q Q = Term.Boolean true :=
-    eo_eq_self_true hQ
+    TranslationProofs.eo_eq_self_of_non_stuck _ hQ
   have hFEq : __eo_eq F F = Term.Boolean true :=
-    eo_eq_self_true hF
+    TranslationProofs.eo_eq_self_of_non_stuck _ hF
   simp [__get_unused_vars, hQEq, hFEq, __eo_and, __eo_ite, native_and,
     native_ite, native_teq]
 
@@ -1418,10 +1343,10 @@ by
     apply hGetNonstuck
     simpa [__get_unused_vars] using hStuck
   rcases eo_ite_nonstuck_guard_cases hIteNonstuck with hGuard | hGuard
-  · have hParts := eo_and_eq_true_cases hGuard
-    have hQEq : Q = Q₂ := eo_eq_true_eq hParts.1
+  · have hParts := eo_and_eq_true_both hGuard
+    have hQEq : Q = Q₂ := (support_eq_of_eo_eq_true _ _ hParts.1).symm
     have hFEqTrue : __eo_eq F F₂ = Term.Boolean true := hParts.2
-    have hFEq : F = F₂ := eo_eq_true_eq hFEqTrue
+    have hFEq : F = F₂ := (support_eq_of_eo_eq_true _ _ hFEqTrue).symm
     subst Q₂
     subst F₂
     have hQNonstuck : Q ≠ Term.Stuck := by
@@ -1616,9 +1541,9 @@ by
       apply hGetNonstuck
       simpa [qterm, __get_unused_vars] using hStuck
     rcases eo_ite_nonstuck_guard_cases hIteNonstuck with hGuard | hGuard
-    · have hParts := eo_and_eq_true_cases hGuard
-      have hQEq : Q = Q₂ := eo_eq_true_eq hParts.1
-      have hFEq : F = F₂ := eo_eq_true_eq hParts.2
+    · have hParts := eo_and_eq_true_both hGuard
+      have hQEq : Q = Q₂ := (support_eq_of_eo_eq_true _ _ hParts.1).symm
+      have hFEq : F = F₂ := (support_eq_of_eo_eq_true _ _ hParts.2).symm
       subst Q₂
       subst F₂
       have hReqNonstuck :
@@ -1637,7 +1562,7 @@ by
           __eo_list_minclude Term.__eo_List_cons
               (__eo_list_setof Term.__eo_List_cons x) y =
             Term.Boolean true :=
-        eo_requires_arg_eq_of_ne_stuck hReqNonstuck
+        eo_requires_args_eq hReqNonstuck
       have hReqEq :=
         eo_requires_true_nonstuck_eq hReqNonstuck
       right
@@ -1679,10 +1604,10 @@ by
       have hEqGuard :
           __eo_eq F (Term.Apply (Term.Apply Q₂ y) F₂) =
             Term.Boolean true :=
-        eo_requires_arg_eq_of_ne_stuck hReqNonstuck
+        eo_requires_args_eq hReqNonstuck
       have hFG :
           F = Term.Apply (Term.Apply Q₂ y) F₂ :=
-        eo_eq_true_eq hEqGuard
+        (support_eq_of_eo_eq_true _ _ hEqGuard).symm
       have hReqEq :=
         eo_requires_true_nonstuck_eq hReqNonstuck
       left
@@ -1722,8 +1647,8 @@ by
       rw [hL1Eq, hStuck]
     have hEqGuard :
         __eo_eq F G = Term.Boolean true :=
-      eo_requires_arg_eq_of_ne_stuck hReqNonstuck
-    have hFG : F = G := eo_eq_true_eq hEqGuard
+      eo_requires_args_eq hReqNonstuck
+    have hFG : F = G := (support_eq_of_eo_eq_true _ _ hEqGuard).symm
     have hReqEq := eo_requires_true_nonstuck_eq hReqNonstuck
     left
     constructor
@@ -2221,24 +2146,6 @@ private theorem smtx_model_eval_not_not_true_iff
       v = SmtValue.Boolean true := by
   cases v <;> simp [__smtx_model_eval_not, SmtEval.native_not]
 
-/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
-and any other term, which translates to `None` whatever the body. -/
-private theorem eo_to_smt_exists_cases (xs : Term) :
-    xs = Term.__eo_List_nil ∨
-      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
-      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
-  by_cases hNil : xs = Term.__eo_List_nil
-  · exact Or.inl hNil
-  by_cases hCons :
-      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
-  · exact Or.inr (Or.inl hCons)
-  refine Or.inr (Or.inr fun F => ?_)
-  unfold __eo_to_smt_exists
-  split
-  · exact absurd rfl hNil
-  · exact absurd ⟨_, _, _, rfl⟩ hCons
-  · rfl
-
 private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
     (M : SmtModel) (xs : Term) (body : SmtTerm) :
     __smtx_model_eval M
@@ -2248,7 +2155,7 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body_true_iff
         SmtValue.Boolean true := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · simpa [__eo_to_smt_exists, __smtx_model_eval] using
       smtx_model_eval_not_not_true_iff (__smtx_model_eval M body)
   · classical
@@ -2301,7 +2208,7 @@ private theorem smtx_model_eval_eo_to_smt_exists_double_not_body
       __smtx_model_eval M (__eo_to_smt_exists xs body) := by
   -- Every shape other than `nil` and a cons of a `String` variable translates
   -- to `SmtTerm.None` whatever the body, so those cases hold by definition.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · rcases smt_model_eval_bool_is_boolean M hM body hBody with ⟨b, hb⟩
     simp [__eo_to_smt_exists, __smtx_model_eval, hb, __smtx_model_eval_not,
       SmtEval.native_not]
@@ -2642,37 +2549,35 @@ private theorem quant_unused_vars_shape_of_not_stuck
       __eo_or (__eo_eq Q (Term.UOp UserOp.forall))
           (__eo_eq Q (Term.UOp UserOp.exists)) =
         Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReq
+    eo_requires_args_eq hReq
   have hInnerNe : inner ≠ Term.Stuck :=
-    body_ne_stuck_of_requires_ne_stuck hReq
+    eo_requires_result_ne_stuck hReq
   have hNoFree :
       __contains_atomic_term_list_free_rec G
           (__get_unused_vars v0 G)
           Term.__eo_List_nil =
         Term.Boolean false :=
-    eo_requires_arg_eq_of_ne_stuck hInnerNe
+    eo_requires_args_eq hInnerNe
   have hOuterEq :
       __eo_requires
           (__eo_or (__eo_eq Q (Term.UOp UserOp.forall))
             (__eo_eq Q (Term.UOp UserOp.exists)))
           (Term.Boolean true) inner =
         inner :=
-    eo_requires_result_eq_of_ne_stuck hReq
+    eo_requires_result_eq _ _ _ hReq
   have hInnerEq :
       inner = qeq v0 G := by
-    exact eo_requires_result_eq_of_ne_stuck hInnerNe
-  rcases eo_or_eq_true_cases_local
-      (__eo_eq Q (Term.UOp UserOp.forall))
-      (__eo_eq Q (Term.UOp UserOp.exists)) hGuard with
+    exact eo_requires_result_eq _ _ _ hInnerNe
+  rcases eo_or_eq_true_either hGuard with
     hForall | hExists
   · have hQ : Q = Term.UOp UserOp.forall :=
-      eo_eq_true_eq hForall
+      (support_eq_of_eo_eq_true _ _ hForall).symm
     subst Q
     -- The program's first arm, by definition.
     exact ⟨Term.UOp UserOp.forall, x, F, G, rfl, Or.inl rfl, hNoFree,
       hOuterEq.trans hInnerEq⟩
   · have hQ : Q = Term.UOp UserOp.exists :=
-      eo_eq_true_eq hExists
+      (support_eq_of_eo_eq_true _ _ hExists).symm
     subst Q
     exact ⟨Term.UOp UserOp.exists, x, F, G, rfl, Or.inr rfl, hNoFree,
       hOuterEq.trans hInnerEq⟩

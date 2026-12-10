@@ -14,28 +14,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_eq_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    T = U := by
-  intro hReq
-  by_cases hEq : native_teq T U = true
-  · simpa [native_teq] using hEq
-  · exfalso
-    apply hReq
-    simp [__eo_requires, native_ite, hEq]
-
-private theorem eo_requires_eq_result_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    __eo_requires T U V = V := by
-  intro hReq
-  by_cases hEq : native_teq T U = true
-  · by_cases hOk : native_not (native_teq T Term.Stuck) = true
-    · simp [__eo_requires, native_ite, hEq, hOk]
-    · simp [__eo_requires, native_ite, hEq, hOk] at hReq
-  · simp [__eo_requires, native_ite, hEq] at hReq
-
 private theorem eq_args_of_prog_dt_collapse_tester_singleton_ne_stuck
     (a1 : Term) :
   __eo_prog_dt_collapse_tester_singleton a1 ≠ Term.Stuck ->
@@ -82,16 +60,13 @@ private theorem eq_args_of_prog_dt_collapse_tester_singleton_ne_stuck
                                           __eo_list_len Term.__eo_List_cons
                                               (__dt_get_constructors (__eo_typeof t)) =
                                             Term.Numeral 1 :=
-                                        eo_requires_eq_of_ne_stuck_local
-                                          (__eo_list_len Term.__eo_List_cons
-                                            (__dt_get_constructors (__eo_typeof t)))
-                                          (Term.Numeral 1) body hReq
+                                        eo_requires_args_eq hReq
                                       have hProgEq :
                                           __eo_prog_dt_collapse_tester_singleton body =
                                             body := by
                                         simpa [__eo_prog_dt_collapse_tester_singleton,
                                           body] using
-                                          eo_requires_eq_result_of_ne_stuck_local
+                                          eo_requires_result_eq
                                             (__eo_list_len Term.__eo_List_cons
                                               (__dt_get_constructors (__eo_typeof t)))
                                             (Term.Numeral 1) body hReq

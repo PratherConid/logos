@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -27,17 +28,6 @@ private abbrev replaceSelfSrcRhs (x y : Term) : Term :=
 private abbrev replaceSelfSrcConclusion (x y : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceSelfSrcLhs x y))
     (replaceSelfSrcRhs x y)
-
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  unfold __eo_typeof_str_replace at h
-  split at h
-  · rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h with ⟨rfl, rfl⟩
-    exact ⟨_, rfl, rfl, rfl⟩
-  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -360,7 +350,7 @@ by
                     change __eo_typeof_str_replace (__eo_typeof a1)
                         (__eo_typeof a2) (__eo_typeof a1) ≠
                       Term.Stuck at hReplaceTy
-                    rcases eo_typeof_str_replace_args_of_ne_stuck
+                    rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                         (__eo_typeof a1) (__eo_typeof a2) (__eo_typeof a1)
                         hReplaceTy with
                       ⟨T, hA1Ty, hA2Ty, _hA1Ty'⟩

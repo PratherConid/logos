@@ -61,16 +61,20 @@ private theorem prog_str_contains_repl_char_info
       __eo_prog_str_contains_repl_char x y z w
           (Proof.pf P1) (Proof.pf P2) =
         containsReplCharConclusion x y z w := by
-  unfold __eo_prog_str_contains_repl_char at hProg
-  split at hProg <;> try contradiction
+  -- Split the program once; the goal's copy is generalized, so it needs no equation lemmas.
+  generalize hRes :
+      __eo_prog_str_contains_repl_char x y z w (Proof.pf P1) (Proof.pf P2) = res at hProg ⊢
+  unfold __eo_prog_str_contains_repl_char at hRes
+  split at hRes <;> try (subst hRes; contradiction)
   next heq1 heq2 =>
     cases heq1
     cases heq2
+    subst hRes
     rcases eqs_of_requires3_and_eq_true_not_stuck hProg with
       ⟨hW0, hY0, hW1⟩
     subst_vars
     refine ⟨_, _, _, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    simp [__eo_prog_str_contains_repl_char, __eo_requires, __eo_eq,
+    simp [__eo_requires, __eo_eq,
       __eo_and, SmtEval.native_ite, native_teq, native_and,
       SmtEval.native_not, containsReplCharConclusion,
       containsReplCharLhs, containsReplCharRhs, containsReplCharValue,
@@ -260,7 +264,7 @@ private theorem facts___eo_prog_str_contains_repl_char_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-          hYEval, hWEval, smtx_eval_boolean_term_eq] at hEval
+          hYEval, hWEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval
   have hEvalEq :
@@ -286,7 +290,7 @@ private theorem facts___eo_prog_str_contains_repl_char_impl
       smtx_eval_or_term_eq, smtx_eval_and_term_eq,
       smtx_eval_str_contains_term_eq, smtx_eval_and_term_eq,
       smtx_eval_str_contains_term_eq, hXEval, hYEval, hZEval, hWEval,
-      smtx_eval_boolean_term_eq, smtx_eval_boolean_term_eq]
+      RuleProofs.model_eval_boolean_eq, RuleProofs.model_eval_boolean_eq]
     simp [__smtx_model_eval_str_contains, __smtx_model_eval_str_replace,
       __smtx_model_eval_or, __smtx_model_eval_and,
       Smtm.native_unpack_pack_seq, SmtEval.native_or, SmtEval.native_and,

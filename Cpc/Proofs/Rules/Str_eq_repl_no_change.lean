@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -32,17 +33,6 @@ private abbrev noChangeRhs (x pat : Term) : Term :=
 private abbrev noChangeConclusion (x pat repl : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (noChangeLhs x pat repl))
     (noChangeRhs x pat)
-
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  unfold __eo_typeof_str_replace at h
-  split at h
-  · rcases RuleProofs.eqs_of_requires_and_eq_true_not_stuck _ _ _ _ _ h with ⟨rfl, rfl⟩
-    exact ⟨_, rfl, rfl, rfl⟩
-  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -71,10 +61,6 @@ private theorem smtx_eval_str_contains_term_eq
       __smtx_model_eval_str_contains
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_indexof_zero_decomp_take_drop
     (xs pat : List SmtValue)
@@ -326,7 +312,7 @@ private theorem facts___eo_prog_str_eq_repl_no_change_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq, hPatEval,
-          hReplEval, smtx_eval_boolean_term_eq] at hEval
+          hReplEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hListsNe : native_unpack_seq spat ≠ native_unpack_seq srepl := by
     intro hLists
@@ -471,7 +457,7 @@ by
                               (RuleProofs.eo_typeof_eq_bool_operands_not_stuck
                                 (__eo_typeof (noChangeValue a1 a2 a3))
                                 (__eo_typeof a1) hInnerLeftBool).1
-                          rcases eo_typeof_str_replace_args_of_ne_stuck
+                          rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                               (__eo_typeof a1) (__eo_typeof a2)
                               (__eo_typeof a3) hValueTy with
                             ⟨T, hA1Ty, hA2Ty, hA3Ty⟩

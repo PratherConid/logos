@@ -35,7 +35,8 @@ theorem typeof_value_model_eval_sbv_to_int
     __smtx_typeof_value (__smtx_model_eval M (SmtTerm.sbv_to_int t)) =
       __smtx_typeof (SmtTerm.sbv_to_int t) := by
   exact typeof_value_model_eval_bv_unop_ret M SmtTerm.sbv_to_int __smtx_model_eval_sbv_to_int
-    SmtType.Int t (by rw [__smtx_typeof.eq_def] <;> simp only) (by rw [__smtx_model_eval.eq_def] <;> simp only) ht hpres (fun w n hWidth _hMod => by
+    SmtType.Int t (typeof_sbv_to_int_eq t) (by rw [__smtx_model_eval.eq_def] <;> simp only) ht
+    hpres (fun w n hWidth _hMod => by
       simp [__smtx_model_eval_sbv_to_int, __smtx_typeof_value])
 
 /-- Shows that evaluating `bvshl` terms produces values of the expected type. -/

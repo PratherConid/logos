@@ -21,33 +21,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case Apply k z =>
-                cases k <;> simp at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp at h ⊢
-                  case Seq =>
-                    have hEq := RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                      x x y z (Term.Apply Term.Seq x) h
-                    exact hEq
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -79,10 +52,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 
 private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtType)
@@ -260,7 +229,8 @@ public theorem cmd_step_str_replace_prefix_concat_properties
               rw [he] at hTy ⊢
               have hl : __eo_typeof (lhs t ts rs r) ≠ Term.Stuck :=
                 (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
-              rcases eo_typeof_str_replace_args_of_ne_stuck _ _ _ hl with ⟨T, hsource, hpat, hr⟩
+              rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck _ _ _ hl
+                  with ⟨T, hsource, hpat, hr⟩
               rcases StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq t ts T hpat with ⟨ht, hts⟩
               have hjoin := (StrConcatUnifySupport.eo_typeof_str_concat_args_of_result_seq t (joined ts rs) T hsource).2
               unfold joined at hjoin

@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.RuleSupport.StringSupport
 import all Cpc.Proofs.RuleSupport.StringSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -17,14 +18,6 @@ set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
 namespace CnfSupport
-
-private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [__eo_requires, hxy, SmtEval.native_ite] at h
 
 /-- Shows that `false` is interpreted as `false` in every model. -/
 theorem eo_interprets_false (M : SmtModel) :
@@ -97,49 +90,59 @@ theorem typeof_not_eq_bool {t : Term} :
 theorem typeof_or_eq_bool_left {t1 t2 : Term} :
     __eo_typeof_or t1 t2 = Term.Bool ->
     t1 = Term.Bool := by
-  cases t1 <;> cases t2 <;> simp [__eo_typeof_or]
+  intro h
+  -- Only the `Bool, Bool` arm avoids `Stuck`: split on the arms, not on both terms.
+  unfold __eo_typeof_or at h
+  split at h
+  · rfl
+  · cases h
 
 /-- If `__eo_typeof_or t1 t2` is Boolean, then `t2` is Boolean. -/
 theorem typeof_or_eq_bool_right {t1 t2 : Term} :
     __eo_typeof_or t1 t2 = Term.Bool ->
     t2 = Term.Bool := by
-  cases t1 <;> cases t2 <;> simp [__eo_typeof_or]
+  intro h
+  -- Only the `Bool, Bool` arm avoids `Stuck`: split on the arms, not on both terms.
+  unfold __eo_typeof_or at h
+  split at h
+  · rfl
+  · cases h
 
 /-- The first literal of a right-associated two-literal Boolean clause is Boolean. -/
 theorem typeof_clause2_left_eq_bool {A B : Term} :
     __eo_typeof_or A (__eo_typeof_or B Term.Bool) = Term.Bool ->
     A = Term.Bool := by
   intro hTy
-  exact typeof_or_eq_bool_left hTy
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).1
 
 /-- The second literal of a right-associated two-literal Boolean clause is Boolean. -/
 theorem typeof_clause2_right_eq_bool {A B : Term} :
     __eo_typeof_or A (__eo_typeof_or B Term.Bool) = Term.Bool ->
     B = Term.Bool := by
   intro hTy
-  exact typeof_or_eq_bool_left (typeof_or_eq_bool_right hTy)
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2).1
 
 /-- The first literal of a right-associated three-literal Boolean clause is Boolean. -/
 theorem typeof_clause3_left_eq_bool {A B C : Term} :
     __eo_typeof_or A (__eo_typeof_or B (__eo_typeof_or C Term.Bool)) = Term.Bool ->
     A = Term.Bool := by
   intro hTy
-  exact typeof_or_eq_bool_left hTy
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).1
 
 /-- The second literal of a right-associated three-literal Boolean clause is Boolean. -/
 theorem typeof_clause3_middle_eq_bool {A B C : Term} :
     __eo_typeof_or A (__eo_typeof_or B (__eo_typeof_or C Term.Bool)) = Term.Bool ->
     B = Term.Bool := by
   intro hTy
-  exact typeof_or_eq_bool_left (typeof_or_eq_bool_right hTy)
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2).1
 
 /-- The third literal of a right-associated three-literal Boolean clause is Boolean. -/
 theorem typeof_clause3_right_eq_bool {A B C : Term} :
     __eo_typeof_or A (__eo_typeof_or B (__eo_typeof_or C Term.Bool)) = Term.Bool ->
     C = Term.Bool := by
   intro hTy
-  exact typeof_or_eq_bool_left
-    (typeof_or_eq_bool_right (typeof_or_eq_bool_right hTy))
+  have hBC := (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ (RuleProofs.eo_typeof_or_bool_args _ _ hBC).2).1
 
 
 /-- A translated implication has Boolean translated arguments. -/
@@ -204,17 +207,6 @@ theorem eq_args_have_translation_of_translation (A B : Term) :
     all_goals
       simp [hA, hB, native_ite, native_Teq] at hEqNN
 
-/-- A non-`None` `ite` type has a Boolean condition and equal, non-`None` branch types. -/
-private theorem smtx_typeof_ite_ne_none {c t e : SmtType} :
-    __smtx_typeof_ite c t e ≠ SmtType.None ->
-    c = SmtType.Bool ∧ t = e ∧ t ≠ SmtType.None := by
-  intro h
-  cases c <;> simp [__smtx_typeof_ite] at h
-  by_cases hte : t = e
-  · subst hte
-    simpa [native_ite, native_Teq] using h
-  · simp [native_ite, native_Teq, hte] at h
-
 /-- A translated Boolean `ite` has translated subterms. -/
 theorem ite_args_have_translation_of_translation (C T E : Term) :
     RuleProofs.eo_has_smt_translation
@@ -233,7 +225,7 @@ theorem ite_args_have_translation_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
-  rcases smtx_typeof_ite_ne_none hIteNN with ⟨hC, hTE, hT⟩
+  rcases RuleProofs.smtx_typeof_ite_args_of_ne_none hIteNN with ⟨hC, hTE, hT⟩
   unfold RuleProofs.eo_has_smt_translation
   exact ⟨by simp [hC], hT, hTE ▸ hT⟩
 
@@ -253,7 +245,7 @@ theorem ite_cond_has_bool_type_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
-  exact (smtx_typeof_ite_ne_none hIteNN).1
+  exact (RuleProofs.smtx_typeof_ite_args_of_ne_none hIteNN).1
 
 /-- A translated EO `ite` has equal SMT types for its branches. -/
 theorem ite_branches_same_smt_type_of_translation (C T E : Term) :
@@ -271,7 +263,7 @@ theorem ite_branches_same_smt_type_of_translation (C T E : Term) :
         SmtTerm.ite (__eo_to_smt C) (__eo_to_smt T) (__eo_to_smt E) by rfl] at hTrans
     rw [Smtm.typeof_ite_eq] at hTrans
     exact hTrans
-  exact (smtx_typeof_ite_ne_none hIteNN).2.1
+  exact (RuleProofs.smtx_typeof_ite_args_of_ne_none hIteNN).2.1
 
 /-- In a translated `ite`, a Boolean then-branch makes the else-branch Boolean. -/
 theorem ite_else_has_bool_type_of_then_bool (C T E : Term) :
@@ -765,26 +757,6 @@ theorem clause3_right_true
       (Term.Apply (Term.Apply (Term.UOp UserOp.or) C) (Term.Boolean false)))
     hABool hInnerTrue
 
-private theorem is_ok_true_of_ne_stuck {x : Term} :
-    x ≠ Term.Stuck ->
-    __eo_is_ok x = Term.Boolean true := by
-  intro hNe
-  cases x <;> simp [__eo_is_ok, native_teq, native_not, SmtEval.native_not] at hNe ⊢
-
-private theorem is_list_true_of_get_nil_rec_ne_stuck {f x : Term} :
-    __eo_get_nil_rec f x ≠ Term.Stuck ->
-    __eo_is_list f x = Term.Boolean true := by
-  intro hRec
-  have hF : f ≠ Term.Stuck := by
-    intro hF
-    subst hF
-    simpa [__eo_get_nil_rec] using hRec
-  have hX : x ≠ Term.Stuck := by
-    intro hX
-    subst hX
-    simpa [__eo_get_nil_rec] using hRec
-  simp [__eo_is_list, is_ok_true_of_ne_stuck hRec]
-
 /-- Structural characterization of EO `and`-lists. -/
 inductive AndList : Term -> Prop where
   | true : AndList (Term.Boolean true)
@@ -811,7 +783,7 @@ private theorem andList_of_is_list_true {c : Term} :
           exact AndList.true
       | false =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | Apply f a =>
       cases f with
@@ -827,7 +799,7 @@ private theorem andList_of_is_list_true {c : Term} :
                 unfold __eo_requires at hList
                 simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
                 exact AndList.cons x a
-                  (andList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
+                  (andList_of_is_list_true (eo_is_list_eq_true_of_get_nil_rec hList))
               · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
                   native_ite, native_teq, native_not,
                   SmtEval.native_not, hOp] at hList
@@ -837,11 +809,11 @@ private theorem andList_of_is_list_true {c : Term} :
                 SmtEval.native_not] at hList
       | _ =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | _ =>
       simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, native_ite, native_teq, native_not,
+        eo_is_list_nil_and_other_eq, native_ite, native_teq, native_not,
         SmtEval.native_not] at hList
 
 private theorem andList_get_nil_rec_ne_stuck {c : Term} :
@@ -850,7 +822,7 @@ private theorem andList_get_nil_rec_ne_stuck {c : Term} :
   intro hList
   induction hList with
   | true =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -863,7 +835,7 @@ theorem andList_get_nil_eq {c : Term} :
   intro hList
   induction hList with
   | true =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -874,7 +846,7 @@ theorem andList_is_list_true {c : Term} :
     AndList c ->
     __eo_is_list (Term.UOp UserOp.and) c = Term.Boolean true := by
   intro hList
-  exact is_list_true_of_get_nil_rec_ne_stuck (andList_get_nil_rec_ne_stuck hList)
+  exact eo_is_list_eq_true_of_get_nil_rec (andList_get_nil_rec_ne_stuck hList)
 
 /-- A structural EO `and`-list is never `Stuck`. -/
 theorem andList_ne_stuck {c : Term} :
@@ -900,6 +872,21 @@ theorem eo_interprets_and_false_cases
     · exact Or.inr hBFalse
   · exact Or.inl hAFalse
 
+/--
+Only the `and` arm of `__lower_not_and` takes an application, so a non-stuck application is
+headed by `and`.
+-/
+private theorem lower_not_and_apply_head_eq_and {f xs : Term}
+    (h : __lower_not_and (Term.Apply f xs) ≠ Term.Stuck) :
+    ∃ x, f = Term.Apply (Term.UOp UserOp.and) x := by
+  -- Split on the arms, not on the head, its head and every operator. In the `and` arm the
+  -- equation of the shapes gives `f`; the other arms contradict the shape or `h`.
+  unfold __lower_not_and at h
+  split at h
+  all_goals first
+    | (rename_i hShape; cases hShape <;> exact ⟨_, rfl⟩)
+    | exact absurd rfl h
+
 /-- A non-stuck `lower_not_and` result implies a structural EO `and`-list. -/
 theorem andList_of_lower_not_and_ne_stuck {c : Term} :
     __lower_not_and c ≠ Term.Stuck ->
@@ -911,23 +898,12 @@ theorem andList_of_lower_not_and_ne_stuck {c : Term} :
       | true => exact AndList.true
       | false => simp [__lower_not_and] at hLower
   | Apply f xs =>
-      cases f with
-      | Apply g x =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | and =>
-                  have hTail : __lower_not_and xs ≠ Term.Stuck := by
-                    intro hTail
-                    apply hLower
-                    simp [__lower_not_and, hTail, __eo_mk_apply]
-                  exact AndList.cons x xs (andList_of_lower_not_and_ne_stuck hTail)
-              | _ =>
-                  simp [__lower_not_and] at hLower
-          | _ =>
-              simp [__lower_not_and] at hLower
-      | _ =>
-          simp [__lower_not_and] at hLower
+      obtain ⟨x, rfl⟩ := lower_not_and_apply_head_eq_and hLower
+      have hTail : __lower_not_and xs ≠ Term.Stuck := by
+        intro hTail
+        apply hLower
+        simp [__lower_not_and, hTail, __eo_mk_apply]
+      exact AndList.cons x xs (andList_of_lower_not_and_ne_stuck hTail)
   | _ =>
       simp [__lower_not_and] at hLower
 
@@ -1008,7 +984,7 @@ private theorem orList_of_is_list_true {c : Term} :
           exact OrList.false
       | true =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | Apply f a =>
       cases f with
@@ -1024,7 +1000,7 @@ private theorem orList_of_is_list_true {c : Term} :
                 unfold __eo_requires at hList
                 simp [native_ite, native_teq, native_not, SmtEval.native_not] at hList
                 exact OrList.cons x a
-                  (orList_of_is_list_true (is_list_true_of_get_nil_rec_ne_stuck hList))
+                  (orList_of_is_list_true (eo_is_list_eq_true_of_get_nil_rec hList))
               · simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
                   native_ite, native_teq, native_not,
                   SmtEval.native_not, hOp] at hList
@@ -1034,11 +1010,11 @@ private theorem orList_of_is_list_true {c : Term} :
                 SmtEval.native_not] at hList
       | _ =>
           simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, native_ite, native_teq, native_not,
+            eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
             SmtEval.native_not] at hList
   | _ =>
       simp [__eo_is_list, __eo_is_ok, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, native_ite, native_teq, native_not,
+        eo_is_list_nil_or_other_eq, native_ite, native_teq, native_not,
         SmtEval.native_not] at hList
 
 private theorem orList_get_nil_rec_ne_stuck {c : Term} :
@@ -1047,7 +1023,7 @@ private theorem orList_get_nil_rec_ne_stuck {c : Term} :
   intro hList
   induction hList with
   | false =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_or_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -1060,7 +1036,7 @@ theorem orList_get_nil_eq {c : Term} :
   intro hList
   induction hList with
   | false =>
-      simp [__eo_get_nil_rec, __eo_requires, __eo_is_list_nil, native_ite,
+      simp [__eo_get_nil_rec, __eo_requires, eo_is_list_nil_or_eq, native_ite,
         native_teq, native_not, SmtEval.native_not]
   | cons x xs hXs ih =>
       simpa [__eo_get_nil_rec, __eo_requires, native_ite, native_teq, native_not,
@@ -1071,7 +1047,7 @@ theorem orList_is_list_true {c : Term} :
     OrList c ->
     __eo_is_list (Term.UOp UserOp.or) c = Term.Boolean true := by
   intro hList
-  exact is_list_true_of_get_nil_rec_ne_stuck (orList_get_nil_rec_ne_stuck hList)
+  exact eo_is_list_eq_true_of_get_nil_rec (orList_get_nil_rec_ne_stuck hList)
 
 /-- A structural EO `or`-list is never `Stuck`. -/
 theorem orList_ne_stuck {c : Term} :
@@ -1290,14 +1266,24 @@ theorem mk_apply_ne_stuck_left {f a : Term} :
     __eo_mk_apply f a ≠ Term.Stuck ->
     f ≠ Term.Stuck := by
   intro h
-  cases f <;> cases a <;> simp [__eo_mk_apply] at h ⊢
+  -- The two `Stuck` arms contradict `h`; the last one assumes neither position is `Stuck`.
+  unfold __eo_mk_apply at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · assumption
 
 /-- A defined `mk_apply` has a defined argument position. -/
 theorem mk_apply_ne_stuck_right {f a : Term} :
     __eo_mk_apply f a ≠ Term.Stuck ->
     a ≠ Term.Stuck := by
   intro h
-  cases f <;> cases a <;> simp [__eo_mk_apply] at h ⊢
+  -- The two `Stuck` arms contradict `h`; the last one assumes neither position is `Stuck`.
+  unfold __eo_mk_apply at h
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · assumption
 
 /-- A defined `mk_apply` is ordinary application. -/
 theorem mk_apply_eq_apply {f a : Term} :
@@ -1305,7 +1291,8 @@ theorem mk_apply_eq_apply {f a : Term} :
     a ≠ Term.Stuck ->
     __eo_mk_apply f a = Term.Apply f a := by
   intro hF hA
-  cases f <;> cases a <;> simp [__eo_mk_apply] at hF hA ⊢
+  -- `hF` and `hA` discharge the `Stuck` arms of `__eo_mk_apply`.
+  simp only [__eo_mk_apply]
 
 /-- If a generated Boolean equality over a Boolean constant is well typed, its left side is Boolean. -/
 theorem typeof_mk_eq_bool_left_const_bool {t : Term} {b : Bool} :
@@ -1315,8 +1302,8 @@ theorem typeof_mk_eq_bool_left_const_bool {t : Term} {b : Bool} :
           (Term.Boolean b)) = Term.Bool ->
     __eo_typeof t = Term.Bool := by
   intro hT hTy
-  rw [mk_apply_eq_apply (by simp) hT] at hTy
-  rw [mk_apply_eq_apply (by simp) (by simp)] at hTy
+  rw [eo_mk_apply_apply_eq (by simp) hT] at hTy
+  rw [eo_mk_apply_apply_eq (by simp) (by simp)] at hTy
   change __eo_typeof_eq (__eo_typeof t) Term.Bool = Term.Bool at hTy
   cases h : __eo_typeof t <;>
     simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
@@ -1333,9 +1320,9 @@ theorem typeof_mk_apply_and_left_bool {x y : Term} :
     have hBad : __eo_typeof Term.Stuck ≠ Term.Bool := by
       decide +kernel
     exact False.elim (hBad hTy)
-  · rw [mk_apply_eq_apply (by simp) hY] at hTy
+  · rw [eo_mk_apply_apply_eq (by simp) hY] at hTy
     change __eo_typeof_or (__eo_typeof x) (__eo_typeof y) = Term.Bool at hTy
-    exact typeof_or_eq_bool_left hTy
+    exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).1
 
 /-- A well-typed generated `and` application has a Boolean right argument. -/
 theorem typeof_mk_apply_and_right_bool {x y : Term} :
@@ -1348,9 +1335,9 @@ theorem typeof_mk_apply_and_right_bool {x y : Term} :
     have hBad : __eo_typeof Term.Stuck ≠ Term.Bool := by
       decide +kernel
     exact False.elim (hBad hTy)
-  · rw [mk_apply_eq_apply (by simp) hY] at hTy
+  · rw [eo_mk_apply_apply_eq (by simp) hY] at hTy
     change __eo_typeof_or (__eo_typeof x) (__eo_typeof y) = Term.Bool at hTy
-    exact typeof_or_eq_bool_right hTy
+    exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2
 
 /-- A well-typed generated `or` application has a Boolean left argument. -/
 theorem typeof_mk_apply_or_left_bool {x y : Term} :
@@ -1363,9 +1350,9 @@ theorem typeof_mk_apply_or_left_bool {x y : Term} :
     have hBad : __eo_typeof Term.Stuck ≠ Term.Bool := by
       decide +kernel
     exact False.elim (hBad hTy)
-  · rw [mk_apply_eq_apply (by simp) hY] at hTy
+  · rw [eo_mk_apply_apply_eq (by simp) hY] at hTy
     change __eo_typeof_or (__eo_typeof x) (__eo_typeof y) = Term.Bool at hTy
-    exact typeof_or_eq_bool_left hTy
+    exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).1
 
 /-- A well-typed generated `or` application has a Boolean right argument. -/
 theorem typeof_mk_apply_or_right_bool {x y : Term} :
@@ -1378,9 +1365,9 @@ theorem typeof_mk_apply_or_right_bool {x y : Term} :
     have hBad : __eo_typeof Term.Stuck ≠ Term.Bool := by
       decide +kernel
     exact False.elim (hBad hTy)
-  · rw [mk_apply_eq_apply (by simp) hY] at hTy
+  · rw [eo_mk_apply_apply_eq (by simp) hY] at hTy
     change __eo_typeof_or (__eo_typeof x) (__eo_typeof y) = Term.Bool at hTy
-    exact typeof_or_eq_bool_right hTy
+    exact (RuleProofs.eo_typeof_or_bool_args _ _ hTy).2
 
 /-- A translated EO `and` application is Boolean. -/
 theorem eo_has_bool_type_and_of_translation (A B : Term) :
@@ -1396,9 +1383,9 @@ theorem eo_has_bool_type_and_of_translation (A B : Term) :
   change __smtx_typeof (SmtTerm.and (__eo_to_smt A) (__eo_to_smt B)) ≠
     SmtType.None at hTrans
   rw [typeof_and_eq] at hTrans ⊢
-  cases hA : __smtx_typeof (__eo_to_smt A) <;>
-    cases hB : __smtx_typeof (__eo_to_smt B) <;>
-    simp [hA, hB, native_ite, native_Teq] at hTrans ⊢
+  -- The type is `None` unless both guards hold, and then it is `Bool`.
+  simp [native_ite] at hTrans ⊢
+  simp [hTrans]
 
 /-- A translated EO `or` application is Boolean. -/
 theorem eo_has_bool_type_or_of_translation (A B : Term) :
@@ -1414,9 +1401,9 @@ theorem eo_has_bool_type_or_of_translation (A B : Term) :
   change __smtx_typeof (SmtTerm.or (__eo_to_smt A) (__eo_to_smt B)) ≠
     SmtType.None at hTrans
   rw [typeof_or_eq] at hTrans ⊢
-  cases hA : __smtx_typeof (__eo_to_smt A) <;>
-    cases hB : __smtx_typeof (__eo_to_smt B) <;>
-    simp [hA, hB, native_ite, native_Teq] at hTrans ⊢
+  -- The type is `None` unless both guards hold, and then it is `Bool`.
+  simp [native_ite] at hTrans ⊢
+  simp [hTrans]
 
 /-- A translated structural EO `and`-list is Boolean. -/
 theorem andList_has_bool_type_of_translation {c : Term} :
@@ -1503,7 +1490,7 @@ theorem andList_tail_of_mk_apply_and {x xs : Term} :
   by_cases hXs : xs = Term.Stuck
   · subst xs
     simpa [__eo_mk_apply] using hList
-  · rw [mk_apply_eq_apply (by simp) hXs] at hList
+  · rw [eo_mk_apply_apply_eq (by simp) hXs] at hList
     cases hList
     assumption
 
@@ -1523,7 +1510,7 @@ theorem orList_tail_of_mk_apply_or {x xs : Term} :
   by_cases hXs : xs = Term.Stuck
   · subst xs
     simpa [__eo_mk_apply] using hList
-  · rw [mk_apply_eq_apply (by simp) hXs] at hList
+  · rw [eo_mk_apply_apply_eq (by simp) hXs] at hList
     cases hList
     assumption
 
@@ -1947,8 +1934,7 @@ theorem andList_of_singleton_elim_ne_stuck {c : Term} :
     simpa [__eo_list_singleton_elim] using hElim
   have hList :
       __eo_is_list (Term.UOp UserOp.and) c = Term.Boolean true :=
-    eo_requires_eq_of_ne_stuck (__eo_is_list (Term.UOp UserOp.and) c)
-      (Term.Boolean true) (__eo_list_singleton_elim_2 c) hReq
+    eo_requires_args_eq hReq
   exact andList_of_is_list_true hList
 
 /-- Singleton elimination preserves translated Boolean type for structural EO `and`-lists. -/
@@ -1971,10 +1957,10 @@ theorem andList_singleton_elim_preserves_bool_type {c : Term} :
         RuleProofs.eo_has_bool_type_and_left x xs hCBool
       cases hXs with
       | true =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_eq, __eo_ite,
             native_ite, native_teq] using hXBool
       | cons y ys hYs =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_other_eq, __eo_ite,
             native_ite, native_teq] using hCBool
 
 /-- Singleton elimination preserves truth for structural EO `and`-lists. -/
@@ -2012,10 +1998,10 @@ theorem andList_singleton_elim_true_iff
             · intro hAndTrue
               exact RuleProofs.eo_interprets_and_left M x (Term.Boolean true)
                 hAndTrue
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_and_eq, __eo_ite,
             native_ite, native_teq] using hIff
       | cons y ys hYs =>
-          simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simp [__eo_list_singleton_elim_2, eo_is_list_nil_and_other_eq, __eo_ite,
             native_ite, native_teq]
 
 private theorem orList_concat_rec_true_of_right_true
@@ -2082,8 +2068,7 @@ theorem orList_of_singleton_elim_ne_stuck {c : Term} :
     simpa [__eo_list_singleton_elim] using hElim
   have hList :
       __eo_is_list (Term.UOp UserOp.or) c = Term.Boolean true :=
-    eo_requires_eq_of_ne_stuck (__eo_is_list (Term.UOp UserOp.or) c)
-      (Term.Boolean true) (__eo_list_singleton_elim_2 c) hReq
+    eo_requires_args_eq hReq
   exact orList_of_is_list_true hList
 
 /-- Singleton elimination preserves translated Boolean type for structural EO `or`-lists. -/
@@ -2106,10 +2091,10 @@ theorem orList_singleton_elim_preserves_bool_type {c : Term} :
         RuleProofs.eo_has_bool_type_or_left x xs hCBool
       cases hXs with
       | false =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_eq, __eo_ite,
             native_ite, native_teq] using hXBool
       | cons y ys hYs =>
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_other_eq, __eo_ite,
             native_ite, native_teq] using hCBool
 
 /-- Singleton elimination preserves truth for structural EO `or`-lists. -/
@@ -2167,10 +2152,10 @@ theorem orList_singleton_elim_true_iff
                         simp [__smtx_model_eval_or, SmtEval.native_or]
                 exact False.elim
                   ((RuleProofs.eo_interprets_true_not_false M _ hOrTrue) hOrFalse)
-          simpa [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simpa [__eo_list_singleton_elim_2, eo_is_list_nil_or_eq, __eo_ite,
             native_ite, native_teq] using hIff
       | cons y ys hYs =>
-          simp [__eo_list_singleton_elim_2, __eo_is_list_nil, __eo_ite,
+          simp [__eo_list_singleton_elim_2, eo_is_list_nil_or_other_eq, __eo_ite,
             native_ite, native_teq]
 
 end CnfSupport

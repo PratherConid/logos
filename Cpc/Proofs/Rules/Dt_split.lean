@@ -39,22 +39,6 @@ private theorem eo_prog_dt_split_of_non_stuck (x : Term) :
   intro hx
   cases x <;> simp [__eo_prog_dt_split] at hx ⊢
 
-private theorem datatype_constructors_rec_ne_stuck
-    (s : native_String) (dd : DatatypeDecl) :
-    ∀ current start,
-      __eo_datatype_constructors_rec s dd current start ≠ Term.Stuck
-  | Datatype.null, start => by
-      simp [__eo_datatype_constructors_rec]
-  | Datatype.sum c d, start => by
-      let tail := __eo_datatype_constructors_rec s dd d (Nat.succ start)
-      have hTail : tail ≠ Term.Stuck :=
-        datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
-      change
-        __eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s dd start)) tail ≠
-          Term.Stuck
-      rw [CnfSupport.mk_apply_eq_apply (by simp) hTail]
-      simp
-
 private theorem mk_dt_split_nil_of_ne_stuck (x : Term) :
     x ≠ Term.Stuck ->
     __mk_dt_split Term.__eo_List_nil x = Term.Boolean false := by
@@ -170,7 +154,7 @@ private theorem mk_dt_split_has_bool_type
       have hTailBool : RuleProofs.eo_has_bool_type tail :=
         mk_dt_split_has_bool_type x s dd hReserved hxTy d (Nat.succ start) hTailRange
       have hCtorTailNe : ctorTail ≠ Term.Stuck :=
-        datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
+        eo_datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
       have hTailNe : tail ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_smt_translation tail
           (RuleProofs.eo_has_smt_translation_of_has_bool_type tail hTailBool)
@@ -264,7 +248,7 @@ private theorem mk_dt_split_interprets_true
       have hTailBool : RuleProofs.eo_has_bool_type tail :=
         mk_dt_split_has_bool_type x s dd hReserved hxTy d (Nat.succ start) hTailRange
       have hCtorTailNe : ctorTail ≠ Term.Stuck :=
-        datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
+        eo_datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
       have hTailNe : tail ≠ Term.Stuck :=
         RuleProofs.term_ne_stuck_of_has_smt_translation tail
           (RuleProofs.eo_has_smt_translation_of_has_bool_type tail hTailBool)
@@ -318,7 +302,7 @@ private theorem mk_dt_split_orList
       let ctorTail := __eo_datatype_constructors_rec s dd d (Nat.succ start)
       let tail := __mk_dt_split ctorTail x
       have hCtorTailNe : ctorTail ≠ Term.Stuck :=
-        datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
+        eo_datatype_constructors_rec_ne_stuck s dd d (Nat.succ start)
       have hTailList : CnfSupport.OrList tail :=
         mk_dt_split_orList x s dd hx d (Nat.succ start)
       have hTailNe : tail ≠ Term.Stuck :=
@@ -363,7 +347,7 @@ private theorem list_singleton_elim_or_singleton (x : Term) :
     __eo_list_singleton_elim (Term.UOp UserOp.or)
       (Term.Apply (Term.Apply (Term.UOp UserOp.or) x) (Term.Boolean false)) = x := by
   simp [__eo_list_singleton_elim, __eo_list_singleton_elim_2, __eo_is_list,
-    __eo_get_nil_rec, __eo_is_ok, __eo_requires, __eo_is_list_nil,
+    __eo_get_nil_rec, __eo_is_ok, __eo_requires, eo_is_list_nil_or_eq,
     __eo_ite, native_ite, native_teq, native_not, SmtEval.native_not]
 
 private theorem list_singleton_elim_or_multiple (x y ys : Term)
@@ -374,7 +358,7 @@ private theorem list_singleton_elim_or_multiple (x y ys : Term)
       Term.Apply (Term.Apply (Term.UOp UserOp.or) x)
         (Term.Apply (Term.Apply (Term.UOp UserOp.or) y) ys) := by
   simp [__eo_list_singleton_elim, __eo_list_singleton_elim_2, __eo_is_list,
-    __eo_get_nil_rec, __eo_is_ok, __eo_requires, __eo_is_list_nil,
+    __eo_get_nil_rec, __eo_is_ok, __eo_requires, eo_is_list_nil_or_other_eq,
     __eo_ite, native_ite, native_teq, native_not, SmtEval.native_not, hYs]
 
 private theorem dt_split_datatype_program_true
@@ -476,7 +460,7 @@ private theorem dt_split_datatype_program_true
             let ctorTail :=
               __eo_datatype_constructors_rec s dd d2 2
             have hCtorTailNe : ctorTail ≠ Term.Stuck :=
-              datatype_constructors_rec_ne_stuck s dd d2 2
+              eo_datatype_constructors_rec_ne_stuck s dd d2 2
             change
               __mk_dt_split
                   (__eo_mk_apply
@@ -499,7 +483,7 @@ private theorem dt_split_datatype_program_true
             let ctorTail :=
               __eo_datatype_constructors_rec s dd (Datatype.sum c2 d2) 1
             have hCtorTailNe : ctorTail ≠ Term.Stuck :=
-              datatype_constructors_rec_ne_stuck s dd (Datatype.sum c2 d2) 1
+              eo_datatype_constructors_rec_ne_stuck s dd (Datatype.sum c2 d2) 1
             dsimp [raw, root]
             rw [hRoot]
             change

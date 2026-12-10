@@ -21,6 +21,15 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
+/-- `__eo_prog_arith_poly_norm` is `Stuck` unless its argument is an equation. -/
+private theorem eq_args_of_prog_arith_poly_norm_ne_stuck {a1 : Term}
+    (hProg : __eo_prog_arith_poly_norm a1 ≠ Term.Stuck) :
+    ∃ a b, a1 = Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b := by
+  unfold __eo_prog_arith_poly_norm at hProg
+  split at hProg
+  · exact ⟨_, _, rfl⟩
+  · exact absurd rfl hProg
+
 /-
 TODO: the typing bridge is now local to this file, but the semantic bridge still
 needs an arithmetic polynomial-normalization soundness lemma outside the main
@@ -35,63 +44,45 @@ private theorem prog_arith_poly_norm_eq_arg_of_typeof_bool
   intro hTy
   have hProg : __eo_prog_arith_poly_norm a1 ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
-  cases a1 with
-  | Apply f b =>
-      cases f with
-      | Apply g a =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  let nA := __get_arith_poly_norm a
-                  let nB := __get_arith_poly_norm b
-                  have hReq :
-                      __eo_requires nA nB
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) ≠
-                        Term.Stuck := by
-                    simpa [__eo_prog_arith_poly_norm, nA, nB] using hProg
-                  by_cases hEq : native_teq nA nB = true
-                  · by_cases hSt : native_teq nA Term.Stuck = true
-                    · exfalso
-                      simp [__eo_requires, hEq, hSt, native_ite, native_not,
-                        SmtEval.native_not] at hReq
-                    · have hNormEq : nA = nB := by
-                        simpa [native_teq] using hEq
-                      have hNormNotStuck : nA ≠ Term.Stuck := by
-                        intro hNA
-                        have hDec : native_teq nA Term.Stuck = true := by
-                          simp [hNA, native_teq]
-                        exact hSt hDec
-                      have hNormEq' :
-                          __get_arith_poly_norm a = __get_arith_poly_norm b := by
-                        simpa [nA, nB] using hNormEq
-                      have hNormNotStuck' :
-                          __get_arith_poly_norm a ≠ Term.Stuck := by
-                        simpa [nA] using hNormNotStuck
-                      have hNormNotStuckB' :
-                          __get_arith_poly_norm b ≠ Term.Stuck := by
-                        intro hNB
-                        apply hNormNotStuck'
-                        rw [hNormEq']
-                        exact hNB
-                      simp [__eo_prog_arith_poly_norm, __eo_requires, hNormEq',
-                        hNormNotStuckB', native_ite, native_teq, native_not,
-                        SmtEval.native_not]
-                  · exfalso
-                    simp [__eo_requires, hEq, native_ite
-                      ] at hReq
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Only an equation avoids the `Stuck` arm.
+  obtain ⟨a, b, rfl⟩ := eq_args_of_prog_arith_poly_norm_ne_stuck hProg
+  let nA := __get_arith_poly_norm a
+  let nB := __get_arith_poly_norm b
+  have hReq :
+      __eo_requires nA nB
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) ≠
+        Term.Stuck := by
+    simpa [__eo_prog_arith_poly_norm, nA, nB] using hProg
+  by_cases hEq : native_teq nA nB = true
+  · by_cases hSt : native_teq nA Term.Stuck = true
+    · exfalso
+      simp [__eo_requires, hEq, hSt, native_ite, native_not,
+        SmtEval.native_not] at hReq
+    · have hNormEq : nA = nB := by
+        simpa [native_teq] using hEq
+      have hNormNotStuck : nA ≠ Term.Stuck := by
+        intro hNA
+        have hDec : native_teq nA Term.Stuck = true := by
+          simp [hNA, native_teq]
+        exact hSt hDec
+      have hNormEq' :
+          __get_arith_poly_norm a = __get_arith_poly_norm b := by
+        simpa [nA, nB] using hNormEq
+      have hNormNotStuck' :
+          __get_arith_poly_norm a ≠ Term.Stuck := by
+        simpa [nA] using hNormNotStuck
+      have hNormNotStuckB' :
+          __get_arith_poly_norm b ≠ Term.Stuck := by
+        intro hNB
+        apply hNormNotStuck'
+        rw [hNormEq']
+        exact hNB
+      simp [__eo_prog_arith_poly_norm, __eo_requires, hNormEq',
+        hNormNotStuckB', native_ite, native_teq, native_not,
+        SmtEval.native_not]
+  · exfalso
+    simp [__eo_requires, hEq, native_ite
+      ] at hReq
 
 private theorem eq_args_of_prog_arith_poly_norm_typeof_bool
     (a1 : Term) :
@@ -103,51 +94,33 @@ private theorem eq_args_of_prog_arith_poly_norm_typeof_bool
   intro hTy
   have hProg : __eo_prog_arith_poly_norm a1 ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
-  cases a1 with
-  | Apply f b =>
-      cases f with
-      | Apply g a =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  let nA := __get_arith_poly_norm a
-                  let nB := __get_arith_poly_norm b
-                  have hReq :
-                      __eo_requires nA nB
-                        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) ≠
-                        Term.Stuck := by
-                    simpa [__eo_prog_arith_poly_norm, nA, nB] using hProg
-                  by_cases hEq : native_teq nA nB = true
-                  · have hNormEq : nA = nB := by
-                      simpa [native_teq] using hEq
-                    by_cases hSt : native_teq nA Term.Stuck = true
-                    · exfalso
-                      simp [__eo_requires, hEq, hSt, native_ite, native_not,
-                        SmtEval.native_not] at hReq
-                    · have hNormNotStuck : nA ≠ Term.Stuck := by
-                        intro hNA
-                        have hDec : native_teq nA Term.Stuck = true := by
-                          simp [hNA, native_teq]
-                        exact hSt hDec
-                      refine ⟨a, b, rfl, ?_, ?_⟩
-                      · simpa [nA, nB] using hNormEq
-                      · simpa [nA] using hNormNotStuck
-                  · exfalso
-                    simp [__eo_requires, hEq, native_ite
-                      ] at hReq
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Only an equation avoids the `Stuck` arm.
+  obtain ⟨a, b, rfl⟩ := eq_args_of_prog_arith_poly_norm_ne_stuck hProg
+  let nA := __get_arith_poly_norm a
+  let nB := __get_arith_poly_norm b
+  have hReq :
+      __eo_requires nA nB
+        (Term.Apply (Term.Apply (Term.UOp UserOp.eq) a) b) ≠
+        Term.Stuck := by
+    simpa [__eo_prog_arith_poly_norm, nA, nB] using hProg
+  by_cases hEq : native_teq nA nB = true
+  · have hNormEq : nA = nB := by
+      simpa [native_teq] using hEq
+    by_cases hSt : native_teq nA Term.Stuck = true
+    · exfalso
+      simp [__eo_requires, hEq, hSt, native_ite, native_not,
+        SmtEval.native_not] at hReq
+    · have hNormNotStuck : nA ≠ Term.Stuck := by
+        intro hNA
+        have hDec : native_teq nA Term.Stuck = true := by
+          simp [hNA, native_teq]
+        exact hSt hDec
+      refine ⟨a, b, rfl, ?_, ?_⟩
+      · simpa [nA, nB] using hNormEq
+      · simpa [nA] using hNormNotStuck
+  · exfalso
+    simp [__eo_requires, hEq, native_ite
+      ] at hReq
 
 theorem typed___eo_prog_arith_poly_norm_impl
     (a1 : Term) :
@@ -319,22 +292,25 @@ private theorem arith_mvar_rational_ne_stuck
     {M : SmtModel} {vars : Term}
     (hvars : arith_mvar_rational M vars) :
   vars ≠ Term.Stuck := by
-  intro hSt
-  cases hvars <;> cases hSt
+  -- No constructor builds `Stuck`.
+  rintro rfl
+  cases hvars
 
 private theorem arith_mon_rational_ne_stuck
     {M : SmtModel} {m : Term}
     (hm : arith_mon_rational M m) :
   m ≠ Term.Stuck := by
-  intro hSt
-  cases hm <;> cases hSt
+  -- No constructor builds `Stuck`.
+  rintro rfl
+  cases hm
 
 private theorem arith_poly_rational_ne_stuck
     {M : SmtModel} {p : Term}
     (hp : arith_poly_rational M p) :
   p ≠ Term.Stuck := by
-  intro hSt
-  cases hp <;> cases hSt
+  -- No constructor builds `Stuck`.
+  rintro rfl
+  cases hp
 
 private theorem arith_mvar_wf_of_rational
     {M : SmtModel} {vars : Term}
@@ -746,109 +722,70 @@ private theorem arith_mvar_denote_real_rational_or_notValue
     (M : SmtModel) (vars : Term) :
   (∃ q, arith_mvar_denote_real M vars = SmtValue.Real q) ∨
     arith_mvar_denote_real M vars = SmtValue.NotValue := by
-  cases vars with
-  | __eo_List_nil =>
-      exact Or.inl ⟨native_mk_real 1 1, rfl⟩
-  | Apply f rest =>
-      cases f with
-      | Apply g a =>
-          cases g with
-          | __eo_List_cons =>
-              rcases arith_poly_norm_atom_denote_real_rational_or_notValue M a with hA | hA
-              · rcases hA with ⟨qa, hA⟩
-                rcases arith_mvar_denote_real_rational_or_notValue M rest with hRest | hRest
-                · rcases hRest with ⟨qr, hRest⟩
-                  refine Or.inl ?_
-                  refine ⟨native_rmult qa qr, ?_⟩
-                  simp [arith_mvar_denote_real, hA, hRest, __smtx_model_eval_mult]
-                · exact Or.inr (by
-                    simp [arith_mvar_denote_real, hA, hRest, __smtx_model_eval_mult])
-              · exact Or.inr (by
-                  simp [arith_mvar_denote_real, hA, __smtx_model_eval_mult])
-          | _ =>
-              exact Or.inr rfl
-      | _ =>
-          exact Or.inr rfl
-  | _ =>
-      exact Or.inr rfl
+  -- Split on the arms of `arith_mvar_denote_real`, not on the term's constructors.
+  unfold arith_mvar_denote_real
+  split
+  · exact Or.inl ⟨native_mk_real 1 1, rfl⟩
+  next a rest =>
+    rcases arith_poly_norm_atom_denote_real_rational_or_notValue M a with hA | hA
+    · rcases hA with ⟨qa, hA⟩
+      rcases arith_mvar_denote_real_rational_or_notValue M rest with hRest | hRest
+      · rcases hRest with ⟨qr, hRest⟩
+        refine Or.inl ?_
+        refine ⟨native_rmult qa qr, ?_⟩
+        simp [hA, hRest, __smtx_model_eval_mult]
+      · exact Or.inr (by
+          simp [hA, hRest, __smtx_model_eval_mult])
+    · exact Or.inr (by
+        simp [hA, __smtx_model_eval_mult])
+  · exact Or.inr rfl
 termination_by sizeOf vars
 decreasing_by
-  simp_wf
-  all_goals omega
+  -- `split` leaves the arm's shape of `vars` as an equation.
+  all_goals (subst_vars; simp_wf)
 
 private theorem arith_mon_denote_real_rational_or_notValue
     (M : SmtModel) (m : Term) :
   (∃ q, arith_mon_denote_real M m = SmtValue.Real q) ∨
     arith_mon_denote_real M m = SmtValue.NotValue := by
-  cases m with
-  | Apply f c =>
-      cases f with
-      | Apply g vars =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | _at__at_mon =>
-                  cases c with
-                  | Rational q =>
-                      rcases arith_mvar_denote_real_rational_or_notValue M vars with hVars | hVars
-                      · rcases hVars with ⟨qv, hVars⟩
-                        refine Or.inl ?_
-                        refine ⟨native_rmult (native_rat_to_real q) qv, ?_⟩
-                        simp [arith_mon_denote_real, hVars, __smtx_model_eval_mult]
-                      · exact Or.inr (by
-                          simp [arith_mon_denote_real, hVars, __smtx_model_eval_mult])
-                  | _ =>
-                      exact Or.inr rfl
-              | _ =>
-                  exact Or.inr rfl
-          | _ =>
-              exact Or.inr rfl
-      | _ =>
-          exact Or.inr rfl
-  | _ =>
-      exact Or.inr rfl
+  -- Split on the arms of `arith_mon_denote_real`, not on the term's constructors.
+  unfold arith_mon_denote_real
+  split
+  next vars q =>
+    rcases arith_mvar_denote_real_rational_or_notValue M vars with hVars | hVars
+    · rcases hVars with ⟨qv, hVars⟩
+      refine Or.inl ?_
+      refine ⟨native_rmult (native_rat_to_real q) qv, ?_⟩
+      simp [hVars, __smtx_model_eval_mult]
+    · exact Or.inr (by
+        simp [hVars, __smtx_model_eval_mult])
+  · exact Or.inr rfl
 
 private theorem arith_poly_denote_real_rational_or_notValue
     (M : SmtModel) (p : Term) :
   (∃ q, arith_poly_denote_real M p = SmtValue.Real q) ∨
     arith_poly_denote_real M p = SmtValue.NotValue := by
-  cases p with
-  | UOp op =>
-      cases op with
-      | _at__at_poly_zero =>
-          exact Or.inl ⟨native_mk_real 0 1, rfl⟩
-      | _ =>
-          exact Or.inr rfl
-  | Apply f tail =>
-      cases f with
-      | Apply g m =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | _at__at_poly =>
-                  rcases arith_mon_denote_real_rational_or_notValue M m with hMon | hMon
-                  · rcases hMon with ⟨qm, hMon⟩
-                    rcases arith_poly_denote_real_rational_or_notValue M tail with hPoly | hPoly
-                    · rcases hPoly with ⟨qp, hPoly⟩
-                      refine Or.inl ?_
-                      refine ⟨native_rplus qm qp, ?_⟩
-                      simp [arith_poly_denote_real, hMon, hPoly, __smtx_model_eval_plus]
-                    · exact Or.inr (by
-                        simp [arith_poly_denote_real, hMon, hPoly, __smtx_model_eval_plus])
-                  · exact Or.inr (by
-                      simp [arith_poly_denote_real, hMon, __smtx_model_eval_plus])
-              | _ =>
-                  exact Or.inr rfl
-          | _ =>
-              exact Or.inr rfl
-      | _ =>
-          exact Or.inr rfl
-  | _ =>
-      exact Or.inr rfl
+  -- Split on the arms of `arith_poly_denote_real`, not on the term's constructors.
+  unfold arith_poly_denote_real
+  split
+  · exact Or.inl ⟨native_mk_real 0 1, rfl⟩
+  next m tail =>
+    rcases arith_mon_denote_real_rational_or_notValue M m with hMon | hMon
+    · rcases hMon with ⟨qm, hMon⟩
+      rcases arith_poly_denote_real_rational_or_notValue M tail with hPoly | hPoly
+      · rcases hPoly with ⟨qp, hPoly⟩
+        refine Or.inl ?_
+        refine ⟨native_rplus qm qp, ?_⟩
+        simp [hMon, hPoly, __smtx_model_eval_plus]
+      · exact Or.inr (by
+          simp [hMon, hPoly, __smtx_model_eval_plus])
+    · exact Or.inr (by
+        simp [hMon, __smtx_model_eval_plus])
+  · exact Or.inr rfl
 termination_by sizeOf p
 decreasing_by
-  simp_wf
-  all_goals omega
+  -- `split` leaves the arm's shape of `p` as an equation.
+  all_goals (subst_vars; simp_wf)
 
 private theorem smtx_model_eval_plus_zero_left_of_rational_or_notValue
     {v : SmtValue}
@@ -1186,15 +1123,17 @@ private theorem arith_mvar_wf_ne_stuck
     {vars : Term}
     (hvars : arith_mvar_wf vars) :
   vars ≠ Term.Stuck := by
-  intro hSt
-  cases hvars <;> cases hSt
+  -- No constructor builds `Stuck`.
+  rintro rfl
+  cases hvars
 
 private theorem arith_poly_wf_ne_stuck
     {p : Term}
     (hp : arith_poly_wf p) :
   p ≠ Term.Stuck := by
-  intro hSt
-  cases hp <;> cases hSt
+  -- No constructor builds `Stuck`.
+  rintro rfl
+  cases hp
 
 private theorem arith_poly_wf_of_poly_neg
     {p : Term}

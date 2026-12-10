@@ -53,11 +53,11 @@ theorem EvaluateProofInternal.has_bool_type_and_of_has_translation
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.and (__eo_to_smt a) (__eo_to_smt b)) =
     SmtType.Bool
-  rw [typeof_and_eq]
-  rw [typeof_and_eq] at hTrans'
-  cases hA : __smtx_typeof (__eo_to_smt a) <;>
-    cases hB : __smtx_typeof (__eo_to_smt b) <;>
-      simp [hA, hB, native_ite, native_Teq] at hTrans' ⊢
+  -- Both operands are `Bool`, so no split on their types is needed.
+  have hArgs := bool_binop_args_bool_of_non_none (op := SmtTerm.and)
+    (typeof_and_eq (__eo_to_smt a) (__eo_to_smt b)) hTrans'
+  rw [typeof_and_eq, hArgs.1, hArgs.2]
+  simp [native_ite, native_Teq]
 
 theorem EvaluateProofInternal.has_bool_type_or_of_has_translation
     (a b : Term) :
@@ -73,11 +73,11 @@ theorem EvaluateProofInternal.has_bool_type_or_of_has_translation
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.or (__eo_to_smt a) (__eo_to_smt b)) =
     SmtType.Bool
-  rw [typeof_or_eq]
-  rw [typeof_or_eq] at hTrans'
-  cases hA : __smtx_typeof (__eo_to_smt a) <;>
-    cases hB : __smtx_typeof (__eo_to_smt b) <;>
-      simp [hA, hB, native_ite, native_Teq] at hTrans' ⊢
+  -- Both operands are `Bool`, so no split on their types is needed.
+  have hArgs := bool_binop_args_bool_of_non_none (op := SmtTerm.or)
+    (typeof_or_eq (__eo_to_smt a) (__eo_to_smt b)) hTrans'
+  rw [typeof_or_eq, hArgs.1, hArgs.2]
+  simp [native_ite, native_Teq]
 
 theorem EvaluateProofInternal.has_bool_type_xor_of_has_translation
     (a b : Term) :
@@ -95,11 +95,11 @@ theorem EvaluateProofInternal.has_bool_type_xor_of_has_translation
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.xor (__eo_to_smt a) (__eo_to_smt b)) =
     SmtType.Bool
-  rw [typeof_xor_eq]
-  rw [typeof_xor_eq] at hTrans'
-  cases hA : __smtx_typeof (__eo_to_smt a) <;>
-    cases hB : __smtx_typeof (__eo_to_smt b) <;>
-      simp [hA, hB, native_ite, native_Teq] at hTrans' ⊢
+  -- Both operands are `Bool`, so no split on their types is needed.
+  have hArgs := bool_binop_args_bool_of_non_none (op := SmtTerm.xor)
+    (typeof_xor_eq (__eo_to_smt a) (__eo_to_smt b)) hTrans'
+  rw [typeof_xor_eq, hArgs.1, hArgs.2]
+  simp [native_ite, native_Teq]
 
 theorem EvaluateProofInternal.has_bool_type_imp_of_has_translation
     (a b : Term) :
@@ -117,11 +117,11 @@ theorem EvaluateProofInternal.has_bool_type_imp_of_has_translation
   unfold RuleProofs.eo_has_bool_type
   change __smtx_typeof (SmtTerm.imp (__eo_to_smt a) (__eo_to_smt b)) =
     SmtType.Bool
-  rw [typeof_imp_eq]
-  rw [typeof_imp_eq] at hTrans'
-  cases hA : __smtx_typeof (__eo_to_smt a) <;>
-    cases hB : __smtx_typeof (__eo_to_smt b) <;>
-      simp [hA, hB, native_ite, native_Teq] at hTrans' ⊢
+  -- Both operands are `Bool`, so no split on their types is needed.
+  have hArgs := bool_binop_args_bool_of_non_none (op := SmtTerm.imp)
+    (typeof_imp_eq (__eo_to_smt a) (__eo_to_smt b)) hTrans'
+  rw [typeof_imp_eq, hArgs.1, hArgs.2]
+  simp [native_ite, native_Teq]
 
 theorem EvaluateProofInternal.has_bool_type_imp_left
     (a b : Term) :
@@ -270,12 +270,13 @@ theorem EvaluateProofInternal.eo_or_typeof_bool_of_args_bool
     (hY : __eo_typeof y = Term.Bool)
     (hNe : __eo_or x y ≠ Term.Stuck) :
     __eo_typeof (__eo_or x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_or] at hX hY hNe ⊢
-  all_goals
-    first
-    | contradiction
-    | cases hX
-    | cases hY
+  -- `split` on the arms of `__eo_or` instead of `cases` on both operands: `hX` rules
+  -- out the `Binary` arm, `hNe` the catch-all.
+  unfold __eo_or at hNe
+  split at hNe
+  next => rfl
+  next => cases hX
+  next => exact absurd rfl hNe
 
 theorem EvaluateProofInternal.eo_and_typeof_bool_of_args_bool
     (x y : Term)
@@ -283,12 +284,13 @@ theorem EvaluateProofInternal.eo_and_typeof_bool_of_args_bool
     (hY : __eo_typeof y = Term.Bool)
     (hNe : __eo_and x y ≠ Term.Stuck) :
     __eo_typeof (__eo_and x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_and] at hX hY hNe ⊢
-  all_goals
-    first
-    | contradiction
-    | cases hX
-    | cases hY
+  -- `split` on the arms of `__eo_and` instead of `cases` on both operands: `hX` rules
+  -- out the `Binary` arm, `hNe` the catch-all.
+  unfold __eo_and at hNe
+  split at hNe
+  next => rfl
+  next => cases hX
+  next => exact absurd rfl hNe
 
 theorem EvaluateProofInternal.eo_xor_typeof_bool_of_args_bool
     (x y : Term)
@@ -296,12 +298,13 @@ theorem EvaluateProofInternal.eo_xor_typeof_bool_of_args_bool
     (hY : __eo_typeof y = Term.Bool)
     (hNe : __eo_xor x y ≠ Term.Stuck) :
     __eo_typeof (__eo_xor x y) = Term.Bool := by
-  cases x <;> cases y <;> simp [__eo_xor] at hX hY hNe ⊢
-  all_goals
-    first
-    | contradiction
-    | cases hX
-    | cases hY
+  -- `split` on the arms of `__eo_xor` instead of `cases` on both operands: `hX` rules
+  -- out the `Binary` arm, `hNe` the catch-all.
+  unfold __eo_xor at hNe
+  split at hNe
+  next => rfl
+  next => cases hX
+  next => exact absurd rfl hNe
 
 theorem EvaluateProofInternal.eo_not_typeof_bool_of_arg_bool
     (x : Term)
@@ -342,47 +345,27 @@ theorem EvaluateProofInternal.eo_and_args_boolean_of_typeof_bool
     __eo_typeof (__eo_and x y) = Term.Bool ->
     ∃ bx : Bool, ∃ by' : Bool,
       x = Term.Boolean bx ∧ y = Term.Boolean by' := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_and] at h
-    case Boolean by' =>
-      exact ⟨bx, by', rfl, rfl⟩
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
+  intro h
+  -- `split` on the arms of `__eo_and` instead of `cases` on both operands.
+  unfold __eo_and at h
+  split at h
+  next bx by' => exact ⟨bx, by', rfl, rfl⟩
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck = Term.Bool at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_and] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_and wx nx ny)
-                  (native_int_pow2 wx)))) =
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · simp [hWidth] at h
+        change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
           Term.Bool at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+        cases h
+      · simp [hWidth] at h
         change Term.Stuck = Term.Bool at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · simp [hWidth] at h
-          change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
-            Term.Bool at h
-          cases h
-        · simp [hWidth] at h
-          change Term.Stuck = Term.Bool at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
-      change Term.Stuck = Term.Bool at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck = Term.Bool at h
-    change Term.Stuck = Term.Bool at h
-    cases h
+  next => cases h
 
 theorem EvaluateProofInternal.eo_and_args_binary_of_typeof_bitvec
     (x y : Term) (w : native_Int) :
@@ -390,104 +373,57 @@ theorem EvaluateProofInternal.eo_and_args_binary_of_typeof_bitvec
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) ->
     ∃ nx : native_Int, ∃ ny : native_Int,
       x = Term.Binary w nx ∧ y = Term.Binary w ny := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_and] at h
-    case Boolean by' =>
-      change Term.Bool =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
+  intro h
+  -- `split` on the arms of `__eo_and` instead of `cases` on both operands: the
+  -- `Boolean` arm has type `Bool`, and the catch-all is `Term.Stuck`.
+  unfold __eo_and at h
+  split at h
+  next => cases h
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck =
         Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_and] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_and wx nx ny)
-                  (native_int_pow2 wx)))) =
-          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · subst wy
+        simp at h
+        cases h
+        exact ⟨nx, ny, rfl, rfl⟩
+      · simp [hWidth] at h
         change Term.Stuck =
           Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · subst wy
-          simp at h
-          cases h
-          exact ⟨nx, ny, rfl, rfl⟩
-        · simp [hWidth] at h
-          change Term.Stuck =
-            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      change Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    change Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    cases h
+  next => cases h
 
 theorem EvaluateProofInternal.eo_or_args_boolean_of_typeof_bool
     (x y : Term) :
     __eo_typeof (__eo_or x y) = Term.Bool ->
     ∃ bx : Bool, ∃ by' : Bool,
       x = Term.Boolean bx ∧ y = Term.Boolean by' := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_or] at h
-    case Boolean by' =>
-      exact ⟨bx, by', rfl, rfl⟩
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
+  intro h
+  -- `split` on the arms of `__eo_or` instead of `cases` on both operands.
+  unfold __eo_or at h
+  split at h
+  next bx by' => exact ⟨bx, by', rfl, rfl⟩
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck = Term.Bool at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_or] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_or wx nx ny)
-                  (native_int_pow2 wx)))) =
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · simp [hWidth] at h
+        change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
           Term.Bool at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+        cases h
+      · simp [hWidth] at h
         change Term.Stuck = Term.Bool at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · simp [hWidth] at h
-          change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
-            Term.Bool at h
-          cases h
-        · simp [hWidth] at h
-          change Term.Stuck = Term.Bool at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
-      change Term.Stuck = Term.Bool at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck = Term.Bool at h
-    change Term.Stuck = Term.Bool at h
-    cases h
+  next => cases h
 
 theorem EvaluateProofInternal.eo_or_args_binary_of_typeof_bitvec
     (x y : Term) (w : native_Int) :
@@ -495,104 +431,57 @@ theorem EvaluateProofInternal.eo_or_args_binary_of_typeof_bitvec
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) ->
     ∃ nx : native_Int, ∃ ny : native_Int,
       x = Term.Binary w nx ∧ y = Term.Binary w ny := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_or] at h
-    case Boolean by' =>
-      change Term.Bool =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
+  intro h
+  -- `split` on the arms of `__eo_or` instead of `cases` on both operands: the
+  -- `Boolean` arm has type `Bool`, and the catch-all is `Term.Stuck`.
+  unfold __eo_or at h
+  split at h
+  next => cases h
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck =
         Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_or] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_or wx nx ny)
-                  (native_int_pow2 wx)))) =
-          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · subst wy
+        simp at h
+        cases h
+        exact ⟨nx, ny, rfl, rfl⟩
+      · simp [hWidth] at h
         change Term.Stuck =
           Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · subst wy
-          simp at h
-          cases h
-          exact ⟨nx, ny, rfl, rfl⟩
-        · simp [hWidth] at h
-          change Term.Stuck =
-            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      change Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    change Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    cases h
+  next => cases h
 
 theorem EvaluateProofInternal.eo_xor_args_boolean_of_typeof_bool
     (x y : Term) :
     __eo_typeof (__eo_xor x y) = Term.Bool ->
     ∃ bx : Bool, ∃ by' : Bool,
       x = Term.Boolean bx ∧ y = Term.Boolean by' := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_xor] at h
-    case Boolean by' =>
-      exact ⟨bx, by', rfl, rfl⟩
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
+  intro h
+  -- `split` on the arms of `__eo_xor` instead of `cases` on both operands.
+  unfold __eo_xor at h
+  split at h
+  next bx by' => exact ⟨bx, by', rfl, rfl⟩
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck = Term.Bool at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_xor] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_xor wx nx ny)
-                  (native_int_pow2 wx)))) =
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · simp [hWidth] at h
+        change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
           Term.Bool at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+        cases h
+      · simp [hWidth] at h
         change Term.Stuck = Term.Bool at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · simp [hWidth] at h
-          change Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral wy) =
-            Term.Bool at h
-          cases h
-        · simp [hWidth] at h
-          change Term.Stuck = Term.Bool at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck = Term.Bool at h
-      change Term.Stuck = Term.Bool at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck = Term.Bool at h
-    change Term.Stuck = Term.Bool at h
-    cases h
+  next => cases h
 
 theorem EvaluateProofInternal.eo_xor_args_binary_of_typeof_bitvec
     (x y : Term) (w : native_Int) :
@@ -600,55 +489,28 @@ theorem EvaluateProofInternal.eo_xor_args_binary_of_typeof_bitvec
       Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) ->
     ∃ nx : native_Int, ∃ ny : native_Int,
       x = Term.Binary w nx ∧ y = Term.Binary w ny := by
-  cases x <;> intro h
-  case Boolean bx =>
-    cases y <;> simp only [__eo_xor] at h
-    case Boolean by' =>
-      change Term.Bool =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
+  intro h
+  -- `split` on the arms of `__eo_xor` instead of `cases` on both operands: the
+  -- `Boolean` arm has type `Bool`, and the catch-all is `Term.Stuck`.
+  unfold __eo_xor at h
+  split at h
+  next => cases h
+  next wx nx wy ny =>
+    simp [__eo_requires] at h
+    cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
+    · simp [hReq, native_ite] at h
       change Term.Stuck =
         Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
       cases h
-  case Binary wx nx =>
-    cases y <;> simp only [__eo_xor] at h
-    case Binary wy ny =>
-      change
-        __eo_typeof
-            (__eo_requires (Term.Numeral wx) (Term.Numeral wy)
-              (Term.Binary wx
-                (native_mod_total (native_binary_xor wx nx ny)
-                  (native_int_pow2 wx)))) =
-          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      simp [__eo_requires] at h
-      cases hReq : native_teq (Term.Numeral wx) (Term.Numeral wy)
-      · simp [hReq, native_ite] at h
+    · simp [native_ite, native_teq, native_not] at h
+      by_cases hWidth : wx = wy
+      · subst wy
+        simp at h
+        cases h
+        exact ⟨nx, ny, rfl, rfl⟩
+      · simp [hWidth] at h
         change Term.Stuck =
           Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
         cases h
-      · simp [native_ite, native_teq, native_not] at h
-        by_cases hWidth : wx = wy
-        · subst wy
-          simp at h
-          cases h
-          exact ⟨nx, ny, rfl, rfl⟩
-        · simp [hWidth] at h
-          change Term.Stuck =
-            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-          cases h
-    all_goals
-      change __eo_typeof Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      change Term.Stuck =
-        Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-      cases h
-  all_goals
-    change __eo_typeof Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    change Term.Stuck =
-      Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral w) at h
-    cases h
+  next => cases h
 

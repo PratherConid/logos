@@ -22,9 +22,8 @@ private theorem prog_sets_union_comm_eq_of_ne_stuck
     (hy : y ≠ Term.Stuck) :
     __eo_prog_sets_union_comm x y =
       mkSetEq (mkSetUnion x y) (mkSetUnion y x) := by
-  cases x <;> cases y <;>
-    simp [__eo_prog_sets_union_comm, mkSetEq, mkSetUnion,
-      SetsBasicRewritesSupport.mkEq, SetsBasicRewritesSupport.mkSetUnion] at hx hy ⊢
+  simp only [__eo_prog_sets_union_comm]
+  rfl
 
 private theorem smtx_typeof_of_eo_set
     (a T : Term)

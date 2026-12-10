@@ -119,11 +119,6 @@ private theorem true_has_bool_type :
   change __smtx_typeof (SmtTerm.Boolean true) = SmtType.Bool
   rw [RuleProofs.typeof_boolean_eq]
 
-private theorem eo_typeof_eq_bool_same {A B : Term}
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    A = B ∧ A ≠ Term.Stuck := by
-  exact RuleProofs.eo_typeof_eq_bool_same A B h
-
 private theorem eo_typeof_lt_eq_bool_of_ne_stuck {A B : Term}
     (h : __eo_typeof_lt A B ≠ Term.Stuck) :
     __eo_typeof_lt A B = Term.Bool := by
@@ -2385,7 +2380,7 @@ private theorem arith_to_int_elim_arg_type_of_result
   rw [hProgEq] at hResultTy
   change __eo_typeof_eq
       (__eo_typeof (toIntToRealTerm t)) (__eo_typeof t) = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hLeftNonStuck⟩
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hResultTy with ⟨-, hLeftNonStuck⟩
   change __eo_typeof_to_int (__eo_typeof_to_real (__eo_typeof t)) ≠
       Term.Stuck at hLeftNonStuck
   -- Off `Int`, `to_real`'s type check is stuck, and so is `to_int`'s.
@@ -2499,7 +2494,7 @@ private theorem arith_div_total_zero_real_arg_type_of_result
       (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t)
         (Term.Rational (native_mk_rational 0 1))))
       Term.Real = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hQdivNonStuck⟩
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hResultTy with ⟨-, hQdivNonStuck⟩
   change __eo_typeof_qdiv (__eo_typeof t) Term.Real ≠ Term.Stuck at hQdivNonStuck
   -- Off `Stuck`, the type check requires equal operand types; `hTyNe` lets simp take that arm.
   have hTyNe : __eo_typeof t ≠ Term.Stuck := by
@@ -2523,7 +2518,7 @@ private theorem arith_div_total_zero_int_arg_type_of_result
       (__eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.qdiv_total) t)
         (Term.Numeral 0)))
       Term.Real = Term.Bool at hResultTy
-  rcases eo_typeof_eq_bool_same hResultTy with ⟨-, hQdivNonStuck⟩
+  rcases RuleProofs.eo_typeof_eq_bool_same _ _ hResultTy with ⟨-, hQdivNonStuck⟩
   change __eo_typeof_qdiv (__eo_typeof t) Term.Int ≠ Term.Stuck at hQdivNonStuck
   -- Off `Stuck`, the type check requires equal operand types; `hTyNe` lets simp take that arm.
   have hTyNe : __eo_typeof t ≠ Term.Stuck := by
@@ -2695,7 +2690,7 @@ private theorem eq_true_lhs_typeof_bool (lhs : Term)
       Term.Bool) :
     __eo_typeof lhs = Term.Bool := by
   change __eo_typeof_eq (__eo_typeof lhs) Term.Bool = Term.Bool at h
-  exact (eo_typeof_eq_bool_same h).1
+  exact (RuleProofs.eo_typeof_eq_bool_same _ _ h).1
 
 private theorem smt_types_same_of_eo_arg_type_cases
     (t s : Term)

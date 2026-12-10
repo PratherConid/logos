@@ -127,108 +127,6 @@ theorem substitute_simul_apply_at_const_preserves_type_and_translation_of_typeof
       (TranslationProofs.eo_to_smt_at_const_ne_dt_tester i j)
       hTrans hARec hTy
 
-private theorem eo_to_smt_quant_skolemize_ne_dt_sel
-    (vs : Term) (G : SmtTerm) (n : native_Nat) :
-    ∀ s d i j,
-      __eo_to_smt_quantifiers_skolemize vs G n ≠
-        SmtTerm.DtSel s d i j := by
-  intro s d i j
-  induction n generalizing vs G with
-  | zero =>
-      intro h
-      unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h
-      · cases h
-      · contradiction
-      · cases h
-  | succ k ih =>
-      intro h
-      unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h
-      · contradiction
-      · -- `split` keeps the step's `succ k = succ _`; `cases` identifies the two.
-        rename_i hn
-        cases hn
-        exact ih _ _ h
-      · cases h
-
-private theorem eo_to_smt_quant_skolemize_ne_dt_tester
-    (vs : Term) (G : SmtTerm) (n : native_Nat) :
-    ∀ s d i,
-      __eo_to_smt_quantifiers_skolemize vs G n ≠
-        SmtTerm.DtTester s d i := by
-  intro s d i
-  induction n generalizing vs G with
-  | zero =>
-      intro h
-      unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h
-      · cases h
-      · contradiction
-      · cases h
-  | succ k ih =>
-      intro h
-      unfold __eo_to_smt_quantifiers_skolemize at h
-      split at h
-      · contradiction
-      · -- `split` keeps the step's `succ k = succ _`; `cases` identifies the two.
-        rename_i hn
-        cases hn
-        exact ih _ _ h
-      · cases h
-
-private theorem eo_to_smt_quant_skolemize_top_ne_dt_sel
-    (q idx : Term) :
-    ∀ s d i j,
-      __eo_to_smt (Term.UOp2 UserOp2._at_quantifiers_skolemize q idx) ≠
-        SmtTerm.DtSel s d i j := by
-  intro s d i j h
-  -- Only a `forall` body has a non-`None` translation; any other `q` takes the catch-all arm,
-  -- whose side conditions the simp discharger proves from `hq`.
-  by_cases hq : ∃ xs body, q = Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) body
-  · obtain ⟨xs, body, rfl⟩ := hq
-    change
-      native_ite (__eo_to_smt_nat_is_valid idx)
-          (__eo_to_smt_quantifiers_skolemize
-            xs (SmtTerm.not (__eo_to_smt body))
-            (__eo_to_smt_nat idx))
-          SmtTerm.None =
-        SmtTerm.DtSel s d i j at h
-    unfold native_ite at h
-    split at h <;> try cases h
-    exact
-      eo_to_smt_quant_skolemize_ne_dt_sel
-        xs (SmtTerm.not (__eo_to_smt body))
-        (__eo_to_smt_nat idx) s d i j h
-  · simp only [not_exists] at hq
-    simp [__eo_to_smt, hq] at h
-
-private theorem eo_to_smt_quant_skolemize_top_ne_dt_tester
-    (q idx : Term) :
-    ∀ s d i,
-      __eo_to_smt (Term.UOp2 UserOp2._at_quantifiers_skolemize q idx) ≠
-        SmtTerm.DtTester s d i := by
-  intro s d i h
-  -- Only a `forall` body has a non-`None` translation; any other `q` takes the catch-all arm,
-  -- whose side conditions the simp discharger proves from `hq`.
-  by_cases hq : ∃ xs body, q = Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) body
-  · obtain ⟨xs, body, rfl⟩ := hq
-    change
-      native_ite (__eo_to_smt_nat_is_valid idx)
-          (__eo_to_smt_quantifiers_skolemize
-            xs (SmtTerm.not (__eo_to_smt body))
-            (__eo_to_smt_nat idx))
-          SmtTerm.None =
-        SmtTerm.DtTester s d i at h
-    unfold native_ite at h
-    split at h <;> try cases h
-    exact
-      eo_to_smt_quant_skolemize_ne_dt_tester
-        xs (SmtTerm.not (__eo_to_smt body))
-        (__eo_to_smt_nat idx) s d i h
-  · simp only [not_exists] at hq
-    simp [__eo_to_smt, hq] at h
-
 theorem substitute_simul_apply_quant_skolemize_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
     (q idx a xs ts bvs : Term)
@@ -274,8 +172,8 @@ theorem substitute_simul_apply_quant_skolemize_preserves_type_and_translation_of
       (by intro h; cases h)
       (by intro q' v vs h; cases h)
       (by rfl)
-      (eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
-      (eo_to_smt_quant_skolemize_top_ne_dt_tester q idx)
+      (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
+      (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_tester q idx)
       hTrans hARec hTy
 
 theorem false_of_apply_uop3_re_unfold_pos_component_has_smt_translation

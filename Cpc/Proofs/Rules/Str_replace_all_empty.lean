@@ -26,37 +26,6 @@ private abbrev replaceAllEmptyLhs (t s r : Term) : Term :=
 private abbrev replaceAllEmptyConclusion (t s r : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceAllEmptyLhs t s r)) t
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -317,7 +286,7 @@ by
                             change __eo_typeof_str_replace (__eo_typeof a1)
                                 (__eo_typeof a2) (__eo_typeof a3) ≠
                               Term.Stuck at hLhsNotStuck
-                            exact eo_typeof_str_replace_args_of_ne_stuck
+                            exact RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                               (__eo_typeof a1) (__eo_typeof a2)
                               (__eo_typeof a3) hLhsNotStuck
                           refine ⟨?_, ?_⟩

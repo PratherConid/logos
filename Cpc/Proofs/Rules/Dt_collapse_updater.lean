@@ -21,30 +21,6 @@ set_option maxHeartbeats 10000000
 
 attribute [local simp] native_ite native_teq native_not native_and native_zlt
 
-private theorem eo_requires_eq_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    T = U := by
-  intro hReq
-  by_cases hEq : T = U
-  · exact hEq
-  · exfalso
-    apply hReq
-    simp [__eo_requires, native_teq, hEq]
-
-private theorem eo_requires_eq_result_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    __eo_requires T U V = V := by
-  intro hReq
-  have hEq : T = U := eo_requires_eq_of_ne_stuck_local T U V hReq
-  subst U
-  have hT : T ≠ Term.Stuck := by
-    intro hStuck
-    apply hReq
-    simp [__eo_requires, native_teq, hStuck]
-  simp [__eo_requires, native_teq, hT]
-
 private theorem eq_args_of_prog_dt_collapse_updater_ne_stuck
     (a1 : Term) :
   __eo_prog_dt_collapse_updater a1 ≠ Term.Stuck ->
@@ -53,41 +29,12 @@ private theorem eq_args_of_prog_dt_collapse_updater_ne_stuck
     __mk_dt_collapse_updater_rhs t = s ∧
     __eo_prog_dt_collapse_updater a1 = a1 := by
   intro hProg
-  cases a1 with
-  | Apply f rhs =>
-      cases f with
-      | Apply g lhs =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  let body := Term.Apply (Term.Apply (Term.UOp UserOp.eq) lhs) rhs
-                  have hReq :
-                      __eo_requires (__mk_dt_collapse_updater_rhs lhs) rhs body ≠
-                        Term.Stuck := by
-                    simpa [__eo_prog_dt_collapse_updater, body] using hProg
-                  have hGuard :
-                      __mk_dt_collapse_updater_rhs lhs = rhs :=
-                    eo_requires_eq_of_ne_stuck_local
-                      (__mk_dt_collapse_updater_rhs lhs) rhs body hReq
-                  have hProgEq :
-                      __eo_prog_dt_collapse_updater body = body := by
-                    simpa [__eo_prog_dt_collapse_updater, body] using
-                      eo_requires_eq_result_of_ne_stuck_local
-                        (__mk_dt_collapse_updater_rhs lhs) rhs body hReq
-                  exact ⟨lhs, rhs, rfl, hGuard, hProgEq⟩
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  unfold __eo_prog_dt_collapse_updater at hProg
+  split at hProg
+  · -- `hProg` is the `__eo_requires` guard; the program's equation is its result.
+    exact ⟨_, _, rfl, eo_requires_args_eq hProg,
+      eo_requires_result_eq _ _ _ hProg⟩
+  · exact absurd rfl hProg
 
 private theorem prog_dt_collapse_updater_eq_arg_of_typeof_bool
     (a1 : Term) :
@@ -202,128 +149,6 @@ private theorem eo_to_smt_updater_typeof_none_of_not_dt_sel
   case DtSel s d i j =>
     exact False.elim (hSel s d i j rfl)
 
-private theorem vsm_apply_ext_aux :
-    ∀ (n : Nat) (v w : SmtValue),
-      vsm_num_apply_args v = n ->
-      __smtx_apply_head_value v = __smtx_apply_head_value w ->
-      vsm_num_apply_args v = vsm_num_apply_args w ->
-      (∀ j, j < vsm_num_apply_args v ->
-        __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-          __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) ->
-      v = w := by
-  intro n
-  induction n with
-  | zero =>
-      intro v w hv hHead hCount _hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      all_goals
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        simp [__smtx_apply_head_value] at hHead ⊢
-        all_goals try exact hHead
-  | succ n ih =>
-      intro v w hv hHead hCount hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      case Apply f a =>
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        case Apply g b =>
-          have hCountFG : vsm_num_apply_args f = vsm_num_apply_args g := hCount
-          have hLast :
-              __smtx_apply_arg_nth_value (SmtValue.Apply f a) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply f a)) =
-                __smtx_apply_arg_nth_value (SmtValue.Apply g b) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply g b)) :=
-            hArgs (vsm_num_apply_args f) (by simp [vsm_num_apply_args])
-          have hab : a = b := by
-            simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
-              SmtEval.native_nateq] using hLast
-          have hfg : f = g := by
-            apply ih f g hv
-            · simpa [__smtx_apply_head_value] using hHead
-            · exact hCountFG
-            · intro j hj
-              have hjTop : j < vsm_num_apply_args (SmtValue.Apply f a) := by
-                simp [vsm_num_apply_args]
-                exact Nat.lt_succ_of_lt hj
-              have hArg := hArgs j hjTop
-              have hNeF : j ≠ vsm_num_apply_args f := by omega
-              have hNeG : j ≠ vsm_num_apply_args g := by
-                intro hEq
-                apply hNeF
-                rw [hCountFG, hEq]
-              simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
-                SmtEval.native_nateq, hNeF, hNeG] using hArg
-          subst hfg
-          subst hab
-          rfl
-
-private theorem vsm_apply_ext
-    (v w : SmtValue)
-    (hHead : __smtx_apply_head_value v = __smtx_apply_head_value w)
-    (hCount : vsm_num_apply_args v = vsm_num_apply_args w)
-    (hArgs : ∀ j, j < vsm_num_apply_args v ->
-      __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-        __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) :
-    v = w :=
-  vsm_apply_ext_aux (vsm_num_apply_args v) v w rfl hHead hCount hArgs
-
-private theorem smtx_model_eval_apply_of_dt_chain
-    (M : SmtModel) (v x : SmtValue)
-    (hHead : ∃ s d i, __smtx_apply_head_value v = SmtValue.DtCons s d i)
-    (hx : x ≠ SmtValue.NotValue) :
-    __smtx_model_eval_apply M v x = SmtValue.Apply v x := by
-  cases x <;> simp [__smtx_model_eval_apply] at hx ⊢
-  all_goals
-    cases v <;> simp [__smtx_apply_head_value] at hHead ⊢
-
-private theorem smtx_ite_then_non_none
-    (c x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.ite c x y) ≠ SmtType.None ->
-    __smtx_typeof x ≠ SmtType.None := by
-  intro hNN hX
-  apply hNN
-  -- With the then-branch's type `None`, every arm of `__smtx_typeof_ite`
-  -- gives `None`, whatever the condition's and else-branch's types are.
-  rw [typeof_ite_eq, hX]
-  unfold __smtx_typeof_ite
-  split <;> simp
-
-private theorem smtx_apply_arg_non_none_of_non_none
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
-    (hNN : __smtx_typeof (SmtTerm.Apply f x) ≠ SmtType.None) :
-    __smtx_typeof x ≠ SmtType.None := by
-  have hApply :
-      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f with
-    | DtSel s d i j =>
-        exact False.elim (hSel s d i j rfl)
-    | DtTester s d i =>
-        exact False.elim (hTester s d i rfl)
-    | _ =>
-        simpa [__smtx_typeof] using hNN
-  rcases typeof_apply_non_none_cases hApply with ⟨A, _B, _hHead, hArg, hA, _hB⟩
-  rw [hArg]
-  exact hA
-
-private theorem smtx_apply_head_non_none_of_non_none
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
-    (hNN : __smtx_typeof (SmtTerm.Apply f x) ≠ SmtType.None) :
-    __smtx_typeof f ≠ SmtType.None := by
-  have hApply :
-      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠ SmtType.None := by
-    cases f with
-    | DtSel s d i j =>
-        exact False.elim (hSel s d i j rfl)
-    | DtTester s d i =>
-        exact False.elim (hTester s d i rfl)
-    | _ =>
-        simpa [__smtx_typeof] using hNN
-  rcases typeof_apply_non_none_cases hApply with ⟨A, B, hHead, _hArg, _hA, _hB⟩
-  rcases hHead with hHead | hHead <;> rw [hHead] <;> simp
-
 private theorem eo_to_smt_updater_rec_ne_dt_sel_local
     (s : native_String) (d : SmtDatatypeDecl) (i j n : native_Nat)
     (t u acc : SmtTerm)
@@ -351,17 +176,6 @@ private theorem eo_to_smt_updater_rec_ne_dt_tester_local
       simpa [__eo_to_smt_updater_rec] using hAccTester s0 d0 i0 h
   | succ _ =>
       cases h
-
-private theorem smtx_model_eval_apply_eq_apply_of_not_dt_ops
-    (M : SmtModel) (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i) :
-    __smtx_model_eval M (SmtTerm.Apply f x) =
-      __smtx_model_eval_apply M (__smtx_model_eval M f) (__smtx_model_eval M x) := by
-  cases f with
-  | DtSel s d i j => exact False.elim (hSel s d i j rfl)
-  | DtTester s d i => exact False.elim (hTester s d i rfl)
-  | _ => simp [__smtx_model_eval]
 
 private theorem updater_rec_eval_components
     (M : SmtModel) (hM : model_wf M)
@@ -419,11 +233,11 @@ private theorem updater_rec_eval_components
         eo_to_smt_updater_rec_ne_dt_tester_local s d i m k t u
           (SmtTerm.DtCons s d i) (by intro s0 d0 i0 h; cases h)
       have hRecNN : __smtx_typeof recTerm ≠ SmtType.None :=
-        smtx_apply_head_non_none_of_non_none recTerm argTerm hRecSel hRecTester
-          hTermNN
+        TranslationProofs.smtx_apply_head_non_none_of_generic_apply_non_none recTerm argTerm
+          hRecSel hRecTester hTermNN
       have hArgNN : __smtx_typeof argTerm ≠ SmtType.None :=
-        smtx_apply_arg_non_none_of_non_none recTerm argTerm hRecSel hRecTester
-          hTermNN
+        TranslationProofs.smtx_apply_arg_non_none_of_generic_apply_non_none recTerm argTerm
+          hRecSel hRecTester hTermNN
       rcases ih hRecNN with ⟨hHeadRec, hCountRec, hArgsRec⟩
       have hArgNot :
           __smtx_model_eval M argTerm ≠ SmtValue.NotValue :=
@@ -432,9 +246,8 @@ private theorem updater_rec_eval_components
           __smtx_model_eval M (SmtTerm.Apply recTerm argTerm) =
             SmtValue.Apply (__smtx_model_eval M recTerm)
               (__smtx_model_eval M argTerm) := by
-        rw [smtx_model_eval_apply_eq_apply_of_not_dt_ops
-          M recTerm argTerm hRecSel hRecTester]
-        rw [smtx_model_eval_apply_of_dt_chain M
+        rw [generic_apply_eval_of_non_datatype_head (x := argTerm) hRecSel hRecTester M]
+        rw [model_eval_apply_of_dt_cons_head M
           (__smtx_model_eval M recTerm) (__smtx_model_eval M argTerm)
           ⟨s, d, i, hHeadRec⟩ hArgNot]
       have hEval :
@@ -485,93 +298,42 @@ private theorem tuple_update_shape_of_non_none
           (__eo_to_smt_tuple_update (__smtx_typeof (__eo_to_smt t))
             (__eo_to_smt idx) (__eo_to_smt t) (__eo_to_smt a)) ≠
         SmtType.None at hNN
-  cases hTy : __smtx_typeof (__eo_to_smt t) with
-  | Datatype s d =>
-      cases hIdx : __eo_to_smt idx with
-      | Numeral n =>
-          by_cases hs : s = native_string_lit "@Tuple"
-          · subst s
-            have hDecl :
-                ∃ body, d = __eo_to_smt_tuple_decl body := by
-              cases d with
-              | nil =>
-                  exfalso
-                  apply hNN
-                  simp [__eo_to_smt_tuple_update, hTy, hIdx]
-              | cons s2 body rest =>
-                  cases rest with
-                  | cons s3 body3 rest3 =>
-                      exfalso
-                      apply hNN
-                      simp [__eo_to_smt_tuple_update, hTy, hIdx]
-                  | nil =>
-                      by_cases hs2 : s2 = native_string_lit "@Tuple"
-                      · subst s2
-                        exact ⟨body, rfl⟩
-                      · exfalso
-                        apply hNN
-                        simp [__eo_to_smt_tuple_update, hTy, hIdx, hs2,
-                          native_streq, native_and, native_ite]
-            rcases hDecl with ⟨body, rfl⟩
-            have hGe : native_zleq 0 n = true := by
-              cases hTest : native_zleq 0 n
-              · simp [__eo_to_smt_tuple_update, hTy, hIdx, hTest,
-                  __eo_to_smt_tuple_decl, native_streq, native_and,
-                  native_ite] at hNN
-              · rfl
-            have hUpdaterNN :
-                __smtx_typeof
-                    (__eo_to_smt_updater
-                      (SmtTerm.DtSel (native_string_lit "@Tuple")
-                        (__eo_to_smt_tuple_decl body)
-                        native_nat_zero (native_int_to_nat n))
-                      (__eo_to_smt t) (__eo_to_smt a)) ≠
-                  SmtType.None := by
-              simpa [__eo_to_smt_tuple_update, hTy, hIdx, hGe,
-                __eo_to_smt_tuple_decl, native_streq, native_and,
-                native_ite] using hNN
-            have hIdxBoundBool :
-                native_zlt
-                    (native_nat_to_int (native_int_to_nat n))
-                    (native_nat_to_int
-                      (__smtx_dt_num_sels body native_nat_zero)) =
-                  true :=
-              TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
-                (native_string_lit "@Tuple")
-                (__eo_to_smt_tuple_decl body) native_nat_zero
-                (native_int_to_nat n) (__eo_to_smt t) (__eo_to_smt a)
-                hUpdaterNN
-            have hIdxEq : idx = Term.Numeral n :=
-              TranslationProofs.eo_to_smt_eq_numeral idx n hIdx
-            have hNonneg : 0 ≤ n := by
-              simpa [native_zleq, SmtEval.native_zleq] using hGe
-            have hLt : native_int_to_nat n <
-                __smtx_dt_num_sels body native_nat_zero := by
-              have hInt :
-                  (native_int_to_nat n : Int) <
-                    (__smtx_dt_num_sels body native_nat_zero : Int) := by
-                apply of_decide_eq_true
-                simpa [native_zlt, SmtEval.native_zlt, native_nat_to_int,
-                  SmtEval.native_nat_to_int] using hIdxBoundBool
-              exact Int.ofNat_lt.mp hInt
-            exact ⟨body, n, rfl, hIdxEq, hNonneg, hLt⟩
-          · exfalso
-            apply hNN
-            cases d with
-            | nil =>
-                simp [__eo_to_smt_tuple_update, hTy, hIdx]
-            | cons s2 body rest =>
-                cases rest <;>
-                  simp [__eo_to_smt_tuple_update, hTy, hIdx, hs,
-                    native_streq, native_and, native_ite]
-      | _ =>
-          exfalso
-          apply hNN
-          simp [__eo_to_smt_tuple_update, hTy, hIdx]
-  | _ =>
-      exfalso
-      apply hNN
-      simp [__eo_to_smt_tuple_update, hTy]
+  rcases TranslationProofs.eo_to_smt_tuple_update_shape_of_non_none hNN with
+    ⟨body, n, hTy, hIdx, hGe, hUpdate⟩
+  have hUpdaterNN :
+      __smtx_typeof
+          (__eo_to_smt_updater
+            (SmtTerm.DtSel (native_string_lit "@Tuple")
+              (__eo_to_smt_tuple_decl body)
+              native_nat_zero (native_int_to_nat n))
+            (__eo_to_smt t) (__eo_to_smt a)) ≠
+        SmtType.None := by
+    rwa [hUpdate] at hNN
+  have hIdxBoundBool :
+      native_zlt
+          (native_nat_to_int (native_int_to_nat n))
+          (native_nat_to_int
+            (__smtx_dt_num_sels body native_nat_zero)) =
+        true :=
+    TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
+      (native_string_lit "@Tuple")
+      (__eo_to_smt_tuple_decl body) native_nat_zero
+      (native_int_to_nat n) (__eo_to_smt t) (__eo_to_smt a)
+      hUpdaterNN
+  have hIdxEq : idx = Term.Numeral n :=
+    TranslationProofs.eo_to_smt_eq_numeral idx n hIdx
+  have hNonneg : 0 ≤ n := by
+    simpa [native_zleq, SmtEval.native_zleq] using hGe
+  have hLt : native_int_to_nat n <
+      __smtx_dt_num_sels body native_nat_zero := by
+    have hInt :
+        (native_int_to_nat n : Int) <
+          (__smtx_dt_num_sels body native_nat_zero : Int) := by
+      apply of_decide_eq_true
+      simpa [native_zlt, SmtEval.native_zlt, native_nat_to_int,
+        SmtEval.native_nat_to_int] using hIdxBoundBool
+    exact Int.ofNat_lt.mp hInt
+  exact ⟨body, n, hTy, hIdxEq, hNonneg, hLt⟩
 
 private theorem tuple_update_rec_non_none_of_shape
     (idx t a : Term) (d : SmtDatatype) (n : native_Int) :
@@ -645,7 +407,7 @@ private theorem tuple_update_rec_non_none_of_shape
       SmtEval.native_zlt, native_nat_to_int, SmtEval.native_nat_to_int,
       hIdxProp, __eo_to_smt_tuple_decl, __smtx_dd_lookup, native_streq,
       SmtEval.native_streq] using hUpdaterNN
-  exact smtx_ite_then_non_none _ _ _ hIteNN
+  exact RuleProofs.smtx_typeof_ite_then_ne_none _ _ _ hIteNN
 
 private theorem tuple_value_count_of_type_local
     {v : SmtValue} {c : SmtDatatypeCons}
@@ -893,49 +655,15 @@ private theorem tuple_collapse_updater_rhs_ne_stuck_shape
       ∃ head tail,
         t = Term.Apply (Term.Apply (Term.UOp UserOp.tuple) head) tail := by
   intro h
-  have hA : a ≠ Term.Stuck := by
-    intro hStuck
-    apply h
-    simp [__tuple_collapse_updater_rhs, hStuck]
-  have hIdx : idx ≠ Term.Stuck := by
-    intro hStuck
-    apply h
-    simp [__tuple_collapse_updater_rhs, hStuck]
-  cases t with
-  | UOp op =>
-      cases op with
-      | tuple_unit =>
-          left
-          rfl
-      | _ =>
-          exfalso
-          apply h
-          simp [__tuple_collapse_updater_rhs]
-  | Apply f tail =>
-      cases f with
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | tuple =>
-                  right
-                  exact ⟨head, tail, rfl⟩
-              | _ =>
-                  exfalso
-                  apply h
-                  simp [__tuple_collapse_updater_rhs]
-          | _ =>
-              exfalso
-              apply h
-              simp [__tuple_collapse_updater_rhs]
-      | _ =>
-          exfalso
-          apply h
-          simp [__tuple_collapse_updater_rhs]
-  | _ =>
-      exfalso
-      apply h
-      simp [__tuple_collapse_updater_rhs]
+  unfold __tuple_collapse_updater_rhs at h
+  -- Arms in order: `a` stuck, `idx` stuck, the two tuple arms, `tuple_unit`, the catch-all.
+  split at h
+  · exact absurd rfl h
+  · exact absurd rfl h
+  · exact Or.inr ⟨_, _, rfl⟩
+  · exact Or.inr ⟨_, _, rfl⟩
+  · exact Or.inl rfl
+  · exact absurd rfl h
 
 private theorem tuple_collapse_updater_rhs_tuple_nonzero_eq_mk_apply
     (head tail a : Term) (n : native_Int) :
@@ -952,9 +680,9 @@ private theorem tuple_collapse_updater_rhs_tuple_nonzero_eq_mk_apply
     intro h
     injection h with hn
     exact hn0 hn
-  cases a <;>
-    simp [__tuple_collapse_updater_rhs, __eo_add, native_zplus,
-      SmtEval.native_zplus] at hANe ⊢
+  -- `simp` proves the arm's side conditions from `hANe` and `hNumNe`.
+  simp [__tuple_collapse_updater_rhs, __eo_add, native_zplus,
+    SmtEval.native_zplus]
 
 private theorem eo_mk_apply_tuple_head_eq_apply_of_arg_ne_stuck
     (head arg : Term) :
@@ -1106,7 +834,7 @@ private theorem tuple_collapse_updater_rhs_projection
       have hRhsEq :
           __tuple_collapse_updater_rhs tupleTerm a (Term.Numeral 0) =
             Term.Apply (Term.Apply (Term.UOp UserOp.tuple) a) tail := by
-        cases a <;> simp [tupleTerm, __tuple_collapse_updater_rhs] at hANe ⊢
+        simp [tupleTerm, __tuple_collapse_updater_rhs]
       have hRhsBaseNN :
           __smtx_typeof
               (__eo_to_smt
@@ -1613,7 +1341,7 @@ private theorem tuple_collapse_updater_eval_eq
       have hRhsEq :
           __tuple_collapse_updater_rhs tupleTerm a (Term.Numeral 0) =
             Term.Apply (Term.Apply (Term.UOp UserOp.tuple) a) tail := by
-        cases a <;> simp [tupleTerm, __tuple_collapse_updater_rhs] at hANe ⊢
+        simp [tupleTerm, __tuple_collapse_updater_rhs]
       have hRhsNNBase :
           __smtx_typeof
               (__eo_to_smt
@@ -1713,7 +1441,7 @@ private theorem tuple_collapse_updater_eval_eq
           (by simpa [fullD] using hRhsHead)
       rw [hLhsEval']
       rw [hRhsEq]
-      apply vsm_apply_ext
+      apply smt_value_apply_ext
       · rw [hCompHead, hRhsHead]
       · rw [hCompCount, hRhsCount]
       · intro q hq
@@ -1910,7 +1638,7 @@ private theorem tuple_collapse_updater_eval_eq
         tuple_value_count_of_type_local (by simpa [fullD] using hRhsEvalTy)
           (by simpa [fullD] using hRhsHead)
       rw [hLhsEval']
-      apply vsm_apply_ext
+      apply smt_value_apply_ext
       · rw [hCompHead, hRhsHead]
       · rw [hCompCount, hRhsCount]
       · intro q hq
@@ -1970,195 +1698,177 @@ private theorem facts___eo_prog_dt_collapse_updater_impl
   rw [hProgEq]
   rw [hA1Eq]
   apply RuleProofs.eo_interprets_eq_of_rel M lhs rhs hBool
-  cases lhs with
-  | Apply f a =>
-      cases f with
-      | Apply g t =>
-          cases g with
-          | UOp1 op sel =>
-              cases op with
-              | update =>
-                  have hTypes :=
-                    RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                      (((Term.UOp1 UserOp1.update sel).Apply t).Apply a)
-                      rhs hBool
-                  have hRhsTrans : RuleProofs.eo_has_smt_translation rhs := by
-                    unfold RuleProofs.eo_has_smt_translation
-                    rw [← hTypes.1]
-                    exact hTypes.2
-                  have hRhsNe : rhs ≠ Term.Stuck :=
-                    RuleProofs.term_ne_stuck_of_has_smt_translation rhs
-                      hRhsTrans
-                  rcases dt_collapse_updater_guard_cases
-                      sel t a rhs hGuard hRhsNe with
-                    ⟨hFindNeg, hRhsEq⟩ | ⟨hFindPos, hRhsEq⟩
-                  swap
-                  · exact dt_collapse_updater_found_rel M hM sel t a rhs
-                      hFindPos hRhsEq hBool
-                  rw [hRhsEq]
-                  change RuleProofs.smt_value_rel
-                    (__smtx_model_eval M
-                      (__eo_to_smt_updater (__eo_to_smt sel)
-                        (__eo_to_smt t) (__eo_to_smt a)))
-                    (__smtx_model_eval M (__eo_to_smt t))
-                  by_cases hIsDtSel :
-                      ∃ s d i j, __eo_to_smt sel = SmtTerm.DtSel s d i j
-                  · rcases hIsDtSel with ⟨s, d, i, j, hSelSmt⟩
-                    have hUpdaterNN :
-                        __smtx_typeof
-                            (__eo_to_smt_updater (SmtTerm.DtSel s d i j)
-                              (__eo_to_smt t) (__eo_to_smt a)) ≠
-                          SmtType.None := by
-                      have h := hTypes.2
-                      change
-                        __smtx_typeof
-                            (__eo_to_smt_updater (__eo_to_smt sel)
-                              (__eo_to_smt t) (__eo_to_smt a)) ≠
-                          SmtType.None at h
-                      simpa [hSelSmt] using h
-                    have hIdx :
-                        native_zlt (native_nat_to_int j)
-                            (native_nat_to_int
-                              (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)) =
-                          true :=
-                      TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
-                        s d i j (__eo_to_smt t) (__eo_to_smt a) hUpdaterNN
-                    rcases TranslationProofs.eo_to_smt_eq_dt_sel_cases
-                        sel s d i j hSelSmt with hDt | hPurify
-                    · rcases hDt with ⟨d0, hd, hSelEq, hReserved⟩
-                      subst sel
-                      subst d
-                      have hDtEqFalse :
-                          __dt_eq_cons (Term.DtCons s d0 i) t =
-                            Term.Boolean false :=
-                        dt_eq_cons_false_of_find_neg_dt_sel_of_updater_non_none
-                          s d0 i j t a hReserved hUpdaterNN
-                          (by simpa using hFindNeg)
-                      have hIdxProp :
-                          native_nat_to_int j <
-                            native_nat_to_int
-                              (__smtx_dt_num_sels
-                                (__smtx_dd_lookup s
-                                  (__eo_to_smt_datatype_decl d0)) i) := by
-                        apply of_decide_eq_true
-                        simpa [native_zlt, SmtEval.native_zlt] using hIdx
-                      have hIteNN :
-                          term_has_non_none_type
-                            (SmtTerm.ite
-                              (SmtTerm.Apply
-                                (SmtTerm.DtTester s
-                                  (__eo_to_smt_datatype_decl d0) i)
-                                (__eo_to_smt t))
-                              (__eo_to_smt_updater_rec
-                                (SmtTerm.DtSel s
-                                  (__eo_to_smt_datatype_decl d0) i j)
-                                (__smtx_dt_num_sels
-                                  (__smtx_dd_lookup s
-                                    (__eo_to_smt_datatype_decl d0)) i)
-                                (__eo_to_smt t) (__eo_to_smt a)
-                                (SmtTerm.DtCons s
-                                  (__eo_to_smt_datatype_decl d0) i))
-                              (__eo_to_smt t)) := by
-                        unfold term_has_non_none_type
-                        simpa [__eo_to_smt_updater, native_ite, hIdxProp] using
-                          hUpdaterNN
-                      rcases ite_args_of_non_none hIteNN with
-                        ⟨_T, hCond, _hThen, _hElse, _hTNN⟩
-                      have hTesterNN :
-                          term_has_non_none_type
-                            (SmtTerm.Apply
-                              (SmtTerm.DtTester s
-                                (__eo_to_smt_datatype_decl d0) i)
-                              (__eo_to_smt t)) := by
-                        unfold term_has_non_none_type
-                        rw [hCond]
-                        simp
-                      have hTesterFalse :=
-                        dt_tester_eval_false_of_dt_eq_cons_dtcons_false
-                          M hM s d0 i t hReserved hTesterNN hDtEqFalse
-                      let cond :=
-                        SmtTerm.Apply
-                          (SmtTerm.DtTester s
-                            (__eo_to_smt_datatype_decl d0) i)
-                          (__eo_to_smt t)
-                      let recTerm :=
-                        __eo_to_smt_updater_rec
-                          (SmtTerm.DtSel s
-                            (__eo_to_smt_datatype_decl d0) i j)
-                          (__smtx_dt_num_sels
-                            (__smtx_dd_lookup s
-                              (__eo_to_smt_datatype_decl d0)) i)
-                          (__eo_to_smt t) (__eo_to_smt a)
-                          (SmtTerm.DtCons s
-                            (__eo_to_smt_datatype_decl d0) i)
-                      have hUpdaterEq :
-                          __eo_to_smt_updater
-                              (SmtTerm.DtSel s
-                                (__eo_to_smt_datatype_decl d0) i j)
-                              (__eo_to_smt t) (__eo_to_smt a) =
-                            SmtTerm.ite cond recTerm (__eo_to_smt t) := by
-                        simp [cond, recTerm, __eo_to_smt_updater, native_ite,
-                          hIdxProp]
-                      have hEvalIte :
-                          __smtx_model_eval M
-                              (SmtTerm.ite cond recTerm (__eo_to_smt t)) =
-                            __smtx_model_eval M (__eo_to_smt t) := by
-                        rw [smtx_eval_ite_term_eq]
-                        rw [show __smtx_model_eval M cond =
-                            SmtValue.Boolean false by
-                          simpa [cond] using hTesterFalse]
-                        simp [__smtx_model_eval_ite]
-                      rw [hSelSmt]
-                      rw [hUpdaterEq]
-                      rw [hEvalIte]
-                      exact RuleProofs.smt_value_rel_refl _
-                    · rcases hPurify with ⟨z0, hSelEq, _hz0⟩
-                      subst sel
-                      change SmtTerm._at_purify (__eo_to_smt z0) =
-                        SmtTerm.DtSel s d i j at hSelSmt
-                      cases hSelSmt
-                  · exfalso
-                    apply hTypes.2
-                    change
-                      __smtx_typeof
-                          (__eo_to_smt_updater (__eo_to_smt sel)
-                            (__eo_to_smt t) (__eo_to_smt a)) =
-                        SmtType.None
-                    exact
-                      eo_to_smt_updater_typeof_none_of_not_dt_sel
-                        (__eo_to_smt sel) (__eo_to_smt t) (__eo_to_smt a)
-                        (by
-                          intro s d i j hEq
-                          exact hIsDtSel ⟨s, d, i, j, hEq⟩)
-              | tuple_update =>
-                  simp [__mk_dt_collapse_updater_rhs] at hGuard
-                  subst rhs
-                  have hTypes :=
-                    RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                      (((Term.UOp1 UserOp1.tuple_update sel).Apply t).Apply a)
-                      (__tuple_collapse_updater_rhs t a sel) hBool
-                  exact tuple_collapse_updater_eval_rel M hM sel t a
-                    hTypes.1
-                    hTypes.2
-                    (by
-                      rw [← hTypes.1]
-                      exact hTypes.2)
-              | _ =>
-                  simp [__mk_dt_collapse_updater_rhs] at hGuard
-                  subst rhs
-                  exact False.elim (eq_rhs_stuck_not_bool _ hBool)
-          | _ =>
-              simp [__mk_dt_collapse_updater_rhs] at hGuard
-              subst rhs
-              exact False.elim (eq_rhs_stuck_not_bool _ hBool)
-      | _ =>
-          simp [__mk_dt_collapse_updater_rhs] at hGuard
-          subst rhs
-          exact False.elim (eq_rhs_stuck_not_bool _ hBool)
-  | _ =>
-      simp [__mk_dt_collapse_updater_rhs] at hGuard
-      subst rhs
-      exact False.elim (eq_rhs_stuck_not_bool _ hBool)
+  -- The arms of `__mk_dt_collapse_updater_rhs`: an update, a tuple update, or stuck.
+  have hShape := hGuard
+  unfold __mk_dt_collapse_updater_rhs at hShape
+  split at hShape
+  · next sel t a =>
+      have hTypes :=
+        RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+          (((Term.UOp1 UserOp1.update sel).Apply t).Apply a)
+          rhs hBool
+      have hRhsTrans : RuleProofs.eo_has_smt_translation rhs := by
+        unfold RuleProofs.eo_has_smt_translation
+        rw [← hTypes.1]
+        exact hTypes.2
+      have hRhsNe : rhs ≠ Term.Stuck :=
+        RuleProofs.term_ne_stuck_of_has_smt_translation rhs
+          hRhsTrans
+      rcases dt_collapse_updater_guard_cases
+          sel t a rhs hGuard hRhsNe with
+        ⟨hFindNeg, hRhsEq⟩ | ⟨hFindPos, hRhsEq⟩
+      swap
+      · exact dt_collapse_updater_found_rel M hM sel t a rhs
+          hFindPos hRhsEq hBool
+      rw [hRhsEq]
+      change RuleProofs.smt_value_rel
+        (__smtx_model_eval M
+          (__eo_to_smt_updater (__eo_to_smt sel)
+            (__eo_to_smt t) (__eo_to_smt a)))
+        (__smtx_model_eval M (__eo_to_smt t))
+      by_cases hIsDtSel :
+          ∃ s d i j, __eo_to_smt sel = SmtTerm.DtSel s d i j
+      · rcases hIsDtSel with ⟨s, d, i, j, hSelSmt⟩
+        have hUpdaterNN :
+            __smtx_typeof
+                (__eo_to_smt_updater (SmtTerm.DtSel s d i j)
+                  (__eo_to_smt t) (__eo_to_smt a)) ≠
+              SmtType.None := by
+          have h := hTypes.2
+          change
+            __smtx_typeof
+                (__eo_to_smt_updater (__eo_to_smt sel)
+                  (__eo_to_smt t) (__eo_to_smt a)) ≠
+              SmtType.None at h
+          simpa [hSelSmt] using h
+        have hIdx :
+            native_zlt (native_nat_to_int j)
+                (native_nat_to_int
+                  (__smtx_dt_num_sels (__smtx_dd_lookup s d) i)) =
+              true :=
+          TranslationProofs.eo_to_smt_updater_dt_sel_guard_of_non_none
+            s d i j (__eo_to_smt t) (__eo_to_smt a) hUpdaterNN
+        rcases TranslationProofs.eo_to_smt_eq_dt_sel_cases
+            sel s d i j hSelSmt with hDt | hPurify
+        · rcases hDt with ⟨d0, hd, hSelEq, hReserved⟩
+          subst sel
+          subst d
+          have hDtEqFalse :
+              __dt_eq_cons (Term.DtCons s d0 i) t =
+                Term.Boolean false :=
+            dt_eq_cons_false_of_find_neg_dt_sel_of_updater_non_none
+              s d0 i j t a hReserved hUpdaterNN
+              (by simpa using hFindNeg)
+          have hIdxProp :
+              native_nat_to_int j <
+                native_nat_to_int
+                  (__smtx_dt_num_sels
+                    (__smtx_dd_lookup s
+                      (__eo_to_smt_datatype_decl d0)) i) := by
+            apply of_decide_eq_true
+            simpa [native_zlt, SmtEval.native_zlt] using hIdx
+          have hIteNN :
+              term_has_non_none_type
+                (SmtTerm.ite
+                  (SmtTerm.Apply
+                    (SmtTerm.DtTester s
+                      (__eo_to_smt_datatype_decl d0) i)
+                    (__eo_to_smt t))
+                  (__eo_to_smt_updater_rec
+                    (SmtTerm.DtSel s
+                      (__eo_to_smt_datatype_decl d0) i j)
+                    (__smtx_dt_num_sels
+                      (__smtx_dd_lookup s
+                        (__eo_to_smt_datatype_decl d0)) i)
+                    (__eo_to_smt t) (__eo_to_smt a)
+                    (SmtTerm.DtCons s
+                      (__eo_to_smt_datatype_decl d0) i))
+                  (__eo_to_smt t)) := by
+            unfold term_has_non_none_type
+            simpa [__eo_to_smt_updater, native_ite, hIdxProp] using
+              hUpdaterNN
+          rcases ite_args_of_non_none hIteNN with
+            ⟨_T, hCond, _hThen, _hElse, _hTNN⟩
+          have hTesterNN :
+              term_has_non_none_type
+                (SmtTerm.Apply
+                  (SmtTerm.DtTester s
+                    (__eo_to_smt_datatype_decl d0) i)
+                  (__eo_to_smt t)) := by
+            unfold term_has_non_none_type
+            rw [hCond]
+            simp
+          have hTesterFalse :=
+            dt_tester_eval_false_of_dt_eq_cons_dtcons_false
+              M hM s d0 i t hReserved hTesterNN hDtEqFalse
+          let cond :=
+            SmtTerm.Apply
+              (SmtTerm.DtTester s
+                (__eo_to_smt_datatype_decl d0) i)
+              (__eo_to_smt t)
+          let recTerm :=
+            __eo_to_smt_updater_rec
+              (SmtTerm.DtSel s
+                (__eo_to_smt_datatype_decl d0) i j)
+              (__smtx_dt_num_sels
+                (__smtx_dd_lookup s
+                  (__eo_to_smt_datatype_decl d0)) i)
+              (__eo_to_smt t) (__eo_to_smt a)
+              (SmtTerm.DtCons s
+                (__eo_to_smt_datatype_decl d0) i)
+          have hUpdaterEq :
+              __eo_to_smt_updater
+                  (SmtTerm.DtSel s
+                    (__eo_to_smt_datatype_decl d0) i j)
+                  (__eo_to_smt t) (__eo_to_smt a) =
+                SmtTerm.ite cond recTerm (__eo_to_smt t) := by
+            simp [cond, recTerm, __eo_to_smt_updater, native_ite,
+              hIdxProp]
+          have hEvalIte :
+              __smtx_model_eval M
+                  (SmtTerm.ite cond recTerm (__eo_to_smt t)) =
+                __smtx_model_eval M (__eo_to_smt t) := by
+            rw [smtx_eval_ite_term_eq]
+            rw [show __smtx_model_eval M cond =
+                SmtValue.Boolean false by
+              simpa [cond] using hTesterFalse]
+            simp [__smtx_model_eval_ite]
+          rw [hSelSmt]
+          rw [hUpdaterEq]
+          rw [hEvalIte]
+          exact RuleProofs.smt_value_rel_refl _
+        · rcases hPurify with ⟨z0, hSelEq, _hz0⟩
+          subst sel
+          change SmtTerm._at_purify (__eo_to_smt z0) =
+            SmtTerm.DtSel s d i j at hSelSmt
+          cases hSelSmt
+      · exfalso
+        apply hTypes.2
+        change
+          __smtx_typeof
+              (__eo_to_smt_updater (__eo_to_smt sel)
+                (__eo_to_smt t) (__eo_to_smt a)) =
+            SmtType.None
+        exact
+          eo_to_smt_updater_typeof_none_of_not_dt_sel
+            (__eo_to_smt sel) (__eo_to_smt t) (__eo_to_smt a)
+            (by
+              intro s d i j hEq
+              exact hIsDtSel ⟨s, d, i, j, hEq⟩)
+  · next sel t a =>
+      subst hShape
+      have hTypes :=
+        RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+          (((Term.UOp1 UserOp1.tuple_update sel).Apply t).Apply a)
+          (__tuple_collapse_updater_rhs t a sel) hBool
+      exact tuple_collapse_updater_eval_rel M hM sel t a
+        hTypes.1
+        hTypes.2
+        (by
+          rw [← hTypes.1]
+          exact hTypes.2)
+  · subst hShape
+    exact False.elim (eq_rhs_stuck_not_bool _ hBool)
 
 public theorem cmd_step_dt_collapse_updater_properties
     (M : SmtModel) (hM : model_wf M)

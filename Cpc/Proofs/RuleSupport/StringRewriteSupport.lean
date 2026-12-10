@@ -56,34 +56,6 @@ theorem typeof_seq_of_str_concat_nil_ne_stuck (A : Term)
   · exact ⟨_, rfl⟩
   · exact absurd rfl hNil
 
-theorem eo_typeof_seq_empty_seq_of_ne_stuck
-    (T : Term)
-    (h : __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) ≠
-      Term.Stuck) :
-    __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) =
-      Term.Apply Term.Seq T := by
-  by_cases hChar : T = Term.Char
-  · subst T
-    rfl
-  · have hDefault :
-        __seq_empty (Term.Apply Term.Seq T) =
-          Term.seq_empty (Term.Apply Term.Seq T) := by
-      unfold __seq_empty
-      split
-      · next h => cases h
-      · next h => cases h; exact absurd rfl hChar
-      · rfl
-    rw [hDefault] at h ⊢
-    change __eo_typeof_seq_empty
-        (__eo_typeof_Seq (__eo_typeof T)) (Term.Apply Term.Seq T) ≠
-      Term.Stuck at h
-    change __eo_typeof_seq_empty
-        (__eo_typeof_Seq (__eo_typeof T)) (Term.Apply Term.Seq T) =
-      Term.Apply Term.Seq T
-    cases hTy : __eo_typeof T <;>
-      simp [__eo_typeof_Seq, __eo_typeof_seq_empty,
-        __eo_disamb_type_seq_empty, hTy] at h ⊢
-
 theorem source_typeof_eq_seq_of_str_concat_nil_typeof_eq_seq
     (x U : Term)
     (hNilTy :
@@ -112,7 +84,7 @@ theorem source_typeof_eq_seq_of_str_concat_nil_typeof_eq_seq
     rw [hNilTy']
     intro h
     cases h
-  have hEmptyTy := eo_typeof_seq_empty_seq_of_ne_stuck V hEmptyNe
+  have hEmptyTy := RuleProofs.eo_typeof_seq_empty_seq_type_of_ne_stuck V hEmptyNe
   rw [hNilEq, hXTy, hEmptyTy] at hNilTy
   have hVU : V = U := by
     injection hNilTy
@@ -122,15 +94,8 @@ theorem eo_typeof_str_indexof_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
     ∃ T, A = Term.Apply Term.Seq T ∧
-      B = Term.Apply Term.Seq T ∧ C = Term.Int := by
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  · next T U =>
-    have hUT : U = T :=
-      support_eq_of_eo_eq_true T U (support_eo_requires_cond_eq_of_non_stuck h)
-    subst U
-    exact ⟨T, rfl, rfl, rfl⟩
-  · exact absurd rfl h
+      B = Term.Apply Term.Seq T ∧ C = Term.Int :=
+  RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck A B C h
 
 theorem smt_typeof_str_indexof_of_seq
     (x y n : Term) (T : SmtType)

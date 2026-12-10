@@ -39,40 +39,25 @@ abbrev ctn (x y : Term) : Term :=
 
 
 theorem mk_apply_fun_ne_stuck {f x : Term}
-    (h : __eo_mk_apply f x ≠ Term.Stuck) : f ≠ Term.Stuck := by
-  intro hf
-  subst f
-  cases x <;> simp [__eo_mk_apply] at h
+    (h : __eo_mk_apply f x ≠ Term.Stuck) : f ≠ Term.Stuck :=
+  eo_mk_apply_fun_ne_stuck_of_ne f x h
 
 theorem mk_apply_arg_ne_stuck {f x : Term}
-    (h : __eo_mk_apply f x ≠ Term.Stuck) : x ≠ Term.Stuck := by
-  intro hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
+    (h : __eo_mk_apply f x ≠ Term.Stuck) : x ≠ Term.Stuck :=
+  eo_mk_apply_arg_ne_stuck_of_ne f x h
 
 theorem mk_apply_eq_apply {f x : Term}
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  have hf := mk_apply_fun_ne_stuck h
-  have hx := mk_apply_arg_ne_stuck h
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
+    __eo_mk_apply f x = Term.Apply f x :=
+  eo_mk_apply_apply_eq_of_ne_stuck f x h
 
 theorem requires_eq_of_ne_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) : x = y := by
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [hxy, native_ite] at h
+    (h : __eo_requires x y z ≠ Term.Stuck) : x = y :=
+  eo_requires_args_eq h
 
 theorem requires_body_of_ne_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) : __eo_requires x y z = z := by
-  have hxy := requires_eq_of_ne_stuck h
-  subst hxy
-  unfold __eo_requires at h ⊢
-  by_cases hs : x = Term.Stuck
-  · subst hs
-    simp [native_teq, native_ite, native_not, SmtEval.native_not] at h
-  · simp [native_teq, native_ite, native_not, SmtEval.native_not, hs]
+    (h : __eo_requires x y z ≠ Term.Stuck) : __eo_requires x y z = z :=
+  eo_requires_result_eq x y z h
 
 theorem digit_values_of_from_int (z : native_Int) :
     ∀ v ∈ (native_str_from_int z).map SmtValue.Char,

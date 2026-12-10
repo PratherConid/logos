@@ -39,12 +39,6 @@ private abbrev mkConcl (xs r ys : Term) : Term :=
   __eo_mk_apply (__eo_mk_apply (Term.UOp UserOp.eq) (lhs xs r ys))
     (rhs xs r ys)
 
-private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
-    (h : __eo_typeof_re_mult T ≠ Term.Stuck) : T = Term.RegLan := by
-  cases T with
-  | UOp op => cases op <;> simp [__eo_typeof_re_mult] at h ⊢
-  | _ => simp [__eo_typeof_re_mult] at h
-
 private theorem smtx_typeof_re_mult_of_reglan (r : Term)
     (hr : __smtx_typeof (__eo_to_smt r) = SmtType.RegLan) :
     __smtx_typeof (__eo_to_smt (star r)) = SmtType.RegLan := by
@@ -283,7 +277,7 @@ by
             change __eo_typeof_re_mult (__eo_typeof a2) ≠ Term.Stuck
               at hStarTyNe
             have hA2EoTy :=
-              ReConcatStarSwapProof.eo_typeof_re_mult_eq_reglan_of_ne_stuck
+              RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck
                 (__eo_typeof a2) hStarTyNe
             have hFacts := ReConcatStarSwapProof.type_and_facts M hM
               a1 a2 a3 hLists.1 hYsList hA1Trans hA2Trans hA3Trans hA2EoTy

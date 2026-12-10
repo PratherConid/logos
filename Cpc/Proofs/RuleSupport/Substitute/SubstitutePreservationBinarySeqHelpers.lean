@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationBinaryArra
 import all Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationBinaryArrayHelpers
 public import Cpc.Proofs.RuleSupport.TypedListSubstitutionSupport
 import all Cpc.Proofs.RuleSupport.TypedListSubstitutionSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -20,33 +21,11 @@ set_option maxRecDepth 2000
 
 namespace SubstitutePreservationSupport
 
-theorem eo_typeof_str_concat_arg_types_of_ne_stuck
-    {A B : Term}
-    (h : __eo_typeof_str_concat A B ≠ Term.Stuck) :
-    ∃ T,
-      A = Term.Apply (Term.UOp UserOp.Seq) T ∧
-        B = Term.Apply (Term.UOp UserOp.Seq) T := by
-  cases A <;> simp [__eo_typeof_str_concat] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_concat] at h ⊢
-            case Seq =>
-              exact
-                support_eq_of_eo_eq_true x y
-                  (support_eo_requires_cond_eq_of_non_stuck h)
-
 theorem eo_typeof_str_concat_args_not_stuck_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof_str_concat A B ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  rcases eo_typeof_str_concat_arg_types_of_ne_stuck h with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ h with
     ⟨T, hA, hB⟩
   constructor
   · intro hStuck
@@ -111,7 +90,7 @@ theorem smt_str_concat_non_none_of_eo_typeof_str_concat_ne_stuck
     TranslationProofs.eo_to_smt_typeof_matches_translation X hXTrans
   have hYSmt :=
     TranslationProofs.eo_to_smt_typeof_matches_translation Y hYTrans
-  rcases eo_typeof_str_concat_arg_types_of_ne_stuck hApp with
+  rcases RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck _ _ hApp with
     ⟨T, hXTy, hYTy⟩
   have hXTyNN :
       __eo_to_smt_type (Term.Apply (Term.UOp UserOp.Seq) T) ≠
@@ -121,33 +100,11 @@ theorem smt_str_concat_non_none_of_eo_typeof_str_concat_ne_stuck
   rw [typeof_str_concat_eq, hXSmt, hYSmt, hXTy, hYTy]
   exact smt_seq_binop_non_none_of_eo_seq_type_non_none hXTyNN
 
-theorem eo_typeof_str_contains_arg_types_of_ne_stuck
-    {A B : Term}
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ T,
-      A = Term.Apply (Term.UOp UserOp.Seq) T ∧
-        B = Term.Apply (Term.UOp UserOp.Seq) T := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              exact
-                support_eq_of_eo_eq_true x y
-                  (support_eo_requires_cond_eq_of_non_stuck h)
-
 theorem eo_typeof_str_contains_args_not_stuck_of_ne_stuck
     {A B : Term}
     (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  rcases eo_typeof_str_contains_arg_types_of_ne_stuck h with
+  rcases RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck _ _ h with
     ⟨T, hA, hB⟩
   constructor
   · intro hStuck
@@ -171,7 +128,7 @@ theorem smt_str_contains_non_none_of_eo_typeof_str_contains_ne_stuck
     TranslationProofs.eo_to_smt_typeof_matches_translation X hXTrans
   have hYSmt :=
     TranslationProofs.eo_to_smt_typeof_matches_translation Y hYTrans
-  rcases eo_typeof_str_contains_arg_types_of_ne_stuck hApp with
+  rcases RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck _ _ hApp with
     ⟨T, hXTy, hYTy⟩
   have hXTyNN :
       __eo_to_smt_type (Term.Apply (Term.UOp UserOp.Seq) T) ≠

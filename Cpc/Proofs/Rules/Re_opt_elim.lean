@@ -16,14 +16,6 @@ attribute [-instance] List.instMonad List.instAlternativeMonad_mathlib
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_re_mult_eq_reglan_of_ne_stuck (T : Term)
-    (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
-    T = Term.RegLan := by
-  unfold __eo_typeof_re_mult at h
-  split at h
-  · rfl
-  · exact absurd rfl h
-
 private theorem native_str_in_re_re_union_local
     (str : native_String) (r s : SmtRegLan) :
     native_str_in_re str (native_re_union r s) =
@@ -233,7 +225,8 @@ by
                   (__eo_typeof lhs) (__eo_typeof rhs) hResultTy).1
               have hA1Ty : __eo_typeof a1 = Term.RegLan := by
                 change __eo_typeof_re_mult (__eo_typeof a1) ≠ Term.Stuck at hLhsNotStuck
-                exact eo_typeof_re_mult_eq_reglan_of_ne_stuck (__eo_typeof a1) hLhsNotStuck
+                exact RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck (__eo_typeof a1)
+                    hLhsNotStuck
               have hProps :
                   StepRuleProperties M (premiseTermList s CIndexList.nil)
                     (__eo_prog_re_opt_elim a1) := by

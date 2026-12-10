@@ -44,19 +44,8 @@ theorem eqs_of_requires3_and_eq_true_not_stuck
         (__eo_and (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
           (__eo_eq x3 y3))
         (Term.Boolean true) body ≠ Term.Stuck) :
-    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 := by
-  have hGuard :
-      __eo_and (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-          (__eo_eq x3 y3) =
-        Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck h
-  have h12 := eo_and_eq_true_left hGuard
-  have h3 := eo_and_eq_true_right hGuard
-  have h1 := eo_and_eq_true_left h12
-  have h2 := eo_and_eq_true_right h12
-  exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
-    RuleProofs.eq_of_eo_eq_true x2 y2 h2,
-    RuleProofs.eq_of_eo_eq_true x3 y3 h3⟩
+    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 :=
+  eqs_of_eo_requires_and3_eq_ne_stuck h
 
 theorem eo_typeof_str_replace_args_of_ne_stuck
     (A B C : Term)
@@ -102,10 +91,6 @@ theorem smtx_typeof_of_eo_seq
   simpa using hTyRaw.trans
     (TranslationProofs.smtx_typeof_guard_of_non_none
       (__eo_to_smt_type T) (SmtType.Seq (__eo_to_smt_type T)) hComponentNN)
-
-theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 theorem native_seq_indexof_rec_nil
     (xs : List SmtValue) (i fuel : Nat) (hFuel : fuel ≠ 0) :

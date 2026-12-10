@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.StrConcatClashSupport
 import all Cpc.Proofs.RuleSupport.StrConcatClashSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -32,20 +33,6 @@ abbrev strConcatUnifyConclusion
     (pfx s2 s3 t1 t2 : Term) : Term :=
   mkEq (strConcatUnifyLeftEq pfx s2 s3 t1 t2)
     (strConcatUnifyRightEq s2 s3 t1 t2)
-
-theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  have hA : A ≠ Term.Stuck := by
-    rintro rfl
-    exact h rfl
-  have hB : B ≠ Term.Stuck := by
-    rintro rfl
-    simp [__eo_typeof_eq] at h
-  -- `hA` and `hB` discharge the `Stuck` arms of `__eo_typeof_eq`.
-  simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-    native_not] at h ⊢
-  exact h
 
 theorem eo_typeof_str_concat_result_of_args
     (a b U : Term)
@@ -117,13 +104,13 @@ theorem str_concat_unify_smt_types_of_eo_type
   have hLeftEqTy : __eo_typeof leftEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof leftFull) (__eo_typeof rightFull) =
       Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.1
   have hRightEqTy : __eo_typeof rightEq = Term.Bool := by
     change __eo_typeof_eq
         (__eo_typeof (__str_nary_elim sTail))
         (__eo_typeof (__str_nary_elim tTail)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.2
   change __eo_typeof_eq (__eo_typeof leftFull) (__eo_typeof rightFull) =
     Term.Bool at hLeftEqTy
@@ -349,32 +336,6 @@ abbrev strConcatUnifyBaseConclusion
   mkEq (strConcatUnifyBaseLeftEq x t1 t2)
     (strConcatUnifyBaseRightEq t1 t2 A)
 
-theorem eo_typeof_seq_empty_seq_of_ne_stuck
-    (A : Term)
-    (h : __eo_typeof (strConcatUnifyBaseEmpty A) ≠ Term.Stuck) :
-    __eo_typeof (strConcatUnifyBaseEmpty A) = Term.Apply Term.Seq A := by
-  by_cases hChar : A = Term.Char
-  · subst A
-    rfl
-  · have hDefault :
-        strConcatUnifyBaseEmpty A =
-          Term.seq_empty (Term.Apply Term.Seq A) := by
-      simp [strConcatUnifyBaseEmpty, __seq_empty, hChar]
-    rw [hDefault] at h
-    rw [hDefault]
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof A))
-          (Term.Apply Term.Seq A) =
-        Term.Apply Term.Seq A
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof A))
-          (Term.Apply Term.Seq A) ≠ Term.Stuck at h
-    cases hTy : __eo_typeof A <;>
-      simp [__eo_typeof_Seq, __eo_typeof_seq_empty,
-        __eo_disamb_type_seq_empty, hTy] at h ⊢
-
 theorem smt_typeof_seq_empty_of_eo_type_wf
     (A : Term) (T : SmtType)
     (hA : __eo_to_smt_type (Term.Apply Term.Seq A) = SmtType.Seq T)
@@ -427,12 +388,12 @@ theorem str_concat_unify_base_smt_types_of_eo_type
   have hLeftEqTy : __eo_typeof leftEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof x)
         (__eo_typeof (mkConcat x tail)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.1
   have hRightEqTy : __eo_typeof rightEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof empty)
         (__eo_typeof (__str_nary_elim tail)) = Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.2
   change __eo_typeof_eq (__eo_typeof x)
       (__eo_typeof (mkConcat x tail)) = Term.Bool at hLeftEqTy
@@ -469,7 +430,7 @@ theorem str_concat_unify_base_smt_types_of_eo_type
     rw [h] at hRightNe
     exact hRightNe.2 rfl
   have hEmptyEoTy : __eo_typeof empty = Term.Apply Term.Seq A := by
-    apply eo_typeof_seq_empty_seq_of_ne_stuck A
+    apply RuleProofs.eo_typeof_seq_empty_seq_type_of_ne_stuck A
     simpa [empty] using hRightNe.1
   have hElimTy :
       __smtx_typeof (__eo_to_smt (__str_nary_elim tail)) =
@@ -753,12 +714,12 @@ theorem str_concat_unify_base_rev_smt_types_of_eo_type
   have hLeftEqTy : __eo_typeof leftEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof suffix) (__eo_typeof appended) =
       Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.1
   have hRightEqTy : __eo_typeof rightEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof empty) (__eo_typeof elim) =
       Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.2
   change __eo_typeof_eq (__eo_typeof suffix) (__eo_typeof appended) =
     Term.Bool at hLeftEqTy
@@ -803,7 +764,7 @@ theorem str_concat_unify_base_rev_smt_types_of_eo_type
   have hRightNe :=
     RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hRightEqTy
   have hEmptyEoTy : __eo_typeof empty = Term.Apply Term.Seq A := by
-    apply eo_typeof_seq_empty_seq_of_ne_stuck A
+    apply RuleProofs.eo_typeof_seq_empty_seq_type_of_ne_stuck A
     simpa [empty] using hRightNe.1
   have hElimEoTy : __eo_typeof elim = Term.Apply Term.Seq A := by
     rw [← hRightSame, hEmptyEoTy]
@@ -1230,12 +1191,12 @@ theorem str_concat_unify_rev_smt_types_of_eo_type
   have hLeftEqTy : __eo_typeof leftEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof sAppend) (__eo_typeof tAppend) =
       Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.1
   have hRightEqTy : __eo_typeof rightEq = Term.Bool := by
     change __eo_typeof_eq (__eo_typeof sNorm) (__eo_typeof tNorm) =
       Term.Bool
-    apply eo_typeof_eq_bool_of_ne_stuck
+    apply RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
     exact hOuterNe.2
   change __eo_typeof_eq (__eo_typeof sAppend) (__eo_typeof tAppend) =
     Term.Bool at hLeftEqTy

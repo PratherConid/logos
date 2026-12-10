@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
 public import Cpc.Proofs.RuleSupport.StringSupport
 import all Cpc.Proofs.RuleSupport.StringSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -32,28 +33,6 @@ private def slpFormula (x : Term) : Term :=
     (slpAnd (slpEq (slpLen x) (Term.Numeral 0))
       (slpAnd (slpEq x (__seq_empty (__eo_typeof x))) (Term.Boolean true)))
     (slpOr (slpGt (slpLen x) (Term.Numeral 0)) (Term.Boolean false))
-
-private theorem typeof_or_left_bool (A B : Term) :
-    __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) = Term.Bool ->
-    __eo_typeof A = Term.Bool := by
-  intro h
-  change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
-  unfold __eo_typeof_or at h
-  split at h
-  next hA _ => exact hA
-  next => cases h
-
-private theorem typeof_or_right_bool (A B : Term) :
-    __eo_typeof (Term.Apply (Term.Apply (Term.UOp UserOp.or) A) B) = Term.Bool ->
-    __eo_typeof B = Term.Bool := by
-  intro h
-  change __eo_typeof_or (__eo_typeof A) (__eo_typeof B) = Term.Bool at h
-  -- Only the `Bool, Bool` arm is not `Stuck`: split on the arms rather than on both types.
-  unfold __eo_typeof_or at h
-  split at h
-  next _ hB => exact hB
-  next => cases h
 
 private theorem typeof_str_len_arg_seq (x : Term) :
     __eo_typeof (Term.Apply (Term.UOp UserOp.str_len) x) = Term.UOp UserOp.Int ->
@@ -93,7 +72,7 @@ private theorem typeof_mk_or_right_bool (A B : Term) :
   have hInner := eo_mk_apply_fun_ne_stuck_of_ne_stuck _ _ hOuter
   rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ hOuter,
     eo_mk_apply_eq_apply_of_ne_stuck _ _ hInner] at h
-  exact typeof_or_right_bool _ _ h
+  exact (RuleProofs.eo_typeof_or_bool_args _ _ h).2
 
 private theorem prog_string_length_pos_arg_seq
     (x : Term) :
@@ -107,7 +86,7 @@ private theorem prog_string_length_pos_arg_seq
   · unfold __eo_prog_string_length_pos at hTy
     simp at hTy
     have hRight := typeof_mk_or_right_bool _ _ hTy
-    have hGtBool := typeof_or_left_bool _ _ hRight
+    have hGtBool := (RuleProofs.eo_typeof_or_bool_args _ _ hRight).1
     have hLenInt := typeof_gt_zero_left_int _ hGtBool
     exact typeof_str_len_arg_seq x hLenInt
 

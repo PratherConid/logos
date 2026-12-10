@@ -135,15 +135,6 @@ def ddfKeys : List EoVarKey -> List EoVarKey
 
 /-! ## Basic reduction helpers -/
 
-private theorem eo_mk_apply_eq {a b : Term}
-    (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) :
-    __eo_mk_apply a b = Term.Apply a b := by
-  unfold __eo_mk_apply
-  split
-  · exact absurd rfl ha
-  · exact absurd rfl hb
-  · rfl
-
 private theorem eo_to_smt_not_eq (t : Term) :
     __eo_to_smt (notTerm t) = SmtTerm.not (__eo_to_smt t) := rfl
 
@@ -251,7 +242,7 @@ theorem mk_skolems_eq_mkSkolemList
       have hAdd : __eo_add (Term.Numeral i) (Term.Numeral 1) =
           Term.Numeral (i + 1) := rfl
       rw [hAdd, ih (i + 1),
-        eo_mk_apply_eq (by simp)
+        eo_mk_apply_apply_eq (by simp)
           (mkSkolemList_ne_stuck (forallTerm x G) vars (i + 1))]
       rfl
 
@@ -442,7 +433,7 @@ theorem setof_rec_env :
             (__eo_list_erase_all_rec (__eo_list_setof_rec _)
               (Term.Var (Term.String s) T)))
           (ddfKeys ((s, T) :: _))
-      rw [eo_mk_apply_eq (by simp) hErase.ne_stuck]
+      rw [eo_mk_apply_apply_eq (by simp) hErase.ne_stuck]
       simpa [ddfKeys] using EoVarEnv.cons (s := s) (T := T) hErase
 
 /-- The `setof` guard forces the reflected binder keys to be distinct. -/
@@ -494,7 +485,7 @@ private theorem concat_rec_nil
       show __eo_mk_apply
           (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T))
           (__eo_list_concat_rec env Term.__eo_List_nil) = _
-      rw [ih, eo_mk_apply_eq (by simp) hTail.ne_stuck]
+      rw [ih, eo_mk_apply_apply_eq (by simp) hTail.ne_stuck]
 
 private theorem is_list_nil :
     __eo_is_list Term.__eo_List_cons Term.__eo_List_nil = Term.Boolean true := by

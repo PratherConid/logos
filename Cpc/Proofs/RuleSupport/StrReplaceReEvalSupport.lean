@@ -210,9 +210,7 @@ private theorem native_str_in_re_concat_all_eq_prefix_isSome
         RuleProofs.nativeListInRe xs (native_re_concat r native_re_all) := by
     simp [native_str_in_re, hValid]
   rw [hNative]
-  cases hPref : (native_re_prefix_match_len? r xs).isSome <;>
-    cases hIn : RuleProofs.nativeListInRe xs (native_re_concat r native_re_all) <;>
-      simp [hPref, hIn] at hIff ⊢
+  exact (Bool.eq_iff_iff.mpr hIff).symm
 
 def replace_re_search_re (r : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.re_concat) r)
@@ -954,11 +952,6 @@ private theorem replace_re_match_ne_stuck_of_eval_ne_stuck
   unfold __str_eval_replace_re at hNe
   split at hNe <;> contradiction
 
-private theorem str_first_match_rec_stuck_left_local (r rs n : Term) :
-    __str_first_match_rec Term.Stuck r rs n = Term.Stuck := by
-  unfold __str_first_match_rec
-  split <;> simp_all
-
 private theorem str_eval_replace_re_eval_eq
     (M : SmtModel) (hM : model_wf M)
     (str : native_String) (r t side : Term) (rv : SmtRegLan) (repl : SmtSeq)
@@ -1031,7 +1024,7 @@ private theorem str_eval_replace_re_eval_eq
             apply hRawFlatNe
             dsimp only [rawFlat]
             rw [hFlat]
-            exact str_first_match_rec_stuck_left_local _ _ _))
+            exact str_first_match_rec_stuck_left_eq _ _ _))
   have hRawFlatEqSub :
       rawFlat =
         __str_first_match_rec (substrWord str 0 str.length) r rs
@@ -1214,6 +1207,17 @@ private theorem str_replace_re_eval_valid_properties
     exact RuleProofs.eo_has_smt_translation_of_has_bool_type _
       (by simpa [lhs'] using hEqBool)
 
+/-- A program that is not stuck has an equation of a `str.replace_re` term as its argument. -/
+private theorem prog_str_replace_re_eval_shape (a1 : Term)
+    (hNe : __eo_prog_str_replace_re_eval a1 ≠ Term.Stuck) :
+    ∃ s r t u, a1 =
+      Term.Apply (Term.Apply (Term.UOp UserOp.eq)
+        (Term.Apply (Term.Apply (Term.Apply (Term.UOp UserOp.str_replace_re) s) r) t)) u := by
+  unfold __eo_prog_str_replace_re_eval at hNe
+  split at hNe
+  · exact ⟨_, _, _, _, rfl⟩
+  · exact absurd rfl hNe
+
 theorem str_replace_re_eval_arg_properties
     (M : SmtModel) (hM : model_wf M) :
     (a1 : Term) ->
@@ -1221,52 +1225,7 @@ theorem str_replace_re_eval_arg_properties
     __eo_prog_str_replace_re_eval a1 ≠ Term.Stuck ->
     StepRuleProperties M [] (__eo_prog_str_replace_re_eval a1)
   | a1, hTrans, hNe => by
-      cases a1 with
-      | Apply eqApp u =>
-          cases eqApp with
-          | Apply eqOp lhs =>
-              cases eqOp with
-              | UOp eqOpName =>
-                  cases eqOpName with
-                  | eq =>
-                      cases lhs with
-                      | Apply replApp t =>
-                          cases replApp with
-                          | Apply replApp' r =>
-                              cases replApp' with
-                              | Apply replOp s =>
-                                  cases replOp with
-                                  | UOp replOpName =>
-                                      cases replOpName with
-                                      | str_replace_re =>
-                                          exact str_replace_re_eval_valid_properties M hM s r t u
-                                            hTrans hNe
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hNe
-                                          exact False.elim (hNe rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hNe
-                                      exact False.elim (hNe rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hNe
-                                  exact False.elim (hNe rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hNe
-                              exact False.elim (hNe rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hNe
-                          exact False.elim (hNe rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hNe
-                      exact False.elim (hNe rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hNe
-                  exact False.elim (hNe rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hNe
-              exact False.elim (hNe rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hNe
-          exact False.elim (hNe rfl)
+      rcases prog_str_replace_re_eval_shape a1 hNe with ⟨s, r, t, u, rfl⟩
+      exact str_replace_re_eval_valid_properties M hM s r t u hTrans hNe
 
 end RuleProofs

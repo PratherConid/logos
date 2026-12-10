@@ -42,9 +42,9 @@ theorem eqs_of_eo_and2_eq_true
     (h : __eo_and (__eo_eq x1 y1) (__eo_eq x2 y2) =
         Term.Boolean true) :
     y1 = x1 ∧ y2 = x2 := by
-  rcases ReInterCstringProof.eo_and_eq_true h with ⟨h1, h2⟩
-  exact ⟨ReInterCstringProof.eo_eq_eq_true h1,
-    ReInterCstringProof.eo_eq_eq_true h2⟩
+  rcases eo_and_eq_true_both h with ⟨h1, h2⟩
+  exact ⟨support_eq_of_eo_eq_true _ _ h1,
+    support_eq_of_eo_eq_true _ _ h2⟩
 
 theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
@@ -121,7 +121,7 @@ theorem reInter_list_smt_typeof_reglan_of_non_none (t : Term) :
   · have hGet := eo_get_nil_rec_ne_stuck_of_is_list_true _ t hList
     rw [eo_get_nil_rec_eq_requires_of_not_cons _ t (by decide) hT
       (fun g x y h => hCons ⟨g, x, y, h⟩)] at hGet
-    obtain rfl := RuleProofs.reInter_nil_eq_all_of_is_list_nil_true
+    obtain rfl := eo_is_list_nil_re_inter_nil_unique
       (support_eo_requires_cond_eq_of_non_stuck hGet)
     change __smtx_typeof SmtTerm.re_all = SmtType.RegLan
     rw [typeof_re_all_eq]

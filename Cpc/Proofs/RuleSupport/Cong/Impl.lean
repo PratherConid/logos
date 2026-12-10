@@ -844,14 +844,20 @@ private theorem eo_to_smt_distinct_eq_of_translation (xs : Term) :
   rw [hGuard]
   simp [native_ite]
 
-/-- Related SMT values are equal, unless both are regular languages. -/
-private theorem smt_value_rel_eq_or_reglan {a c : SmtValue} :
-    RuleProofs.smt_value_rel a c ->
-    a = c ∨ ∃ r₁ r₂, a = SmtValue.RegLan r₁ ∧ c = SmtValue.RegLan r₂ := by
-  intro hRel
-  by_cases hReg : ∃ r₁ r₂, a = SmtValue.RegLan r₁ ∧ c = SmtValue.RegLan r₂
-  · exact Or.inr hReg
-  · exact Or.inl ((RuleProofs.smt_value_rel_iff_eq a c hReg).1 hRel)
+/-- Case split for `smt_value_rel`: related values are equal unless both are
+`RegLan` values (which are then extensionally equal). -/
+theorem smt_value_rel_cases {a b : SmtValue}
+    (h : RuleProofs.smt_value_rel a b) :
+    a = b ∨ ∃ r r', a = SmtValue.RegLan r ∧ b = SmtValue.RegLan r' := by
+  unfold RuleProofs.smt_value_rel at h
+  unfold __smtx_model_eval_eq at h
+  split at h
+  · rename_i r1 r2
+    exact Or.inr ⟨r1, r2, rfl, rfl⟩
+  · left
+    have hveq : native_veq a b = true := by
+      simpa using h
+    simpa [native_veq] using hveq
 
 private theorem smt_value_rel_model_eval_not_of_rel
     (a b : SmtValue) :
@@ -861,7 +867,7 @@ private theorem smt_value_rel_model_eval_not_of_rel
   intro hRel
   -- No case split on both values: related arguments are equal, or both
   -- regular languages, which `not` maps to `NotValue` on both sides.
-  rcases smt_value_rel_eq_or_reglan hRel with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  rcases smt_value_rel_cases hRel with rfl | ⟨r₁, r₂, rfl, rfl⟩
   · exact RuleProofs.smt_value_rel_refl _
   · exact RuleProofs.smt_value_rel_refl _
 
@@ -874,8 +880,8 @@ private theorem smt_value_rel_model_eval_and_of_rel
   intro hAC hBD
   -- No case split on the four values: related arguments are equal, or both
   -- regular languages, which `and` maps to `NotValue` on both sides.
-  rcases smt_value_rel_eq_or_reglan hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
-  · rcases smt_value_rel_eq_or_reglan hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
+  rcases smt_value_rel_cases hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · rcases smt_value_rel_cases hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
     · exact RuleProofs.smt_value_rel_refl _
     · cases a <;> exact RuleProofs.smt_value_rel_refl _
   · exact RuleProofs.smt_value_rel_refl _
@@ -907,8 +913,8 @@ theorem smt_value_rel_or_congr
   intro hAC hBD
   -- As for `and`: related arguments are equal, or both regular languages,
   -- which `or` maps to `NotValue` on both sides.
-  rcases smt_value_rel_eq_or_reglan hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
-  · rcases smt_value_rel_eq_or_reglan hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
+  rcases smt_value_rel_cases hAC with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  · rcases smt_value_rel_cases hBD with rfl | ⟨r₃, r₄, rfl, rfl⟩
     · exact RuleProofs.smt_value_rel_refl _
     · cases a <;> exact RuleProofs.smt_value_rel_refl _
   · exact RuleProofs.smt_value_rel_refl _
@@ -950,7 +956,7 @@ theorem smt_value_rel_ite_congr
   intro hCond hThen hElse
   -- No case split on both conditions: related conditions are equal, or both
   -- regular languages, which `ite` maps to `NotValue` on both sides.
-  rcases smt_value_rel_eq_or_reglan hCond with rfl | ⟨r₁, r₂, rfl, rfl⟩
+  rcases smt_value_rel_cases hCond with rfl | ⟨r₁, r₂, rfl, rfl⟩
   · cases c
     case Boolean b =>
       cases b
@@ -1786,21 +1792,6 @@ Public lemmas for the rel-coincidence development: rel-related values are
 either equal or a pair of extensionally equal `RegLan` values, and every
 regex-consuming evaluation operator respects that relation.
 -/
-
-/-- Case split for `smt_value_rel`: related values are equal unless both are
-`RegLan` values (which are then extensionally equal). -/
-theorem smt_value_rel_cases {a b : SmtValue}
-    (h : RuleProofs.smt_value_rel a b) :
-    a = b ∨ ∃ r r', a = SmtValue.RegLan r ∧ b = SmtValue.RegLan r' := by
-  unfold RuleProofs.smt_value_rel at h
-  unfold __smtx_model_eval_eq at h
-  split at h
-  · rename_i r1 r2
-    exact Or.inr ⟨r1, r2, rfl, rfl⟩
-  · left
-    have hveq : native_veq a b = true := by
-      simpa using h
-    simpa [native_veq] using hveq
 
 /-- Rel-related `RegLan` values agree on membership of valid strings. -/
 theorem reglan_valid_ext_of_rel {r r' : SmtRegLan}

@@ -39,13 +39,6 @@ private theorem prog_array_read_over_write_split_eq
         · contradiction
         · simp [__eo_prog_array_read_over_write_split]
 
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
-
 private theorem typeof_args_of_prog_array_read_over_write_split_bool
     (t1 i1 e1 j1 : Term)
     (hT1Trans : RuleProofs.eo_has_smt_translation t1)
@@ -107,7 +100,7 @@ private theorem typeof_args_of_prog_array_read_over_write_split_bool
       (__eo_typeof e1)
       (__eo_typeof (Term.Apply (Term.Apply Term.select t1) i1)) ≠
         Term.Stuck at hRhsNotStuck
-  rcases eo_typeof_ite_args_of_ne_stuck
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck
       (__eo_typeof (Term.Apply (Term.Apply Term.eq i1) j1))
       (__eo_typeof e1)
       (__eo_typeof (Term.Apply (Term.Apply Term.select t1) i1))
@@ -154,7 +147,7 @@ private theorem typed___eo_prog_array_read_over_write_split_impl
   have hSmtT1 :
       __smtx_typeof (__eo_to_smt t1) = SmtType.Map A B := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof j1) (__eo_typeof e1) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = A := by
@@ -215,15 +208,6 @@ private theorem smt_type_ne_reglan_of_wf_rec
   subst T
   simp [__smtx_type_wf_rec] at h
 
-private theorem smtx_model_eval_eq_false_of_ne_true
-    (v1 v2 : SmtValue)
-    (h : __smtx_model_eval_eq v1 v2 ≠ SmtValue.Boolean true) :
-    __smtx_model_eval_eq v1 v2 = SmtValue.Boolean false := by
-  rcases RuleProofs.eval_eq_boolean v1 v2 with ⟨b, hb⟩
-  cases b
-  · exact hb
-  · exact False.elim (h hb)
-
 private theorem facts___eo_prog_array_read_over_write_split_impl
     (M : SmtModel) (hM : model_wf M) (t1 i1 e1 j1 : Term) :
   RuleProofs.eo_has_smt_translation t1 ->
@@ -265,7 +249,7 @@ private theorem facts___eo_prog_array_read_over_write_split_impl
   have hSmtT1 :
       __smtx_typeof (__eo_to_smt t1) = SmtType.Map A B := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof j1) (__eo_typeof e1) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = A := by
@@ -366,7 +350,7 @@ private theorem facts___eo_prog_array_read_over_write_split_impl
             (__smtx_model_eval M (__eo_to_smt i1))
             (__smtx_model_eval M (__eo_to_smt j1)) =
               SmtValue.Boolean false :=
-        smtx_model_eval_eq_false_of_ne_true
+        RuleProofs.eval_eq_false_of_not_smt_value_rel
           (__smtx_model_eval M (__eo_to_smt i1))
           (__smtx_model_eval M (__eo_to_smt j1)) hEqEval
       have hij :

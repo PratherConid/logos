@@ -14,48 +14,9 @@ private theorem eo_ite_then_false_eq_true {c t : Term} :
     __eo_ite c t (Term.Boolean false) = Term.Boolean true ->
     c = Term.Boolean true ∧ t = Term.Boolean true := by
   intro h
-  cases c <;> simp [__eo_ite, native_teq, native_ite] at h ⊢
-  case Boolean b =>
-    cases b <;> simp at h ⊢
-    exact h
-
-private theorem typed_list_cons_type_parts
-    (x xs : Term)
-    (hNN :
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) ≠
-        SmtType.None) :
-    __smtx_typeof (__eo_to_smt x) = __eo_to_smt_typed_list_elem_type xs ∧
-      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ∧
-      __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ∧
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
-        __smtx_typeof (__eo_to_smt x) := by
-  let headTy := __smtx_typeof (__eo_to_smt x)
-  let tailTy := __eo_to_smt_typed_list_elem_type xs
-  have hEqBool : native_Teq headTy tailTy = true := by
-    cases hEq : native_Teq headTy tailTy <;>
-      simp [__eo_to_smt_typed_list_elem_type, headTy, tailTy, native_ite, hEq]
-        at hNN ⊢
-  have hHeadTail : headTy = tailTy := by
-    simpa [native_Teq] using hEqBool
-  have hHeadNN : headTy ≠ SmtType.None := by
-    intro hHeadNone
-    apply hNN
-    simp [__eo_to_smt_typed_list_elem_type, headTy, native_ite, hHeadNone]
-  have hTailNN : tailTy ≠ SmtType.None := by
-    rw [← hHeadTail]
-    exact hHeadNN
-  have hConsEq :
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
-        headTy := by
-    simp [__eo_to_smt_typed_list_elem_type, headTy, tailTy, native_ite,
-      hEqBool]
-  exact ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
+  rcases eo_ite_eq_true_cases c t _ h with h | ⟨_, hFalse⟩
+  · exact h
+  · cases hFalse
 
 private theorem are_distinct_terms_list_rec_cons_true
     {t x xs T : Term}
@@ -89,10 +50,11 @@ private theorem are_distinct_terms_list_cons_true
         (Term.Boolean false) =
       Term.Boolean true := by
   intro h
-  cases T <;>
-    simp [__are_distinct_terms_list.eq_def,
-      __eo_l_1___are_distinct_terms_list] at h ⊢
-  all_goals exact h
+  -- With `T` not `Stuck`, `simp` passes the programs' `Stuck` arms.
+  have hT : T ≠ Term.Stuck := by
+    rintro rfl
+    simp [__are_distinct_terms_list] at h
+  simpa [__are_distinct_terms_list, __eo_l_1___are_distinct_terms_list] using h
 
 private theorem distinct_pairs_eval_true_of_guard_rec
     (M : SmtModel) (hM : model_wf M) (t T : Term)
@@ -103,78 +65,66 @@ private theorem distinct_pairs_eval_true_of_guard_rec
       __smtx_model_eval M (__eo_to_smt_distinct_pairs (__eo_to_smt t) xs) =
         SmtValue.Boolean true
   | Term.Apply f a, hElemNN, hGuard => by
-      cases f with
-      | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              change __smtx_model_eval M (SmtTerm.Boolean true) =
-                SmtValue.Boolean true
-              rw [RuleProofs.model_eval_boolean_eq]
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-      | Apply g x =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hElemNN with
-                    ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
-                  have hxTrans : RuleProofs.eo_has_smt_translation x := by
-                    simpa [RuleProofs.eo_has_smt_translation] using hHeadNN
-                  have htNe : t ≠ Term.Stuck := by
-                    intro ht
-                    subst t
-                    exact htTrans (by
-                      change __smtx_typeof SmtTerm.None = SmtType.None
-                      exact TranslationProofs.smtx_typeof_none)
-                  have hOuter :
-                      __eo_ite
-                          (__eo_ite (__eo_eq t x) (Term.Boolean false)
-                            (__are_distinct_terms_type t x T))
-                          (__are_distinct_terms_list_rec t a T)
-                          (Term.Boolean false) =
-                        Term.Boolean true :=
-                    are_distinct_terms_list_rec_cons_true htNe hGuard
-                  rcases eo_ite_then_false_eq_true hOuter with
-                    ⟨hHeadGuard, hTailGuard⟩
-                  rcases eo_ite_eq_false_guard_true hHeadGuard with
-                    ⟨hEqFalse, hDistinct⟩
-                  have hEvalEqFalse :
-                      __smtx_model_eval_eq
-                          (__smtx_model_eval M (__eo_to_smt t))
-                          (__smtx_model_eval M (__eo_to_smt x)) =
-                        SmtValue.Boolean false :=
-                    are_distinct_terms_type_model_eval_eq_false_of_any_type
-                      M hM T t x htTrans hxTrans hEqFalse hDistinct
-                  have hHeadEval :
-                      __smtx_model_eval M
-                          (SmtTerm.not
-                            (SmtTerm.eq (__eo_to_smt t) (__eo_to_smt x))) =
-                        SmtValue.Boolean true := by
-                    rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq,
-                      hEvalEqFalse]
-                    simp [__smtx_model_eval_not, SmtEval.native_not]
-                  have hTailEval :
-                      __smtx_model_eval M
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt t) a) =
-                        SmtValue.Boolean true :=
-                    distinct_pairs_eval_true_of_guard_rec M hM t T
-                      htTrans a hTailNN hTailGuard
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (SmtTerm.not
-                            (SmtTerm.eq (__eo_to_smt t) (__eo_to_smt x)))
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt t) a)) =
-                      SmtValue.Boolean true
-                  rw [RuleProofs.model_eval_and_eq, hHeadEval, hTailEval]
-                  simp [__smtx_model_eval_and, SmtEval.native_and]
-              | _ =>
-                  simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-      | _ =>
-          simp [__eo_to_smt_typed_list_elem_type] at hElemNN
+      -- Only a `nil` or a `cons` has an element type.
+      rcases TranslationProofs.eo_to_smt_typed_list_nil_or_cons_of_elem_type_ne_none hElemNN with
+        ⟨U, hXs⟩ | ⟨x, a', hXs⟩
+      · obtain ⟨rfl, -⟩ := Term.Apply.inj hXs
+        change __smtx_model_eval M (SmtTerm.Boolean true) =
+          SmtValue.Boolean true
+        rw [RuleProofs.model_eval_boolean_eq]
+      · obtain ⟨rfl, -⟩ := Term.Apply.inj hXs
+        rcases typed_list_elem_type_cons_parts x a hElemNN with
+          ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
+        have hxTrans : RuleProofs.eo_has_smt_translation x := by
+          simpa [RuleProofs.eo_has_smt_translation] using hHeadNN
+        have htNe : t ≠ Term.Stuck := by
+          intro ht
+          subst t
+          exact htTrans (by
+            change __smtx_typeof SmtTerm.None = SmtType.None
+            exact TranslationProofs.smtx_typeof_none)
+        have hOuter :
+            __eo_ite
+                (__eo_ite (__eo_eq t x) (Term.Boolean false)
+                  (__are_distinct_terms_type t x T))
+                (__are_distinct_terms_list_rec t a T)
+                (Term.Boolean false) =
+              Term.Boolean true :=
+          are_distinct_terms_list_rec_cons_true htNe hGuard
+        rcases eo_ite_then_false_eq_true hOuter with
+          ⟨hHeadGuard, hTailGuard⟩
+        rcases eo_ite_eq_false_guard_true hHeadGuard with
+          ⟨hEqFalse, hDistinct⟩
+        have hEvalEqFalse :
+            __smtx_model_eval_eq
+                (__smtx_model_eval M (__eo_to_smt t))
+                (__smtx_model_eval M (__eo_to_smt x)) =
+              SmtValue.Boolean false :=
+          are_distinct_terms_type_model_eval_eq_false_of_any_type
+            M hM T t x htTrans hxTrans hEqFalse hDistinct
+        have hHeadEval :
+            __smtx_model_eval M
+                (SmtTerm.not
+                  (SmtTerm.eq (__eo_to_smt t) (__eo_to_smt x))) =
+              SmtValue.Boolean true := by
+          rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq,
+            hEvalEqFalse]
+          simp [__smtx_model_eval_not, SmtEval.native_not]
+        have hTailEval :
+            __smtx_model_eval M
+                (__eo_to_smt_distinct_pairs (__eo_to_smt t) a) =
+              SmtValue.Boolean true :=
+          distinct_pairs_eval_true_of_guard_rec M hM t T
+            htTrans a hTailNN hTailGuard
+        change
+          __smtx_model_eval M
+              (SmtTerm.and
+                (SmtTerm.not
+                  (SmtTerm.eq (__eo_to_smt t) (__eo_to_smt x)))
+                (__eo_to_smt_distinct_pairs (__eo_to_smt t) a)) =
+            SmtValue.Boolean true
+        rw [RuleProofs.model_eval_and_eq, hHeadEval, hTailEval]
+        simp [__smtx_model_eval_and, SmtEval.native_and]
   | Term.Stuck, hElemNN, _ => by
       simp [__eo_to_smt_typed_list_elem_type] at hElemNN
   | Term.UOp _, hElemNN, _ => by
@@ -232,57 +182,45 @@ private theorem distinct_eval_true_of_guard_list
       __smtx_model_eval M (__eo_to_smt_distinct xs) =
         SmtValue.Boolean true
   | Term.Apply f a, hElemNN, hGuard => by
-      cases f with
-      | UOp op =>
-          cases op with
-          | _at__at_TypedList_nil =>
-              change __smtx_model_eval M (SmtTerm.Boolean true) =
-                SmtValue.Boolean true
-              rw [RuleProofs.model_eval_boolean_eq]
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-      | Apply g x =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hElemNN with
-                    ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
-                  have hxTrans : RuleProofs.eo_has_smt_translation x := by
-                    simpa [RuleProofs.eo_has_smt_translation] using hHeadNN
-                  have hOuter :
-                      __eo_ite (__are_distinct_terms_list_rec x a T)
-                          (__are_distinct_terms_list a T)
-                          (Term.Boolean false) =
-                        Term.Boolean true :=
-                    are_distinct_terms_list_cons_true hGuard
-                  rcases eo_ite_then_false_eq_true hOuter with
-                    ⟨hPairsGuard, hTailGuard⟩
-                  have hPairsEval :
-                      __smtx_model_eval M
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt x) a) =
-                        SmtValue.Boolean true :=
-                    distinct_pairs_eval_true_of_guard_rec M hM x T
-                      hxTrans a hTailNN hPairsGuard
-                  have hTailEval :
-                      __smtx_model_eval M (__eo_to_smt_distinct a) =
-                        SmtValue.Boolean true :=
-                    distinct_eval_true_of_guard_list M hM T
-                      a hTailNN hTailGuard
-                  change
-                    __smtx_model_eval M
-                        (SmtTerm.and
-                          (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
-                          (__eo_to_smt_distinct a)) =
-                      SmtValue.Boolean true
-                  rw [RuleProofs.model_eval_and_eq, hPairsEval, hTailEval]
-                  simp [__smtx_model_eval_and, SmtEval.native_and]
-              | _ =>
-                  simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-          | _ =>
-              simp [__eo_to_smt_typed_list_elem_type] at hElemNN
-      | _ =>
-          simp [__eo_to_smt_typed_list_elem_type] at hElemNN
+      -- Only a `nil` or a `cons` has an element type.
+      rcases TranslationProofs.eo_to_smt_typed_list_nil_or_cons_of_elem_type_ne_none hElemNN with
+        ⟨U, hXs⟩ | ⟨x, a', hXs⟩
+      · obtain ⟨rfl, -⟩ := Term.Apply.inj hXs
+        change __smtx_model_eval M (SmtTerm.Boolean true) =
+          SmtValue.Boolean true
+        rw [RuleProofs.model_eval_boolean_eq]
+      · obtain ⟨rfl, -⟩ := Term.Apply.inj hXs
+        rcases typed_list_elem_type_cons_parts x a hElemNN with
+          ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
+        have hxTrans : RuleProofs.eo_has_smt_translation x := by
+          simpa [RuleProofs.eo_has_smt_translation] using hHeadNN
+        have hOuter :
+            __eo_ite (__are_distinct_terms_list_rec x a T)
+                (__are_distinct_terms_list a T)
+                (Term.Boolean false) =
+              Term.Boolean true :=
+          are_distinct_terms_list_cons_true hGuard
+        rcases eo_ite_then_false_eq_true hOuter with
+          ⟨hPairsGuard, hTailGuard⟩
+        have hPairsEval :
+            __smtx_model_eval M
+                (__eo_to_smt_distinct_pairs (__eo_to_smt x) a) =
+              SmtValue.Boolean true :=
+          distinct_pairs_eval_true_of_guard_rec M hM x T
+            hxTrans a hTailNN hPairsGuard
+        have hTailEval :
+            __smtx_model_eval M (__eo_to_smt_distinct a) =
+              SmtValue.Boolean true :=
+          distinct_eval_true_of_guard_list M hM T
+            a hTailNN hTailGuard
+        change
+          __smtx_model_eval M
+              (SmtTerm.and
+                (__eo_to_smt_distinct_pairs (__eo_to_smt x) a)
+                (__eo_to_smt_distinct a)) =
+            SmtValue.Boolean true
+        rw [RuleProofs.model_eval_and_eq, hPairsEval, hTailEval]
+        simp [__smtx_model_eval_and, SmtEval.native_and]
   | Term.Stuck, hElemNN, _ => by
       simp [__eo_to_smt_typed_list_elem_type] at hElemNN
   | Term.UOp _, hElemNN, _ => by
@@ -350,76 +288,13 @@ private theorem distinct_true_shape_of_typeof_bool
   intro hTy
   have hProg : __eo_prog_distinct_true a1 ≠ Term.Stuck :=
     term_ne_stuck_of_typeof_bool hTy
-  cases a1 with
-  | Apply f rhs =>
-      cases rhs with
-      | Boolean b =>
-          cases b with
-          | true =>
-              cases f with
-              | Apply g lhs =>
-                  cases g with
-                  | UOp op =>
-                      cases op with
-                      | eq =>
-                          cases lhs with
-                          | Apply d xs =>
-                              cases d with
-                              | UOp op =>
-                                  cases op with
-                                  | distinct =>
-                                      let guard :=
-                                        __are_distinct_terms_list xs
-                                          (__typed_list_element_type
-                                            (__eo_typeof xs))
-                                      have hReq :
-                                          __eo_requires guard
-                                            (Term.Boolean true)
-                                            (Term.Apply
-                                              (Term.Apply (Term.UOp UserOp.eq)
-                                                (Term.Apply (Term.UOp UserOp.distinct) xs))
-                                              (Term.Boolean true)) ≠
-                                            Term.Stuck := by
-                                        simpa [__eo_prog_distinct_true, guard]
-                                          using hProg
-                                      have hGuard : guard = Term.Boolean true :=
-                                        _root_.eo_requires_arg_eq_of_ne_stuck hReq
-                                      refine ⟨xs, rfl, ?_, ?_⟩
-                                      · simpa [guard] using hGuard
-                                      · intro hStuck
-                                        have : guard = Term.Stuck := by
-                                          simpa [guard] using hStuck
-                                        rw [hGuard] at this
-                                        cases this
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | false =>
-              exfalso
-              apply hProg
-              cases f <;> simp [__eo_prog_distinct_true]
-      | _ =>
-          exfalso
-          apply hProg
-          cases f <;> simp [__eo_prog_distinct_true]
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Only the program's first arm is not `Stuck`; its `requires` guard is `true`.
+  unfold __eo_prog_distinct_true at hProg
+  split at hProg
+  · rename_i xs
+    have hGuard := _root_.eo_requires_arg_eq_of_ne_stuck hProg
+    exact ⟨xs, rfl, hGuard, by simp [hGuard]⟩
+  · exact absurd rfl hProg
 
 private theorem prog_distinct_true_eq_arg_of_typeof_bool
     (a1 : Term) :

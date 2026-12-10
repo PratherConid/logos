@@ -23,14 +23,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option maxHeartbeats 10000000
 
-private theorem eo_eq_true_eq {x y : Term} :
-    __eo_eq x y = Term.Boolean true -> x = y := by
-  intro h
-  cases x <;> cases y <;>
-    simp [__eo_eq, native_teq] at h ⊢
-  all_goals
-    simpa [eq_comm, and_left_comm, and_assoc] using h
-
 private theorem eq_args_of_prog_dt_inst_ne_stuck
     (a1 : Term) :
     __eo_prog_dt_inst a1 ≠ Term.Stuck ->
@@ -42,69 +34,17 @@ private theorem eq_args_of_prog_dt_inst_ne_stuck
       __mk_dt_inst_prem prem x ≠ Term.Stuck ∧
       __eo_prog_dt_inst a1 = a1 := by
   intro hProg
-  cases a1 with
-  | Apply f rhs =>
-      cases f with
-      | Apply g prem =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  cases rhs with
-                  | Apply rhsF t =>
-                      cases rhsF with
-                      | Apply rhsG x =>
-                          cases rhsG with
-                          | UOp rhsOp =>
-                              cases rhsOp with
-                              | eq =>
-                                  let body :=
-                                    Term.Apply
-                                      (Term.Apply (Term.UOp UserOp.eq) prem)
-                                      (Term.Apply
-                                        (Term.Apply (Term.UOp UserOp.eq) x) t)
-                                  have hReq :
-                                      __eo_requires (__mk_dt_inst_prem prem x) t
-                                          body ≠ Term.Stuck := by
-                                    simpa [__eo_prog_dt_inst, body] using hProg
-                                  have hMk : __mk_dt_inst_prem prem x = t :=
-                                    eo_requires_eq_of_ne_stuck _ _ _ hReq
-                                  have hMkNe :
-                                      __mk_dt_inst_prem prem x ≠ Term.Stuck := by
-                                    intro hStuck
-                                    apply hReq
-                                    simp [__eo_requires, hStuck, native_ite,
-                                      native_teq, native_not, SmtEval.native_not]
-                                  have hReqEq :
-                                      __eo_requires (__mk_dt_inst_prem prem x) t
-                                          body = body :=
-                                    eo_requires_eq_result_of_ne_stuck _ _ _ hReq
-                                  refine ⟨prem, x, t, rfl, hMk, hMkNe, ?_⟩
-                                  simpa [__eo_prog_dt_inst, body] using hReqEq
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  unfold __eo_prog_dt_inst at hProg
+  split at hProg
+  · next prem x t =>
+      have hMkNe : __mk_dt_inst_prem prem x ≠ Term.Stuck := by
+        intro hStuck
+        apply hProg
+        simp [__eo_requires, hStuck, native_ite, native_teq, native_not, SmtEval.native_not]
+      -- `hProg` is the `__eo_requires` guard; the program's equation is its result.
+      exact ⟨prem, x, t, rfl, eo_requires_eq_of_ne_stuck _ _ _ hProg, hMkNe,
+        eo_requires_eq_result_of_ne_stuck _ _ _ hProg⟩
+  · exact absurd rfl hProg
 
 private theorem mk_dt_inst_prem_cases (prem x : Term) :
     __mk_dt_inst_prem prem x ≠ Term.Stuck ->
@@ -126,19 +66,18 @@ private theorem mk_dt_inst_prem_cases (prem x : Term) :
   · exact absurd rfl hNe'
   · left
     refine ⟨rfl, ?_⟩
-    rw [__mk_dt_inst_prem.eq_def]
-    split <;> simp_all
+    simp only [__mk_dt_inst_prem]
   · right
     rename_i c x' _
     have hXX : x' = x :=
-      eo_eq_true_eq (eo_requires_eq_of_ne_stuck _ _ _ hNe')
+      (support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ hNe')).symm
     subst hXX
     refine ⟨c, rfl, ?_⟩
     have hVal :
         __mk_dt_inst_prem (Term.Apply (Term.UOp1 UserOp1.is c) x') x' =
           __eo_requires (__eo_eq x' x') (Term.Boolean true)
             (__mk_dt_inst (__eo_typeof x') c x') := by
-      cases x' <;> first | rfl | exact absurd rfl hx
+      simp only [__mk_dt_inst_prem]
     rw [hVal]
     exact eo_requires_eq_result_of_ne_stuck _ _ _ hNe'
   · exact absurd rfl hNe'
@@ -239,11 +178,6 @@ private theorem smt_typeof_dt_cons_rec_non_none_implies_lt
       have ih := smt_typeof_dt_cons_rec_non_none_implies_lt T (d := d) (i := i) h'
       simpa [smtDatatypeNumCtorsLocal] using Nat.succ_lt_succ ih
 
-private theorem eo_mk_apply_of_ne_stuck {f x : Term}
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
-
 private theorem datatype_constructors_rec_ne_stuck
     (s : native_String) (root : DatatypeDecl) :
     ∀ current start,
@@ -257,7 +191,7 @@ private theorem datatype_constructors_rec_ne_stuck
       change
         __eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s root start)) tail ≠
           Term.Stuck
-      rw [eo_mk_apply_of_ne_stuck (by simp) hTail]
+      rw [eo_mk_apply_apply_eq (by simp) hTail]
       simp
 
 private theorem datatype_constructors_rec_is_list
@@ -266,10 +200,8 @@ private theorem datatype_constructors_rec_is_list
       __eo_is_list Term.__eo_List_cons
         (__eo_datatype_constructors_rec s root current start) =
         Term.Boolean true
-  | Datatype.null, start => by
-      simp [__eo_datatype_constructors_rec, __eo_is_list, __eo_get_nil_rec,
-        __eo_is_list_nil, __eo_is_ok, __eo_requires,native_ite,
-        native_teq, native_not, SmtEval.native_not]
+  -- By computation: `simp [__eo_is_list_nil]` would make all its equation lemmas here.
+  | Datatype.null, start => rfl
   | Datatype.sum c d, start => by
       let tail := __eo_datatype_constructors_rec s root d (Nat.succ start)
       have hTailNe : tail ≠ Term.Stuck :=
@@ -286,7 +218,7 @@ private theorem datatype_constructors_rec_is_list
           (__eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s root start))
             tail) =
           Term.Boolean true
-      rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+      rw [eo_mk_apply_apply_eq (by simp) hTailNe]
       simp [__eo_is_list, __eo_get_nil_rec,__eo_is_ok,
         __eo_requires,native_ite, native_teq, native_not,
         SmtEval.native_not,hTailGet]
@@ -313,7 +245,7 @@ private theorem datatype_constructors_find_rec_self
                 (Term.Apply Term.__eo_List_cons (Term.DtCons s root start)) tail)
               (Term.DtCons s root (start + 0)) (Term.Numeral k) =
               Term.Numeral (k + 0)
-          rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__eo_list_find_rec, __eo_eq, native_ite, native_teq]
       | succ rel =>
           have hltTail : rel < smtDatatypeNumCtorsLocal (__eo_to_smt_datatype d) := by
@@ -338,7 +270,7 @@ private theorem datatype_constructors_find_rec_self
               (Term.DtCons s root (start + Nat.succ rel)) (Term.Numeral k) =
               Term.Numeral (k + Nat.succ rel)
           rw [hIdx]
-          rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__eo_list_find_rec, __eo_add, __eo_eq, native_ite,
             native_teq,hIdxNe]
           simpa [native_zplus, Int.add_assoc, Int.add_comm, Int.add_left_comm]
@@ -409,7 +341,7 @@ private theorem assoc_nil_nth_datatype_constructors_nth
                 (Term.Apply Term.__eo_List_cons (Term.DtCons s root start)) tail)
               (Term.Numeral 0) =
               Term.DtCons s root (start + 0)
-          rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__assoc_nil_nth, __eo_eq, native_ite, native_teq]
       | succ rel =>
           have hltTail : rel < smtDatatypeNumCtorsLocal (__eo_to_smt_datatype d) := by
@@ -428,7 +360,7 @@ private theorem assoc_nil_nth_datatype_constructors_nth
               (Term.Numeral (Nat.succ rel)) =
               Term.DtCons s root (start + Nat.succ rel)
           rw [hIdx]
-          rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           rw [assoc_nil_nth_cons_succ (Term.DtCons s root start) tail rel]
           exact ih
 
@@ -474,19 +406,18 @@ private theorem tester_ctor_translation_of_non_none
         SmtType.None ->
     ∃ s d i, __eo_to_smt c = SmtTerm.DtCons s d i := by
   intro hNN
-  cases hC : __eo_to_smt c with
-  | DtCons s d i =>
-      exact ⟨s, d, i, rfl⟩
-  | _ =>
-      exfalso
-      apply hNN
-      change
-        __smtx_typeof
-            (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt c))
-              (__eo_to_smt t)) =
-          SmtType.None
-      rw [hC]
-      simp [__eo_to_smt_tester, TranslationProofs.typeof_apply_none_eq]
+  by_cases hC : ∃ s d i, __eo_to_smt c = SmtTerm.DtCons s d i
+  · exact hC
+  · exfalso
+    apply hNN
+    change
+      __smtx_typeof
+          (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt c))
+            (__eo_to_smt t)) =
+        SmtType.None
+    -- No constructor, so the tester is the catch-all `None`.
+    simp only [not_exists] at hC
+    simp [__eo_to_smt_tester, TranslationProofs.typeof_apply_none_eq]
 
 private theorem smt_datatype_dt_wf_rec_of_typeof
     (x : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -860,73 +791,6 @@ private theorem smt_model_eval_not_notvalue_of_non_none
   rw [← hPres, hNot]
   simp [__smtx_typeof_value]
 
-private theorem smtx_model_eval_eq_is_boolean (v1 v2 : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq v1 v2 = SmtValue.Boolean b :=
-  bool_value_canonical (typeof_value_model_eval_eq_value v1 v2)
-
-private theorem vsm_apply_ext_aux :
-    ∀ (n : Nat) (v w : SmtValue),
-      vsm_num_apply_args v = n ->
-      __smtx_apply_head_value v = __smtx_apply_head_value w ->
-      vsm_num_apply_args v = vsm_num_apply_args w ->
-      (∀ j, j < vsm_num_apply_args v ->
-        __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-          __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) ->
-      v = w := by
-  intro n
-  induction n with
-  | zero =>
-      intro v w hv hHead hCount _hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      all_goals
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        simp [__smtx_apply_head_value] at hHead ⊢
-        all_goals try exact hHead
-  | succ n ih =>
-      intro v w hv hHead hCount hArgs
-      cases v <;> simp [vsm_num_apply_args] at hv
-      case Apply f a =>
-        cases w <;> simp [vsm_num_apply_args] at hCount
-        case Apply g b =>
-          have hCountFG : vsm_num_apply_args f = vsm_num_apply_args g := hCount
-          have hLast :
-              __smtx_apply_arg_nth_value (SmtValue.Apply f a) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply f a)) =
-                __smtx_apply_arg_nth_value (SmtValue.Apply g b) (vsm_num_apply_args f)
-                  (vsm_num_apply_args (SmtValue.Apply g b)) :=
-            hArgs (vsm_num_apply_args f) (by simp [vsm_num_apply_args])
-          have hab : a = b := by
-            simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG, SmtEval.native_nateq, native_ite] using hLast
-          have hfg : f = g := by
-            apply ih f g hv
-            · simpa [__smtx_apply_head_value] using hHead
-            · exact hCountFG
-            · intro j hj
-              have hjTop : j < vsm_num_apply_args (SmtValue.Apply f a) := by
-                simp [vsm_num_apply_args]
-                exact Nat.lt_succ_of_lt hj
-              have hArg := hArgs j hjTop
-              have hNeF : j ≠ vsm_num_apply_args f := by omega
-              have hNeG : j ≠ vsm_num_apply_args g := by
-                intro hEq
-                apply hNeF
-                rw [hCountFG, hEq]
-              simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
-                SmtEval.native_nateq, native_ite, hNeF, hNeG] using hArg
-          subst hfg
-          subst hab
-          rfl
-
-private theorem vsm_apply_ext
-    (v w : SmtValue)
-    (hHead : __smtx_apply_head_value v = __smtx_apply_head_value w)
-    (hCount : vsm_num_apply_args v = vsm_num_apply_args w)
-    (hArgs : ∀ j, j < vsm_num_apply_args v ->
-      __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
-        __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) :
-    v = w :=
-  vsm_apply_ext_aux (vsm_num_apply_args v) v w rfl hHead hCount hArgs
-
 private def dtSelectorApps
     (s : native_String) (root : DatatypeDecl) (n : native_Nat) (X : SmtTerm) :
     Datatype -> native_Nat -> native_Nat -> List SmtTerm
@@ -1275,11 +1139,8 @@ private theorem dt_inst_dtcons_interprets
           __mk_dt_inst_rec (__eo_dt_selectors (Term.DtCons s d i)) x
             (Term.DtCons s d i) := by
       rw [hXType]
-      cases x
-      case Stuck =>
-        exact False.elim (hxNe rfl)
-      all_goals
-        simp [__mk_dt_inst, __dt_get_selectors, hCtorNth]
+      -- `simp` proves `x ≠ Stuck` for the generic arm from `hxNe`.
+      simp [__mk_dt_inst, __dt_get_selectors, hCtorNth]
     let args := dtSelectorApps s d i X (__eo_dd_resolve s d) i 0
     have hMkTrans :
         T =
@@ -1398,7 +1259,7 @@ private theorem dt_inst_dtcons_interprets
             (v := __smtx_model_eval M X) hHead hEvalXTy
         simpa [DB] using hCountSub
       have hEvalEq : __smtx_model_eval M T = __smtx_model_eval M X := by
-        apply vsm_apply_ext
+        apply smt_value_apply_ext
         · rw [hEvalTHead]
           exact hHead.symm
         · rw [hCountT, hCountX]
@@ -1452,7 +1313,7 @@ private theorem dt_inst_dtcons_interprets
           __smtx_model_eval_eq (__smtx_model_eval M X)
               (__smtx_model_eval M T) =
             SmtValue.Boolean false := by
-        rcases smtx_model_eval_eq_is_boolean
+        rcases RuleProofs.eval_eq_boolean
             (__smtx_model_eval M X) (__smtx_model_eval M T) with
           ⟨b, hb⟩
         cases b
@@ -1677,12 +1538,8 @@ private theorem dt_inst_tester_interprets
             change __smtx_typeof SmtTerm.None =
               SmtType.Datatype cs (__eo_to_smt_datatype_decl d0) at hXTy
             simp at hXTy
-          cases x
-          case Stuck =>
-            exact False.elim (hxNe rfl)
-          all_goals
-            simp [__mk_dt_inst, __dt_get_selectors, hSelNil, hCtorNth,
-              __mk_dt_inst_rec]
+          simp [__mk_dt_inst, __dt_get_selectors, hSelNil, hCtorNth,
+            __mk_dt_inst_rec]
         exact hMk.symm.trans hMk'
       rw [hMkBare]
       exact dt_inst_bare_dtcons_interprets M hM x cs d0 ci
@@ -1757,10 +1614,8 @@ private theorem dt_inst_tester_interprets
             (__eo_to_smt_tuple_decl
               (SmtDatatype.sum SmtDatatypeCons.unit SmtDatatype.null)) at hXTy
         simp at hXTy
-      cases x <;> simp [__mk_dt_inst] at hMk ⊢
-      case Stuck =>
-        exact False.elim (hxNe rfl)
-      all_goals exact hMk.symm
+      simp [__mk_dt_inst] at hMk
+      exact hMk.symm
     rw [hMkUnit]
     exact dt_inst_tuple_unit_interprets M hM x hXTy
       (by simpa [lhs, rhs, hMkUnit] using hFormulaBool)

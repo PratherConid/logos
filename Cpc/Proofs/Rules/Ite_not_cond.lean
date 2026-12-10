@@ -25,24 +25,11 @@ private theorem prog_ite_not_cond_eq_of_ne_stuck (c1 x1 y1 : Term) :
   -- of the equation lemma for the main arm from `hC1`, `hX1`, `hY1`.
   simp [__eo_prog_ite_not_cond]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
 private theorem eo_typeof_not_arg_of_bool (A : Term) :
     __eo_typeof_not A = Term.Bool ->
     A = Term.Bool := by
   intro hTy
   cases A <;> simp [__eo_typeof_not] at hTy ⊢
-
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
 
 private theorem args_of_prog_ite_not_cond_bool (c1 x1 y1 : Term) :
     c1 ≠ Term.Stuck ->
@@ -58,13 +45,13 @@ private theorem args_of_prog_ite_not_cond_bool (c1 x1 y1 : Term) :
       (__eo_typeof y1))
     (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof y1) (__eo_typeof x1)) =
     Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same
+  rcases RuleProofs.eo_typeof_eq_bool_same
       (__eo_typeof_ite (__eo_typeof_not (__eo_typeof c1)) (__eo_typeof x1)
         (__eo_typeof y1))
       (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof y1) (__eo_typeof x1))
       hTy with
     ⟨_hSides, hLeftNonStuck⟩
-  rcases eo_typeof_ite_args_of_ne_stuck
+  rcases RuleProofs.eo_typeof_ite_args_of_ne_stuck
       (__eo_typeof_not (__eo_typeof c1)) (__eo_typeof x1) (__eo_typeof y1)
       hLeftNonStuck with
     ⟨hNotCType, hBranchTypes, hXTypeNonStuck⟩

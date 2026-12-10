@@ -43,67 +43,12 @@ private abbrev rhs (s c1 c2 : Term) : Term :=
 private abbrev concl (s c1 c2 : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (lhs s c1 c2)) (rhs s c1 c2)
 
-private theorem eo_requires_eq_result_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck -> __eo_requires x y z = z := by
-  intro h
-  by_cases hxy : x = y
-  · subst y
-    by_cases hx : x = Term.Stuck
-    · subst x
-      simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not] at h
-    · simp [__eo_requires, hx, native_ite, native_teq, native_not, SmtEval.native_not]
-  · simp [__eo_requires, hxy, native_ite, native_teq] at h
-
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_eq_true {t s : Term} (h : __eo_eq t s = Term.Boolean true) :
-    s = t := by
-  unfold __eo_eq at h
-  split at h
-  · exact absurd h (by simp)
-  · exact absurd h (by simp)
-  · simp only [Term.Boolean.injEq, native_teq] at h
-    exact of_decide_eq_true h
-
-private theorem eo_typeof_eq_bool_operands_not_stuck (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · exact ⟨hA, hB⟩
-
-private theorem eo_and_eq_true {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true ∧ y = Term.Boolean true := by
-  unfold __eo_and at h
-  split at h
-  · rename_i b1 b2
-    simp only [Term.Boolean.injEq, SmtEval.native_and, Bool.and_eq_true] at h
-    exact ⟨by rw [h.1], by rw [h.2]⟩
-  · rename_i w1 n1 w2 n2
-    simp only [__eo_requires, native_ite] at h
-    split at h
-    · split at h <;> exact absurd h (by simp)
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
-
 private theorem eqs_of_eo_and2_eq_true
     (x1 y1 x2 y2 : Term)
     (h : __eo_and (__eo_eq x1 y1) (__eo_eq x2 y2) = Term.Boolean true) :
     y1 = x1 ∧ y2 = x2 := by
-  rcases eo_and_eq_true h with ⟨h1, h2⟩
-  exact ⟨eo_eq_eq_true h1, eo_eq_eq_true h2⟩
+  rcases eo_and_eq_true_both h with ⟨h1, h2⟩
+  exact ⟨support_eq_of_eo_eq_true _ _ h1, support_eq_of_eo_eq_true _ _ h2⟩
 
 private theorem eo_typeof_str_in_re_args_of_ne_stuck (A B : Term)
     (h : __eo_typeof_str_in_re A B ≠ Term.Stuck) :
@@ -148,8 +93,8 @@ private theorem prog_form (s c1 c2 P1 P2 : Term)
   · rename_i heqP1 heqP2
     injection heqP1 with hP1
     injection heqP2 with hP2
-    have hReqArg := eo_requires_arg_eq_of_ne_stuck hNe
-    have hReqEq := eo_requires_eq_result_of_ne_stuck _ _ _ hNe
+    have hReqArg := eo_requires_args_eq hNe
+    have hReqEq := eo_requires_result_eq _ _ _ hNe
     rcases eqs_of_eo_and2_eq_true _ _ _ _ hReqArg with ⟨hc1, hc2⟩
     rw [hc1] at hP1
     rw [hc2] at hP2
@@ -577,12 +522,7 @@ by
                                   __eo_typeof
                                       (StrInReRangeElimProof.lhs a1 a2 a3) ≠
                                     Term.Stuck :=
-                                (StrInReRangeElimProof.eo_typeof_eq_bool_operands_not_stuck
-                                  (__eo_typeof
-                                    (StrInReRangeElimProof.lhs a1 a2 a3))
-                                  (__eo_typeof
-                                    (StrInReRangeElimProof.rhs a1 a2 a3))
-                                  hConclTy).1
+                                (RuleProofs.eo_typeof_eq_bool_same _ _ hConclTy).2
                               have hA1Ty :
                                   __eo_typeof a1 = Term.Apply Term.Seq Term.Char := by
                                 change __eo_typeof_str_in_re (__eo_typeof a1)

@@ -17,14 +17,22 @@ already said it.
     - use a lemma that states the shape a hypothesis forces.
 - **`first` cascades after `cases op`.** `cases op <;> first | tac₁ | tac₂ | …` tries every
   alternative on every operator. Route each operator to its tactic with `case …`, or use one
-  `simp` that closes them all.
+  `simp` that closes them all. When the cascade only reaches a function's catch-all arm (`cases t`
+  over all 149 `SmtTerm` constructors), use `simp only [f]` with the arm's side conditions from
+  the hypotheses instead (0.8 s to 0.01 s).
 - **Match arms that repeat the catch-all.** Delete them: the catch-all's proof covers those cases.
   `Cong/TypeSpine` and `Cong/TrueSpine` had about 200 such arms.
 - **A catch-all `simp_all` after `split`.** The last arm carries one negated-pattern hypothesis
   per earlier arm, and `simp_all` rewrites with all of them. Use `split at *` without `<;>
-  simp_all`, and close each arm directly (`case h_1 => exact absurd rfl hne`).
+  simp_all`, and close each arm directly (`next => exact absurd rfl hne`; `case h_1` is a
+  generated name).
 - **A recursive catch-all that redoes the case analysis.** Replace it with one
   `unfold f at h; split at h`.
+- **Nested patterns.** A nested constructor pattern on an indexed inductive predicate
+  (`| _, .cons h (.cons h2 t)`, with `Term` indices) splits on `Term`'s constructors while it
+  compiles (`Meta.IndPredBelow.match` in the profile): match one level and `cases` the rest.
+  Nested `Term` patterns in a recursive theorem's `match` do the same (`Meta.Match.match`): use a
+  lemma that states the shape.
 
 ## Equation lemmas made on demand
 
@@ -49,18 +57,36 @@ already said it.
     this for `__str_re_consume_rec`: Semantics, Reverse and Normalization no longer make the
     lemmas. State each arm as Lean does (`let`s unfolded), so that it can replace an `eq_N`
     rewrite as is.
+  - The arms that many modules need are stated once in `Cpc/Proofs/EoArms.lean` (namespace
+    `Eo`, imported through `Proofs/TermCompat.lean`, Cpc only): those of `__eo_nil`,
+    `__eo_is_list_nil`, `__eo_list_concat_rec` and `__re_flatten`, and small facts about
+    `__eo_mk_apply`, `__eo_requires`, `__eo_and` and `__eo_eq`. Rewrite with those instead of
+    `simp [__eo_nil]`, and add a missing arm there rather than a private copy.
+- **`simp [f]` in many goals:** for a large `f`, `simp [f]` also adds all of `f`'s equation
+  lemmas to its simp set in every goal it runs on. After `cases x <;>` or in a `first` cascade,
+  use the named arm, or `unfold f` and then `simp`.
 - **Replacing an `f.eq_N` rewrite:** use `simp only [f]`, not `rw [f]`. `rw [f]` tries `f`'s
   equations one by one until one applies, which is slow for a large generated match:
   `Cong/TrueSpine` took 14 s with `rw [__smtx_model_eval]`, and 6 s with `eq_N` or
   `simp only`.
+- **`rfl` through `__eo_ite`:** an `rfl` that has to reduce nested `__eo_ite` through
+  `native_teq` decides `Term` equality by unfolding (1.4 s). Use `simp only` with the definitions
+  and `eo_ite_true`.
 - **Match splitters of generated programs.** A program that matches many discriminants at once
   has a large splitter: 16 in `Rules/Bv_extract_mult_leading_bit`, at 43 s. The fix is in the
   generator: split the `Stuck` checks out of the large match.
 
 ## Recursion and induction
 
-- **The default `decreasing_tactic`** run on hundreds of recursive calls. Use
-  `decreasing_by all_goals (subst_vars; first | assumption | simp +arith)`.
+- **The default `decreasing_tactic`** run on hundreds of recursive calls. Give a
+  `decreasing_by`, such as `all_goals (subst_vars; first | assumption | simp +arith)`.
+  - A mutual block with no `termination_by` whose recursion is structural in fact: say so, with
+    `termination_by structural x => x` (2.2 s to 0.3 s). Otherwise Lean guesses a measure and runs
+    the default tactic on every call.
+  - `subst_vars` on a large context forces big terms into normal form (3.1 s): rewrite with the
+    case hypotheses (`simp only [*]`), then use the measure lemma.
+  - `simp +arith` can add `Classical.choice` to the axioms; `simp only [Term.Apply.sizeOf_spec];
+    omega` doesn't. Compare the axioms before and after.
 - **A recursive call in a tactic `let`.** The value stays in every later goal. Use `have`.
 - **An induction hypothesis rebuilt in every arm**, by running `simp` or `omega` on `sizeOf` again
   each time. Build it once, before `cases`.
@@ -75,6 +101,12 @@ already said it.
 ## Other
 
 - **`injection` in a large context.** Use `Ctor.inj h`.
+- **Tactics that scan the whole context.** On a large context these are slow for a small goal:
+  - `contradiction` tries every hypothesis (1.2 s): name the impossible one and `cases` it.
+  - `norm_cast` ends with `try trivial`, which runs `contradiction` (1.8 s): rewrite with the cast
+    lemmas, such as `Int.natCast_add`.
+  - `omega` takes in every arithmetic hypothesis (1.7 s and 3.8 s for `rs.length - 1 =
+    bs.length`): rewrite directly, such as `rw [hLen, ← hxs, Nat.add_sub_cancel]`.
 
 ## Pitfalls
 

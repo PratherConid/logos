@@ -29,8 +29,8 @@ theorem eo_typeof_array_deq_diff_arg_types_of_ne_stuck
   split at h
   next I E J F =>
     have hAnd := support_eo_requires_cond_eq_of_non_stuck h
-    obtain rfl := support_eq_of_eo_eq_true I J (eo_and_eq_true_cases hAnd).1
-    obtain rfl := support_eq_of_eo_eq_true E F (eo_and_eq_true_cases hAnd).2
+    obtain rfl := support_eq_of_eo_eq_true I J (eo_and_eq_true_both hAnd).1
+    obtain rfl := support_eq_of_eo_eq_true E F (eo_and_eq_true_both hAnd).2
     exact ⟨_, _, rfl, rfl⟩
   next => contradiction
 
@@ -80,22 +80,15 @@ theorem smt_array_deq_diff_non_none_of_eo_typeof_ne_stuck
         SmtType.None := by
     simpa [hXTy] using
       eo_to_smt_typeof_ne_none_of_has_smt_translation X hXTrans
-  have hArraySmt :
-      __eo_to_smt_type (Term.Apply (Term.Apply (Term.UOp UserOp.Array) I) E) =
-        SmtType.Map (__eo_to_smt_type I) (__eo_to_smt_type E) := by
-    cases hISmt : __eo_to_smt_type I <;>
-      cases hESmt : __eo_to_smt_type E <;>
-      simp [TranslationProofs.eo_to_smt_type_array, __smtx_typeof_guard,
-        native_ite, native_and, native_Teq, hISmt, hESmt] at hArrayNN ⊢
+  -- The array type's guards give both component types non-`None`; the
+  -- `map_diff` typing arm then needs only the index type.
+  have hINN := (TranslationProofs.eo_to_smt_type_array_args_non_none I E hArrayNN).1
+  have hArraySmt := TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none I E hArrayNN
   rw [hXSmt, hYSmt, hArraySmt]
   change
     __smtx_typeof (SmtTerm.map_diff (__eo_to_smt X) (__eo_to_smt Y)) ≠
       SmtType.None
   rw [typeof_map_diff_eq, hXSmt, hYSmt, hArraySmt]
-  cases hISmt : __eo_to_smt_type I <;>
-    cases hESmt : __eo_to_smt_type E <;>
-      simp [TranslationProofs.eo_to_smt_type_array, __smtx_typeof_map_diff,
-        __smtx_typeof_guard, native_ite, native_and, native_Teq, hISmt, hESmt]
-      at hArrayNN ⊢
+  simp [__smtx_typeof_map_diff, native_ite, native_and, native_Teq, hINN]
 
 end SubstitutePreservationSupport

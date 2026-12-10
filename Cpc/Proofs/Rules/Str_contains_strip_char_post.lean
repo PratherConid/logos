@@ -198,7 +198,7 @@ private theorem facts
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_str_suffixof_eq,
-          hSEval, hWholeEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+          hSEval, hWholeEval, RuleProofs.model_eval_boolean_eq]
           at hEval
         generalize hV : __smtx_model_eval_str_suffixof (SmtValue.Seq ss)
           (SmtValue.Seq sw) = v at hEval

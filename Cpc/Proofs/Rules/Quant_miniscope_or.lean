@@ -156,31 +156,13 @@ private theorem smtx_type_wf_of_exists_cons_bool
   exact smtx_typeof_guard_wf_wf_of_non_none
     (__eo_to_smt_type T) SmtType.Bool hGuardNN
 
-/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
-and any other term, which translates to `None` whatever the body. -/
-private theorem eo_to_smt_exists_cases (xs : Term) :
-    xs = Term.__eo_List_nil ∨
-      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
-      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
-  by_cases hNil : xs = Term.__eo_List_nil
-  · exact Or.inl hNil
-  by_cases hCons :
-      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
-  · exact Or.inr (Or.inl hCons)
-  refine Or.inr (Or.inr fun F => ?_)
-  unfold __eo_to_smt_exists
-  split
-  · exact absurd rfl hNil
-  · exact absurd ⟨_, _, _, rfl⟩ hCons
-  · rfl
-
 private theorem smtx_typeof_eo_to_smt_exists_same_binders
     (xs : Term) (body body' : SmtTerm) :
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __smtx_typeof body' = SmtType.Bool ->
     __smtx_typeof (__eo_to_smt_exists xs body') = SmtType.Bool := by
   intro hTy hBody'
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · simpa [__eo_to_smt_exists] using hBody'
   · have hTail :
         __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
@@ -1005,24 +987,6 @@ private theorem miniToSmt_eval_eq_of_contains_atomic_term_list_free_rec_false_ma
   miniToSmt_eval_eq_of_contains_atomic_term_list_free_rec_false_mapped_lt
     (sizeOf t + 1) (by omega) hM hN hExcept hTy hNoFree hAgree
 
-private theorem eo_requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> x = y := by
-  intro h
-  unfold __eo_requires at h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [hxy, native_ite] at h
-
-private theorem eo_requires_result_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck -> __eo_requires x y z = z := by
-  intro h
-  unfold __eo_requires at h ⊢
-  by_cases hxy : native_teq x y = true
-  · by_cases hx : native_teq x Term.Stuck = true
-    · simp [hxy, hx, native_ite, SmtEval.native_not] at h
-    · simp [hxy, hx, native_ite, SmtEval.native_not]
-  · simp [hxy, native_ite] at h
-
 private theorem eo_ite_eq_true_cases (c t e : Term) :
     __eo_ite c t e = Term.Boolean true ->
     (c = Term.Boolean true ∧ t = Term.Boolean true) ∨
@@ -1036,12 +1000,6 @@ private theorem eo_ite_eq_true_cases (c t e : Term) :
     · subst hF
       exact Or.inr ⟨rfl, by simpa [__eo_ite, native_teq, native_ite] using h⟩
     · simp [__eo_ite, native_teq, native_ite, hT, hF] at h
-
-private theorem eo_eq_true_eq
-    {a b : Term}
-    (hEq : __eo_eq a b = Term.Boolean true) :
-  a = b :=
-  (support_eq_of_eo_eq_true a b hEq).symm
 
 private inductive MiniOr : Term -> Term -> Term -> Prop where
   | base :
@@ -1137,9 +1095,9 @@ private theorem mini_or_of_is_true
           (qor (qforall (qcons x2 ys) g) gs))
         hIte with
       hThen | hElse
-    · have hParts := eo_and_eq_true_cases hThen.1
-      have hxEq : x = x2 := eo_eq_true_eq hParts.1
-      have hfEq : f = g := eo_eq_true_eq hParts.2
+    · have hParts := eo_and_eq_true_both hThen.1
+      have hxEq : x = x2 := (support_eq_of_eo_eq_true _ _ hParts.1).symm
+      have hfEq : f = g := (support_eq_of_eo_eq_true _ _ hParts.2).symm
       subst x2
       subst g
       have hReqNe :
@@ -1155,12 +1113,12 @@ private theorem mini_or_of_is_true
           __contains_atomic_term_list_free_rec gs
               (qcons x Term.__eo_List_nil) Term.__eo_List_nil =
             Term.Boolean false :=
-        eo_requires_arg_eq_of_ne_stuck hReqNe
+        eo_requires_args_eq hReqNe
       have hTailGuard :
           __is_quant_miniscope_or xs (qor f fs)
               (qor (qforall ys f) gs) =
             Term.Boolean true := by
-        have hReqEq := eo_requires_result_eq_of_ne_stuck hReqNe
+        have hReqEq := eo_requires_result_eq _ _ _ hReqNe
         simpa [hThen.2] using hReqEq.symm
       exact MiniOr.peel hNoFree (ih hTailGuard)
     · exact mini_or_of_l3_true (qcons x xs) (qor f fs)
@@ -1208,7 +1166,7 @@ private theorem mini_or_of_is_true
         (__eo_l_1___is_quant_miniscope_or x (qor f fs) (qor g gs))
         hIte with
       hThen | hElse
-    · have hfg : f = g := eo_eq_true_eq hThen.1
+    · have hfg : f = g := (support_eq_of_eo_eq_true _ _ hThen.1).symm
       subst g
       have hReqNe :
           __eo_requires
@@ -1220,10 +1178,10 @@ private theorem mini_or_of_is_true
       have hNoFree :
           __contains_atomic_term_list_free_rec f x Term.__eo_List_nil =
             Term.Boolean false :=
-        eo_requires_arg_eq_of_ne_stuck hReqNe
+        eo_requires_args_eq hReqNe
       have hTailGuard :
           __is_quant_miniscope_or x fs gs = Term.Boolean true := by
-        have hReqEq := eo_requires_result_eq_of_ne_stuck hReqNe
+        have hReqEq := eo_requires_result_eq _ _ _ hReqNe
         simpa [hThen.2] using hReqEq.symm
       exact MiniOr.keep hNoFree (ihTail hTailGuard)
     · exact ihL1 (by simpa [qor] using hElse.2)
@@ -1271,7 +1229,7 @@ private theorem mini_or_of_is_true
           (qor f fs) (qor (qforall Term.__eo_List_nil g) gs))
         hIte with
       hThen | hElse
-    · have hfg : f = g := eo_eq_true_eq hThen.1
+    · have hfg : f = g := (support_eq_of_eo_eq_true _ _ hThen.1).symm
       subst g
       have hReqNe :
           __eo_requires
@@ -1283,10 +1241,10 @@ private theorem mini_or_of_is_true
       have hNoFree :
           __contains_atomic_term_list_free_rec f x Term.__eo_List_nil =
             Term.Boolean false :=
-        eo_requires_arg_eq_of_ne_stuck hReqNe
+        eo_requires_args_eq hReqNe
       have hTailGuard :
           __is_quant_miniscope_or x fs gs = Term.Boolean true := by
-        have hReqEq := eo_requires_result_eq_of_ne_stuck hReqNe
+        have hReqEq := eo_requires_result_eq _ _ _ hReqNe
         simpa [hThen.2] using hReqEq.symm
       exact MiniOr.keepNil hNoFree (ihTail hTailGuard)
     · exact ihL2 (by simpa [qor, qforall] using hElse.2)
@@ -1735,11 +1693,11 @@ private theorem quant_miniscope_or_shape_of_not_stuck
   -- The program's first arm, by definition.
   have hReq : __eo_requires guard (Term.Boolean true) body ≠ Term.Stuck := hProg
   have hGuard : guard = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReq
+    eo_requires_args_eq hReq
   have hProgEq :
       __eo_prog_quant_miniscope_or (quantMiniscopeOrFormula x F G) =
         quantMiniscopeOrFormula x F G :=
-    eo_requires_result_eq_of_ne_stuck hReq
+    eo_requires_result_eq _ _ _ hReq
   exact ⟨x, F, G, rfl, hGuard, hProgEq⟩
 
 private theorem quant_miniscope_or_formula_true

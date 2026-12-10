@@ -135,8 +135,10 @@ The arms this layer needs are given names: `model_eval_boolean_eq` and
 `typeof_boolean_eq` in `Proofs/ModelEval.lean`, and `typeof_none_eq` and
 `model_eval_and_eq` in `Proofs/Common.lean`. The rule proofs follow the same
 rule: the other arms of these two functions are named in `Proofs/SmtArms.lean`,
-and the arms of other definitions in the module that uses them, or in one all
-their users import. No Lean source in the repository names an arm by number,
+the arms of the EO functions of `Cpc/Logos.lean` that many rule proofs share in
+`Proofs/EoArms.lean` (Cpc only, so the checker-layer files that both packages
+share don't use it), and the arms of other definitions in the module that uses
+them, or in one all their users import. No Lean source in the repository names an arm by number,
 and `scripts/check-proof-modularity.sh` checks that. A new checker should adopt
 the same rule before its first proof, not after its second package.
 

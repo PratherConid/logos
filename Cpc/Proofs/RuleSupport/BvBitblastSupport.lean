@@ -28,24 +28,6 @@ private theorem term_ne_stuck_of_eval_boolean
   subst t
   cases h
 
-private theorem mk_apply_eq
-    {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  simp only [__eo_mk_apply]
-
-private theorem mk_apply_arg_ne_stuck
-    {f x : Term} (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    x ≠ Term.Stuck := by
-  rintro rfl
-  apply h
-  cases f <;> rfl
-
-private theorem mk_apply_fun_ne_stuck
-    {f x : Term} (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    f ≠ Term.Stuck := by
-  rintro rfl
-  exact h rfl
-
 private theorem pair_second_arg_ne_stuck
     {p : Term} (h : __pair_second p ≠ Term.Stuck) :
     p ≠ Term.Stuck := by
@@ -66,23 +48,8 @@ private theorem mk_from_bools_eq
         (__eo_mk_apply (Term.UOp UserOp._at_from_bools) head) tail =
       Term.Apply
         (Term.Apply (Term.UOp UserOp._at_from_bools) head) tail := by
-  rw [mk_apply_eq (by intro h; cases h) hh]
-  exact mk_apply_eq (by intro h; cases h) ht
-
-private theorem requires_refl (t result : Term) (ht : t ≠ Term.Stuck) :
-    __eo_requires t t result = result := by
-  simp [__eo_requires, native_teq, native_ite, native_not, ht]
-
-private theorem requires_result_ne_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) :
-    z ≠ Term.Stuck := by
-  rintro rfl
-  simp [__eo_requires, native_ite] at h
-
-private theorem eval_eq_is_boolean (x y : SmtValue) :
-    ∃ b : Bool, __smtx_model_eval_eq x y = SmtValue.Boolean b := by
-  unfold __smtx_model_eval_eq
-  split <;> exact ⟨_, rfl⟩
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hh]
+  exact eo_mk_apply_apply_eq (by intro h; cases h) ht
 
 /--
 The natural-number value of CPC's little-endian Boolean list. Its head is the
@@ -119,16 +86,12 @@ private theorem bitlist_syntax_of_get_nil (f a : Term)
     subst g
     apply BitListSyntax.cons
     apply ih
-    exact requires_result_ne_stuck h
+    exact eo_requires_result_ne_stuck h
   case case4 f nil hnilNe hnotApp =>
     have hnil := support_eo_requires_cond_eq_of_non_stuck h
-    cases nil <;> simp_all [__eo_is_list_nil]
     -- Only `Binary 0 0` is a `@from_bools` nil.
-    rename_i w n
-    by_cases hwn : w = 0 ∧ n = 0
-    · obtain ⟨rfl, rfl⟩ := hwn
-      exact BitListSyntax.nil
-    · simp [hwn] at hnil
+    rw [eo_is_list_nil_from_bools_nil_unique hnil]
+    exact BitListSyntax.nil
 
 theorem bitlist_syntax_of_is_list (a : Term)
     (h : __eo_is_list (Term.UOp UserOp._at_from_bools) a =
@@ -469,8 +432,8 @@ private theorem wrap_bool_eval {M : SmtModel} {c : Term} {b : Bool}
     intro h
     subst c
     cases hc
-  rw [mk_apply_eq (by intro h; cases h) hcNe]
-  rw [mk_apply_eq (by intro h; cases h)
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hcNe]
+  rw [eo_mk_apply_apply_eq (by intro h; cases h)
     (by intro h; cases h)]
   have hout :=
     BitListEval.cons c (Term.Binary 0 0) b [] hc
@@ -562,7 +525,7 @@ theorem bitblast_apply_unary_syntax (f a : Term)
   · exact BitListSyntax.nil
   · apply BitListSyntax.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
 
 theorem bitblast_apply_binary_same_length (f a b : Term)
     (h : __bv_bitblast_apply_binary f a b ≠ Term.Stuck) :
@@ -571,7 +534,7 @@ theorem bitblast_apply_binary_same_length (f a b : Term)
   · exact BitListsSameLength.nil
   · apply BitListsSameLength.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
 
 theorem bitblast_ult_rec_same_length (a b previous : Term)
     (h : __bv_bitblast_ult_rec a b previous ≠ Term.Stuck) :
@@ -669,7 +632,7 @@ theorem BitListEval.apply_not {M : SmtModel} {t : Term} {bs : List Bool}
         rw [hb]
         cases v <;> rfl
       simp only [__bv_bitblast_apply_unary]
-      rw [mk_apply_eq (by intro h; cases h) (BitListEval.ne_stuck ih)]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) (BitListEval.ne_stuck ih)]
       exact
         BitListEval.cons (Term.Apply (Term.UOp UserOp.not) b)
           (__bv_bitblast_apply_unary (Term.UOp UserOp.not) tail)
@@ -807,9 +770,9 @@ theorem BitListEval.apply_and {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           rw [bv_bitblast_apply_binary_from_bools_eq _ _ _ _ _
             (by intro h; cases h)]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean (eval_binary_and hax hby))]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hbt htail))]
           exact
             BitListEval.cons
@@ -837,9 +800,9 @@ theorem BitListEval.apply_or {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           rw [bv_bitblast_apply_binary_from_bools_eq _ _ _ _ _
             (by intro h; cases h)]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean (eval_binary_or hax hby))]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hbt htail))]
           exact
             BitListEval.cons
@@ -867,9 +830,9 @@ theorem BitListEval.apply_xor {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           rw [bv_bitblast_apply_binary_from_bools_eq _ _ _ _ _
             (by intro h; cases h)]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean (eval_binary_xor hax hby))]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hbt htail))]
           exact
             BitListEval.cons
@@ -897,9 +860,9 @@ theorem BitListEval.apply_eq {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           rw [bv_bitblast_apply_binary_from_bools_eq _ _ _ _ _
             (by intro h; cases h)]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean (eval_binary_eq hax hby))]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hbt htail))]
           exact
             BitListEval.cons
@@ -1022,7 +985,7 @@ theorem BitListEval.apply_ite {M : SmtModel}
                 Term.Stuck := by intro h; cases h
           rw [bv_bitblast_apply_ite_from_bools_eq _ _ _ _ _
             (term_ne_stuck_of_eval_boolean hc)]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hbt htail))]
           exact
             BitListEval.cons
@@ -1099,7 +1062,7 @@ private theorem bitblast_step_ite_eval {M : SmtModel}
       | cons y ytail yb ys hy hyt =>
           have htail : xs.length = ys.length := by simpa using hlen
           simp only [__bv_mk_bitblast_step_ite]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (BitListEval.ne_stuck (ih hyt htail))]
           exact BitListEval.cons _ _ _ _
             (eval_ite_bit hc hx hy) (ih hyt htail)
@@ -1152,7 +1115,7 @@ theorem BitListEval.concat {M : SmtModel}
   | cons head tail x xs hhead htail ih =>
       rw [bv_bitblast_concat_from_bools_eq b head tail
         (BitListEval.ne_stuck hb)]
-      rw [mk_apply_eq (by intro h; cases h) (BitListEval.ne_stuck ih)]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) (BitListEval.ne_stuck ih)]
       simpa using BitListEval.cons head (__bv_bitblast_concat tail b)
         x (xs ++ ys) hhead ih
 
@@ -1189,14 +1152,14 @@ private theorem BitListEval.get_nil {M : SmtModel}
       Term.Binary 0 0 := by
   induction h with
   | nil =>
-      exact requires_refl _ _ (by intro hh; cases hh)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)
   | cons head tail x xs hhead htail ih =>
       show
         __eo_requires (Term.UOp UserOp._at_from_bools)
             (Term.UOp UserOp._at_from_bools)
             (__eo_get_nil_rec (Term.UOp UserOp._at_from_bools) tail) =
           Term.Binary 0 0
-      rw [requires_refl _ _ (by intro hh; cases hh)]
+      rw [TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)]
       exact ih
 
 private theorem BitListEval.is_list {M : SmtModel}
@@ -1223,7 +1186,7 @@ theorem BitListEval.rev {M : SmtModel}
           (__eo_get_nil_rec (Term.UOp UserOp._at_from_bools) t)))
       xs.reverse
   rw [h.is_list, h.get_nil,
-    requires_refl _ _ (by intro hh; cases hh)]
+    TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)]
   simpa using h.rev_rec (BitListEval.nil (M := M))
 
 /-- The arm of `__bv_mk_bitblast_step_eq_rec` for `from_bools b a` and `from_bools b2 a2`. -/
@@ -1254,7 +1217,7 @@ theorem BitListEval.eq_rec_eval {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           have hrec := ih hbt htail
           rw [bv_mk_bitblast_step_eq_rec_from_bools_eq]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean hrec)]
           change
             __smtx_model_eval_and
@@ -1299,14 +1262,14 @@ private theorem BitListEval.eq_rec_get_nil {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           have hrec := hat.eq_rec_eval hbt htail
           rw [bv_mk_bitblast_step_eq_rec_from_bools_eq]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean hrec)]
           change
             __eo_requires (Term.UOp UserOp.and) (Term.UOp UserOp.and)
                 (__eo_get_nil_rec (Term.UOp UserOp.and)
                   (__bv_mk_bitblast_step_eq_rec atail btail)) =
               Term.Boolean true
-          rw [requires_refl _ _ (by intro h; cases h)]
+          rw [TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro h; cases h)]
           exact ih hbt htail
 
 private theorem BitListEval.eq_rec_is_list {M : SmtModel}
@@ -1336,7 +1299,7 @@ theorem BitListEval.eq_step_eval {M : SmtModel}
       SmtValue.Boolean (bitsEq xs ys) := by
   simp only [__eo_list_singleton_elim]
   rw [ha.eq_rec_is_list hb hlen,
-    requires_refl _ _ (by intro h; cases h)]
+    TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro h; cases h)]
   cases ha with
   | nil =>
       cases hb with
@@ -1349,7 +1312,7 @@ theorem BitListEval.eq_step_eval {M : SmtModel}
           have htail : xs.length = ys.length := by simpa using hlen
           have hrec := hat.eq_rec_eval hbt htail
           rw [bv_mk_bitblast_step_eq_rec_from_bools_eq]
-          rw [mk_apply_eq (by intro h; cases h)
+          rw [eo_mk_apply_apply_eq (by intro h; cases h)
             (term_ne_stuck_of_eval_boolean hrec)]
           cases hat with
           | nil =>
@@ -1407,7 +1370,7 @@ theorem BitListEval.eq_step_eval {M : SmtModel}
                                 otherHead) otherTail)) =
                         Term.Boolean false := by
                     rw [bv_mk_bitblast_step_eq_rec_from_bools_eq]
-                    rw [mk_apply_eq (by intro h; cases h)
+                    rw [eo_mk_apply_apply_eq (by intro h; cases h)
                       (term_ne_stuck_of_eval_boolean htailEval)]
                     rfl
                   have hfull :=
@@ -1425,7 +1388,7 @@ theorem BitListEval.eq_step_eval {M : SmtModel}
                         (BitListEval.cons otherHead otherTail yv yvs hoh hot))
                       hlen
                   rw [bv_mk_bitblast_step_eq_rec_from_bools_eq,
-                    mk_apply_eq (by intro h; cases h)
+                    eo_mk_apply_apply_eq (by intro h; cases h)
                       (term_ne_stuck_of_eval_boolean hrec)] at hfull
                   simp only [__eo_list_singleton_elim_2]
                   rw [htailNotNil]
@@ -1566,7 +1529,7 @@ private theorem ripple_carry_eval_acc {M : SmtModel}
           rw [bv_ripple_carry_adder_2_binary_eq carry res
             (term_ne_stuck_of_eval_boolean hc) hr.ne_stuck]
           have hrev := hr.rev
-          rw [mk_apply_eq (by intro h; cases h) hrev.ne_stuck]
+          rw [eo_mk_apply_apply_eq (by intro h; cases h) hrev.ne_stuck]
           simpa [addCarry, addBits] using
             BitPairEval.intro carry
               (__eo_list_rev (Term.UOp UserOp._at_from_bools) res)
@@ -1696,7 +1659,7 @@ private theorem shift_add_step_eval {M : SmtModel}
               have hcNe := term_ne_stuck_of_eval_boolean hc
               simp only [__bv_shift_add_multiplier_rec_step]
               dsimp [p, sumTerm, carryTerm] at hsum hrec ⊢
-              rw [mk_apply_eq
+              rw [eo_mk_apply_apply_eq
                 (by intro h; cases h)
                 hrec.ne_stuck]
               exact BitListEval.cons _ _ _ _ hsum hrec
@@ -1725,7 +1688,7 @@ private theorem shift_add_step_eval {M : SmtModel}
                 (__bv_shift_add_multiplier_rec_step b1 a2
                   (Term.Numeral (k : Int)) rt carry))
               (rb :: shiftAddStepBits b ys k rs cb)
-          rw [mk_apply_eq
+          rw [eo_mk_apply_apply_eq
             (by intro h; cases h)
             hrec.ne_stuck]
           exact BitListEval.cons _ _ _ _ hr hrec
@@ -2089,17 +2052,13 @@ private theorem list_repeat_rec_from_bools {M : SmtModel}
         (by intro h; cases h)
         (term_ne_stuck_of_eval_boolean hb)
         (by intro k hk; cases hk)]
-      have hnil :
-          __eo_nil (Term.UOp UserOp._at_from_bools) (__eo_typeof bit) =
-            Term.Binary 0 0 := by
-        cases ht : __eo_typeof bit <;> simp_all [__eo_nil]
-      rw [hnil]
+      rw [eo_nil_from_bools_eq hty]
       exact BitListEval.nil
   | succ n ih =>
       rw [eo_list_repeat_rec_succ_eq _ _ n
         (by intro h; cases h)
         (term_ne_stuck_of_eval_boolean hb)]
-      rw [mk_apply_eq (by intro h; cases h) ih.ne_stuck]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) ih.ne_stuck]
       simpa [List.replicate_succ] using
         BitListEval.cons bit
           (__eo_list_repeat_rec (Term.UOp UserOp._at_from_bools) bit n)
@@ -3750,9 +3709,9 @@ theorem eval_step_bvcomp (M : SmtModel) (hM : model_wf M)
       (__bv_mk_bitblast_step_eq_rec a b)
   have hinner :
       __eo_mk_apply (Term.UOp UserOp._at_from_bools) c ≠ Term.Stuck :=
-    mk_apply_fun_ne_stuck hExpanded
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hExpanded
   have hcNe : c ≠ Term.Stuck :=
-    mk_apply_arg_ne_stuck hinner
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hinner
   change
     term_has_non_none_type
       (SmtTerm.bvcomp (__eo_to_smt a) (__eo_to_smt b)) at hnn
@@ -3776,7 +3735,7 @@ theorem eval_step_bvcomp (M : SmtModel) (hM : model_wf M)
       __smtx_model_eval_eq
         (__smtx_model_eval M (__eo_to_smt a))
         (__smtx_model_eval M (__eo_to_smt b)) at hcEq
-  rcases eval_eq_is_boolean
+  rcases RuleProofs.eval_eq_boolean
       (__smtx_model_eval M (__eo_to_smt a))
       (__smtx_model_eval M (__eo_to_smt b)) with ⟨cb, heq⟩
   have hc : __smtx_model_eval M (__eo_to_smt c) =
@@ -4074,9 +4033,9 @@ theorem eval_step_bvultbv (M : SmtModel) (hM : model_wf M)
   let c := __bv_bitblast_ult a b (Term.Boolean false)
   have hinner :
       __eo_mk_apply (Term.UOp UserOp._at_from_bools) c ≠ Term.Stuck :=
-    mk_apply_fun_ne_stuck hExpanded
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hExpanded
   have hcNe : c ≠ Term.Stuck :=
-    mk_apply_arg_ne_stuck hinner
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hinner
   change
     term_has_non_none_type
       (SmtTerm.ite (SmtTerm.bvult (__eo_to_smt a) (__eo_to_smt b))
@@ -4150,9 +4109,9 @@ theorem eval_step_bvsltbv (M : SmtModel) (hM : model_wf M)
       (Term.Boolean false)
   have hinner :
       __eo_mk_apply (Term.UOp UserOp._at_from_bools) c ≠ Term.Stuck :=
-    mk_apply_fun_ne_stuck hExpanded
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hExpanded
   have hcNe : c ≠ Term.Stuck :=
-    mk_apply_arg_ne_stuck hinner
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hinner
   change
     term_has_non_none_type
       (SmtTerm.ite (SmtTerm.bvslt (__eo_to_smt a) (__eo_to_smt b))
@@ -4237,10 +4196,6 @@ private theorem fold_acc_ne {bf f rest acc : Term}
     exact h rfl
   rw [bv_mk_bitblast_step_bitwise_ac_stuck_eq bf f rest hbf hf hr] at h
   exact h rfl
-
-private theorem req_refl (t result : Term) (ht : t ≠ Term.Stuck) :
-    __eo_requires t t result = result := by
-  simp [__eo_requires, native_teq, native_ite, native_not, ht]
 
 private theorem smt_typeof_bitsValue (xs : List Bool) :
     __smtx_typeof
@@ -4465,7 +4420,7 @@ private theorem testBitsBand
             (__eo_nil (Term.UOp UserOp.bvand) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     let xc :=
       Term.Binary (xs.length : Int) (BvBitblast.bitsValue xs : Int)
@@ -4663,7 +4618,7 @@ theorem eval_step_bvand_fold
             (__eo_nil (Term.UOp UserOp.bvand) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     have hrestEoTy :=
       EvaluateProofInternal.eo_typeof_eq_bitvec_of_smt_bitvec
@@ -4865,7 +4820,7 @@ private theorem testBitsOr
             (__eo_nil (Term.UOp UserOp.bvor) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     let xc :=
       Term.Binary (xs.length : Int) (BvBitblast.bitsValue xs : Int)
@@ -5063,7 +5018,7 @@ theorem eval_step_bvor_fold
             (__eo_nil (Term.UOp UserOp.bvor) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     have hrestEoTy :=
       EvaluateProofInternal.eo_typeof_eq_bitvec_of_smt_bitvec
@@ -5265,7 +5220,7 @@ private theorem testBitsXor
             (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     let xc :=
       Term.Binary (xs.length : Int) (BvBitblast.bitsValue xs : Int)
@@ -5463,7 +5418,7 @@ theorem eval_step_bvxor_fold
             (__eo_nil (Term.UOp UserOp.bvxor) (__eo_typeof rest)) acc =
           acc := by
       rw [← hnil]
-      exact req_refl _ _ (by assumption)
+      exact TranslationProofs.eo_requires_self_of_non_stuck _ _ (by assumption)
     rw [hreq]
     have hrestEoTy :=
       EvaluateProofInternal.eo_typeof_eq_bitvec_of_smt_bitvec
@@ -7620,7 +7575,7 @@ private theorem shl_rec_step_eval {M : SmtModel}
                     (shlStepBits (xb :: xs) (yb :: ys) 0 b) := by
                 rw [bv_mk_bitblast_step_shl_rec_step_from_bools_zero_eq bit
                   x xtail y ytail (term_ne_stuck_of_eval_boolean hb)]
-                rw [mk_apply_eq (by intro h; cases h) htail0.ne_stuck]
+                rw [eo_mk_apply_apply_eq (by intro h; cases h) htail0.ne_stuck]
                 cases b <;>
                   simpa [shlStepBits] using
                     BitListEval.cons _ _ _ _ hhead htail0
@@ -7650,7 +7605,7 @@ private theorem shl_rec_step_eval {M : SmtModel}
             (term_ne_stuck_of_eval_boolean hb)]
           simp only [__eo_add, native_zplus]
           rw [show (↑(k + 1) : Int) + -1 = (k : Int) by omega]
-          rw [mk_apply_eq (by intro h; cases h) htail.ne_stuck]
+          rw [eo_mk_apply_apply_eq (by intro h; cases h) htail.ne_stuck]
           cases b <;>
             simpa [shlStepBits, List.replicate_succ] using
               BitListEval.cons _ _ _ _ hhead htail
@@ -7760,7 +7715,7 @@ private theorem shr_rec_step_zero_eval {M : SmtModel}
           rw [bv_mk_bitblast_step_shr_rec_step_from_bools_binary_zero_eq bit sign
             x xtail (term_ne_stuck_of_eval_boolean hb)
             (term_ne_stuck_of_eval_boolean hsign)]
-          rw [mk_apply_eq (by intro h; cases h) htail0.ne_stuck]
+          rw [eo_mk_apply_apply_eq (by intro h; cases h) htail0.ne_stuck]
           cases b <;>
             simpa [shrMergeBits, List.replicate_succ] using
               BitListEval.cons _ _ _ _ hhead htail0
@@ -7779,7 +7734,7 @@ private theorem shr_rec_step_zero_eval {M : SmtModel}
           have hbNe := term_ne_stuck_of_eval_boolean hb
           have hsignNe := term_ne_stuck_of_eval_boolean hsign
           simp only [__bv_mk_bitblast_step_shr_rec_step]
-          rw [mk_apply_eq (by intro h; cases h) htail0.ne_stuck]
+          rw [eo_mk_apply_apply_eq (by intro h; cases h) htail0.ne_stuck]
           cases b <;>
             simpa [shrMergeBits] using
               BitListEval.cons _ _ _ _ hhead htail0
@@ -8469,7 +8424,7 @@ private theorem bitblast_apply_ite_same_length
   · exact BitListsSameLength.nil
   · apply BitListsSameLength.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
 
 private theorem bitblast_apply_ite_cond_ne
     (c a b : Term)
@@ -8515,10 +8470,10 @@ private theorem shl_rec_step_current_syntax
   · exact BitListSyntax.nil
   · apply BitListSyntax.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
   · apply BitListSyntax.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
 
 private theorem shr_rec_step_current_syntax
     (current original k bit sign : Term)
@@ -8534,10 +8489,10 @@ private theorem shr_rec_step_current_syntax
   · exact BitListSyntax.nil
   · apply BitListSyntax.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
   · apply BitListSyntax.cons
     apply_assumption
-    exact mk_apply_arg_ne_stuck h
+    exact eo_mk_apply_arg_ne_stuck_of_ne _ _ h
 
 private theorem shl_rec_zero_current_syntax
     (current control : Term) (L : Nat) (hL : 0 < L)
@@ -9014,7 +8969,7 @@ private theorem typed_list_repeat_rec_ne_stuck (k : Nat) :
   | succ k ih =>
     rw [eo_list_repeat_rec_succ_eq _ _ k
       (by intro h; cases h) (by intro h; cases h)]
-    rw [mk_apply_eq (by intro h; cases h) ih]
+    rw [eo_mk_apply_apply_eq (by intro h; cases h) ih]
     intro h
     cases h
 
@@ -9036,7 +8991,7 @@ private theorem iota_repeat_bitIndexList :
     intro start
     rw [eo_list_repeat_rec_succ_eq _ _ k
       (by intro h; cases h) (by intro h; cases h)]
-    rw [mk_apply_eq (by intro h; cases h)
+    rw [eo_mk_apply_apply_eq (by intro h; cases h)
       (typed_list_repeat_rec_ne_stuck k)]
     change
       BitIndexList
@@ -9054,7 +9009,7 @@ private theorem iota_repeat_bitIndexList :
       __eo_add (Term.Numeral (start : Int)) (Term.Numeral 1) =
         Term.Numeral ((start + 1 : Nat) : Int) by
       congr 1]
-    rw [mk_apply_eq (by intro h; cases h)
+    rw [eo_mk_apply_apply_eq (by intro h; cases h)
       (bitIndexList_ne_stuck (ih (start + 1)))]
     exact BitIndexList.cons start _ k (ih (start + 1))
 
@@ -9072,7 +9027,7 @@ private theorem generated_bit_indices (W : Nat)
   rw [show __eo_is_neg (Term.Numeral (W : Int)) =
       Term.Boolean false by
     simp [__eo_is_neg, native_zlt]]
-  rw [req_refl _ _ (by intro h; cases h)]
+  rw [TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro h; cases h)]
   rw [list_repeat_numeral_nat_eq_rec (by intro h; cases h)
     (by intro h; cases h) W hW32]
   exact iota_repeat_bitIndexList W 0
@@ -9100,7 +9055,7 @@ private theorem BitListEval.list_len {M : SmtModel}
         (__eo_is_list (Term.UOp UserOp._at_from_bools) t)
         (Term.Boolean true) (__eo_list_len_rec t) =
       Term.Numeral (xs.length : Int)
-  rw [h.is_list, requires_refl _ _ (by intro hh; cases hh)]
+  rw [h.is_list, TranslationProofs.eo_requires_self_of_non_stuck _ _ (by intro hh; cases hh)]
   exact h.list_len_rec
 
 private theorem BitListEval.prefix {M : SmtModel}
@@ -9141,7 +9096,7 @@ private theorem BitListEval.prefix {M : SmtModel}
             congr 1
             rw [show n + 1 = n.succ by rfl, Int.natCast_succ]
             exact Int.add_neg_cancel_right (n : Int) 1]
-          rw [mk_apply_eq (by intro hh; cases hh) hrec.ne_stuck]
+          rw [eo_mk_apply_apply_eq (by intro hh; cases hh) hrec.ne_stuck]
           exact hout
 
 private theorem BitListEval.subsequence_zero {M : SmtModel}
@@ -9448,7 +9403,8 @@ private theorem mk_pair_first_ne_components
         Term.Stuck) :
     q ≠ Term.Stuck ∧ r ≠ Term.Stuck := by
   have hp := pair_first_arg_ne_stuck h
-  exact ⟨mk_apply_arg_ne_stuck (mk_apply_fun_ne_stuck hp), mk_apply_arg_ne_stuck hp⟩
+  exact ⟨eo_mk_apply_arg_ne_stuck_of_ne _ _ (eo_mk_apply_fun_ne_stuck_of_ne _ _ hp),
+    eo_mk_apply_arg_ne_stuck_of_ne _ _ hp⟩
 
 private def divLowBitTerm (a : Term) : Term :=
   __eo_mk_apply
@@ -9479,22 +9435,22 @@ private theorem divLowBitTerm_eval {M : SmtModel}
           (Term.Boolean true))
         (Term.Boolean false) := by
     unfold divLowBitTerm
-    rw [mk_apply_eq (f := Term.UOp UserOp.eq)
+    rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.eq)
       (x := __bv_bitblast_head a) (by intro hh; cases hh) hheadNe]
-    rw [mk_apply_eq
+    rw [eo_mk_apply_apply_eq
       (f := Term.Apply (Term.UOp UserOp.eq) (__bv_bitblast_head a))
       (x := Term.Boolean true)
       (by intro hh; cases hh) (by intro hh; cases hh)]
-    rw [mk_apply_eq (f := Term.UOp UserOp.ite)
+    rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.ite)
       (by intro hh; cases hh) (by intro hh; cases hh)]
-    rw [mk_apply_eq
+    rw [eo_mk_apply_apply_eq
       (f := Term.Apply (Term.UOp UserOp.ite)
         (Term.Apply
           (Term.Apply (Term.UOp UserOp.eq)
             (__bv_bitblast_head a))
           (Term.Boolean true)))
       (by intro hh; cases hh) (by intro hh; cases hh)]
-    rw [mk_apply_eq
+    rw [eo_mk_apply_apply_eq
       (by intro hh; cases hh) (by intro hh; cases hh)]
   rw [heq]
   change
@@ -9540,13 +9496,13 @@ private theorem divQuotientBitsTerm_eval {M : SmtModel}
           (__bv_bitblast_head shiftedQ))
         (Term.Boolean true) := by
     unfold divQuotientBitTerm
-    rw [mk_apply_eq (f := Term.UOp UserOp.ite) (x := c)
+    rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.ite) (x := c)
       (by intro hh; cases hh) hcNe]
-    rw [mk_apply_eq
+    rw [eo_mk_apply_apply_eq
       (f := Term.Apply (Term.UOp UserOp.ite) c)
       (x := __bv_bitblast_head shiftedQ)
       (by intro hh; cases hh) hheadNe]
-    rw [mk_apply_eq
+    rw [eo_mk_apply_apply_eq
       (by intro hh; cases hh) (by intro hh; cases hh)]
   have hbit :
       __smtx_model_eval M
@@ -9563,25 +9519,13 @@ private theorem divQuotientBitsTerm_eval {M : SmtModel}
     rw [hc, hhead]
     cases cv <;> rfl
   unfold divQuotientBitsTerm
-  rw [mk_apply_eq
+  rw [eo_mk_apply_apply_eq
     (f := Term.UOp UserOp._at_from_bools)
     (x := divQuotientBitTerm c shiftedQ)
     (by intro hh; cases hh)
     (term_ne_stuck_of_eval_boolean hbit)]
-  rw [mk_apply_eq (by intro hh; cases hh) htail.ne_stuck]
+  rw [eo_mk_apply_apply_eq (by intro hh; cases hh) htail.ne_stuck]
   exact BitListEval.cons _ _ _ _ hbit htail
-
-private theorem eo_eq_self_nonstuck (t : Term)
-    (ht : t ≠ Term.Stuck) :
-    __eo_eq t t = Term.Boolean true := by
-  cases t <;> simp_all [__eo_eq, native_teq]
-
-private theorem eo_eq_false_of_ne {a b : Term}
-    (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck)
-    (hne : a ≠ b) :
-    __eo_eq a b = Term.Boolean false := by
-  have hne' : b ≠ a := fun h => hne h.symm
-  simp [__eo_eq, native_teq, hne']
 
 /-- `__bv_div_mod_impl` is stuck when `a` is stuck. -/
 private theorem bv_div_mod_impl_a_stuck_eq (a2 zero xs : Term) :
@@ -9646,14 +9590,14 @@ private theorem div_mod_impl_input_syntax
       by_cases haz : a = zero
       · subst a
         exact hzero
-      · rw [eo_eq_false_of_ne haNe hzNe haz] at h
+      · rw [eo_eq_eq_false_of_distinct haz haNe hzNe] at h
         simp only [__eo_ite, native_teq, native_ite,
          ] at h
         simp only [__eo_l_1___bv_div_mod_impl] at h
         have hparts := mk_pair_first_ne_components h
         have hcond :=
           bitblast_apply_ite_cond_ne _ _ _ hparts.1
-        have hfirst := mk_apply_arg_ne_stuck hcond
+        have hfirst := eo_mk_apply_arg_ne_stuck_of_ne _ _ hcond
         have hripple := pair_first_arg_ne_stuck hfirst
         exact
           (ripple_carry_same_length _ _ _ _ hripple).syntax_left
@@ -9820,7 +9764,7 @@ private theorem div_mod_impl_eval {M : SmtModel}
         (by intro hh; cases hh)]
       by_cases haz : a = zero
       · subst a
-        rw [eo_eq_self_nonstuck zero hz.ne_stuck]
+        rw [TranslationProofs.eo_eq_self_of_non_stuck zero hz.ne_stuck]
         simp only [__eo_ite, native_teq, native_ite,
          ]
         have hxeq :
@@ -9835,7 +9779,7 @@ private theorem div_mod_impl_eval {M : SmtModel}
         simp
       · have heqFalse :
             __eo_eq a zero = Term.Boolean false := by
-          exact eo_eq_false_of_ne ha.ne_stuck hz.ne_stuck haz
+          exact eo_eq_eq_false_of_distinct haz ha.ne_stuck hz.ne_stuck
         rw [heqFalse]
         simp only [__eo_ite, native_teq, native_ite,
          ]
@@ -9959,7 +9903,7 @@ private theorem div_mod_impl_eval {M : SmtModel}
               __smtx_model_eval M (__eo_to_smt candCondTerm) =
                 SmtValue.Boolean (!candCarry) := by
             unfold candCondTerm
-            rw [mk_apply_eq (by intro hh; cases hh)
+            rw [eo_mk_apply_apply_eq (by intro hh; cases hh)
               (term_ne_stuck_of_eval_boolean hcandCarry)]
             exact eval_plain_not_bool hcandCarry
           have hxSubPair :=
@@ -9991,7 +9935,7 @@ private theorem div_mod_impl_eval {M : SmtModel}
               __smtx_model_eval M (__eo_to_smt xCondTerm) =
                 SmtValue.Boolean (!xCarry) := by
             unfold xCondTerm
-            rw [mk_apply_eq (by intro hh; cases hh)
+            rw [eo_mk_apply_apply_eq (by intro hh; cases hh)
               (term_ne_stuck_of_eval_boolean hxCarry)]
             exact eval_plain_not_bool hxCarry
           have hdoubleQ :
@@ -10070,11 +10014,11 @@ private theorem div_mod_impl_eval {M : SmtModel}
                     (Term.UOp UserOp._at__at_pair) qOutTerm)
                   rOutTerm)
                 qOutBits rOutBits
-            rw [mk_apply_eq
+            rw [eo_mk_apply_apply_eq
               (f := Term.UOp UserOp._at__at_pair)
               (x := qOutTerm)
               (by intro hh; cases hh) hqOut.ne_stuck]
-            rw [mk_apply_eq
+            rw [eo_mk_apply_apply_eq
               (by intro hh; cases hh) hrOut.ne_stuck]
             exact DivPairEval.intro qOutTerm rOutTerm
               qOutBits rOutBits hqOut hrOut
@@ -10791,9 +10735,9 @@ private theorem const_rec_eval
           SmtValue.Boolean (p.toNat.testBit start) := by
       rw [hbitEq]
       rfl
-    rw [mk_apply_eq (by intro h; cases h)
+    rw [eo_mk_apply_apply_eq (by intro h; cases h)
       (term_ne_stuck_of_eval_boolean hbitEval)]
-    rw [mk_apply_eq (by intro h; cases h)
+    rw [eo_mk_apply_apply_eq (by intro h; cases h)
       (BitListEval.ne_stuck ih)]
     simpa [bit, reifyBits] using
       BitListEval.cons bit
@@ -10843,7 +10787,7 @@ private theorem var_rec_eval
       (Term.Numeral (start : Int)) tail haNe]
     have hbit := eval_at_bit M a W start p hp0 hp1 ha
     rw [getLsbD_ofInt_canonical W start p hp0 hp1] at hbit
-    rw [mk_apply_eq (by intro h; cases h)
+    rw [eo_mk_apply_apply_eq (by intro h; cases h)
       (BitListEval.ne_stuck ih)]
     simpa [reifyBits] using
       BitListEval.cons
@@ -10935,13 +10879,6 @@ private theorem eo_is_bin_cases {a : Term} (ha : a ≠ Term.Stuck) :
     simp_all [__eo_is_bin, __eo_is_bin_internal,
       SmtEval.native_and, native_not, native_teq, reduceCtorEq]
 
-private theorem eo_is_bin_eq_true {a : Term}
-    (h : __eo_is_bin a = Term.Boolean true) :
-    ∃ w p, a = Term.Binary w p := by
-  cases a <;>
-    simp_all [__eo_is_bin, __eo_is_bin_internal,
-      SmtEval.native_and, native_not, native_teq, reduceCtorEq]
-
 private theorem eo_ite_boolean_true (x y : Term) :
     __eo_ite (Term.Boolean true) x y = x := by
   simp [__eo_ite, native_teq, native_ite]
@@ -11014,7 +10951,7 @@ private theorem eval_step_default_var
             (Term.Numeral 0) width)
           (Term.Numeral 0) ≠
         Term.Stuck :=
-    requires_result_ne_stuck hindicesNe
+    eo_requires_result_ne_stuck hindicesNe
   have hrepeatNe :
       __eo_list_repeat
           (Term.UOp UserOp._at__at_TypedList_cons)
@@ -11171,7 +11108,7 @@ private theorem eval_step_default_const
               (Term.Numeral 0))) ≠
         Term.Stuck at h
     have h2 := iota_indices_ne_stuck
-      (requires_result_ne_stuck (const_rec_indices_ne_stuck h))
+      (eo_requires_result_ne_stuck (const_rec_indices_ne_stuck h))
     rw [← hw] at h2
     exact list_repeat_numeral_nat_lt_of_ne (by intro h; cases h)
       (by intro h; cases h) W h2
@@ -11261,7 +11198,7 @@ private theorem eval_step_default
     subst a
     exact hne rfl
   rcases eo_is_bin_cases haNe with hbin | hbin
-  · rcases eo_is_bin_eq_true hbin with ⟨w, p, ha⟩
+  · rcases RuleProofs.eo_is_bin_eq_true_binary hbin with ⟨w, p, ha⟩
     subst a
     exact eval_step_default_const M w p hne hnn
   · exact eval_step_default_var M hM a hbin hne hnn

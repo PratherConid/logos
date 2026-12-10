@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -31,64 +32,6 @@ private abbrev replacePrefixRhs (t2 r s : Term) : Term :=
 private abbrev replacePrefixConclusion (t1 t2 r s : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replacePrefixLhs t1 t2 r s))
     (replacePrefixRhs t2 r s)
-
-private theorem eo_typeof_str_concat_args_seq
-    (A B U : Term)
-    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq U) :
-    A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-  case Apply fA xA =>
-    cases fA <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp opA =>
-      cases opA <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply fB xB =>
-          cases fB <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opB =>
-            cases opB <;> simp [__eo_typeof_str_concat, Term.Seq] at h ⊢
-            case Seq =>
-              have hNe : __eo_requires (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) ≠ Term.Stuck := by
-                rw [h]
-                simp [Term.Seq]
-              have hRes : Term.Apply Term.Seq xA = Term.Apply Term.Seq U := by
-                rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq xA xB)
-                  (Term.Boolean true) (Term.Apply Term.Seq xA) hNe]
-                exact h
-              have hxAU : xA = U := (Term.Apply.inj hRes).2
-              have hCond : __eo_eq xA xB = Term.Boolean true :=
-                eo_requires_eq_of_ne_stuck (__eo_eq xA xB) (Term.Boolean true)
-                  (Term.Apply Term.Seq xA) hNe
-              have hxBA : xB = xA := RuleProofs.eq_of_eo_eq_true xA xB hCond
-              exact ⟨by rw [hxAU], by rw [hxBA, hxAU]⟩
-
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case Apply k z =>
-                cases k <;> simp at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp at h ⊢
-                  case Seq =>
-                    have hEq := RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                      x x y z (Term.Apply Term.Seq x) h
-                    exact hEq
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -444,7 +387,7 @@ by
                               (__eo_typeof (replacePrefixHaystack a1 a2 a3))
                               (__eo_typeof a1) (__eo_typeof a4) ≠ Term.Stuck
                               at hLhsNotStuck
-                            rcases eo_typeof_str_replace_args_of_ne_stuck
+                            rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                                 (__eo_typeof (replacePrefixHaystack a1 a2 a3))
                                 (__eo_typeof a1) (__eo_typeof a4) hLhsNotStuck with
                               ⟨T, hHaystackTy, hA1Ty, hA4Ty⟩
@@ -452,12 +395,12 @@ by
                                 (__eo_typeof (replacePrefixTail a2 a3)) =
                               Term.Apply Term.Seq T at hHaystackTy
                             obtain ⟨hA1Ty', hTailTy⟩ :=
-                              eo_typeof_str_concat_args_seq _ _ T hHaystackTy
+                              RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ T hHaystackTy
                             change __eo_typeof_str_concat (__eo_typeof a2)
                                 (__eo_typeof a3) =
                               Term.Apply Term.Seq T at hTailTy
                             obtain ⟨hA2Ty, hA3Ty⟩ :=
-                              eo_typeof_str_concat_args_seq _ _ T hTailTy
+                              RuleProofs.eo_typeof_str_concat_args_of_eq_seq _ _ T hTailTy
                             exact ⟨T, hA1Ty', hA2Ty, hA3Ty, hA4Ty⟩
                           rcases hArgTypes with
                             ⟨T, hA1Ty, hA2Ty, hA3Ty, hA4Ty⟩

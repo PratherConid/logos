@@ -120,40 +120,6 @@ private theorem shape_of_prog_uf_sbv_to_int_elim_not_stuck
     exact ⟨lwm, lt2, ln, lt3, heq1, heq2⟩
   · exact absurd rfl h
 
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x := by
-  by_cases hx : x = Term.Stuck
-  · subst x; simp [__eo_eq] at h
-  · by_cases hy : y = Term.Stuck
-    · subst y; simp [__eo_eq] at h
-    · have hDec : native_teq y x = true := by
-        simpa [__eo_eq, hx, hy] using h
-      simpa [native_teq] using hDec
-
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
-/-- From the four-way conjunction guard being non-stuck, recover the four
-    equalities. -/
-private theorem eqs_of_requires_and4_eq_true_not_stuck
-    (x1 x2 y1 y2 z1 z2 w1 w2 B : Term) :
-    __eo_requires
-        (__eo_and
-          (__eo_and (__eo_and (__eo_eq x1 x2) (__eo_eq y1 y2)) (__eo_eq z1 z2))
-          (__eo_eq w1 w2))
-        (Term.Boolean true) B ≠ Term.Stuck ->
-    x2 = x1 ∧ y2 = y1 ∧ z2 = z1 ∧ w2 = w1 := by
-  intro hProg
-  -- Each leaf of the guard's conjunction must be `Boolean true`.
-  obtain ⟨hXYZ, hW⟩ := eo_and_eq_true_cases (support_eo_requires_cond_eq_of_non_stuck hProg)
-  obtain ⟨hXY, hZ⟩ := eo_and_eq_true_cases hXYZ
-  obtain ⟨hX, hY⟩ := eo_and_eq_true_cases hXY
-  exact ⟨eq_of_eo_eq_true x1 x2 hX, eq_of_eo_eq_true y1 y2 hY,
-    eq_of_eo_eq_true z1 z2 hZ, eq_of_eo_eq_true w1 w2 hW⟩
-
 /-- Discharge the guard when all leaves are reflexive. -/
 private theorem requires_and4_eq_self_true_body
     (t wm n body : Term)
@@ -164,17 +130,12 @@ private theorem requires_and4_eq_self_true_body
           (__eo_eq t t))
         (Term.Boolean true) body = body := by
   simp [__eo_requires, __eo_and,
-    eo_eq_self_true_of_ne_stuck wm hWm, eo_eq_self_true_of_ne_stuck t hT,
-    eo_eq_self_true_of_ne_stuck n hN, native_ite, native_teq,
+    TranslationProofs.eo_eq_self_of_non_stuck wm hWm,
+        TranslationProofs.eo_eq_self_of_non_stuck t hT,
+    TranslationProofs.eo_eq_self_of_non_stuck n hN, native_ite, native_teq,
     native_not, SmtEval.native_not, SmtEval.native_and]
 
 /-! ## SMT-level facts -/
-
-/-- Stable rewrite for typing SMT signed bit-vector-to-int terms. -/
-private theorem smtx_typeof_sbv_to_int_term_eq (x : SmtTerm) :
-    __smtx_typeof (SmtTerm.sbv_to_int x) =
-      __smtx_typeof_bv_op_1_ret (__smtx_typeof x) SmtType.Int := by
-  rw [__smtx_typeof.eq_def] <;> simp only
 
 /-- From an EO bit-vector type with a numeral width, get the SMT type. -/
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
@@ -356,7 +317,7 @@ private theorem typeof_plus_int_inv (B : Term)
     have hReq' := hNeStuck
     simp [__eo_requires, native_ite, native_teq, native_not,
       SmtEval.native_not] at hReq'
-    exact eq_of_eo_eq_true (Term.UOp UserOp.Int) B hReq'.1
+    exact support_eq_of_eo_eq_true (Term.UOp UserOp.Int) B hReq'.1
 
 /-- Reduction of the diagonal extract typeof for a numeral `wm` over a `BitVec`
     operand of numeral width. -/
@@ -404,11 +365,6 @@ private theorem requires_stuck_cond (b c : Term) :
   · simp [__eo_requires, native_ite, native_teq, native_not, SmtEval.native_not,
       hb]
 
-/-- `__eo_mk_apply` with a `Stuck` right argument is `Stuck`. -/
-private theorem mk_apply_stuck_right (x : Term) :
-    __eo_mk_apply x Term.Stuck = Term.Stuck := by
-  cases x <;> rfl
-
 /-- General reduction: with the `gt wm (-1)` guard `Stuck`, the `Int/Int/BitVec`
     extract arm collapses to `Stuck`; combined with all other arms this gives a
     `Stuck` result whenever that guard is stuck. -/
@@ -425,7 +381,7 @@ private theorem typeof_extract_diag_stuck_of_gt_stuck (A wm B : Term)
         | UOp o =>
             cases o <;>
               simp only [__eo_typeof_extract, hwmS, hgt, requires_stuck_cond,
-                mk_apply_stuck_right]
+                eo_mk_apply_stuck_arg_eq]
         | _ => simp only [__eo_typeof_extract, hwmS]
     | _ => simp only [__eo_typeof_extract, hwmS]
 
@@ -612,7 +568,7 @@ private theorem smt_typeof_sbv_to_int_int (t : Term) (w : native_Int)
     (hTSmt : __smtx_typeof (__eo_to_smt t) = SmtType.BitVec (native_int_to_nat w)) :
     __smtx_typeof (__eo_to_smt (sbvToIntTerm t)) = SmtType.Int := by
   change __smtx_typeof (SmtTerm.sbv_to_int (__eo_to_smt t)) = SmtType.Int
-  rw [smtx_typeof_sbv_to_int_term_eq, hTSmt]
+  rw [typeof_sbv_to_int_eq, hTSmt]
   rfl
 
 /-- The two sides of the conclusion's top equation evaluate to equal values.
@@ -1099,7 +1055,7 @@ by
                                   hA1NS hA2NS hA3NS
                               rw [hProgEq] at hProgArg hResultTy
                               obtain ⟨hwm2, ht2, hn2, ht3⟩ :=
-                                eqs_of_requires_and4_eq_true_not_stuck a2 wm2 a1 t2 a3 nTerm2
+                                eqs_of_eo_requires_and4_eq_ne_stuck a2 wm2 a1 t2 a3 nTerm2
                                   a1 t3 _ hProgArg
                               rw [hwm2, ht2] at hP1eq
                               rw [hn2, ht3] at hP2eq

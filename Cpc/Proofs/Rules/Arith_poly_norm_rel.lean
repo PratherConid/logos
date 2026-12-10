@@ -70,7 +70,7 @@ private theorem prog_arith_poly_norm_rel_eq_arg_of_typeof_bool_shape
     eo_requires_arg_eq_of_ne_stuck hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
     eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hSameParts := eo_and_true hGuardSame
+  have hSameParts := eo_and_eq_true_both hGuardSame
   have hr : r = r2 := eo_eq_true_eq hSameParts.1
   subst r2
   have hOne :
@@ -231,7 +231,7 @@ private theorem facts___eo_prog_arith_poly_norm_rel_impl_shape
     eo_requires_arg_eq_of_ne_stuck hOuter
   have hRestOne : restOne ≠ Term.Stuck :=
     eo_requires_body_ne_stuck_of_ne_stuck hOuter
-  have hSameParts := eo_and_true hGuardSame
+  have hSameParts := eo_and_eq_true_both hGuardSame
   have hr : r = r2 := eo_eq_true_eq hSameParts.1
   have hOneSame : one = one2 := eo_eq_true_eq hSameParts.2
   subst r2

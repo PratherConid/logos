@@ -131,31 +131,13 @@ private theorem smtx_type_wf_of_exists_cons_bool
   exact smtx_typeof_guard_wf_wf_of_non_none
     (__eo_to_smt_type T) SmtType.Bool hGuardNN
 
-/-- The shapes of `__eo_to_smt_exists`'s list: the empty list, a cons of a `String` variable,
-and any other term, which translates to `None` whatever the body. -/
-private theorem eo_to_smt_exists_cases (xs : Term) :
-    xs = Term.__eo_List_nil ∨
-      (∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a) ∨
-      ∀ F, __eo_to_smt_exists xs F = SmtTerm.None := by
-  by_cases hNil : xs = Term.__eo_List_nil
-  · exact Or.inl hNil
-  by_cases hCons :
-      ∃ s T a, xs = Term.Apply (Term.Apply Term.__eo_List_cons (Term.Var (Term.String s) T)) a
-  · exact Or.inr (Or.inl hCons)
-  refine Or.inr (Or.inr fun F => ?_)
-  unfold __eo_to_smt_exists
-  split
-  · exact absurd rfl hNil
-  · exact absurd ⟨_, _, _, rfl⟩ hCons
-  · rfl
-
 private theorem smtx_typeof_eo_to_smt_exists_same_binders
     (xs : Term) (body body' : SmtTerm) :
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __smtx_typeof body' = SmtType.Bool ->
     __smtx_typeof (__eo_to_smt_exists xs body') = SmtType.Bool := by
   intro hTy hBody'
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · simpa [__eo_to_smt_exists] using hBody'
   · have hTail :
         __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool :=
@@ -264,7 +246,7 @@ private theorem smtx_model_eval_exists_not_and_true_iff
           SmtValue.Boolean true) := fun xs A B => by
   intro hA hB
   -- Every shape other than `nil` and a cons of a `String` variable translates to `None`.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · have hANot : __smtx_typeof (SmtTerm.not A) = SmtType.Bool := by
       simpa [__eo_to_smt_exists] using hA
     have hBNot : __smtx_typeof (SmtTerm.not B) = SmtType.Bool := by
@@ -444,7 +426,7 @@ private theorem smtx_model_eval_exists_not_true_true_iff
         (__eo_to_smt_exists xs (SmtTerm.not (SmtTerm.Boolean true))) =
         SmtValue.Boolean true ↔ False := by
   -- Every shape other than `nil` and a cons of a `String` variable translates to `None`.
-  rcases eo_to_smt_exists_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  rcases TranslationProofs.eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
   · simp [__eo_to_smt_exists, __smtx_model_eval,
       __smtx_model_eval_not, SmtEval.native_not]
   · classical
@@ -831,16 +813,6 @@ private theorem smtx_model_eval_quant_miniscope_and_mk
 termination_by F => F
 decreasing_by all_goals (subst_vars; simp +arith)
 
-private theorem eq_of_requires_same_not_stuck {x y B : Term} :
-    __eo_requires x y B ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · exfalso
-    apply hReq
-    simp [__eo_requires, native_ite, native_teq, hxy]
-
 private theorem requires_same_eq_body
     {x y B : Term} :
     x = y ->
@@ -878,7 +850,7 @@ private theorem quant_miniscope_and_shape_of_not_stuck
       __eo_prog_quant_miniscope_and] using hProg
   have hMkEq :
       __mk_quant_miniscope_and x F = G :=
-    eq_of_requires_same_not_stuck hReq
+    eo_requires_args_eq hReq
   have hMkNe :
       __mk_quant_miniscope_and x F ≠
         Term.Stuck := by

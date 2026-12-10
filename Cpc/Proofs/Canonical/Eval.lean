@@ -510,12 +510,11 @@ theorem model_eval_canonical_of_supported
           simp [native_ite, hValid] at hTy ⊢
       exact model_eval_string_canonical M s hsValid
   case binary w n =>
-      cases hw : native_zleq 0 w <;>
-        cases hn : native_zeq n (native_mod_total n (native_int_pow2 w)) <;>
-          simp [__smtx_model_eval, __smtx_typeof, value_canonical,
-            __smtx_value_canonical, term_has_non_none_type,
-            native_and, SmtEval.native_and,
-            native_ite, hw, hn] at hTy ⊢
+      -- `hTy` gives both range conditions, which are what canonicity asks.
+      simp [__smtx_model_eval, __smtx_typeof, value_canonical,
+        __smtx_value_canonical, term_has_non_none_type,
+        native_and, SmtEval.native_and, native_ite] at hTy ⊢
+      simp [hTy]
   case purify ht hs ih =>
       simpa [__smtx_model_eval, __smtx_model_eval__at_purify] using
         ih M hM ht

@@ -20,41 +20,6 @@ private theorem eo_typeof_stuck_ne_bool :
     __eo_typeof Term.Stuck ≠ Term.Bool := by
   decide +kernel
 
-private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hNe : native_teq x y = false := by
-      simp [native_teq, hxy]
-    simp [__eo_requires, hNe, native_ite] at hReq
-
-private theorem eo_requires_result_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro hReq
-  have hxy : x = y := eo_requires_eq_of_ne_stuck x y z hReq
-  subst y
-  by_cases hxStuck : x = Term.Stuck
-  · subst x
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not] at hReq
-  · simp [__eo_requires, hxStuck, native_teq, native_ite, native_not,
-      SmtEval.native_not]
-
-private theorem eo_requires_body_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    z ≠ Term.Stuck := by
-  intro hReq hz
-  have hxy : x = y := eo_requires_eq_of_ne_stuck x y z hReq
-  subst y
-  by_cases hxStuck : x = Term.Stuck
-  · subst x
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not] at hReq
-  · subst z
-    simp [__eo_requires, hxStuck, native_teq, native_ite, native_not,
-      SmtEval.native_not] at hReq
-
 private inductive AbsorbTree (f zero : Term) : Term -> Prop where
   | here : AbsorbTree f zero zero
   | left (a b : Term) :
@@ -997,9 +962,8 @@ private theorem eo_prog_absorb_guards_of_type_bool (t zero : Term) :
   have hReqBody :
       __eo_requires (__is_absorb t zero) (Term.Boolean true)
         (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) zero) ≠ Term.Stuck :=
-    eo_requires_body_ne_stuck_of_ne_stuck _ _ _ hReq
-  exact ⟨eo_requires_eq_of_ne_stuck _ _ _ hReq,
-    eo_requires_eq_of_ne_stuck _ _ _ hReqBody⟩
+    eo_requires_result_ne_stuck hReq
+  exact ⟨eo_requires_args_eq hReq, eo_requires_args_eq hReqBody⟩
 
 private theorem eo_has_type_of_eq_left_const
     (x y : Term) :
@@ -1045,9 +1009,9 @@ private theorem eo_prog_absorb_eq_input_of_type_bool (a1 : Term) :
           have hReqBody :
               __eo_requires (__is_absorb t zero) (Term.Boolean true)
                   (Term.Apply (Term.Apply (Term.UOp UserOp.eq) t) zero) ≠ Term.Stuck :=
-            eo_requires_body_ne_stuck_of_ne_stuck _ _ _ hReq
-          rw [eo_requires_result_eq_of_ne_stuck _ _ _ hReq]
-          exact eo_requires_result_eq_of_ne_stuck _ _ _ hReqBody
+            eo_requires_result_ne_stuck hReq
+          rw [eo_requires_result_eq _ _ _ hReq]
+          exact eo_requires_result_eq _ _ _ hReqBody
         all_goals
           exact False.elim (eo_typeof_stuck_ne_bool hTy)
 

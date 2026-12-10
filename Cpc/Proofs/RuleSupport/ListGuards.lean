@@ -19,13 +19,6 @@ keeps a list's nil.
 open Eo
 open SmtEval
 
-/-- A requirement that is not stuck holds. -/
-private theorem requires_holds_of_ne_stuck {x y z : Term}
-    (h : __eo_requires x y z ≠ Term.Stuck) : x = y := by
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [__eo_requires, hxy, SmtEval.native_ite] at h
-
 /-- `__eo_get_nil_rec` through an application of two arguments. -/
 private theorem get_nil_rec_apply2 {f g x y : Term} (hf : f ≠ Term.Stuck) :
     __eo_get_nil_rec f (Term.Apply (Term.Apply g x) y) =
@@ -37,14 +30,14 @@ theorem eo_list_minclude_nil_eq_of_ne_stuck {f a b : Term}
     (h : __eo_list_minclude f a b ≠ Term.Stuck) :
     __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = Term.Boolean true := by
   simp only [__eo_list_minclude] at h
-  exact requires_holds_of_ne_stuck h
+  exact eo_requires_args_eq h
 
 /-- `__eo_list_meq` that is not stuck has lists that end in equal nils. -/
 theorem eo_list_meq_nil_eq_of_ne_stuck {f a b : Term}
     (h : __eo_list_meq f a b ≠ Term.Stuck) :
     __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = Term.Boolean true := by
   simp only [__eo_list_meq] at h
-  exact requires_holds_of_ne_stuck h
+  exact eo_requires_args_eq h
 
 /-- `__eo_list_minclude` of lists with equal nils is what it was before it
 required them: the inclusion of their elements. -/
@@ -73,7 +66,7 @@ theorem eo_get_nil_rec_list_erase_rec (f : Term) :
       intro hf; subst hf; simp [__eo_get_nil_rec] at hNil
     have hfg : f = g := by
       rw [get_nil_rec_apply2 hf] at hNil
-      exact requires_holds_of_ne_stuck hNil
+      exact eo_requires_args_eq hNil
     subst hfg
     have hCons : ∀ w, __eo_get_nil_rec f (Term.Apply (Term.Apply f y) w) =
         __eo_get_nil_rec f w := by
@@ -105,7 +98,7 @@ theorem eo_get_nil_rec_list_erase {f c x : Term}
     (hNil : __eo_get_nil_rec f c ≠ Term.Stuck)
     (hErase : __eo_list_erase f c x ≠ Term.Stuck) :
     __eo_get_nil_rec f (__eo_list_erase f c x) = __eo_get_nil_rec f c := by
-  have hList := requires_holds_of_ne_stuck (by simpa only [__eo_list_erase] using hErase)
+  have hList := eo_requires_args_eq (by simpa only [__eo_list_erase] using hErase)
   have hEq : __eo_list_erase f c x = __eo_list_erase_rec c x := by
     simp only [__eo_list_erase, hList]
     simp [__eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]
@@ -122,15 +115,6 @@ theorem eo_list_minclude_eq_of_eq_true {f a b : Term}
         (Term.Boolean true) :=
   eo_list_minclude_eq_of_nil_eq (eo_list_minclude_nil_eq_of_ne_stuck (by rw [h]; simp))
 
-/-- `__eo_eq` of two terms that are not stuck. -/
-private theorem eo_eq_of_ne_stuck {a b : Term} (ha : a ≠ Term.Stuck) (hb : b ≠ Term.Stuck) :
-    __eo_eq a b = Term.Boolean (native_teq b a) := by
-  unfold __eo_eq
-  split
-  · exact absurd rfl ha
-  · exact absurd rfl hb
-  · rfl
-
 /-- `__eo_eq` that holds is of equal terms that are not stuck. -/
 theorem eo_eq_true_iff {a b : Term} (h : __eo_eq a b = Term.Boolean true) :
     a = b ∧ a ≠ Term.Stuck := by
@@ -138,7 +122,7 @@ theorem eo_eq_true_iff {a b : Term} (h : __eo_eq a b = Term.Boolean true) :
   · subst ha; simp [__eo_eq] at h
   by_cases hb : b = Term.Stuck
   · subst hb; simp [__eo_eq] at h
-  rw [eo_eq_of_ne_stuck ha hb] at h
+  rw [eo_eq_boolean_eq ha hb] at h
   have hba : native_teq b a = true := by simpa using h
   exact ⟨(by simpa [native_teq] using hba : b = a).symm, ha⟩
 
@@ -216,7 +200,7 @@ theorem eo_list_diff_nil_eq_of_ne_stuck {f a b : Term}
     (h : __eo_list_diff f a b ≠ Term.Stuck) :
     __eo_eq (__eo_get_nil_rec f a) (__eo_get_nil_rec f b) = Term.Boolean true := by
   simp only [__eo_list_diff] at h
-  exact requires_holds_of_ne_stuck h
+  exact eo_requires_args_eq h
 
 /-- A term whose nil is not stuck is a list. -/
 theorem eo_is_list_true_of_get_nil_ne_stuck {f x : Term}
@@ -236,7 +220,7 @@ theorem eo_list_diff_eq_of_nil_eq {f a b : Term}
       __eo_requires (__eo_is_list f a) (Term.Boolean true)
         (__eo_requires (__eo_is_list f b) (Term.Boolean true) (__eo_list_diff_rec a b)) := by
   obtain ⟨hEq, hNe⟩ := eo_eq_true_iff h
-  have ha := eo_is_list_true_of_get_nil_ne_stuck hNe
-  have hb := eo_is_list_true_of_get_nil_ne_stuck (hEq ▸ hNe)
+  have ha := eo_is_list_eq_true_of_get_nil_rec hNe
+  have hb := eo_is_list_eq_true_of_get_nil_rec (hEq ▸ hNe)
   simp only [__eo_list_diff, h, ha, hb]
   simp [__eo_requires, SmtEval.native_ite, native_teq, SmtEval.native_not]

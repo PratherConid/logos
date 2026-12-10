@@ -4,6 +4,7 @@ public import Cpc.Logos
 import all Cpc.Logos
 public import Cpc.Proofs.ModelEval
 import all Cpc.Proofs.ModelEval
+public import Cpc.Proofs.EoArms
 
 public section
 

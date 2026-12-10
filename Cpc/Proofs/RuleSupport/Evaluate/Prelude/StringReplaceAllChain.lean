@@ -60,9 +60,7 @@ theorem EvaluateProofInternal.str_eval_replace_all_rec_strCharChain_cons
           (Term.String repl) (Term.Numeral (skip : native_Int))
           (Term.Numeral ((p :: ps).length : native_Int)) =
         Term.String (EvaluateProofInternal.native_str_replace_all_chain (p :: ps) repl skip s)
-  | [], _skip => by
-      simp [EvaluateProofInternal.strCharChain, EvaluateProofInternal.native_str_replace_all_chain,
-        __str_eval_replace_all_rec]
+  | [], _skip => rfl
   | c :: cs, 0 => by
       rw [show EvaluateProofInternal.strCharChain (c :: cs) =
         Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) (Term.String [c]))
@@ -242,14 +240,17 @@ theorem EvaluateProofInternal.str_replace_all_result_strings_cons
       intro hFlat
       apply hNe
       rw [hFlat]
-      simp [__str_eval_replace_all_rec])
+      -- `__str_eval_replace_all_rec` reduces once its first argument is a constructor; this
+      -- avoids making its equation lemmas.
+      generalize __str_flatten (__str_nary_intro (Term.String s)) = x
+      cases x <;> rfl)
   have hsLen : s.length < 4294967296 :=
     RuleProofs.str_flatten_nary_intro_string_len_lt s (by
       intro hFlat
       apply hNe
       rw [hFlat]
       generalize __str_flatten (__str_nary_intro (Term.String (p :: ps))) = x
-      cases x <;> simp [__str_eval_replace_all_rec, __eo_len, native_str_len])
+      cases x <;> rfl)
   rw [EvaluateProofInternal.str_flatten_nary_intro_string_char_chain s hsLen]
   rw [EvaluateProofInternal.str_flatten_nary_intro_string_char_chain (p :: ps) hpLen]
   simpa [__eo_len, native_str_len] using
@@ -386,8 +387,16 @@ theorem EvaluateProofInternal.str_replace_all_body_non_strings
   have hFalse : ∀ t : Term, (¬ ∃ s : native_String, t = Term.String s) ->
       __eo_is_str t = Term.Boolean false := by
     intro t ht
-    cases t <;> simp_all [__eo_is_str, __eo_is_str_internal, native_teq,
-      native_and, native_not]
+    by_cases hStuck : t = Term.Stuck
+    · subst hStuck
+      simp [__eo_is_str, native_teq, native_and, native_not]
+    · have hInternal : __eo_is_str_internal t = Term.Boolean false := by
+        unfold __eo_is_str_internal
+        split
+        · exact absurd rfl hStuck
+        · exact absurd ⟨_, rfl⟩ ht
+        · rfl
+      simp [__eo_is_str, hInternal, hStuck, native_teq, native_and, native_not]
   have hBool : ∀ t : Term, ∃ bv, __eo_is_str t = Term.Boolean bv :=
     fun t => ⟨_, rfl⟩
   have hGuard :
@@ -483,7 +492,7 @@ theorem EvaluateProofInternal.str_replace_all_body_typeof_eq
     have hMk : ∀ f a : Term, f ≠ Term.Stuck -> a ≠ Term.Stuck ->
         __eo_mk_apply f a = Term.Apply f a := by
       intro f a hf ha
-      cases f <;> cases a <;> simp [__eo_mk_apply] at hf ha ⊢
+      simp only [__eo_mk_apply]
     rw [hMk _ b (by intro h; cases h) hb, hMk _ y (by intro h; cases h) hy,
       hMk _ x (by intro h; cases h) hx]
 

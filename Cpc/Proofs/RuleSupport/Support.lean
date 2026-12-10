@@ -174,7 +174,7 @@ theorem eo_requires_eq_true_stuck_of_ne (x y B : Term) :
       __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck
   · exact hReq
   · have hEq : y = x :=
-      support_eq_of_eo_eq_true x y (support_eo_requires_cond_eq_of_non_stuck hReq)
+      support_eq_of_eo_eq_true x y (eo_requires_args_eq hReq)
     exact False.elim (hNe hEq.symm)
 
 theorem bv_width_eq_of_typeof_bvand_at_bv_left_bool (n w : Term)
@@ -206,7 +206,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_left_bool (n w : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvand, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -234,7 +234,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_left_bool (n w : Term)
     intro h
     cases h
   exact support_eq_of_eo_eq_true n w
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvand_at_bv_right_bool (w n : Term)
     (hN : n ≠ Term.Stuck)
@@ -262,7 +262,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_bool (w n : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvand, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -288,7 +288,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_bool (w n : Term)
     intro h
     cases h
   exact support_eq_of_eo_eq_true w n
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvand_at_bv_right_at_bv_bool (w n : Term)
     (hN : n ≠ Term.Stuck)
@@ -317,7 +317,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_at_bv_bool (w n : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvand, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -344,7 +344,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_at_bv_bool (w n : Term)
     intro h
     cases h
   exact support_eq_of_eo_eq_true w n
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvand_at_bv_right_bvnot_at_bv_bool
     (w n : Term)
@@ -376,7 +376,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_bvnot_at_bv_bool
     simp [__eo_typeof_eq, __eo_typeof_bvand, __eo_typeof_bvnot, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -404,7 +404,7 @@ theorem bv_width_eq_of_typeof_bvand_at_bv_right_bvnot_at_bv_bool
     intro h
     cases h
   exact support_eq_of_eo_eq_true w n
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvult_at_bv_left_bool (n w : Term)
     (hN : n ≠ Term.Stuck)
@@ -434,7 +434,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_left_bool (n w : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvult, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -459,7 +459,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_left_bool (n w : Term)
     intro h
     cases h
   exact support_eq_of_eo_eq_true n w
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvult_at_bv_right_bool (w n : Term)
     (hN : n ≠ Term.Stuck)
@@ -487,7 +487,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_right_bool (w n : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvult, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -511,7 +511,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_right_bool (w n : Term)
     intro h
     cases h
   exact support_eq_of_eo_eq_true w n
-    (support_eo_requires_cond_eq_of_non_stuck hReqNN)
+    (eo_requires_args_eq hReqNN)
 
 theorem bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool (w n : Term)
     (hN : n ≠ Term.Stuck)
@@ -542,7 +542,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_right_eq_bool (w n : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvult, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -619,7 +619,7 @@ theorem bv_width_eq_of_typeof_bvult_at_bv_left_not_eq_bool (n w : Term)
     simp [__eo_typeof_eq, __eo_typeof_bvult, __eo_typeof_not, hReq] at hTy'
   have hAtGuard :
       __eo_gt n (Term.Numeral (-1 : native_Int)) = Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hAtReqNN
+    eo_requires_args_eq hAtReqNN
   have hAtReqEq :
       __eo_requires (__eo_gt n (Term.Numeral (-1 : native_Int)))
           (Term.Boolean true) (Term.Apply (Term.UOp UserOp.BitVec) n) =
@@ -882,7 +882,7 @@ by
         unfold premiseAndFormulaList
         unfold __eo_get_nil_rec
         unfold __eo_requires
-        unfold __eo_is_list_nil
+        rw [eo_is_list_nil_and_eq]
         simp [native_ite, native_teq, native_not, SmtEval.native_not]
     | cons p premises ih =>
         unfold premiseAndFormulaList
@@ -914,9 +914,103 @@ by
   intro s premises
   induction premises with
   | nil =>
-      simp [__eo_mk_premise_list, premiseAndFormulaList, premiseTermList, __eo_nil]
+      simp [__eo_mk_premise_list, premiseAndFormulaList, premiseTermList, eo_nil_and_eq]
   | cons n premises ih =>
       simp [__eo_mk_premise_list, premiseAndFormulaList, premiseTermList, __eo_cons,
         __eo_requires, native_ite, native_teq, native_not, ih,
         premiseAndFormulaList_is_and_list, SmtEval.native_not]
 
+
+/-! ## Typed lists of the `distinct` rules
+
+The facts about EO typed lists (`@@TypedList_cons` chains ending in `@@TypedList_nil`) and the SMT
+translation of `distinct` that the `distinct` rules share. -/
+
+/-- The elements of an EO typed list. -/
+def typedListTerms : Term -> List Term
+  | Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs =>
+      x :: typedListTerms xs
+  | Term.Apply (Term.UOp UserOp._at__at_TypedList_nil) _ => []
+  | _ => []
+
+/-- The values of a typed list's elements in `M`. -/
+noncomputable def typedListValues (M : SmtModel) (xs : Term) : List SmtValue :=
+  (typedListTerms xs).map (fun x => __smtx_model_eval M (__eo_to_smt x))
+
+/-- When `s` differs from every element of a typed list (the translation's pairwise
+disequalities are true), its value is not among the elements' values. -/
+theorem distinct_pairs_eval_true_not_mem (M : SmtModel) (s : SmtTerm) :
+    ∀ xs, __smtx_model_eval M (__eo_to_smt_distinct_pairs s xs) = SmtValue.Boolean true ->
+      __smtx_model_eval M s ∉ typedListValues M xs := by
+  intro xs h
+  unfold __eo_to_smt_distinct_pairs at h
+  split at h
+  · rename_i x a
+    rw [RuleProofs.model_eval_and_eq] at h
+    rcases RuleProofs.smtx_model_eval_and_eq_true h with ⟨hHead, hTail⟩
+    rw [RuleProofs.model_eval_not_eq, smtx_eval_eq_term_eq] at hHead
+    -- `s` is not the head: equal values make the `eq` true and its `not` false.
+    have hNe : __smtx_model_eval M s ≠ __smtx_model_eval M (__eo_to_smt x) := by
+      intro hSame
+      rw [hSame, RuleProofs.smtx_model_eval_eq_refl] at hHead
+      cases hHead
+    simp only [typedListValues, typedListTerms, List.map_cons, List.mem_cons, not_or]
+    exact ⟨hNe, distinct_pairs_eval_true_not_mem M s a hTail⟩
+  · simp [typedListValues, typedListTerms]
+  · cases h
+termination_by xs => sizeOf xs
+decreasing_by all_goals (subst_vars; simp_wf)
+
+/-- A true translated `distinct` has pairwise different element values. -/
+theorem distinct_eval_true_nodup (M : SmtModel) :
+    ∀ xs, __smtx_model_eval M (__eo_to_smt_distinct xs) = SmtValue.Boolean true ->
+      (typedListValues M xs).Nodup := by
+  intro xs h
+  unfold __eo_to_smt_distinct at h
+  split at h
+  · rename_i x a
+    rw [RuleProofs.model_eval_and_eq] at h
+    rcases RuleProofs.smtx_model_eval_and_eq_true h with ⟨hPairs, hTail⟩
+    simp only [typedListValues, typedListTerms, List.map_cons]
+    exact List.nodup_cons.mpr
+      ⟨distinct_pairs_eval_true_not_mem M _ a hPairs, distinct_eval_true_nodup M a hTail⟩
+  · simp [typedListValues, typedListTerms]
+  · cases h
+termination_by xs => sizeOf xs
+decreasing_by all_goals (subst_vars; simp_wf)
+
+/-- A typed list cell with an element type has a head of that type, which is also the tail's
+element type, and neither is `None`. -/
+theorem typed_list_elem_type_cons_parts (x xs : Term)
+    (hNN :
+      __eo_to_smt_typed_list_elem_type
+        (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) ≠
+        SmtType.None) :
+    __smtx_typeof (__eo_to_smt x) = __eo_to_smt_typed_list_elem_type xs ∧
+      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ∧
+      __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ∧
+      __eo_to_smt_typed_list_elem_type
+        (Term.Apply (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
+        __smtx_typeof (__eo_to_smt x) := by
+  simp only [__eo_to_smt_typed_list_elem_type] at hNN ⊢
+  -- The cons arm is the head's type when it is the tail's element type, and `None` otherwise.
+  by_cases hEq : __smtx_typeof (__eo_to_smt x) = __eo_to_smt_typed_list_elem_type xs
+  · rw [← hEq] at hNN ⊢
+    simpa [native_ite, native_Teq] using hNN
+  · simp [native_ite, native_Teq, hEq] at hNN
+
+/-- A term with a typed-list element type is an `@@TypedList_cons` list. -/
+theorem typed_list_is_list_of_elem_type_ne_none :
+    ∀ xs, __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ->
+      __eo_is_list (Term.UOp UserOp._at__at_TypedList_cons) xs = Term.Boolean true := by
+  intro xs hNN
+  rcases TranslationProofs.eo_to_smt_typed_list_nil_or_cons_of_elem_type_ne_none hNN with
+    ⟨T, rfl⟩ | ⟨x, a, rfl⟩
+  · -- `@@TypedList_nil T` is the list's nil, by definition.
+    rfl
+  · have hTail :=
+      typed_list_is_list_of_elem_type_ne_none a (typed_list_elem_type_cons_parts x a hNN).2.2.1
+    -- The nil search of a cons cell goes on in its tail.
+    exact eo_is_list_eq_true_of_get_nil_rec (eo_get_nil_rec_ne_stuck_of_is_list _ a hTail)
+termination_by xs => sizeOf xs
+decreasing_by all_goals (subst_vars; simp_wf)

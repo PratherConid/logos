@@ -37,34 +37,6 @@ private abbrev intToBvBit (n : Term) (p half : native_Int) : Term :=
       (Term.Binary 1 1))
     (Term.Binary 1 0)
 
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_requires_left_ne_stuck_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x ≠ Term.Stuck := by
-  intro hReq hx
-  have hStuck : __eo_requires x y z = Term.Stuck := by
-    subst x
-    simp [__eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not]
-  exact hReq hStuck
-
-private theorem eo_mk_apply_of_ne_stuck
-    {f x : Term}
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  simp only [__eo_mk_apply]
-
 private theorem term_apply_ne_stuck (f x : Term) :
     Term.Apply f x ≠ Term.Stuck := by
   intro h
@@ -202,13 +174,13 @@ private theorem intToBvBit_mk_eq
           (Term.Binary 1 1))
         (Term.Binary 1 0) =
       intToBvBit n p half := by
-  rw [eo_mk_apply_of_ne_stuck (term_apply_ne_stuck _ _)
+  rw [eo_mk_apply_apply_eq (term_apply_ne_stuck _ _)
     (by intro h; cases h)]
-  rw [eo_mk_apply_of_ne_stuck (by intro h; cases h)
+  rw [eo_mk_apply_apply_eq (by intro h; cases h)
     (term_apply_ne_stuck _ _)]
-  rw [eo_mk_apply_of_ne_stuck (term_apply_ne_stuck _ _)
+  rw [eo_mk_apply_apply_eq (term_apply_ne_stuck _ _)
     (by intro h; cases h)]
-  rw [eo_mk_apply_of_ne_stuck (term_apply_ne_stuck _ _)
+  rw [eo_mk_apply_apply_eq (term_apply_ne_stuck _ _)
     (by intro h; cases h)]
 
 private theorem intToBvZeroList_zero_eq :
@@ -261,7 +233,7 @@ private theorem intToBvZeroList_repeat_rec_eq :
               (Term.Numeral 0) k) =
           intToBvZeroList (k + 1)
       rw [ih]
-      rw [eo_mk_apply_of_ne_stuck typedConsZeroHead_ne_stuck
+      rw [eo_mk_apply_apply_eq typedConsZeroHead_ne_stuck
         (intToBvZeroList_ne_stuck k)]
       rfl
 
@@ -289,8 +261,8 @@ private theorem intToBvAbconv_ne_stuck
         __abconv_int_to_bv_elim, __eo_zdiv,
         native_int_pow2_nat_succ_div_two, native_ite, native_zeq]
       rw [intToBvBit_mk_eq]
-      rw [eo_mk_apply_of_ne_stuck (by intro h; cases h) hBit]
-      rw [eo_mk_apply_of_ne_stuck (by intro h; cases h) ih]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) hBit]
+      rw [eo_mk_apply_apply_eq (by intro h; cases h) ih]
       intro h
       cases h
 
@@ -313,8 +285,8 @@ private theorem intToBvAbconv_succ_eq
     __abconv_int_to_bv_elim, __eo_zdiv,
     native_int_pow2_nat_succ_div_two, native_ite, native_zeq]
   rw [intToBvBit_mk_eq]
-  rw [eo_mk_apply_of_ne_stuck (by intro h; cases h) hBit]
-  rw [eo_mk_apply_of_ne_stuck (by intro h; cases h) hTail]
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hBit]
+  rw [eo_mk_apply_apply_eq (by intro h; cases h) hTail]
 
 private theorem intToBvBit_eval
     (M : SmtModel) (n : Term) (z p half : native_Int)
@@ -395,7 +367,7 @@ private theorem intToBvAbconv_is_concat_list
   | zero =>
       rw [intToBvAbconv_zero_eq n hn]
       simp [__eo_is_list, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, __eo_is_ok, native_ite, native_teq, native_not,
+        eo_is_list_nil_concat_eq, __eo_is_ok, native_ite, native_teq, native_not,
         SmtEval.native_not]
   | succ k ih =>
       rw [intToBvAbconv_succ_eq n hn k]
@@ -425,7 +397,7 @@ private theorem intToBvAbconv_succ_is_not_concat_nil
         (intToBvAbconv n (k + 1)) =
       Term.Boolean false := by
   rw [intToBvAbconv_succ_eq n hn k]
-  simp [__eo_is_list_nil]
+  exact eo_is_list_nil_concat_other_eq (term_apply_ne_stuck _ _) nofun
 
 private theorem intToBvExpanded_eval
     (M : SmtModel) (n : Term) (z : native_Int)
@@ -444,7 +416,7 @@ private theorem intToBvExpanded_eval
       rw [intToBvAbconv_zero_eq n hn]
       simp [__eo_list_singleton_elim, __eo_list_singleton_elim_2,
         __eo_is_list, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, __eo_is_ok, native_ite, native_teq, native_not,
+        eo_is_list_nil_concat_eq, __eo_is_ok, native_ite, native_teq, native_not,
         SmtEval.native_not,
         native_nat_to_int, native_int_pow2, native_zexp_total,
         native_mod_total]
@@ -470,7 +442,7 @@ private theorem intToBvExpanded_eval
                   (intToBvAbconv n 0) =
                 Term.Boolean true := by
             rw [intToBvAbconv_zero_eq n hn]
-            simp [__eo_is_list_nil]
+            exact eo_is_list_nil_concat_eq
           -- `intToBvBit` is an `abbrev`, so v4.33's `simp` unfolds it in the
           -- goal; normalise the eval lemma the same way before rewriting.
           have hBit := intToBvBit_eval M n z
@@ -744,9 +716,9 @@ by
                 simpa [__eo_prog_int_to_bv_elim, intToBv, expanded, orig]
                   using hProgNe'
               have hExpandedEq : expanded = rhs :=
-                eo_requires_arg_eq_of_ne_stuck hReqNe
+                eo_requires_args_eq hReqNe
               have hExpandedNe : expanded ≠ Term.Stuck :=
-                eo_requires_left_ne_stuck_of_ne_stuck hReqNe
+                eo_requires_cond_ne_stuck hReqNe
               have hRhsNe : rhs ≠ Term.Stuck := by
                 rw [← hExpandedEq]
                 exact hExpandedNe

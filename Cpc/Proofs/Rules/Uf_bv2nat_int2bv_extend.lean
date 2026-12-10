@@ -119,93 +119,6 @@ private theorem shape_of_prog_uf_bv2nat_int2bv_extend_not_stuck
     exact ⟨lw2, lt2, ln2, lw3, lt3, heq1, heq2⟩
   · exact absurd rfl h
 
-private theorem eq_of_eo_eq_true (x y : Term)
-    (h : __eo_eq x y = Term.Boolean true) :
-    y = x := by
-  exact support_eq_of_eo_eq_true x y h
-
-private theorem eo_eq_self_true_of_ne_stuck (x : Term)
-    (hx : x ≠ Term.Stuck) :
-    __eo_eq x x = Term.Boolean true := by
-  cases x <;> simp [__eo_eq, native_teq] at hx ⊢
-
-private theorem eo_and_eq_true_left {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    x = Term.Boolean true := by
-  unfold __eo_and at h
-  split at h
-  · simp only [native_and, Term.Boolean.injEq, Bool.and_eq_true] at h
-    rw [h.1]
-  · -- `Binary` operands: the guarded result is a `Binary` or `Stuck`.
-    simp only [__eo_requires, native_ite] at h
-    split at h
-    · split at h <;> cases h
-    · cases h
-  · cases h
-
-private theorem eo_and_eq_true_right {x y : Term}
-    (h : __eo_and x y = Term.Boolean true) :
-    y = Term.Boolean true := by
-  unfold __eo_and at h
-  split at h
-  · simp only [native_and, Term.Boolean.injEq, Bool.and_eq_true] at h
-    rw [h.2]
-  · -- `Binary` operands: the guarded result is a `Binary` or `Stuck`.
-    simp only [__eo_requires, native_ite] at h
-    split at h
-    · split at h <;> cases h
-    · cases h
-  · cases h
-
-private theorem eqs_of_requires5_and_eq_true_not_stuck
-    (x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 B : Term) :
-    __eo_requires
-        (__eo_and
-          (__eo_and
-            (__eo_and
-              (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-              (__eo_eq x3 y3))
-            (__eo_eq x4 y4))
-          (__eo_eq x5 y5))
-        (Term.Boolean true) B ≠ Term.Stuck ->
-    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 ∧ y5 = x5 := by
-  intro hProg
-  have hGuard :
-      __eo_and
-          (__eo_and
-            (__eo_and
-              (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-              (__eo_eq x3 y3))
-            (__eo_eq x4 y4))
-          (__eo_eq x5 y5) =
-        Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hProg
-  have h1234 : __eo_and
-          (__eo_and
-            (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-            (__eo_eq x3 y3))
-          (__eo_eq x4 y4) = Term.Boolean true :=
-    eo_and_eq_true_left hGuard
-  have h5 : __eo_eq x5 y5 = Term.Boolean true :=
-    eo_and_eq_true_right hGuard
-  have h123 : __eo_and
-          (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-          (__eo_eq x3 y3) = Term.Boolean true :=
-    eo_and_eq_true_left h1234
-  have h4 : __eo_eq x4 y4 = Term.Boolean true :=
-    eo_and_eq_true_right h1234
-  have h12 : __eo_and (__eo_eq x1 y1) (__eo_eq x2 y2) = Term.Boolean true :=
-    eo_and_eq_true_left h123
-  have h3 : __eo_eq x3 y3 = Term.Boolean true :=
-    eo_and_eq_true_right h123
-  have h1 : __eo_eq x1 y1 = Term.Boolean true :=
-    eo_and_eq_true_left h12
-  have h2 : __eo_eq x2 y2 = Term.Boolean true :=
-    eo_and_eq_true_right h12
-  exact ⟨eq_of_eo_eq_true x1 y1 h1, eq_of_eo_eq_true x2 y2 h2,
-    eq_of_eo_eq_true x3 y3 h3, eq_of_eo_eq_true x4 y4 h4,
-    eq_of_eo_eq_true x5 y5 h5⟩
-
 private theorem requires5_and_eq_self_true_body
     (w t n body : Term)
     (hWNotStuck : w ≠ Term.Stuck)
@@ -220,9 +133,9 @@ private theorem requires5_and_eq_self_true_body
             (__eo_eq w w))
           (__eo_eq t t))
         (Term.Boolean true) body = body := by
-  simp [__eo_requires, __eo_and, eo_eq_self_true_of_ne_stuck w hWNotStuck,
-    eo_eq_self_true_of_ne_stuck t hTNotStuck,
-    eo_eq_self_true_of_ne_stuck n hNNotStuck, native_ite, native_teq,
+  simp [__eo_requires, __eo_and, TranslationProofs.eo_eq_self_of_non_stuck w hWNotStuck,
+    TranslationProofs.eo_eq_self_of_non_stuck t hTNotStuck,
+    TranslationProofs.eo_eq_self_of_non_stuck n hNNotStuck, native_ite, native_teq,
     native_not, SmtEval.native_not, SmtEval.native_and]
 
 private theorem typeof_int_to_bv_stuck_of_width_ty_ne_int (A w B : Term)
@@ -263,11 +176,6 @@ private theorem int_to_bv_type_bitvec_inv (A w m : Term)
   · exfalso
     rw [typeof_int_to_bv_stuck_of_width_ty_ne_int A w (Term.UOp UserOp.Int) hA] at h
     simp at h
-
-private theorem typeof_eq_bool_inv (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    B = A := by
-  exact (support_eo_typeof_eq_bool_operands_eq A B h).symm
 
 private theorem at_bv_type_bitvec_inv (n m : Term)
     (hN : n ≠ Term.Stuck)
@@ -378,7 +286,7 @@ private theorem typeof_args_of_extend_conclusion_bool (w t n : Term) :
             (Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 0))) =
         __eo_typeof_int_to_bv (__eo_typeof w) w
           (__eo_typeof__at_bvsize (__eo_typeof t)) :=
-    typeof_eq_bool_inv _ _ hTy
+    (support_eo_typeof_eq_bool_operands_eq _ _ hTy).symm
   let lhs :=
     __eo_typeof_int_to_bv (__eo_typeof w) w
       (__eo_typeof__at_bvsize (__eo_typeof t))
@@ -917,7 +825,7 @@ by
                               have hAlign :
                                   lw2 = a1 ∧ lt2 = a2 ∧ ln2 = a3 ∧
                                     lw3 = a1 ∧ lt3 = a2 :=
-                                eqs_of_requires5_and_eq_true_not_stuck
+                                eqs_of_eo_requires_and5_eq_ne_stuck
                                   a1 lw2 a2 lt2 a3 ln2 a1 lw3 a2 lt3
                                   (ufBv2natInt2bvExtendConclusion a1 a2 a3)
                                   hProgArg

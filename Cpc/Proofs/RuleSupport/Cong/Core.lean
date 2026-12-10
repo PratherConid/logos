@@ -207,7 +207,7 @@ private theorem eo_get_nil_rec_and_premiseAndFormulaList :
   induction ps with
   | nil =>
       simp [premiseAndFormulaList, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, native_ite, native_teq, native_not,
+        eo_is_list_nil_and_eq, native_ite, native_teq, native_not,
         SmtEval.native_not]
   | cons p ps ih =>
       simp [premiseAndFormulaList, __eo_get_nil_rec, __eo_requires, ih,
@@ -1355,11 +1355,11 @@ theorem mk_cong_rhs_congEvidenceSpine_of_list
       have hRecNN :
           __mk_cong_rhs f (premiseAndFormulaList ps) ≠
             Term.Stuck :=
-        eo_mk_apply_left_ne_stuck_of_ne_stuck
+        eo_mk_apply_fun_ne_stuck_of_ne
           (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
           hMkApplyNN
       have hTailNN : tail ≠ Term.Stuck :=
-        eo_mk_apply_right_ne_stuck_of_ne_stuck
+        eo_mk_apply_arg_ne_stuck_of_ne
           (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
           hMkApplyNN
       have hRec :=
@@ -1372,7 +1372,7 @@ theorem mk_cong_rhs_congEvidenceSpine_of_list
           (by intro q hq; simp [hq])
           hRec
       have hLhs : lhs = x :=
-        eq_of_eo_eq_true x lhs hCond
+        support_eq_of_eo_eq_true x lhs hCond
       subst lhs
       change CongEvidenceSpine M
         ((mkEq x tail) :: ps)
@@ -1381,9 +1381,7 @@ theorem mk_cong_rhs_congEvidenceSpine_of_list
           (Term.Apply (Term.Apply (Term.UOp UserOp.and)
             (mkEq x tail)) (premiseAndFormulaList ps)))
       rw [hStepEq]
-      rw [eo_mk_apply_eq_of_ne_stuck
-        (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
-        hRecNN hTailNN]
+      rw [eo_mk_apply_apply_eq hRecNN hTailNN]
       exact CongEvidenceSpine.app hRecFull
         (by simp [mkEq]) hHeadTrue
 
@@ -1436,26 +1434,24 @@ theorem mk_cong_rhs_congTypeSpine_of_list :
       have hRecNN :
           __mk_cong_rhs f (premiseAndFormulaList ps) ≠
             Term.Stuck :=
-        eo_mk_apply_left_ne_stuck_of_ne_stuck
+        eo_mk_apply_fun_ne_stuck_of_ne
           (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
           hMkApplyNN
       have hTailNN : tail ≠ Term.Stuck :=
-        eo_mk_apply_right_ne_stuck_of_ne_stuck
+        eo_mk_apply_arg_ne_stuck_of_ne
           (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
           hMkApplyNN
       have hRec :=
         ih f hRestBool hRecNN
       have hLhs : lhs = x :=
-        eq_of_eo_eq_true x lhs hCond
+        support_eq_of_eo_eq_true x lhs hCond
       subst lhs
       change CongTypeSpine (Term.Apply f x)
         (__mk_cong_rhs (Term.Apply f x)
           (Term.Apply (Term.Apply (Term.UOp UserOp.and)
             (mkEq x tail)) (premiseAndFormulaList ps)))
       rw [hStepEq]
-      rw [eo_mk_apply_eq_of_ne_stuck
-        (__mk_cong_rhs f (premiseAndFormulaList ps)) tail
-        hRecNN hTailNN]
+      rw [eo_mk_apply_apply_eq hRecNN hTailNN]
       exact CongTypeSpine.app hRec hHeadBool
 
 theorem eo_prog_cong_pf_eq_of_ne_stuck (t E : Term) :
@@ -1484,24 +1480,11 @@ theorem eo_prog_nary_cong_pf_eq_of_ne_stuck (t E : Term) :
   intro ht
   cases t <;> simp [__eo_prog_nary_cong] at ht ⊢
 
-private theorem eo_typeof_eq_bool_operands_eq (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    A = B := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-        native_not] at h
-      exact h.symm
-
 private theorem mkEq_typeof_bool_operands_typeof_eq (x y : Term)
     (h : __eo_typeof (mkEq x y) = Term.Bool) :
   __eo_typeof x = __eo_typeof y := by
   change __eo_typeof_eq (__eo_typeof x) (__eo_typeof y) = Term.Bool at h
-  exact eo_typeof_eq_bool_operands_eq (__eo_typeof x) (__eo_typeof y) h
+  exact support_eo_typeof_eq_bool_operands_eq (__eo_typeof x) (__eo_typeof y) h
 
 private theorem eo_typeof_eq_of_has_bool_type_eq (x y : Term) :
     RuleProofs.eo_has_bool_type (mkEq x y) ->
@@ -1638,7 +1621,7 @@ theorem smtx_model_eval_eq_false_of_not_smt_value_rel
     ¬ RuleProofs.smt_value_rel a b ->
     __smtx_model_eval_eq a b = SmtValue.Boolean false := by
   intro h
-  rcases smtx_model_eval_eq_boolean a b with ⟨q, hEq⟩
+  rcases RuleProofs.eval_eq_boolean a b with ⟨q, hEq⟩
   cases q with
   | false => exact hEq
   | true => exact False.elim (h hEq)
@@ -1705,14 +1688,6 @@ theorem smt_eval_int_of_smt_type_int
       smt_model_eval_preserves_type_of_non_none M hM t hNN
   exact int_value_canonical hValTy
 
-private theorem native_re_mk_union_self (r : SmtRegLan) :
-    native_re_mk_union r r = r := by
-  cases r <;> simp [native_re_mk_union, native_re_union]
-
-private theorem native_re_mk_inter_self (r : SmtRegLan) :
-    native_re_mk_inter r r = r := by
-  cases r <;> simp [native_re_mk_inter, native_re_inter]
-
 abbrev native_list_in_re := RuleProofs.nativeListInRe
 def native_str_in_re (str : native_String) (r : SmtRegLan) : native_Bool :=
   native_string_valid str && native_list_in_re str r
@@ -1762,41 +1737,11 @@ private theorem native_list_in_re_empty :
     (xs : List native_Char) -> native_list_in_re xs SmtRegLan.empty = false
   | xs => RuleProofs.nativeListInRe_empty xs
 
-private theorem native_re_mk_union_eq_union_of_ne
-    (r s : SmtRegLan) :
-    r ≠ SmtRegLan.empty ->
-    s ≠ SmtRegLan.empty ->
-    r ≠ s ->
-    native_re_mk_union r s = SmtRegLan.union r s := by
-  intro hr hs hrs
-  -- The discharger proves the `empty` arms' side conditions from `hr` and `hs`.
-  simp [native_re_mk_union, native_re_union, hrs]
-
-private theorem native_re_mk_inter_eq_inter_of_ne
-    (r s : SmtRegLan) :
-    r ≠ SmtRegLan.empty ->
-    s ≠ SmtRegLan.empty ->
-    r ≠ s ->
-    native_re_mk_inter r s = SmtRegLan.inter r s := by
-  intro hr hs hrs
-  -- The discharger proves the `empty` arms' side conditions from `hr` and `hs`.
-  simp [native_re_mk_inter, native_re_inter, hrs]
-
-private theorem native_re_nullable_mk_union (r s : SmtRegLan) :
-    native_re_nullable (native_re_mk_union r s) =
-      (native_re_nullable r || native_re_nullable s) :=
-  RuleProofs.native_re_nullable_mk_union r s
-
 private theorem native_list_in_re_mk_union :
     (xs : List native_Char) -> (r s : SmtRegLan) ->
       native_list_in_re xs (native_re_mk_union r s) =
         (native_list_in_re xs r || native_list_in_re xs s)
   | xs, r, s => RuleProofs.nativeListInRe_mk_union xs r s
-
-private theorem native_re_nullable_mk_concat (r s : SmtRegLan) :
-    native_re_nullable (native_re_mk_concat r s) =
-      (native_re_nullable r && native_re_nullable s) :=
-  RuleProofs.native_re_nullable_mk_concat r s
 
 private theorem native_list_in_re_mk_concat_empty_right
     (xs : List native_Char) (r : SmtRegLan) :
@@ -1808,17 +1753,6 @@ private theorem native_list_in_re_mk_concat_epsilon_right
     native_list_in_re xs (native_re_mk_concat r SmtRegLan.epsilon) =
       native_list_in_re xs r :=
   RuleProofs.nativeListInRe_mk_concat_epsilon_right xs r
-
-private theorem native_re_mk_concat_eq_concat_of_ne
-    (r s : SmtRegLan) :
-    r ≠ SmtRegLan.empty ->
-    s ≠ SmtRegLan.empty ->
-    r ≠ SmtRegLan.epsilon ->
-    s ≠ SmtRegLan.epsilon ->
-    native_re_mk_concat r s = SmtRegLan.concat r s := by
-  intro hrEmpty hsEmpty hrEps hsEps
-  -- The discharger proves the earlier arms' side conditions from the four hypotheses.
-  simp only [native_re_mk_concat, native_re_concat]
 
 private theorem native_list_in_re_deriv_mk_concat
     (xs : List native_Char) (c : native_Char) (r s : SmtRegLan) :
@@ -1915,11 +1849,6 @@ private theorem native_list_in_re_mk_concat_congr_valid
     refine ⟨xs₁, xs₂, hAppend, ?_, ?_⟩
     · rwa [hr xs₁ hValid₁]
     · rwa [hs xs₂ hValid₂]
-
-private theorem native_re_nullable_mk_inter (r s : SmtRegLan) :
-    native_re_nullable (native_re_mk_inter r s) =
-      (native_re_nullable r && native_re_nullable s) :=
-  RuleProofs.native_re_nullable_mk_inter r s
 
 private theorem native_list_in_re_mk_inter :
     (xs : List native_Char) -> (r s : SmtRegLan) ->

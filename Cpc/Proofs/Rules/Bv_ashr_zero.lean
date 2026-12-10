@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -61,9 +62,9 @@ private theorem typeof_args_of_prog_bv_ashr_zero_bool (a1 n1 : Term) :
       unfold __eo_typeof_bvand at hAnd
       split at hAnd
       next w' w hIntTy hATy =>
-        have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int := by
-          unfold __eo_typeof_int_to_bv at hIntTy
-          split at hIntTy <;> first | contradiction | assumption
+        have hNTy : __eo_typeof n1 = Term.UOp UserOp.Int :=
+          (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _
+            (by rw [hIntTy]; nofun)).1
         have hEq : w = n1 :=
           bv_width_eq_of_typeof_bvand_at_bv_left_bool n1 w hN1 hNTy (by rwa [hATy] at hTy)
         subst w

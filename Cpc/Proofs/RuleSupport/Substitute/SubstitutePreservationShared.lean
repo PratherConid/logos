@@ -18,7 +18,7 @@ theorem eo_and_boolean_true_split
     {a b : Term}
     (h : __eo_and a b = Term.Boolean true) :
     a = Term.Boolean true ∧ b = Term.Boolean true :=
-  eo_and_eq_true_cases h
+  eo_and_eq_true_both h
 
 theorem eo_to_smt_typeof_ne_none_of_has_smt_translation
     (X : Term)

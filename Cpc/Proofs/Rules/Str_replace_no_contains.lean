@@ -54,10 +54,6 @@ private theorem smtx_eval_str_contains_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem native_seq_prefix_eq_nil_left (xs : List SmtValue) :
     native_seq_prefix_eq [] xs = true := by
   cases xs <;> rfl
@@ -222,7 +218,7 @@ private theorem facts___eo_prog_str_replace_no_contains_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-          hTEval, hSEval, smtx_eval_boolean_term_eq] at hEval
+          hTEval, hSEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval
   have hPack :

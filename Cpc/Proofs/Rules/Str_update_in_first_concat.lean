@@ -336,7 +336,7 @@ private theorem facts___eo_prog_str_update_in_first_concat_impl
         rw [smtx_eval_eq_term_eq,
           model_eval_geq_eq, hNEval,
           model_eval_numeral_eq,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 ni = true := by
           simpa [__smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, native_veq] using hEval
@@ -362,7 +362,7 @@ private theorem facts___eo_prog_str_update_in_first_concat_impl
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
           hNEval, hSEval, hTEval,
           model_eval_numeral_eq,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, __smtx_model_eval_leq,
           __smtx_model_eval_plus, __smtx_model_eval_str_len,
           native_veq, SmtEval.native_zleq, native_zplus,

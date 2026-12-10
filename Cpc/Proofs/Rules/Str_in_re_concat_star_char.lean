@@ -25,45 +25,6 @@ private abbrev mkStrInRe (s r : Term) : Term :=
 private abbrev mkStrConcat (s t : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s) t
 
-private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro h
-  simp [__eo_requires, native_ite, native_teq] at h
-  exact h.1
-
-private theorem eo_requires_result_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro h
-  have h' := h
-  simp [__eo_requires, native_ite, native_teq, native_not] at h'
-  rcases h' with ⟨hxy, hxOk, _hz⟩
-  subst y
-  simp [__eo_requires, native_ite, native_teq, native_not, hxOk]
-
-private theorem eo_requires_left_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x ≠ Term.Stuck := by
-  intro h
-  have h' := h
-  simp [__eo_requires, native_ite, native_teq, native_not] at h'
-  rcases h' with ⟨_hxy, hxOk, _hz⟩
-  intro hx
-  subst x
-  have hxNe : y ≠ Term.Stuck := by
-    intro hy
-    subst y
-    simp at hxOk
-  exact hxNe hx
-
-private theorem eo_requires_result_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    z ≠ Term.Stuck := by
-  intro h hStuck
-  have hResult := eo_requires_result_eq_of_ne_stuck x y z h
-  exact h (by rw [hResult, hStuck])
-
 private theorem eq_operands_same_smt_type_of_eq_has_smt_translation
     (x y : Term) :
     RuleProofs.eo_has_smt_translation
@@ -711,13 +672,6 @@ private theorem native_unpack_string_pack_concat
       native_unpack_string ss1 ++ native_unpack_string ss2 := by
   simp [native_unpack_string, native_seq_concat, native_unpack_seq_pack, List.map_append]
 
-private theorem eo_mk_apply_right_ne_stuck_of_ne_stuck (f x : Term) :
-    __eo_mk_apply f x ≠ Term.Stuck ->
-    x ≠ Term.Stuck := by
-  intro h hx
-  subst x
-  cases f <;> simp [__eo_mk_apply] at h
-
 private theorem eo_add_eq_numeral_cases (x y : Term) (n : native_Int) :
     __eo_add x y = Term.Numeral n ->
     ∃ m k : native_Int,
@@ -907,9 +861,9 @@ private theorem fixed_len_re_sound
             rw [h] at hFixed'
             simp at hFixed'
           have hReqResult : req = len₁ :=
-            eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+            eo_requires_result_eq (__str_fixed_len_re x) len₁ len₁ hReqNe
           have hReqEq : __str_fixed_len_re x = len₁ :=
-            eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+            eo_requires_args_eq hReqNe
           have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
             simpa [len₁, req, hReqResult] using hFixed'
           have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
@@ -975,9 +929,9 @@ private theorem fixed_len_re_sound
             rw [h] at hFixed'
             simp at hFixed'
           have hReqResult : req = len₁ :=
-            eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+            eo_requires_result_eq (__str_fixed_len_re x) len₁ len₁ hReqNe
           have hReqEq : __str_fixed_len_re x = len₁ :=
-            eo_requires_eq_of_ne_stuck (__str_fixed_len_re x) len₁ len₁ hReqNe
+            eo_requires_args_eq hReqNe
           have hFixed₁ : __str_fixed_len_re y = Term.Numeral n := by
             simpa [len₁, req, hReqResult] using hFixed'
           have hFixed₂ : __str_fixed_len_re x = Term.Numeral n := by
@@ -1063,7 +1017,7 @@ private theorem smtx_model_eval_str_in_re_concat_star_char_side
         let leftIn := Term.Apply (Term.Apply (Term.UOp UserOp.str_in_re) s1) reStar
         let tail := __str_mk_str_in_re_concat_star_char s2 reStar
         have hTailNe : tail ≠ Term.Stuck :=
-          eo_mk_apply_right_ne_stuck_of_ne_stuck
+          eo_mk_apply_arg_ne_stuck_of_ne
             (Term.Apply (Term.UOp UserOp.and) leftIn) tail (by
               simpa [__str_mk_str_in_re_concat_star_char, reStar, leftIn, tail]
                 using hSideNe)
@@ -1269,18 +1223,17 @@ private theorem str_in_re_concat_star_char_valid_properties
   change __eo_requires (__str_fixed_len_re r) (Term.Numeral 1) inner ≠
     Term.Stuck at hProgNe
   have hFixed : __str_fixed_len_re r = Term.Numeral 1 :=
-    eo_requires_eq_of_ne_stuck (__str_fixed_len_re r) (Term.Numeral 1) inner hProgNe
+    eo_requires_args_eq hProgNe
   have hOuterResult :
       __eo_requires (__str_fixed_len_re r) (Term.Numeral 1) inner = inner :=
-    eo_requires_result_eq_of_ne_stuck (__str_fixed_len_re r) (Term.Numeral 1) inner hProgNe
+    eo_requires_result_eq (__str_fixed_len_re r) (Term.Numeral 1) inner hProgNe
   have hInnerNe : inner ≠ Term.Stuck :=
-    eo_requires_result_ne_stuck_of_ne_stuck (__str_fixed_len_re r) (Term.Numeral 1)
-      inner hProgNe
-  have hSideEq : side = b := eo_requires_eq_of_ne_stuck side b body hInnerNe
+    eo_requires_result_ne_stuck hProgNe
+  have hSideEq : side = b := eo_requires_args_eq hInnerNe
   have hInnerResult : inner = body :=
-    eo_requires_result_eq_of_ne_stuck side b body hInnerNe
+    eo_requires_result_eq side b body hInnerNe
   have hSideNe : side ≠ Term.Stuck :=
-    eo_requires_left_ne_stuck_of_ne_stuck side b body hInnerNe
+    eo_requires_cond_ne_stuck hInnerNe
   subst b
   change StepRuleProperties M []
     (__eo_requires (__str_fixed_len_re r) (Term.Numeral 1)

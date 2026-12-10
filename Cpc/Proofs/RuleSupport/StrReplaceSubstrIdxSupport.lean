@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 /-!
 Shared lemmas for `str-replace-substr-idx` and `str-replace-substr-idx-single`.
@@ -129,47 +130,19 @@ theorem eo_typeof_str_replace_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
     ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case Apply k z =>
-                cases k <;> simp at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp at h ⊢
-                  case Seq =>
-                    have hEq := RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                      x x y z (Term.Apply Term.Seq x) h
-                    exact hEq
+      C = Term.Apply Term.Seq U :=
+  RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck A B C h
 
 theorem eo_typeof_str_substr_args_of_seq
     (A B C U : Term)
     (h : __eo_typeof_str_substr A B C = Term.Apply Term.Seq U) :
     A = Term.Apply Term.Seq U ∧ B = Term.Int ∧ C = Term.Int := by
-  cases A <;> simp [__eo_typeof_str_substr] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case UOp opB =>
-          cases opB <;> simp at h ⊢
-          case Int =>
-            cases C <;> simp at h ⊢
-            case UOp opC =>
-              cases opC <;> simp at h ⊢
-              case Int => exact h
+  -- Only the `Seq T, Int, Int` arm avoids the catch-all `Stuck` arm, and it returns `Seq T`.
+  unfold __eo_typeof_str_substr at h
+  split at h
+  · cases h
+    exact ⟨rfl, rfl, rfl⟩
+  · cases h
 
 theorem smtx_typeof_of_eo_seq
     (a T : Term)

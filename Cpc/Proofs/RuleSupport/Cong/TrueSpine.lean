@@ -96,6 +96,919 @@ theorem congTrueSpine_lam_spine_eq_true (M : SmtModel) (hM : model_wf M) (t rhs 
   have hTypes := RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type _ _ hEqBool
   exact absurd hs.smtx_typeof_none hTypes.2
 
+/-- Congruence of an application of a unary operator that has an SMT
+translation, by the operator. -/
+private theorem congTrueSpine_unary_uop_apply_eq_true
+    (M : SmtModel) (hM : model_wf M) (op : UserOp) (x g y : Term)
+    (hUnary : uopHasUnarySmtTranslation op = true)
+    (hEqBool : RuleProofs.eo_has_bool_type
+      (mkEq (Term.Apply (Term.UOp op) x) (Term.Apply g y)))
+    (hFn : CongTrueSpine M (Term.UOp op) g)
+    (hArg : eo_interprets M (mkEq x y) true)
+    (hApp : CongTrueSpine M (Term.Apply (Term.UOp op) x) (Term.Apply g y)) :
+    eo_interprets M (mkEq (Term.Apply (Term.UOp op) x) (Term.Apply g y)) true := by
+  -- `cases hUnary` computes `uopHasUnarySmtTranslation` to rule
+  -- out the other operators (no equation lemmas needed).
+  cases op <;> cases hUnary
+  case not =>
+    exact congTrueSpine_not_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case _at_purify =>
+    exact congTrueSpine_purify_eq_true M
+      x (Term.Apply g y) hEqBool hApp
+  case to_real =>
+    exact congTrueSpine_to_real_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case to_int =>
+    exact congTrueSpine_to_int_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case is_int =>
+    exact congTrueSpine_is_int_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case abs =>
+    exact congTrueSpine_abs_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case __eoo_neg_2 =>
+    exact congTrueSpine_uneg_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case int_pow2 =>
+    exact congTrueSpine_int_pow2_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case int_log2 =>
+    exact congTrueSpine_int_log2_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case int_ispow2 =>
+    exact congTrueSpine_int_ispow2_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case _at_int_div_by_zero =>
+    exact congTrueSpine_int_div_by_zero_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case _at_mod_by_zero =>
+    exact congTrueSpine_mod_by_zero_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case _at_bvsize =>
+    exact congTrueSpine_bvsize_eq_true M
+      x (Term.Apply g y) hEqBool hApp
+  case str_len =>
+    exact congTrueSpine_seq_unop_ret_eq_true M hM
+      UserOp.str_len SmtTerm.str_len SmtType.Int
+      __smtx_model_eval_str_len
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_len_eq a)
+      (by intro a; rw [smtx_eval_str_len_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case str_rev =>
+    exact congTrueSpine_seq_unop_eq_true M hM
+      UserOp.str_rev SmtTerm.str_rev
+      __smtx_model_eval_str_rev
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_rev_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_to_lower =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_to_lower SmtTerm.str_to_lower
+      (SmtType.Seq SmtType.Char)
+      __smtx_model_eval_str_to_lower
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_lower_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_to_upper =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_to_upper SmtTerm.str_to_upper
+      (SmtType.Seq SmtType.Char)
+      __smtx_model_eval_str_to_upper
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_upper_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_to_code =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_to_code SmtTerm.str_to_code SmtType.Int
+      __smtx_model_eval_str_to_code
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_code_eq a)
+      (by intro a; rw [smtx_eval_str_to_code_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case str_from_code =>
+    exact congTrueSpine_non_reg_unop_eq_true M hM
+      UserOp.str_from_code SmtTerm.str_from_code
+      __smtx_model_eval_str_from_code
+      (by intro a; rfl)
+      (int_ret_unop_args_non_reg_of_non_none
+        SmtTerm.str_from_code (SmtType.Seq SmtType.Char)
+        (by intro a; exact typeof_str_from_code_eq a))
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_is_digit =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_is_digit SmtTerm.str_is_digit
+      SmtType.Bool __smtx_model_eval_str_is_digit
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_is_digit_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_to_int =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_to_int SmtTerm.str_to_int SmtType.Int
+      __smtx_model_eval_str_to_int
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_int_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_from_int =>
+    exact congTrueSpine_non_reg_unop_eq_true M hM
+      UserOp.str_from_int SmtTerm.str_from_int
+      __smtx_model_eval_str_from_int
+      (by intro a; rfl)
+      (int_ret_unop_args_non_reg_of_non_none
+        SmtTerm.str_from_int (SmtType.Seq SmtType.Char)
+        (by intro a; exact typeof_str_from_int_eq a))
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case str_to_re =>
+    exact congTrueSpine_seq_char_unop_eq_true M hM
+      UserOp.str_to_re SmtTerm.str_to_re SmtType.RegLan
+      __smtx_model_eval_str_to_re
+      (by intro a; rfl)
+      (by intro a; exact typeof_str_to_re_eq a)
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case _at_strings_stoi_non_digit =>
+    exact
+      congTrueSpine_strings_stoi_non_digit_eq_true M hM
+        x (Term.Apply g y) hEqBool hApp
+  case re_opt =>
+    exact congTrueSpine_re_opt_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case re_comp =>
+    exact congTrueSpine_re_comp_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case re_mult =>
+    exact congTrueSpine_re_mult_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case re_plus =>
+    exact congTrueSpine_re_plus_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case seq_unit =>
+    exact congTrueSpine_non_reg_unop_eq_true M hM
+      UserOp.seq_unit SmtTerm.seq_unit
+      (fun a =>
+        SmtValue.Seq
+          (SmtSeq.cons a
+            (SmtSeq.empty (__smtx_typeof_value a))))
+      (by intro a; rfl)
+      seq_unit_arg_non_reg_of_non_none
+      (by intro a; rw [smtx_model_eval_seq_unit_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case set_is_empty =>
+    exact congTrueSpine_set_is_empty_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case set_singleton =>
+    exact congTrueSpine_non_reg_unop_eq_true M hM
+      UserOp.set_singleton SmtTerm.set_singleton
+      __smtx_model_eval_set_singleton
+      (by intro a; rfl)
+      set_singleton_arg_non_reg_of_non_none
+      (by intro a; rw [smtx_model_eval_set_singleton_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case set_choose =>
+    exact congTrueSpine_set_choose_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case set_is_singleton =>
+    cases hFn with
+    | refl _ =>
+        exact
+          congTrueSpine_set_is_singleton_eq_true M hM
+            x
+            (Term.Apply
+              (Term.UOp UserOp.set_is_singleton) y)
+            hEqBool hApp
+  case _at_div_by_zero =>
+    exact congTrueSpine_qdiv_by_zero_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case bvredand =>
+    exact congTrueSpine_bvredand_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case bvredor =>
+    exact congTrueSpine_bvredor_eq_true M hM
+      x (Term.Apply g y) hEqBool hApp
+  case bvnot =>
+    exact congTrueSpine_bv_unop_eq_true M hM
+      UserOp.bvnot SmtTerm.bvnot
+      __smtx_model_eval_bvnot
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case bvneg =>
+    exact congTrueSpine_bv_unop_eq_true M hM
+      UserOp.bvneg SmtTerm.bvneg
+      __smtx_model_eval_bvneg
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case bvnego =>
+    exact congTrueSpine_bv_unop_ret_eq_true M hM
+      UserOp.bvnego SmtTerm.bvnego SmtType.Bool
+      __smtx_model_eval_bvnego
+      (by intro a; rfl)
+      (by intro a; simp only [__smtx_typeof])
+      (by intro a; simp only [__smtx_model_eval])
+      x (Term.Apply g y) hEqBool hApp
+  case ubv_to_int =>
+    exact congTrueSpine_bv_unop_ret_eq_true M hM
+      UserOp.ubv_to_int SmtTerm.ubv_to_int SmtType.Int
+      __smtx_model_eval_ubv_to_int
+      (by intro a; rfl)
+      (by intro a; rw [smtx_typeof_ubv_to_int_term_eq])
+      (by intro a; rw [smtx_model_eval_ubv_to_int_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case sbv_to_int =>
+    exact congTrueSpine_bv_unop_ret_eq_true M hM
+      UserOp.sbv_to_int SmtTerm.sbv_to_int SmtType.Int
+      __smtx_model_eval_sbv_to_int
+      (by intro a; rfl)
+      (by intro a; rw [smtx_typeof_sbv_to_int_term_eq])
+      (by intro a; rw [smtx_model_eval_sbv_to_int_term_eq])
+      x (Term.Apply g y) hEqBool hApp
+  case distinct =>
+    have hLeftTrans :
+        RuleProofs.eo_has_smt_translation
+          (Term.Apply (Term.UOp UserOp.distinct) x) :=
+      (RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+        (Term.Apply (Term.UOp UserOp.distinct) x)
+        (Term.Apply g y) hEqBool).2
+    have hArgBool :
+        RuleProofs.eo_has_bool_type (mkEq x y) :=
+      RuleProofs.eo_has_bool_type_of_interprets_true
+        M (mkEq x y) hArg
+    exact False.elim
+      (no_bool_eq_arg_of_distinct_translation
+        x y hLeftTrans hArgBool)
+
+/-- Congruence of an application `f' z x` whose head `f' z` has no SMT
+translation: the application is never generic, so `f'` is one of the binary,
+ternary or indexed operators. -/
+private theorem congTrueSpine_untranslated_head_apply_eq_true
+    (M : SmtModel) (hM : model_wf M) (f' z x g y : Term)
+    (hNotQuant : NotTopLevelQuantifier (Term.Apply (Term.Apply f' z) x))
+    (hLS : ¬ TranslationProofs.IsLamSpine (Term.Apply (Term.Apply f' z) x))
+    (hEqBool : RuleProofs.eo_has_bool_type
+      (mkEq (Term.Apply (Term.Apply f' z) x) (Term.Apply g y)))
+    (hApp : CongTrueSpine M (Term.Apply (Term.Apply f' z) x) (Term.Apply g y))
+    (hHeadTrans : ¬ RuleProofs.eo_has_smt_translation (Term.Apply f' z)) :
+    eo_interprets M (mkEq (Term.Apply (Term.Apply f' z) x) (Term.Apply g y)) true := by
+  have hNotGeneric :
+      __eo_to_smt ((Term.Apply f' z).Apply x) ≠
+        SmtTerm.Apply (__eo_to_smt (Term.Apply f' z)) (__eo_to_smt x) :=
+    fun hGen => hHeadTrans
+      (eo_apply_apply_head_has_translation_of_generic_apply_translation
+        f' z x hGen
+        (RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
+          _ _ hEqBool).2)
+  -- Only the heads with their own translation remain after the generic case.
+  rcases eo_to_smt_apply_apply_head_cases f' z x with
+    hGen | ⟨op, rfl, hOp⟩ | ⟨i, rfl⟩ | ⟨i, rfl⟩ | ⟨op, a, rfl, hOp⟩ | ⟨b, a, rfl⟩ | ⟨b, a, rfl⟩
+  · exact (hNotGeneric hGen).elim
+  · exact (by
+      cases op <;> cases hOp
+      case lambda =>
+        exact absurd ⟨_, _, _, TranslationProofs.LamSpine.lam _ _⟩ hLS
+      case eq =>
+        exact congTrueSpine_eq_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case and =>
+        exact congTrueSpine_and_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case or =>
+        exact congTrueSpine_or_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case imp =>
+        exact congTrueSpine_imp_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case xor =>
+        exact congTrueSpine_xor_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case plus =>
+        exact congTrueSpine_plus_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case neg =>
+        exact congTrueSpine_neg_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case mult =>
+        exact congTrueSpine_mult_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case lt =>
+        exact congTrueSpine_lt_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case leq =>
+        exact congTrueSpine_leq_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case gt =>
+        exact congTrueSpine_gt_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case geq =>
+        exact congTrueSpine_geq_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case div =>
+        exact congTrueSpine_div_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case mod =>
+        exact congTrueSpine_mod_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case div_total =>
+        exact congTrueSpine_div_total_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case mod_total =>
+        exact congTrueSpine_mod_total_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case divisible =>
+        exact congTrueSpine_divisible_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case select =>
+        exact congTrueSpine_non_reg_binop_eq_true M hM
+          UserOp.select SmtTerm.select
+          __smtx_model_eval_select
+          (by intro a b; rfl)
+          select_args_non_reg_of_non_none
+          (by intro a b; simp [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case concat =>
+        exact congTrueSpine_bv_concat_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case qdiv =>
+        exact congTrueSpine_qdiv_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case qdiv_total =>
+        exact congTrueSpine_qdiv_total_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case str_concat =>
+        exact congTrueSpine_seq_binop_eq_true M hM
+          UserOp.str_concat SmtTerm.str_concat
+          __smtx_model_eval_str_concat
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_concat_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_contains =>
+        exact congTrueSpine_seq_binop_ret_eq_true M hM
+          UserOp.str_contains SmtTerm.str_contains
+          SmtType.Bool __smtx_model_eval_str_contains
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_contains_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_at =>
+        exact congTrueSpine_non_reg_binop_eq_true M hM
+          UserOp.str_at SmtTerm.str_at
+          __smtx_model_eval_str_at
+          (by intro a b; rfl)
+          str_at_args_non_reg_of_non_none
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_prefixof =>
+        exact congTrueSpine_seq_binop_ret_eq_true M hM
+          UserOp.str_prefixof SmtTerm.str_prefixof
+          SmtType.Bool __smtx_model_eval_str_prefixof
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_prefixof_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_suffixof =>
+        exact congTrueSpine_seq_binop_ret_eq_true M hM
+          UserOp.str_suffixof SmtTerm.str_suffixof
+          SmtType.Bool __smtx_model_eval_str_suffixof
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_suffixof_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_lt =>
+        exact congTrueSpine_seq_char_binop_eq_true M hM
+          UserOp.str_lt SmtTerm.str_lt SmtType.Bool
+          __smtx_model_eval_str_lt
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_lt_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case str_leq =>
+        exact congTrueSpine_seq_char_binop_eq_true M hM
+          UserOp.str_leq SmtTerm.str_leq SmtType.Bool
+          __smtx_model_eval_str_leq
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_str_leq_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case seq_nth =>
+        exact congTrueSpine_non_reg_binop_eq_true M hM
+          UserOp.seq_nth SmtTerm.seq_nth
+          (fun a b => __smtx_seq_nth M a b)
+          (by intro a b; rfl)
+          seq_nth_args_non_reg_of_non_none
+          (by intro a b; rw [smtx_model_eval_seq_nth_term_eq])
+          z x (Term.Apply g y) hEqBool hApp
+      case _at_array_deq_diff =>
+        exact
+          congTrueSpine_array_deq_diff_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_deq_diff =>
+        exact
+          congTrueSpine_strings_deq_diff_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_num_occur =>
+        exact congTrueSpine_strings_num_occur_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_num_occur_re =>
+        exact
+          congTrueSpine_strings_num_occur_re_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_stoi_result =>
+        exact
+          congTrueSpine_strings_stoi_result_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_itos_result =>
+        exact
+          congTrueSpine_strings_itos_result_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case re_range =>
+        exact congTrueSpine_seq_char_binop_eq_true M hM
+          UserOp.re_range SmtTerm.re_range
+          SmtType.RegLan __smtx_model_eval_re_range
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_re_range_eq a b)
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case re_concat =>
+        exact congTrueSpine_re_concat_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case re_union =>
+        exact congTrueSpine_re_union_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case re_inter =>
+        exact congTrueSpine_re_inter_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case re_diff =>
+        exact congTrueSpine_re_diff_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case str_in_re =>
+        exact congTrueSpine_str_in_re_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case set_union =>
+        exact congTrueSpine_set_binop_eq_true M hM
+          UserOp.set_union SmtTerm.set_union
+          __smtx_model_eval_set_union
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_union_eq a b)
+          (by intro a b; rw [smtx_model_eval_set_union_term_eq])
+          z x (Term.Apply g y) hEqBool hApp
+      case set_inter =>
+        exact congTrueSpine_set_binop_eq_true M hM
+          UserOp.set_inter SmtTerm.set_inter
+          __smtx_model_eval_set_inter
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_inter_eq a b)
+          (by intro a b; rw [smtx_model_eval_set_inter_term_eq])
+          z x (Term.Apply g y) hEqBool hApp
+      case set_minus =>
+        exact congTrueSpine_set_binop_eq_true M hM
+          UserOp.set_minus SmtTerm.set_minus
+          __smtx_model_eval_set_minus
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_minus_eq a b)
+          (by intro a b; rw [smtx_model_eval_set_minus_term_eq])
+          z x (Term.Apply g y) hEqBool hApp
+      case set_member =>
+        exact congTrueSpine_non_reg_binop_eq_true M hM
+          UserOp.set_member SmtTerm.set_member
+          __smtx_model_eval_set_member
+          (by intro a b; rfl)
+          set_member_args_non_reg_of_non_none
+          (by intro a b; simp [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case set_subset =>
+        exact congTrueSpine_set_binop_ret_eq_true M hM
+          UserOp.set_subset SmtTerm.set_subset
+          SmtType.Bool __smtx_model_eval_set_subset
+          (by intro a b; rfl)
+          (by intro a b; exact typeof_set_subset_eq a b)
+          (by intro a b; rw [smtx_model_eval_set_subset_term_eq])
+          z x (Term.Apply g y) hEqBool hApp
+      case _at_sets_deq_diff =>
+        exact
+          congTrueSpine_sets_deq_diff_eq_true M hM
+            z x (Term.Apply g y) hEqBool hApp
+      case _at_from_bools =>
+        exact congTrueSpine_bv_from_bools_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case bvand =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvand SmtTerm.bvand
+          __smtx_model_eval_bvand
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvor =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvor SmtTerm.bvor
+          __smtx_model_eval_bvor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvnand =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvnand SmtTerm.bvnand
+          __smtx_model_eval_bvnand
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvnor =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvnor SmtTerm.bvnor
+          __smtx_model_eval_bvnor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvxor =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvxor SmtTerm.bvxor
+          __smtx_model_eval_bvxor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvxnor =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvxnor SmtTerm.bvxnor
+          __smtx_model_eval_bvxnor
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvcomp =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvcomp SmtTerm.bvcomp
+          (SmtType.BitVec 1) __smtx_model_eval_bvcomp
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvadd =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvadd SmtTerm.bvadd
+          __smtx_model_eval_bvadd
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvmul =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvmul SmtTerm.bvmul
+          __smtx_model_eval_bvmul
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvudiv =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvudiv SmtTerm.bvudiv
+          __smtx_model_eval_bvudiv
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvurem =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvurem SmtTerm.bvurem
+          __smtx_model_eval_bvurem
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsub =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvsub SmtTerm.bvsub
+          __smtx_model_eval_bvsub
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsdiv =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvsdiv SmtTerm.bvsdiv
+          __smtx_model_eval_bvsdiv
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsrem =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvsrem SmtTerm.bvsrem
+          __smtx_model_eval_bvsrem
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsmod =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvsmod SmtTerm.bvsmod
+          __smtx_model_eval_bvsmod
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvult =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvult SmtTerm.bvult SmtType.Bool
+          __smtx_model_eval_bvult
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvule =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvule SmtTerm.bvule SmtType.Bool
+          __smtx_model_eval_bvule
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvugt =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvugt SmtTerm.bvugt SmtType.Bool
+          __smtx_model_eval_bvugt
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvuge =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvuge SmtTerm.bvuge SmtType.Bool
+          __smtx_model_eval_bvuge
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvslt =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvslt SmtTerm.bvslt SmtType.Bool
+          __smtx_model_eval_bvslt
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsle =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsle SmtTerm.bvsle SmtType.Bool
+          __smtx_model_eval_bvsle
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsgt =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsgt SmtTerm.bvsgt SmtType.Bool
+          __smtx_model_eval_bvsgt
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsge =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsge SmtTerm.bvsge SmtType.Bool
+          __smtx_model_eval_bvsge
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvshl =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvshl SmtTerm.bvshl
+          __smtx_model_eval_bvshl
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvlshr =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvlshr SmtTerm.bvlshr
+          __smtx_model_eval_bvlshr
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvashr =>
+        exact congTrueSpine_bv_binop_eq_true M hM
+          UserOp.bvashr SmtTerm.bvashr
+          __smtx_model_eval_bvashr
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvuaddo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvuaddo SmtTerm.bvuaddo SmtType.Bool
+          __smtx_model_eval_bvuaddo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsaddo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsaddo SmtTerm.bvsaddo SmtType.Bool
+          __smtx_model_eval_bvsaddo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvumulo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvumulo SmtTerm.bvumulo SmtType.Bool
+          __smtx_model_eval_bvumulo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsmulo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsmulo SmtTerm.bvsmulo SmtType.Bool
+          __smtx_model_eval_bvsmulo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvusubo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvusubo SmtTerm.bvusubo SmtType.Bool
+          __smtx_model_eval_bvusubo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvssubo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvssubo SmtTerm.bvssubo SmtType.Bool
+          __smtx_model_eval_bvssubo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsdivo =>
+        exact congTrueSpine_bv_binop_ret_eq_true M hM
+          UserOp.bvsdivo SmtTerm.bvsdivo SmtType.Bool
+          __smtx_model_eval_bvsdivo
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by intro a b; simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvultbv =>
+        exact congTrueSpine_bv_pred_to_bv_eq_true M hM
+          UserOp.bvultbv SmtTerm.bvult
+          __smtx_model_eval_bvult
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by
+            intro a b
+            rw [bvPredToBv, bvPredToBvEval,
+              smtx_model_eval_ite_term_eq]
+            simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case bvsltbv =>
+        exact congTrueSpine_bv_pred_to_bv_eq_true M hM
+          UserOp.bvsltbv SmtTerm.bvslt
+          __smtx_model_eval_bvslt
+          (by intro a b; rfl)
+          (by intro a b; simp only [__smtx_typeof])
+          (by
+            intro a b
+            rw [bvPredToBv, bvPredToBvEval,
+              smtx_model_eval_ite_term_eq]
+            simp only [__smtx_model_eval])
+          z x (Term.Apply g y) hEqBool hApp
+      case tuple =>
+        exact congTrueSpine_tuple_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case set_insert =>
+        exact congTrueSpine_set_insert_eq_true M hM
+          z x (Term.Apply g y) hEqBool hApp
+      case «forall» =>
+        exact False.elim ((hNotQuant.1 z x) rfl)
+      case «exists» =>
+        exact False.elim ((hNotQuant.2 z x) rfl))
+  · exact
+      congTrueSpine_non_reg_indexed_binary_uop1_eq_true
+        M hM UserOp1.update i
+        (fun a b =>
+          __eo_to_smt_updater (__eo_to_smt i) a b)
+        (by intro a b; rfl)
+        (by
+          intro a b hNN
+          exact updater_args_non_reg_of_non_none
+            (__eo_to_smt i) a b hNN)
+        (by
+          intro a b a' b' ha hb
+          exact eo_to_smt_updater_eval_congr
+            M (__eo_to_smt i) a b a' b' ha hb)
+        z x (Term.Apply g y) hEqBool hApp
+  · exact congTrueSpine_tuple_update_eq_true M hM
+      i z x (Term.Apply g y) hEqBool hApp
+  · exact (by
+      cases op <;> cases hOp
+      case ite =>
+        exact congTrueSpine_ite_eq_true M hM
+          a z x (Term.Apply g y) hEqBool hApp
+      case bvite =>
+        exact congTrueSpine_bvite_eq_true M hM
+          a z x (Term.Apply g y) hEqBool hApp
+      case store =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.store SmtTerm.store
+            __smtx_model_eval_store
+            (by intro a b c; rfl)
+            store_args_non_reg_of_non_none
+            (by intro a b c; simp [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_substr =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.str_substr SmtTerm.str_substr
+            __smtx_model_eval_str_substr
+            (by intro a b c; rfl)
+            str_substr_args_non_reg_of_non_none
+            (by intro a b c; simp only [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_replace =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.str_replace SmtTerm.str_replace
+            __smtx_model_eval_str_replace
+            (by intro a b c; rfl)
+            (seq_triop_args_non_reg_of_non_none
+              SmtTerm.str_replace
+              (by intro a b c; exact typeof_str_replace_eq a b c))
+            (by intro a b c; simp only [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_indexof =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.str_indexof SmtTerm.str_indexof
+            __smtx_model_eval_str_indexof
+            (by intro a b c; rfl)
+            str_indexof_args_non_reg_of_non_none
+            (by intro a b c; simp only [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_update =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.str_update SmtTerm.str_update
+            __smtx_model_eval_str_update
+            (by intro a b c; rfl)
+            str_update_args_non_reg_of_non_none
+            (by intro a b c; simp only [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_replace_all =>
+        exact
+          congTrueSpine_non_reg_ternop_eq_true M hM
+            UserOp.str_replace_all SmtTerm.str_replace_all
+            __smtx_model_eval_str_replace_all
+            (by intro a b c; rfl)
+            (seq_triop_args_non_reg_of_non_none
+              SmtTerm.str_replace_all
+              (by intro a b c; exact typeof_str_replace_all_eq a b c))
+            (by intro a b c; simp only [__smtx_model_eval])
+            a z x (Term.Apply g y) hEqBool hApp
+      case str_replace_re =>
+        exact congTrueSpine_str_replace_re_eq_true M hM
+          a z x (Term.Apply g y) hEqBool hApp
+      case str_replace_re_all =>
+        exact congTrueSpine_str_replace_re_all_eq_true M hM
+          a z x (Term.Apply g y) hEqBool hApp
+      case str_indexof_re =>
+        exact congTrueSpine_str_indexof_re_eq_true M hM
+          a z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_occur_index =>
+        exact
+          congTrueSpine_strings_occur_index_eq_true M hM
+            a z x (Term.Apply g y) hEqBool hApp
+      case _at_strings_occur_index_re =>
+        exact
+          congTrueSpine_strings_occur_index_re_eq_true
+            M hM a z x (Term.Apply g y) hEqBool hApp)
+  · exact
+      congTrueSpine_strings_replace_all_result_eq_true
+        M hM b a z x (Term.Apply g y) hEqBool
+        hApp
+  · exact
+      congTrueSpine_strings_replace_re_all_result_eq_true
+        M hM b a z x (Term.Apply g y) hEqBool
+        hApp
+
 theorem congTrueSpine_eq_true
     (M : SmtModel) (hM : model_wf M) (t rhs : Term) :
     NotTopLevelQuantifier t ->
@@ -129,9 +1042,6 @@ theorem congTrueSpine_eq_true
               CongTrueSpine M (Term.Apply f x) (Term.Apply g y) :=
             CongTrueSpine.app hFn hArg hArgStable
           match f with
-          | Term.Var (Term.String s) T =>
-              exact congTrueSpine_var_apply_eq_true
-                M hM s T x (Term.Apply g y) hEqBool hApp
           | Term.Var name T =>
               by_cases hName : ∃ s : native_String, name = Term.String s
               · rcases hName with ⟨s, rfl⟩
@@ -164,294 +1074,35 @@ theorem congTrueSpine_eq_true
                     congTrueSpine_uop_apply_not_unary_eq_true
                       M op x (Term.Apply g y) hUnary hEqBool
               | true =>
-                  -- `cases hUnary` computes `uopHasUnarySmtTranslation` to rule
-                  -- out the other operators (no equation lemmas needed).
-                  cases op <;> cases hUnary
-                  case not =>
-                    exact congTrueSpine_not_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case _at_purify =>
-                    exact congTrueSpine_purify_eq_true M
-                      x (Term.Apply g y) hEqBool hApp
-                  case to_real =>
-                    exact congTrueSpine_to_real_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case to_int =>
-                    exact congTrueSpine_to_int_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case is_int =>
-                    exact congTrueSpine_is_int_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case abs =>
-                    exact congTrueSpine_abs_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case __eoo_neg_2 =>
-                    exact congTrueSpine_uneg_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case int_pow2 =>
-                    exact congTrueSpine_int_pow2_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case int_log2 =>
-                    exact congTrueSpine_int_log2_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case int_ispow2 =>
-                    exact congTrueSpine_int_ispow2_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case _at_int_div_by_zero =>
-                    exact congTrueSpine_int_div_by_zero_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case _at_mod_by_zero =>
-                    exact congTrueSpine_mod_by_zero_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case _at_bvsize =>
-                    exact congTrueSpine_bvsize_eq_true M
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_len =>
-                    exact congTrueSpine_seq_unop_ret_eq_true M hM
-                      UserOp.str_len SmtTerm.str_len SmtType.Int
-                      __smtx_model_eval_str_len
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_len_eq a)
-                      (by intro a; rw [smtx_eval_str_len_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_rev =>
-                    exact congTrueSpine_seq_unop_eq_true M hM
-                      UserOp.str_rev SmtTerm.str_rev
-                      __smtx_model_eval_str_rev
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_rev_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_to_lower =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_to_lower SmtTerm.str_to_lower
-                      (SmtType.Seq SmtType.Char)
-                      __smtx_model_eval_str_to_lower
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_lower_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_to_upper =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_to_upper SmtTerm.str_to_upper
-                      (SmtType.Seq SmtType.Char)
-                      __smtx_model_eval_str_to_upper
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_upper_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_to_code =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_to_code SmtTerm.str_to_code SmtType.Int
-                      __smtx_model_eval_str_to_code
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_code_eq a)
-                      (by intro a; rw [smtx_eval_str_to_code_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_from_code =>
-                    exact congTrueSpine_non_reg_unop_eq_true M hM
-                      UserOp.str_from_code SmtTerm.str_from_code
-                      __smtx_model_eval_str_from_code
-                      (by intro a; rfl)
-                      (int_ret_unop_args_non_reg_of_non_none
-                        SmtTerm.str_from_code (SmtType.Seq SmtType.Char)
-                        (by intro a; exact typeof_str_from_code_eq a))
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_is_digit =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_is_digit SmtTerm.str_is_digit
-                      SmtType.Bool __smtx_model_eval_str_is_digit
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_is_digit_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_to_int =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_to_int SmtTerm.str_to_int SmtType.Int
-                      __smtx_model_eval_str_to_int
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_int_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_from_int =>
-                    exact congTrueSpine_non_reg_unop_eq_true M hM
-                      UserOp.str_from_int SmtTerm.str_from_int
-                      __smtx_model_eval_str_from_int
-                      (by intro a; rfl)
-                      (int_ret_unop_args_non_reg_of_non_none
-                        SmtTerm.str_from_int (SmtType.Seq SmtType.Char)
-                        (by intro a; exact typeof_str_from_int_eq a))
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case str_to_re =>
-                    exact congTrueSpine_seq_char_unop_eq_true M hM
-                      UserOp.str_to_re SmtTerm.str_to_re SmtType.RegLan
-                      __smtx_model_eval_str_to_re
-                      (by intro a; rfl)
-                      (by intro a; exact typeof_str_to_re_eq a)
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case _at_strings_stoi_non_digit =>
-                    exact
-                      congTrueSpine_strings_stoi_non_digit_eq_true M hM
-                        x (Term.Apply g y) hEqBool hApp
-                  case re_opt =>
-                    exact congTrueSpine_re_opt_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case re_comp =>
-                    exact congTrueSpine_re_comp_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case re_mult =>
-                    exact congTrueSpine_re_mult_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case re_plus =>
-                    exact congTrueSpine_re_plus_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case seq_unit =>
-                    exact congTrueSpine_non_reg_unop_eq_true M hM
-                      UserOp.seq_unit SmtTerm.seq_unit
-                      (fun a =>
-                        SmtValue.Seq
-                          (SmtSeq.cons a
-                            (SmtSeq.empty (__smtx_typeof_value a))))
-                      (by intro a; rfl)
-                      seq_unit_arg_non_reg_of_non_none
-                      (by intro a; rw [smtx_model_eval_seq_unit_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case set_is_empty =>
-                    exact congTrueSpine_set_is_empty_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case set_singleton =>
-                    exact congTrueSpine_non_reg_unop_eq_true M hM
-                      UserOp.set_singleton SmtTerm.set_singleton
-                      __smtx_model_eval_set_singleton
-                      (by intro a; rfl)
-                      set_singleton_arg_non_reg_of_non_none
-                      (by intro a; rw [smtx_model_eval_set_singleton_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case set_choose =>
-                    exact congTrueSpine_set_choose_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case set_is_singleton =>
-                    cases hFn with
-                    | refl _ =>
-                        exact
-                          congTrueSpine_set_is_singleton_eq_true M hM
-                            x
-                            (Term.Apply
-                              (Term.UOp UserOp.set_is_singleton) y)
-                            hEqBool hApp
-                  case _at_div_by_zero =>
-                    exact congTrueSpine_qdiv_by_zero_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case bvredand =>
-                    exact congTrueSpine_bvredand_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case bvredor =>
-                    exact congTrueSpine_bvredor_eq_true M hM
-                      x (Term.Apply g y) hEqBool hApp
-                  case bvnot =>
-                    exact congTrueSpine_bv_unop_eq_true M hM
-                      UserOp.bvnot SmtTerm.bvnot
-                      __smtx_model_eval_bvnot
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case bvneg =>
-                    exact congTrueSpine_bv_unop_eq_true M hM
-                      UserOp.bvneg SmtTerm.bvneg
-                      __smtx_model_eval_bvneg
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case bvnego =>
-                    exact congTrueSpine_bv_unop_ret_eq_true M hM
-                      UserOp.bvnego SmtTerm.bvnego SmtType.Bool
-                      __smtx_model_eval_bvnego
-                      (by intro a; rfl)
-                      (by intro a; simp only [__smtx_typeof])
-                      (by intro a; simp only [__smtx_model_eval])
-                      x (Term.Apply g y) hEqBool hApp
-                  case ubv_to_int =>
-                    exact congTrueSpine_bv_unop_ret_eq_true M hM
-                      UserOp.ubv_to_int SmtTerm.ubv_to_int SmtType.Int
-                      __smtx_model_eval_ubv_to_int
-                      (by intro a; rfl)
-                      (by intro a; rw [smtx_typeof_ubv_to_int_term_eq])
-                      (by intro a; rw [smtx_model_eval_ubv_to_int_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case sbv_to_int =>
-                    exact congTrueSpine_bv_unop_ret_eq_true M hM
-                      UserOp.sbv_to_int SmtTerm.sbv_to_int SmtType.Int
-                      __smtx_model_eval_sbv_to_int
-                      (by intro a; rfl)
-                      (by intro a; rw [smtx_typeof_sbv_to_int_term_eq])
-                      (by intro a; rw [smtx_model_eval_sbv_to_int_term_eq])
-                      x (Term.Apply g y) hEqBool hApp
-                  case distinct =>
-                    have hLeftTrans :
-                        RuleProofs.eo_has_smt_translation
-                          (Term.Apply (Term.UOp UserOp.distinct) x) :=
-                      (RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                        (Term.Apply (Term.UOp UserOp.distinct) x)
-                        (Term.Apply g y) hEqBool).2
-                    have hArgBool :
-                        RuleProofs.eo_has_bool_type (mkEq x y) :=
-                      RuleProofs.eo_has_bool_type_of_interprets_true
-                        M (mkEq x y) hArg
-                    exact False.elim
-                      (no_bool_eq_arg_of_distinct_translation
-                        x y hLeftTrans hArgBool)
+                  exact congTrueSpine_unary_uop_apply_eq_true M hM op x g y hUnary
+                    hEqBool hFn hArg hApp
           | Term.__eo_List =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.__eo_List) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.__eo_List_nil =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.__eo_List_nil) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.__eo_List_cons =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.__eo_List_cons) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.Bool =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.Bool) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.Boolean b =>
               exact False.elim
@@ -500,9 +1151,7 @@ theorem congTrueSpine_eq_true
                         (SmtTerm.Apply (SmtTerm.String s)
                           (__eo_to_smt x)) = SmtType.None
                     cases hValid : native_string_valid s <;>
-                      cases __smtx_typeof (__eo_to_smt x) <;>
-                        simp [__smtx_typeof, __smtx_typeof_apply,
-                          hValid])
+                      simp [__smtx_typeof, __smtx_typeof_apply, hValid])
                   hEqBool)
           | Term.Binary w n =>
               exact False.elim
@@ -516,84 +1165,49 @@ theorem congTrueSpine_eq_true
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.Type) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.Stuck =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.Stuck) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.FunType =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.FunType) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.DatatypeType s d =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.DatatypeType s d) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.DatatypeTypeRef s =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.DatatypeTypeRef s) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.DtcAppType A B =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.DtcAppType A B) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.USort i =>
               exact False.elim
                 (no_bool_eq_left_of_eo_apply_type_none
                   (f := Term.USort i) (x := x)
                   (rhs := Term.Apply g y) (by rfl)
-                  (by
-                    change
-                      __smtx_typeof
-                        (SmtTerm.Apply SmtTerm.None (__eo_to_smt x)) =
-                          SmtType.None
-                    simp [__smtx_typeof, __smtx_typeof_apply])
+                  (TranslationProofs.typeof_apply_none_eq _)
                   hEqBool)
           | Term.UOp1 UserOp1.zero_extend i =>
               exact congTrueSpine_non_reg_indexed_unop_eq_true M hM
@@ -730,12 +1344,6 @@ theorem congTrueSpine_eq_true
                   unfold __eo_to_smt_tester
                   split <;> rfl)
                 x (Term.Apply g y) hEqBool hApp
-          | Term.Apply (Term.UOp UserOp._at_strings_stoi_result) x₁ =>
-              exact congTrueSpine_strings_stoi_result_eq_true M hM
-                x₁ x (Term.Apply g y) hEqBool hApp
-          | Term.Apply (Term.UOp UserOp._at_strings_itos_result) x₁ =>
-              exact congTrueSpine_strings_itos_result_eq_true M hM
-                x₁ x (Term.Apply g y) hEqBool hApp
           | Term.UOp1 UserOp1.tuple_select idx =>
               exact congTrueSpine_tuple_select_eq_true M hM
                 idx x (Term.Apply g y) hEqBool hApp
@@ -823,14 +1431,14 @@ theorem congTrueSpine_eq_true
                       x y
                       (by intro a; rfl)
                       (generic_apply_type_of_non_datatype_head
-                        (eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
-                        (eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
                       (generic_apply_eval_of_non_datatype_head
-                        (eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
-                        (eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
                       (generic_apply_eval_of_non_datatype_head
-                        (eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
-                        (eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_sel q idx)
+                        (TranslationProofs.eo_to_smt_quant_skolemize_top_ne_dt_tester q idx))
                       hEqBool hArg
           | Term.UOp3 UserOp3._at_re_unfold_pos_component str re idx =>
               have hTypes :=
@@ -1007,799 +1615,8 @@ theorem congTrueSpine_eq_true
                                   TranslationProofs.eo_to_smt_apply_ne_dt_tester
                                     _ _ s d i hTester))
                         hFnTrue hArg
-                  · -- Applying a head without a translation is never generic.
-                    have hNotGeneric :
-                        __eo_to_smt ((Term.Apply f' z).Apply x) ≠
-                          SmtTerm.Apply (__eo_to_smt (Term.Apply f' z)) (__eo_to_smt x) :=
-                      fun hGen => hHeadTrans
-                        (eo_apply_apply_head_has_translation_of_generic_apply_translation
-                          f' z x hGen
-                          (RuleProofs.eo_eq_operands_same_smt_type_of_has_bool_type
-                            _ _ hEqBool).2)
-                    match f' with
-                    | Term.UOp op =>
-                        cases op <;> try exact (hNotGeneric rfl).elim
-                        case lambda =>
-                          exact absurd ⟨_, _, _, TranslationProofs.LamSpine.lam _ _⟩ hLS
-                        case eq =>
-                          exact congTrueSpine_eq_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case and =>
-                          exact congTrueSpine_and_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case or =>
-                          exact congTrueSpine_or_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case imp =>
-                          exact congTrueSpine_imp_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case xor =>
-                          exact congTrueSpine_xor_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case plus =>
-                          exact congTrueSpine_plus_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case neg =>
-                          exact congTrueSpine_neg_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case mult =>
-                          exact congTrueSpine_mult_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case lt =>
-                          exact congTrueSpine_lt_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case leq =>
-                          exact congTrueSpine_leq_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case gt =>
-                          exact congTrueSpine_gt_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case geq =>
-                          exact congTrueSpine_geq_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case div =>
-                          exact congTrueSpine_div_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case mod =>
-                          exact congTrueSpine_mod_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case div_total =>
-                          exact congTrueSpine_div_total_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case mod_total =>
-                          exact congTrueSpine_mod_total_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case divisible =>
-                          exact congTrueSpine_divisible_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case select =>
-                          exact congTrueSpine_non_reg_binop_eq_true M hM
-                            UserOp.select SmtTerm.select
-                            __smtx_model_eval_select
-                            (by intro a b; rfl)
-                            select_args_non_reg_of_non_none
-                            (by intro a b; simp [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case concat =>
-                          exact congTrueSpine_bv_concat_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case qdiv =>
-                          exact congTrueSpine_qdiv_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case qdiv_total =>
-                          exact congTrueSpine_qdiv_total_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_concat =>
-                          exact congTrueSpine_seq_binop_eq_true M hM
-                            UserOp.str_concat SmtTerm.str_concat
-                            __smtx_model_eval_str_concat
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_concat_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_contains =>
-                          exact congTrueSpine_seq_binop_ret_eq_true M hM
-                            UserOp.str_contains SmtTerm.str_contains
-                            SmtType.Bool __smtx_model_eval_str_contains
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_contains_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_at =>
-                          exact congTrueSpine_non_reg_binop_eq_true M hM
-                            UserOp.str_at SmtTerm.str_at
-                            __smtx_model_eval_str_at
-                            (by intro a b; rfl)
-                            str_at_args_non_reg_of_non_none
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_prefixof =>
-                          exact congTrueSpine_seq_binop_ret_eq_true M hM
-                            UserOp.str_prefixof SmtTerm.str_prefixof
-                            SmtType.Bool __smtx_model_eval_str_prefixof
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_prefixof_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_suffixof =>
-                          exact congTrueSpine_seq_binop_ret_eq_true M hM
-                            UserOp.str_suffixof SmtTerm.str_suffixof
-                            SmtType.Bool __smtx_model_eval_str_suffixof
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_suffixof_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_lt =>
-                          exact congTrueSpine_seq_char_binop_eq_true M hM
-                            UserOp.str_lt SmtTerm.str_lt SmtType.Bool
-                            __smtx_model_eval_str_lt
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_lt_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_leq =>
-                          exact congTrueSpine_seq_char_binop_eq_true M hM
-                            UserOp.str_leq SmtTerm.str_leq SmtType.Bool
-                            __smtx_model_eval_str_leq
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_str_leq_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case seq_nth =>
-                          exact congTrueSpine_non_reg_binop_eq_true M hM
-                            UserOp.seq_nth SmtTerm.seq_nth
-                            (fun a b => __smtx_seq_nth M a b)
-                            (by intro a b; rfl)
-                            seq_nth_args_non_reg_of_non_none
-                            (by intro a b; rw [smtx_model_eval_seq_nth_term_eq])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case _at_array_deq_diff =>
-                          exact
-                            congTrueSpine_array_deq_diff_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case _at_strings_deq_diff =>
-                          exact
-                            congTrueSpine_strings_deq_diff_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case _at_strings_num_occur =>
-                          exact congTrueSpine_strings_num_occur_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case _at_strings_num_occur_re =>
-                          exact
-                            congTrueSpine_strings_num_occur_re_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case _at_strings_stoi_result =>
-                          exact
-                            congTrueSpine_strings_stoi_result_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case _at_strings_itos_result =>
-                          exact
-                            congTrueSpine_strings_itos_result_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case re_range =>
-                          exact congTrueSpine_seq_char_binop_eq_true M hM
-                            UserOp.re_range SmtTerm.re_range
-                            SmtType.RegLan __smtx_model_eval_re_range
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_re_range_eq a b)
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case re_concat =>
-                          exact congTrueSpine_re_concat_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case re_union =>
-                          exact congTrueSpine_re_union_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case re_inter =>
-                          exact congTrueSpine_re_inter_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case re_diff =>
-                          exact congTrueSpine_re_diff_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case str_in_re =>
-                          exact congTrueSpine_str_in_re_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_union =>
-                          exact congTrueSpine_set_binop_eq_true M hM
-                            UserOp.set_union SmtTerm.set_union
-                            __smtx_model_eval_set_union
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_union_eq a b)
-                            (by intro a b; rw [smtx_model_eval_set_union_term_eq])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_inter =>
-                          exact congTrueSpine_set_binop_eq_true M hM
-                            UserOp.set_inter SmtTerm.set_inter
-                            __smtx_model_eval_set_inter
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_inter_eq a b)
-                            (by intro a b; rw [smtx_model_eval_set_inter_term_eq])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_minus =>
-                          exact congTrueSpine_set_binop_eq_true M hM
-                            UserOp.set_minus SmtTerm.set_minus
-                            __smtx_model_eval_set_minus
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_minus_eq a b)
-                            (by intro a b; rw [smtx_model_eval_set_minus_term_eq])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_member =>
-                          exact congTrueSpine_non_reg_binop_eq_true M hM
-                            UserOp.set_member SmtTerm.set_member
-                            __smtx_model_eval_set_member
-                            (by intro a b; rfl)
-                            set_member_args_non_reg_of_non_none
-                            (by intro a b; simp [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_subset =>
-                          exact congTrueSpine_set_binop_ret_eq_true M hM
-                            UserOp.set_subset SmtTerm.set_subset
-                            SmtType.Bool __smtx_model_eval_set_subset
-                            (by intro a b; rfl)
-                            (by intro a b; exact typeof_set_subset_eq a b)
-                            (by intro a b; rw [smtx_model_eval_set_subset_term_eq])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case _at_sets_deq_diff =>
-                          exact
-                            congTrueSpine_sets_deq_diff_eq_true M hM
-                              z x (Term.Apply g y) hEqBool hApp
-                        case _at_from_bools =>
-                          exact congTrueSpine_bv_from_bools_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvand =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvand SmtTerm.bvand
-                            __smtx_model_eval_bvand
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvor =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvor SmtTerm.bvor
-                            __smtx_model_eval_bvor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvnand =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvnand SmtTerm.bvnand
-                            __smtx_model_eval_bvnand
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvnor =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvnor SmtTerm.bvnor
-                            __smtx_model_eval_bvnor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvxor =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvxor SmtTerm.bvxor
-                            __smtx_model_eval_bvxor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvxnor =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvxnor SmtTerm.bvxnor
-                            __smtx_model_eval_bvxnor
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvcomp =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvcomp SmtTerm.bvcomp
-                            (SmtType.BitVec 1) __smtx_model_eval_bvcomp
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvadd =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvadd SmtTerm.bvadd
-                            __smtx_model_eval_bvadd
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvmul =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvmul SmtTerm.bvmul
-                            __smtx_model_eval_bvmul
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvudiv =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvudiv SmtTerm.bvudiv
-                            __smtx_model_eval_bvudiv
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvurem =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvurem SmtTerm.bvurem
-                            __smtx_model_eval_bvurem
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsub =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvsub SmtTerm.bvsub
-                            __smtx_model_eval_bvsub
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsdiv =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvsdiv SmtTerm.bvsdiv
-                            __smtx_model_eval_bvsdiv
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsrem =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvsrem SmtTerm.bvsrem
-                            __smtx_model_eval_bvsrem
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsmod =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvsmod SmtTerm.bvsmod
-                            __smtx_model_eval_bvsmod
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvult =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvult SmtTerm.bvult SmtType.Bool
-                            __smtx_model_eval_bvult
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvule =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvule SmtTerm.bvule SmtType.Bool
-                            __smtx_model_eval_bvule
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvugt =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvugt SmtTerm.bvugt SmtType.Bool
-                            __smtx_model_eval_bvugt
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvuge =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvuge SmtTerm.bvuge SmtType.Bool
-                            __smtx_model_eval_bvuge
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvslt =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvslt SmtTerm.bvslt SmtType.Bool
-                            __smtx_model_eval_bvslt
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsle =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsle SmtTerm.bvsle SmtType.Bool
-                            __smtx_model_eval_bvsle
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsgt =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsgt SmtTerm.bvsgt SmtType.Bool
-                            __smtx_model_eval_bvsgt
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsge =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsge SmtTerm.bvsge SmtType.Bool
-                            __smtx_model_eval_bvsge
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvshl =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvshl SmtTerm.bvshl
-                            __smtx_model_eval_bvshl
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvlshr =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvlshr SmtTerm.bvlshr
-                            __smtx_model_eval_bvlshr
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvashr =>
-                          exact congTrueSpine_bv_binop_eq_true M hM
-                            UserOp.bvashr SmtTerm.bvashr
-                            __smtx_model_eval_bvashr
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvuaddo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvuaddo SmtTerm.bvuaddo SmtType.Bool
-                            __smtx_model_eval_bvuaddo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsaddo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsaddo SmtTerm.bvsaddo SmtType.Bool
-                            __smtx_model_eval_bvsaddo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvumulo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvumulo SmtTerm.bvumulo SmtType.Bool
-                            __smtx_model_eval_bvumulo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsmulo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsmulo SmtTerm.bvsmulo SmtType.Bool
-                            __smtx_model_eval_bvsmulo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvusubo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvusubo SmtTerm.bvusubo SmtType.Bool
-                            __smtx_model_eval_bvusubo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvssubo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvssubo SmtTerm.bvssubo SmtType.Bool
-                            __smtx_model_eval_bvssubo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsdivo =>
-                          exact congTrueSpine_bv_binop_ret_eq_true M hM
-                            UserOp.bvsdivo SmtTerm.bvsdivo SmtType.Bool
-                            __smtx_model_eval_bvsdivo
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by intro a b; simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvultbv =>
-                          exact congTrueSpine_bv_pred_to_bv_eq_true M hM
-                            UserOp.bvultbv SmtTerm.bvult
-                            __smtx_model_eval_bvult
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by
-                              intro a b
-                              rw [bvPredToBv, bvPredToBvEval,
-                                smtx_model_eval_ite_term_eq]
-                              simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case bvsltbv =>
-                          exact congTrueSpine_bv_pred_to_bv_eq_true M hM
-                            UserOp.bvsltbv SmtTerm.bvslt
-                            __smtx_model_eval_bvslt
-                            (by intro a b; rfl)
-                            (by intro a b; simp only [__smtx_typeof])
-                            (by
-                              intro a b
-                              rw [bvPredToBv, bvPredToBvEval,
-                                smtx_model_eval_ite_term_eq]
-                              simp only [__smtx_model_eval])
-                            z x (Term.Apply g y) hEqBool hApp
-                        case tuple =>
-                          exact congTrueSpine_tuple_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case set_insert =>
-                          exact congTrueSpine_set_insert_eq_true M hM
-                            z x (Term.Apply g y) hEqBool hApp
-                        case «forall» =>
-                          exact False.elim ((hNotQuant.1 z x) rfl)
-                        case «exists» =>
-                          exact False.elim ((hNotQuant.2 z x) rfl)
-                    | Term.Apply (Term.UOp UserOp.ite) c =>
-                        exact congTrueSpine_ite_eq_true M hM
-                          c z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.bvite) c =>
-                        exact congTrueSpine_bvite_eq_true M hM
-                          c z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.store) a =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.store SmtTerm.store
-                            __smtx_model_eval_store
-                            (by intro a b c; rfl)
-                            store_args_non_reg_of_non_none
-                            (by intro a b c; simp [__smtx_model_eval])
-                            a z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_substr) s =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.str_substr SmtTerm.str_substr
-                            __smtx_model_eval_str_substr
-                            (by intro a b c; rfl)
-                            str_substr_args_non_reg_of_non_none
-                            (by intro a b c; simp only [__smtx_model_eval])
-                            s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace) s =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.str_replace SmtTerm.str_replace
-                            __smtx_model_eval_str_replace
-                            (by intro a b c; rfl)
-                            (seq_triop_args_non_reg_of_non_none
-                              SmtTerm.str_replace
-                              (by intro a b c; exact typeof_str_replace_eq a b c))
-                            (by intro a b c; simp only [__smtx_model_eval])
-                            s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_indexof) s =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.str_indexof SmtTerm.str_indexof
-                            __smtx_model_eval_str_indexof
-                            (by intro a b c; rfl)
-                            str_indexof_args_non_reg_of_non_none
-                            (by intro a b c; simp only [__smtx_model_eval])
-                            s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_update) s =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.str_update SmtTerm.str_update
-                            __smtx_model_eval_str_update
-                            (by intro a b c; rfl)
-                            str_update_args_non_reg_of_non_none
-                            (by intro a b c; simp only [__smtx_model_eval])
-                            s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_all) s =>
-                        exact
-                          congTrueSpine_non_reg_ternop_eq_true M hM
-                            UserOp.str_replace_all SmtTerm.str_replace_all
-                            __smtx_model_eval_str_replace_all
-                            (by intro a b c; rfl)
-                            (seq_triop_args_non_reg_of_non_none
-                              SmtTerm.str_replace_all
-                              (by intro a b c; exact typeof_str_replace_all_eq a b c))
-                            (by intro a b c; simp only [__smtx_model_eval])
-                            s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_re) s =>
-                        exact congTrueSpine_str_replace_re_eq_true M hM
-                          s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_replace_re_all) s =>
-                        exact congTrueSpine_str_replace_re_all_eq_true M hM
-                          s z x (Term.Apply g y) hEqBool hApp
-                    | Term.Apply (Term.UOp UserOp.str_indexof_re) s =>
-                        exact congTrueSpine_str_indexof_re_eq_true M hM
-                          s z x (Term.Apply g y) hEqBool hApp
-                    | Term.UOp1 UserOp1.update i =>
-                        exact
-                          congTrueSpine_non_reg_indexed_binary_uop1_eq_true
-                            M hM UserOp1.update i
-                            (fun a b =>
-                              __eo_to_smt_updater (__eo_to_smt i) a b)
-                            (by intro a b; rfl)
-                            (by
-                              intro a b hNN
-                              exact updater_args_non_reg_of_non_none
-                                (__eo_to_smt i) a b hNN)
-                            (by
-                              intro a b a' b' ha hb
-                              exact eo_to_smt_updater_eval_congr
-                                M (__eo_to_smt i) a b a' b' ha hb)
-                            z x (Term.Apply g y) hEqBool hApp
-                    | Term.UOp1 UserOp1.tuple_update i =>
-                        exact congTrueSpine_tuple_update_eq_true M hM
-                          i z x (Term.Apply g y) hEqBool hApp
-                    | Term.UOp1 op i =>
-                        cases op <;> try exact (hNotGeneric rfl).elim
-                        case update =>
-                          exact
-                            congTrueSpine_non_reg_indexed_binary_uop1_eq_true
-                              M hM UserOp1.update i
-                              (fun a b =>
-                                __eo_to_smt_updater (__eo_to_smt i) a b)
-                              (by intro a b; rfl)
-                              (by
-                                intro a b hNN
-                                exact updater_args_non_reg_of_non_none
-                                  (__eo_to_smt i) a b hNN)
-                              (by
-                                intro a b a' b' ha hb
-                                exact eo_to_smt_updater_eval_congr
-                                  M (__eo_to_smt i) a b a' b' ha hb)
-                              z x (Term.Apply g y) hEqBool hApp
-                        case tuple_update =>
-                          exact congTrueSpine_tuple_update_eq_true M hM
-                            i z x (Term.Apply g y) hEqBool hApp
-                    | Term.UOp2 op i j =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.UOp3 op i j k =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List_nil =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.__eo_List_cons =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Bool =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Boolean b =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Numeral n =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Rational r =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.String s =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Binary w n =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Type =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Stuck =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Apply f0 a =>
-                        cases f0 <;> try exact (hNotGeneric rfl).elim
-                        case UOp op =>
-                          cases op <;> try exact (hNotGeneric rfl).elim
-                          case ite =>
-                            exact congTrueSpine_ite_eq_true M hM
-                              a z x (Term.Apply g y) hEqBool hApp
-                          case bvite =>
-                            exact congTrueSpine_bvite_eq_true M hM
-                              a z x (Term.Apply g y) hEqBool hApp
-                          case store =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.store SmtTerm.store
-                                __smtx_model_eval_store
-                                (by intro a b c; rfl)
-                                store_args_non_reg_of_non_none
-                                (by intro a b c; simp [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_substr =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.str_substr SmtTerm.str_substr
-                                __smtx_model_eval_str_substr
-                                (by intro a b c; rfl)
-                                str_substr_args_non_reg_of_non_none
-                                (by intro a b c; simp only [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_replace =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.str_replace SmtTerm.str_replace
-                                __smtx_model_eval_str_replace
-                                (by intro a b c; rfl)
-                                (seq_triop_args_non_reg_of_non_none
-                                  SmtTerm.str_replace
-                                  (by intro a b c; exact typeof_str_replace_eq a b c))
-                                (by intro a b c; simp only [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_indexof =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.str_indexof SmtTerm.str_indexof
-                                __smtx_model_eval_str_indexof
-                                (by intro a b c; rfl)
-                                str_indexof_args_non_reg_of_non_none
-                                (by intro a b c; simp only [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_update =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.str_update SmtTerm.str_update
-                                __smtx_model_eval_str_update
-                                (by intro a b c; rfl)
-                                str_update_args_non_reg_of_non_none
-                                (by intro a b c; simp only [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_replace_all =>
-                            exact
-                              congTrueSpine_non_reg_ternop_eq_true M hM
-                                UserOp.str_replace_all SmtTerm.str_replace_all
-                                __smtx_model_eval_str_replace_all
-                                (by intro a b c; rfl)
-                                (seq_triop_args_non_reg_of_non_none
-                                  SmtTerm.str_replace_all
-                                  (by intro a b c; exact typeof_str_replace_all_eq a b c))
-                                (by intro a b c; simp only [__smtx_model_eval])
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case str_replace_re =>
-                            exact congTrueSpine_str_replace_re_eq_true M hM
-                              a z x (Term.Apply g y) hEqBool hApp
-                          case str_replace_re_all =>
-                            exact congTrueSpine_str_replace_re_all_eq_true M hM
-                              a z x (Term.Apply g y) hEqBool hApp
-                          case str_indexof_re =>
-                            exact congTrueSpine_str_indexof_re_eq_true M hM
-                              a z x (Term.Apply g y) hEqBool hApp
-                          case _at_strings_occur_index =>
-                            exact
-                              congTrueSpine_strings_occur_index_eq_true M hM
-                                a z x (Term.Apply g y) hEqBool hApp
-                          case _at_strings_occur_index_re =>
-                            exact
-                              congTrueSpine_strings_occur_index_re_eq_true
-                                M hM a z x (Term.Apply g y) hEqBool hApp
-                        case Apply f1 b =>
-                          cases f1 <;> try exact (hNotGeneric rfl).elim
-                          case UOp op =>
-                            cases op <;> try exact (hNotGeneric rfl).elim
-                            case _at_strings_replace_all_result =>
-                              exact
-                                congTrueSpine_strings_replace_all_result_eq_true
-                                  M hM b a z x (Term.Apply g y) hEqBool
-                                  hApp
-                            case _at_strings_replace_re_all_result =>
-                              exact
-                                congTrueSpine_strings_replace_re_all_result_eq_true
-                                  M hM b a z x (Term.Apply g y) hEqBool
-                                  hApp
-                    | Term.FunType =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.Var name T =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DatatypeType s d =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DatatypeTypeRef s =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtcAppType T U =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtCons s d i =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.DtSel s d i j =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.USort u =>
-                        exact (hNotGeneric rfl).elim
-                    | Term.UConst u T =>
-                        exact (hNotGeneric rfl).elim
+                  · exact congTrueSpine_untranslated_head_apply_eq_true M hM f' z x g y
+                      hNotQuant hLS hEqBool hApp hHeadTrans
 
 
 end CongSupport

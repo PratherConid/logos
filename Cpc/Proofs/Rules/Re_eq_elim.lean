@@ -77,41 +77,6 @@ private abbrev reEqBody (r1 r2 : Term) : Term :=
 private abbrev reEqForall (r1 r2 : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.forall) reqList) (reEqBody r1 r2)
 
-/-! ## `__eo_requires` extraction helpers (mirrors `Re_loop_elim`). -/
-
-private theorem eo_requires_eq_result_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro h
-  by_cases hxy : x = y
-  · subst y
-    by_cases hx : x = Term.Stuck
-    · subst x
-      simp [__eo_requires, native_ite, native_teq, native_not,
-        SmtEval.native_not] at h
-    · simp [__eo_requires, hx, native_ite, native_teq, native_not,
-        SmtEval.native_not]
-  · simp [__eo_requires, hxy, native_ite, native_teq] at h
-
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_requires_result_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    z ≠ Term.Stuck := by
-  intro h hz
-  have hReq : __eo_requires x y z = z :=
-    eo_requires_eq_result_of_ne_stuck x y z h
-  exact h (by rw [hReq, hz])
-
 /-! ## Shape extraction.
 
 If `__eo_prog_re_eq_elim a1` is not `Stuck`, then `a1` is `(= (= r1 r2) Q)`,
@@ -144,7 +109,7 @@ private theorem re_eq_elim_nonstuck_shape (a1 : Term) :
             (__eo_requires Q (reEqForall r1 r2)
               (mkEqT (mkEqT r1 r2) Q)) := rfl
     rw [hProg] at hNe
-    exact eo_requires_arg_eq_of_ne_stuck hNe
+    exact eo_requires_args_eq hNe
   · -- Q equals the extensionality formula
     have hProg :
         __eo_prog_re_eq_elim (mkEqT (mkEqT r1 r2) Q) =
@@ -157,8 +122,8 @@ private theorem re_eq_elim_nonstuck_shape (a1 : Term) :
     have hInner :
         __eo_requires Q (reEqForall r1 r2) (mkEqT (mkEqT r1 r2) Q) ≠
           Term.Stuck :=
-      eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hNe
-    exact eo_requires_arg_eq_of_ne_stuck hInner
+      eo_requires_result_ne_stuck hNe
+    exact eo_requires_args_eq hInner
   · -- the produced term
     have hProg :
         __eo_prog_re_eq_elim (mkEqT (mkEqT r1 r2) Q) =
@@ -169,9 +134,9 @@ private theorem re_eq_elim_nonstuck_shape (a1 : Term) :
               (mkEqT (mkEqT r1 r2) Q)) := rfl
     rw [hProg]
     rw [hProg] at hNe
-    rw [eo_requires_eq_result_of_ne_stuck _ _ _ hNe]
-    exact eo_requires_eq_result_of_ne_stuck _ _ _
-      (eo_requires_result_ne_stuck_of_ne_stuck _ _ _ hNe)
+    rw [eo_requires_result_eq _ _ _ hNe]
+    exact eo_requires_result_eq _ _ _
+      (eo_requires_result_ne_stuck hNe)
 
 /-! ## Typing: the regex operands have `RegLan` type.
 

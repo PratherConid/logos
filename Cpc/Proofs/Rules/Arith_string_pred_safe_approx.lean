@@ -16,32 +16,6 @@ private def geqZero (n : Term) : Term :=
 private def arithStringPredSafeApproxFormula (n m : Term) : Term :=
   Term.Apply (Term.Apply (Term.UOp UserOp.eq) (geqZero n)) (geqZero m)
 
-private theorem requires_arg_eq_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hEq : x = y
-  · exact hEq
-  · exfalso
-    have hTeq : native_teq x y = false := by
-      simp [native_teq, hEq]
-    simp [__eo_requires, hTeq, native_ite] at hReq
-
-private theorem requires_body_ne_stuck_of_ne_stuck {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    z ≠ Term.Stuck := by
-  intro hReq
-  have hxy : x = y := requires_arg_eq_of_ne_stuck hReq
-  by_cases hxSt : x = Term.Stuck
-  · subst x
-    subst y
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not] at hReq
-  · intro hz
-    subst z
-    have hReqSt : __eo_requires x y Term.Stuck = Term.Stuck := by
-      simp [__eo_requires, hxy, native_teq, native_ite, native_not, SmtEval.native_not]
-    exact hReq hReqSt
-
 private theorem arith_string_pred_safe_approx_shape_of_ne_stuck
     (a1 : Term) :
   __eo_prog_arith_string_pred_safe_approx a1 ≠ Term.Stuck ->
@@ -57,10 +31,10 @@ private theorem arith_string_pred_safe_approx_shape_of_ne_stuck
   · rename_i n m
     have hApprox :
         __str_arith_entail_is_approx n m (Term.Boolean true) = Term.Boolean true :=
-      requires_arg_eq_of_ne_stuck hProg
+      eo_requires_args_eq hProg
     have hSimple :
         __str_arith_entail_simple_pred (geqZero m) = Term.Boolean true :=
-      requires_arg_eq_of_ne_stuck (requires_body_ne_stuck_of_ne_stuck hProg)
+      eo_requires_args_eq (eo_requires_result_ne_stuck hProg)
     refine ⟨n, m, rfl, hApprox, hSimple, ?_⟩
     -- The program reduces to its first arm, whose two requirements hold.
     show __eo_requires _ _ (__eo_requires _ _ _) = _

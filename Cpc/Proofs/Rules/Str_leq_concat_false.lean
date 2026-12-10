@@ -578,7 +578,7 @@ by
                                               rw [smtx_eval_eq_term_eq,
                                                 smtx_eval_str_leq_term_eq,
                                                 hTEval, hSEval,
-                                                smtx_eval_boolean_term_eq,
+                                                RuleProofs.model_eval_boolean_eq,
                                                 ← hStPack, ← hSsPack,
                                                 smtx_eval_str_leq_pack_string]
                                                 at hEval

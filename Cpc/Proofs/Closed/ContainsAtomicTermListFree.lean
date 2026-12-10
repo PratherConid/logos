@@ -150,21 +150,6 @@ by
   subst y
   cases x <;> simp [__eo_eq, native_teq] at hX ⊢
 
-private theorem eo_eq_false_of_ne
-    {x y : Term}
-    (hX : x ≠ Term.Stuck)
-    (hY : y ≠ Term.Stuck)
-    (hNe : x ≠ y) :
-  __eo_eq x y = Term.Boolean false :=
-by
-  have hNeSymm : y ≠ x := by
-    intro h
-    exact hNe h.symm
-  cases x <;> cases y <;>
-    simp [__eo_eq, native_teq, hNe, hNeSymm] at hX hY ⊢
-  all_goals
-    exact False.elim (hNe rfl)
-
 theorem erase_rec_var :
     ∀ {env : Term} {vars : List EoVarKey}
       (s : native_String) (T : Term),
@@ -532,7 +517,7 @@ theorem diff_rec :
                   intro h
                   exact hEq h.symm
                 have hCond : __eo_eq erased b = Term.Boolean false :=
-                  eo_eq_false_of_ne hErasedNe hBNe hEq
+                  eo_eq_eq_false_of_distinct hEq hErasedNe hBNe
                 have hPrep :
                     __eo_prepend_if (Term.Boolean false) Term.__eo_List_cons
                         (Term.Var (Term.String s) T)
@@ -1422,25 +1407,12 @@ theorem contains_atomic_term_list_free_rec_apply_false_cases
     __contains_atomic_term_list_free_rec a except bound =
       Term.Boolean false :=
 by
-  rcases hExcept with ⟨exactExcept, hExactExcept, _hExceptEquiv⟩
-  rcases hBound with ⟨exactBound, hExactBound, _hBoundEquiv⟩
-  cases hExactExcept <;> cases hExactBound <;> cases f <;>
-    simp only [__contains_atomic_term_list_free_rec] at hNoFree ⊢ <;>
-    try exact eo_ite_true_eq_false_cases hNoFree
-  all_goals
-    rename_i q y
-    cases y <;>
-      simp only [__contains_atomic_term_list_free_rec] at hNoFree ⊢ <;>
-      try exact eo_ite_true_eq_false_cases hNoFree
-  all_goals
-    rename_i g ys
-    cases g <;>
-      simp only [__contains_atomic_term_list_free_rec] at hNoFree ⊢ <;>
-      try exact eo_ite_true_eq_false_cases hNoFree
-  all_goals
-    rename_i x
-    exfalso
-    exact hNotList _ x _ rfl
+  -- The discharger proves the generic application arm's side conditions from these facts
+  -- and `hNotList`, which rules out the list-binder arm.
+  have hExceptNe := hExcept.ne_stuck
+  have hBoundNe := hBound.ne_stuck
+  simp only [__contains_atomic_term_list_free_rec] at hNoFree
+  exact eo_ite_true_eq_false_cases hNoFree
 
 /--
 Evaluator congruence for the generic SMT application emitted by the fallback
@@ -2041,19 +2013,6 @@ by
         (by simp [__smtx_model_eval])
     exact smtx_model_eval_ite_eq_of_eval_eq hCond hThen ht
 
-/-- Outside the tuple-shaped case `__eo_to_smt_tuple_update` is `SmtTerm.None`,
-which any two models evaluate the same way.  Discharging the fall-through cases
-through this lemma keeps `__smtx_model_eval` from being unfolded once per
-`SmtType`/`SmtTerm` constructor pair. -/
-theorem smtx_model_eval_eo_to_smt_tuple_update_none_eq
-    {M N : SmtModel} {T : SmtType} {idx t u : SmtTerm}
-    (h : __eo_to_smt_tuple_update T idx t u = SmtTerm.None) :
-  __smtx_model_eval M (__eo_to_smt_tuple_update T idx t u) =
-    __smtx_model_eval N (__eo_to_smt_tuple_update T idx t u) :=
-by
-  rw [h]
-  simp [__smtx_model_eval]
-
 theorem smtx_model_eval_eo_to_smt_tuple_update_eq_of_eval_eq
     {M N : SmtModel} (hGlobals : model_agrees_on_globals M N)
     (T : SmtType) (idx t u : SmtTerm)
@@ -2066,50 +2025,26 @@ theorem smtx_model_eval_eo_to_smt_tuple_update_eq_of_eval_eq
   __smtx_model_eval M (__eo_to_smt_tuple_update T idx t u) =
     __smtx_model_eval N (__eo_to_smt_tuple_update T idx t u) :=
 by
-  -- Split only as far as `__eo_to_smt_tuple_update` actually looks: the index
-  -- is examined solely for a one-constructor `@Tuple` datatype body.
-  cases T
-  case Datatype s dd =>
-    cases dd
-    case cons s2 d rest =>
-      cases rest
-      case cons s3 d3 rest3 =>
-          exact smtx_model_eval_eo_to_smt_tuple_update_none_eq rfl
-      case nil =>
-          cases idx
-          case Numeral n =>
-            cases hGuard :
-                native_and
-                  (native_and
-                    (native_streq s (native_string_lit "@Tuple"))
-                    (native_streq s2 (native_string_lit "@Tuple")))
-                  (native_zleq 0 n)
-            · simp [__eo_to_smt_tuple_update, hGuard, native_ite,
-                __smtx_model_eval]
-            ·
-              have hTuple :
-                  __eo_to_smt_tuple_update
-                      (SmtType.Datatype s
-                        (SmtDatatypeDecl.cons s2 d SmtDatatypeDecl.nil))
-                      (SmtTerm.Numeral n) t u =
-                    __eo_to_smt_updater
-                      (SmtTerm.DtSel (native_string_lit "@Tuple")
-                        (__eo_to_smt_tuple_decl d)
-                        native_nat_zero (native_int_to_nat n)) t u := by
-                simp [__eo_to_smt_tuple_update, hGuard, native_ite]
-              rw [hTuple]
-              exact
-                smtx_model_eval_eo_to_smt_updater_eq_of_eval_eq hGlobals
-                  (SmtTerm.DtSel (native_string_lit "@Tuple")
-                    (__eo_to_smt_tuple_decl d) native_nat_zero
-                    (native_int_to_nat n))
-                  t u ht hu
-          all_goals
-            exact smtx_model_eval_eo_to_smt_tuple_update_none_eq rfl
-    case nil =>
-      exact smtx_model_eval_eo_to_smt_tuple_update_none_eq rfl
-  all_goals
-    exact smtx_model_eval_eo_to_smt_tuple_update_none_eq rfl
+  -- Split on the arms of `__eo_to_smt_tuple_update`, not on the type and the index: only a
+  -- one-constructor `@Tuple` datatype body with a numeral index reaches the updater.
+  unfold __eo_to_smt_tuple_update
+  split
+  next s s2 d n =>
+    cases hGuard :
+        native_and
+          (native_and
+            (native_streq s (native_string_lit "@Tuple"))
+            (native_streq s2 (native_string_lit "@Tuple")))
+          (native_zleq 0 n)
+    · simp [native_ite, __smtx_model_eval]
+    · simp only [native_ite]
+      exact
+        smtx_model_eval_eo_to_smt_updater_eq_of_eval_eq hGlobals
+          (SmtTerm.DtSel (native_string_lit "@Tuple")
+            (__eo_to_smt_tuple_decl d) native_nat_zero
+            (native_int_to_nat n))
+          t u ht hu
+  next => simp [__smtx_model_eval]
 
 theorem contains_atomic_term_list_free_rec_apply_uop_false_arg
     {op : UserOp} {x except bound : Term}
@@ -2343,98 +2278,75 @@ theorem smt_model_eval_eo_to_smt_distinct_pairs_eq_of_contains_atomic_term_list_
   __smtx_model_eval M (__eo_to_smt_distinct_pairs s xs) =
     __smtx_model_eval N (__eo_to_smt_distinct_pairs s xs) :=
 by
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change
-              __smtx_model_eval M (SmtTerm.Boolean true) =
-                __smtx_model_eval N (SmtTerm.Boolean true)
-            simp [__smtx_model_eval]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                let headTy := __smtx_typeof (__eo_to_smt head)
-                let tailTy := __eo_to_smt_typed_list_elem_type tail
-                have hGuard : native_Teq headTy tailTy = true := by
-                  by_cases hGuard : native_Teq headTy tailTy = true
-                  · exact hGuard
-                  · exfalso
-                    exact hElemNN (by
-                      simp [__eo_to_smt_typed_list_elem_type, headTy,
-                        tailTy, native_ite, hGuard])
-                have hHeadNN : headTy ≠ SmtType.None := by
-                  change
-                    (native_ite (native_Teq headTy tailTy) headTy
-                        SmtType.None) ≠
-                      SmtType.None at hElemNN
-                  rw [hGuard] at hElemNN
-                  exact hElemNN
-                have hTailNN : tailTy ≠ SmtType.None := by
-                  intro hTailNone
-                  cases hHead : headTy <;>
-                    simp [headTy, tailTy, hHead, hTailNone, native_Teq]
-                      at hGuard hHeadNN
-                have hHeadTrans : eoHasSmtTranslation head := by
-                  unfold eoHasSmtTranslation
-                  simpa [headTy] using hHeadNN
-                rcases
-                  contains_atomic_term_list_free_rec_apply_apply_uop_false_args
-                    hExcept hBound
-                    (term_not_eo_list_cons_of_has_smt_translation hHeadTrans)
-                    hNoFree with
-                  ⟨hHeadNoFree, hTailNoFree⟩
-                have hHeadEval :
-                    __smtx_model_eval M (__eo_to_smt head) =
-                      __smtx_model_eval N (__eo_to_smt head) :=
-                  ih (by simp at hXsLt ⊢; omega)
-                    hExcept hBound hHeadTrans hHeadNoFree hAgree
-                have hTailEval :
-                    __smtx_model_eval M
-                        (__eo_to_smt_distinct_pairs s tail) =
-                      __smtx_model_eval N
-                        (__eo_to_smt_distinct_pairs s tail) :=
-                  smt_model_eval_eo_to_smt_distinct_pairs_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                    root
-                    (hXsLt := by simp at hXsLt ⊢; omega)
-                    hExcept hBound
-                    (by simpa [tailTy] using hTailNN)
-                    hTailNoFree hAgree hS ih
-                change
-                  __smtx_model_eval M
-                      (SmtTerm.and
-                        (SmtTerm.not
-                          (SmtTerm.eq s (__eo_to_smt head)))
-                        (__eo_to_smt_distinct_pairs s tail)) =
-                    __smtx_model_eval N
-                      (SmtTerm.and
-                        (SmtTerm.not
-                          (SmtTerm.eq s (__eo_to_smt head)))
-                        (__eo_to_smt_distinct_pairs s tail))
-                exact
-                  smtx_model_eval_and_eq_of_eval_eq
-                    (smtx_model_eval_not_eq_of_eval_eq
-                      (smtx_model_eval_eq_eq_of_eval_eq hS hHeadEval))
-                    hTailEval
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-        exact False.elim
-          (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim
-        (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only the `nil` and `cons` arms of the element type avoid `None`.
+  rcases TranslationProofs.eo_to_smt_typed_list_nil_or_cons_of_elem_type_ne_none hElemNN with
+    ⟨_, rfl⟩ | ⟨head, tail, rfl⟩
+  · change
+      __smtx_model_eval M (SmtTerm.Boolean true) =
+        __smtx_model_eval N (SmtTerm.Boolean true)
+    simp [__smtx_model_eval]
+  · let headTy := __smtx_typeof (__eo_to_smt head)
+    let tailTy := __eo_to_smt_typed_list_elem_type tail
+    have hGuard : native_Teq headTy tailTy = true := by
+      by_cases hGuard : native_Teq headTy tailTy = true
+      · exact hGuard
+      · exfalso
+        exact hElemNN (by
+          simp [__eo_to_smt_typed_list_elem_type, headTy,
+            tailTy, native_ite, hGuard])
+    have hHeadNN : headTy ≠ SmtType.None := by
+      change
+        (native_ite (native_Teq headTy tailTy) headTy
+            SmtType.None) ≠
+          SmtType.None at hElemNN
+      rw [hGuard] at hElemNN
+      exact hElemNN
+    have hTailNN : tailTy ≠ SmtType.None := by
+      intro hTailNone
+      cases hHead : headTy <;>
+        simp [headTy, tailTy, hHead, hTailNone, native_Teq]
+          at hGuard hHeadNN
+    have hHeadTrans : eoHasSmtTranslation head := by
+      unfold eoHasSmtTranslation
+      simpa [headTy] using hHeadNN
+    rcases
+      contains_atomic_term_list_free_rec_apply_apply_uop_false_args
+        hExcept hBound
+        (term_not_eo_list_cons_of_has_smt_translation hHeadTrans)
+        hNoFree with
+      ⟨hHeadNoFree, hTailNoFree⟩
+    have hHeadEval :
+        __smtx_model_eval M (__eo_to_smt head) =
+          __smtx_model_eval N (__eo_to_smt head) :=
+      ih (by simp at hXsLt ⊢; omega)
+        hExcept hBound hHeadTrans hHeadNoFree hAgree
+    have hTailEval :
+        __smtx_model_eval M
+            (__eo_to_smt_distinct_pairs s tail) =
+          __smtx_model_eval N
+            (__eo_to_smt_distinct_pairs s tail) :=
+      smt_model_eval_eo_to_smt_distinct_pairs_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        root
+        (hXsLt := by simp at hXsLt ⊢; omega)
+        hExcept hBound
+        (by simpa [tailTy] using hTailNN)
+        hTailNoFree hAgree hS ih
+    change
+      __smtx_model_eval M
+          (SmtTerm.and
+            (SmtTerm.not
+              (SmtTerm.eq s (__eo_to_smt head)))
+            (__eo_to_smt_distinct_pairs s tail)) =
+        __smtx_model_eval N
+          (SmtTerm.and
+            (SmtTerm.not
+              (SmtTerm.eq s (__eo_to_smt head)))
+            (__eo_to_smt_distinct_pairs s tail))
+    exact
+      smtx_model_eval_and_eq_of_eval_eq
+        (smtx_model_eval_not_eq_of_eval_eq
+          (smtx_model_eval_eq_eq_of_eval_eq hS hHeadEval))
+        hTailEval
 
 theorem smt_model_eval_eo_to_smt_distinct_eq_of_contains_atomic_term_list_free_rec_false_mapped
     (root : Term)
@@ -2470,107 +2382,84 @@ theorem smt_model_eval_eo_to_smt_distinct_eq_of_contains_atomic_term_list_free_r
   __smtx_model_eval M (__eo_to_smt_distinct xs) =
     __smtx_model_eval N (__eo_to_smt_distinct xs) :=
 by
-  cases xs with
-  | Apply f tail =>
-      cases f with
-      | UOp op =>
-          cases op
-          case _at__at_TypedList_nil =>
-            change
-              __smtx_model_eval M (SmtTerm.Boolean true) =
-                __smtx_model_eval N (SmtTerm.Boolean true)
-            simp [__smtx_model_eval]
-          all_goals
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | Apply g head =>
-          cases g with
-          | UOp op =>
-              cases op
-              case _at__at_TypedList_cons =>
-                let headTy := __smtx_typeof (__eo_to_smt head)
-                let tailTy := __eo_to_smt_typed_list_elem_type tail
-                have hGuard : native_Teq headTy tailTy = true := by
-                  by_cases hGuard : native_Teq headTy tailTy = true
-                  · exact hGuard
-                  · exfalso
-                    exact hElemNN (by
-                      simp [__eo_to_smt_typed_list_elem_type, headTy,
-                        tailTy, native_ite, hGuard])
-                have hHeadNN : headTy ≠ SmtType.None := by
-                  change
-                    (native_ite (native_Teq headTy tailTy) headTy
-                        SmtType.None) ≠
-                      SmtType.None at hElemNN
-                  rw [hGuard] at hElemNN
-                  exact hElemNN
-                have hTailNN : tailTy ≠ SmtType.None := by
-                  intro hTailNone
-                  cases hHead : headTy <;>
-                    simp [headTy, tailTy, hHead, hTailNone, native_Teq]
-                      at hGuard hHeadNN
-                have hHeadTrans : eoHasSmtTranslation head := by
-                  unfold eoHasSmtTranslation
-                  simpa [headTy] using hHeadNN
-                rcases
-                  contains_atomic_term_list_free_rec_apply_apply_uop_false_args
-                    hExcept hBound
-                    (term_not_eo_list_cons_of_has_smt_translation hHeadTrans)
-                    hNoFree with
-                  ⟨hHeadNoFree, hTailNoFree⟩
-                have hHeadEval :
-                    __smtx_model_eval M (__eo_to_smt head) =
-                      __smtx_model_eval N (__eo_to_smt head) :=
-                  ih (by simp at hXsLt ⊢; omega)
-                    hExcept hBound hHeadTrans hHeadNoFree hAgree
-                have hPairsEval :
-                    __smtx_model_eval M
-                        (__eo_to_smt_distinct_pairs (__eo_to_smt head)
-                          tail) =
-                      __smtx_model_eval N
-                        (__eo_to_smt_distinct_pairs (__eo_to_smt head)
-                          tail) :=
-                  smt_model_eval_eo_to_smt_distinct_pairs_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                    root
-                    (hXsLt := by simp at hXsLt ⊢; omega)
-                    hExcept hBound
-                    (by simpa [tailTy] using hTailNN)
-                    hTailNoFree hAgree hHeadEval ih
-                have hTailEval :
-                    __smtx_model_eval M (__eo_to_smt_distinct tail) =
-                      __smtx_model_eval N (__eo_to_smt_distinct tail) :=
-                  smt_model_eval_eo_to_smt_distinct_eq_of_contains_atomic_term_list_free_rec_false_mapped
-                    root
-                    (hXsLt := by simp at hXsLt ⊢; omega)
-                    hExcept hBound
-                    (by simpa [tailTy] using hTailNN)
-                    hTailNoFree hAgree ih
-                change
-                  __smtx_model_eval M
-                      (SmtTerm.and
-                        (__eo_to_smt_distinct_pairs (__eo_to_smt head)
-                          tail)
-                        (__eo_to_smt_distinct tail)) =
-                    __smtx_model_eval N
-                      (SmtTerm.and
-                        (__eo_to_smt_distinct_pairs (__eo_to_smt head)
-                          tail)
-                        (__eo_to_smt_distinct tail))
-                exact
-                  smtx_model_eval_and_eq_of_eval_eq
-                    hPairsEval hTailEval
-              all_goals
-                exact False.elim
-                  (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-          | _ =>
-            exact False.elim
-              (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-      | _ =>
-        exact False.elim
-          (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
-  | _ =>
-      exact False.elim
-        (hElemNN (by simp [__eo_to_smt_typed_list_elem_type]))
+  -- Only the `nil` and `cons` arms of the element type avoid `None`.
+  rcases TranslationProofs.eo_to_smt_typed_list_nil_or_cons_of_elem_type_ne_none hElemNN with
+    ⟨_, rfl⟩ | ⟨head, tail, rfl⟩
+  · change
+      __smtx_model_eval M (SmtTerm.Boolean true) =
+        __smtx_model_eval N (SmtTerm.Boolean true)
+    simp [__smtx_model_eval]
+  · let headTy := __smtx_typeof (__eo_to_smt head)
+    let tailTy := __eo_to_smt_typed_list_elem_type tail
+    have hGuard : native_Teq headTy tailTy = true := by
+      by_cases hGuard : native_Teq headTy tailTy = true
+      · exact hGuard
+      · exfalso
+        exact hElemNN (by
+          simp [__eo_to_smt_typed_list_elem_type, headTy,
+            tailTy, native_ite, hGuard])
+    have hHeadNN : headTy ≠ SmtType.None := by
+      change
+        (native_ite (native_Teq headTy tailTy) headTy
+            SmtType.None) ≠
+          SmtType.None at hElemNN
+      rw [hGuard] at hElemNN
+      exact hElemNN
+    have hTailNN : tailTy ≠ SmtType.None := by
+      intro hTailNone
+      cases hHead : headTy <;>
+        simp [headTy, tailTy, hHead, hTailNone, native_Teq]
+          at hGuard hHeadNN
+    have hHeadTrans : eoHasSmtTranslation head := by
+      unfold eoHasSmtTranslation
+      simpa [headTy] using hHeadNN
+    rcases
+      contains_atomic_term_list_free_rec_apply_apply_uop_false_args
+        hExcept hBound
+        (term_not_eo_list_cons_of_has_smt_translation hHeadTrans)
+        hNoFree with
+      ⟨hHeadNoFree, hTailNoFree⟩
+    have hHeadEval :
+        __smtx_model_eval M (__eo_to_smt head) =
+          __smtx_model_eval N (__eo_to_smt head) :=
+      ih (by simp at hXsLt ⊢; omega)
+        hExcept hBound hHeadTrans hHeadNoFree hAgree
+    have hPairsEval :
+        __smtx_model_eval M
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head)
+              tail) =
+          __smtx_model_eval N
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head)
+              tail) :=
+      smt_model_eval_eo_to_smt_distinct_pairs_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        root
+        (hXsLt := by simp at hXsLt ⊢; omega)
+        hExcept hBound
+        (by simpa [tailTy] using hTailNN)
+        hTailNoFree hAgree hHeadEval ih
+    have hTailEval :
+        __smtx_model_eval M (__eo_to_smt_distinct tail) =
+          __smtx_model_eval N (__eo_to_smt_distinct tail) :=
+      smt_model_eval_eo_to_smt_distinct_eq_of_contains_atomic_term_list_free_rec_false_mapped
+        root
+        (hXsLt := by simp at hXsLt ⊢; omega)
+        hExcept hBound
+        (by simpa [tailTy] using hTailNN)
+        hTailNoFree hAgree ih
+    change
+      __smtx_model_eval M
+          (SmtTerm.and
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head)
+              tail)
+            (__eo_to_smt_distinct tail)) =
+        __smtx_model_eval N
+          (SmtTerm.and
+            (__eo_to_smt_distinct_pairs (__eo_to_smt head)
+              tail)
+            (__eo_to_smt_distinct tail))
+    exact
+      smtx_model_eval_and_eq_of_eval_eq
+        hPairsEval hTailEval
 
 theorem smt_model_eval_apply_distinct_eq_of_contains_atomic_term_list_free_rec_false_mapped
     (root : Term)
@@ -4193,36 +4082,35 @@ theorem smt_model_eval_eq_of_contains_atomic_term_list_free_rec_non_apply_false_
   __smtx_model_eval M (__eo_to_smt t) =
     __smtx_model_eval N (__eo_to_smt t) :=
 by
-  cases t
-  case Stuck =>
-      simp [__contains_atomic_term_list_free_rec] at hNoFree
-  case Apply f a =>
-      exact False.elim (hNotApply f a rfl)
-  case Var name T =>
-      cases name
-      case String s =>
-          exact
-            smt_model_eval_var_eq_of_contains_atomic_term_list_free_rec_false_mapped
-              hExcept hBound
-              (smtx_type_wf_of_var_has_smt_translation hTrans)
-              hNoFree hAgree
-      all_goals
-        exfalso
-        unfold eoHasSmtTranslation at hTrans
-        change __smtx_typeof SmtTerm.None ≠ SmtType.None at hTrans
-        exact hTrans TranslationProofs.smtx_typeof_none
-  all_goals
-    have hReq :=
-      contains_atomic_term_list_free_rec_fallback_eq_of_shape
-        (EoVarEnvPerm.ne_stuck hExcept)
-        (EoVarEnvPerm.ne_stuck hBound)
-        (by intro h; cases h)
-        hNotApply
-        (by intro name T h; cases h)
-        hNoFree
-    exact
-      smt_model_eval_eq_of_contains_atomic_term_list_free_rec_fallback_mapped
-        (except := except) (bound := bound) hTrans hReq hAgree
+  -- Only `Stuck` and variables need their own proof: every other non-application
+  -- term takes the fallback arm, so there is no need to split on all of them.
+  by_cases hStuck : t = Term.Stuck
+  · subst hStuck
+    simp [__contains_atomic_term_list_free_rec] at hNoFree
+  by_cases hVar : ∃ name T, t = Term.Var name T
+  · rcases hVar with ⟨name, T, rfl⟩
+    cases name
+    case String s =>
+        exact
+          smt_model_eval_var_eq_of_contains_atomic_term_list_free_rec_false_mapped
+            hExcept hBound
+            (smtx_type_wf_of_var_has_smt_translation hTrans)
+            hNoFree hAgree
+    all_goals
+      exfalso
+      unfold eoHasSmtTranslation at hTrans
+      change __smtx_typeof SmtTerm.None ≠ SmtType.None at hTrans
+      exact hTrans TranslationProofs.smtx_typeof_none
+  have hReq :=
+    contains_atomic_term_list_free_rec_fallback_eq_of_shape
+      (EoVarEnvPerm.ne_stuck hExcept)
+      (EoVarEnvPerm.ne_stuck hBound)
+      hStuck hNotApply
+      (fun name T h => hVar ⟨name, T, h⟩)
+      hNoFree
+  exact
+    smt_model_eval_eq_of_contains_atomic_term_list_free_rec_fallback_mapped
+      (except := except) (bound := bound) hTrans hReq hAgree
 
 /--
 The obligations needed by the recursive semantic proof in the quantifier-shaped
@@ -4701,84 +4589,46 @@ private theorem smt_model_eval_tuple_prepend_eq_of_eval_eq
     __smtx_model_eval M (__eo_to_smt_tuple_prepend head headTy tail) =
       __smtx_model_eval N (__eo_to_smt_tuple_prepend head headTy tail) := by
   unfold __eo_to_smt_tuple_prepend
-  cases hTailTy : __smtx_typeof tail with
-  | Datatype s dd =>
-      cases dd with
-      | nil =>
-          simp [__eo_to_smt_tuple_prepend_of_type, __smtx_model_eval]
-      | cons s2 d rest =>
-          cases rest with
-          | cons s3 d3 rest3 =>
-              simp [__eo_to_smt_tuple_prepend_of_type, __smtx_model_eval]
-          | nil =>
-              cases d with
-              | null =>
-                  simp [__eo_to_smt_tuple_prepend_of_type,
-                    __smtx_model_eval]
-              | sum c drest =>
-                  cases drest with
-                  | sum c' rest' =>
-                      simp [__eo_to_smt_tuple_prepend_of_type,
-                        __smtx_model_eval]
-                  | null =>
-                      by_cases hs : s = native_string_lit "@Tuple"
-                      · subst s
-                        by_cases hs2 :
-                            s2 = native_string_lit "@Tuple"
-                        · subst s2
-                          let tailD :=
-                            SmtDatatype.sum c SmtDatatype.null
-                          let tailDD :=
-                            __eo_to_smt_tuple_decl tailD
-                          let fullD :=
-                            SmtDatatype.sum
-                              (SmtDatatypeCons.cons headTy c)
-                              SmtDatatype.null
-                          let fullDD :=
-                            __eo_to_smt_tuple_decl fullD
-                          let seed :=
-                            SmtTerm.Apply
-                              (SmtTerm.DtCons
-                                (native_string_lit "@Tuple") fullDD
-                                native_nat_zero) head
-                          cases hWf :
-                              __smtx_type_wf
-                                (SmtType.Datatype
-                                  (native_string_lit "@Tuple") fullDD)
-                          · dsimp [fullDD, fullD,
-                              __eo_to_smt_tuple_decl] at hWf
-                            simp [__eo_to_smt_tuple_prepend_of_type,
-                              __eo_to_smt_tuple_decl, native_ite,
-                              native_streq, native_and, hWf,
-                              __smtx_model_eval]
-                          · dsimp [fullDD, fullD,
-                              __eo_to_smt_tuple_decl] at hWf
-                            simp [__eo_to_smt_tuple_prepend_of_type,
-                              __eo_to_smt_tuple_decl, native_ite,
-                              native_streq, native_and, hWf]
-                            exact
-                              smt_model_eval_tuple_prepend_rec_eq_of_eval_eq
-                                hGlobals tailDD tailD tail seed hTail
-                                (by
-                                  intro s d i j h
-                                  simp [seed] at h)
-                                (by
-                                  intro s d i h
-                                  simp [seed] at h)
-                                (by
-                                  simp [seed, __smtx_model_eval, hHead,
-                                    smtx_model_eval_apply_eq_of_globals
-                                      hGlobals])
-                                (__smtx_dt_num_sels tailD
-                                  native_nat_zero)
-                        · simp [__eo_to_smt_tuple_prepend_of_type, hs2,
-                            native_streq, native_and, native_ite,
-                            __smtx_model_eval]
-                      · simp [__eo_to_smt_tuple_prepend_of_type, hs,
-                          native_streq, native_and, native_ite,
-                          __smtx_model_eval]
-  | _ =>
-      simp [__eo_to_smt_tuple_prepend_of_type, __smtx_model_eval]
+  -- Split on the arms of `__eo_to_smt_tuple_prepend_of_type`, not on the type's
+  -- constructors. A variable for the type keeps `head` and `tail` named in the arms.
+  generalize __smtx_typeof tail = tailTy
+  unfold __eo_to_smt_tuple_prepend_of_type
+  split
+  next s s2 c =>
+    by_cases hs : s = native_string_lit "@Tuple"
+    · subst s
+      by_cases hs2 : s2 = native_string_lit "@Tuple"
+      · subst s2
+        let tailD := SmtDatatype.sum c SmtDatatype.null
+        let tailDD := __eo_to_smt_tuple_decl tailD
+        let fullD :=
+          SmtDatatype.sum (SmtDatatypeCons.cons headTy c) SmtDatatype.null
+        let fullDD := __eo_to_smt_tuple_decl fullD
+        let seed :=
+          SmtTerm.Apply
+            (SmtTerm.DtCons (native_string_lit "@Tuple") fullDD native_nat_zero) head
+        cases hWf : __smtx_type_wf (SmtType.Datatype (native_string_lit "@Tuple") fullDD)
+        · dsimp [fullDD, fullD, __eo_to_smt_tuple_decl] at hWf
+          simp [__eo_to_smt_tuple_decl, native_ite, native_streq, native_and, hWf,
+            __smtx_model_eval]
+        · dsimp [fullDD, fullD, __eo_to_smt_tuple_decl] at hWf
+          simp [__eo_to_smt_tuple_decl, native_ite, native_streq, native_and, hWf]
+          exact
+            smt_model_eval_tuple_prepend_rec_eq_of_eval_eq
+              hGlobals tailDD tailD tail seed hTail
+              (by
+                intro s d i j h
+                simp [seed] at h)
+              (by
+                intro s d i h
+                simp [seed] at h)
+              (by
+                simp [seed, __smtx_model_eval, hHead,
+                  smtx_model_eval_apply_eq_of_globals hGlobals])
+              (__smtx_dt_num_sels tailD native_nat_zero)
+      · simp [hs2, native_streq, native_and, native_ite, __smtx_model_eval]
+    · simp [hs, native_streq, native_and, native_ite, __smtx_model_eval]
+  next => simp [__smtx_model_eval]
 
 private theorem apply_apply_uop_bv_binop_args_have_smt_translation
     {eoOp : UserOp} {smtOp : SmtTerm -> SmtTerm -> SmtTerm}
@@ -5525,34 +5375,28 @@ by
     cases idx <;> simp [__eo_to_smt_nat_is_valid] at hIdxValid
     case Numeral n =>
       dsimp only [__eo_to_smt]
-      cases hTy : __smtx_typeof (__eo_to_smt x)
-      case Datatype s dd =>
-        cases dd with
-        | nil =>
-            simp [__eo_to_smt_tuple_select, __smtx_model_eval]
-        | cons s2 d rest =>
-            cases rest with
-            | cons s3 d3 rest3 =>
-                simp [__eo_to_smt_tuple_select, __smtx_model_eval]
-            | nil =>
-                cases hGuard :
-                    native_and
-                      (native_and
-                        (native_streq s (native_string_lit "@Tuple"))
-                        (native_streq s2 (native_string_lit "@Tuple")))
-                      (native_zleq 0 n)
-                · simp [__eo_to_smt_tuple_select, hGuard, native_ite,
-                    __smtx_model_eval]
-                · simp [__eo_to_smt_tuple_select, hGuard, native_ite,
-                    __smtx_model_eval, hXEval]
-                  exact
-                    smtx_model_eval_dt_sel_eq_of_globals hAgree.globals
-                      (native_string_lit "@Tuple")
-                      (__eo_to_smt_tuple_decl d) 0
-                      (native_int_to_nat n)
-                      (__smtx_model_eval N (__eo_to_smt x))
-      all_goals
-        simp [__eo_to_smt_tuple_select, __smtx_model_eval]
+      -- Split on the arms of `__eo_to_smt_tuple_select`, not on the type's
+      -- constructors. A variable for the type keeps the other arguments in the arms.
+      generalize __smtx_typeof (__eo_to_smt x) = xTy
+      unfold __eo_to_smt_tuple_select
+      split
+      next s s2 d _ hIdx =>
+        obtain rfl := SmtTerm.Numeral.inj hIdx
+        cases hGuard :
+            native_and
+              (native_and
+                (native_streq s (native_string_lit "@Tuple"))
+                (native_streq s2 (native_string_lit "@Tuple")))
+              (native_zleq 0 n)
+        · simp [native_ite, __smtx_model_eval]
+        · simp [native_ite, __smtx_model_eval, hXEval]
+          exact
+            smtx_model_eval_dt_sel_eq_of_globals hAgree.globals
+              (native_string_lit "@Tuple")
+              (__eo_to_smt_tuple_decl d) 0
+              (native_int_to_nat n)
+              (__smtx_model_eval N (__eo_to_smt x))
+      next => simp [__smtx_model_eval]
   case int_to_bv =>
     rcases int_to_bv_index_nat_valid_and_arg_has_smt_translation hTrans with
       ⟨hIdxValid, hXTrans⟩

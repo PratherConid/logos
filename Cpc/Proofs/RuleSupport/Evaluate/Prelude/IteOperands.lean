@@ -34,15 +34,6 @@ theorem EvaluateProofInternal.eo_typeof_ite_args_of_ne_stuck
   -- The shared inversion avoids splitting over all three operand types.
   exact RuleProofs.eo_typeof_ite_args_of_ne_stuck cTy tTy eTy h
 
-theorem EvaluateProofInternal.eo_typeof_ite_bool_same_of_ne_stuck
-    (T : Term) :
-    T ≠ Term.Stuck ->
-      __eo_typeof_ite Term.Bool T T = T := by
-  intro hT
-  cases T <;>
-    simp [__eo_typeof_ite, __eo_requires, __eo_eq, native_ite,
-      native_not, native_teq] at hT ⊢
-
 theorem EvaluateProofInternal.eo_ite_selected_type_of_typeof
     (c t e T : Term) :
     __eo_typeof (__eo_ite c t e) = T ->

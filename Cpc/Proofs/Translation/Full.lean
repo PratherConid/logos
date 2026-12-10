@@ -1336,30 +1336,6 @@ private theorem eo_type_valid_of_select_eq_dtcapp_full
   rw [hTIs] at hTValid
   exact hTValid
 
-/-- A tuple selection whose translation has a type selects from a `@Tuple` datatype, at a
-nonnegative numeral index. -/
-private theorem eo_to_smt_tuple_select_shape_full
-    {T : SmtType} {i t : SmtTerm}
-    (h : __smtx_typeof (__eo_to_smt_tuple_select T i t) ≠ SmtType.None) :
-    ∃ body n,
-      T = SmtType.Datatype (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body) ∧
-        i = SmtTerm.Numeral n ∧ native_zleq 0 n = true ∧
-        __eo_to_smt_tuple_select T i t =
-          SmtTerm.Apply
-            (SmtTerm.DtSel (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body)
-              native_nat_zero (native_int_to_nat n)) t := by
-  unfold __eo_to_smt_tuple_select at h ⊢
-  split at h
-  · rename_i s s2 body n
-    simp only [native_ite] at h ⊢
-    split at h
-    · rename_i hCond
-      simp [native_streq] at hCond
-      obtain ⟨⟨rfl, rfl⟩, hn⟩ := hCond
-      exact ⟨body, n, rfl, rfl, hn, by simp [native_streq, hn]⟩
-    · exact absurd smtx_typeof_none h
-  · exact absurd smtx_typeof_none h
-
 private theorem eo_type_valid_of_tuple_select_eq_dtcapp_full
     {x y A B : Term}
     (ihX :
@@ -1374,7 +1350,7 @@ private theorem eo_type_valid_of_tuple_select_eq_dtcapp_full
         Term.DtcAppType A B) :
     eo_type_valid (Term.DtcAppType A B) := by
   -- The translation has a type only at a nonnegative numeral index into a `@Tuple`.
-  rcases eo_to_smt_tuple_select_shape_full (T := __smtx_typeof (__eo_to_smt x))
+  rcases eo_to_smt_tuple_select_shape_of_non_none (T := __smtx_typeof (__eo_to_smt x))
       (i := __eo_to_smt y) (t := __eo_to_smt x) hTermNN with
     ⟨body, n, _hTupleTy, hIdx, hNonneg, hSelect⟩
   let tupleDD := __eo_to_smt_tuple_decl body
@@ -1578,24 +1554,6 @@ private theorem eo_to_smt_uop1_ne_dt_tester_full
     change __eo_to_smt_set_empty (__eo_to_smt_type y) = SmtTerm.DtTester s d i at h
     cases hTy : __eo_to_smt_type y <;> simp [__eo_to_smt_set_empty, hTy] at h
 
-private theorem smtx_apply_head_non_none_of_non_special_full
-    (f x : SmtTerm)
-    (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
-    (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
-    (hNN : __smtx_typeof (SmtTerm.Apply f x) ≠ SmtType.None) :
-    __smtx_typeof f ≠ SmtType.None := by
-  have hApply :
-      __smtx_typeof_apply (__smtx_typeof f) (__smtx_typeof x) ≠
-        SmtType.None := by
-    rw [← generic_apply_type_of_non_datatype_head hSel hTester]
-    exact hNN
-  rcases typeof_apply_non_none_cases hApply with ⟨A, B, hHead, _hArg, _hA, _hB⟩
-  rcases hHead with hHead | hHead
-  · rw [hHead]
-    simp
-  · rw [hHead]
-    simp
-
 private theorem eo_type_valid_of_generic_apply_eq_dtcapp_full
     {f x A B : Term}
     (ihF :
@@ -1620,7 +1578,7 @@ private theorem eo_type_valid_of_generic_apply_eq_dtcapp_full
     rw [← hTranslate]
     exact hNN
   have hFNN : __smtx_typeof (__eo_to_smt f) ≠ SmtType.None :=
-    smtx_apply_head_non_none_of_non_special_full
+    smtx_apply_head_non_none_of_generic_apply_non_none
       (__eo_to_smt f) (__eo_to_smt x) hSel hTester hApplyNN
   exact eo_type_valid_of_typeof_apply_eq_dtcapp_full (ihF hFNN).2 (by
     rw [← hEoApply]
@@ -1755,7 +1713,7 @@ private theorem eo_type_valid_of_generic_apply_typeof_apply_eq_dtcapp_full
     rw [← hTranslate]
     exact hNN
   have hFNN : __smtx_typeof (__eo_to_smt f) ≠ SmtType.None :=
-    smtx_apply_head_non_none_of_non_special_full
+    smtx_apply_head_non_none_of_generic_apply_non_none
       (__eo_to_smt f) (__eo_to_smt x) hSel hTester hApplyNN
   exact eo_type_valid_of_typeof_apply_eq_dtcapp_full (ihF hFNN).2 hTy
 
@@ -3062,39 +3020,6 @@ private theorem eo_type_valid_of_uop_apply_apply_eq_dtcapp_full
       (hNonNone
         (typeof_apply_apply_none_head_eq (__eo_to_smt y) (__eo_to_smt x)))
 
-/-- An updater whose translation has a type updates through a datatype selector. -/
-private theorem eo_to_smt_updater_dt_sel_of_non_none_full {f t u : SmtTerm}
-    (h : __smtx_typeof (__eo_to_smt_updater f t u) ≠ SmtType.None) :
-    ∃ s d i j, f = SmtTerm.DtSel s d i j := by
-  unfold __eo_to_smt_updater at h
-  split at h
-  · exact ⟨_, _, _, _, rfl⟩
-  · exact absurd smtx_typeof_none h
-
-/-- A tuple update whose translation has a type updates a `@Tuple` datatype, at a
-nonnegative numeral index. -/
-private theorem eo_to_smt_tuple_update_shape_full
-    {T : SmtType} {i t u : SmtTerm}
-    (h : __smtx_typeof (__eo_to_smt_tuple_update T i t u) ≠ SmtType.None) :
-    ∃ body n,
-      T = SmtType.Datatype (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body) ∧
-        i = SmtTerm.Numeral n ∧ native_zleq 0 n = true ∧
-        __eo_to_smt_tuple_update T i t u =
-          __eo_to_smt_updater
-            (SmtTerm.DtSel (native_string_lit "@Tuple") (__eo_to_smt_tuple_decl body)
-              native_nat_zero (native_int_to_nat n)) t u := by
-  unfold __eo_to_smt_tuple_update at h ⊢
-  split at h
-  · rename_i s s2 body n
-    simp only [native_ite] at h ⊢
-    split at h
-    · rename_i hCond
-      simp [native_streq] at hCond
-      obtain ⟨⟨rfl, rfl⟩, hn⟩ := hCond
-      exact ⟨body, n, rfl, rfl, hn, by simp [native_streq, hn]⟩
-    · exact absurd smtx_typeof_none h
-  · exact absurd smtx_typeof_none h
-
 /-- The `DtcAppType` case of `eo_to_smt_typeof_matches_translation_and_valid` for an
 indexed operator applied to two arguments. -/
 private theorem eo_type_valid_of_uop1_apply_apply_eq_dtcapp_full
@@ -3214,7 +3139,7 @@ private theorem eo_type_valid_of_uop1_apply_apply_eq_dtcapp_full
   case update =>
     -- Only a datatype selector has an updater with a type.
     obtain ⟨s, d, i, j, hz⟩ :=
-      eo_to_smt_updater_dt_sel_of_non_none_full (f := __eo_to_smt z)
+      eo_to_smt_updater_dt_sel_of_non_none (f := __eo_to_smt z)
         (t := __eo_to_smt y) (u := __eo_to_smt x) hNonNone
     have hUpdaterNN :
         __smtx_typeof
@@ -3281,7 +3206,7 @@ private theorem eo_type_valid_of_uop1_apply_apply_eq_dtcapp_full
         exact hTy)
   case tuple_update =>
     -- The translation has a type only at a nonnegative numeral index into a `@Tuple`.
-    rcases eo_to_smt_tuple_update_shape_full (T := __smtx_typeof (__eo_to_smt y))
+    rcases eo_to_smt_tuple_update_shape_of_non_none (T := __smtx_typeof (__eo_to_smt y))
         (i := __eo_to_smt z) (t := __eo_to_smt y) (u := __eo_to_smt x) hNonNone with
       ⟨body, n, _hYType, _hz, _hGe, hUpdate⟩
     let tupleDD := __eo_to_smt_tuple_decl body
@@ -4291,8 +4216,8 @@ private theorem eo_to_smt_typeof_matches_translation_and_valid
           cases hTy : __eo_typeof (Term.Apply f x)
           case UOp op =>
             rw [hTy] at hTypeNN
-            cases op <;>
-              simp [eo_type_valid, __eo_to_smt_type] at hTypeNN ⊢
+            rcases eo_to_smt_type_uop_cases op hTypeNN with rfl | rfl | rfl | rfl | rfl <;>
+              simp [eo_type_valid, __eo_to_smt_type]
           case DatatypeType s d =>
             have hReserved : __eo_reserved_datatype_name s = false := by
               have hTypeNN' := hTypeNN

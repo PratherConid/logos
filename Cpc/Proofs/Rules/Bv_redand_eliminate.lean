@@ -81,13 +81,6 @@ private theorem bv_redand_eliminate_shape_of_ne_stuck (x w P : Term) :
         cases hP
         exact hShape ⟨pw, px, rfl⟩)))
 
-private theorem bv_redand_eliminate_guard_eqs_of_ne_stuck
-    {x w pw px body : Term} :
-    __eo_requires (__eo_and (__eo_eq w pw) (__eo_eq x px))
-        (Term.Boolean true) body ≠ Term.Stuck ->
-    pw = w ∧ px = x := by
-  exact RuleProofs.eqs_of_requires_and_eq_true_not_stuck w x pw px body
-
 private theorem prog_bv_redand_eliminate_canonical_eq_of_ne_stuck (x w : Term) :
     x ≠ Term.Stuck ->
     w ≠ Term.Stuck ->
@@ -97,8 +90,8 @@ private theorem prog_bv_redand_eliminate_canonical_eq_of_ne_stuck (x w : Term) :
       bvRedandElimBody x w := by
   intro hx hw
   rw [prog_bv_redand_eliminate_main_eq x w w x hx hw]
-  rw [RuleProofs.eo_eq_self_of_ne_stuck w hw,
-    RuleProofs.eo_eq_self_of_ne_stuck x hx]
+  rw [TranslationProofs.eo_eq_self_of_non_stuck w hw,
+    TranslationProofs.eo_eq_self_of_non_stuck x hx]
   simp [bvRedandElimBody, __eo_and, __eo_requires, native_ite, native_teq,
     native_and, native_not, SmtEval.native_not]
 
@@ -484,7 +477,7 @@ by
                         rw [hP1] at h
                         rw [prog_bv_redand_eliminate_main_eq a1 a2 pw px ha1 ha2] at h
                         exact h
-                      rcases bv_redand_eliminate_guard_eqs_of_ne_stuck hReqNe with
+                      rcases eqs_of_eo_requires_and_eq_ne_stuck _ _ _ _ _ hReqNe with
                         ⟨hpw, hpx⟩
                       subst pw
                       subst px

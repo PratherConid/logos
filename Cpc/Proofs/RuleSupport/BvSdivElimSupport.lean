@@ -74,11 +74,6 @@ theorem typeof_ite_inv_nonstuck (C A B T : Term) :
   intro h hT
   exact RuleProofs.eo_typeof_ite_eq_nonstuck_args C A B T h hT
 
-private theorem typeof_or_bool_args (A B : Term) :
-    __eo_typeof_or A B = Term.Bool -> A = Term.Bool ∧ B = Term.Bool := by
-  intro h
-  exact RuleProofs.eo_typeof_or_bool_args A B h
-
 private theorem bv_sdiv_context (x y nm : Term) :
     RuleProofs.eo_has_smt_translation x ->
     RuleProofs.eo_has_smt_translation y ->
@@ -130,7 +125,7 @@ private theorem bv_sdiv_context (x y nm : Term) :
   -- The types of `bvSdivRhs` and its parts below unfold by definition;
   -- `simp [__eo_typeof]` would generate that function's equation lemmas in
   -- this module.
-  have hOuter := typeof_ite_inv_nonstuck
+  have hOuter := RuleProofs.eo_typeof_ite_eq_nonstuck_args
     (__eo_typeof
       (Term.Apply (Term.Apply (Term.UOp UserOp.xor) (bvSdivSign nm x))
         (bvSdivSign nm y)))
@@ -142,7 +137,7 @@ private theorem bv_sdiv_context (x y nm : Term) :
   have hSigns :
       __eo_typeof (bvSdivSign nm x) = Term.Bool ∧
         __eo_typeof (bvSdivSign nm y) = Term.Bool := by
-    apply typeof_or_bool_args
+    apply RuleProofs.eo_typeof_or_bool_args
     have hsimpa := hOuter.1
     try simp at hsimpa ⊢
     exact hsimpa

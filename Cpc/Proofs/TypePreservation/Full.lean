@@ -61,9 +61,8 @@ private def tp_result_seq_components_wf : SmtType -> Prop
 private theorem tp_result_seq_components_wf_typeof_eq
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_eq T U) := by
-  cases T <;> cases U <;>
-    simp [__smtx_typeof_eq, __smtx_typeof_guard,
-      tp_result_seq_components_wf, native_ite, native_Teq]
+  simp [__smtx_typeof_eq, __smtx_typeof_guard,
+    tp_result_seq_components_wf, native_ite, native_Teq]
 
 private theorem tp_result_seq_components_wf_arith_overload_op_1
     (T : SmtType) :
@@ -74,16 +73,16 @@ private theorem tp_result_seq_components_wf_arith_overload_op_1
 private theorem tp_result_seq_components_wf_arith_overload_op_2
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_arith_overload_op_2 T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_arith_overload_op_2,
-    tp_result_seq_components_wf]
+  unfold __smtx_typeof_arith_overload_op_2
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_arith_overload_op_2_ret
     (T U R : SmtType)
     (hR : tp_result_seq_components_wf R) :
     tp_result_seq_components_wf
       (__smtx_typeof_arith_overload_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_arith_overload_op_2_ret,
-    tp_result_seq_components_wf, hR]
+  unfold __smtx_typeof_arith_overload_op_2_ret
+  split <;> simp [tp_result_seq_components_wf, hR]
 
 private theorem tp_result_seq_components_wf_bv_op_1
     (T : SmtType) :
@@ -100,15 +99,15 @@ private theorem tp_result_seq_components_wf_bv_op_1_ret
 private theorem tp_result_seq_components_wf_bv_op_2
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_bv_op_2 T U) := by
-  cases T <;> cases U <;>
-    simp [__smtx_typeof_bv_op_2, tp_result_seq_components_wf]
+  unfold __smtx_typeof_bv_op_2
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_bv_op_2_ret
     (T U R : SmtType)
     (hR : tp_result_seq_components_wf R) :
     tp_result_seq_components_wf (__smtx_typeof_bv_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_bv_op_2_ret,
-    tp_result_seq_components_wf, hR]
+  unfold __smtx_typeof_bv_op_2_ret
+  split <;> simp [tp_result_seq_components_wf, hR]
 
 private theorem tp_result_seq_components_wf_seq_op_1_ret
     (T R : SmtType)
@@ -121,14 +120,14 @@ private theorem tp_result_seq_components_wf_seq_op_2_ret
     (T U R : SmtType)
     (hR : tp_result_seq_components_wf R) :
     tp_result_seq_components_wf (__smtx_typeof_seq_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_seq_op_2_ret,
-    tp_result_seq_components_wf, hR, native_ite, native_Teq]
+  unfold __smtx_typeof_seq_op_2_ret
+  split <;> simp [tp_result_seq_components_wf, hR, native_ite, native_Teq]
 
 private theorem tp_result_seq_components_wf_seq_diff
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_seq_diff T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_seq_diff,
-    tp_result_seq_components_wf, native_ite, native_Teq]
+  unfold __smtx_typeof_seq_diff
+  split <;> simp [tp_result_seq_components_wf, native_ite, native_Teq]
 
 private theorem tp_result_seq_components_wf_str_indexof
     (T U V : SmtType) :
@@ -167,88 +166,75 @@ private theorem tp_result_seq_components_wf_str_indexof_re_split
 private theorem tp_result_seq_components_wf_re_exp
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_re_exp n T) := by
-  cases n <;> try simp [__smtx_typeof_re_exp, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_re_exp
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_re_loop
     (m n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_re_loop m n T) := by
-  cases m <;> try simp [__smtx_typeof_re_loop, tp_result_seq_components_wf]
-  case Numeral i =>
-    cases n <;> try simp [tp_result_seq_components_wf]
-    case Numeral j =>
-      cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_re_loop
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_set_member
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_set_member T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_set_member,
-    tp_result_seq_components_wf, native_ite, native_Teq]
+  unfold __smtx_typeof_set_member
+  split <;> simp [tp_result_seq_components_wf, native_ite, native_Teq]
 
 private theorem tp_result_seq_components_wf_sets_op_2_ret
     (T U R : SmtType)
     (hR : tp_result_seq_components_wf R) :
     tp_result_seq_components_wf (__smtx_typeof_sets_op_2_ret T U R) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_sets_op_2_ret,
-    tp_result_seq_components_wf, hR, native_ite, native_Teq]
+  unfold __smtx_typeof_sets_op_2_ret
+  split <;> simp [tp_result_seq_components_wf, hR, native_ite, native_Teq]
 
 private theorem tp_result_seq_components_wf_int_to_bv
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_int_to_bv n T) := by
-  cases n <;> try simp [__smtx_typeof_int_to_bv, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_int_to_bv
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_concat
     (T U : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_concat T U) := by
-  cases T <;> cases U <;> simp [__smtx_typeof_concat,
-    tp_result_seq_components_wf]
+  unfold __smtx_typeof_concat
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_extract
     (i j : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_extract i j T) := by
-  cases i <;> try simp [__smtx_typeof_extract, tp_result_seq_components_wf]
-  case Numeral hi =>
-    cases j <;> try simp [tp_result_seq_components_wf]
-    case Numeral lo =>
-      cases T <;> try simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_extract
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_repeat
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_repeat n T) := by
-  cases n <;> try simp [__smtx_typeof_repeat, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_repeat
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_zero_extend
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_zero_extend n T) := by
-  cases n <;> try simp [__smtx_typeof_zero_extend, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_zero_extend
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_sign_extend
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_sign_extend n T) := by
-  cases n <;> try simp [__smtx_typeof_sign_extend, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_sign_extend
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_rotate_left
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_rotate_left n T) := by
-  cases n <;> try simp [__smtx_typeof_rotate_left, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_rotate_left
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_rotate_right
     (n : SmtTerm) (T : SmtType) :
     tp_result_seq_components_wf (__smtx_typeof_rotate_right n T) := by
-  cases n <;> try simp [__smtx_typeof_rotate_right, tp_result_seq_components_wf]
-  case Numeral k =>
-    cases T <;> simp [tp_result_seq_components_wf]
+  unfold __smtx_typeof_rotate_right
+  split <;> simp [tp_result_seq_components_wf]
 
 private theorem tp_result_seq_components_wf_of_type_wf
     {T : SmtType} (h : __smtx_type_wf T = true) :
@@ -444,11 +430,11 @@ private theorem tp_smt_term_result_seq_components_wf_of_non_none
         unfold term_has_non_none_type at hxNN
         intro hNone
         apply hxNN
-        rw [__smtx_typeof.eq_def] <;> simp only
+        unfold __smtx_typeof
         simp [hEq, native_ite, hNone]
       have hGuard : __smtx_typeof_guard_wf T SmtType.Bool = SmtType.Bool :=
         smtx_typeof_guard_wf_of_non_none T SmtType.Bool hGuardNN
-      rw [__smtx_typeof.eq_def] <;> simp only
+      unfold __smtx_typeof
       simp [hEq, native_ite, hGuard, tp_result_seq_components_wf]
     case «forall» s T body =>
       have hBody : __smtx_typeof body = SmtType.Bool :=
@@ -459,11 +445,11 @@ private theorem tp_smt_term_result_seq_components_wf_of_non_none
         unfold term_has_non_none_type at hxNN
         intro hNone
         apply hxNN
-        rw [__smtx_typeof.eq_def] <;> simp only
+        unfold __smtx_typeof
         simp [hEq, native_ite, hNone]
       have hGuard : __smtx_typeof_guard_wf T SmtType.Bool = SmtType.Bool :=
         smtx_typeof_guard_wf_of_non_none T SmtType.Bool hGuardNN
-      rw [__smtx_typeof.eq_def] <;> simp only
+      unfold __smtx_typeof
       simp [hEq, native_ite, hGuard, tp_result_seq_components_wf]
     case str_concat x y =>
       rcases seq_binop_args_of_non_none (op := SmtTerm.str_concat)
@@ -745,9 +731,11 @@ private theorem tp_smt_term_result_seq_components_wf_of_non_none
       simp [__smtx_typeof_sets_op_2, native_ite, native_Teq]
       simpa [hxSet, tp_result_seq_components_wf] using hxGood
     all_goals
-      repeat split
-      all_goals
-      simp [tp_result_seq_components_wf, __smtx_typeof, native_ite,
+      -- `unfold` takes only this constructor's equation, where `simp [__smtx_typeof]` would
+      -- build the simp set of all its equations again in each of these goals. `simp` leaves
+      -- the `_ret` goals unchanged, for the cascade below.
+      unfold __smtx_typeof
+      try simp [tp_result_seq_components_wf, native_ite,
         native_Teq, tp_result_seq_components_wf_typeof_eq,
         tp_result_seq_components_wf_arith_overload_op_1,
         tp_result_seq_components_wf_arith_overload_op_2,
@@ -1597,12 +1585,11 @@ private theorem canonical_of_supported
           simp [native_ite, hValid] at ht ⊢
       simpa [__smtx_model_eval] using model_eval_string_value_canonical s hsValid
   case binary w n =>
-      cases hw : native_zleq 0 w <;>
-        cases hn : native_zeq n (native_mod_total n (native_int_pow2 w)) <;>
-          simp [__smtx_model_eval, __smtx_typeof, value_canonical,
-            __smtx_value_canonical, term_has_non_none_type,
-            native_and, SmtEval.native_and,
-            native_ite, hw, hn] at ht ⊢
+      -- `ht` gives both range conditions, which are what canonicity asks.
+      simp [__smtx_model_eval, __smtx_typeof, value_canonical,
+        __smtx_value_canonical, term_has_non_none_type,
+        native_and, SmtEval.native_and, native_ite] at ht ⊢
+      simp [ht]
   case purify ht1 hs1 =>
       simpa [__smtx_model_eval, __smtx_model_eval__at_purify] using
         canonical_of_supported M hM _ ht1 hs1
@@ -2488,7 +2475,7 @@ private theorem tp_ret_typeof_sel_rec_resolve_ne_reglan_of_dt_wf
       __smtx_dt_wf_rec dd d = true →
         __smtx_ret_typeof_sel_rec (__smtx_dt_resolve d dd) i j ≠ SmtType.RegLan
   | SmtDatatype.null, i, j, _ => by
-      cases i <;> cases j <;> simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
+      simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
   | SmtDatatype.sum c d, native_nat_zero, j, h => by
       have hCons := tp_dt_wf_cons_of_wf h
       simpa [__smtx_dt_resolve] using
@@ -2539,8 +2526,7 @@ private theorem tp_ret_typeof_sel_rec_resolve_ne_funtype_of_dt_wf
       __smtx_dt_wf_rec dd d = true → ∀ A B : SmtType,
         __smtx_ret_typeof_sel_rec (__smtx_dt_resolve d dd) i j ≠ SmtType.FunType A B
   | SmtDatatype.null, i, j, _ => by
-      intro A B; cases i <;> cases j <;>
-        simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
+      intro A B; simp [__smtx_dt_resolve, __smtx_ret_typeof_sel_rec]
   | SmtDatatype.sum c d, native_nat_zero, j, h => by
       have hCons := tp_dt_wf_cons_of_wf h
       simpa [__smtx_dt_resolve] using
@@ -4088,10 +4074,7 @@ private theorem re_exp_numeral_of_non_none
     ∃ n, t1 = SmtTerm.Numeral n := by
   unfold term_has_non_none_type at ht
   rw [typeof_re_exp_eq] at ht
-  unfold __smtx_typeof_re_exp at ht
-  split at ht
-  · exact ⟨_, rfl⟩
-  · exact absurd rfl ht
+  exact (smtx_typeof_re_exp_args_of_non_none ht).1
 
 /-- A non-`None` `re_loop` term has numeral bounds: any other bound types it `None`. -/
 private theorem re_loop_numerals_of_non_none
@@ -4100,10 +4083,8 @@ private theorem re_loop_numerals_of_non_none
     ∃ n1 n2, t1 = SmtTerm.Numeral n1 ∧ t2 = SmtTerm.Numeral n2 := by
   unfold term_has_non_none_type at ht
   rw [typeof_re_loop_eq] at ht
-  unfold __smtx_typeof_re_loop at ht
-  split at ht
-  · exact ⟨_, _, rfl, rfl⟩
-  · exact absurd rfl ht
+  obtain ⟨⟨n1, h1⟩, ⟨n2, h2⟩, -⟩ := smtx_typeof_re_loop_args_of_non_none ht
+  exact ⟨n1, n2, h1, h2⟩
 
 private theorem concat_type_has_no_none_components_of_non_none
     {t1 t2 : SmtTerm}
@@ -4743,9 +4724,7 @@ theorem term_type_has_no_none_components_of_non_none :
             rw [__smtx_typeof.eq_def] <;> simp only) ht (by simp [type_has_no_none_components])
     | SmtTerm.sbv_to_int t1 =>
         exact bv_unop_ret_type_has_no_none_components_of_non_none
-          (show __smtx_typeof (SmtTerm.sbv_to_int t1) =
-              __smtx_typeof_bv_op_1_ret (__smtx_typeof t1) SmtType.Int by
-            rw [__smtx_typeof.eq_def] <;> simp only) ht (by simp [type_has_no_none_components])
+          (typeof_sbv_to_int_eq t1) ht (by simp [type_has_no_none_components])
   exact go
 
 /-- Every non-`None` SMT term lies in the supported preservation fragment. -/
@@ -5586,7 +5565,8 @@ theorem supported_preservation_term_of_non_none :
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArg (by simp)
         exact supported_preservation_term.ubv_to_int ht1 (go t1 ht1)
     | SmtTerm.sbv_to_int t1 =>
-        rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.sbv_to_int) (by rw [__smtx_typeof.eq_def] <;> simp only) ht with ⟨w, hArg⟩
+        rcases bv_unop_ret_arg_of_non_none (op := SmtTerm.sbv_to_int) (typeof_sbv_to_int_eq t1)
+          ht with ⟨w, hArg⟩
         have ht1 : term_has_non_none_type t1 := term_has_non_none_of_type_eq hArg (by simp)
         exact supported_preservation_term.sbv_to_int ht1 (go t1 ht1)
   -- Each size bound is linear arithmetic, or for a `bind`'s bound values `_hlt`.

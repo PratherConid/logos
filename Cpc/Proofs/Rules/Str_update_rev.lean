@@ -79,10 +79,6 @@ private theorem smtx_typeof_of_eo_int
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtType)
     (h : __smtx_typeof (__eo_to_smt a) = SmtType.Seq T) :
     ∃ xs, __smtx_model_eval M (__eo_to_smt a) = SmtValue.Seq xs := by
@@ -172,7 +168,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t n r : Term)
       change __smtx_model_eval M (SmtTerm.eq (SmtTerm.leq (SmtTerm.str_len (__eo_to_smt r))
         (SmtTerm.Numeral 1)) (SmtTerm.Boolean true)) = SmtValue.Boolean true at he
       simp only [smtx_eval_eq_term_eq, model_eval_leq_eq, smtx_eval_str_len_term_eq,
-        model_eval_numeral_eq, smtx_eval_boolean_term_eq, hre] at he
+        model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq, hre] at he
       have hi : ((native_unpack_seq rs).length : Int) ≤ 1 := by
         simpa [__smtx_model_eval_eq, __smtx_model_eval_leq, __smtx_model_eval_str_len,
           native_seq_len, native_veq, native_zleq] using he

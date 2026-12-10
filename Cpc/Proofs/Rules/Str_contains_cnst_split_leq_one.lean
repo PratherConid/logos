@@ -78,12 +78,6 @@ private abbrev cnstSplitGeneratedConclusion (c d ds t : Term) : Term :=
       (cnstSplitContains (cnstSplitWhole c d ds) t))
     (cnstSplitGeneratedRhs c d ds t)
 
-private theorem mk_apply_eq (f a : Term)
-    (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  -- `hF` and `hA` discharge the `Stuck` arms.
-  simp only [__eo_mk_apply]
-
 private theorem generated_conclusion_eq
     (c d ds t : Term)
     (hFlat : cnstSplitFlatTail d ds ≠ Term.Stuck)
@@ -95,18 +89,18 @@ private theorem generated_conclusion_eq
           (cnstSplitFlatTail d ds) =
         Term.Apply (Term.UOp UserOp.str_contains)
           (cnstSplitFlatTail d ds) :=
-    mk_apply_eq _ _ (by simp) hFlat
+    eo_mk_apply_apply_eq (by simp) hFlat
   have hContains : cnstSplitGeneratedContains d ds t =
       cnstSplitContains (cnstSplitFlatTail d ds) t := by
     rw [cnstSplitGeneratedContains, hContainsHead]
-    exact mk_apply_eq _ _ (by simp) hT
+    exact eo_mk_apply_apply_eq (by simp) hT
   have hOrHead :
       __eo_mk_apply (Term.UOp UserOp.or)
           (cnstSplitGeneratedContains d ds t) =
         Term.Apply (Term.UOp UserOp.or)
           (cnstSplitContains (cnstSplitFlatTail d ds) t) := by
     rw [hContains]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hInner :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.or)
@@ -117,13 +111,13 @@ private theorem generated_conclusion_eq
             (cnstSplitContains (cnstSplitFlatTail d ds) t))
           (Term.Boolean false) := by
     rw [hOrHead]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hRhs : cnstSplitGeneratedRhs c d ds t =
       cnstSplitRhs c d ds t := by
     rw [cnstSplitGeneratedRhs, hInner]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   rw [cnstSplitGeneratedConclusion, hRhs]
-  exact mk_apply_eq _ _ (by simp) (by simp)
+  exact eo_mk_apply_apply_eq (by simp) (by simp)
 
 private theorem generated_flat_ne_stuck
     (c d ds t : Term)
@@ -408,7 +402,7 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
           rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
             smtx_eval_str_len_term_eq, hTEval,
             model_eval_numeral_eq,
-            StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+            RuleProofs.model_eval_boolean_eq] at hEval
           simpa [__smtx_model_eval_str_len, __smtx_model_eval_leq,
             __smtx_model_eval_eq, native_veq] using hEval
     have hCast : ((native_unpack_seq st).length : Int) ≤ 1 := by
@@ -433,7 +427,7 @@ private theorem facts___eo_prog_str_contains_cnst_split_impl
       hDEval, hDsEval, hTEval, smtx_eval_or_term_eq,
       smtx_eval_eq_term_eq, hCEval, hTEval, smtx_eval_or_term_eq,
       StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-      hFlatEval, hTEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+      hFlatEval, hTEval, RuleProofs.model_eval_boolean_eq]
     simp only [__smtx_model_eval_str_concat, native_seq_concat,
       __smtx_model_eval_str_contains, __smtx_model_eval_or,
       __smtx_model_eval_eq, Smtm.native_unpack_pack_seq]

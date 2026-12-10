@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -81,50 +82,6 @@ private theorem eo_typeof_str_to_lower_arg_seq_char
   next => rfl
   next => exact absurd rfl h
 
-/-- `__eo_requires (__eo_eq A B) (Boolean true) (Apply Seq A) = Apply Seq Char`
-    forces `A = B = Char`. -/
-private theorem eo_requires_seq_eq_char (A B : Term)
-    (h : __eo_requires (__eo_eq A B) (Term.Boolean true)
-        (Term.Apply Term.Seq A) = Term.Apply Term.Seq (Term.UOp UserOp.Char)) :
-    A = Term.UOp UserOp.Char ∧ B = Term.UOp UserOp.Char := by
-  have hNe : __eo_requires (__eo_eq A B) (Term.Boolean true)
-      (Term.Apply Term.Seq A) ≠ Term.Stuck := by
-    rw [h]; simp [Term.Seq]
-  -- result branch gives Apply Seq A = Apply Seq Char => A = Char
-  have hRes : Term.Apply Term.Seq A = Term.Apply Term.Seq (Term.UOp UserOp.Char) := by
-    rw [← eo_requires_eq_result_of_ne_stuck (__eo_eq A B) (Term.Boolean true)
-      (Term.Apply Term.Seq A) hNe]; exact h
-  have hAChar : A = Term.UOp UserOp.Char := (Term.Apply.inj hRes).2
-  subst A
-  -- condition branch gives __eo_eq (UOp Char) B = Boolean true => B = UOp Char
-  have hCond : __eo_eq (Term.UOp UserOp.Char) B = Term.Boolean true :=
-    eo_requires_eq_of_ne_stuck (__eo_eq (Term.UOp UserOp.Char) B) (Term.Boolean true)
-      (Term.Apply Term.Seq (Term.UOp UserOp.Char)) hNe
-  have hBChar : B = Term.UOp UserOp.Char := by
-    by_cases hB : B = Term.Stuck
-    · subst B; simp [__eo_eq] at hCond
-    · have hTeq : native_teq B (Term.UOp UserOp.Char) = true := by
-        simpa [__eo_eq, hB] using hCond
-      exact of_decide_eq_true hTeq
-  exact ⟨rfl, hBChar⟩
-
-/-- `__eo_typeof_str_concat A B = Seq Char` forces both arguments to be `Seq Char`. -/
-private theorem eo_typeof_str_concat_args_seq_char_of_seq_char
-    (A B : Term)
-    (h : __eo_typeof_str_concat A B = Term.Apply Term.Seq (Term.UOp UserOp.Char)) :
-    A = Term.Apply Term.Seq (Term.UOp UserOp.Char) ∧
-      B = Term.Apply Term.Seq (Term.UOp UserOp.Char) := by
-  -- Only the `Seq, Seq` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_concat at h
-  split at h
-  next xA xB =>
-    -- h : __eo_requires (__eo_eq xA xB) (Boolean true) (Apply Seq xA)
-    --      = Apply Seq Char
-    rcases eo_requires_seq_eq_char xA xB h with ⟨hxA, hxB⟩
-    exact ⟨by rw [hxA], by rw [hxB]⟩
-  next => cases h
-
 /-- Type/non-stuckness extraction from the program being Bool-typed. -/
 private theorem typeof_args_of_prog_bool
     (s1 s2 s3 : Term)
@@ -168,12 +125,12 @@ private theorem typeof_args_of_prog_bool
   have hS1Ty : __eo_typeof s1 = Term.Apply Term.Seq (Term.UOp UserOp.Char) ∧
       __eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3) =
         Term.Apply Term.Seq (Term.UOp UserOp.Char) := by
-    exact eo_typeof_str_concat_args_seq_char_of_seq_char
-      (__eo_typeof s1) (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3))
+    exact RuleProofs.eo_typeof_str_concat_args_of_eq_seq
+      (__eo_typeof s1) (__eo_typeof_str_concat (__eo_typeof s2) (__eo_typeof s3)) _
       hConcatTy
   obtain ⟨hTyS1, hInner⟩ := hS1Ty
-  have hS23 := eo_typeof_str_concat_args_seq_char_of_seq_char
-    (__eo_typeof s2) (__eo_typeof s3) hInner
+  have hS23 := RuleProofs.eo_typeof_str_concat_args_of_eq_seq
+    (__eo_typeof s2) (__eo_typeof s3) _ hInner
   exact ⟨hTyS1, hS23.1, hS23.2, hElimNe⟩
 
 private theorem smtx_typeof_of_eo_seq
@@ -228,7 +185,7 @@ private theorem smt_typeof_empty_string :
 private theorem empty_string_is_list_nil :
     __eo_is_list_nil (Term.UOp UserOp.str_concat) (Term.String []) =
       Term.Boolean true := by
-  simp [__eo_is_list_nil, __eo_is_list_nil_str_concat, __eo_eq, native_teq]
+  simp [eo_is_list_nil_str_concat_eq, __eo_is_list_nil_str_concat, __eo_eq, native_teq]
 
 private theorem typed___eo_prog_str_to_upper_concat_impl
     (s1 s2 s3 : Term)

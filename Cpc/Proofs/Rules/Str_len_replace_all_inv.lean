@@ -31,37 +31,6 @@ private abbrev lenReplaceAllConclusion (t s r : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (lenReplaceAllLhs t s r))
     (lenReplaceAllRhs t)
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
 private theorem eo_typeof_str_len_str_replace_args_of_ne_stuck
     (A B C : Term)
     (h : __eo_typeof_str_len (__eo_typeof_str_replace A B C) ≠ Term.Stuck) :
@@ -72,7 +41,7 @@ private theorem eo_typeof_str_len_str_replace_args_of_ne_stuck
     apply h
     rw [hStuck]
     simp [__eo_typeof_str_len]
-  exact eo_typeof_str_replace_args_of_ne_stuck A B C hReplace
+  exact RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck A B C hReplace
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)

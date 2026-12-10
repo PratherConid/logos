@@ -39,20 +39,15 @@ theorem EvaluateProofInternal.eo_concat_typeof_seq_of_args_seq_and_ne_stuck
     (hNe : __eo_concat x y ≠ Term.Stuck) :
     __eo_typeof (__eo_concat x y) =
       Term.Apply (Term.UOp UserOp.Seq) U := by
-  cases x <;> cases y <;> simp [__eo_concat] at hX hY hNe ⊢
-  all_goals
-    first
-    -- `__eo_typeof (Term.String _)` is `Seq Char` for any string, but the
-    -- concatenated literal no longer matches `hX`/`hY` syntactically.  This
-    -- must come first: `cases hX` succeeds without closing the goal.
-    | rfl
-    | simpa using hX
-    | cases hX
-    | cases hY
-    | contradiction
-  -- `cases hX` substitutes `U` but does not close the goal; once `U` is
-  -- concrete the literal's type is `rfl`
-  all_goals rfl
+  -- Only two strings or two bit-vectors avoid the stuck catch-all arm, and a
+  -- bit-vector does not have a sequence type.
+  unfold __eo_concat at hNe
+  split at hNe
+  · -- `__eo_typeof (Term.String _)` is `Seq Char`, so `U` is `Char`.
+    cases hX
+    rfl
+  · cases hX
+  · contradiction
 
 theorem EvaluateProofInternal.eo_extract_typeof_seq_of_target_seq_and_ne_stuck
     (x i j U : Term)
@@ -76,17 +71,22 @@ theorem EvaluateProofInternal.eo_not_is_neg_find_typeof_bool_of_ne_stuck
     (hNe : __eo_not (__eo_is_neg (__eo_find x y)) ≠ Term.Stuck) :
     __eo_typeof (__eo_not (__eo_is_neg (__eo_find x y))) =
       Term.Bool := by
-  cases x <;> cases y <;>
-    simp [__eo_find, __eo_is_neg, __eo_not] at hNe ⊢
+  -- Only two strings avoid the stuck catch-all arm of `__eo_find`, and a
+  -- stuck `__eo_find` stays stuck through `__eo_is_neg` and `__eo_not`.
+  unfold __eo_find at hNe
+  split at hNe
+  · rfl
+  · exact absurd rfl hNe
 
 theorem EvaluateProofInternal.eo_find_typeof_int_of_ne_stuck
     (x y : Term)
     (hNe : __eo_find x y ≠ Term.Stuck) :
     __eo_typeof (__eo_find x y) = Term.UOp UserOp.Int := by
-  cases x <;> cases y <;>
-    simp [__eo_find] at hNe ⊢
-  case String.String =>
-    rfl
+  -- Only two strings avoid the stuck catch-all arm.
+  unfold __eo_find at hNe
+  split at hNe
+  · rfl
+  · contradiction
 
 theorem EvaluateProofInternal.eo_seq_type_eq_of_same_smt_elem
     {U V : Term} {T : SmtType}
@@ -450,89 +450,42 @@ theorem EvaluateProofInternal.eo_str_update_body_typeof_seq_of_args_seq_and_ne_s
 theorem EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck :
     ∀ x y : Term,
       __str_leq_eval_rec x y ≠ Term.Stuck ->
-        __eo_typeof (__str_leq_eval_rec x y) = Term.Bool
-  | Term.Stuck, _, hNe => by
-      exact False.elim (hNe rfl)
-  | x, Term.Stuck, hNe => by
-      cases x <;> simp [__str_leq_eval_rec] at hNe
-  | Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) s1) s2,
-      Term.Apply (Term.Apply (Term.UOp UserOp.str_concat) t1) t2,
-      hNe => by
-      change
-        __eo_typeof
-            (__eo_ite (__eo_eq s1 t1)
-              (__str_leq_eval_rec s2 t2)
-              (__eo_gt (__eo_to_z t1) (__eo_to_z s1))) =
-          Term.Bool
-      rcases EvaluateProofInternal.eo_ite_selected_nonstuck_of_nonstuck
-          (__eo_eq s1 t1) (__str_leq_eval_rec s2 t2)
-          (__eo_gt (__eo_to_z t1) (__eo_to_z s1)) hNe with
-        ⟨b, hCond, hSel⟩
-      cases b
-      · rw [hCond]
-        change __eo_gt (__eo_to_z t1) (__eo_to_z s1) ≠ Term.Stuck
-          at hSel
-        have hsimpa :=
-          EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck
-            (__eo_to_z t1) (__eo_to_z s1) hSel
-        try simp [__eo_ite] at hsimpa ⊢
-        exact hsimpa
-      · rw [hCond]
-        change __str_leq_eval_rec s2 t2 ≠ Term.Stuck at hSel
-        have hsimpa :=
-          EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck s2 t2 hSel
-        try simp [__eo_ite] at hsimpa ⊢
-        exact hsimpa
-  | Term.String s, y, hNe => by
-      cases s <;> cases y <;>
-        simp [__str_leq_eval_rec] at hNe ⊢ <;> rfl
-  | x, y, hNe => by
-      cases x
-      case String s =>
-        cases s <;> cases y <;>
-          simp [__str_leq_eval_rec] at hNe ⊢ <;> rfl
-      case Apply f a =>
-        cases y <;> simp [__str_leq_eval_rec] at hNe ⊢ <;> try rfl
-        rename_i g b
-        cases f <;> cases g <;>
-          try (simp [__str_leq_eval_rec] at hNe ⊢ <;> rfl)
-        rename_i f1 s1 g1 t1
-        cases f1 <;> cases g1 <;>
-          try (simp [__str_leq_eval_rec] at hNe ⊢ <;> rfl)
-        rename_i op1 op2
-        by_cases hOp1 : op1 = UserOp.str_concat
-        · subst op1
-          by_cases hOp2 : op2 = UserOp.str_concat
-          · subst op2
-            change
-              __eo_typeof
-                  (__eo_ite (__eo_eq s1 t1)
-                    (__str_leq_eval_rec a b)
-                    (__eo_gt (__eo_to_z t1) (__eo_to_z s1))) =
-                Term.Bool
-            rcases EvaluateProofInternal.eo_ite_selected_nonstuck_of_nonstuck
-                (__eo_eq s1 t1) (__str_leq_eval_rec a b)
-                (__eo_gt (__eo_to_z t1) (__eo_to_z s1)) hNe with
-              ⟨b', hCond, hSel⟩
-            cases b'
-            · rw [hCond]
-              change __eo_gt (__eo_to_z t1) (__eo_to_z s1) ≠ Term.Stuck
-                at hSel
-              have hsimpa :=
-                EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck
-                  (__eo_to_z t1) (__eo_to_z s1) hSel
-              try simp [__eo_ite] at hsimpa ⊢
-              exact hsimpa
-            · rw [hCond]
-              change __str_leq_eval_rec a b ≠ Term.Stuck at hSel
-              have hsimpa :=
-                EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck a b hSel
-              try simp [__eo_ite] at hsimpa ⊢
-              exact hsimpa
-          · simp [__str_leq_eval_rec, hOp2] at hNe ⊢ <;> try rfl
-        · simp [__str_leq_eval_rec, hOp1] at hNe ⊢ <;> try rfl
-      all_goals
-        cases y <;> simp [__str_leq_eval_rec] at hNe ⊢ <;> try rfl
+        __eo_typeof (__str_leq_eval_rec x y) = Term.Bool := by
+  intro x y hNe
+  -- One split on the arm `__str_leq_eval_rec x y` takes: the stuck arms
+  -- contradict `hNe`, the literal arms are Booleans, and only the
+  -- `str_concat` arm recurses.
+  generalize hR : __str_leq_eval_rec x y = r at hNe ⊢
+  -- `hx` keeps the split's shape of `x` for the decreasing proof.
+  generalize hx : x = x' at hR
+  unfold __str_leq_eval_rec at hR
+  split at hR <;> subst hR
+  · exact absurd rfl hNe
+  · exact absurd rfl hNe
+  · rename_i s1 s2 t1 t2
+    rcases EvaluateProofInternal.eo_ite_selected_nonstuck_of_nonstuck
+        (__eo_eq s1 t1) (__str_leq_eval_rec s2 t2)
+        (__eo_gt (__eo_to_z t1) (__eo_to_z s1)) hNe with
+      ⟨b, hCond, hSel⟩
+    cases b
+    · rw [hCond]
+      change __eo_gt (__eo_to_z t1) (__eo_to_z s1) ≠ Term.Stuck
+        at hSel
+      have hsimpa :=
+        EvaluateProofInternal.eo_gt_typeof_bool_of_ne_stuck
+          (__eo_to_z t1) (__eo_to_z s1) hSel
+      try simp [__eo_ite] at hsimpa ⊢
+      exact hsimpa
+    · rw [hCond]
+      change __str_leq_eval_rec s2 t2 ≠ Term.Stuck at hSel
+      have hsimpa :=
+        EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck s2 t2 hSel
+      try simp [__eo_ite] at hsimpa ⊢
+      exact hsimpa
+  · rfl
+  · rfl
+termination_by x _ _ => x
+decreasing_by subst_vars; simp +arith
 
 theorem EvaluateProofInternal.eo_str_leq_body_typeof_bool_of_seq_char_args_and_ne_stuck
     (x y : Term)
@@ -560,24 +513,20 @@ theorem EvaluateProofInternal.eo_str_leq_body_typeof_bool_of_seq_char_args_and_n
     change __eo_typeof_str_lt (__eo_typeof x) (__eo_typeof y) = Term.Bool
     rw [hX, hY]
     rfl
+  have hXNe : x ≠ Term.Stuck := by
+    rintro rfl
+    cases hX
   have hYNe : y ≠ Term.Stuck := by
     rintro rfl
     cases hY
-  -- Split `y` only under a string `x`: for any other `x` the condition is
-  -- false whatever `y` is, and `hYNe` takes `__eo_mk_apply` to the `str_leq`
-  -- application of `hFallback` (a stuck `x` makes `hNe` false).
-  cases x
-  case String sx =>
-    cases y <;>
-      simp [__eo_is_str, __eo_is_str_internal, __eo_and, __eo_ite,
-        __eo_mk_apply, native_and, native_not, native_ite, native_teq] at hNe ⊢
-    case String sy =>
-      exact EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck
-        (__str_flatten (__str_nary_intro (Term.String sx)))
-        (__str_flatten (__str_nary_intro (Term.String sy))) hNe
-    all_goals exact hFallback
-  all_goals
-    simp [__eo_is_str, __eo_is_str_internal, __eo_and, __eo_ite,
-      __eo_mk_apply, native_and, native_not, native_ite, native_teq,
-      hYNe] at hNe ⊢ <;>
+  -- Both `__eo_is_str` results are Booleans, so the condition is one: `true`
+  -- selects the recursive comparison, and `false` the `str_leq` application
+  -- of `hFallback` (`hXNe` and `hYNe` take `__eo_mk_apply` to it).
+  obtain ⟨b, hCond⟩ :
+      ∃ b, __eo_and (__eo_is_str x) (__eo_is_str y) = Term.Boolean b :=
+    ⟨_, rfl⟩
+  cases b
+  · simp [hCond, __eo_ite, __eo_mk_apply, native_ite, native_teq, hXNe, hYNe]
     exact hFallback
+  · simp only [hCond, __eo_ite, native_ite, native_teq, decide_true, ite_true] at hNe ⊢
+    exact EvaluateProofInternal.str_leq_eval_rec_typeof_bool_of_ne_stuck _ _ hNe

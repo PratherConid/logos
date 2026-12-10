@@ -98,7 +98,7 @@ private theorem typeof_args_of_prog_array_read_over_write2_bool
   let body := Term.Apply (Term.Apply Term.eq lhs) rhs
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    RuleProofs.eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2
@@ -197,7 +197,7 @@ private theorem typed___eo_prog_array_read_over_write2_impl
       __smtx_typeof (__eo_to_smt t1) =
         SmtType.Map (__eo_to_smt_type (__eo_typeof i1)) (__eo_to_smt_type (__eo_typeof e1)) := by
     exact hSmtT1Raw.trans
-      (RuleProofs.eo_to_smt_type_array_of_non_none
+      (TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none
         (__eo_typeof i1) (__eo_typeof e1) hT1TyNonNone)
   have hSmtI1 :
       __smtx_typeof (__eo_to_smt i1) = __eo_to_smt_type (__eo_typeof i1) :=
@@ -258,7 +258,7 @@ private theorem typed___eo_prog_array_read_over_write2_impl
   rw [hProgEq] at hProg
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    RuleProofs.eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2
@@ -327,7 +327,7 @@ private theorem facts___eo_prog_array_read_over_write2_impl
   rw [hProgEq] at hProg
   have hAlign :
       i2 = i1 ∧ j2 = j1 :=
-    RuleProofs.eqs_of_requires_and_eq_true_not_stuck
+    eqs_of_eo_requires_and_eq_ne_stuck
       i1 j1 i2 j2 body hProg
   have hi2 : i2 = i1 := hAlign.1
   have hj2 : j2 = j1 := hAlign.2

@@ -86,7 +86,7 @@ private theorem plus_nil_numeral_zero (n : native_Int)
     n = 0 := by
   have hRat : (0 : Rat) = (n : Rat) := by
     simpa [plusOp, __eo_is_list, __eo_get_nil_rec, __eo_requires,
-      __eo_is_list_nil, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
+      eo_is_list_nil_plus_eq, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
       __eo_is_ok, native_mk_rational_zero, native_to_real_eq_intCast,
       native_ite, native_teq, native_not, SmtEval.native_not, native_and]
       using h
@@ -97,7 +97,7 @@ private theorem mult_nil_numeral_one (n : native_Int)
     n = 1 := by
   have hRat : (1 : Rat) = (n : Rat) := by
     simpa [multOp, __eo_is_list, __eo_get_nil_rec, __eo_requires,
-      __eo_is_list_nil, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
+      eo_is_list_nil_mult_eq, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
       __eo_is_ok, native_mk_rational_one, native_to_real_eq_intCast,
       native_ite, native_teq, native_not, SmtEval.native_not, native_and]
       using h
@@ -285,7 +285,7 @@ theorem AddListEval.of_type_and_list
           exact ⟨nx + nxs, AddListEval.cons hArgsTy.1 hxEval hXs⟩
       | _ =>
           simp [plusOp, plusTerm, __eo_is_list, __eo_get_nil_rec,
-            __eo_requires, __eo_is_list_nil, __eo_is_list_nil_plus,
+            __eo_requires, eo_is_list_nil_plus_eq, __eo_is_list_nil_plus,
             __eo_to_q, __eo_is_eq, __eo_is_ok, native_ite,
             native_teq, native_not, SmtEval.native_not, native_and] at hList
   | Rational q =>
@@ -294,7 +294,7 @@ theorem AddListEval.of_type_and_list
       simp at hTy
   | _ =>
       simp [plusOp, __eo_is_list, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
+        eo_is_list_nil_plus_eq, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
         __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not,
         native_and] at hList hTy
 
@@ -326,7 +326,7 @@ theorem MulListEval.of_type_and_list
           exact ⟨nx * nxs, MulListEval.cons hArgsTy.1 hxEval hXs⟩
       | _ =>
           simp [multOp, multTerm, __eo_is_list, __eo_get_nil_rec,
-            __eo_requires, __eo_is_list_nil, __eo_is_list_nil_mult,
+            __eo_requires, eo_is_list_nil_mult_eq, __eo_is_list_nil_mult,
             __eo_to_q, __eo_is_eq, __eo_is_ok, native_ite,
             native_teq, native_not, SmtEval.native_not, native_and] at hList
   | Rational q =>
@@ -335,25 +335,9 @@ theorem MulListEval.of_type_and_list
       simp at hTy
   | _ =>
       simp [multOp, __eo_is_list, __eo_get_nil_rec, __eo_requires,
-        __eo_is_list_nil, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
+        eo_is_list_nil_mult_eq, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
         __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not,
         native_and] at hList hTy
-
-private theorem list_concat_rec_add_nil_of_ne_stuck {b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Numeral 0) b = b := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
-
-private theorem list_concat_rec_mul_nil_of_ne_stuck {b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Numeral 1) b = b := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
-
-private theorem list_concat_rec_cons_of_ne_stuck {f x xs b : Term}
-    (hb : b ≠ Term.Stuck) :
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) xs) b =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec xs b) := by
-  cases b <;> simp [__eo_list_concat_rec] at hb ⊢
 
 theorem AddListEval.concat_rec
     {M : SmtModel} {a b : Term} {na nb : native_Int}
@@ -361,12 +345,12 @@ theorem AddListEval.concat_rec
     AddListEval M (__eo_list_concat_rec a b) (na + nb) := by
   induction ha generalizing b nb with
   | nil =>
-      rw [list_concat_rec_add_nil_of_ne_stuck (AddListEval.ne_stuck hb)]
+      rw [eo_list_concat_rec_nil_eq (Term.Numeral 0) _ nofun nofun]
       simpa using hb
   | cons hxTy hxEval _ ih =>
       have hTail := ih hb
       have hTailNe := AddListEval.ne_stuck hTail
-      rw [list_concat_rec_cons_of_ne_stuck (AddListEval.ne_stuck hb)]
+      rw [eo_list_concat_rec_cons_eq _ _ _ _ (AddListEval.ne_stuck hb)]
       simpa [plusTerm, plusOp, __eo_mk_apply, hTailNe, Int.add_assoc]
         using AddListEval.cons hxTy hxEval hTail
 
@@ -376,12 +360,12 @@ theorem MulListEval.concat_rec
     MulListEval M (__eo_list_concat_rec a b) (na * nb) := by
   induction ha generalizing b nb with
   | nil =>
-      rw [list_concat_rec_mul_nil_of_ne_stuck (MulListEval.ne_stuck hb)]
+      rw [eo_list_concat_rec_nil_eq (Term.Numeral 1) _ nofun nofun]
       simpa using hb
   | cons hxTy hxEval _ ih =>
       have hTail := ih hb
       have hTailNe := MulListEval.ne_stuck hTail
-      rw [list_concat_rec_cons_of_ne_stuck (MulListEval.ne_stuck hb)]
+      rw [eo_list_concat_rec_cons_eq _ _ _ _ (MulListEval.ne_stuck hb)]
       simpa [multTerm, multOp, __eo_mk_apply, hTailNe, Int.mul_assoc]
         using MulListEval.cons hxTy hxEval hTail
 
@@ -415,7 +399,7 @@ private theorem plus_singleton_elim_nil :
     __eo_list_singleton_elim plusOp (Term.Numeral 0) = Term.Numeral 0 := by
   simp [plusOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_plus_eq, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
     native_mk_rational_zero, native_to_real_eq_intCast, __eo_is_ok,
     native_ite, native_teq, native_not, SmtEval.native_not, native_and]
 
@@ -423,7 +407,7 @@ private theorem mult_singleton_elim_nil :
     __eo_list_singleton_elim multOp (Term.Numeral 1) = Term.Numeral 1 := by
   simp [multOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_mult_eq, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
     native_mk_rational_one, native_to_real_eq_intCast, __eo_is_ok,
     native_ite, native_teq, native_not, SmtEval.native_not, native_and]
 
@@ -431,7 +415,7 @@ private theorem plus_singleton_elim_one (x : Term) :
     __eo_list_singleton_elim plusOp (plusTerm x (Term.Numeral 0)) = x := by
   simp [plusTerm, plusOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_plus_eq, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
     native_mk_rational_zero, native_to_real_eq_intCast, __eo_is_ok,
     native_ite, native_teq, native_not, SmtEval.native_not, native_and]
 
@@ -439,7 +423,7 @@ private theorem mult_singleton_elim_one (x : Term) :
     __eo_list_singleton_elim multOp (multTerm x (Term.Numeral 1)) = x := by
   simp [multTerm, multOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_mult_eq, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
     native_mk_rational_one, native_to_real_eq_intCast, __eo_is_ok,
     native_ite, native_teq, native_not, SmtEval.native_not, native_and]
 
@@ -450,7 +434,7 @@ private theorem plus_singleton_elim_many (x y ys : Term)
   have hYsNe := eo_get_nil_rec_ne_stuck_of_is_list_true plusOp ys hYs
   simp [plusTerm, plusOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_plus_eq, __eo_is_list_nil_plus, __eo_to_q, __eo_is_eq,
     __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not,
     native_and, hYsNe]
 
@@ -461,7 +445,7 @@ private theorem mult_singleton_elim_many (x y ys : Term)
   have hYsNe := eo_get_nil_rec_ne_stuck_of_is_list_true multOp ys hYs
   simp [multTerm, multOp, __eo_list_singleton_elim, __eo_requires,
     __eo_list_singleton_elim_2, __eo_is_list, __eo_get_nil_rec,
-    __eo_is_list_nil, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
+    eo_is_list_nil_mult_eq, __eo_is_list_nil_mult, __eo_to_q, __eo_is_eq,
     __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not,
     native_and, hYsNe]
 

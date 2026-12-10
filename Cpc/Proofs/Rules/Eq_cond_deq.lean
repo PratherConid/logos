@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CnfSupport
 import all Cpc.Proofs.RuleSupport.CnfSupport
 public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -53,21 +54,6 @@ private theorem shape_of_prog_eq_cond_deq_not_stuck
   · exact ⟨_, _, Proof.pf.inj ‹_›⟩
   · exact absurd rfl h
 
-private theorem eo_typeof_eq_nonstuck_bool (A B : Term) :
-    __eo_typeof_eq A B ≠ Term.Stuck ->
-    __eo_typeof_eq A B = Term.Bool := by
-  intro hNonStuck
-  -- `simp` takes the last arm of `__eo_typeof_eq` from `hA` and `hB`: no split on `A` and `B`.
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at hNonStuck
-  by_cases hB : B = Term.Stuck
-  · subst B
-    simp [__eo_typeof_eq] at hNonStuck
-  simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-    native_not] at hNonStuck ⊢
-  exact hNonStuck
-
 private theorem requires_and_eq_self_true_body
     (s r body : Term)
     (hSNotStuck : s ≠ Term.Stuck)
@@ -97,7 +83,7 @@ private theorem operand_types_of_eq_cond_deq_body_bool
   have hLeftBool :
       __eo_typeof_eq (__eo_typeof (mkEq t s)) (__eo_typeof (mkEq t r)) =
         Term.Bool :=
-    eo_typeof_eq_nonstuck_bool _ _ hLeftNotStuck
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hLeftNotStuck
   have hEqTsNotStuck : __eo_typeof (mkEq t s) ≠ Term.Stuck :=
     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hLeftBool).1
   have hEqTrNotStuck : __eo_typeof (mkEq t r) ≠ Term.Stuck :=
@@ -108,10 +94,10 @@ private theorem operand_types_of_eq_cond_deq_body_bool
     at hEqTrNotStuck
   have hEqTsBool :
       __eo_typeof_eq (__eo_typeof t) (__eo_typeof s) = Term.Bool :=
-    eo_typeof_eq_nonstuck_bool _ _ hEqTsNotStuck
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hEqTsNotStuck
   have hEqTrBool :
       __eo_typeof_eq (__eo_typeof t) (__eo_typeof r) = Term.Bool :=
-    eo_typeof_eq_nonstuck_bool _ _ hEqTrNotStuck
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hEqTrNotStuck
   exact ⟨RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hEqTsBool,
     RuleProofs.eo_typeof_eq_bool_operands_eq _ _ hEqTrBool,
     (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hEqTsBool).1⟩

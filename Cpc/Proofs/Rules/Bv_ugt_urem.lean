@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -14,35 +15,6 @@ set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
 
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_true_eq {x y : Term} :
-    __eo_eq x y = Term.Boolean true ->
-    y = x := by
-  intro h
-  exact RuleProofs.eq_of_eo_eq_true x y h
-
-private theorem eo_and_eq_true_left {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).1
-
-private theorem eo_and_eq_true_right {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    y = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).2
-
 private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
     x ≠ y ->
     __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck := by
@@ -50,8 +22,8 @@ private theorem requires_eq_true_stuck_of_ne (x y B : Term) :
   by_cases hReq : __eo_requires (__eo_eq x y) (Term.Boolean true) B = Term.Stuck
   · exact hReq
   · have hEqTrue : __eo_eq x y = Term.Boolean true :=
-      eo_requires_arg_eq_of_ne_stuck hReq
-    have hYX : y = x := eo_eq_true_eq hEqTrue
+      eo_requires_args_eq hReq
+    have hYX : y = x := support_eq_of_eo_eq_true _ _ hEqTrue
     exact False.elim (hNe hYX.symm)
 
 /-- `__eo_prog_bv_ugt_urem` is stuck when `y` is stuck. -/
@@ -110,18 +82,6 @@ private theorem bv_ugt_urem_shape_of_ne_stuck (y x w P : Term) :
         cases hP
         exact hShape ⟨pw, px, rfl⟩)))
 
-private theorem bv_ugt_urem_guard_eqs_of_ne_stuck
-    {y w pw px body : Term} :
-    __eo_requires (__eo_and (__eo_eq w pw) (__eo_eq y px))
-        (Term.Boolean true) body ≠ Term.Stuck ->
-    pw = w ∧ px = y := by
-  intro hReq
-  have hGuard :
-      __eo_and (__eo_eq w pw) (__eo_eq y px) = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReq
-  exact ⟨eo_eq_true_eq (eo_and_eq_true_left hGuard),
-    eo_eq_true_eq (eo_and_eq_true_right hGuard)⟩
-
 private theorem prog_bv_ugt_urem_canonical_eq_of_ne_stuck (y x w : Term) :
     y ≠ Term.Stuck ->
     x ≠ Term.Stuck ->
@@ -141,8 +101,8 @@ private theorem prog_bv_ugt_urem_canonical_eq_of_ne_stuck (y x w : Term) :
             (Term.Boolean true))) := by
   intro hy hx hw
   simp only [__eo_prog_bv_ugt_urem]
-  rw [RuleProofs.eo_eq_self_of_ne_stuck w hw,
-    RuleProofs.eo_eq_self_of_ne_stuck y hy]
+  rw [TranslationProofs.eo_eq_self_of_non_stuck w hw,
+    TranslationProofs.eo_eq_self_of_non_stuck y hy]
   simp [__eo_and, __eo_requires, native_ite, native_teq, native_and,
     native_not, SmtEval.native_not]
 
@@ -198,15 +158,6 @@ private theorem typeof_bvult_ne_stuck_inv :
                     apply hNe
                     simpa [__eo_typeof_bvult] using
                       requires_eq_true_stuck_of_ne a b Term.Bool hEq
-
-private theorem typeof_or_bool_inv {A B : Term} :
-    __eo_typeof_or A B = Term.Bool ->
-    A = Term.Bool ∧ B = Term.Bool := by
-  intro h
-  unfold __eo_typeof_or at h
-  split at h
-  · exact ⟨rfl, rfl⟩
-  · cases h
 
 private theorem width_eq_of_typeof_eq_bitvec_at_bv (u w : Term) :
     w ≠ Term.Stuck ->
@@ -321,12 +272,12 @@ private theorem typeof_args_of_ugt_urem_body_bool (y x w : Term) :
           (__eo_typeof_bvand (__eo_typeof y) (__eo_typeof x))
           (__eo_typeof x) = Term.Bool := by
     rw [hBvand, hXTy]
-    simp [__eo_typeof_bvult, RuleProofs.eo_eq_self_of_ne_stuck bw hMNe,
+    simp [__eo_typeof_bvult, TranslationProofs.eo_eq_self_of_non_stuck bw hMNe,
       __eo_requires,
       native_ite, native_teq, native_not, SmtEval.native_not]
   rw [hABool] at hTy
   have hOpEq := support_eo_typeof_eq_bool_operands_eq _ _ hTy
-  rcases typeof_or_bool_inv hOpEq.symm with ⟨hC, _hD⟩
+  rcases RuleProofs.eo_typeof_or_bool_args _ _ hOpEq.symm with ⟨hC, _hD⟩
   rw [hXTy] at hC
   have hWM := width_eq_of_typeof_eq_bitvec_at_bv bw w hW hC
   exact ⟨bw, hYTy, hXTy, hWM⟩
@@ -820,7 +771,7 @@ by
                             rw [hP1] at h
                             simp only [__eo_prog_bv_ugt_urem] at h
                             exact h
-                          rcases bv_ugt_urem_guard_eqs_of_ne_stuck hReqNe with
+                          rcases eqs_of_eo_requires_and_eq_ne_stuck _ _ _ _ _ hReqNe with
                             ⟨hpw, hpx⟩
                           subst pw
                           subst px

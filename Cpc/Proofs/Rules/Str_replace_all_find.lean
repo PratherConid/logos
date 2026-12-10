@@ -24,33 +24,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
 
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases B <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              cases C <;> simp at h ⊢
-              case Apply k z =>
-                cases k <;> simp at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp at h ⊢
-                  case Seq =>
-                    have hEq := RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                      x x y z (Term.Apply Term.Seq x) h
-                    exact hEq
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -82,10 +55,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 
 private theorem eval_seq (M : SmtModel) (hM : model_wf M) (a : Term) (T : SmtType)
@@ -148,14 +117,13 @@ private theorem program_info (t pat repl pre post P Q R S : Term)
     have he12 := support_eq_of_eo_eq_true _ _ (StrEqReplSupport.eo_and_eq_true_right hg12)
     have he13 := support_eq_of_eo_eq_true _ _ (StrEqReplSupport.eo_and_eq_true_right hg13)
     subst_vars
-    simp only [__eo_eq, native_teq, __eo_and, native_and, __eo_requires,
-      native_ite, SmtEval.native_not] at h
+    -- `hg13` closes the guard, so `__eo_eq`'s equation lemmas are not needed.
+    simp only [hg13, __eo_requires, native_ite, native_teq, SmtEval.native_not] at h
     have h1 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h
     have h2 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h1
     have h3 := eo_mk_apply_arg_ne_stuck_of_ne_stuck _ _ h2
     refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-    simp only [__eo_requires, __eo_eq, __eo_and,
-      native_ite, native_teq, native_and, SmtEval.native_not]
+    simp only [hg13, __eo_requires, native_ite, native_teq, SmtEval.native_not]
     rw [eo_mk_apply_eq_apply_of_ne_stuck _ _ h,
       eo_mk_apply_eq_apply_of_ne_stuck _ _ h1,
       eo_mk_apply_eq_apply_of_ne_stuck _ _ h2,
@@ -283,7 +251,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl pr
           model_eval_geq_eq,
           model_eval_str_indexof_eq, hTEval, hPatEval,
           model_eval_numeral_eq,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool : native_zleq 0 idx = true := by
           simpa [idx, __smtx_model_eval_eq, __smtx_model_eval_geq,
             __smtx_model_eval_leq, __smtx_model_eval_str_indexof,
@@ -398,7 +366,7 @@ private theorem conclusion_facts (M : SmtModel) (hM : model_wf M) (t pat repl pr
         change __smtx_model_eval M (SmtTerm.eq (SmtTerm.gt (SmtTerm.str_len (__eo_to_smt pat))
           (SmtTerm.Numeral 0)) (SmtTerm.Boolean true)) = SmtValue.Boolean true at he
         simp only [smtx_eval_eq_term_eq, model_eval_gt_eq, smtx_eval_str_len_term_eq,
-          model_eval_numeral_eq, smtx_eval_boolean_term_eq, hPatEval] at he
+          model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq, hPatEval] at he
         simpa [__smtx_model_eval_eq, __smtx_model_eval_gt, __smtx_model_eval_lt,
           __smtx_model_eval_str_len, native_seq_len, native_veq, native_zlt] using he
     intro hn
@@ -514,7 +482,9 @@ public theorem cmd_step_str_replace_all_find_properties
                         rw [he] at hTy ⊢
                         have hl : __eo_typeof (replace t pat repl) ≠ Term.Stuck :=
                           (RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy).1
-                        rcases eo_typeof_str_replace_args_of_ne_stuck _ _ _ hl with ⟨T, ht, hpat, hrepl⟩
+                        rcases
+                          StrEqReplSupport.eo_typeof_str_replace_args_of_ne_stuck _ _ _ hl with
+                          ⟨T, ht, hpat, hrepl⟩
                         have htS := smtx_typeof_of_eo_seq t T hCmd.args.1 ht
                         have hTNe : T ≠ Term.Stuck := by
                           have hw := (smt_seq_component_wf_of_non_none_type (__eo_to_smt t) _ htS).2

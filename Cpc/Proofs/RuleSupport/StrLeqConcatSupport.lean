@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -29,71 +30,25 @@ theorem eqs_of_requires4_and_eq_true_not_stuck
               (__eo_eq x3 y3))
             (__eo_eq x4 y4))
           (Term.Boolean true) B ≠ Term.Stuck) :
-    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 := by
-  have hGuard :
-      __eo_and
-          (__eo_and
-            (__eo_and (__eo_eq x1 y1) (__eo_eq x2 y2))
-            (__eo_eq x3 y3))
-          (__eo_eq x4 y4) =
-        Term.Boolean true :=
-    support_eo_requires_cond_eq_of_non_stuck hProg
-  have h123 := StrEqReplSupport.eo_and_eq_true_left hGuard
-  have h4 := StrEqReplSupport.eo_and_eq_true_right hGuard
-  have h12 := StrEqReplSupport.eo_and_eq_true_left h123
-  have h3 := StrEqReplSupport.eo_and_eq_true_right h123
-  have h1 := StrEqReplSupport.eo_and_eq_true_left h12
-  have h2 := StrEqReplSupport.eo_and_eq_true_right h12
-  exact ⟨RuleProofs.eq_of_eo_eq_true x1 y1 h1,
-    RuleProofs.eq_of_eo_eq_true x2 y2 h2,
-    RuleProofs.eq_of_eo_eq_true x3 y3 h3,
-    RuleProofs.eq_of_eo_eq_true x4 y4 h4⟩
+    y1 = x1 ∧ y2 = x2 ∧ y3 = x3 ∧ y4 = x4 :=
+  eqs_of_eo_requires_and4_eq_ne_stuck x1 y1 x2 y2 x3 y3 x4 y4 B hProg
 
 theorem eo_typeof_str_leq_args_of_ne_stuck
     (T U : Term)
     (h : __eo_typeof_str_lt T U ≠ Term.Stuck) :
     T = Term.Apply Term.Seq Term.Char ∧
       U = Term.Apply Term.Seq Term.Char := by
-  cases T <;> simp [__eo_typeof_str_lt] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases x <;> simp at h ⊢
-        case UOp opx =>
-          cases opx <;> simp at h ⊢
-          case Char =>
-            cases U <;> simp [__eo_typeof_str_lt] at h ⊢
-            case Apply g y =>
-              cases g <;> simp at h ⊢
-              case UOp opg =>
-                cases opg <;> simp at h ⊢
-                case Seq =>
-                  cases y <;> simp at h ⊢
-                  case UOp opy =>
-                    cases opy <;> simp at h ⊢
+  -- Only the `Seq Char, Seq Char` arm avoids the catch-all `Stuck` arm.
+  unfold __eo_typeof_str_lt at h
+  split at h
+  · exact ⟨rfl, rfl⟩
+  · contradiction
 
 theorem eo_typeof_str_concat_args_of_ne_stuck
     (A B : Term)
     (h : __eo_typeof_str_concat A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_concat] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_concat] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_concat] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_concat] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_concat] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_concat] at h ⊢
-            case Seq =>
-              have hEq := RuleProofs.eq_of_requires_eq_true_not_stuck
-                x y (Term.Apply Term.Seq x) h
-              subst y
-              simp
+    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U :=
+  RuleProofs.eo_typeof_str_concat_args_seq_of_ne_stuck A B h
 
 theorem smtx_typeof_of_eo_seq_char
     (a : Term)
@@ -117,11 +72,6 @@ theorem smtx_eval_str_leq_term_eq
       __smtx_model_eval_str_leq
         (__smtx_model_eval M x) (__smtx_model_eval M y) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
-
-theorem smtx_eval_boolean_term_eq
-    (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 theorem list_typed_char_pack_unpack :
     ∀ {xs : List SmtValue},

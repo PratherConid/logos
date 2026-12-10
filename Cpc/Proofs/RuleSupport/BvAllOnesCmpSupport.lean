@@ -186,11 +186,6 @@ theorem bv_ult_ones_context
   subst width
   exact ⟨W, hW, hW0, hXTy, hNTy, hXSmtTy, hNSmtTy⟩
 
-private theorem smtx_eval_boolean_term_eq_local
-    (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem native_nat_to_int_int_to_nat_of_nonneg_local
     (n : native_Int) :
     native_zleq 0 n = true ->
@@ -623,7 +618,7 @@ theorem facts_bv_ule_max_term
             (Term.Apply (Term.UOp UserOp.bvule) x)
             (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral W)) n))))
       (__smtx_model_eval M (SmtTerm.Boolean true))
-    rw [hCmpEval, smtx_eval_boolean_term_eq_local]
+    rw [hCmpEval, RuleProofs.model_eval_boolean_eq]
     exact RuleProofs.smt_value_rel_refl _
 
 theorem facts_bv_ult_ones_term

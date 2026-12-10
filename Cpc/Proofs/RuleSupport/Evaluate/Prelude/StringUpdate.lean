@@ -191,17 +191,20 @@ theorem EvaluateProofInternal.eo_or_bool_args_of_bool
       ∃ bx, ∃ byv,
         x = Term.Boolean bx ∧ y = Term.Boolean byv ∧
           native_or bx byv = b := by
-  cases x <;> cases y <;> intro h <;>
-    simp [__eo_or, __eo_requires, native_ite, native_teq] at h
-  case Binary.Binary wx nx wy ny =>
+  intro h
+  unfold __eo_or at h
+  split at h
+  · cases h
+    exact ⟨_, _, rfl, rfl, rfl⟩
+  · -- `__eo_or` of two binaries is a binary or stuck, never a Boolean.
     exfalso
+    rename_i wx nx wy ny
+    simp [__eo_requires, native_ite, native_teq] at h
     by_cases hEq : wx = wy
     · subst wy
       simp [native_not] at h
     · simp [hEq] at h
-  case Boolean.Boolean bx byv =>
-    cases h
-    exact ⟨bx, byv, rfl, rfl, rfl⟩
+  · cases h
 
 theorem EvaluateProofInternal.str_update_result_strings_in_bounds
     (s repl : native_String) (idx : Nat) (hIdxLe : idx ≤ s.length) :
@@ -343,7 +346,7 @@ theorem EvaluateProofInternal.str_update_result_strings
             decide (native_str_len s < (Int.ofNat idx : native_Int)) by
           rfl]
         apply decide_eq_false
-        rw [native_str_len]
+        simp only [native_str_len]
         intro hBad
         have hBadNat : s.length < idx := Int.ofNat_lt.mp hBad
         exact (Nat.lt_irrefl idx) (Nat.lt_trans hIdxLt hBadNat)

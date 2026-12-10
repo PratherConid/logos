@@ -1025,7 +1025,7 @@ theorem bv_extract_support_requires_guard
 theorem bv_extract_support_and_true {a b : Term} :
     __eo_and a b = Term.Boolean true ->
     a = Term.Boolean true ∧ b = Term.Boolean true :=
-  RuleProofs.eo_and_eq_true_args a b
+  eo_and_eq_true_both
 
 theorem bv_extract_support_eq_true {a b : Term} :
     __eo_eq a b = Term.Boolean true -> a = b := by
@@ -1057,17 +1057,14 @@ private theorem bv_extract_extract_guard_refs
       kkRef = kk ∧ iRef2 = i ∧ kRef = k := by
   intro hReq
   have hGuard := bv_extract_support_requires_guard hReq
-  rcases bv_extract_support_and_true hGuard with ⟨hG1, hK⟩
-  rcases bv_extract_support_and_true hG1 with ⟨hG2, hI2⟩
-  rcases bv_extract_support_and_true hG2 with ⟨hG3, hKk⟩
-  rcases bv_extract_support_and_true hG3 with ⟨hG4, hL⟩
-  rcases bv_extract_support_and_true hG4 with ⟨hLl, hI1⟩
-  exact ⟨(bv_extract_support_eq_true hLl).symm,
-    (bv_extract_support_eq_true hI1).symm,
-    (bv_extract_support_eq_true hL).symm,
-    (bv_extract_support_eq_true hKk).symm,
-    (bv_extract_support_eq_true hI2).symm,
-    (bv_extract_support_eq_true hK).symm⟩
+  rcases eo_and_eq_true_both hGuard with ⟨hG1, hK⟩
+  rcases eo_and_eq_true_both hG1 with ⟨hG2, hI2⟩
+  rcases eo_and_eq_true_both hG2 with ⟨hG3, hKk⟩
+  rcases eo_and_eq_true_both hG3 with ⟨hG4, hL⟩
+  rcases eo_and_eq_true_both hG4 with ⟨hLl, hI1⟩
+  exact ⟨support_eq_of_eo_eq_true _ _ hLl, support_eq_of_eo_eq_true _ _ hI1,
+    support_eq_of_eo_eq_true _ _ hL, support_eq_of_eo_eq_true _ _ hKk,
+    support_eq_of_eo_eq_true _ _ hI2, support_eq_of_eo_eq_true _ _ hK⟩
 
 /-- `__eo_prog_bv_extract_extract` is stuck when no earlier arm matches. -/
 private theorem prog_bv_extract_extract_other_eq

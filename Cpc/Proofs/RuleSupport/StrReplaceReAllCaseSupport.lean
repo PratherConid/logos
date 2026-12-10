@@ -72,12 +72,8 @@ private theorem extract_pack_string
       __smtx_elem_typeof_seq_value (native_pack_string s) =
         SmtType.Char := by
     simp [native_pack_string, elem_typeof_pack_seq]
-  rw [hElem]
-  simp only [native_pack_string, native_seq_extract, native_str_substr,
-    native_str_len, Smtm.native_unpack_pack_seq]
-  simp only [List.length_map, apply_ite, List.map_nil,
-    List.map_take, List.map_drop]
-  split <;> simp_all
+  rw [hElem, RuleProofs.native_unpack_seq_pack_string]
+  exact RuleProofs.native_pack_seq_extract_string_values s i n
 
 private theorem eval_substr_packed
     (M : SmtModel) (a i n : SmtTerm) (s : native_String)
@@ -538,6 +534,244 @@ private theorem eval_shortest_part_true
     simp only [__smtx_model_eval_or, __smtx_model_eval_not,
       __smtx_model_eval_gt, __smtx_model_eval_lt]
     simp [native_zlt, native_not, native_or, hmPos]
+
+/-- The recursion clause of scan step `n`: replacing from boundary `n` gives the gap up to the
+match start, then the replacement, then the result of replacing from boundary `n + 1`. -/
+private theorem eval_replace_step_eq_true
+    (N : SmtModel) (tz ty tx idx iNext startI : SmtTerm)
+    (source replacement : native_String) (regex : SmtRegLan) (n start : Nat)
+    (hZN : __smtx_model_eval N tz =
+      SmtValue.Seq (native_pack_string source))
+    (hYN : __smtx_model_eval N ty = SmtValue.RegLan regex)
+    (hXN : __smtx_model_eval N tx =
+      SmtValue.Seq (native_pack_string replacement))
+    (hSourceValid : native_string_valid source = true)
+    (hIdxNat : __smtx_model_eval N idx = SmtValue.Numeral (Int.ofNat n))
+    (hINextN :
+      __smtx_model_eval N iNext = SmtValue.Numeral (Int.ofNat (n + 1)))
+    (hStartN :
+      __smtx_model_eval N startI = SmtValue.Numeral (Int.ofNat start))
+    (hn : n < (reEnds regex source).length)
+    (hBoundary : reBound regex source n ≤ start)
+    (hReplace :
+      native_str_replace_re_all (source.drop (reBound regex source n)) regex
+          replacement =
+        native_str_substr source (Int.ofNat (reBound regex source n))
+            (Int.ofNat (start - reBound regex source n)) ++
+          replacement ++
+            native_str_replace_re_all
+              (source.drop (reBound regex source (n + 1))) regex replacement) :
+    __smtx_model_eval N
+        (SmtTerm.eq
+          (SmtTerm.str_replace_re_all
+            (SmtTerm.str_substr tz (SmtTerm._at_strings_occur_index_re tz ty idx)
+              (SmtTerm.str_len tz)) ty tx)
+          (SmtTerm.str_concat
+            (SmtTerm.str_substr tz (SmtTerm._at_strings_occur_index_re tz ty idx)
+              (SmtTerm.neg startI (SmtTerm._at_strings_occur_index_re tz ty idx)))
+            (SmtTerm.str_concat tx
+              (SmtTerm.str_concat
+                (SmtTerm.str_replace_re_all
+                  (SmtTerm.str_substr tz
+                    (SmtTerm._at_strings_occur_index_re tz ty iNext)
+                    (SmtTerm.str_len tz)) ty tx)
+                (SmtTerm.String []))))) =
+      SmtValue.Boolean true := by
+  let oi : SmtTerm → SmtTerm := fun w =>
+    SmtTerm._at_strings_occur_index_re tz ty w
+  let rarT : SmtTerm → SmtTerm := fun w =>
+    SmtTerm.str_replace_re_all
+      (SmtTerm.str_substr tz (oi w) (SmtTerm.str_len tz)) ty tx
+  have hOiN :
+      __smtx_model_eval N (oi idx) =
+        SmtValue.Numeral (Int.ofNat (reBound regex source n)) :=
+    eval_occur_index_re N tz ty idx source regex n hZN hYN hIdxNat
+      (Nat.le_of_lt hn)
+  have hRarN :
+      __smtx_model_eval N (rarT idx) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (native_str_replace_re_all
+              (impl_native_string_to_values
+                (source.drop (reBound regex source n)))
+              regex (impl_native_string_to_values replacement))) := by
+    have h :=
+      eval_replace_result N tz ty tx idx source replacement
+        regex n hZN hYN hXN hSourceValid hIdxNat
+        (Nat.le_of_lt hn)
+    simpa [rarT, oi] using h
+  have hRarNextN :
+      __smtx_model_eval N (rarT iNext) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (native_str_replace_re_all
+              (impl_native_string_to_values
+                (source.drop (reBound regex source (n + 1))))
+              regex (impl_native_string_to_values replacement))) := by
+    have h :=
+      eval_replace_result N tz ty tx iNext source replacement
+        regex (n + 1) hZN hYN hXN hSourceValid hINextN
+        (by omega)
+    simpa [rarT, oi] using h
+  have hGapLenN :
+      __smtx_model_eval N
+          (SmtTerm.neg startI (oi idx)) =
+        SmtValue.Numeral
+          (Int.ofNat (start - reBound regex source n)) := by
+    rw [model_eval_neg_eq, hStartN, hOiN]
+    simp only [__smtx_model_eval__, native_zplus, native_zneg]
+    refine congrArg SmtValue.Numeral ?_
+    have hsimpa :=
+      (Int.ofNat_sub hBoundary).symm
+    try simp only [Int.sub_eq_add_neg] at hsimpa ⊢
+    exact hsimpa
+  have hGapN :
+      __smtx_model_eval N
+          (SmtTerm.str_substr tz (oi idx)
+            (SmtTerm.neg startI (oi idx))) =
+        SmtValue.Seq
+          (native_pack_string
+            (native_str_substr source
+              (Int.ofNat (reBound regex source n))
+              (Int.ofNat
+                (start - reBound regex source n)))) := by
+    exact eval_substr_packed N tz (oi idx)
+      (SmtTerm.neg startI (oi idx)) source
+      (Int.ofNat (reBound regex source n))
+      (Int.ofNat (start - reBound regex source n))
+      hZN hOiN hGapLenN
+  have hEmptyN := eval_empty_string N
+  have hEmptyValues :
+      __smtx_model_eval N (SmtTerm.String []) =
+        SmtValue.Seq (native_pack_seq SmtType.Char []) := by
+    simpa [native_pack_string] using hEmptyN
+  have hTailConcatN :
+      __smtx_model_eval N
+          (SmtTerm.str_concat (rarT iNext)
+            (SmtTerm.String [])) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (native_str_replace_re_all
+                (impl_native_string_to_values
+                  (source.drop
+                    (reBound regex source (n + 1))))
+                regex (impl_native_string_to_values replacement) ++
+              [])) := by
+    exact eval_concat_packed_values N (rarT iNext)
+      (SmtTerm.String [])
+      (native_str_replace_re_all
+        (impl_native_string_to_values
+          (source.drop (reBound regex source (n + 1))))
+        regex (impl_native_string_to_values replacement)) []
+      hRarNextN hEmptyValues
+  have hReplacementValues :
+      __smtx_model_eval N tx =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (impl_native_string_to_values replacement)) := by
+    simpa [native_pack_string, impl_native_string_to_values] using hXN
+  have hReplacementConcatN :
+      __smtx_model_eval N
+          (SmtTerm.str_concat tx
+            (SmtTerm.str_concat (rarT iNext)
+              (SmtTerm.String []))) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (impl_native_string_to_values replacement ++
+              (native_str_replace_re_all
+                  (impl_native_string_to_values
+                    (source.drop
+                      (reBound regex source (n + 1))))
+                  regex (impl_native_string_to_values replacement) ++
+                []))) := by
+    exact eval_concat_packed_values N tx
+      (SmtTerm.str_concat (rarT iNext) (SmtTerm.String []))
+      (impl_native_string_to_values replacement)
+      (native_str_replace_re_all
+          (impl_native_string_to_values
+            (source.drop (reBound regex source (n + 1))))
+          regex (impl_native_string_to_values replacement) ++ [])
+      hReplacementValues hTailConcatN
+  have hGapValues :
+      __smtx_model_eval N
+          (SmtTerm.str_substr tz (oi idx)
+            (SmtTerm.neg startI (oi idx))) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (impl_native_string_to_values
+              (native_str_substr source
+                (Int.ofNat (reBound regex source n))
+                (Int.ofNat
+                  (start - reBound regex source n))))) := by
+    simpa [native_pack_string, impl_native_string_to_values] using hGapN
+  have hRecRhsN :
+      __smtx_model_eval N
+          (SmtTerm.str_concat
+            (SmtTerm.str_substr tz (oi idx)
+              (SmtTerm.neg startI (oi idx)))
+            (SmtTerm.str_concat tx
+              (SmtTerm.str_concat (rarT iNext)
+                (SmtTerm.String [])))) =
+        SmtValue.Seq
+          (native_pack_seq SmtType.Char
+            (impl_native_string_to_values
+                (native_str_substr source
+                  (Int.ofNat (reBound regex source n))
+                  (Int.ofNat
+                    (start - reBound regex source n))) ++
+              (impl_native_string_to_values replacement ++
+                (native_str_replace_re_all
+                    (impl_native_string_to_values
+                      (source.drop
+                        (reBound regex source (n + 1))))
+                    regex (impl_native_string_to_values replacement) ++
+                  [])))) := by
+    exact eval_concat_packed_values N
+      (SmtTerm.str_substr tz (oi idx)
+        (SmtTerm.neg startI (oi idx)))
+      (SmtTerm.str_concat tx
+        (SmtTerm.str_concat (rarT iNext) (SmtTerm.String [])))
+      (impl_native_string_to_values
+        (native_str_substr source
+          (Int.ofNat (reBound regex source n))
+          (Int.ofNat (start - reBound regex source n))))
+      (impl_native_string_to_values replacement ++
+        (native_str_replace_re_all
+            (impl_native_string_to_values
+              (source.drop (reBound regex source (n + 1))))
+            regex (impl_native_string_to_values replacement) ++ []))
+      hGapValues hReplacementConcatN
+  have hNativeRec :
+      native_str_replace_re_all
+          (impl_native_string_to_values
+            (source.drop (reBound regex source n)))
+          regex (impl_native_string_to_values replacement) =
+        impl_native_string_to_values
+            (native_str_substr source
+              (Int.ofNat (reBound regex source n))
+              (Int.ofNat (start - reBound regex source n))) ++
+          (impl_native_string_to_values replacement ++
+            (native_str_replace_re_all
+                (impl_native_string_to_values
+                  (source.drop
+                    (reBound regex source (n + 1))))
+                regex (impl_native_string_to_values replacement) ++
+              [])) := by
+    simpa only [List.append_nil, List.append_assoc,
+      native_string_to_values_drop] using
+      hReplace
+  show
+    __smtx_model_eval N
+        (SmtTerm.eq (rarT idx)
+          (SmtTerm.str_concat
+            (SmtTerm.str_substr tz (oi idx)
+              (SmtTerm.neg startI (oi idx)))
+            (SmtTerm.str_concat tx
+              (SmtTerm.str_concat (rarT iNext)
+                (SmtTerm.String []))))) =
+      SmtValue.Boolean true
+  rw [smtx_eval_eq_term_eq, hRarN, hRecRhsN, hNativeRec]
+  simp [__smtx_model_eval_eq, veq_refl_true]
 
 /-! ### The `str_replace_re_all` case -/
 
@@ -1228,179 +1462,6 @@ theorem str_replace_re_all_reduction_pred_true
                 RuleProofs.native_unpack_seq_pack_string,
                 StrLeqConcatSupport.native_unpack_string_pack_string]
               rw [← RuleProofs.native_str_in_re_eq_model, hMatch]
-            have hRarN :
-                __smtx_model_eval N (rarT idx) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (native_str_replace_re_all
-                        (impl_native_string_to_values
-                          (source.drop (reBound regex source n)))
-                        regex (impl_native_string_to_values replacement))) := by
-              have h :=
-                eval_replace_result N tz ty tx idx source replacement
-                  regex n hZN hYN hXN hSourceValid hIdxNat
-                  (Nat.le_of_lt hn)
-              simpa [rarT, oi, sourceLen] using h
-            have hRarNextN :
-                __smtx_model_eval N (rarT iNext) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (native_str_replace_re_all
-                        (impl_native_string_to_values
-                          (source.drop (reBound regex source (n + 1))))
-                        regex (impl_native_string_to_values replacement))) := by
-              have h :=
-                eval_replace_result N tz ty tx iNext source replacement
-                  regex (n + 1) hZN hYN hXN hSourceValid hINextN
-                  (by omega)
-              simpa [rarT, oi, sourceLen] using h
-            have hGapLenN :
-                __smtx_model_eval N
-                    (SmtTerm.neg startI (oi idx)) =
-                  SmtValue.Numeral
-                    (Int.ofNat (start - reBound regex source n)) := by
-              rw [model_eval_neg_eq, hStartN, hOiN]
-              simp only [__smtx_model_eval__, native_zplus, native_zneg]
-              refine congrArg SmtValue.Numeral ?_
-              have hsimpa :=
-                (Int.ofNat_sub hBoundary).symm
-              try simp only [Int.sub_eq_add_neg] at hsimpa ⊢
-              exact hsimpa
-            have hGapN :
-                __smtx_model_eval N
-                    (SmtTerm.str_substr tz (oi idx)
-                      (SmtTerm.neg startI (oi idx))) =
-                  SmtValue.Seq
-                    (native_pack_string
-                      (native_str_substr source
-                        (Int.ofNat (reBound regex source n))
-                        (Int.ofNat
-                          (start - reBound regex source n)))) := by
-              exact eval_substr_packed N tz (oi idx)
-                (SmtTerm.neg startI (oi idx)) source
-                (Int.ofNat (reBound regex source n))
-                (Int.ofNat (start - reBound regex source n))
-                hZN hOiN hGapLenN
-            have hEmptyN := eval_empty_string N
-            have hEmptyValues :
-                __smtx_model_eval N (SmtTerm.String []) =
-                  SmtValue.Seq (native_pack_seq SmtType.Char []) := by
-              simpa [native_pack_string] using hEmptyN
-            have hTailConcatN :
-                __smtx_model_eval N
-                    (SmtTerm.str_concat (rarT iNext)
-                      (SmtTerm.String [])) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (native_str_replace_re_all
-                          (impl_native_string_to_values
-                            (source.drop
-                              (reBound regex source (n + 1))))
-                          regex (impl_native_string_to_values replacement) ++
-                        [])) := by
-              exact eval_concat_packed_values N (rarT iNext)
-                (SmtTerm.String [])
-                (native_str_replace_re_all
-                  (impl_native_string_to_values
-                    (source.drop (reBound regex source (n + 1))))
-                  regex (impl_native_string_to_values replacement)) []
-                hRarNextN hEmptyValues
-            have hReplacementValues :
-                __smtx_model_eval N tx =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (impl_native_string_to_values replacement)) := by
-              simpa [native_pack_string, impl_native_string_to_values] using hXN
-            have hReplacementConcatN :
-                __smtx_model_eval N
-                    (SmtTerm.str_concat tx
-                      (SmtTerm.str_concat (rarT iNext)
-                        (SmtTerm.String []))) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (impl_native_string_to_values replacement ++
-                        (native_str_replace_re_all
-                            (impl_native_string_to_values
-                              (source.drop
-                                (reBound regex source (n + 1))))
-                            regex (impl_native_string_to_values replacement) ++
-                          []))) := by
-              exact eval_concat_packed_values N tx
-                (SmtTerm.str_concat (rarT iNext) (SmtTerm.String []))
-                (impl_native_string_to_values replacement)
-                (native_str_replace_re_all
-                    (impl_native_string_to_values
-                      (source.drop (reBound regex source (n + 1))))
-                    regex (impl_native_string_to_values replacement) ++ [])
-                hReplacementValues hTailConcatN
-            have hGapValues :
-                __smtx_model_eval N
-                    (SmtTerm.str_substr tz (oi idx)
-                      (SmtTerm.neg startI (oi idx))) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (impl_native_string_to_values
-                        (native_str_substr source
-                          (Int.ofNat (reBound regex source n))
-                          (Int.ofNat
-                            (start - reBound regex source n))))) := by
-              simpa [native_pack_string, impl_native_string_to_values] using hGapN
-            have hRecRhsN :
-                __smtx_model_eval N
-                    (SmtTerm.str_concat
-                      (SmtTerm.str_substr tz (oi idx)
-                        (SmtTerm.neg startI (oi idx)))
-                      (SmtTerm.str_concat tx
-                        (SmtTerm.str_concat (rarT iNext)
-                          (SmtTerm.String [])))) =
-                  SmtValue.Seq
-                    (native_pack_seq SmtType.Char
-                      (impl_native_string_to_values
-                          (native_str_substr source
-                            (Int.ofNat (reBound regex source n))
-                            (Int.ofNat
-                              (start - reBound regex source n))) ++
-                        (impl_native_string_to_values replacement ++
-                          (native_str_replace_re_all
-                              (impl_native_string_to_values
-                                (source.drop
-                                  (reBound regex source (n + 1))))
-                              regex (impl_native_string_to_values replacement) ++
-                            [])))) := by
-              exact eval_concat_packed_values N
-                (SmtTerm.str_substr tz (oi idx)
-                  (SmtTerm.neg startI (oi idx)))
-                (SmtTerm.str_concat tx
-                  (SmtTerm.str_concat (rarT iNext) (SmtTerm.String [])))
-                (impl_native_string_to_values
-                  (native_str_substr source
-                    (Int.ofNat (reBound regex source n))
-                    (Int.ofNat (start - reBound regex source n))))
-                (impl_native_string_to_values replacement ++
-                  (native_str_replace_re_all
-                      (impl_native_string_to_values
-                        (source.drop (reBound regex source (n + 1))))
-                      regex (impl_native_string_to_values replacement) ++ []))
-                hGapValues hReplacementConcatN
-            have hNativeRec :
-                native_str_replace_re_all
-                    (impl_native_string_to_values
-                      (source.drop (reBound regex source n)))
-                    regex (impl_native_string_to_values replacement) =
-                  impl_native_string_to_values
-                      (native_str_substr source
-                        (Int.ofNat (reBound regex source n))
-                        (Int.ofNat (start - reBound regex source n))) ++
-                    (impl_native_string_to_values replacement ++
-                      (native_str_replace_re_all
-                          (impl_native_string_to_values
-                            (source.drop
-                              (reBound regex source (n + 1))))
-                          regex (impl_native_string_to_values replacement) ++
-                        [])) := by
-              simpa only [List.append_nil, List.append_assoc,
-                native_string_to_values_drop] using
-                hReplace replacement
             have hRecEqN :
                 __smtx_model_eval N
                     (SmtTerm.eq (rarT idx)
@@ -1410,9 +1471,10 @@ theorem str_replace_re_all_reduction_pred_true
                         (SmtTerm.str_concat tx
                           (SmtTerm.str_concat (rarT iNext)
                             (SmtTerm.String []))))) =
-                  SmtValue.Boolean true := by
-              rw [smtx_eval_eq_term_eq, hRarN, hRecRhsN, hNativeRec]
-              simp [__smtx_model_eval_eq, veq_refl_true]
+                  SmtValue.Boolean true :=
+              eval_replace_step_eq_true N tz ty tx idx iNext startI source
+                replacement regex n start hZN hYN hXN hSourceValid hIdxNat
+                hINextN hStartN hn hBoundary (hReplace replacement)
             have hZLen : ∀ v : SmtValue,
                 __smtx_model_eval
                     (native_model_push N lenName SmtType.Int v) tz =

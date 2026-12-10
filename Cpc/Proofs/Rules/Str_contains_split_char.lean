@@ -74,12 +74,6 @@ private abbrev containsSplitCharGeneratedConclusion
       (containsSplitCharContains (containsSplitCharWhole x y z) w))
     (containsSplitCharGeneratedRhs x y z w)
 
-private theorem mk_apply_eq (f a : Term)
-    (hF : f ≠ Term.Stuck) (hA : a ≠ Term.Stuck) :
-    __eo_mk_apply f a = Term.Apply f a := by
-  -- `hF` and `hA` discharge the `Stuck` arms.
-  simp only [__eo_mk_apply]
-
 private theorem generated_conclusion_eq
     (x y z w : Term)
     (hFlat : containsSplitCharFlatTail y z ≠ Term.Stuck)
@@ -91,18 +85,18 @@ private theorem generated_conclusion_eq
           (containsSplitCharFlatTail y z) =
         Term.Apply (Term.UOp UserOp.str_contains)
           (containsSplitCharFlatTail y z) :=
-    mk_apply_eq _ _ (by simp) hFlat
+    eo_mk_apply_apply_eq (by simp) hFlat
   have hContains : containsSplitCharGeneratedContains y z w =
       containsSplitCharContains (containsSplitCharFlatTail y z) w := by
     rw [containsSplitCharGeneratedContains, hContainsHead]
-    exact mk_apply_eq _ _ (by simp) hW
+    exact eo_mk_apply_apply_eq (by simp) hW
   have hOrHead :
       __eo_mk_apply (Term.UOp UserOp.or)
           (containsSplitCharGeneratedContains y z w) =
         Term.Apply (Term.UOp UserOp.or)
           (containsSplitCharContains (containsSplitCharFlatTail y z) w) := by
     rw [hContains]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hInner :
       __eo_mk_apply
           (__eo_mk_apply (Term.UOp UserOp.or)
@@ -113,13 +107,13 @@ private theorem generated_conclusion_eq
             (containsSplitCharContains (containsSplitCharFlatTail y z) w))
           (Term.Boolean false) := by
     rw [hOrHead]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   have hRhs : containsSplitCharGeneratedRhs x y z w =
       containsSplitCharRhs x y z w := by
     rw [containsSplitCharGeneratedRhs, hInner]
-    exact mk_apply_eq _ _ (by simp) (by simp)
+    exact eo_mk_apply_apply_eq (by simp) (by simp)
   rw [containsSplitCharGeneratedConclusion, hRhs]
-  exact mk_apply_eq _ _ (by simp) (by simp)
+  exact eo_mk_apply_apply_eq (by simp) (by simp)
 
 private theorem generated_flat_ne_stuck
     (x y z w : Term)
@@ -378,7 +372,7 @@ private theorem facts___eo_prog_str_contains_split_char_impl
       StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
       hXEval, hWEval, smtx_eval_or_term_eq,
       StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-      hFlatEval, hWEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+      hFlatEval, hWEval, RuleProofs.model_eval_boolean_eq]
     simp only [__smtx_model_eval_str_concat, native_seq_concat,
       __smtx_model_eval_str_contains, __smtx_model_eval_or,
       Smtm.native_unpack_pack_seq]

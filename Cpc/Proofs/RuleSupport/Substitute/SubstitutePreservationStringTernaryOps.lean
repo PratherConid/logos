@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationTernaryCore
 import all Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationTernaryCore
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -24,42 +25,6 @@ private theorem eo_typeof_str_replace_args_not_stuck_of_ne_stuck
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck ∧ C ≠ Term.Stuck := by
   -- A stuck argument matches no pattern of the main arm, so the type is stuck.
   refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [__eo_typeof_str_replace] at h
-
-private theorem eo_typeof_str_replace_arg_types_of_ne_stuck
-    {A B C : Term}
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ T,
-      A = Term.Apply (Term.UOp UserOp.Seq) T ∧
-        B = Term.Apply (Term.UOp UserOp.Seq) T ∧
-          C = Term.Apply (Term.UOp UserOp.Seq) T := by
-  cases A <;> try simp [__eo_typeof_str_replace] at h
-  case Apply fA aA =>
-    cases fA <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case Seq =>
-        cases B <;> try simp at h
-        case Apply fB aB =>
-          cases fB <;> try simp at h
-          case UOp opB =>
-            cases opB <;> try simp at h
-            case Seq =>
-              cases C <;> try simp at h
-              case Apply fC aC =>
-                cases fC <;> try simp at h
-                case UOp opC =>
-                  cases opC <;> try simp at h
-                  case Seq =>
-                    have hCond :
-                        __eo_and (__eo_eq aA aB) (__eo_eq aA aC) =
-                          Term.Boolean true :=
-                      support_eo_requires_cond_eq_of_non_stuck h
-                    rcases eo_and_boolean_true_split hCond with ⟨hAB, hAC⟩
-                    have hBA : aB = aA := support_eq_of_eo_eq_true aA aB hAB
-                    have hCA : aC = aA := support_eq_of_eo_eq_true aA aC hAC
-                    subst aB
-                    subst aC
-                    simp
 
 theorem substitute_simul_str_replace_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
@@ -164,7 +129,7 @@ theorem substitute_simul_str_replace_preserves_type_and_translation_of_typeof_ne
           __eo_typeof_str_replace (__eo_typeof S) (__eo_typeof O)
               (__eo_typeof N) ≠
             Term.Stuck at hApp
-        rcases eo_typeof_str_replace_arg_types_of_ne_stuck hApp with
+        rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck _ _ _ hApp with
           ⟨T, hSTy, hOTy, hNTy⟩
         have hSSmt :
             __smtx_typeof (__eo_to_smt S) =
@@ -306,7 +271,7 @@ theorem substitute_simul_str_replace_all_preserves_type_and_translation_of_typeo
           __eo_typeof_str_replace (__eo_typeof S) (__eo_typeof O)
               (__eo_typeof N) ≠
             Term.Stuck at hApp
-        rcases eo_typeof_str_replace_arg_types_of_ne_stuck hApp with
+        rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck _ _ _ hApp with
           ⟨T, hSTy, hOTy, hNTy⟩
         have hSSmt :
             __smtx_typeof (__eo_to_smt S) =
@@ -350,35 +315,6 @@ private theorem eo_typeof_str_indexof_args_not_stuck_of_ne_stuck
     A ≠ Term.Stuck ∧ B ≠ Term.Stuck ∧ C ≠ Term.Stuck := by
   -- A stuck argument matches no pattern of the main arm, so the type is stuck.
   refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [__eo_typeof_str_indexof] at h
-
-private theorem eo_typeof_str_indexof_arg_types_of_ne_stuck
-    {A B C : Term}
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T,
-      A = Term.Apply (Term.UOp UserOp.Seq) T ∧
-        B = Term.Apply (Term.UOp UserOp.Seq) T ∧
-          C = Term.UOp UserOp.Int := by
-  cases A <;> try simp [__eo_typeof_str_indexof] at h
-  case Apply fA aA =>
-    cases fA <;> try simp at h
-    case UOp opA =>
-      cases opA <;> try simp at h
-      case Seq =>
-        cases B <;> try simp at h
-        case Apply fB aB =>
-          cases fB <;> try simp at h
-          case UOp opB =>
-            cases opB <;> try simp at h
-            case Seq =>
-              cases C <;> try simp at h
-              case UOp opC =>
-                cases opC <;> try simp at h
-                case Int =>
-                  have hCond : __eo_eq aA aB = Term.Boolean true :=
-                    support_eo_requires_cond_eq_of_non_stuck h
-                  have hBA : aB = aA := support_eq_of_eo_eq_true aA aB hCond
-                  subst aB
-                  simp
 
 theorem substitute_simul_str_indexof_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
@@ -478,7 +414,7 @@ theorem substitute_simul_str_indexof_preserves_type_and_translation_of_typeof_ne
           __eo_typeof_str_indexof (__eo_typeof S) (__eo_typeof N)
               (__eo_typeof I) ≠
             Term.Stuck at hApp
-        rcases eo_typeof_str_indexof_arg_types_of_ne_stuck hApp with
+        rcases RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck _ _ _ hApp with
           ⟨T, hSTy, hNTy, hITy⟩
         have hSSmt :
             __smtx_typeof (__eo_to_smt S) =

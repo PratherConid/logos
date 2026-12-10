@@ -7,6 +7,7 @@ import all Cpc.Proofs.Canonical
 public import Cpc.Proofs.Closed.ContainsAtomicTermListFree
 import all Cpc.Proofs.Closed.ContainsAtomicTermListFree
 import all Cpc.Proofs.Translation.Apply
+import Cpc.Proofs.RuleSupport.Cong.ValueRel
 
 public section
 
@@ -1363,7 +1364,7 @@ theorem instantiate_smtx_typeof_apply_non_none_of_eo_typeof_apply_non_stuck
   split at hApp
   · exact absurd rfl hApp
   · rename_i T U _
-    have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hApp
+    have hX : T = X := eo_requires_args_eq hApp
     subst X
     -- `eo_type_valid` and `eo_type_valid_rec []` are the same predicate.
     rcases eo_type_valid_rec_fun_args (refs := []) hFValid with ⟨hT, hU⟩
@@ -1375,7 +1376,7 @@ theorem instantiate_smtx_typeof_apply_non_none_of_eo_typeof_apply_non_stuck
       __smtx_typeof_apply, __smtx_typeof_guard, native_ite,
       native_Teq, hTNN, hUNN]
   · rename_i T U _
-    have hX : T = X := instantiate_eo_requires_arg_eq_of_ne_stuck hApp
+    have hX : T = X := eo_requires_args_eq hApp
     subst X
     rcases eo_type_valid_rec_dtc_app_args (refs := []) hFValid with ⟨hT, hU⟩
     have hTNN : __eo_to_smt_type T ≠ SmtType.None :=
@@ -1441,7 +1442,7 @@ theorem eo_has_smt_translation_apply_of_head_arg_translation_and_type
     (hTy : __eo_typeof (Term.Apply f x) ≠ Term.Stuck) :
     RuleProofs.eo_has_smt_translation (Term.Apply f x) := by
   unfold RuleProofs.eo_has_smt_translation
-  rw [instantiate_eo_to_smt_apply_generic_of_has_smt_translation f x hF]
+  rw [CongSupport.eo_to_smt_apply_generic_of_has_smt_translation f x hF]
   have hGeneric : generic_apply_type (__eo_to_smt f) (__eo_to_smt x) :=
     instantiate_generic_apply_type_of_has_smt_translation f x hF
   unfold generic_apply_type at hGeneric
@@ -1496,11 +1497,8 @@ theorem instantiate_eo_mk_apply_arg_ne_stuck_of_ne_stuck {f x : Term} :
 
 theorem instantiate_eo_mk_apply_eq_apply_of_ne_stuck (f x : Term)
     (h : __eo_mk_apply f x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  have hf := instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck h
-  have hx := instantiate_eo_mk_apply_arg_ne_stuck_of_ne_stuck h
-  -- `hf` and `hx` discharge the `Stuck` arms of `__eo_mk_apply`.
-  simp only [__eo_mk_apply]
+    __eo_mk_apply f x = Term.Apply f x :=
+  eo_mk_apply_apply_eq_of_ne_stuck f x h
 
 theorem instantiate_eo_mk_apply_ne_stuck_of_typeof_ne_stuck {f x : Term}
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
@@ -1513,7 +1511,7 @@ theorem instantiate_eo_mk_apply_ne_stuck_of_typeof_ne_stuck {f x : Term}
 theorem instantiate_eo_mk_apply_eq_apply_of_typeof_ne_stuck (f x : Term)
     (hTy : __eo_typeof (__eo_mk_apply f x) ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x :=
-  instantiate_eo_mk_apply_eq_apply_of_ne_stuck f x
+  eo_mk_apply_apply_eq_of_ne_stuck f x
     (instantiate_eo_mk_apply_ne_stuck_of_typeof_ne_stuck hTy)
 
 theorem eo_typeof_eo_var_env_eq_list
@@ -1971,16 +1969,16 @@ theorem substitute_simul_binary_op_has_smt_translation_of_typeof_ne_stuck
     instantiate_eo_mk_apply_ne_stuck_of_typeof_ne_stuck hTyMk
   have hInnerNe :
       __eo_mk_apply (Term.UOp op) xSub ≠ Term.Stuck :=
-    instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck hOuterNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterNe
   have hInnerMk :
       __eo_mk_apply (Term.UOp op) xSub =
         Term.Apply (Term.UOp op) xSub :=
-    instantiate_eo_mk_apply_eq_apply_of_ne_stuck
+    eo_mk_apply_apply_eq_of_ne_stuck
       (Term.UOp op) xSub hInnerNe
   have hOuterMk :
       __eo_mk_apply (Term.Apply (Term.UOp op) xSub) ySub =
         Term.Apply (Term.Apply (Term.UOp op) xSub) ySub :=
-    instantiate_eo_mk_apply_eq_apply_of_ne_stuck
+    eo_mk_apply_apply_eq_of_ne_stuck
       (Term.Apply (Term.UOp op) xSub) ySub (by
         rw [← hInnerMk]
         exact hOuterNe)
@@ -2069,7 +2067,7 @@ theorem substitute_simul_quant_eq_of_typeof_ne_stuck
     rw [hSubstEq, hReqStuck]
     rfl
   rw [hSubstEq]
-  exact instantiate_eo_requires_result_eq_of_ne_stuck hReqNe
+  exact eo_requires_result_eq _ _ _ hReqNe
 
 theorem substitute_simul_quant_guard_false_of_ne_stuck
     (q v vs a xs ts bvs : Term)
@@ -2115,7 +2113,7 @@ theorem substitute_simul_quant_guard_false_of_ne_stuck
         Term.Stuck := by
     intro hReqStuck
     exact hNe (by rw [hSubstEq, hReqStuck])
-  exact instantiate_eo_requires_arg_eq_of_ne_stuck hReqNe
+  exact eo_requires_args_eq hReqNe
 
 theorem eo_mk_apply_apply_head_eq_apply_of_typeof_ne_stuck
     (f x y : Term)
@@ -2175,7 +2173,7 @@ theorem substitute_simul_quant_eq_of_ne_stuck
     intro hReqStuck
     exact hNe (by rw [hSubstEq, hReqStuck])
   rw [hSubstEq]
-  exact instantiate_eo_requires_result_eq_of_ne_stuck hReqNe
+  exact eo_requires_result_eq _ _ _ hReqNe
 
 /-- In either substitution mode, a successful binder substitution is still a
 binder application.  The binder list and body accumulator differ by mode, but
@@ -2240,15 +2238,15 @@ theorem substitute_simul_quant_apply_shape_of_ne_stuck
               (Term.Boolean false)
               (__eo_mk_apply (__eo_mk_apply q binderSub) bodySub) =
             __eo_mk_apply (__eo_mk_apply q binderSub) bodySub :=
-        instantiate_eo_requires_result_eq_of_ne_stuck hReqNe
+        eo_requires_result_eq _ _ _ hReqNe
       have hOuterNe :
           __eo_mk_apply (__eo_mk_apply q binderSub) bodySub ≠ Term.Stuck := by
         rwa [hReqEq] at hReqNe
       have hInnerNe : __eo_mk_apply q binderSub ≠ Term.Stuck :=
-        instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck hOuterNe
+        eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterNe
       have hInnerEq :
           __eo_mk_apply q binderSub = Term.Apply q binderSub :=
-        instantiate_eo_mk_apply_eq_apply_of_ne_stuck q binderSub hInnerNe
+        eo_mk_apply_apply_eq_of_ne_stuck q binderSub hInnerNe
       refine ⟨binderSub, bodySub, ?_⟩
       rw [hRaw, hReqEq, hInnerEq]
 
@@ -2302,14 +2300,14 @@ theorem substitute_simul_true_quant_eq_of_ne_stuck
           (Term.Boolean false)
           (__eo_mk_apply (__eo_mk_apply q binderSub) bodySub) =
         __eo_mk_apply (__eo_mk_apply q binderSub) bodySub :=
-    instantiate_eo_requires_result_eq_of_ne_stuck hReqNe
+    eo_requires_result_eq _ _ _ hReqNe
   have hOuterNe :
       __eo_mk_apply (__eo_mk_apply q binderSub) bodySub ≠ Term.Stuck := by
     rwa [hReqEq] at hReqNe
   have hInnerNe : __eo_mk_apply q binderSub ≠ Term.Stuck :=
-    instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck hOuterNe
+    eo_mk_apply_fun_ne_stuck_of_ne _ _ hOuterNe
   have hInnerEq : __eo_mk_apply q binderSub = Term.Apply q binderSub :=
-    instantiate_eo_mk_apply_eq_apply_of_ne_stuck q binderSub hInnerNe
+    eo_mk_apply_apply_eq_of_ne_stuck q binderSub hInnerNe
   simpa [binder, binderSub, bodySub] using
     (show
       __substitute_simul_rec (Term.Boolean true)
@@ -2345,7 +2343,7 @@ theorem substitute_simul_rec_apply_eq_apply_of_ne_stuck
     have hMk :
         __eo_mk_apply (Term.Apply q binderSub) bodySub =
           Term.Apply (Term.Apply q binderSub) bodySub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck
+      eo_mk_apply_apply_eq_of_ne_stuck
         (Term.Apply q binderSub) bodySub hMkNe
     exact ⟨Term.Apply q binderSub, bodySub, by rw [hEq, hMk]⟩
   · let fSub := __substitute_simul_rec (Term.Boolean isRename) f xs ts bvs
@@ -2363,7 +2361,7 @@ theorem substitute_simul_rec_apply_eq_apply_of_ne_stuck
       rw [← hEq]
       exact hNe
     have hMk : __eo_mk_apply fSub aSub = Term.Apply fSub aSub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck fSub aSub hMkNe
+      eo_mk_apply_apply_eq_of_ne_stuck fSub aSub hMkNe
     exact ⟨fSub, aSub, by rw [hEq, hMk]⟩
 
 theorem substitute_simul_rec_apply_apply_eq_apply_apply_of_ne_stuck
@@ -2396,7 +2394,7 @@ theorem substitute_simul_rec_apply_apply_eq_apply_apply_of_ne_stuck
     have hMk :
         __eo_mk_apply (Term.Apply f binderSub) bodySub =
           Term.Apply (Term.Apply f binderSub) bodySub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck
+      eo_mk_apply_apply_eq_of_ne_stuck
         (Term.Apply f binderSub) bodySub hMkNe
     exact ⟨f, binderSub, bodySub, by rw [hEq, hMk]⟩
   · let innerSub :=
@@ -2415,13 +2413,13 @@ theorem substitute_simul_rec_apply_apply_eq_apply_apply_of_ne_stuck
       rw [← hEq]
       exact hNe
     have hInnerNe : innerSub ≠ Term.Stuck :=
-      instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck hMkNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hMkNe
     rcases
         substitute_simul_rec_apply_eq_apply_of_ne_stuck
           f x xs ts bvs hisr hxs hts hbvs (by simpa [innerSub] using hInnerNe)
       with ⟨fSub, xSub, hInnerShape⟩
     have hMk : __eo_mk_apply innerSub ySub = Term.Apply innerSub ySub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck innerSub ySub hMkNe
+      eo_mk_apply_apply_eq_of_ne_stuck innerSub ySub hMkNe
     have hInnerShape' : innerSub = Term.Apply fSub xSub := by
       simpa [innerSub] using hInnerShape
     exact ⟨fSub, xSub, ySub, by rw [hEq, hMk, hInnerShape']⟩
@@ -2457,7 +2455,7 @@ theorem substitute_simul_rec_apply_apply_apply_eq_apply_apply_apply_of_ne_stuck
     have hMk :
         __eo_mk_apply (Term.Apply (Term.Apply g y) binderSub) bodySub =
           Term.Apply (Term.Apply (Term.Apply g y) binderSub) bodySub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck
+      eo_mk_apply_apply_eq_of_ne_stuck
         (Term.Apply (Term.Apply g y) binderSub) bodySub hMkNe
     exact ⟨g, y, binderSub, bodySub, by rw [hEq, hMk]⟩
   · let headSub :=
@@ -2477,14 +2475,14 @@ theorem substitute_simul_rec_apply_apply_apply_eq_apply_apply_apply_of_ne_stuck
       rw [← hEq]
       exact hNe
     have hHeadNe : headSub ≠ Term.Stuck :=
-      instantiate_eo_mk_apply_fun_ne_stuck_of_ne_stuck hMkNe
+      eo_mk_apply_fun_ne_stuck_of_ne _ _ hMkNe
     rcases
         substitute_simul_rec_apply_apply_eq_apply_apply_of_ne_stuck
           g y x0 xs ts bvs hisr hxs hts hbvs
           (by simpa [headSub] using hHeadNe)
       with ⟨gSub, ySub, x0Sub, hHeadShape⟩
     have hMk : __eo_mk_apply headSub x1Sub = Term.Apply headSub x1Sub :=
-      instantiate_eo_mk_apply_eq_apply_of_ne_stuck headSub x1Sub hMkNe
+      eo_mk_apply_apply_eq_of_ne_stuck headSub x1Sub hMkNe
     have hHeadShape' : headSub = Term.Apply (Term.Apply gSub ySub) x0Sub := by
       simpa [headSub] using hHeadShape
     exact ⟨gSub, ySub, x0Sub, x1Sub, by rw [hEq, hMk, hHeadShape']⟩

@@ -27,49 +27,11 @@ private theorem prog_bool_not_ite_elim_eq_of_ne_stuck (c1 x1 y1 : Term) :
   -- of the equation lemma for the main arm from `hC1`, `hX1`, `hY1`.
   simp [__eo_prog_bool_not_ite_elim]
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
 private theorem eo_typeof_not_nonstuck_bool_arg (A : Term) :
     __eo_typeof_not A ≠ Term.Stuck ->
     A = Term.Bool := by
   intro hNotStuck
   cases A <;> simp [__eo_typeof_not] at hNotStuck ⊢
-
-private theorem eo_typeof_ite_args_of_ne_stuck
-    (C X Y : Term) :
-    __eo_typeof_ite C X Y ≠ Term.Stuck ->
-      C = Term.Bool ∧ X = Y ∧ X ≠ Term.Stuck := by
-  intro h
-  exact RuleProofs.eo_typeof_ite_args_of_ne_stuck C X Y h
-
-private theorem eo_typeof_ite_bool_same_of_ne_stuck
-    (T : Term) :
-    T ≠ Term.Stuck ->
-      __eo_typeof_ite Term.Bool T T = T := by
-  intro hT
-  exact RuleProofs.eo_typeof_ite_bool_self T hT
-
-private theorem eo_typeof_ite_bool_args (C X Y : Term) :
-    __eo_typeof_ite C X Y = Term.Bool ->
-    C = Term.Bool ∧ X = Term.Bool ∧ Y = Term.Bool := by
-  intro hTy
-  have hNonStuck : __eo_typeof_ite C X Y ≠ Term.Stuck := by
-    intro hStuck
-    rw [hTy] at hStuck
-    cases hStuck
-  rcases eo_typeof_ite_args_of_ne_stuck C X Y hNonStuck with
-    ⟨hC, hXY, hXNonStuck⟩
-  have hSame : __eo_typeof_ite Term.Bool X X = X :=
-    eo_typeof_ite_bool_same_of_ne_stuck X hXNonStuck
-  have hX : X = Term.Bool := by
-    rw [hC, ← hXY] at hTy
-    rw [hSame] at hTy
-    exact hTy
-  exact ⟨hC, hX, by rw [← hXY]; exact hX⟩
 
 private theorem typeof_args_of_prog_bool_not_ite_elim_bool (c1 x1 y1 : Term) :
     __eo_typeof (__eo_prog_bool_not_ite_elim c1 x1 y1) = Term.Bool ->
@@ -103,7 +65,7 @@ private theorem typeof_args_of_prog_bool_not_ite_elim_bool (c1 x1 y1 : Term) :
           (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof_not (__eo_typeof x1))
             (__eo_typeof_not (__eo_typeof y1))) =
           Term.Bool at hTy
-        rcases eo_typeof_eq_bool_same
+        rcases RuleProofs.eo_typeof_eq_bool_same
             (__eo_typeof_not
               (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1)))
             (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof_not (__eo_typeof x1))
@@ -115,8 +77,8 @@ private theorem typeof_args_of_prog_bool_not_ite_elim_bool (c1 x1 y1 : Term) :
           eo_typeof_not_nonstuck_bool_arg
             (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1))
             hLeftNotStuck
-        exact eo_typeof_ite_bool_args (__eo_typeof c1) (__eo_typeof x1)
-          (__eo_typeof y1) hIteBool
+        exact RuleProofs.eo_typeof_ite_eq_nonstuck_args (__eo_typeof c1) (__eo_typeof x1)
+          (__eo_typeof y1) Term.Bool hIteBool (by decide)
 
 private theorem typed___eo_prog_bool_not_ite_elim_impl (c1 x1 y1 : Term) :
   RuleProofs.eo_has_smt_translation c1 ->

@@ -29,27 +29,6 @@ private abbrev replaceAllSelfLhs (t s : Term) : Term :=
 private abbrev replaceAllSelfConclusion (t s : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceAllSelfLhs t s)) s
 
-private theorem eo_typeof_str_replace_self_args_of_ne_stuck
-    (T U : Term)
-    (h : __eo_typeof_str_replace T T U ≠ Term.Stuck) :
-    ∃ V, T = Term.Apply Term.Seq V ∧ U = Term.Apply Term.Seq V := by
-  cases T <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp at h ⊢
-    case UOp op =>
-      cases op <;> simp at h ⊢
-      case Seq =>
-        cases U <;> simp at h ⊢
-        case Apply g y =>
-          cases g <;> simp at h ⊢
-          case UOp opg =>
-            cases opg <;> simp at h ⊢
-            case Seq =>
-              have hEq :=
-                RuleProofs.eqs_of_requires_and_eq_true_not_stuck x x x y
-                  (Term.Apply Term.Seq x) h
-              exact hEq.2
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -78,10 +57,6 @@ private theorem smtx_eval_str_replace_all_term_eq
         (__smtx_model_eval M x) (__smtx_model_eval M y)
         (__smtx_model_eval M z) := by
   rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_replace_all_aux_nil_cons
     (fuel : Nat) (p : SmtValue) (ps repl : List SmtValue) :
@@ -200,7 +175,7 @@ private theorem facts___eo_prog_str_replace_all_self_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq,
           smtx_eval_str_len_term_eq, hTEval,
-          smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         rw [show __smtx_model_eval M (SmtTerm.Numeral 0) =
             SmtValue.Numeral 0 by
           rw [__smtx_model_eval.eq_def]] at hEval
@@ -310,8 +285,10 @@ by
                         change __eo_typeof_str_replace (__eo_typeof a1)
                             (__eo_typeof a1) (__eo_typeof a2) ≠
                           Term.Stuck at hLhsNotStuck
-                        exact eo_typeof_str_replace_self_args_of_ne_stuck
-                          (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
+                        obtain ⟨V, hA1, -, hA2⟩ :=
+                          RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
+                            (__eo_typeof a1) (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
+                        exact ⟨V, hA1, hA2⟩
                       rcases hArgTypes with ⟨T, hA1Ty, hA2Ty⟩
                       refine ⟨?_, ?_⟩
                       · intro hTrue

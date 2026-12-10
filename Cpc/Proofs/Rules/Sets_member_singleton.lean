@@ -34,9 +34,8 @@ private theorem prog_eq_of_ne_stuck
     (h1 : a1 ≠ Term.Stuck)
     (h2 : a2 ≠ Term.Stuck) :
     __eo_prog_sets_member_singleton a1 a2 = memberSingletonFormula a1 a2 := by
-  cases a1 <;> cases a2 <;>
-    simp [__eo_prog_sets_member_singleton, memberSingletonFormula, SetsBasicRewritesSupport.mkEq,
-      SetsBasicRewritesSupport.mkSetMember, SetsBasicRewritesSupport.mkSetSingleton] at h1 h2 ⊢
+  simp only [__eo_prog_sets_member_singleton]
+  rfl
 
 private theorem a2_trans_of_wfElem
     (a2 : Term)
@@ -55,19 +54,6 @@ private theorem a2_smt_ty_ne_reglan
   intro hReg
   rw [hReg] at hWf
   simp [__smtx_type_wf_component, __smtx_type_wf_rec, native_and] at hWf
-
-private theorem eo_typeof_eq_bool_of_ne_stuck
-    {A B : Term} (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  by_cases hA : A = Term.Stuck
-  · subst A; simp [__eo_typeof_eq] at h
-  by_cases hB : B = Term.Stuck
-  · subst B; cases A <;> simp [__eo_typeof_eq] at h
-  have hReqNS :
-      __eo_requires (__eo_eq A B) (Term.Boolean true) Term.Bool ≠ Term.Stuck := by
-    simpa [__eo_typeof_eq, hA, hB] using h
-  simpa [__eo_typeof_eq, hA, hB] using
-    SetsEvalOpSupport.req_result hReqNS
 
 /-- Extracts the operand element type from a member-singleton formula whose
     `__eo_typeof` is `Bool`. -/
@@ -90,7 +76,7 @@ private theorem memberSingleton_eo_arg_types
     rw [← hSame]; exact hMemberNS
   have hInnerBool :
       __eo_typeof_eq (__eo_typeof a1) (__eo_typeof a2) = Term.Bool :=
-    eo_typeof_eq_bool_of_ne_stuck hInnerNS
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hInnerNS
   have hMemberBool :
       __eo_typeof_set_member (__eo_typeof a1)
           (__eo_typeof_set_singleton (__eo_typeof a2)) = Term.Bool := by
@@ -105,11 +91,7 @@ private theorem memberSingleton_eo_arg_types
   have hSingEq :
       Term.Apply (Term.UOp UserOp.Set) (__eo_typeof a2) =
         Term.Apply (Term.UOp UserOp.Set) T := by
-    have hh : __eo_typeof_set_singleton (__eo_typeof a2) =
-        Term.Apply (Term.UOp UserOp.Set) T := hSingTy
-    cases hCase : __eo_typeof a2 with
-    | Stuck => exact absurd hCase ha2NS
-    | _ => rw [hCase] at hh; simpa [__eo_typeof_set_singleton] using hh
+    simpa [__eo_typeof_set_singleton, ha2NS] using hSingTy
   have ha2Ty : __eo_typeof a2 = T := by
     injection hSingEq
   exact ⟨T, ha1Ty, ha2Ty⟩
@@ -230,13 +212,16 @@ private theorem facts___eo_prog_sets_member_singleton_impl
             (__smtx_model_eval_set_singleton v2) =
           __smtx_model_eval_eq v1 v2 := by
     intro v1 v2 hv2NR
-    rw [__smtx_model_eval_set_member, __smtx_model_eval_set_singleton,
-      __smtx_map_select, __smtx_map_lookup, __smtx_map_lookup]
+    simp only [__smtx_model_eval_set_member, __smtx_model_eval_set_singleton,
+      __smtx_map_select, __smtx_map_lookup]
     have hEqSide :
         __smtx_model_eval_eq v1 v2 = SmtValue.Boolean (native_veq v1 v2) := by
-      cases v2 with
-      | RegLan r => exact absurd rfl (hv2NR r)
-      | _ => cases v1 <;> simp [__smtx_model_eval_eq]
+      -- `v2` is not a `RegLan`, so only the catch-all arm applies: split on the two arms
+      -- rather than on both values.
+      unfold __smtx_model_eval_eq
+      split
+      next r1 r2 => exact absurd rfl (hv2NR r2)
+      next => rfl
     rw [hEqSide]
     by_cases hveq : v1 = v2
     · subst hveq

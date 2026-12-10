@@ -1576,3 +1576,52 @@ theorem bv_rotate_right_decomp_guard_eqs
     support_eq_of_eo_eq_true l1 pl1 h8',
     support_eq_of_eo_eq_true amount pa3 h9',
     support_eq_of_eo_eq_true x px4 h10⟩
+
+/-! The main arms of `__eo_prog_bv_rotate_left_eliminate_1` and
+`__eo_prog_bv_rotate_right_eliminate_1`, for the premise shapes that
+`bv_rotate_{left,right}_decomp_shape_of_ne_stuck` give. A rule that reduces the program by
+`unfold` and `simp only` makes its match splitter again; rewriting with these lemmas doesn't. -/
+
+/-- The main arm of `__eo_prog_bv_rotate_left_eliminate_1`: no argument is stuck and the premises
+have the shapes of `bv_rotate_left_decomp_shape_of_ne_stuck`. -/
+theorem prog_bv_rotate_left_eliminate_1_main_eq
+    (x amount u1 u2 l1 pa1 px1 pu1 px2 pa2 px3 pu2 px4 pl1 px5 pa3 px6 : Term)
+    (hX : x ≠ Term.Stuck) (hAmount : amount ≠ Term.Stuck) (hU1 : u1 ≠ Term.Stuck)
+    (hU2 : u2 ≠ Term.Stuck) (hL1 : l1 ≠ Term.Stuck) :
+    __eo_prog_bv_rotate_left_eliminate_1 x amount u1 u2 l1
+        (Proof.pf (bvRotateNonzeroPrem px1 pa1))
+        (Proof.pf (bvRotateLeftUpper1PremRaw px2 px3 pa2 pu1))
+        (Proof.pf (bvRotateUpper2Prem px4 pu2))
+        (Proof.pf (bvRotateLeftLowerPremRaw px5 px6 pa3 pl1)) =
+      __eo_requires
+        (bvRotateLeftDecompGuard x amount u1 u2 l1 pa1 px1 pu1 px2
+          pa2 px3 pu2 px4 pl1 px5 pa3 px6)
+        (Term.Boolean true) (bvRotateDecompTerm .left x amount u1 u2 l1) := by
+  unfold bvRotateNonzeroPrem bvRotateLeftUpper1PremRaw bvRotateUpper2Prem
+    bvRotateLeftLowerPremRaw bvRotateWidthMinusOneTerm bvRotateModTerm
+    __eo_prog_bv_rotate_left_eliminate_1
+  -- `simp only` passes the `Stuck` arms with `hX` … `hL1`; the rest is the definitions.
+  simp only
+  rfl
+
+/-- The main arm of `__eo_prog_bv_rotate_right_eliminate_1`: no argument is stuck and the
+premises have the shapes of `bv_rotate_right_decomp_shape_of_ne_stuck`. -/
+theorem prog_bv_rotate_right_eliminate_1_main_eq
+    (x amount u1 u2 l1 pa1 px1 pu1 pa2 px2 pu2 px3 pl1 pa3 px4 : Term)
+    (hX : x ≠ Term.Stuck) (hAmount : amount ≠ Term.Stuck) (hU1 : u1 ≠ Term.Stuck)
+    (hU2 : u2 ≠ Term.Stuck) (hL1 : l1 ≠ Term.Stuck) :
+    __eo_prog_bv_rotate_right_eliminate_1 x amount u1 u2 l1
+        (Proof.pf (bvRotateNonzeroPrem px1 pa1))
+        (Proof.pf (bvRotateRightUpper1Prem px2 pa2 pu1))
+        (Proof.pf (bvRotateUpper2Prem px3 pu2))
+        (Proof.pf (bvRotateRightLowerPrem px4 pa3 pl1)) =
+      __eo_requires
+        (bvRotateRightDecompGuard x amount u1 u2 l1 pa1 px1 pu1 pa2
+          px2 pu2 px3 pl1 pa3 px4)
+        (Term.Boolean true) (bvRotateDecompTerm .right x amount u1 u2 l1) := by
+  unfold bvRotateNonzeroPrem bvRotateRightUpper1Prem bvRotateRightUpper1Value
+    bvRotateUpper2Prem bvRotateRightLowerPrem bvRotateWidthMinusOneTerm bvRotateModTerm
+  -- The equation lemmas are made above (`prog_bv_rotate_right_eliminate_1_x_stuck_eq`); the
+  -- main arm's side conditions come from `hX` … `hL1`.
+  simp only [__eo_prog_bv_rotate_right_eliminate_1]
+  rfl

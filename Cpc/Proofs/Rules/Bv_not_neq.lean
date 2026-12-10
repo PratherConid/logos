@@ -226,10 +226,6 @@ private theorem typed_bv_not_neq_term
       rw [hInnerBool]
       decide)
 
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
-
 private theorem bool_of_true_eval
     {M : SmtModel} {t : Term} {b : Bool} :
     eo_interprets M t true ->
@@ -291,7 +287,7 @@ private theorem bv_not_neq_prem_width_pos
           (SmtTerm.Boolean true)) =
       SmtValue.Boolean (native_zlt 0 n)
     rw [smtx_eval_eq_term_eq, model_eval_gt_eq, hEvalSize,
-      model_eval_numeral_eq, smtx_eval_boolean_term_eq]
+      model_eval_numeral_eq, RuleProofs.model_eval_boolean_eq]
     simp [__smtx_model_eval_gt, __smtx_model_eval_lt,
       __smtx_model_eval_eq, native_zlt, SmtEval.native_zlt, native_veq,
       hWidthEq]
@@ -458,7 +454,7 @@ private theorem facts_bv_not_neq_term
     rw [eval_eq_self_bvnot_false M hM x hXTrans hPrem hResultTy]
     change RuleProofs.smt_value_rel (SmtValue.Boolean false)
       (__smtx_model_eval M (SmtTerm.Boolean false))
-    rw [smtx_eval_boolean_term_eq]
+    rw [RuleProofs.model_eval_boolean_eq]
     exact RuleProofs.smt_value_rel_refl _
 
 public theorem cmd_step_bv_not_neq_properties

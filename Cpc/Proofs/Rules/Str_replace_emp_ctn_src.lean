@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -32,57 +33,6 @@ private abbrev replaceEmpCtnSrcRhs (s t emp : Term) : Term :=
 private abbrev replaceEmpCtnSrcConclusion (s t emp : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceEmpCtnSrcLhs s t emp))
     (replaceEmpCtnSrcRhs s t emp)
-
-private theorem eo_typeof_str_replace_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_replace A B C ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U ∧
-      C = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_replace] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_replace] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_replace] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_replace] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_replace] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_replace] at h ⊢
-            case Seq =>
-              cases C <;> simp [__eo_typeof_str_replace] at h ⊢
-              case Apply k z =>
-                cases k <;> simp [__eo_typeof_str_replace] at h ⊢
-                case UOp opk =>
-                  cases opk <;> simp [__eo_typeof_str_replace] at h ⊢
-                  case Seq =>
-                    have hEq :=
-                      RuleProofs.eqs_of_requires_and_eq_true_not_stuck
-                        x x y z (Term.Apply Term.Seq x) h
-                    rcases hEq with ⟨hy, hz⟩
-                    subst y
-                    subst z
-                    simp
-
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -432,7 +382,7 @@ by
                             change __eo_typeof_str_contains (__eo_typeof a1)
                                 (__eo_typeof (replaceEmpCtnSrcRepl a1 a2 a3)) ≠
                               Term.Stuck at hLhsNotStuck
-                            rcases eo_typeof_str_contains_args_of_ne_stuck
+                            rcases RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
                                 (__eo_typeof a1)
                                 (__eo_typeof (replaceEmpCtnSrcRepl a1 a2 a3))
                                 hLhsNotStuck with
@@ -445,7 +395,7 @@ by
                             change __eo_typeof_str_replace (__eo_typeof a3)
                                 (__eo_typeof a1) (__eo_typeof a2) ≠
                               Term.Stuck at hReplNotStuck
-                            rcases eo_typeof_str_replace_args_of_ne_stuck
+                            rcases RuleProofs.eo_typeof_str_replace_args_seq_of_ne_stuck
                                 (__eo_typeof a3) (__eo_typeof a1)
                                 (__eo_typeof a2) hReplNotStuck with
                               ⟨U, hA3Ty, hA1Ty', hA2Ty⟩

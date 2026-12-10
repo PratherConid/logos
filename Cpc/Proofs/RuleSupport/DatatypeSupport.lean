@@ -2,6 +2,8 @@ module
 
 public import Cpc.Proofs.RuleSupport.Support
 import all Cpc.Proofs.RuleSupport.Support
+-- `smt_value_apply_ext` unfolds `vsm_num_apply_args` (already imported, through `Support`).
+import all Cpc.Proofs.TypePreservation.Datatypes
 
 public section
 
@@ -74,12 +76,6 @@ theorem smt_typeof_dt_cons_rec_non_none_implies_lt_ctors
         T (d := d) (i := i) h'
       simpa [smtDatatypeNumCtors] using Nat.succ_lt_succ hlt
 
-private theorem eo_mk_apply_of_ne_stuck
-    {f x : Term}
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
-
 theorem eo_datatype_constructors_rec_ne_stuck
     (s : native_String) (dd : DatatypeDecl) :
     ∀ current start,
@@ -93,7 +89,7 @@ theorem eo_datatype_constructors_rec_ne_stuck
       change
         __eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s dd start)) tail ≠
           Term.Stuck
-      rw [eo_mk_apply_of_ne_stuck (by simp) hTail]
+      rw [eo_mk_apply_apply_eq (by simp) hTail]
       simp
 
 theorem eo_get_nil_rec_datatype_constructors_rec
@@ -102,9 +98,8 @@ theorem eo_get_nil_rec_datatype_constructors_rec
       __eo_get_nil_rec Term.__eo_List_cons
         (__eo_datatype_constructors_rec s dd current start) =
       Term.__eo_List_nil
-  | Datatype.null, start => by
-      simp [__eo_datatype_constructors_rec, __eo_get_nil_rec,
-        __eo_is_list_nil, __eo_requires]
+  -- `rfl` evaluates the `null` case, without making `__eo_is_list_nil`'s equation lemmas.
+  | Datatype.null, start => rfl
   | Datatype.sum c d, start => by
       let tail := __eo_datatype_constructors_rec s dd d (Nat.succ start)
       have hTailNe : tail ≠ Term.Stuck :=
@@ -116,7 +111,7 @@ theorem eo_get_nil_rec_datatype_constructors_rec
         __eo_get_nil_rec Term.__eo_List_cons
           (__eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s dd start)) tail) =
         Term.__eo_List_nil
-      rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+      rw [eo_mk_apply_apply_eq (by simp) hTailNe]
       simp [__eo_get_nil_rec, __eo_requires, ih]
 
 private theorem eo_is_list_of_get_nil_rec_eq_nil
@@ -159,7 +154,7 @@ theorem eo_list_len_rec_datatype_constructors_rec
         __eo_list_len_rec
           (__eo_mk_apply (Term.Apply Term.__eo_List_cons (Term.DtCons s dd start)) tail) =
         Term.Numeral (Int.ofNat (eoDatatypeNumCtors (Datatype.sum c d)))
-      rw [eo_mk_apply_of_ne_stuck (by simp) hTailNe]
+      rw [eo_mk_apply_apply_eq (by simp) hTailNe]
       change
         __eo_add (Term.Numeral 1) (__eo_list_len_rec tail) =
           Term.Numeral (Int.ofNat (eoDatatypeNumCtors (Datatype.sum c d)))
@@ -260,10 +255,9 @@ theorem datatype_value_head_of_type
     | Numeral _ => simp [__smtx_typeof_value] at hTy
     | Real _ => simp [__smtx_typeof_value] at hTy
     | Binary w n =>
-        cases hWidth : native_zleq 0 w <;>
-          cases hMod : native_zeq n (native_mod_total n (native_int_pow2 w)) <;>
-          simp [__smtx_typeof_value, native_ite, SmtEval.native_and,
-            hWidth, hMod] at hTy
+        -- Both arms of the width check give a type that is not a datatype.
+        simp only [__smtx_typeof_value, native_ite] at hTy
+        split at hTy <;> cases hTy
     | Map m =>
         cases typeof_map_value_shape m with
         | inl hMap =>
@@ -341,3 +335,72 @@ theorem unit_tuple_value_head_zero_of_type
       smtDatatypeNumCtors] using hlt
   subst i
   exact hHead
+
+/-- Two values are equal when they have the same head, the same number of arguments and the same
+arguments: an application chain is determined by its head and its arguments. -/
+theorem smt_value_apply_ext (v w : SmtValue)
+    (hHead : __smtx_apply_head_value v = __smtx_apply_head_value w)
+    (hCount : vsm_num_apply_args v = vsm_num_apply_args w)
+    (hArgs : ∀ j, j < vsm_num_apply_args v ->
+      __smtx_apply_arg_nth_value v j (vsm_num_apply_args v) =
+        __smtx_apply_arg_nth_value w j (vsm_num_apply_args w)) :
+    v = w := by
+  -- Induction on the number of arguments, peeling the last one off both chains.
+  obtain ⟨n, hv⟩ : ∃ n, vsm_num_apply_args v = n := ⟨_, rfl⟩
+  induction n generalizing v w with
+  | zero =>
+      -- Without arguments, `v` and `w` are their own heads.
+      have hHeadSelf :
+          ∀ u : SmtValue, vsm_num_apply_args u = 0 -> __smtx_apply_head_value u = u := by
+        intro u hu
+        cases u with
+        | Apply f a => simp [vsm_num_apply_args] at hu
+        | _ => rfl
+      rwa [hHeadSelf v hv, hHeadSelf w (hCount ▸ hv)] at hHead
+  | succ n ih =>
+      cases v <;> simp [vsm_num_apply_args] at hv
+      case Apply f a =>
+        cases w <;> simp [vsm_num_apply_args] at hCount
+        case Apply g b =>
+          have hCountFG : vsm_num_apply_args f = vsm_num_apply_args g := hCount
+          have hLast :
+              __smtx_apply_arg_nth_value (SmtValue.Apply f a) (vsm_num_apply_args f)
+                  (vsm_num_apply_args (SmtValue.Apply f a)) =
+                __smtx_apply_arg_nth_value (SmtValue.Apply g b) (vsm_num_apply_args f)
+                  (vsm_num_apply_args (SmtValue.Apply g b)) :=
+            hArgs (vsm_num_apply_args f) (by simp [vsm_num_apply_args])
+          have hab : a = b := by
+            simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
+              SmtEval.native_nateq, native_ite] using hLast
+          have hfg : f = g := by
+            refine ih f g ?_ hCountFG ?_ hv
+            · simpa [__smtx_apply_head_value] using hHead
+            · intro j hj
+              have hjTop : j < vsm_num_apply_args (SmtValue.Apply f a) := by
+                simp [vsm_num_apply_args]
+                exact Nat.lt_succ_of_lt hj
+              have hArg := hArgs j hjTop
+              have hNeF : j ≠ vsm_num_apply_args f := by omega
+              have hNeG : j ≠ vsm_num_apply_args g := by
+                intro hEq
+                apply hNeF
+                rw [hCountFG, hEq]
+              simpa [__smtx_apply_arg_nth_value, vsm_num_apply_args, hCountFG,
+                SmtEval.native_nateq, hNeF, hNeG, native_ite] using hArg
+          subst hfg
+          subst hab
+          rfl
+
+/-- Applying a constructor chain to a value builds the application: `__smtx_model_eval_apply`
+keeps `Apply v x` when the head of `v` is a datatype constructor and `x` is a value. -/
+theorem model_eval_apply_of_dt_cons_head
+    (M : SmtModel) (v x : SmtValue)
+    (hHead : ∃ s d i, __smtx_apply_head_value v = SmtValue.DtCons s d i)
+    (hx : x ≠ SmtValue.NotValue) :
+    __smtx_model_eval_apply M v x = SmtValue.Apply v x := by
+  rcases hHead with ⟨s, d, i, hHead⟩
+  -- `hx` discharges the `NotValue` arm; only a constructor chain has a constructor head.
+  cases v with
+  | DtCons => simp only [__smtx_model_eval_apply]
+  | Apply f a => simp only [__smtx_model_eval_apply]
+  | _ => simp [__smtx_apply_head_value] at hHead

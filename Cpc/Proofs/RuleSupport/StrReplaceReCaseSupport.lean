@@ -10,6 +10,7 @@ public import Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
 import all Cpc.Proofs.RuleSupport.StrSubstrContainsSupport
 public import Cpc.Proofs.Closed.IsClosedRec
 import all Cpc.Proofs.Closed.IsClosedRec
+import Cpc.Proofs.RuleSupport.StrInReEvalSupport
 
 public section
 
@@ -660,15 +661,8 @@ private theorem extract_pack_string
       __smtx_elem_typeof_seq_value (native_pack_string s) =
         SmtType.Char := by
     simp [native_pack_string, elem_typeof_pack_seq]
-  rw [hElem]
-  simp only [native_pack_string, native_seq_extract, native_str_substr,
-    native_str_len, Smtm.native_unpack_pack_seq]
-  simp only [List.length_map, apply_ite, List.map_nil,
-    List.map_take, List.map_drop]
-  -- Both sides test the same condition (with different `Decidable` instances).
-  split
-  · exact ite_eq_left ‹_›
-  · exact ite_eq_right ‹_›
+  rw [hElem, RuleProofs.native_unpack_seq_pack_string]
+  exact RuleProofs.native_pack_seq_extract_string_values s i n
 
 private theorem unpack_extract_pack_string
     (s : native_String) (i n : native_Int) :

@@ -25,18 +25,6 @@ private theorem eo_typeof_select_array_self_eq
   cases I <;> simp [__eo_typeof_select, __eo_requires, __eo_eq, native_ite,
     native_teq, SmtEval.native_not] at hI ⊢
 
-private theorem eo_to_smt_type_array_components_non_none
-    (I E : Term)
-    (h : __eo_to_smt_type (Term.Apply (Term.Apply Term.Array I) E) ≠ SmtType.None) :
-    __eo_to_smt_type I ≠ SmtType.None ∧ __eo_to_smt_type E ≠ SmtType.None := by
-  -- Either component being `None` makes a guard, and so the array type, `None`.
-  rw [TranslationProofs.eo_to_smt_type_array] at h
-  constructor
-  · intro hI
-    simp [hI, __smtx_typeof_guard, native_ite, native_Teq] at h
-  · intro hE
-    simp [hE, __smtx_typeof_guard, native_ite, native_Teq] at h
-
 private theorem cmd_step_arrays_ext_one_eq
     (s : CState) (n : CIndex) :
     __eo_cmd_step_proven s CRule.arrays_ext CArgList.nil (CIndexList.cons n CIndexList.nil) =
@@ -166,8 +154,8 @@ private theorem arrays_ext_smt_array_types
   have hArrayTy :
       __eo_to_smt_type (Term.Apply (Term.Apply Term.Array I) E) =
         SmtType.Map (__eo_to_smt_type I) (__eo_to_smt_type E) :=
-    RuleProofs.eo_to_smt_type_array_of_non_none I E hArrayNonNone
-  have hComps := eo_to_smt_type_array_components_non_none I E hArrayNonNone
+    TranslationProofs.eo_to_smt_type_array_eq_map_of_non_none I E hArrayNonNone
+  have hComps := TranslationProofs.eo_to_smt_type_array_args_non_none I E hArrayNonNone
   have hSmtA :
       __smtx_typeof (__eo_to_smt a) =
         SmtType.Map (__eo_to_smt_type I) (__eo_to_smt_type E) :=

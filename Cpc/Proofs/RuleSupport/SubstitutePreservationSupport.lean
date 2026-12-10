@@ -19,6 +19,7 @@ public import Cpc.Proofs.RuleSupport.Substitute.SubstituteSpine
 import all Cpc.Proofs.RuleSupport.Substitute.SubstituteSpine
 import all Cpc.Logos
 import all Cpc.Proofs.RuleSupport.SubstituteTypeSupport
+import Cpc.Proofs.RuleSupport.CoreSupport
 
 public section
 
@@ -92,35 +93,6 @@ abbrev SubstitutionBinderHandler (isRename : Bool) (xs ts : Term) :=
         (Term.Apply (Term.Apply Term.__eo_List_cons v) vs)) a)
       xs ts bvs
 
-private theorem eo_typeof_eq_eq_bool_of_ne_stuck
-    {A B : Term}
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  by_cases hB : B = Term.Stuck
-  · subst B
-    cases A <;> simp [__eo_typeof_eq] at h
-  by_cases hEq : __eo_eq A B = Term.Boolean true
-  · simp [__eo_typeof_eq, __eo_requires, hEq, native_ite,
-      native_teq, native_not]
-  · exfalso
-    apply h
-    simp [__eo_typeof_eq, __eo_requires, hEq, native_ite, native_teq]
-
-private theorem eo_typeof_eq_bool_operands_not_stuck
-    (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) :
-    A ≠ Term.Stuck ∧ B ≠ Term.Stuck := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  by_cases hB : B = Term.Stuck
-  · subst B
-    cases A <;> simp [__eo_typeof_eq] at h
-  · exact ⟨hA, hB⟩
-
 private theorem false_of_exhausted_unary_uop_apply_has_smt_translation
     {f a : Term} {op : UserOp}
     (hEq : f = Term.UOp op)
@@ -175,53 +147,10 @@ private theorem false_of_exhausted_unary_uop_apply_has_smt_translation
       SubstituteSupport.substitute_uopHasUnarySmtTranslation op = true :=
     SubstituteSupport.substitute_uopHasUnarySmtTranslation_eq_true_of_apply_translation
       hTrans
-  cases op <;>
-    simp [SubstituteSupport.substitute_uopHasUnarySmtTranslation] at hUnary
-  all_goals
-    first
-    | exact hHeadNot rfl
-    | exact hHeadDistinct rfl
-    | exact hHeadPurify rfl
-    | exact hHeadToReal rfl
-    | exact hHeadToInt rfl
-    | exact hHeadIsInt rfl
-    | exact hHeadAbs rfl
-    | exact hHeadUneg rfl
-    | exact hHeadPow2 rfl
-    | exact hHeadLog2 rfl
-    | exact hHeadIntIspow2 rfl
-    | exact hHeadIntDivByZero rfl
-    | exact hHeadModByZero rfl
-    | exact hHeadBvsize rfl
-    | exact hHeadBvnot rfl
-    | exact hHeadBvneg rfl
-    | exact hHeadBvnego rfl
-    | exact hHeadBvredand rfl
-    | exact hHeadBvredor rfl
-    | exact hHeadStrLen rfl
-    | exact hHeadStrRev rfl
-    | exact hHeadStrToLower rfl
-    | exact hHeadStrToUpper rfl
-    | exact hHeadStrToCode rfl
-    | exact hHeadStrFromCode rfl
-    | exact hHeadStrIsDigit rfl
-    | exact hHeadStrToInt rfl
-    | exact hHeadStrFromInt rfl
-    | exact hHeadStrToRe rfl
-    | exact hHeadStringsStoiNonDigit rfl
-    | exact hHeadReMult rfl
-    | exact hHeadRePlus rfl
-    | exact hHeadReOpt rfl
-    | exact hHeadReComp rfl
-    | exact hHeadSeqUnit rfl
-    | exact hHeadSetSingleton rfl
-    | exact hHeadSetChoose rfl
-    | exact hHeadSetIsEmpty rfl
-    | exact hHeadSetIsSingleton rfl
-    | exact hHeadQDivByZero rfl
-    | exact hHeadUbvToInt rfl
-    | exact hHeadSbvToInt rfl
-    | cases hUnary
+  -- `hUnary` reduces to `false = true` for the operators without a unary arm. Each operator
+  -- left has its own head hypothesis, which now reads `c ≠ c`.
+  cases op <;> try cases hUnary
+  all_goals exact absurd rfl ‹_›
 
 
 /-- The arm of `__eo_typeof_lambda` for `eo_list`. -/
@@ -347,17 +276,18 @@ theorem substitute_simul_spine_preserves
           (fun x hx => hArgSmt (hArgsNN x hx) (hArgRes x hx).2 (hArgRes x hx).1)]
         exact hFNN
 
-/-- The type check `__eo_typeof_or` (of `and`, `or`, `imp`, `xor`) passes only Booleans. -/
-private theorem eo_typeof_or_args_bool_of_ne_stuck {A B : Term}
-    (h : __eo_typeof_or A B ≠ Term.Stuck) :
-    A = Term.Bool ∧ B = Term.Bool := by
-  unfold __eo_typeof_or at h
+/-- The type check `__eo_typeof_not` passes only Booleans. -/
+private theorem eo_typeof_not_arg_bool_of_ne_stuck {A : Term}
+    (h : __eo_typeof_not A ≠ Term.Stuck) :
+    A = Term.Bool := by
+  unfold __eo_typeof_not at h
   split at h
-  · exact ⟨rfl, rfl⟩
+  · rfl
   · contradiction
 
-/-- Substitution preservation for `F = (g x1) a`, dispatched on the operator `g`. -/
-private theorem substitute_simul_apply_apply_head_preserves
+/-- Substitution preservation for `F = (g x1) a` with `g` a Boolean, equality or arithmetic
+operator. -/
+private theorem substitute_simul_apply_apply_bool_arith_head_preserves
     {isRename : Bool}
     (g x1 a xs ts bvs : Term)
     {xsVars bvsVars : List EoVarKey}
@@ -370,12 +300,23 @@ private theorem substitute_simul_apply_apply_head_preserves
       __eo_typeof (substResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs) ≠ Term.Stuck)
     (hBinder : ¬ ∃ q v vs,
       Term.Apply g x1 = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
-    (hSpine : ¬ TranslationProofs.IsLamSpine (Term.Apply (Term.Apply g x1) a))
+    (hHead :
+      g = Term.UOp UserOp.and ∨ g = Term.UOp UserOp.or ∨ g = Term.UOp UserOp.imp ∨
+        g = Term.UOp UserOp.xor ∨ g = Term.UOp UserOp.eq ∨ g = Term.UOp UserOp.plus ∨
+        g = Term.UOp UserOp.neg ∨ g = Term.UOp UserOp.mult ∨ g = Term.UOp UserOp.lt ∨
+        g = Term.UOp UserOp.leq ∨ g = Term.UOp UserOp.gt ∨ g = Term.UOp UserOp.geq ∨
+        g = Term.UOp UserOp.div ∨ g = Term.UOp UserOp.mod ∨ g = Term.UOp UserOp.divisible ∨
+        g = Term.UOp UserOp.div_total ∨ g = Term.UOp UserOp.mod_total ∨ g = Term.UOp UserOp.qdiv ∨
+        g = Term.UOp UserOp.qdiv_total)
     (hRec : SubstitutionPreservationRec isRename (Term.Apply (Term.Apply g x1) a) xs ts) :
     SubstitutionPreservationResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs := by
-  by_cases hHeadAnd : g = Term.UOp UserOp.and
-  · subst g
-    exact
+  have hRecX1 := fun hXTrans hXTy =>
+    hRec (G := x1) (bvs' := bvs) (by simp <;> omega) hXsEnv hBvsEnv hXTrans hTs hActuals hXTy
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.and x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -386,7 +327,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           change
             __eo_typeof_or (__eo_typeof X) (__eo_typeof Y) ≠
               Term.Stuck at hApp
-          simp [eo_typeof_or_args_bool_of_ne_stuck hApp])
+          simp [RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp])
         (fun X₁ Y₁ X₂ Y₂ hX hY => by
           change
             __eo_typeof_or (__eo_typeof X₁) (__eo_typeof X₂) =
@@ -404,7 +345,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           have hArgTy :
               __eo_typeof X = Term.Bool ∧
                 __eo_typeof Y = Term.Bool :=
-            eo_typeof_or_args_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp
           have hXSmt :=
             TranslationProofs.eo_to_smt_typeof_matches_translation
               X hXTrans
@@ -413,19 +354,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_and_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadOr : g = Term.UOp UserOp.or
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.or x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -436,7 +367,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           change
             __eo_typeof_or (__eo_typeof X) (__eo_typeof Y) ≠
               Term.Stuck at hApp
-          simp [eo_typeof_or_args_bool_of_ne_stuck hApp])
+          simp [RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp])
         (fun X₁ Y₁ X₂ Y₂ hX hY => by
           change
             __eo_typeof_or (__eo_typeof X₁) (__eo_typeof X₂) =
@@ -454,7 +385,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           have hArgTy :
               __eo_typeof X = Term.Bool ∧
                 __eo_typeof Y = Term.Bool :=
-            eo_typeof_or_args_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp
           have hXSmt :=
             TranslationProofs.eo_to_smt_typeof_matches_translation
               X hXTrans
@@ -463,19 +394,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_or_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadImp : g = Term.UOp UserOp.imp
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.imp x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -486,7 +407,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           change
             __eo_typeof_or (__eo_typeof X) (__eo_typeof Y) ≠
               Term.Stuck at hApp
-          simp [eo_typeof_or_args_bool_of_ne_stuck hApp])
+          simp [RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp])
         (fun X₁ Y₁ X₂ Y₂ hX hY => by
           change
             __eo_typeof_or (__eo_typeof X₁) (__eo_typeof X₂) =
@@ -504,7 +425,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           have hArgTy :
               __eo_typeof X = Term.Bool ∧
                 __eo_typeof Y = Term.Bool :=
-            eo_typeof_or_args_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp
           have hXSmt :=
             TranslationProofs.eo_to_smt_typeof_matches_translation
               X hXTrans
@@ -513,19 +434,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_imp_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadXor : g = Term.UOp UserOp.xor
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.xor x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -536,7 +447,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           change
             __eo_typeof_or (__eo_typeof X) (__eo_typeof Y) ≠
               Term.Stuck at hApp
-          simp [eo_typeof_or_args_bool_of_ne_stuck hApp])
+          simp [RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp])
         (fun X₁ Y₁ X₂ Y₂ hX hY => by
           change
             __eo_typeof_or (__eo_typeof X₁) (__eo_typeof X₂) =
@@ -554,7 +465,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           have hArgTy :
               __eo_typeof X = Term.Bool ∧
                 __eo_typeof Y = Term.Bool :=
-            eo_typeof_or_args_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hApp
           have hXSmt :=
             TranslationProofs.eo_to_smt_typeof_matches_translation
               X hXTrans
@@ -563,19 +474,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_xor_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadEq : g = Term.UOp UserOp.eq
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.eq x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -587,9 +488,9 @@ private theorem substitute_simul_apply_apply_head_preserves
             __eo_typeof_eq (__eo_typeof X) (__eo_typeof Y) ≠
               Term.Stuck at hApp
           have hEqTy :=
-            eo_typeof_eq_eq_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hApp
           exact
-            eo_typeof_eq_bool_operands_not_stuck
+            RuleProofs.eo_typeof_eq_bool_operands_not_stuck
               (__eo_typeof X) (__eo_typeof Y) hEqTy)
         (fun X₁ Y₁ X₂ Y₂ hX hY => by
           change
@@ -608,7 +509,7 @@ private theorem substitute_simul_apply_apply_head_preserves
           have hEqTy :
               __eo_typeof_eq (__eo_typeof X) (__eo_typeof Y) =
                 Term.Bool :=
-            eo_typeof_eq_eq_bool_of_ne_stuck hApp
+            RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck _ _ hApp
           have hTypesEq :
               __eo_typeof X = __eo_typeof Y :=
             support_eo_typeof_eq_bool_operands_eq
@@ -629,19 +530,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_eq_eq, hXSmt, hYSmt, hTypesEq]
           exact smt_typeof_eq_self_ne_none_of_ne_none hYNN)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadPlus : g = Term.UOp UserOp.plus
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.plus x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -694,19 +585,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           · rw [typeof_plus_eq, hXSmt, hYSmt, hXTy, hYTy]
             simp [__eo_to_smt_type,
               __smtx_typeof_arith_overload_op_2])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadNeg : g = Term.UOp UserOp.neg
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.neg x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -759,19 +640,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           · rw [typeof_neg_eq, hXSmt, hYSmt, hXTy, hYTy]
             simp [__eo_to_smt_type,
               __smtx_typeof_arith_overload_op_2])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadMult : g = Term.UOp UserOp.mult
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.mult x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -824,19 +695,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           · rw [typeof_mult_eq, hXSmt, hYSmt, hXTy, hYTy]
             simp [__eo_to_smt_type,
               __smtx_typeof_arith_overload_op_2])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadLt : g = Term.UOp UserOp.lt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.lt x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -867,19 +728,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_bool_non_none_of_eo_typeof_lt_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadLeq : g = Term.UOp UserOp.leq
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.leq x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -910,19 +761,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_bool_non_none_of_eo_typeof_lt_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadGt : g = Term.UOp UserOp.gt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.gt x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -953,19 +794,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_bool_non_none_of_eo_typeof_lt_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadGeq : g = Term.UOp UserOp.geq
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.geq x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -996,19 +827,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_bool_non_none_of_eo_typeof_lt_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadDiv : g = Term.UOp UserOp.div
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.div x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1046,19 +867,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_div_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [__eo_to_smt_type, native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadMod : g = Term.UOp UserOp.mod
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.mod x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1096,19 +907,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_mod_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [__eo_to_smt_type, native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadDivisible : g = Term.UOp UserOp.divisible
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.divisible x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1146,19 +947,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_divisible_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [__eo_to_smt_type, native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadDivTotal : g = Term.UOp UserOp.div_total
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.div_total x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1196,19 +987,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_div_total_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [__eo_to_smt_type, native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadModTotal : g = Term.UOp UserOp.mod_total
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.mod_total x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1246,19 +1027,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               Y hYTrans
           rw [typeof_mod_total_eq, hXSmt, hYSmt, hArgTy.1, hArgTy.2]
           simp [__eo_to_smt_type, native_ite, native_Teq])
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadQdiv : g = Term.UOp UserOp.qdiv
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.qdiv x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1289,19 +1060,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_real_non_none_of_eo_typeof_qdiv_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadQdivTotal : g = Term.UOp UserOp.qdiv_total
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.qdiv_total x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1332,19 +1093,46 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_arith_ret_real_non_none_of_eo_typeof_qdiv_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadConcat : g = Term.UOp UserOp.concat
-  · subst g
-    exact
+        hRecX1
+        hRecA
+
+/-- Substitution preservation for `F = (g x1) a` with `g` a bit-vector operator. -/
+private theorem substitute_simul_apply_apply_bv_head_preserves
+    {isRename : Bool}
+    (g x1 a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply (Term.Apply g x1) a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      Term.Apply g x1 = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      g = Term.UOp UserOp.concat ∨ g = Term.UOp UserOp.bvand ∨ g = Term.UOp UserOp.bvor ∨
+        g = Term.UOp UserOp.bvnand ∨ g = Term.UOp UserOp.bvnor ∨ g = Term.UOp UserOp.bvxor ∨
+        g = Term.UOp UserOp.bvxnor ∨ g = Term.UOp UserOp.bvadd ∨ g = Term.UOp UserOp.bvmul ∨
+        g = Term.UOp UserOp.bvudiv ∨ g = Term.UOp UserOp.bvurem ∨ g = Term.UOp UserOp.bvsub ∨
+        g = Term.UOp UserOp.bvsdiv ∨ g = Term.UOp UserOp.bvsrem ∨ g = Term.UOp UserOp.bvsmod ∨
+        g = Term.UOp UserOp.bvshl ∨ g = Term.UOp UserOp.bvlshr ∨ g = Term.UOp UserOp.bvashr ∨
+        g = Term.UOp UserOp.bvcomp ∨ g = Term.UOp UserOp.bvult ∨ g = Term.UOp UserOp.bvule ∨
+        g = Term.UOp UserOp.bvugt ∨ g = Term.UOp UserOp.bvuge ∨ g = Term.UOp UserOp.bvslt ∨
+        g = Term.UOp UserOp.bvsle ∨ g = Term.UOp UserOp.bvsgt ∨ g = Term.UOp UserOp.bvsge ∨
+        g = Term.UOp UserOp.bvuaddo ∨ g = Term.UOp UserOp.bvsaddo ∨ g = Term.UOp UserOp.bvumulo ∨
+        g = Term.UOp UserOp.bvsmulo ∨ g = Term.UOp UserOp.bvusubo ∨ g = Term.UOp UserOp.bvssubo ∨
+        g = Term.UOp UserOp.bvsdivo ∨ g = Term.UOp UserOp.bvultbv ∨ g = Term.UOp UserOp.bvsltbv)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply (Term.Apply g x1) a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs := by
+  have hRecX1 := fun hXTrans hXTy =>
+    hRec (G := x1) (bvs' := bvs) (by simp <;> omega) hXsEnv hBvsEnv hXTrans hTs hActuals hXTy
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.concat x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1377,19 +1165,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_concat_non_none_of_eo_typeof_concat_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvand : g = Term.UOp UserOp.bvand
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvand x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1426,19 +1204,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_bv_binop_non_none_of_eo_typeof_bvand_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvor : g = Term.UOp UserOp.bvor
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvor x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -1475,19 +1243,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_bv_binop_non_none_of_eo_typeof_bvand_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvnand : g = Term.UOp UserOp.bvnand
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvnand SmtTerm.bvnand x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1496,19 +1254,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvnor : g = Term.UOp UserOp.bvnor
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvnor SmtTerm.bvnor x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1517,19 +1265,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvxor : g = Term.UOp UserOp.bvxor
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvxor SmtTerm.bvxor x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1538,19 +1276,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvxnor : g = Term.UOp UserOp.bvxnor
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvxnor SmtTerm.bvxnor x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1559,19 +1287,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvadd : g = Term.UOp UserOp.bvadd
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvadd SmtTerm.bvadd x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1580,19 +1298,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvmul : g = Term.UOp UserOp.bvmul
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvmul SmtTerm.bvmul x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1601,19 +1309,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvudiv : g = Term.UOp UserOp.bvudiv
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvudiv SmtTerm.bvudiv x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1622,19 +1320,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvurem : g = Term.UOp UserOp.bvurem
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvurem SmtTerm.bvurem x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1643,19 +1331,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsub : g = Term.UOp UserOp.bvsub
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsub SmtTerm.bvsub x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1664,19 +1342,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsdiv : g = Term.UOp UserOp.bvsdiv
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsdiv SmtTerm.bvsdiv x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1685,19 +1353,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsrem : g = Term.UOp UserOp.bvsrem
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsrem SmtTerm.bvsrem x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1706,19 +1364,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsmod : g = Term.UOp UserOp.bvsmod
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsmod SmtTerm.bvsmod x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1727,19 +1375,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvshl : g = Term.UOp UserOp.bvshl
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvshl SmtTerm.bvshl x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1748,19 +1386,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvlshr : g = Term.UOp UserOp.bvlshr
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvlshr SmtTerm.bvlshr x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1769,19 +1397,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvashr : g = Term.UOp UserOp.bvashr
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvashr SmtTerm.bvashr x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -1790,19 +1408,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => by rw [__smtx_typeof.eq_def])
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvcomp : g = Term.UOp UserOp.bvcomp
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvcomp SmtTerm.bvcomp __eo_typeof_bvcomp
         (SmtType.BitVec 1) x1 a xs ts bvs
@@ -1814,19 +1422,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvcomp_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvult : g = Term.UOp UserOp.bvult
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvult SmtTerm.bvult __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1838,19 +1436,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvule : g = Term.UOp UserOp.bvule
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvule SmtTerm.bvule __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1862,19 +1450,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvugt : g = Term.UOp UserOp.bvugt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvugt SmtTerm.bvugt __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1886,19 +1464,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvuge : g = Term.UOp UserOp.bvuge
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvuge SmtTerm.bvuge __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1910,19 +1478,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvslt : g = Term.UOp UserOp.bvslt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvslt SmtTerm.bvslt __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1934,19 +1492,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsle : g = Term.UOp UserOp.bvsle
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsle SmtTerm.bvsle __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1958,19 +1506,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsgt : g = Term.UOp UserOp.bvsgt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsgt SmtTerm.bvsgt __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -1982,19 +1520,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsge : g = Term.UOp UserOp.bvsge
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsge SmtTerm.bvsge __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2006,19 +1534,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvuaddo : g = Term.UOp UserOp.bvuaddo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvuaddo SmtTerm.bvuaddo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2030,19 +1548,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsaddo : g = Term.UOp UserOp.bvsaddo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsaddo SmtTerm.bvsaddo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2054,19 +1562,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvumulo : g = Term.UOp UserOp.bvumulo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvumulo SmtTerm.bvumulo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2078,19 +1576,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsmulo : g = Term.UOp UserOp.bvsmulo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsmulo SmtTerm.bvsmulo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2102,19 +1590,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvusubo : g = Term.UOp UserOp.bvusubo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvusubo SmtTerm.bvusubo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2126,19 +1604,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvssubo : g = Term.UOp UserOp.bvssubo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvssubo SmtTerm.bvssubo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2150,19 +1618,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsdivo : g = Term.UOp UserOp.bvsdivo
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_bv_binop_ret_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsdivo SmtTerm.bvsdivo __eo_typeof_bvult
         SmtType.Bool x1 a xs ts bvs
@@ -2174,19 +1632,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun h => eo_typeof_bvult_arg_types_of_ne_stuck h)
         (by simp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvultbv : g = Term.UOp UserOp.bvultbv
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvultbv x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2228,19 +1676,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               SmtTerm.bvult
               (fun X Y => by rw [__smtx_typeof.eq_def])
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadBvsltbv : g = Term.UOp UserOp.bvsltbv
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvsltbv x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2282,19 +1720,46 @@ private theorem substitute_simul_apply_apply_head_preserves
               SmtTerm.bvslt
               (fun X Y => by rw [__smtx_typeof.eq_def])
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSelect : g = Term.UOp UserOp.select
-  · subst g
-    exact
+        hRecX1
+        hRecA
+
+/-- Substitution preservation for `F = (g x1) a` with `g` an array, string, regular expression,
+sequence or set operator, or one of their skolems. -/
+private theorem substitute_simul_apply_apply_string_set_head_preserves
+    {isRename : Bool}
+    (g x1 a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply (Term.Apply g x1) a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      Term.Apply g x1 = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      g = Term.UOp UserOp.select ∨ g = Term.UOp UserOp.str_concat ∨
+        g = Term.UOp UserOp.str_contains ∨ g = Term.UOp UserOp.str_prefixof ∨
+        g = Term.UOp UserOp.str_suffixof ∨ g = Term.UOp UserOp.str_at ∨ g = Term.UOp UserOp.str_lt ∨
+        g = Term.UOp UserOp.str_leq ∨ g = Term.UOp UserOp.re_range ∨ g = Term.UOp UserOp.re_concat ∨
+        g = Term.UOp UserOp.re_inter ∨ g = Term.UOp UserOp.re_union ∨ g = Term.UOp UserOp.re_diff ∨
+        g = Term.UOp UserOp.str_in_re ∨ g = Term.UOp UserOp.seq_nth ∨
+        g = Term.UOp UserOp.set_union ∨ g = Term.UOp UserOp.set_inter ∨
+        g = Term.UOp UserOp.set_minus ∨ g = Term.UOp UserOp.set_member ∨
+        g = Term.UOp UserOp.set_subset ∨ g = Term.UOp UserOp._at_sets_deq_diff ∨
+        g = Term.UOp UserOp._at_strings_deq_diff ∨ g = Term.UOp UserOp._at_strings_stoi_result ∨
+        g = Term.UOp UserOp._at_strings_itos_result ∨ g = Term.UOp UserOp._at_array_deq_diff ∨
+        g = Term.UOp UserOp._at_from_bools ∨ g = Term.UOp UserOp._at_strings_num_occur)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply (Term.Apply g x1) a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs := by
+  have hRecX1 := fun hXTrans hXTy =>
+    hRec (G := x1) (bvs' := bvs) (by simp <;> omega) hXsEnv hBvsEnv hXTrans hTs hActuals hXTy
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.select x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2325,19 +1790,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_select_non_none_of_eo_typeof_select_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrConcat : g = Term.UOp UserOp.str_concat
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.str_concat x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2375,19 +1830,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_str_concat_non_none_of_eo_typeof_str_concat_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrContains : g = Term.UOp UserOp.str_contains
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck_arg_type_eq
         UserOp.str_contains x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2426,53 +1871,23 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_str_contains_non_none_of_eo_typeof_str_contains_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrPrefixof : g = Term.UOp UserOp.str_prefixof
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_str_prefixof_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrSuffixof : g = Term.UOp UserOp.str_suffixof
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_str_suffixof_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrAt : g = Term.UOp UserOp.str_at
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.str_at x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2508,19 +1923,9 @@ private theorem substitute_simul_apply_apply_head_preserves
           exact
             smt_str_at_non_none_of_eo_typeof_str_at_ne_stuck
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrLt : g = Term.UOp UserOp.str_lt
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.str_lt x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2561,19 +1966,9 @@ private theorem substitute_simul_apply_apply_head_preserves
               SmtTerm.str_lt
               (fun X Y => typeof_str_lt_eq X Y)
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrLeq : g = Term.UOp UserOp.str_leq
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_binary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.str_leq x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2614,37 +2009,17 @@ private theorem substitute_simul_apply_apply_head_preserves
               SmtTerm.str_leq
               (fun X Y => typeof_str_leq_eq X Y)
               X Y hXTrans hYTrans hApp)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadReRange : g = Term.UOp UserOp.re_range
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_re_range_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadReConcat : g = Term.UOp UserOp.re_concat
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_reglan_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.re_concat SmtTerm.re_concat x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2653,19 +2028,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_re_concat_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadReInter : g = Term.UOp UserOp.re_inter
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_reglan_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.re_inter SmtTerm.re_inter x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2674,19 +2039,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_re_inter_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadReUnion : g = Term.UOp UserOp.re_union
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_reglan_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.re_union SmtTerm.re_union x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2695,19 +2050,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_re_union_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadReDiff : g = Term.UOp UserOp.re_diff
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_reglan_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.re_diff SmtTerm.re_diff x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2716,55 +2061,25 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_re_diff_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStrInRe : g = Term.UOp UserOp.str_in_re
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_str_in_re_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSeqNth : g = Term.UOp UserOp.seq_nth
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_seq_nth_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetUnion : g = Term.UOp UserOp.set_union
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_set_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_union SmtTerm.set_union x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2773,19 +2088,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_set_union_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetInter : g = Term.UOp UserOp.set_inter
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_set_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_inter SmtTerm.set_inter x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2794,19 +2099,9 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_set_inter_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetMinus : g = Term.UOp UserOp.set_minus
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_set_binop_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_minus SmtTerm.set_minus x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -2815,178 +2110,159 @@ private theorem substitute_simul_apply_apply_head_preserves
         (fun X Y => by rfl)
         (fun X Y => typeof_set_minus_eq X Y)
         (fun X Y => by rfl)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetMember : g = Term.UOp UserOp.set_member
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_set_member_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetSubset : g = Term.UOp UserOp.set_subset
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_set_subset_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadSetsDeqDiff : g = Term.UOp UserOp._at_sets_deq_diff
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_sets_deq_diff_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStringsDeqDiff : g = Term.UOp UserOp._at_strings_deq_diff
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_strings_deq_diff_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStringsStoiResult : g = Term.UOp UserOp._at_strings_stoi_result
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_strings_stoi_result_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStringsItosResult : g = Term.UOp UserOp._at_strings_itos_result
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_strings_itos_result_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-          (G := a) (bvs' := bvs)
-          (by simp)
-          hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadArrayDeqDiff : g = Term.UOp UserOp._at_array_deq_diff
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_array_deq_diff_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadFromBools : g = Term.UOp UserOp._at_from_bools
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_from_bools_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadStringsNumOccur : g = Term.UOp UserOp._at_strings_num_occur
-  · subst g
-    exact
+        hRecX1
+        hRecA
+  · exact
       substitute_simul_strings_num_occur_preserves_type_and_translation_of_typeof_ne_stuck
         x1 a xs ts bvs
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
+
+/-- Substitution preservation for `F = (g x1) a`, dispatched on the operator `g`. -/
+private theorem substitute_simul_apply_apply_head_preserves
+    {isRename : Bool}
+    (g x1 a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply (Term.Apply g x1) a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      Term.Apply g x1 = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hSpine : ¬ TranslationProofs.IsLamSpine (Term.Apply (Term.Apply g x1) a))
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply (Term.Apply g x1) a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply (Term.Apply g x1) a) xs ts bvs := by
+  have hRecX1 := fun hXTrans hXTy =>
+    hRec (G := x1) (bvs' := bvs) (by simp <;> omega) hXsEnv hBvsEnv hXTrans hTs hActuals hXTy
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  by_cases hBoolArith :
+      g = Term.UOp UserOp.and ∨ g = Term.UOp UserOp.or ∨ g = Term.UOp UserOp.imp ∨
+        g = Term.UOp UserOp.xor ∨ g = Term.UOp UserOp.eq ∨ g = Term.UOp UserOp.plus ∨
+        g = Term.UOp UserOp.neg ∨ g = Term.UOp UserOp.mult ∨ g = Term.UOp UserOp.lt ∨
+        g = Term.UOp UserOp.leq ∨ g = Term.UOp UserOp.gt ∨ g = Term.UOp UserOp.geq ∨
+        g = Term.UOp UserOp.div ∨ g = Term.UOp UserOp.mod ∨ g = Term.UOp UserOp.divisible ∨
+        g = Term.UOp UserOp.div_total ∨ g = Term.UOp UserOp.mod_total ∨ g = Term.UOp UserOp.qdiv ∨
+        g = Term.UOp UserOp.qdiv_total
+  · exact substitute_simul_apply_apply_bool_arith_head_preserves
+      g x1 a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hBoolArith hRec
+  simp only [not_or] at hBoolArith
+  obtain ⟨hHeadAnd, hHeadOr, hHeadImp, hHeadXor, hHeadEq, hHeadPlus, hHeadNeg, hHeadMult, hHeadLt,
+    hHeadLeq, hHeadGt, hHeadGeq, hHeadDiv, hHeadMod, hHeadDivisible, hHeadDivTotal, hHeadModTotal,
+    hHeadQdiv, hHeadQdivTotal⟩ := hBoolArith
+  by_cases hBv :
+      g = Term.UOp UserOp.concat ∨ g = Term.UOp UserOp.bvand ∨ g = Term.UOp UserOp.bvor ∨
+        g = Term.UOp UserOp.bvnand ∨ g = Term.UOp UserOp.bvnor ∨ g = Term.UOp UserOp.bvxor ∨
+        g = Term.UOp UserOp.bvxnor ∨ g = Term.UOp UserOp.bvadd ∨ g = Term.UOp UserOp.bvmul ∨
+        g = Term.UOp UserOp.bvudiv ∨ g = Term.UOp UserOp.bvurem ∨ g = Term.UOp UserOp.bvsub ∨
+        g = Term.UOp UserOp.bvsdiv ∨ g = Term.UOp UserOp.bvsrem ∨ g = Term.UOp UserOp.bvsmod ∨
+        g = Term.UOp UserOp.bvshl ∨ g = Term.UOp UserOp.bvlshr ∨ g = Term.UOp UserOp.bvashr ∨
+        g = Term.UOp UserOp.bvcomp ∨ g = Term.UOp UserOp.bvult ∨ g = Term.UOp UserOp.bvule ∨
+        g = Term.UOp UserOp.bvugt ∨ g = Term.UOp UserOp.bvuge ∨ g = Term.UOp UserOp.bvslt ∨
+        g = Term.UOp UserOp.bvsle ∨ g = Term.UOp UserOp.bvsgt ∨ g = Term.UOp UserOp.bvsge ∨
+        g = Term.UOp UserOp.bvuaddo ∨ g = Term.UOp UserOp.bvsaddo ∨ g = Term.UOp UserOp.bvumulo ∨
+        g = Term.UOp UserOp.bvsmulo ∨ g = Term.UOp UserOp.bvusubo ∨ g = Term.UOp UserOp.bvssubo ∨
+        g = Term.UOp UserOp.bvsdivo ∨ g = Term.UOp UserOp.bvultbv ∨ g = Term.UOp UserOp.bvsltbv
+  · exact substitute_simul_apply_apply_bv_head_preserves
+      g x1 a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hBv hRec
+  simp only [not_or] at hBv
+  obtain ⟨hHeadConcat, hHeadBvand, hHeadBvor, hHeadBvnand, hHeadBvnor, hHeadBvxor, hHeadBvxnor,
+    hHeadBvadd, hHeadBvmul, hHeadBvudiv, hHeadBvurem, hHeadBvsub, hHeadBvsdiv, hHeadBvsrem,
+    hHeadBvsmod, hHeadBvshl, hHeadBvlshr, hHeadBvashr, hHeadBvcomp, hHeadBvult, hHeadBvule,
+    hHeadBvugt, hHeadBvuge, hHeadBvslt, hHeadBvsle, hHeadBvsgt, hHeadBvsge, hHeadBvuaddo,
+    hHeadBvsaddo, hHeadBvumulo, hHeadBvsmulo, hHeadBvusubo, hHeadBvssubo, hHeadBvsdivo,
+    hHeadBvultbv, hHeadBvsltbv⟩ := hBv
+  by_cases hStringSet :
+      g = Term.UOp UserOp.select ∨ g = Term.UOp UserOp.str_concat ∨
+        g = Term.UOp UserOp.str_contains ∨ g = Term.UOp UserOp.str_prefixof ∨
+        g = Term.UOp UserOp.str_suffixof ∨ g = Term.UOp UserOp.str_at ∨ g = Term.UOp UserOp.str_lt ∨
+        g = Term.UOp UserOp.str_leq ∨ g = Term.UOp UserOp.re_range ∨ g = Term.UOp UserOp.re_concat ∨
+        g = Term.UOp UserOp.re_inter ∨ g = Term.UOp UserOp.re_union ∨ g = Term.UOp UserOp.re_diff ∨
+        g = Term.UOp UserOp.str_in_re ∨ g = Term.UOp UserOp.seq_nth ∨
+        g = Term.UOp UserOp.set_union ∨ g = Term.UOp UserOp.set_inter ∨
+        g = Term.UOp UserOp.set_minus ∨ g = Term.UOp UserOp.set_member ∨
+        g = Term.UOp UserOp.set_subset ∨ g = Term.UOp UserOp._at_sets_deq_diff ∨
+        g = Term.UOp UserOp._at_strings_deq_diff ∨ g = Term.UOp UserOp._at_strings_stoi_result ∨
+        g = Term.UOp UserOp._at_strings_itos_result ∨ g = Term.UOp UserOp._at_array_deq_diff ∨
+        g = Term.UOp UserOp._at_from_bools ∨ g = Term.UOp UserOp._at_strings_num_occur
+  · exact substitute_simul_apply_apply_string_set_head_preserves
+      g x1 a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hStringSet hRec
+  simp only [not_or] at hStringSet
+  obtain ⟨hHeadSelect, hHeadStrConcat, hHeadStrContains, hHeadStrPrefixof, hHeadStrSuffixof,
+    hHeadStrAt, hHeadStrLt, hHeadStrLeq, hHeadReRange, hHeadReConcat, hHeadReInter, hHeadReUnion,
+    hHeadReDiff, hHeadStrInRe, hHeadSeqNth, hHeadSetUnion, hHeadSetInter, hHeadSetMinus,
+    hHeadSetMember, hHeadSetSubset, hHeadSetsDeqDiff, hHeadStringsDeqDiff, hHeadStringsStoiResult,
+    hHeadStringsItosResult, hHeadArrayDeqDiff, hHeadFromBools, hHeadStringsNumOccur⟩ := hStringSet
   by_cases hHeadIte : ∃ c, g = Term.Apply (Term.UOp UserOp.ite) c
   · rcases hHeadIte with ⟨c, rfl⟩
     exact
@@ -2999,16 +2275,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := c) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hCTrans hTs hActuals hCTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadBvite : ∃ c, g = Term.Apply (Term.UOp UserOp.bvite) c
   · rcases hHeadBvite with ⟨c, rfl⟩
     exact
@@ -3021,16 +2289,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := c) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hCTrans hTs hActuals hCTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStore : ∃ arr, g = Term.Apply (Term.UOp UserOp.store) arr
   · rcases hHeadStore with ⟨arr, rfl⟩
     exact
@@ -3043,16 +2303,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := arr) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hArrTrans hTs hActuals hArrTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrSubstr : ∃ s, g = Term.Apply (Term.UOp UserOp.str_substr) s
   · rcases hHeadStrSubstr with ⟨s, rfl⟩
     exact
@@ -3065,16 +2317,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrReplace : ∃ s, g = Term.Apply (Term.UOp UserOp.str_replace) s
   · rcases hHeadStrReplace with ⟨s, rfl⟩
     exact
@@ -3087,16 +2331,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+          hRecA
   by_cases hHeadStrReplaceAll : ∃ s, g = Term.Apply (Term.UOp UserOp.str_replace_all) s
   · rcases hHeadStrReplaceAll with ⟨s, rfl⟩
     exact
@@ -3109,16 +2345,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrIndexof : ∃ s, g = Term.Apply (Term.UOp UserOp.str_indexof) s
   · rcases hHeadStrIndexof with ⟨s, rfl⟩
     exact
@@ -3131,16 +2359,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrUpdate : ∃ s, g = Term.Apply (Term.UOp UserOp.str_update) s
   · rcases hHeadStrUpdate with ⟨s, rfl⟩
     exact
@@ -3153,16 +2373,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrReplaceRe : ∃ s, g = Term.Apply (Term.UOp UserOp.str_replace_re) s
   · rcases hHeadStrReplaceRe with ⟨s, rfl⟩
     exact
@@ -3175,16 +2387,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrReplaceReAll : ∃ s, g = Term.Apply (Term.UOp UserOp.str_replace_re_all) s
   · rcases hHeadStrReplaceReAll with ⟨s, rfl⟩
     exact
@@ -3197,16 +2401,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadStrIndexofRe : ∃ s, g = Term.Apply (Term.UOp UserOp.str_indexof_re) s
   · rcases hHeadStrIndexofRe with ⟨s, rfl⟩
     exact
@@ -3219,16 +2415,8 @@ private theorem substitute_simul_apply_apply_head_preserves
             (G := s) (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadSetInsert : g = Term.UOp UserOp.set_insert
   · subst g
     exact
@@ -3237,14 +2425,8 @@ private theorem substitute_simul_apply_apply_head_preserves
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec (G := x1) (bvs' := bvs) (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadTuple : g = Term.UOp UserOp.tuple
   · subst g
     exact
@@ -3253,16 +2435,8 @@ private theorem substitute_simul_apply_apply_head_preserves
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadForall : g = Term.UOp UserOp.forall
   · subst g
     exfalso
@@ -3317,16 +2491,8 @@ private theorem substitute_simul_apply_apply_head_preserves
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hHeadTupleUpdate : ∃ idx, g = Term.UOp1 UserOp1.tuple_update idx
   · rcases hHeadTupleUpdate with ⟨idx, rfl⟩
     exact
@@ -3335,16 +2501,8 @@ private theorem substitute_simul_apply_apply_head_preserves
         hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
         hFTrans hTy
-        (fun hXTrans hXTy =>
-          hRec
-            (G := x1) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecX1
+        hRecA
   by_cases hStringSkolem :
     g =
         Term.UOp UserOp._at_strings_num_occur_re ∨
@@ -3376,16 +2534,8 @@ private theorem substitute_simul_apply_apply_head_preserves
           hXsEnv hBvsEnv hTs
           (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
           hFTrans hTy
-          (fun hXTrans hXTy =>
-            hRec
-              (G := x1) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+          hRecX1
+          hRecA
     · rcases hOccurIndex with ⟨s, rfl⟩
       exact
         substitute_simul_strings_occur_index_preserves_type_and_translation_of_typeof_ne_stuck
@@ -3397,16 +2547,8 @@ private theorem substitute_simul_apply_apply_head_preserves
               (G := s) (bvs' := bvs)
               (by simp <;> omega)
               hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-          (fun hXTrans hXTy =>
-            hRec
-              (G := x1) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+          hRecX1
+          hRecA
     · rcases hOccurIndexRe with ⟨s, rfl⟩
       exact
         substitute_simul_strings_occur_index_re_preserves_type_and_translation_of_typeof_ne_stuck
@@ -3418,16 +2560,8 @@ private theorem substitute_simul_apply_apply_head_preserves
               (G := s) (bvs' := bvs)
               (by simp <;> omega)
               hXsEnv hBvsEnv hSTrans hTs hActuals hSTy)
-          (fun hXTrans hXTy =>
-            hRec
-              (G := x1) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+          hRecX1
+          hRecA
     · rcases hReplaceAllResult with ⟨s, p, rfl⟩
       exact
         substitute_simul_strings_replace_all_result_preserves_type_and_translation_of_typeof_ne_stuck
@@ -3444,16 +2578,8 @@ private theorem substitute_simul_apply_apply_head_preserves
               (G := p) (bvs' := bvs)
               (by simp <;> omega)
               hXsEnv hBvsEnv hPTrans hTs hActuals hPTy)
-          (fun hXTrans hXTy =>
-            hRec
-              (G := x1) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+          hRecX1
+          hRecA
     · rcases hReplaceReAllResult with ⟨s, p, rfl⟩
       exact
         substitute_simul_strings_replace_re_all_result_preserves_type_and_translation_of_typeof_ne_stuck
@@ -3470,16 +2596,8 @@ private theorem substitute_simul_apply_apply_head_preserves
               (G := p) (bvs' := bvs)
               (by simp <;> omega)
               hXsEnv hBvsEnv hPTrans hTs hActuals hPTy)
-          (fun hXTrans hXTy =>
-            hRec
-              (G := x1) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hXTrans hTs hActuals hXTy)
-          (fun hATrans hATy =>
-            hRec
-              (G := a) (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+          hRecX1
+          hRecA
   have hHeadStringsNumOccurRe :
       g ≠ Term.UOp UserOp._at_strings_num_occur_re :=
     fun h => hStringSkolem (Or.inl h)
@@ -3527,11 +2645,7 @@ private theorem substitute_simul_apply_apply_head_preserves
             (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hHeadTrans hTs hActuals hHeadTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecA
         (substitute_simul_apply_apply_var_head_generic_head_typeof_ne_stuck
           name T x1 a xs ts bvs
           hXsEnv hBvsEnv hTs
@@ -3572,11 +2686,7 @@ private theorem substitute_simul_apply_apply_head_preserves
             (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hHeadTrans hTs hActuals hHeadTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecA
         (substitute_simul_apply_apply_atom_base_generic_head_typeof_ne_stuck
           (Term.UConst i U) x1 a xs ts bvs
           hXsEnv hBvsEnv hTs
@@ -3676,11 +2786,7 @@ private theorem substitute_simul_apply_apply_head_preserves
             (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hHeadTrans hTs hActuals hHeadTy)
-       (fun hATrans hATy =>
-         hRec
-           (G := a) (bvs' := bvs)
-           (by simp <;> omega)
-           hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+       hRecA
         (substitute_simul_apply_apply_atom_base_generic_head_typeof_ne_stuck
           (Term.DtCons s d i) x1 a xs ts bvs
           hXsEnv hBvsEnv hTs
@@ -3843,11 +2949,7 @@ private theorem substitute_simul_apply_apply_head_preserves
             (bvs' := bvs)
             (by simp <;> omega)
             hXsEnv hBvsEnv hHeadTrans hTs hActuals hHeadTy)
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+        hRecA
         hTy
   exact
     substitute_simul_apply_apply_branch_residual_preserves_type_and_translation_of_typeof_ne_stuck
@@ -3865,15 +2967,11 @@ private theorem substitute_simul_apply_apply_head_preserves
           (bvs' := bvs)
           (by simp <;> omega)
           hXsEnv hBvsEnv hHeadTrans hTs hActuals hHeadTy)
-      (fun hATrans hATy =>
-        hRec
-          (G := a) (bvs' := bvs)
-          (by simp <;> omega)
-          hXsEnv hBvsEnv hATrans hTs hActuals hATy)
+      hRecA
       hTy
 
-/-- Substitution preservation for `F = f a` with `f` an operator, a selector or `Stuck`. -/
-private theorem substitute_simul_special_head_preserves
+/-- Substitution preservation for `F = f a` with `f` a unary Boolean or arithmetic operator. -/
+private theorem substitute_simul_unary_bool_arith_head_preserves
     {isRename : Bool}
     (f a xs ts bvs : Term)
     {xsVars bvsVars : List EoVarKey}
@@ -3886,20 +2984,19 @@ private theorem substitute_simul_special_head_preserves
       __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
     (hBinder : ¬ ∃ q v vs,
       f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
-    (hHeadSpecial :
-      (∃ op, f = Term.UOp op) ∨
-        (∃ op x, f = Term.UOp1 op x) ∨
-        (∃ op x y, f = Term.UOp2 op x y) ∨
-        (∃ op w x y, f = Term.UOp3 op w x y) ∨
-        (∃ s d i j, f = Term.DtSel s d i j) ∨
-        f = Term.Stuck)
+    (hHead :
+      f = Term.UOp UserOp.not ∨ f = Term.UOp UserOp.abs ∨ f = Term.UOp UserOp.to_real ∨
+        f = Term.UOp UserOp.to_int ∨ f = Term.UOp UserOp.is_int ∨ f = Term.UOp UserOp.__eoo_neg_2 ∨
+        f = Term.UOp UserOp.int_pow2 ∨ f = Term.UOp UserOp.int_log2 ∨
+        f = Term.UOp UserOp._at_purify ∨ f = Term.UOp UserOp.int_ispow2 ∨
+        f = Term.UOp UserOp._at_int_div_by_zero ∨ f = Term.UOp UserOp._at_mod_by_zero ∨
+        f = Term.UOp UserOp._at_div_by_zero)
     (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
     SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
-  have hEntryTypes : SubstituteSupport.SubstEntryPreservesTypes xs ts :=
-    SubstActualsHaveSmtTypes.entry_eo_type_eq hActuals
-  by_cases hHeadNot : f = Term.UOp UserOp.not
-  · subst f
-    refine ⟨?_, ?_⟩
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · refine ⟨?_, ?_⟩
     · exact
         SubstituteSupport.substitute_simul_unary_op_typeof_eq_of_typeof_ne_stuck
           UserOp.not a xs ts bvs hXsEnv hBvsEnv hTs
@@ -3917,11 +3014,7 @@ private theorem substitute_simul_special_head_preserves
             change __eo_typeof_not (__eo_typeof X) =
               __eo_typeof_not (__eo_typeof Y)
             rw [hXY])
-          (fun hATrans hATy =>
-            (hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy).1)
+          (fun hATrans hATy => (hRecA hATrans hATy).1)
           hTy
     · exact
         SubstituteTranslatabilitySupport.substitute_simul_unary_op_has_smt_translation_of_typeof_ne_stuck
@@ -3940,8 +3033,7 @@ private theorem substitute_simul_special_head_preserves
             have hXBool : __eo_typeof X = Term.Bool := by
               change __eo_typeof_not (__eo_typeof X) ≠
                 Term.Stuck at hApp
-              cases hXTy : __eo_typeof X <;>
-                simp [__eo_typeof_not, hXTy] at hApp ⊢
+              exact eo_typeof_not_arg_bool_of_ne_stuck hApp
             have hXBoolType : RuleProofs.eo_has_bool_type X :=
               RuleProofs.eo_typeof_bool_implies_has_bool_type
                 X hXTrans hXBool
@@ -3949,14 +3041,8 @@ private theorem substitute_simul_special_head_preserves
               (Term.Apply (Term.UOp UserOp.not) X)
               (RuleProofs.eo_has_bool_type_not_of_bool_arg
                 X hXBoolType))
-          (fun hATrans hATy =>
-            (hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy).2)
-  by_cases hHeadAbs : f = Term.UOp UserOp.abs
-  · subst f
-    refine ⟨?_, ?_⟩
+          (fun hATrans hATy => (hRecA hATrans hATy).2)
+  · refine ⟨?_, ?_⟩
     · exact
         SubstituteSupport.substitute_simul_unary_op_typeof_eq_of_typeof_ne_stuck
           UserOp.abs a xs ts bvs hXsEnv hBvsEnv hTs
@@ -3974,11 +3060,7 @@ private theorem substitute_simul_special_head_preserves
             change __eo_typeof_abs (__eo_typeof X) =
               __eo_typeof_abs (__eo_typeof Y)
             rw [hXY])
-          (fun hATrans hATy =>
-            (hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy).1)
+          (fun hATrans hATy => (hRecA hATrans hATy).1)
           hTy
     · exact
         SubstituteTranslatabilitySupport.substitute_simul_unary_op_has_smt_translation_of_typeof_ne_stuck
@@ -4025,14 +3107,8 @@ private theorem substitute_simul_special_head_preserves
                 rfl
               simp [__smtx_typeof_arith_overload_op_1,
                 hSmtArg])
-          (fun hATrans hATy =>
-            (hRec
-              (G := a) (bvs' := bvs)
-              (by simp)
-              hXsEnv hBvsEnv hATrans hTs hActuals hATy).2)
-  by_cases hHeadToReal : f = Term.UOp UserOp.to_real
-  · subst f
-    exact
+          (fun hATrans hATy => (hRecA hATrans hATy).2)
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.to_real a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -4069,14 +3145,8 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgInt]
             rfl
           simp [hSmtArg, native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadToInt : f = Term.UOp UserOp.to_int
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.to_int a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -4118,14 +3188,8 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgReal]
             rfl
           simp [hSmtArg, native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadIsInt : f = Term.UOp UserOp.is_int
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.is_int a xs ts bvs hXsEnv hBvsEnv hTs
         (fun q v vs hEq => hBinder ⟨q, v, vs, hEq⟩)
@@ -4167,14 +3231,8 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgReal]
             rfl
           simp [hSmtArg, native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadUneg : f = Term.UOp UserOp.__eoo_neg_2
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.__eoo_neg_2 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4228,15 +3286,8 @@ private theorem substitute_simul_special_head_preserves
               rfl
             simp [__smtx_typeof_arith_overload_op_1,
               hSmtArg])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadPow2 : f = Term.UOp UserOp.int_pow2
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.int_pow2 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4277,15 +3328,8 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgInt]
             rfl
           simp [hSmtArg, native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals hATy)
-  by_cases hHeadLog2 : f = Term.UOp UserOp.int_log2
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.int_log2 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4326,16 +3370,8 @@ private theorem substitute_simul_special_head_preserves
             rw [hXMatch, hArgInt]
             rfl
           simp [hSmtArg, native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs hActuals
-            hATy)
-  by_cases hHeadPurify : f = Term.UOp UserOp._at_purify
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_purify a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4367,16 +3403,8 @@ private theorem substitute_simul_special_head_preserves
           rw [typeof_at_purify_eq]
           simpa [RuleProofs.eo_has_smt_translation]
             using hXTrans)
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs
-            hActuals hATy)
-  by_cases hHeadIntIspow2 : f = Term.UOp UserOp.int_ispow2
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.int_ispow2 a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4441,16 +3469,8 @@ private theorem substitute_simul_special_head_preserves
             __smtx_typeof_eq,
             __smtx_typeof_guard,
             native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-             (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs
-            hActuals hATy)
-  by_cases hHeadIntDivByZero : f = Term.UOp UserOp._at_int_div_by_zero
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_int_div_by_zero
         a xs ts bvs hXsEnv hBvsEnv hTs
@@ -4504,16 +3524,8 @@ private theorem substitute_simul_special_head_preserves
             rfl
           simp [hSmtArg, typeof_numeral_eq,
             native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-             (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs
-            hActuals hATy)
-  by_cases hHeadModByZero : f = Term.UOp UserOp._at_mod_by_zero
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_mod_by_zero
         a xs ts bvs hXsEnv hBvsEnv hTs
@@ -4568,16 +3580,8 @@ private theorem substitute_simul_special_head_preserves
           simp [hSmtArg,
             typeof_numeral_eq,
             native_ite, native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-             (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs
-            hActuals hATy)
-  by_cases hHeadQDivByZero : f = Term.UOp UserOp._at_div_by_zero
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_div_by_zero
         a xs ts bvs hXsEnv hBvsEnv hTs
@@ -4645,16 +3649,33 @@ private theorem substitute_simul_special_head_preserves
             hRatTy]
           simp [
             __smtx_typeof_arith_overload_op_2_ret])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans hTs
-            hActuals hATy)
-  by_cases hHeadBvnot : f = Term.UOp UserOp.bvnot
-  · subst f
-    exact
+        hRecA
+
+/-- Substitution preservation for `F = f a` with `f` a unary bit-vector operator. -/
+private theorem substitute_simul_unary_bv_head_preserves
+    {isRename : Bool}
+    (f a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply f a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      f = Term.UOp UserOp.bvnot ∨ f = Term.UOp UserOp.bvneg ∨ f = Term.UOp UserOp.bvnego ∨
+        f = Term.UOp UserOp._at_bvsize ∨ f = Term.UOp UserOp.bvredand ∨
+        f = Term.UOp UserOp.bvredor ∨ f = Term.UOp UserOp.ubv_to_int ∨
+        f = Term.UOp UserOp.sbv_to_int)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvnot a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4703,16 +3724,8 @@ private theorem substitute_simul_special_head_preserves
             ⟨n, hSmtArg⟩
           rw [typeof_bvnot_eq, hSmtArg]
           simp [__smtx_typeof_bv_op_1])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans
-            hTs hActuals hATy)
-  by_cases hHeadBvneg : f = Term.UOp UserOp.bvneg
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvneg a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4762,16 +3775,8 @@ private theorem substitute_simul_special_head_preserves
           rw [typeof_bvneg_eq,
             hSmtArg]
           simp [__smtx_typeof_bv_op_1])
-        (fun hATrans hATy =>
-          hRec
-            (G := a) 
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv hATrans
-            hTs hActuals hATy)
-  by_cases hHeadBvnego : f = Term.UOp UserOp.bvnego
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvnego a xs ts bvs
         hXsEnv hBvsEnv hTs
@@ -4823,17 +3828,8 @@ private theorem substitute_simul_special_head_preserves
             hSmtArg]
           simp [
             __smtx_typeof_bv_op_1_ret])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv
-            hATrans hTs
-            hActuals hATy)
-  by_cases hHeadBvsize : f = Term.UOp UserOp._at_bvsize
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_bvsize
         a xs ts bvs
@@ -4898,17 +3894,8 @@ private theorem substitute_simul_special_head_preserves
             native_ite, native_zleq,
             SmtEval.native_zleq,
             SmtEval.native_nat_to_int])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv
-            hATrans hTs
-            hActuals hATy)
-  by_cases hHeadBvredand : f = Term.UOp UserOp.bvredand
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvredand
         a xs ts bvs
@@ -4973,17 +3960,8 @@ private theorem substitute_simul_special_head_preserves
             native_ite,
             native_nateq,
             SmtEval.native_nateq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv
-            hATrans hTs
-            hActuals hATy)
-  by_cases hHeadBvredor : f = Term.UOp UserOp.bvredor
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.bvredor
         a xs ts bvs
@@ -5049,990 +4027,8 @@ private theorem substitute_simul_special_head_preserves
             native_ite,
             native_nateq,
             SmtEval.native_nateq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv
-            hATrans hTs
-            hActuals hATy)
-  by_cases hHeadStrLen : f = Term.UOp UserOp.str_len
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_len
-        a xs ts bvs
-        hXsEnv hBvsEnv hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v, vs,
-              hEq⟩)
-        hFTrans hTy
-        (fun h =>
-          str_len_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_len
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rcases
-              eo_typeof_str_len_arg_seq_of_ne_stuck
-                hApp with
-            ⟨V, hArg⟩
-          rw [hArg]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_len
-                (__eo_typeof X) =
-              __eo_typeof_str_len
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_len
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_len
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rcases
-              eo_typeof_str_len_arg_seq_of_ne_stuck
-                hApp with
-            ⟨V, hArgEo⟩
-          rcases
-              smt_typeof_eo_to_smt_seq_of_typeof_seq
-                hXTrans
-                hArgEo with
-            ⟨T, hSmtArg⟩
-          rw [typeof_str_len_eq,
-            hSmtArg]
-          simp [
-            __smtx_typeof_seq_op_1_ret])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv hBvsEnv
-            hATrans hTs
-            hActuals hATy)
-  by_cases hHeadStrRev : f = Term.UOp UserOp.str_rev
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_rev
-        a xs ts bvs
-        hXsEnv hBvsEnv hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v, vs,
-              hEq⟩)
-        hFTrans hTy
-        (fun h =>
-          str_rev_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_rev
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rcases
-              eo_typeof_str_rev_arg_seq_of_ne_stuck
-                hApp with
-            ⟨V, hArg⟩
-          rw [hArg]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_rev
-                (__eo_typeof X) =
-              __eo_typeof_str_rev
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_rev
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_rev
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rcases
-              eo_typeof_str_rev_arg_seq_of_ne_stuck
-                hApp with
-            ⟨V, hArgEo⟩
-          rcases
-              smt_typeof_eo_to_smt_seq_of_typeof_seq
-                hXTrans
-                hArgEo with
-            ⟨T, hSmtArg⟩
-          rw [typeof_str_rev_eq,
-            hSmtArg]
-          simp [
-            __smtx_typeof_seq_op_1])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrToInt : f = Term.UOp UserOp.str_to_int
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_to_int
-        a xs ts bvs
-        hXsEnv hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v, vs,
-              hEq⟩)
-        hFTrans hTy
-        (fun h =>
-          str_to_int_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) =
-              __eo_typeof_str_to_code
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_to_int
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [typeof_str_to_int_eq,
-            hSmtArg]
-          simp [native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrToRe : f = Term.UOp UserOp.str_to_re
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_to_re
-        a xs ts bvs
-        hXsEnv
-        hBvsEnv hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v, vs,
-              hEq⟩)
-        hFTrans hTy
-        (fun h =>
-          str_to_re_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_to_re
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_to_re_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_to_re
-                (__eo_typeof X) =
-              __eo_typeof_str_to_re
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_to_re
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_to_re
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_to_re_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [typeof_str_to_re_eq,
-            hSmtArg]
-          simp [native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadReMult : f = Term.UOp UserOp.re_mult
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.re_mult
-        a xs ts bvs
-        hXsEnv
-        hBvsEnv hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v,
-              vs,
-              hEq⟩)
-        hFTrans hTy
-        (fun h =>
-          re_mult_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) =
-              __eo_typeof_re_mult
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.re_mult
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
-              hXTrans
-              hArgEo
-          rw [typeof_re_mult_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrToLower : f = Term.UOp UserOp.str_to_lower
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_to_lower
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_to_lower_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) =
-              __eo_typeof_str_to_lower
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_to_lower
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_to_lower_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrToUpper : f = Term.UOp UserOp.str_to_upper
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_to_upper
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_to_upper_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) =
-              __eo_typeof_str_to_lower
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_to_upper
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_to_lower
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_to_upper_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrToCode : f = Term.UOp UserOp.str_to_code
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_to_code
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_to_code_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) =
-              __eo_typeof_str_to_code
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_to_code
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_to_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_to_code_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrFromCode : f = Term.UOp UserOp.str_from_code
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_from_code
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q, v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_from_code_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_from_code_arg_int_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) =
-              __eo_typeof_str_from_code
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_from_code
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_from_code_arg_int_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_int_of_typeof_int
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_from_code_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrIsDigit : f = Term.UOp UserOp.str_is_digit
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_is_digit
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q,
-              v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_is_digit_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_is_digit
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_is_digit_arg_seq_char_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_is_digit
-                (__eo_typeof X) =
-              __eo_typeof_str_is_digit
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_is_digit
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_is_digit
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_is_digit_arg_seq_char_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_is_digit_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStrFromInt : f = Term.UOp UserOp.str_from_int
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.str_from_int
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q,
-              v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          str_from_int_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_str_from_code_arg_int_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) =
-              __eo_typeof_str_from_code
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.str_from_int
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_str_from_code
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_str_from_code_arg_int_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_int_of_typeof_int
-              hXTrans
-              hArgEo
-          rw [
-            typeof_str_from_int_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadRePlus : f = Term.UOp UserOp.re_plus
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.re_plus
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q,
-              v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          re_plus_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) =
-              __eo_typeof_re_mult
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.re_plus
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
-              hXTrans
-              hArgEo
-          rw [
-            typeof_re_plus_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadReOpt : f = Term.UOp UserOp.re_opt
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.re_opt
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q,
-              v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          re_opt_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) =
-              __eo_typeof_re_mult
-                (__eo_typeof Y)
-          rw [hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.re_opt
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
-              hXTrans
-              hArgEo
-          rw [
-            typeof_re_opt_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadReComp : f = Term.UOp UserOp.re_comp
-  · subst f
-    exact
-      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
-        UserOp.re_comp
-        a xs ts
-        bvs
-        hXsEnv
-        hBvsEnv
-        hTs
-        (fun q v vs hEq =>
-          hBinder
-            ⟨q,
-              v,
-              vs,
-              hEq⟩)
-        hFTrans
-        hTy
-        (fun h =>
-          re_comp_arg_has_smt_translation_of_has_smt_translation h)
-        (fun X hApp => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          rw [
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp]
-          intro h
-          cases h)
-        (fun X Y hXY => by
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) =
-              __eo_typeof_re_mult
-                (__eo_typeof Y)
-          rw [
-            hXY])
-        (fun X hXTrans hApp => by
-          unfold RuleProofs.eo_has_smt_translation
-          change
-            __smtx_typeof
-                (SmtTerm.re_comp
-                  (__eo_to_smt X)) ≠
-              SmtType.None
-          change
-            __eo_typeof_re_mult
-                (__eo_typeof X) ≠
-              Term.Stuck at hApp
-          have hArgEo :=
-            eo_typeof_re_mult_arg_reglan_of_ne_stuck
-              hApp
-          have hSmtArg :=
-            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
-              hXTrans
-              hArgEo
-          rw [
-            typeof_re_comp_eq,
-            hSmtArg]
-          simp [
-            native_ite,
-            native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadUbvToInt : f = Term.UOp UserOp.ubv_to_int
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.ubv_to_int
         a xs ts
@@ -6099,20 +4095,8 @@ private theorem substitute_simul_special_head_preserves
             hSmtArg]
           simp [
             __smtx_typeof_bv_op_1_ret])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadSbvToInt : f = Term.UOp UserOp.sbv_to_int
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.sbv_to_int
         a xs ts
@@ -6179,20 +4163,608 @@ private theorem substitute_simul_special_head_preserves
             hSmtArg]
           simp [
             __smtx_typeof_bv_op_1_ret])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadStringsStoiNonDigit : f = Term.UOp UserOp._at_strings_stoi_non_digit
-  · subst f
-    exact
+        hRecA
+
+/-- Substitution preservation for `F = f a` with `f` a unary string operator. -/
+private theorem substitute_simul_unary_string_head_preserves
+    {isRename : Bool}
+    (f a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply f a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      f = Term.UOp UserOp.str_len ∨ f = Term.UOp UserOp.str_rev ∨ f = Term.UOp UserOp.str_to_int ∨
+        f = Term.UOp UserOp.str_to_re ∨ f = Term.UOp UserOp.str_to_lower ∨
+        f = Term.UOp UserOp.str_to_upper ∨ f = Term.UOp UserOp.str_to_code ∨
+        f = Term.UOp UserOp.str_from_code ∨ f = Term.UOp UserOp.str_is_digit ∨
+        f = Term.UOp UserOp.str_from_int ∨ f = Term.UOp UserOp._at_strings_stoi_non_digit)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_len
+        a xs ts bvs
+        hXsEnv hBvsEnv hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v, vs,
+              hEq⟩)
+        hFTrans hTy
+        (fun h =>
+          str_len_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_len
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rcases
+              eo_typeof_str_len_arg_seq_of_ne_stuck
+                hApp with
+            ⟨V, hArg⟩
+          rw [hArg]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_len
+                (__eo_typeof X) =
+              __eo_typeof_str_len
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_len
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_len
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rcases
+              eo_typeof_str_len_arg_seq_of_ne_stuck
+                hApp with
+            ⟨V, hArgEo⟩
+          rcases
+              smt_typeof_eo_to_smt_seq_of_typeof_seq
+                hXTrans
+                hArgEo with
+            ⟨T, hSmtArg⟩
+          rw [typeof_str_len_eq,
+            hSmtArg]
+          simp [
+            __smtx_typeof_seq_op_1_ret])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_rev
+        a xs ts bvs
+        hXsEnv hBvsEnv hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v, vs,
+              hEq⟩)
+        hFTrans hTy
+        (fun h =>
+          str_rev_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_rev
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rcases
+              eo_typeof_str_rev_arg_seq_of_ne_stuck
+                hApp with
+            ⟨V, hArg⟩
+          rw [hArg]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_rev
+                (__eo_typeof X) =
+              __eo_typeof_str_rev
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_rev
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_rev
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rcases
+              eo_typeof_str_rev_arg_seq_of_ne_stuck
+                hApp with
+            ⟨V, hArgEo⟩
+          rcases
+              smt_typeof_eo_to_smt_seq_of_typeof_seq
+                hXTrans
+                hArgEo with
+            ⟨T, hSmtArg⟩
+          rw [typeof_str_rev_eq,
+            hSmtArg]
+          simp [
+            __smtx_typeof_seq_op_1])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_to_int
+        a xs ts bvs
+        hXsEnv hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v, vs,
+              hEq⟩)
+        hFTrans hTy
+        (fun h =>
+          str_to_int_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) =
+              __eo_typeof_str_to_code
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_to_int
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [typeof_str_to_int_eq,
+            hSmtArg]
+          simp [native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_to_re
+        a xs ts bvs
+        hXsEnv
+        hBvsEnv hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v, vs,
+              hEq⟩)
+        hFTrans hTy
+        (fun h =>
+          str_to_re_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_to_re
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_to_re_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_to_re
+                (__eo_typeof X) =
+              __eo_typeof_str_to_re
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_to_re
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_to_re
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_to_re_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [typeof_str_to_re_eq,
+            hSmtArg]
+          simp [native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_to_lower
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_to_lower_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) =
+              __eo_typeof_str_to_lower
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_to_lower
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_to_lower_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_to_upper
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_to_upper_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) =
+              __eo_typeof_str_to_lower
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_to_upper
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_to_lower
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_to_lower_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_to_upper_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_to_code
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_to_code_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) =
+              __eo_typeof_str_to_code
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_to_code
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_to_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_to_code_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_to_code_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_from_code
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_from_code_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_from_code_arg_int_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) =
+              __eo_typeof_str_from_code
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_from_code
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_from_code_arg_int_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_int_of_typeof_int
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_from_code_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_is_digit
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q,
+              v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_is_digit_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_is_digit
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_is_digit_arg_seq_char_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_is_digit
+                (__eo_typeof X) =
+              __eo_typeof_str_is_digit
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_is_digit
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_is_digit
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_is_digit_arg_seq_char_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_seq_char_of_typeof_seq_char
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_is_digit_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.str_from_int
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q,
+              v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          str_from_int_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_str_from_code_arg_int_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) =
+              __eo_typeof_str_from_code
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.str_from_int
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_str_from_code
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_str_from_code_arg_int_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_int_of_typeof_int
+              hXTrans
+              hArgEo
+          rw [
+            typeof_str_from_int_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp._at_strings_stoi_non_digit
         a xs ts
@@ -6295,20 +4867,291 @@ private theorem substitute_simul_special_head_preserves
           simp [
             native_ite,
             native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadSeqUnit : f = Term.UOp UserOp.seq_unit
-  · subst f
-    exact
+        hRecA
+
+/-- Substitution preservation for `F = f a` with `f` a unary regular expression operator. -/
+private theorem substitute_simul_unary_regex_head_preserves
+    {isRename : Bool}
+    (f a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply f a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      f = Term.UOp UserOp.re_mult ∨ f = Term.UOp UserOp.re_plus ∨ f = Term.UOp UserOp.re_opt ∨
+        f = Term.UOp UserOp.re_comp)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.re_mult
+        a xs ts bvs
+        hXsEnv
+        hBvsEnv hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q, v,
+              vs,
+              hEq⟩)
+        hFTrans hTy
+        (fun h =>
+          re_mult_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) =
+              __eo_typeof_re_mult
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.re_mult
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
+              hXTrans
+              hArgEo
+          rw [typeof_re_mult_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.re_plus
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q,
+              v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          re_plus_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) =
+              __eo_typeof_re_mult
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.re_plus
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
+              hXTrans
+              hArgEo
+          rw [
+            typeof_re_plus_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.re_opt
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q,
+              v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          re_opt_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) =
+              __eo_typeof_re_mult
+                (__eo_typeof Y)
+          rw [hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.re_opt
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
+              hXTrans
+              hArgEo
+          rw [
+            typeof_re_opt_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+  · exact
+      substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
+        UserOp.re_comp
+        a xs ts
+        bvs
+        hXsEnv
+        hBvsEnv
+        hTs
+        (fun q v vs hEq =>
+          hBinder
+            ⟨q,
+              v,
+              vs,
+              hEq⟩)
+        hFTrans
+        hTy
+        (fun h =>
+          re_comp_arg_has_smt_translation_of_has_smt_translation h)
+        (fun X hApp => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          rw [
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp]
+          intro h
+          cases h)
+        (fun X Y hXY => by
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) =
+              __eo_typeof_re_mult
+                (__eo_typeof Y)
+          rw [
+            hXY])
+        (fun X hXTrans hApp => by
+          unfold RuleProofs.eo_has_smt_translation
+          change
+            __smtx_typeof
+                (SmtTerm.re_comp
+                  (__eo_to_smt X)) ≠
+              SmtType.None
+          change
+            __eo_typeof_re_mult
+                (__eo_typeof X) ≠
+              Term.Stuck at hApp
+          have hArgEo :=
+            eo_typeof_re_mult_arg_reglan_of_ne_stuck
+              hApp
+          have hSmtArg :=
+            smt_typeof_eo_to_smt_reglan_of_typeof_reglan
+              hXTrans
+              hArgEo
+          rw [
+            typeof_re_comp_eq,
+            hSmtArg]
+          simp [
+            native_ite,
+            native_Teq])
+        hRecA
+
+/-- Substitution preservation for `F = f a` with `f` a unary sequence or set operator. -/
+private theorem substitute_simul_unary_seq_set_head_preserves
+    {isRename : Bool}
+    (f a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply f a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHead :
+      f = Term.UOp UserOp.seq_unit ∨ f = Term.UOp UserOp.set_singleton ∨
+        f = Term.UOp UserOp.set_choose ∨ f = Term.UOp UserOp.set_is_empty ∨
+        f = Term.UOp UserOp.set_is_singleton)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  rcases hHead with rfl | rfl | rfl | rfl | rfl
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck_arg_type_eq
         UserOp.seq_unit
         a xs
@@ -6376,20 +5219,8 @@ private theorem substitute_simul_special_head_preserves
           exact
             smt_seq_unit_non_none_of_has_smt_translation_type_eq
               a X hFTrans hATrans hXTrans hXTyEq)
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadSetSingleton : f = Term.UOp UserOp.set_singleton
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck_arg_type_eq
         UserOp.set_singleton
         a xs
@@ -6457,20 +5288,8 @@ private theorem substitute_simul_special_head_preserves
           exact
             smt_set_singleton_non_none_of_has_smt_translation_type_eq
               a X hFTrans hATrans hXTrans hXTyEq)
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadSetChoose : f = Term.UOp UserOp.set_choose
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_choose
         a xs
@@ -6570,20 +5389,8 @@ private theorem substitute_simul_special_head_preserves
             native_ite,
             native_Teq,
             hElemNN])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-                hATy)
-  by_cases hHeadSetIsEmpty : f = Term.UOp UserOp.set_is_empty
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_is_empty
         a xs
@@ -6676,20 +5483,8 @@ private theorem substitute_simul_special_head_preserves
             __smtx_typeof_guard,
             native_ite,
             native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
-  by_cases hHeadSetIsSingleton : f = Term.UOp UserOp.set_is_singleton
-  · subst f
-    exact
+        hRecA
+  · exact
       substitute_simul_unary_op_preserves_type_and_translation_of_typeof_ne_stuck
         UserOp.set_is_singleton
         a xs
@@ -6845,17 +5640,85 @@ private theorem substitute_simul_special_head_preserves
             __smtx_typeof_guard,
             native_ite,
             native_Teq])
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
+        hRecA
+
+/-- Substitution preservation for `F = f a` with `f` an operator, a selector or `Stuck`. -/
+private theorem substitute_simul_special_head_preserves
+    {isRename : Bool}
+    (f a xs ts bvs : Term)
+    {xsVars bvsVars : List EoVarKey}
+    (hXsEnv : EoVarEnvPerm xs xsVars)
+    (hBvsEnv : EoVarEnvPerm bvs bvsVars)
+    (hFTrans : RuleProofs.eo_has_smt_translation (Term.Apply f a))
+    (hTs : EoListAllHaveSmtTranslation ts)
+    (hActuals : SubstActualsHaveSmtTypes xs ts)
+    (hTy :
+      __eo_typeof (substResult isRename (Term.Apply f a) xs ts bvs) ≠ Term.Stuck)
+    (hBinder : ¬ ∃ q v vs,
+      f = Term.Apply q (Term.Apply (Term.Apply Term.__eo_List_cons v) vs))
+    (hHeadSpecial :
+      (∃ op, f = Term.UOp op) ∨
+        (∃ op x, f = Term.UOp1 op x) ∨
+        (∃ op x y, f = Term.UOp2 op x y) ∨
+        (∃ op w x y, f = Term.UOp3 op w x y) ∨
+        (∃ s d i j, f = Term.DtSel s d i j) ∨
+        f = Term.Stuck)
+    (hRec : SubstitutionPreservationRec isRename (Term.Apply f a) xs ts) :
+    SubstitutionPreservationResult isRename (Term.Apply f a) xs ts bvs := by
+  have hRecA := fun hATrans hATy =>
+    hRec (G := a) (bvs' := bvs) (by simp) hXsEnv hBvsEnv hATrans hTs hActuals hATy
+  have hEntryTypes : SubstituteSupport.SubstEntryPreservesTypes xs ts :=
+    SubstActualsHaveSmtTypes.entry_eo_type_eq hActuals
+  by_cases hBoolArith :
+      f = Term.UOp UserOp.not ∨ f = Term.UOp UserOp.abs ∨ f = Term.UOp UserOp.to_real ∨
+        f = Term.UOp UserOp.to_int ∨ f = Term.UOp UserOp.is_int ∨ f = Term.UOp UserOp.__eoo_neg_2 ∨
+        f = Term.UOp UserOp.int_pow2 ∨ f = Term.UOp UserOp.int_log2 ∨
+        f = Term.UOp UserOp._at_purify ∨ f = Term.UOp UserOp.int_ispow2 ∨
+        f = Term.UOp UserOp._at_int_div_by_zero ∨ f = Term.UOp UserOp._at_mod_by_zero ∨
+        f = Term.UOp UserOp._at_div_by_zero
+  · exact substitute_simul_unary_bool_arith_head_preserves
+      f a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hBoolArith hRec
+  simp only [not_or] at hBoolArith
+  obtain ⟨hHeadNot, hHeadAbs, hHeadToReal, hHeadToInt, hHeadIsInt, hHeadUneg, hHeadPow2, hHeadLog2,
+    hHeadPurify, hHeadIntIspow2, hHeadIntDivByZero, hHeadModByZero, hHeadQDivByZero⟩ := hBoolArith
+  by_cases hBv :
+      f = Term.UOp UserOp.bvnot ∨ f = Term.UOp UserOp.bvneg ∨ f = Term.UOp UserOp.bvnego ∨
+        f = Term.UOp UserOp._at_bvsize ∨ f = Term.UOp UserOp.bvredand ∨
+        f = Term.UOp UserOp.bvredor ∨ f = Term.UOp UserOp.ubv_to_int ∨
+        f = Term.UOp UserOp.sbv_to_int
+  · exact substitute_simul_unary_bv_head_preserves
+      f a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hBv hRec
+  simp only [not_or] at hBv
+  obtain ⟨hHeadBvnot, hHeadBvneg, hHeadBvnego, hHeadBvsize, hHeadBvredand, hHeadBvredor,
+    hHeadUbvToInt, hHeadSbvToInt⟩ := hBv
+  by_cases hString :
+      f = Term.UOp UserOp.str_len ∨ f = Term.UOp UserOp.str_rev ∨ f = Term.UOp UserOp.str_to_int ∨
+        f = Term.UOp UserOp.str_to_re ∨ f = Term.UOp UserOp.str_to_lower ∨
+        f = Term.UOp UserOp.str_to_upper ∨ f = Term.UOp UserOp.str_to_code ∨
+        f = Term.UOp UserOp.str_from_code ∨ f = Term.UOp UserOp.str_is_digit ∨
+        f = Term.UOp UserOp.str_from_int ∨ f = Term.UOp UserOp._at_strings_stoi_non_digit
+  · exact substitute_simul_unary_string_head_preserves
+      f a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hString hRec
+  simp only [not_or] at hString
+  obtain ⟨hHeadStrLen, hHeadStrRev, hHeadStrToInt, hHeadStrToRe, hHeadStrToLower, hHeadStrToUpper,
+    hHeadStrToCode, hHeadStrFromCode, hHeadStrIsDigit, hHeadStrFromInt,
+    hHeadStringsStoiNonDigit⟩ := hString
+  by_cases hRegex :
+      f = Term.UOp UserOp.re_mult ∨ f = Term.UOp UserOp.re_plus ∨ f = Term.UOp UserOp.re_opt ∨
+        f = Term.UOp UserOp.re_comp
+  · exact substitute_simul_unary_regex_head_preserves
+      f a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hRegex hRec
+  simp only [not_or] at hRegex
+  obtain ⟨hHeadReMult, hHeadRePlus, hHeadReOpt, hHeadReComp⟩ := hRegex
+  by_cases hSeqSet :
+      f = Term.UOp UserOp.seq_unit ∨ f = Term.UOp UserOp.set_singleton ∨
+        f = Term.UOp UserOp.set_choose ∨ f = Term.UOp UserOp.set_is_empty ∨
+        f = Term.UOp UserOp.set_is_singleton
+  · exact substitute_simul_unary_seq_set_head_preserves
+      f a xs ts bvs hXsEnv hBvsEnv hFTrans hTs hActuals hTy hBinder hSeqSet hRec
+  simp only [not_or] at hSeqSet
+  obtain ⟨hHeadSeqUnit, hHeadSetSingleton, hHeadSetChoose, hHeadSetIsEmpty,
+    hHeadSetIsSingleton⟩ := hSeqSet
   by_cases hHeadDistinct : f = Term.UOp UserOp.distinct
   · subst f
     exact
@@ -6897,17 +5760,7 @@ private theorem substitute_simul_special_head_preserves
         hBvsEnv
         hTs
         hFTrans
-        (fun hATrans hATy =>
-          hRec
-            (G := a)
-            (bvs' := bvs)
-            (by simp <;> omega)
-            hXsEnv
-            hBvsEnv
-            hATrans
-            hTs
-            hActuals
-            hATy)
+        hRecA
         hTy
   by_cases hHeadUOp1 : ∃ op idx, f = Term.UOp1 op idx
   · rcases
@@ -6970,17 +5823,7 @@ private theorem substitute_simul_special_head_preserves
                   hBvsEnv
                   hTs
                   hFTrans
-                  (fun hATrans hATy =>
-                    hRec
-                      (G := a)
-                      (bvs' := bvs)
-                      (by simp <;> omega)
-                      hXsEnv
-                      hBvsEnv
-                      hATrans
-                      hTs
-                      hActuals
-                      hATy)
+                  hRecA
                   hTy
             · by_cases hIntToBv :
                 op =
@@ -6997,17 +5840,7 @@ private theorem substitute_simul_special_head_preserves
                     hBvsEnv
                     hTs
                     hFTrans
-                    (fun hATrans hATy =>
-                      hRec
-                        (G := a)
-                        (bvs' := bvs)
-                        (by simp <;> omega)
-                        hXsEnv
-                        hBvsEnv
-                        hATrans
-                        hTs
-                        hActuals
-                        hATy)
+                    hRecA
                     hTy
               · by_cases hRepeat :
                   op =
@@ -7024,17 +5857,7 @@ private theorem substitute_simul_special_head_preserves
                       hBvsEnv
                       hTs
                       hFTrans
-                      (fun hATrans hATy =>
-                        hRec
-                          (G := a)
-                          (bvs' := bvs)
-                          (by simp <;> omega)
-                          hXsEnv
-                          hBvsEnv
-                          hATrans
-                          hTs
-                          hActuals
-                          hATy)
+                      hRecA
                       hTy
                 · by_cases hZeroExtend :
                     op =
@@ -7051,17 +5874,7 @@ private theorem substitute_simul_special_head_preserves
                         hBvsEnv
                         hTs
                         hFTrans
-                        (fun hATrans hATy =>
-                          hRec
-                            (G := a)
-                            (bvs' := bvs)
-                            (by simp <;> omega)
-                            hXsEnv
-                            hBvsEnv
-                            hATrans
-                            hTs
-                            hActuals
-                            hATy)
+                        hRecA
                         hTy
                   · by_cases hSignExtend :
                       op =
@@ -7078,17 +5891,7 @@ private theorem substitute_simul_special_head_preserves
                           hBvsEnv
                           hTs
                           hFTrans
-                          (fun hATrans hATy =>
-                            hRec
-                              (G := a)
-                              (bvs' := bvs)
-                              (by simp <;> omega)
-                              hXsEnv
-                              hBvsEnv
-                              hATrans
-                              hTs
-                              hActuals
-                              hATy)
+                          hRecA
                           hTy
                     · by_cases hRotateLeft :
                         op =
@@ -7105,17 +5908,7 @@ private theorem substitute_simul_special_head_preserves
                             hBvsEnv
                             hTs
                             hFTrans
-                            (fun hATrans hATy =>
-                              hRec
-                                (G := a)
-                                (bvs' := bvs)
-                                (by simp <;> omega)
-                                hXsEnv
-                                hBvsEnv
-                                hATrans
-                                hTs
-                                hActuals
-                                hATy)
+                            hRecA
                             hTy
                       · by_cases hRotateRight :
                           op =
@@ -7132,17 +5925,7 @@ private theorem substitute_simul_special_head_preserves
                               hBvsEnv
                               hTs
                               hFTrans
-                              (fun hATrans hATy =>
-                                hRec
-                                  (G := a)
-                                  (bvs' := bvs)
-                                  (by simp <;> omega)
-                                  hXsEnv
-                                  hBvsEnv
-                                  hATrans
-                                  hTs
-                                    hActuals
-                                    hATy)
+                              hRecA
                               hTy
                         · by_cases hAtBit :
                             op =
@@ -7159,17 +5942,7 @@ private theorem substitute_simul_special_head_preserves
                                 hBvsEnv
                                 hTs
                                 hFTrans
-                                (fun hATrans hATy =>
-                                  hRec
-                                    (G := a)
-                                    (bvs' := bvs)
-                                    (by simp <;> omega)
-                                    hXsEnv
-                                    hBvsEnv
-                                    hATrans
-                                    hTs
-                                    hActuals
-                                    hATy)
+                                hRecA
                                 hTy
                           · by_cases hIs :
                               op =
@@ -7186,17 +5959,7 @@ private theorem substitute_simul_special_head_preserves
                                   hBvsEnv
                                   hTs
                                   hFTrans
-                                  (fun hATrans hATy =>
-                                    hRec
-                                      (G := a)
-                                      (bvs' := bvs)
-                                      (by simp <;> omega)
-                                      hXsEnv
-                                      hBvsEnv
-                                      hATrans
-                                      hTs
-                                      hActuals
-                                      hATy)
+                                  hRecA
                                   hTy
                             · by_cases hTupleSelect :
                                 op =
@@ -7213,19 +5976,10 @@ private theorem substitute_simul_special_head_preserves
                                     hBvsEnv
                                     hTs
                                     hFTrans
-                                    (fun hATrans hATy =>
-                                      hRec
-                                        (G := a)
-                                        (bvs' := bvs)
-                                        (by simp <;> omega)
-                                        hXsEnv
-                                        hBvsEnv
-                                        hATrans
-                                        hTs
-                                        hActuals
-                                        hATy)
+                                    hRecA
                                     hTy
-                              · cases op <;> contradiction
+                              · -- Each `UserOp1` has been ruled out: its hypothesis reads `c ≠ c`.
+                                cases op <;> exact absurd rfl ‹_›
   by_cases hHeadUOp2 : ∃ op x y, f = Term.UOp2 op x y
   · rcases
       hHeadUOp2 with
@@ -7247,17 +6001,7 @@ private theorem substitute_simul_special_head_preserves
           hBvsEnv
           hTs
           hFTrans
-          (fun hATrans hATy =>
-            hRec
-              (G := a)
-              (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv
-              hBvsEnv
-              hATrans
-              hTs
-              hActuals
-              hATy)
+          hRecA
           hTy
     case pos.re_loop =>
       exact
@@ -7272,17 +6016,7 @@ private theorem substitute_simul_special_head_preserves
           hBvsEnv
           hTs
           hFTrans
-          (fun hATrans hATy =>
-            hRec
-              (G := a)
-              (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv
-              hBvsEnv
-              hATrans
-              hTs
-              hActuals
-              hATy)
+          hRecA
           hTy
     case pos._at_quantifiers_skolemize =>
       exact
@@ -7298,17 +6032,7 @@ private theorem substitute_simul_special_head_preserves
           hTs
           hEntryTypes
           hFTrans
-          (fun hATrans hATy =>
-            hRec
-              (G := a)
-              (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv
-              hBvsEnv
-              hATrans
-              hTs
-              hActuals
-              hATy)
+          hRecA
           hTy
     case pos._at_const =>
       exact
@@ -7324,17 +6048,7 @@ private theorem substitute_simul_special_head_preserves
           hTs
           hEntryTypes
           hFTrans
-          (fun hATrans hATy =>
-            hRec
-              (G := a)
-              (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv
-              hBvsEnv
-              hATrans
-              hTs
-              hActuals
-              hATy)
+          hRecA
           hTy
   by_cases hHeadUOp3 : ∃ op x y z, f = Term.UOp3 op x y z
   · rcases
@@ -7369,17 +6083,7 @@ private theorem substitute_simul_special_head_preserves
           hTs
           hEntryTypes
           hFTrans
-          (fun hATrans hATy =>
-            hRec
-              (G := a)
-              (bvs' := bvs)
-              (by simp <;> omega)
-              hXsEnv
-              hBvsEnv
-              hATrans
-              hTs
-              hActuals
-              hATy)
+          hRecA
           hTy
   by_cases hHeadStuck : f = Term.Stuck
   · subst f

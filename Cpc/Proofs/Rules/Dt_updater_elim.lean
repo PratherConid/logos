@@ -24,39 +24,6 @@ set_option maxHeartbeats 10000000
 attribute [local simp] native_ite native_teq native_not native_and
 set_option linter.unnecessarySimpa false
 
-private theorem eo_requires_eq_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    T = U := by
-  intro hReq
-  by_cases hEq : T = U
-  · exact hEq
-  · exfalso
-    apply hReq
-    simp [__eo_requires, native_teq, hEq]
-
-private theorem eo_requires_eq_result_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    __eo_requires T U V = V := by
-  intro hReq
-  have hEq : T = U := eo_requires_eq_of_ne_stuck_local T U V hReq
-  subst U
-  have hT : T ≠ Term.Stuck := by
-    intro hStuck
-    apply hReq
-    simp [__eo_requires, native_teq, hStuck]
-  simp [__eo_requires, native_teq, hT]
-
-private theorem eo_requires_result_ne_stuck_of_ne_stuck_local
-    (T U V : Term) :
-    __eo_requires T U V ≠ Term.Stuck ->
-    V ≠ Term.Stuck := by
-  intro hReq hV
-  have hRes := eo_requires_eq_result_of_ne_stuck_local T U V hReq
-  apply hReq
-  rw [hRes, hV]
-
 private theorem eq_args_of_prog_dt_updater_elim_ne_stuck
     (a1 : Term) :
   __eo_prog_dt_updater_elim a1 ≠ Term.Stuck ->
@@ -70,55 +37,14 @@ private theorem eq_args_of_prog_dt_updater_elim_ne_stuck
       Term.Boolean true ∧
     __eo_prog_dt_updater_elim a1 = a1 := by
   intro hProg
-  cases a1 with
-  | Apply f rhs =>
-      cases f with
-      | Apply g lhs =>
-          cases g with
-          | UOp op =>
-              cases op with
-              | eq =>
-                  cases lhs with
-                  | Apply lhsF a =>
-                      cases lhsF with
-                      | Apply u t =>
-                          let upd := Term.Apply (Term.Apply u t) a
-                          let body :=
-                            Term.Apply
-                              (Term.Apply (Term.UOp UserOp.eq) upd) rhs
-                          have hReq :
-                              __eo_requires
-                                  (__mk_dt_updater_elim_conc upd rhs)
-                                  (Term.Boolean true) body ≠ Term.Stuck := by
-                            simpa [__eo_prog_dt_updater_elim, upd, body]
-                              using hProg
-                          have hConc :
-                              __mk_dt_updater_elim_conc upd rhs =
-                                Term.Boolean true :=
-                            eo_requires_eq_of_ne_stuck_local _ _ _ hReq
-                          have hReqEq :=
-                            eo_requires_eq_result_of_ne_stuck_local _ _ _ hReq
-                          refine ⟨u, t, a, rhs, rfl, hConc, ?_⟩
-                          simpa [__eo_prog_dt_updater_elim, upd, body]
-                            using hReqEq
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Splitting the program's own match reaches its one non-`Stuck` arm without a
+  -- `cases` on every constructor of each nested term.
+  have hProg' := hProg
+  unfold __eo_prog_dt_updater_elim at hProg'
+  split at hProg'
+  · exact ⟨_, _, _, _, rfl, eo_requires_args_eq hProg',
+      eo_requires_result_eq _ _ _ hProg⟩
+  · exact absurd rfl hProg'
 
 private theorem prog_dt_updater_elim_eq_arg_of_typeof_bool
     (a1 : Term) :
@@ -174,12 +100,17 @@ private theorem mk_dt_updater_elim_conc_update_cases
       ⟨hT2, hT3⟩
     subst hT2
     subst hT3
-    have hInnerNe :=
-      eo_requires_result_ne_stuck_of_ne_stuck_local _ _ _ hOuterNe
-    exact ⟨c, tu, rfl, eo_requires_eq_of_ne_stuck_local _ _ _ hInnerNe⟩
+    have hInnerNe := eo_requires_result_ne_stuck hOuterNe
+    exact ⟨c, tu, rfl, eo_requires_args_eq hInnerNe⟩
   · exfalso
-    rw [__mk_dt_updater_elim_conc.eq_def] at hConc
-    split at hConc <;> simp_all
+    -- The `update` arm needs the `ite` shape that `hShape` excludes; the other
+    -- arms give `Stuck`.
+    unfold __mk_dt_updater_elim_conc at hConc
+    split at hConc
+    · cases hConc
+    · next heq _ => cases heq
+    · exact hShape ⟨_, _, _, _, rfl⟩
+    · cases hConc
 
 private theorem typed___eo_prog_dt_updater_elim_impl
     (a1 : Term) :
@@ -220,10 +151,11 @@ private theorem eq_rhs_ite_then_stuck_not_bool
         (SmtTerm.ite (__eo_to_smt cond) SmtTerm.None
           (__eo_to_smt elseTerm)) =
       SmtType.None
+    -- With the then-branch's type `None`, every arm of `__smtx_typeof_ite`
+    -- gives `None`, whatever the condition's and else-branch's types are.
     rw [typeof_ite_eq]
-    cases hCond : __smtx_typeof (__eo_to_smt cond) <;>
-      cases hElse : __smtx_typeof (__eo_to_smt elseTerm) <;>
-      simp [__smtx_typeof_ite, native_ite, native_Teq]
+    unfold __smtx_typeof_ite
+    split <;> simp
   have hNon := hTypes.2
   rw [hTypes.1] at hNon
   exact hNon hNone
@@ -285,11 +217,11 @@ private theorem eq_rhs_ite_bad_tester_not_bool
             (__eo_to_smt t))
           (__eo_to_smt tu) (__eo_to_smt t)) =
       SmtType.None
+    -- A condition of type `None` takes the catch-all arm of `__smtx_typeof_ite`,
+    -- whatever the branches' types are.
     rw [typeof_ite_eq]
     rw [hCondNone]
-    cases hThen : __smtx_typeof (__eo_to_smt tu) <;>
-      cases hElse : __smtx_typeof (__eo_to_smt t) <;>
-      simp [__smtx_typeof_ite]
+    rfl
   have hNon := hTypes.2
   rw [hTypes.1] at hNon
   exact hNon hIteNone
@@ -332,7 +264,12 @@ private theorem mk_dt_updater_elim_rhs_tuple_update_stuck_of_ne_tuple
   -- A `tuple_update` avoids `Stuck` only in the arm for the `tuple`
   -- constructor, which `hNe` excludes.
   unfold __mk_dt_updater_elim_rhs
-  split <;> simp_all
+  split
+  · rfl
+  · rfl
+  · next heq _ _ => cases heq
+  · exact absurd rfl hNe
+  · rfl
 
 private theorem mk_dt_updater_elim_rhs_non_updater_stuck
     (u t a c ss : Term) :
@@ -345,16 +282,21 @@ private theorem mk_dt_updater_elim_rhs_non_updater_stuck
   -- Only the arms for `update` and `tuple_update` avoid `Stuck`, and the
   -- hypotheses exclude both, so no split on `u`'s operator is needed.
   unfold __mk_dt_updater_elim_rhs
-  split <;> simp_all
+  split
+  · rfl
+  · rfl
+  · next heq _ _ => cases heq; exact absurd rfl (hNotUpdate _)
+  · next heq _ => cases heq; exact absurd rfl (hNotTupleUpdate _)
+  · rfl
 
 private theorem eo_to_smt_updater_typeof_none_of_not_dt_sel
     (sel t u : SmtTerm) :
     (∀ s d i j, sel ≠ SmtTerm.DtSel s d i j) ->
     __smtx_typeof (__eo_to_smt_updater sel t u) = SmtType.None := by
   intro hSel
-  cases sel <;> simp [__eo_to_smt_updater]
-  case DtSel s d i j =>
-    exact False.elim (hSel s d i j rfl)
+  -- Any selector but a `DtSel` takes the catch-all arm, whose side condition
+  -- simp proves from `hSel`, so no `cases` on every `SmtTerm` constructor is needed.
+  simp [__eo_to_smt_updater]
 
 private theorem smtx_ite_cond_non_none
     (c x y : SmtTerm) :
@@ -367,37 +309,24 @@ private theorem smtx_ite_cond_non_none
   rw [typeof_ite_eq, hC]
   rfl
 
-private theorem smtx_ite_then_non_none
-    (c x y : SmtTerm) :
-    __smtx_typeof (SmtTerm.ite c x y) ≠ SmtType.None ->
-    __smtx_typeof x ≠ SmtType.None := by
-  intro hNN hX
-  apply hNN
-  -- With the then-branch's type `None`, every arm of `__smtx_typeof_ite`
-  -- gives `None`, whatever the condition's and else-branch's types are.
-  rw [typeof_ite_eq, hX]
-  unfold __smtx_typeof_ite
-  split <;> simp
-
 private theorem tester_ctor_translation_of_non_none
     (c t : Term) :
     __smtx_typeof (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.is c) t)) ≠
         SmtType.None ->
     ∃ s d i, __eo_to_smt c = SmtTerm.DtCons s d i := by
   intro hNN
-  cases hC : __eo_to_smt c with
-  | DtCons s d i =>
-      exact ⟨s, d, i, rfl⟩
-  | _ =>
-      exfalso
-      apply hNN
-      change
-        __smtx_typeof
-            (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt c))
-              (__eo_to_smt t)) =
-          SmtType.None
-      rw [hC]
-      simp [__eo_to_smt_tester, TranslationProofs.typeof_apply_none_eq]
+  -- Any translation but a `DtCons` takes the tester's catch-all arm, whose side
+  -- condition simp proves from `hC`, so no `cases` on every `SmtTerm` constructor
+  -- is needed.
+  by_contra hC
+  simp only [not_exists] at hC
+  apply hNN
+  change
+    __smtx_typeof
+        (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt c))
+          (__eo_to_smt t)) =
+      SmtType.None
+  simp [__eo_to_smt_tester, TranslationProofs.typeof_apply_none_eq]
 
 private theorem smt_datatype_dt_wf_rec_of_typeof
     (x : SmtTerm) (s : native_String) (d : SmtDatatypeDecl)
@@ -747,6 +676,9 @@ private theorem eo_to_smt_dt_updater_elim_rhs_selectors
         eo_to_smt_dt_updater_elim_rhs_selectors s root n m t a acc
           hReserved hAcc d ci ai
           (by simpa [__eo_datatype_cons_selectors_rec] using hNN)
+-- The calls recurse on a smaller `d`; stating it skips Lean's search for a measure.
+termination_by d ci ai hNN => d
+decreasing_by all_goals simp +arith
 
 private theorem datatype_cons_selectors_find_rec_false_implies_dt_sel
     (s : native_String) (root : DatatypeDecl) (n : native_Nat)
@@ -812,6 +744,9 @@ private theorem datatype_cons_selectors_find_rec_false_implies_dt_sel
         datatype_cons_selectors_find_rec_false_implies_dt_sel
           s root n target start d ci ai
           (by simpa [__eo_datatype_cons_selectors_rec] using h)
+-- The calls recurse on a smaller `d`; stating it skips Lean's search for a measure.
+termination_by d ci ai h => d
+decreasing_by all_goals simp +arith
 
 private theorem datatype_cons_selectors_find_false_implies_dt_sel
     (s : native_String) (root : DatatypeDecl) (n : native_Nat)
@@ -830,7 +765,7 @@ private theorem datatype_cons_selectors_find_false_implies_dt_sel
     rw [hFind] at h
     simp [__eo_is_neg] at h
   have hReqEq :=
-    eo_requires_eq_result_of_ne_stuck_local
+    eo_requires_result_eq
       (__eo_is_list Term.__eo_List_cons selectors) (Term.Boolean true)
       (__eo_list_find_rec selectors target (Term.Numeral 0)) hFindNe
   have hRecFalse :
@@ -879,12 +814,6 @@ private theorem dt_num_sels_pos_implies_lt_ctors :
         (by simpa [__smtx_dt_num_sels] using h)
       simpa [smtDatatypeNumCtors] using Nat.succ_lt_succ ih
 
-private theorem eo_mk_apply_of_ne_stuck_local
-    {f x : Term}
-    (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  cases f <;> cases x <;> simp [__eo_mk_apply] at hf hx ⊢
-
 private theorem datatype_constructors_find_rec_self
     (s : native_String) (root : DatatypeDecl) :
     ∀ current start rel k,
@@ -907,7 +836,7 @@ private theorem datatype_constructors_find_rec_self
                 (Term.Apply Term.__eo_List_cons (Term.DtCons s root start)) tail)
               (Term.DtCons s root (start + 0)) (Term.Numeral k) =
               Term.Numeral (k + 0)
-          rw [eo_mk_apply_of_ne_stuck_local (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__eo_list_find_rec, __eo_eq, native_ite, native_teq]
       | succ rel =>
           have hltTail : rel < smtDatatypeNumCtors (__eo_to_smt_datatype d) := by
@@ -932,7 +861,7 @@ private theorem datatype_constructors_find_rec_self
               (Term.DtCons s root (start + Nat.succ rel)) (Term.Numeral k) =
               Term.Numeral (k + Nat.succ rel)
           rw [hIdx]
-          rw [eo_mk_apply_of_ne_stuck_local (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__eo_list_find_rec, __eo_add, __eo_eq, native_ite,
             native_teq, hIdxNe]
           simpa [native_zplus, Int.add_assoc, Int.add_comm, Int.add_left_comm]
@@ -1003,7 +932,7 @@ private theorem assoc_nil_nth_datatype_constructors_nth
                 (Term.Apply Term.__eo_List_cons (Term.DtCons s root start)) tail)
               (Term.Numeral 0) =
               Term.DtCons s root (start + 0)
-          rw [eo_mk_apply_of_ne_stuck_local (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           simp [__assoc_nil_nth, __eo_eq, native_ite, native_teq]
       | succ rel =>
           have hltTail : rel < smtDatatypeNumCtors (__eo_to_smt_datatype d) := by
@@ -1022,7 +951,7 @@ private theorem assoc_nil_nth_datatype_constructors_nth
               (Term.Numeral (Nat.succ rel)) =
               Term.DtCons s root (start + Nat.succ rel)
           rw [hIdx]
-          rw [eo_mk_apply_of_ne_stuck_local (by simp) hTailNe]
+          rw [eo_mk_apply_apply_eq (by simp) hTailNe]
           rw [assoc_nil_nth_cons_succ (Term.DtCons s root start) tail rel]
           exact ih
 
@@ -1109,7 +1038,7 @@ private theorem dt_updater_elim_update_rel
         (SmtTerm.ite (__eo_to_smt (Term.Apply (Term.UOp1 UserOp1.is c) t))
           (__eo_to_smt tu) (__eo_to_smt t)) ≠
         SmtType.None at hRhsNN
-    exact smtx_ite_then_non_none _ _ _ hRhsNN
+    exact RuleProofs.smtx_typeof_ite_then_ne_none _ _ _ hRhsNN
   have hTuNe : tu ≠ Term.Stuck := by
     intro hTu
     apply hThenNN
@@ -1266,8 +1195,7 @@ private theorem dt_updater_elim_update_rel
           rw [← hMkDefGuard, hMk]
           exact hTuNe
         have hGuard : guard = Term.Boolean false :=
-          eo_requires_eq_of_ne_stuck_local guard (Term.Boolean false)
-            bodyWithAssoc hReqNe
+          eo_requires_args_eq hReqNe
         rcases
             eo_dt_selectors_find_false_implies_matching
               (Term.DtCons cs dC ci) (Term.DtSel s d0 i j)
@@ -1322,7 +1250,7 @@ private theorem dt_updater_elim_update_rel
                     (Term.DtSel s d0 i j)))
                 (Term.Boolean false) body =
               body :=
-          eo_requires_eq_result_of_ne_stuck_local _ _ _ hReqNeMatching
+          eo_requires_result_eq _ _ _ hReqNeMatching
         have hTuEq : tu = body := by
           rw [← hMk]
           rw [hMkDefMatching]
@@ -1475,24 +1403,24 @@ private theorem facts___eo_prog_dt_updater_elim_impl
   rw [hProgEq, hA1Eq]
   apply RuleProofs.eo_interprets_eq_of_rel M
   · exact hBool
-  · cases u with
-    | UOp1 op sel =>
-        cases op with
-        | update =>
-            rcases mk_dt_updater_elim_conc_update_cases sel t a rhs hConc with
-              ⟨c, tu, hRhs, hMk⟩
-            subst hRhs
-            exact dt_updater_elim_update_rel M hM sel t a c tu hMk hBool
-        | tuple_update =>
-            exact dt_updater_elim_tuple_rel M hM sel t a rhs hConc hBool
-        | _ =>
-            exfalso
-            unfold __mk_dt_updater_elim_conc at hConc
-            split at hConc <;> simp_all
-    | _ =>
-        exfalso
-        unfold __mk_dt_updater_elim_conc at hConc
-        split at hConc <;> simp_all
+  · by_cases hUpdate : ∃ sel, u = Term.UOp1 UserOp1.update sel
+    · rcases hUpdate with ⟨sel, rfl⟩
+      rcases mk_dt_updater_elim_conc_update_cases sel t a rhs hConc with
+        ⟨c, tu, hRhs, hMk⟩
+      subst hRhs
+      exact dt_updater_elim_update_rel M hM sel t a c tu hMk hBool
+    by_cases hTupleUpdate : ∃ idx, u = Term.UOp1 UserOp1.tuple_update idx
+    · rcases hTupleUpdate with ⟨idx, rfl⟩
+      exact dt_updater_elim_tuple_rel M hM idx t a rhs hConc hBool
+    -- Only the arms for `update` and `tuple_update` avoid `Stuck`, so no
+    -- split on `u`'s operator is needed.
+    exfalso
+    unfold __mk_dt_updater_elim_conc at hConc
+    split at hConc
+    · cases hConc
+    · next heq _ => cases heq; exact hTupleUpdate ⟨_, rfl⟩
+    · next heq => cases heq; exact hUpdate ⟨_, rfl⟩
+    · cases hConc
 
 public theorem cmd_step_dt_updater_elim_properties
     (M : SmtModel) (hM : model_wf M)

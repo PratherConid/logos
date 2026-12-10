@@ -315,41 +315,6 @@ private theorem smtx_model_eval_str_in_re_sigma_rec
 termination_by r
 decreasing_by all_goals (subst_vars; simp +arith)
 
-private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro h
-  simp [__eo_requires, native_ite, native_teq] at h
-  exact h.1
-
-private theorem eo_requires_result_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro h
-  have h' := h
-  simp [__eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not] at h'
-  rcases h' with ⟨hxy, hxOk, _hz⟩
-  subst y
-  simp [__eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not, hxOk]
-
-private theorem eo_requires_left_ne_stuck_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x ≠ Term.Stuck := by
-  intro h
-  have h' := h
-  simp [__eo_requires, native_ite, native_teq, native_not,
-    SmtEval.native_not] at h'
-  rcases h' with ⟨_hxy, hxOk, _hz⟩
-  intro hx
-  subst x
-  have hxNe : y ≠ Term.Stuck := by
-    intro hy
-    subst y
-    simp at hxOk
-  exact hxNe hx
-
 private theorem eq_operands_same_smt_type_of_eq_has_smt_translation
     (x y : Term) :
     RuleProofs.eo_has_smt_translation
@@ -465,11 +430,11 @@ private theorem str_in_re_sigma_valid_properties
   let side := __str_mk_str_in_re_sigma_rec s r (Term.Numeral 0) (Term.Boolean true)
   let body := Term.Apply (Term.Apply (Term.UOp UserOp.eq) strIn) b
   change __eo_requires side b body ≠ Term.Stuck at hProgNe
-  have hReqEq : side = b := eo_requires_eq_of_ne_stuck side b body hProgNe
+  have hReqEq : side = b := eo_requires_args_eq hProgNe
   have hReqResult : __eo_requires side b body = body :=
-    eo_requires_result_eq_of_ne_stuck side b body hProgNe
+    eo_requires_result_eq side b body hProgNe
   have hSideNe : side ≠ Term.Stuck :=
-    eo_requires_left_ne_stuck_of_ne_stuck side b body hProgNe
+    eo_requires_cond_ne_stuck hProgNe
   subst b
   change StepRuleProperties M [] (__eo_requires side side body)
   rw [hReqResult]

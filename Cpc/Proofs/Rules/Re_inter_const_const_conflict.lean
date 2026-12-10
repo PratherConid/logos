@@ -73,25 +73,15 @@ private theorem prog_form (xs s ys t zs P : Term)
   · exact False.elim (hNe rfl)
   · rename_i hPrem
     injection hPrem with hPremEq
-    have hReqArg := ReInterCstringProof.eo_requires_arg_eq_of_ne_stuck hNe
+    have hReqArg := eo_requires_args_eq hNe
     have hReqEq :=
-      ReInterCstringProof.eo_requires_eq_result_of_ne_stuck _ _ _ hNe
-    rcases ReInterCstringProof.eo_and_eq_true hReqArg with ⟨hs, ht⟩
-    have hs' := ReInterCstringProof.eo_eq_eq_true hs
-    have ht' := ReInterCstringProof.eo_eq_eq_true ht
+      eo_requires_result_eq _ _ _ hNe
+    rcases eo_and_eq_true_both hReqArg with ⟨hs, ht⟩
+    have hs' := support_eq_of_eo_eq_true _ _ hs
+    have ht' := support_eq_of_eo_eq_true _ _ ht
     rw [hs', ht'] at hPremEq
     exact ⟨hPremEq, hReqEq⟩
   · exact False.elim (hNe rfl)
-
-/-- The only nil of `re_inter` is `re.all`. -/
-private theorem reInter_nil_unique :
-    ∀ t, __eo_is_list_nil (Term.UOp UserOp.re_inter) t = Term.Boolean true ->
-      t = Term.UOp UserOp.re_all := by
-  intro t hNil
-  cases t <;> try cases hNil
-  case UOp op =>
-    cases op <;> try cases hNil
-    rfl
 
 /-- `__eo_list_concat` of two `re_inter` lists is the recursive concatenation:
 they end in the same nil, the only one `re_inter` has. -/
@@ -101,19 +91,8 @@ private theorem list_concat_eq_rec (f a b : Term)
     (hf : f = Term.UOp UserOp.re_inter := by rfl) :
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   subst hf
-  exact eo_list_concat_eq_rec_of_unique_nil reInter_nil_unique ha hb
-
-private theorem eo_typeof_eq_eq_bool_left (A B : Term)
-    (h : __eo_typeof_eq A B = Term.Bool) : B = A := by
-  have hNe : __eo_typeof_eq A B ≠ Term.Stuck := by
-    rw [h]
-    simp
-  unfold __eo_typeof_eq at hNe
-  split at hNe
-  · exact False.elim (hNe rfl)
-  · exact False.elim (hNe rfl)
-  · exact ReInterCstringProof.eo_eq_eq_true
-      (ReInterCstringProof.eo_requires_arg_eq_of_ne_stuck hNe)
+  exact eo_list_concat_eq_rec_of_unique_nil
+    (fun _ h => eo_is_list_nil_re_inter_nil_unique h) ha hb
 
 private theorem eo_typeof_stuck : __eo_typeof Term.Stuck = Term.Stuck := rfl
 
@@ -405,8 +384,7 @@ private theorem main
   change __eo_typeof_eq (__eo_typeof (lhs xs s ys t zs)) (__eo_typeof rhs) =
     Term.Bool at hConclTy
   have hLhsEoTy : __eo_typeof (lhs xs s ys t zs) = Term.UOp UserOp.RegLan := by
-    have h := eo_typeof_eq_eq_bool_left _ _ hConclTy
-    exact h.symm.trans rfl
+    exact (support_eo_typeof_eq_bool_operands_eq _ _ hConclTy).trans rfl
   have hMidEoTy : __eo_typeof (mid s ys t zs) = Term.UOp UserOp.RegLan := by
     unfold lhs at hLhsEoTy
     rw [list_concat_eq_rec _ _ _ hXsList (by rw [← hMidEq]; exact hMidMkList)]

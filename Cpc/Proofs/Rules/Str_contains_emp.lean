@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -12,26 +13,6 @@ open Smtm
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option maxHeartbeats 10000000
-
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  cases A <;> simp [__eo_typeof_str_contains] at h ⊢
-  case Apply f x =>
-    cases f <;> simp [__eo_typeof_str_contains] at h ⊢
-    case UOp op =>
-      cases op <;> simp [__eo_typeof_str_contains] at h ⊢
-      case Seq =>
-        cases B <;> simp [__eo_typeof_str_contains] at h ⊢
-        case Apply g y =>
-          cases g <;> simp [__eo_typeof_str_contains] at h ⊢
-          case UOp opg =>
-            cases opg <;> simp [__eo_typeof_str_contains] at h ⊢
-            case Seq =>
-              have hyx : y = x :=
-                RuleProofs.eq_of_requires_eq_true_not_stuck x y Term.Bool h
-              exact hyx
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -280,7 +261,7 @@ by
                             __eo_typeof a2 = Term.Apply Term.Seq T := by
                         change __eo_typeof_str_contains (__eo_typeof a1)
                             (__eo_typeof a2) ≠ Term.Stuck at hLhsNotStuck
-                        exact eo_typeof_str_contains_args_of_ne_stuck
+                        exact RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
                           (__eo_typeof a1) (__eo_typeof a2) hLhsNotStuck
                       rcases hArgTypes with ⟨T, hA1Ty, hA2Ty⟩
                       refine ⟨?_, ?_⟩

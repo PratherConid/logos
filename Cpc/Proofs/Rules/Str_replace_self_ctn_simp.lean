@@ -6,6 +6,7 @@ public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
 public import Cpc.Proofs.RuleSupport.StrEqReplSupport
 import all Cpc.Proofs.RuleSupport.StrEqReplSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -27,18 +28,6 @@ private abbrev replaceSelfCtnRhs (s t : Term) : Term :=
 private abbrev replaceSelfCtnConclusion (s t : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (replaceSelfCtnLhs s t))
     (replaceSelfCtnRhs s t)
-
-private theorem eo_typeof_str_contains_args_of_ne_stuck
-    (A B : Term)
-    (h : __eo_typeof_str_contains A B ≠ Term.Stuck) :
-    ∃ U, A = Term.Apply Term.Seq U ∧ B = Term.Apply Term.Seq U := by
-  -- Only the `Seq, Seq` arm avoids `Stuck`: split on the arms rather than on each argument
-  -- and its operator.
-  unfold __eo_typeof_str_contains at h
-  split at h
-  · obtain rfl := RuleProofs.eq_of_requires_eq_true_not_stuck _ _ _ h
-    exact ⟨_, rfl, rfl⟩
-  · exact absurd rfl h
 
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
@@ -517,7 +506,7 @@ by
                     change __eo_typeof_str_contains (__eo_typeof a1)
                         (__eo_typeof (replaceSelfCtnRepl a1 a2)) ≠
                       Term.Stuck at hLhsNotStuck
-                    rcases eo_typeof_str_contains_args_of_ne_stuck
+                    rcases RuleProofs.eo_typeof_str_contains_args_seq_of_ne_stuck
                         (__eo_typeof a1)
                         (__eo_typeof (replaceSelfCtnRepl a1 a2))
                         hLhsNotStuck with

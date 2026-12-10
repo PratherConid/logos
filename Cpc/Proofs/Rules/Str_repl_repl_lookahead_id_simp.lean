@@ -189,7 +189,7 @@ private theorem facts_program
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_eq_term_eq,
           hWEval, hZEval,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_eq, native_veq] using hEval
   have hListsNe : native_unpack_seq sw ≠ native_unpack_seq sz := by
     intro hUnpack
@@ -212,7 +212,7 @@ private theorem facts_program
         rw [smtx_eval_eq_term_eq, model_eval_geq_eq,
           smtx_eval_str_len_term_eq, smtx_eval_str_len_term_eq,
           hWEval, hZEval,
-          StrEqReplSupport.smtx_eval_boolean_term_eq] at hEval
+          RuleProofs.model_eval_boolean_eq] at hEval
         have hLeBool :
             native_zleq (Int.ofNat (native_unpack_seq sz).length)
                 (Int.ofNat (native_unpack_seq sw).length) = true := by

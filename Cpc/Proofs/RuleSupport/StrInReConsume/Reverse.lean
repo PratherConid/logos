@@ -555,11 +555,8 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
                 Term.Apply
                   (Term.Apply (Term.UOp UserOp.re_concat)
                     (__re_rev_comp a)) acc := by
-            rw [StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local
-              (Term.UOp UserOp.re_concat) (__re_rev_comp a)
-              (by simp) hRcNe]
-            exact StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local _ acc (by simp)
-              hAccNe
+            rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.re_concat) (by simp) hRcNe]
+            exact eo_mk_apply_apply_eq (by simp) hAccNe
           rw [hNewAccEq] at hNewAccEval
           have hNewAccEval' :
               __smtx_model_eval_re_concat
@@ -583,11 +580,8 @@ theorem StrInReConsumeInternal.eval_rev_map_rev_acc_factor_consume_local
                   Term.Apply
                     (Term.Apply (Term.UOp UserOp.re_concat)
                       (__re_rev_comp a)) acc2 := by
-              rw [StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local
-                (Term.UOp UserOp.re_concat) (__re_rev_comp a)
-                (by simp) hRcNe]
-              exact StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local _ acc2 (by simp)
-                hAcc2Ne
+              rw [eo_mk_apply_apply_eq (f := Term.UOp UserOp.re_concat) (by simp) hRcNe]
+              exact eo_mk_apply_apply_eq (by simp) hAcc2Ne
             have hNewAcc2Eval :
                 __smtx_model_eval M
                     (__eo_to_smt
@@ -3427,7 +3421,7 @@ private theorem StrInReConsumeInternal.mk_apply_binop_cases_local
   by_cases hx : x = Term.Stuck
   · subst hx
     simpa only [__eo_mk_apply] using hStuck
-  · rw [StrInReConsumeInternal.eo_mk_apply_eq_apply_of_args_local op x hop hx]
+  · rw [eo_mk_apply_apply_eq hop hx]
     exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp) hStuck hApply
 
 /--
@@ -3806,8 +3800,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
   intro mode r
   induction mode, r using __re_flatten.induct with
   | case1 x =>
-      have hRed : __re_flatten x Term.Stuck = Term.Stuck := by
-        simp [__re_flatten]
+      have hRed : __re_flatten x Term.Stuck = Term.Stuck :=
+        re_flatten_stuck_eq x
       rw [hRed]
       constructor
       · intro _
@@ -3821,8 +3815,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
       · intro _
         have hRed : __re_flatten (Term.Boolean true)
             (Term.Apply (Term.UOp UserOp.str_to_re) (Term.String [])) =
-            Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) := by
-          simp [__re_flatten]
+            Term.Apply (Term.UOp UserOp.str_to_re) (Term.String []) :=
+          re_flatten_true_empty_eq
         rw [hRed]
         exact StrInReConsumeInternal.consume_wf_chain_eps_local
       · intro hMode
@@ -3838,8 +3832,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
               (__str_flatten
                 (__eo_list_singleton_intro (Term.UOp UserOp.str_concat)
                   s))
-              (__re_flatten (Term.Boolean true) b) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean true) b) :=
+          re_flatten_true_concat_str_eq s b
         rw [hRed]
         exact StrInReConsumeInternal.consume_wf_chain_split_str_to_re_local _ _ (ih.1 rfl)
       · intro hMode
@@ -3856,8 +3850,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
               (__re_flatten (Term.Boolean true)
                 (Term.Apply
                   (Term.Apply (Term.UOp UserOp.re_concat) a1) a2))
-              (__re_flatten (Term.Boolean true) b) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean true) b) :=
+          re_flatten_true_concat_concat_eq a1 a2 b
         rw [hRed]
         by_cases hConcatNe :
             __eo_list_concat (Term.UOp UserOp.re_concat)
@@ -3881,8 +3875,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
             __eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.re_concat)
                 (__re_flatten (Term.Boolean false) a))
-              (__re_flatten (Term.Boolean true) b) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean true) b) :=
+          re_flatten_true_concat_eq a b hNotStr hNotNested
         rw [hRed]
         have hChunk := (ihA.2 rfl).1 (fun x y h => hNotNested x y h)
         have hChain := ihB.1 rfl
@@ -3900,8 +3894,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
                 (__eo_list_singleton_intro (Term.UOp UserOp.str_concat)
                   s))
               (Term.Apply (Term.UOp UserOp.str_to_re)
-                (Term.String [])) := by
-          simp [__re_flatten]
+                (Term.String [])) :=
+          re_flatten_true_str_eq s hNotEmpty
         rw [hRed]
         exact StrInReConsumeInternal.consume_wf_chain_split_str_to_re_local _ _
           StrInReConsumeInternal.consume_wf_chain_eps_local
@@ -3915,8 +3909,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
               (__eo_mk_apply (Term.UOp UserOp.re_concat)
                 (__re_flatten (Term.Boolean false) c))
               (Term.Apply (Term.UOp UserOp.str_to_re)
-                (Term.String [])) := by
-          simp [__re_flatten]
+                (Term.String [])) :=
+          re_flatten_true_other_eq c hCNe hConcat hStr
         rw [hRed]
         have hChunk := (ih.2 rfl).1 (fun a b h => hConcat a b h)
         -- As in `case5`, without a case split on the flattened chunk.
@@ -3931,7 +3925,7 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
         simp at hMode
       · intro _
         refine ⟨fun _ => ?_, ?_, ?_⟩ <;>
-          simp [__re_flatten, StrInReConsumeInternal.consume_wf_chunk_local,
+          simp [re_flatten_false_all_eq, StrInReConsumeInternal.consume_wf_chunk_local,
             StrInReConsumeInternal.consume_wf_inter_tail_local, StrInReConsumeInternal.consume_wf_union_tail_local,
             StrInReConsumeInternal.consume_wf_local]
   | case9 =>
@@ -3940,7 +3934,7 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
         simp at hMode
       · intro _
         refine ⟨fun _ => ?_, ?_, ?_⟩ <;>
-          simp [__re_flatten, StrInReConsumeInternal.consume_wf_chunk_local,
+          simp [re_flatten_false_none_eq, StrInReConsumeInternal.consume_wf_chunk_local,
             StrInReConsumeInternal.consume_wf_inter_tail_local, StrInReConsumeInternal.consume_wf_union_tail_local,
             StrInReConsumeInternal.consume_wf_local]
   | case10 body ih =>
@@ -3952,8 +3946,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
         have hRed : __re_flatten (Term.Boolean false)
             (Term.Apply (Term.UOp UserOp.re_mult) body) =
             __eo_mk_apply (Term.UOp UserOp.re_mult)
-              (__re_flatten (Term.Boolean true) body) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean true) body) :=
+          re_flatten_false_mult_eq body
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
         · exact StrInReConsumeInternal.mk_apply_unop_cases_local (by simp)
@@ -3978,8 +3972,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
             __eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.re_inter)
                 (__re_flatten (Term.Boolean true) c1))
-              (__re_flatten (Term.Boolean false) c2) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean false) c2) :=
+          re_flatten_false_inter_eq c1 c2
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
         · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
@@ -4003,8 +3997,8 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
             __eo_mk_apply
               (__eo_mk_apply (Term.UOp UserOp.re_union)
                 (__re_flatten (Term.Boolean true) c1))
-              (__re_flatten (Term.Boolean false) c2) := by
-          simp [__re_flatten]
+              (__re_flatten (Term.Boolean false) c2) :=
+          re_flatten_false_union_eq c1 c2
         rw [hRed]
         refine ⟨fun _ => ?_, ?_, ?_⟩
         · refine StrInReConsumeInternal.consume_wf_mk_apply2_local ?_
@@ -4020,11 +4014,10 @@ theorem StrInReConsumeInternal.consume_wf_flatten_facts_local :
       · intro hMode
         simp at hMode
       · intro _
-        -- No case split on `c` is needed: `simp` discharges the earlier arms'
-        -- side conditions with the case's hypotheses and reaches the catch-all
-        -- arm, which returns `c`.
-        have hEq : __re_flatten (Term.Boolean false) c = c := by
-          simp [__re_flatten]
+        -- The case's hypotheses are the side conditions of the catch-all arm, which
+        -- returns `c`.
+        have hEq : __re_flatten (Term.Boolean false) c = c :=
+          re_flatten_false_other_eq c hCNe hAll hNone hMult hInter hUnion
         rw [hEq]
         -- `c` has none of the shapes `consume_wf_local` constrains, so each flag
         -- reaches its last arm, `True`. `simp_all` turns the case's `… → False`

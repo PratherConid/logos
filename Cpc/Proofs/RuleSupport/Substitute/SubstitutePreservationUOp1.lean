@@ -2,6 +2,7 @@ module
 
 public import Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationIndexedOps
 import all Cpc.Proofs.RuleSupport.Substitute.SubstitutePreservationIndexedOps
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 public section
 
@@ -23,13 +24,6 @@ private theorem eo_typeof_re_exp_arg_reglan_of_ne_stuck
     (h : __eo_typeof_re_exp A idx C ≠ Term.Stuck) :
     C = Term.UOp UserOp.RegLan := by
   unfold __eo_typeof_re_exp at h
-  split at h <;> simp at h ⊢
-
-private theorem eo_typeof_int_to_bv_arg_int_of_ne_stuck
-    {A idx C : Term}
-    (h : __eo_typeof_int_to_bv A idx C ≠ Term.Stuck) :
-    C = Term.UOp UserOp.Int := by
-  unfold __eo_typeof_int_to_bv at h
   split at h <;> simp at h ⊢
 
 private theorem eo_typeof_repeat_arg_bitvec_of_ne_stuck
@@ -287,7 +281,7 @@ theorem substitute_simul_apply_int_to_bv_preserves_type_and_translation_of_typeo
         change
           __eo_typeof_int_to_bv (__eo_typeof idx) idx (__eo_typeof X) ≠
             Term.Stuck at hApp
-        have hXTy := eo_typeof_int_to_bv_arg_int_of_ne_stuck hApp
+        have hXTy := (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ hApp).2
         rw [hXTy]
         intro h
         cases h)
@@ -314,7 +308,7 @@ theorem substitute_simul_apply_int_to_bv_preserves_type_and_translation_of_typeo
         change
           __eo_typeof_int_to_bv (__eo_typeof idx) idx (__eo_typeof X) ≠
             Term.Stuck at hApp
-        have hXTy := eo_typeof_int_to_bv_arg_int_of_ne_stuck hApp
+        have hXTy := (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ hApp).2
         have hXSmt :=
           smt_typeof_eo_to_smt_int_of_typeof_int hXTrans hXTy
         rw [typeof_int_to_bv_eq, hIdxNum, hXSmt]
@@ -737,7 +731,10 @@ private theorem eo_typeof_tuple_select_arg_ne_stuck_of_ne_stuck
     C ≠ Term.Stuck := by
   by_cases hC : C = Term.Stuck
   · subst C
-    cases A <;> cases idx <;> simp [__eo_typeof_tuple_select] at h
+    -- With `C` stuck, both `Stuck` arms give `Stuck` whatever `A` is.
+    exfalso
+    apply h
+    cases idx <;> rfl
   · exact hC
 
 private theorem smt_typeof_tuple_select_non_none_of_arg_type_eq
@@ -750,48 +747,21 @@ private theorem smt_typeof_tuple_select_non_none_of_arg_type_eq
     __smtx_typeof
         (__eo_to_smt_tuple_select (__smtx_typeof X) (__eo_to_smt idx) X) ≠
       SmtType.None := by
-  cases hA : __smtx_typeof a with
-  | Datatype s d =>
-      cases hIdx : __eo_to_smt idx with
-      | Numeral n =>
-          cases d with
-          | nil =>
-              exfalso
-              apply hNN
-              simp [__eo_to_smt_tuple_select, hA, hIdx]
-          | cons s2 body rest =>
-              cases rest with
-              | cons s3 body3 rest3 =>
-                  exfalso
-                  apply hNN
-                  simp [__eo_to_smt_tuple_select, hA, hIdx]
-              | nil =>
-                  cases hCond :
-                      native_and
-                        (native_and
-                          (native_streq s (native_string_lit "@Tuple"))
-                          (native_streq s2 (native_string_lit "@Tuple")))
-                        (native_zleq 0 n)
-                  · exfalso
-                    apply hNN
-                    simp [__eo_to_smt_tuple_select, hA, hIdx, hCond, native_ite]
-                  · have hNN' := hNN
-                    simp [__eo_to_smt_tuple_select, hA, hIdx, hCond, native_ite]
-                      at hNN'
-                    rw [hTyEq, hA]
-                    simp [__eo_to_smt_tuple_select, hCond, native_ite]
-                    rw [typeof_dt_sel_apply_eq]
-                    rw [typeof_dt_sel_apply_eq] at hNN'
-                    simpa [__smtx_typeof_apply, __smtx_typeof_guard, native_ite,
-                      native_Teq, hA, hTyEq] using hNN'
-      | _ =>
-          exfalso
-          apply hNN
-          simp [__eo_to_smt_tuple_select, hA, hIdx]
-  | _ =>
-      exfalso
-      apply hNN
-      simp [__eo_to_smt_tuple_select, hA]
+  -- Only the `@Tuple` arm can have a non-`None` type, and there the
+  -- selector's type depends on the selected term only through its type.
+  rw [hTyEq]
+  generalize __smtx_typeof a = T at hNN ⊢
+  generalize __eo_to_smt idx = i at hNN ⊢
+  unfold __eo_to_smt_tuple_select at hNN ⊢
+  split at hNN
+  next =>
+    simp only [native_ite] at hNN ⊢
+    split at hNN
+    next hCond =>
+      simp only [hCond, ↓reduceIte, typeof_dt_sel_apply_eq, hTyEq]
+      rwa [typeof_dt_sel_apply_eq] at hNN
+    next => exact absurd rfl hNN
+  next => exact absurd rfl hNN
 
 theorem substitute_simul_apply_at_bit_preserves_type_and_translation_of_typeof_ne_stuck
     {isRename : Bool}
@@ -995,46 +965,30 @@ theorem substitute_simul_apply_is_preserves_type_and_translation_of_typeof_ne_st
         have hATrans :=
           apply_uop1_arg_rule_has_smt_translation_of_rule
             UserOp1.is idx a hTrans
-        cases hCons : __eo_to_smt idx with
-        | DtCons s d i =>
-            change
-              __smtx_typeof
-                  (SmtTerm.Apply (SmtTerm.DtTester s d i)
-                    (__eo_to_smt X)) ≠
-                SmtType.None
-            have hNN :
-                term_has_non_none_type
-                  (SmtTerm.Apply (SmtTerm.DtTester s d i)
-                    (__eo_to_smt a)) := by
-              unfold term_has_non_none_type
-              have hRaw := hTrans
-              unfold RuleProofs.eo_has_smt_translation at hRaw
-              change
-                __smtx_typeof
-                    (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt idx))
-                      (__eo_to_smt a)) ≠
-                  SmtType.None at hRaw
-              rw [hCons] at hRaw
-              simpa [__eo_to_smt_tester] using hRaw
-            have hASmtTy := dt_tester_arg_datatype_of_non_none hNN
-            have hCtor := dt_tester_ctor_type_non_none_of_non_none hNN
-            have hXSmtTy :=
-              smt_typeof_subst_arg_eq_of_type_eq
-                hXTrans hATrans hXTyEq hASmtTy
-            rw [typeof_dt_tester_apply_eq, hXSmtTy]
-            simp [__smtx_typeof_apply, __smtx_typeof_guard, native_ite,
-              native_Teq, hCtor]
-        | _ =>
-            have hRaw := hTrans
-            unfold RuleProofs.eo_has_smt_translation at hRaw
-            change
-              __smtx_typeof
-                  (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt idx))
-                    (__eo_to_smt a)) ≠
-                SmtType.None at hRaw
-            rw [hCons] at hRaw
-            simp [__eo_to_smt_tester, TranslationProofs.typeof_apply_none_eq]
-              at hRaw)
+        have hRaw :
+            __smtx_typeof
+                (SmtTerm.Apply (__eo_to_smt_tester (__eo_to_smt idx))
+                  (__eo_to_smt a)) ≠
+              SmtType.None := hTrans
+        -- Only a constructor's tester has an application of non-`None` type.
+        generalize __eo_to_smt idx = c at hRaw ⊢
+        unfold __eo_to_smt_tester at hRaw
+        split at hRaw
+        next s d i =>
+          have hNN :
+              term_has_non_none_type
+                (SmtTerm.Apply (SmtTerm.DtTester s d i) (__eo_to_smt a)) :=
+            hRaw
+          have hASmtTy := dt_tester_arg_datatype_of_non_none hNN
+          have hCtor := dt_tester_ctor_type_non_none_of_non_none hNN
+          have hXSmtTy :=
+            smt_typeof_subst_arg_eq_of_type_eq
+              hXTrans hATrans hXTyEq hASmtTy
+          rw [TranslationProofs.eo_to_smt_tester_of_dtcons,
+            typeof_dt_tester_apply_eq, hXSmtTy]
+          simp [__smtx_typeof_apply, __smtx_typeof_guard, native_ite,
+            native_Teq, hCtor]
+        next => exact absurd (TranslationProofs.typeof_apply_none_eq _) hRaw)
       hARec hTy
 
 theorem substitute_simul_apply_tuple_select_preserves_type_and_translation_of_typeof_ne_stuck

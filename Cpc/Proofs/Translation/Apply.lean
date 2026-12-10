@@ -795,7 +795,8 @@ private theorem eo_to_smt_re_unfold_ne_dt_cons
       case re_concat r1 r2 =>
         exact ih _ _ h
 
-private theorem eo_to_smt_quant_skolemize_ne_dt_sel
+/-- The `choice` term `__eo_to_smt_quantifiers_skolemize` builds is never a datatype selector. -/
+theorem eo_to_smt_quant_skolemize_ne_dt_sel
     (vs : Term) (G : SmtTerm) (n : native_Nat)
     (s : native_String) (d : SmtDatatypeDecl) (i j : native_Nat) :
     __eo_to_smt_quantifiers_skolemize vs G n ≠ SmtTerm.DtSel s d i j := by
@@ -818,7 +819,8 @@ private theorem eo_to_smt_quant_skolemize_ne_dt_sel
         exact ih _ _ h
       · cases h
 
-private theorem eo_to_smt_quant_skolemize_ne_dt_tester
+/-- The `choice` term `__eo_to_smt_quantifiers_skolemize` builds is never a datatype tester. -/
+theorem eo_to_smt_quant_skolemize_ne_dt_tester
     (vs : Term) (G : SmtTerm) (n : native_Nat)
     (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt_quantifiers_skolemize vs G n ≠ SmtTerm.DtTester s d i := by
@@ -962,47 +964,45 @@ private theorem eo_to_smt_forall_top_ne_dt_cons
   intro h
   cases xs <;> cases h
 
-private theorem eo_to_smt_quant_skolemize_top_ne_dt_sel
+/-- The translation of `@quantifiers_skolemize` is never a datatype selector. -/
+theorem eo_to_smt_quant_skolemize_top_ne_dt_sel
     (q idx : Term) (s : native_String) (d : SmtDatatypeDecl) (i j : native_Nat) :
     __eo_to_smt (Term._at_quantifiers_skolemize q idx) ≠ SmtTerm.DtSel s d i j := by
   intro h
-  cases q <;> try cases h
-  case Apply f body =>
-    cases f <;> try cases h
-    case Apply g xs =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> try cases h
-        case «forall» =>
-          change native_ite (__eo_to_smt_nat_is_valid idx)
-              (__eo_to_smt_quantifiers_skolemize
-                xs (SmtTerm.not (__eo_to_smt body)) (__eo_to_smt_nat idx))
-              SmtTerm.None =
-            SmtTerm.DtSel s d i j at h
-          unfold native_ite at h
-          split at h <;> try cases h
-          exact eo_to_smt_quant_skolemize_ne_dt_sel _ _ _ _ _ _ _ h
+  -- Only a `forall` body has a non-`None` translation; any other `q` takes the catch-all arm,
+  -- whose side conditions the simp discharger proves from `hq`.
+  by_cases hq : ∃ xs body, q = Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) body
+  · obtain ⟨xs, body, rfl⟩ := hq
+    change native_ite (__eo_to_smt_nat_is_valid idx)
+        (__eo_to_smt_quantifiers_skolemize
+          xs (SmtTerm.not (__eo_to_smt body)) (__eo_to_smt_nat idx))
+        SmtTerm.None =
+      SmtTerm.DtSel s d i j at h
+    unfold native_ite at h
+    split at h <;> try cases h
+    exact eo_to_smt_quant_skolemize_ne_dt_sel _ _ _ _ _ _ _ h
+  · simp only [not_exists] at hq
+    simp [__eo_to_smt, hq] at h
 
-private theorem eo_to_smt_quant_skolemize_top_ne_dt_tester
+/-- The translation of `@quantifiers_skolemize` is never a datatype tester. -/
+theorem eo_to_smt_quant_skolemize_top_ne_dt_tester
     (q idx : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
     __eo_to_smt (Term._at_quantifiers_skolemize q idx) ≠ SmtTerm.DtTester s d i := by
   intro h
-  cases q <;> try cases h
-  case Apply f body =>
-    cases f <;> try cases h
-    case Apply g xs =>
-      cases g <;> try cases h
-      case UOp op =>
-        cases op <;> try cases h
-        case «forall» =>
-          change native_ite (__eo_to_smt_nat_is_valid idx)
-              (__eo_to_smt_quantifiers_skolemize
-                xs (SmtTerm.not (__eo_to_smt body)) (__eo_to_smt_nat idx))
-              SmtTerm.None =
-            SmtTerm.DtTester s d i at h
-          unfold native_ite at h
-          split at h <;> try cases h
-          exact eo_to_smt_quant_skolemize_ne_dt_tester _ _ _ _ _ _ h
+  -- Only a `forall` body has a non-`None` translation; any other `q` takes the catch-all arm,
+  -- whose side conditions the simp discharger proves from `hq`.
+  by_cases hq : ∃ xs body, q = Term.Apply (Term.Apply (Term.UOp UserOp.forall) xs) body
+  · obtain ⟨xs, body, rfl⟩ := hq
+    change native_ite (__eo_to_smt_nat_is_valid idx)
+        (__eo_to_smt_quantifiers_skolemize
+          xs (SmtTerm.not (__eo_to_smt body)) (__eo_to_smt_nat idx))
+        SmtTerm.None =
+      SmtTerm.DtTester s d i at h
+    unfold native_ite at h
+    split at h <;> try cases h
+    exact eo_to_smt_quant_skolemize_ne_dt_tester _ _ _ _ _ _ h
+  · simp only [not_exists] at hq
+    simp [__eo_to_smt, hq] at h
 
 private theorem eo_to_smt_quant_skolemize_top_ne_dt_cons
     (q idx : Term) (s : native_String) (d : SmtDatatypeDecl) (i : native_Nat) :
@@ -6280,11 +6280,7 @@ theorem smt_strings_occur_index_args_of_non_none
         __smtx_typeof
             (SmtTerm._at_strings_occur_index source pattern count) =
           SmtType.Int := by
-  have hTy :
-      __smtx_typeof (SmtTerm._at_strings_occur_index source pattern count) =
-        __smtx_typeof_str_indexof (__smtx_typeof source)
-          (__smtx_typeof pattern) (__smtx_typeof count) := by
-    rw [__smtx_typeof.eq_def] <;> simp only
+  have hTy := typeof_at_strings_occur_index_eq source pattern count
   unfold term_has_non_none_type at hNonNone
   rw [hTy] at hNonNone
   have hArgs :
@@ -6319,17 +6315,7 @@ theorem smt_strings_occur_index_re_args_of_non_none
       __smtx_typeof
           (SmtTerm._at_strings_occur_index_re source pattern count) =
         SmtType.Int := by
-  have hTy :
-      __smtx_typeof
-          (SmtTerm._at_strings_occur_index_re source pattern count) =
-        native_ite
-          (native_Teq (__smtx_typeof source) (SmtType.Seq SmtType.Char))
-          (native_ite (native_Teq (__smtx_typeof pattern) SmtType.RegLan)
-            (native_ite (native_Teq (__smtx_typeof count) SmtType.Int)
-              SmtType.Int SmtType.None)
-            SmtType.None)
-          SmtType.None := by
-    rw [__smtx_typeof.eq_def] <;> simp only
+  have hTy := typeof_at_strings_occur_index_re_eq source pattern count
   unfold term_has_non_none_type at hNonNone
   rw [hTy] at hNonNone
   by_cases h1 : native_Teq (__smtx_typeof source) (SmtType.Seq SmtType.Char)
@@ -7779,56 +7765,26 @@ theorem eo_to_smt_exists_body_bool_of_bool
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __smtx_typeof body = SmtType.Bool := by
   intro hTy
-  cases hxs : xs
-  case __eo_List_nil =>
-    subst hxs
-    simpa [__eo_to_smt_exists] using hTy
-  case Apply f a =>
-    subst hxs
-    cases hf : f
-    case Apply g y =>
-      subst hf
-      cases hg : g
-      case __eo_List_cons =>
-        subst hg
-        cases hy : y
-        case Var name T =>
-          subst hy
-          cases hname : name
-          case String s =>
-            subst hname
-            have hExistsTy :
-                __smtx_typeof (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) =
-                  SmtType.Bool := by
-              simpa [__eo_to_smt_exists] using hTy
-            have hNN :
-                term_has_non_none_type (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) := by
-              unfold term_has_non_none_type
-              rw [hExistsTy]
-              simp
-            have hSub : __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool := by
-              simpa using exists_body_bool_of_non_none hNN
-            exact eo_to_smt_exists_body_bool_of_bool a body hSub
-          all_goals
-            subst hname
-            have hNone := hTy
-            simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-        all_goals
-          subst hy
-          have hNone := hTy
-          simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-      all_goals
-        subst hg
-        have hNone := hTy
-        simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-    all_goals
-      subst hf
-      have hNone := hTy
-      simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-  all_goals
-    subst hxs
-    have hNone := hTy
-    simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
+  -- Only `nil` and a cons of a `String` variable translate to a term with a type.
+  rcases eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · simpa using hTy
+  · have hExistsTy :
+        __smtx_typeof (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) =
+          SmtType.Bool := by
+      simpa using hTy
+    have hNN :
+        term_has_non_none_type
+          (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) := by
+      unfold term_has_non_none_type
+      rw [hExistsTy]
+      simp
+    have hSub : __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool := by
+      simpa using exists_body_bool_of_non_none hNN
+    exact eo_to_smt_exists_body_bool_of_bool a body hSub
+  · rw [hNone] at hTy
+    simp at hTy
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 /-- Recovers EO list typing from a Boolean SMT existential chain. -/
 theorem eo_typeof_var_list_of_exists_bool
@@ -7836,58 +7792,26 @@ theorem eo_typeof_var_list_of_exists_bool
     __smtx_typeof (__eo_to_smt_exists xs body) = SmtType.Bool ->
     __eo_typeof xs = Term.__eo_List := by
   intro hTy
-  cases hxs : xs
-  case __eo_List_nil =>
-    subst hxs
-    rfl
-  case Apply f a =>
-    subst hxs
-    cases hf : f
-    case Apply g y =>
-      subst hf
-      cases hg : g
-      case __eo_List_cons =>
-        subst hg
-        cases hy : y
-        case Var name T =>
-          subst hy
-          cases hname : name
-          case String s =>
-            subst hname
-            have hExistsTy :
-                __smtx_typeof (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) =
-                  SmtType.Bool := by
-              simpa [__eo_to_smt_exists] using hTy
-            have hNN :
-                term_has_non_none_type (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) := by
-              unfold term_has_non_none_type
-              rw [hExistsTy]
-              simp
-            have hSub : __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool := by
-              simpa using exists_body_bool_of_non_none hNN
-            have hTail : __eo_typeof a = Term.__eo_List :=
-              eo_typeof_var_list_of_exists_bool a body hSub
-            exact eo_typeof_list_cons_var s T a hTail
-          all_goals
-            subst hname
-            have hNone := hTy
-            simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-        all_goals
-          subst hy
-          have hNone := hTy
-          simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-      all_goals
-        subst hg
-        have hNone := hTy
-        simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-    all_goals
-      subst hf
-      have hNone := hTy
-      simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
-  all_goals
-    subst hxs
-    have hNone := hTy
-    simp [smtx_typeof_none, __eo_to_smt_exists] at hNone
+  -- Only `nil` and a cons of a `String` variable translate to a term with a type.
+  rcases eo_to_smt_exists_list_cases xs with rfl | ⟨s, T, a, rfl⟩ | hNone
+  · rfl
+  · have hExistsTy :
+        __smtx_typeof (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) =
+          SmtType.Bool := by
+      simpa using hTy
+    have hNN :
+        term_has_non_none_type
+          (SmtTerm.exists s (__eo_to_smt_type T) (__eo_to_smt_exists a body)) := by
+      unfold term_has_non_none_type
+      rw [hExistsTy]
+      simp
+    have hSub : __smtx_typeof (__eo_to_smt_exists a body) = SmtType.Bool := by
+      simpa using exists_body_bool_of_non_none hNN
+    exact eo_typeof_list_cons_var s T a (eo_typeof_var_list_of_exists_bool a body hSub)
+  · rw [hNone] at hTy
+    simp at hTy
+termination_by xs
+decreasing_by all_goals (subst_vars; simp +arith)
 
 /-- Computes `__smtx_typeof` for top-level translated `exists`. -/
 private theorem smtx_typeof_eo_to_smt_exists_top_bool_or_none
@@ -8145,20 +8069,6 @@ private theorem smtx_typeof_eo_to_smt_distinct_top_apply_eq_none
   · simp [native_ite]
     exact typeof_apply_none_eq x
 
-private theorem eo_get_nil_rec_ne_stuck_of_is_list_true
-    {f x : Term}
-    (h : __eo_is_list f x = Term.Boolean true) :
-    __eo_get_nil_rec f x ≠ Term.Stuck := by
-  by_cases hf : f = Term.Stuck
-  · subst f
-    simp [__eo_is_list] at h
-  by_cases hx : x = Term.Stuck
-  · subst x
-    simp [__eo_is_list] at h
-  cases hGet : __eo_get_nil_rec f x <;>
-    simp [__eo_is_list, __eo_is_ok, hGet, native_teq, native_not,
-      SmtEval.native_not] at h ⊢
-
 theorem eo_tuple_is_list_true_of_smt_tuple_type :
     ∀ {T : Term} {d : SmtDatatype},
       __eo_to_smt_type T = SmtType.Datatype (native_string_lit "@Tuple")
@@ -8168,7 +8078,7 @@ theorem eo_tuple_is_list_true_of_smt_tuple_type :
       rcases eo_to_smt_type_eq_tuple_datatype h with hUnit | hCons
       · rcases hUnit with ⟨hEq, _hd⟩
         subst T
-        simp [__eo_is_list, __eo_get_nil_rec, __eo_is_list_nil, __eo_requires,
+        simp [__eo_is_list, __eo_get_nil_rec, eo_is_list_nil_tuple_eq, __eo_requires,
           __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not]
       · rcases hCons with ⟨y, x0, c, hEq, hTail, _hd⟩
         subst T
@@ -8177,7 +8087,7 @@ theorem eo_tuple_is_list_true_of_smt_tuple_type :
             (T := x0) (d := SmtDatatype.sum c SmtDatatype.null) hTail
         have hTailGet :
             __eo_get_nil_rec (Term.UOp UserOp.Tuple) x0 ≠ Term.Stuck :=
-          eo_get_nil_rec_ne_stuck_of_is_list_true hTailList
+          eo_get_nil_rec_ne_stuck_of_is_list _ _ hTailList
         simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_ok,
           hTailGet, native_ite, native_teq, native_not, SmtEval.native_not]
 termination_by T d h => T
@@ -8988,7 +8898,8 @@ private def smtx_num_apply_args : SmtTerm -> Nat
   | SmtTerm.Apply f _ => Nat.succ (smtx_num_apply_args f)
   | _ => 0
 
-private theorem smtx_apply_arg_non_none_of_generic_apply_non_none
+/-- A typed application whose head is no selector or tester has a typed argument. -/
+theorem smtx_apply_arg_non_none_of_generic_apply_non_none
     (f x : SmtTerm)
     (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
@@ -9003,7 +8914,8 @@ private theorem smtx_apply_arg_non_none_of_generic_apply_non_none
   rw [hArg]
   exact hA
 
-private theorem smtx_apply_head_non_none_of_generic_apply_non_none
+/-- A typed application whose head is no selector or tester has a typed head. -/
+theorem smtx_apply_head_non_none_of_generic_apply_non_none
     (f x : SmtTerm)
     (hSel : ∀ s d i j, f ≠ SmtTerm.DtSel s d i j)
     (hTester : ∀ s d i, f ≠ SmtTerm.DtTester s d i)
@@ -9371,7 +9283,7 @@ theorem smtx_tuple_prepend_head_non_none_of_tail_tuple_type
 
 /-- A translated `tuple_select` with a non-`None` type selects from a tuple datatype at a
 non-negative numeral index. -/
-private theorem eo_to_smt_tuple_select_shape_of_non_none
+theorem eo_to_smt_tuple_select_shape_of_non_none
     {T : SmtType} {i t : SmtTerm}
     (h : __smtx_typeof (__eo_to_smt_tuple_select T i t) ≠ SmtType.None) :
     ∃ body n,

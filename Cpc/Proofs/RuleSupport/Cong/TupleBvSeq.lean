@@ -2831,26 +2831,12 @@ theorem re_loop_index_arg_of_non_none (lo hi t : SmtTerm) :
         lo = SmtTerm.Numeral loN ∧ hi = SmtTerm.Numeral hiN ∧
           __smtx_typeof t = SmtType.RegLan := by
   intro hNN
-  cases lo
-  case Numeral loN =>
-    cases hi
-    case Numeral hiN =>
-      have hTerm :
-          term_has_non_none_type
-            (SmtTerm.re_loop (SmtTerm.Numeral loN) (SmtTerm.Numeral hiN) t) := by
-        unfold term_has_non_none_type
-        exact hNN
-      exact ⟨loN, hiN, rfl, rfl, (re_loop_arg_of_non_none hTerm).2.2⟩
-    all_goals
-      exfalso
-      apply hNN
-      rw [typeof_re_loop_eq]
-      simp [__smtx_typeof_re_loop]
-  all_goals
-    exfalso
-    apply hNN
-    rw [typeof_re_loop_eq]
-    simp [__smtx_typeof_re_loop]
+  rw [typeof_re_loop_eq] at hNN
+  -- Split on the typing function's two arms instead of on both indices' constructors.
+  unfold __smtx_typeof_re_loop at hNN
+  split at hNN
+  · exact ⟨_, _, rfl, rfl, ‹_›⟩
+  · exact absurd rfl hNN
 
 
 end CongSupport

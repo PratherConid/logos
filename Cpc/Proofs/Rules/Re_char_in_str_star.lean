@@ -45,17 +45,10 @@ private theorem prog_form (c s P : Term)
     injection hPrem with hPremEq
     have hReqArg := RuleProofs.eo_requires_eq_of_ne_stuck _ _ _ hNe
     have hReqEq := RuleProofs.eo_requires_result_eq_of_ne_stuck _ _ _ hNe
-    have hc := ReInterCstringProof.eo_eq_eq_true hReqArg
+    have hc := support_eq_of_eo_eq_true _ _ hReqArg
     rw [hc] at hPremEq
     exact ⟨hPremEq, hReqEq⟩
   · exact False.elim (hNe rfl)
-
-private theorem eo_typeof_re_mult_arg_of_ne_stuck (T : Term)
-    (h : __eo_typeof_re_mult T ≠ Term.Stuck) :
-    T = Term.UOp UserOp.RegLan := by
-  cases T with
-  | UOp op => cases op <;> simp [__eo_typeof_re_mult] at h ⊢
-  | _ => simp [__eo_typeof_re_mult] at h
 
 private theorem nativeListInRe_single_mult (ch : native_Char) (R : SmtRegLan) :
     RuleProofs.nativeListInRe [ch] (native_re_mult R) =
@@ -148,7 +141,7 @@ private theorem main
       (__eo_typeof (Term.Apply (Term.UOp UserOp.str_to_re) s)) =
     Term.RegLan at hStarTy
   have hStrToReTy :=
-    eo_typeof_re_mult_arg_of_ne_stuck _ (by rw [hStarTy]; simp)
+    RuleProofs.eo_typeof_re_mult_arg_eq_reglan_of_ne_stuck _ (by rw [hStarTy]; simp)
   change __eo_typeof_str_to_re (__eo_typeof s) = Term.UOp UserOp.RegLan
     at hStrToReTy
   have hSTy :=

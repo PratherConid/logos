@@ -23,14 +23,6 @@ private def quantDtSplitFormula (x ys F G : Term) : Term :=
         F))
     G
 
-private theorem eo_requires_eq_of_ne_stuck (x y z : Term) :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro h
-  by_cases hxy : native_teq x y = true
-  · simpa [native_teq] using hxy
-  · simp [__eo_requires, hxy, SmtEval.native_ite] at h
-
 private theorem quant_dt_split_shape_of_non_stuck (a : Term) :
     __eo_prog_quant_dt_split a ≠ Term.Stuck ->
     ∃ x ys F G,
@@ -39,81 +31,16 @@ private theorem quant_dt_split_shape_of_non_stuck (a : Term) :
         Term.Boolean true ∧
       __eo_prog_quant_dt_split a = a := by
   intro hProg
-  cases a with
-  | Apply f G =>
-      cases f with
-      | Apply op lhs =>
-          cases op with
-          | UOp u =>
-              cases u with
-              | eq =>
-                  cases lhs with
-                  | Apply qF F =>
-                      cases qF with
-                      | Apply q vars =>
-                          cases q with
-                          | UOp qop =>
-                              cases qop with
-                              | «forall» =>
-                                  cases vars with
-                                  | Apply consX ys =>
-                                      cases consX with
-                                      | Apply cons x =>
-                                          cases cons <;>
-                                            try
-                                              change Term.Stuck ≠ Term.Stuck at hProg
-                                              exact False.elim (hProg rfl)
-                                          let body := quantDtSplitFormula x ys F G
-                                          let guard :=
-                                            __is_quant_dt_split x
-                                              (__dt_get_constructors (__eo_typeof x)) ys F G
-                                          have hGuard : guard = Term.Boolean true :=
-                                            eo_requires_eq_of_ne_stuck guard
-                                              (Term.Boolean true) body
-                                              (by
-                                                simpa [__eo_prog_quant_dt_split,
-                                                  quantDtSplitFormula, body, guard]
-                                                  using hProg)
-                                          have hProgEq :
-                                              __eo_prog_quant_dt_split
-                                                  (quantDtSplitFormula x ys F G) =
-                                                quantDtSplitFormula x ys F G := by
-                                            simp [__eo_prog_quant_dt_split,
-                                              quantDtSplitFormula, guard, hGuard,
-                                              __eo_requires, native_teq, native_ite,
-                                              SmtEval.native_not]
-                                          exact ⟨x, ys, F, G, rfl, hGuard, by
-                                            simpa [quantDtSplitFormula] using hProgEq⟩
-                                      | _ =>
-                                          change Term.Stuck ≠ Term.Stuck at hProg
-                                          exact False.elim (hProg rfl)
-                                  | _ =>
-                                      change Term.Stuck ≠ Term.Stuck at hProg
-                                      exact False.elim (hProg rfl)
-                              | _ =>
-                                  change Term.Stuck ≠ Term.Stuck at hProg
-                                  exact False.elim (hProg rfl)
-                          | _ =>
-                              change Term.Stuck ≠ Term.Stuck at hProg
-                              exact False.elim (hProg rfl)
-                      | _ =>
-                          change Term.Stuck ≠ Term.Stuck at hProg
-                          exact False.elim (hProg rfl)
-                  | _ =>
-                      change Term.Stuck ≠ Term.Stuck at hProg
-                      exact False.elim (hProg rfl)
-              | _ =>
-                  change Term.Stuck ≠ Term.Stuck at hProg
-                  exact False.elim (hProg rfl)
-          | _ =>
-              change Term.Stuck ≠ Term.Stuck at hProg
-              exact False.elim (hProg rfl)
-      | _ =>
-          change Term.Stuck ≠ Term.Stuck at hProg
-          exact False.elim (hProg rfl)
-  | _ =>
-      change Term.Stuck ≠ Term.Stuck at hProg
-      exact False.elim (hProg rfl)
+  -- Only the program's first arm is not `Stuck`; its `requires` guard is `true`.
+  have hReq := hProg
+  unfold __eo_prog_quant_dt_split at hReq
+  split at hReq
+  · rename_i x ys F G
+    have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
+    refine ⟨x, ys, F, G, rfl, hGuard, ?_⟩
+    show __eo_requires _ (Term.Boolean true) _ = _
+    simp [hGuard, __eo_requires, native_teq, native_ite, SmtEval.native_not]
+  · exact absurd rfl hReq
 
 private theorem quant_dt_split_formula_true
     (M : SmtModel) (hM : model_wf M)

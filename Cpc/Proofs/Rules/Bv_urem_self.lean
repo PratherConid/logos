@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.TypePreservation.BitVec
 import all Cpc.Proofs.TypePreservation.BitVec
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -13,35 +14,6 @@ set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 set_option maxHeartbeats 10000000
-
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_eq_true_eq {x y : Term} :
-    __eo_eq x y = Term.Boolean true ->
-    y = x := by
-  intro h
-  exact RuleProofs.eq_of_eo_eq_true x y h
-
-private theorem eo_and_eq_true_left {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    x = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).1
-
-private theorem eo_and_eq_true_right {x y : Term} :
-    __eo_and x y = Term.Boolean true ->
-    y = Term.Boolean true := by
-  intro h
-  exact (RuleProofs.eo_and_eq_true_args x y h).2
 
 /-- `__eo_prog_bv_urem_self` is stuck when `x` is stuck. -/
 private theorem prog_bv_urem_self_x_stuck_eq (w : Term) (pf : Proof) :
@@ -102,18 +74,6 @@ private theorem bv_urem_self_shape_of_ne_stuck (x w P : Term) :
         cases hP
         exact hShape ⟨pw, px, rfl⟩)))
 
-private theorem bv_urem_self_guard_eqs_of_ne_stuck
-    {x w pw px body : Term} :
-    __eo_requires (__eo_and (__eo_eq w pw) (__eo_eq x px))
-        (Term.Boolean true) body ≠ Term.Stuck ->
-    pw = w ∧ px = x := by
-  intro hReq
-  have hGuard :
-      __eo_and (__eo_eq w pw) (__eo_eq x px) = Term.Boolean true :=
-    eo_requires_arg_eq_of_ne_stuck hReq
-  exact ⟨eo_eq_true_eq (eo_and_eq_true_left hGuard),
-    eo_eq_true_eq (eo_and_eq_true_right hGuard)⟩
-
 private theorem prog_bv_urem_self_canonical_eq_of_ne_stuck (x w : Term) :
     x ≠ Term.Stuck ->
     w ≠ Term.Stuck ->
@@ -145,9 +105,8 @@ private theorem typeof_args_of_urem_self_body_bool (x w : Term) :
   have hOpEq := support_eo_typeof_eq_bool_operands_eq _ _ hTy
   have hOpsNe := RuleProofs.eo_typeof_eq_bool_operands_not_stuck _ _ hTy
   -- `int_to_bv` types only at an `Int` width.
-  have hWTy : __eo_typeof w = Term.UOp UserOp.Int := by
-    by_contra hWTy
-    exact hOpsNe.2 (by simp [__eo_typeof_int_to_bv, hW, hWTy])
+  have hWTy : __eo_typeof w = Term.UOp UserOp.Int :=
+    (RuleProofs.eo_typeof_int_to_bv_args_int_of_ne_stuck _ _ _ hOpsNe.2).1
   have hReqNN :
       __eo_requires (__eo_gt w (Term.Numeral (-1 : native_Int))) (Term.Boolean true)
           (Term.Apply (Term.UOp UserOp.BitVec) w) ≠ Term.Stuck := by
@@ -159,19 +118,11 @@ private theorem typeof_args_of_urem_self_body_bool (x w : Term) :
     simp [__eo_typeof_int_to_bv, hWTy, hW, __eo_requires, hGuard, native_ite,
       native_teq, native_not]
   -- `bvand` types only at a bit-vector type.
-  by_cases hShape : ∃ u, __eo_typeof x = Term.Apply (Term.UOp UserOp.BitVec) u
-  · rcases hShape with ⟨u, hXTy⟩
-    have hu : u ≠ Term.Stuck := by
-      rintro rfl
-      exact hOpsNe.1 (by
-        simp [hXTy, __eo_typeof_bvand, __eo_requires, __eo_eq, native_ite, native_teq])
-    rw [hXTy, hIntToBv] at hOpEq
-    simp only [__eo_typeof_bvand] at hOpEq
-    rw [TranslationProofs.eo_requires_eo_eq_self_of_non_stuck u _ hu] at hOpEq
-    exact ⟨u, hXTy, (Term.Apply.inj hOpEq).2.symm⟩
-  · have hShape' : ∀ u, __eo_typeof x ≠ Term.Apply (Term.UOp UserOp.BitVec) u :=
-      fun u h => hShape ⟨u, h⟩
-    exact False.elim (hOpsNe.1 (by simp [__eo_typeof_bvand, hShape']))
+  rcases RuleProofs.eo_typeof_bvand_args_of_ne_stuck _ _ hOpsNe.1 with ⟨u, hXTy, -, hu⟩
+  rw [hXTy, hIntToBv] at hOpEq
+  simp only [__eo_typeof_bvand] at hOpEq
+  rw [TranslationProofs.eo_requires_eo_eq_self_of_non_stuck u _ hu] at hOpEq
+  exact ⟨u, hXTy, (Term.Apply.inj hOpEq).2.symm⟩
 
 private theorem smt_bitvec_type_of_eo_bitvec_type_with_width
     (x1 w : Term) :
@@ -439,7 +390,7 @@ by
                         rw [hP1] at h
                         rw [prog_bv_urem_self_main_eq a1 a2 pw px ha1 ha2] at h
                         exact h
-                      rcases bv_urem_self_guard_eqs_of_ne_stuck hReqNe with
+                      rcases eqs_of_eo_requires_and_eq_ne_stuck _ _ _ _ _ hReqNe with
                         ⟨hpw, hpx⟩
                       subst pw
                       subst px

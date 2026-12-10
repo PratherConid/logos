@@ -104,15 +104,6 @@ def bvZeroExtendEqConstLower
     (x c nm nm2 : Term) : Term :=
   bvZeroExtendEqConstEq x (bvZeroExtendUltConstLow c nm nm2)
 
-private theorem typeof_or_args_bool_of_ne_stuck_zero_extend_local
-    (A B : Term) (h : __eo_typeof_or A B ≠ Term.Stuck) :
-    A = Term.Bool ∧ B = Term.Bool := by
-  -- Split on the function's two arms instead of on both operands.
-  unfold __eo_typeof_or at h
-  split at h
-  · exact ⟨rfl, rfl⟩
-  · exact absurd rfl h
-
 private theorem mk_apply_bitvec_shape_of_ne_stuck_local
     (width : Term)
     (h : __eo_mk_apply (Term.UOp UserOp.BitVec) width ≠ Term.Stuck) :
@@ -1478,7 +1469,7 @@ private theorem bv_sign_extend_eq_const_rhs_types
         (bvZeroExtendEqConstAnd
           (bvSignExtendEqConstLower x c nm nm2) (Term.Boolean true))) ≠
     Term.Stuck at hRhsNe
-  rcases typeof_or_args_bool_of_ne_stuck_zero_extend_local _ _ hRhsNe with
+  rcases RuleProofs.eo_typeof_or_bool_args_of_ne_stuck hRhsNe with
     ⟨hUpperTy, hTailTy⟩
   have hTailTy' :
       __eo_typeof_or

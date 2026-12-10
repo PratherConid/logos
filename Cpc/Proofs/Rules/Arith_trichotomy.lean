@@ -938,7 +938,7 @@ private theorem mk_arith_trichotomy_parts_of_ne_stuck
   have hBody :
       __arith_rel_trichotomy r1 r2 a b ≠ Term.Stuck :=
     eo_requires_body_ne_stuck_of_ne_stuck hReq
-  have hParts := eo_and_true hGuard
+  have hParts := eo_and_eq_true_both hGuard
   exact ⟨eo_eq_true_eq hParts.1, eo_eq_true_eq hParts.2, hBody⟩
 
 private theorem typed___eo_prog_arith_trichotomy_impl

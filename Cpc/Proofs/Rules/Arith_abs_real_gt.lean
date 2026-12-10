@@ -77,12 +77,6 @@ private theorem real_of_geq_zero_bool (t : Term)
   · cases hInt
   · exact hT
 
-/-- `__eo_typeof_ite` is non-stuck only when its first argument (condition type)
-    is `Bool`. -/
-private theorem ite_cond_bool_of_not_stuck (C T E : Term)
-    (h : __eo_typeof_ite C T E ≠ Term.Stuck) : C = Term.Bool :=
-  (RuleProofs.eo_typeof_ite_args_of_ne_stuck C T E h).1
-
 /-- The outer condition of the RHS is `geq x1 0`; the inner condition is `geq y1 0`.
     Non-stuck RHS forces both conditions to be Bool. -/
 private theorem rhs_conds_bool (x1 y1 : Term)
@@ -96,7 +90,7 @@ private theorem rhs_conds_bool (x1 y1 : Term)
       (iteTerm (geqTerm y1 zeroTerm) (gtTerm (negTerm x1) y1)
         (gtTerm (negTerm x1) (negTerm y1)))) ≠ Term.Stuck at h
   have hCondX : __eo_typeof (geqTerm x1 zeroTerm) = Term.Bool :=
-    ite_cond_bool_of_not_stuck _ _ _ h
+    (RuleProofs.eo_typeof_ite_args_of_ne_stuck _ _ _ h).1
   -- then branch typeof not stuck => its condition Bool
   have hThenNotStuck :
       __eo_typeof
@@ -109,7 +103,7 @@ private theorem rhs_conds_bool (x1 y1 : Term)
         __eo_typeof_ite (__eo_typeof (geqTerm y1 zeroTerm))
           (__eo_typeof (gtTerm x1 y1)) (__eo_typeof (gtTerm x1 (negTerm y1))) := rfl
     rw [heq] at hThenNotStuck
-    exact ite_cond_bool_of_not_stuck _ _ _ hThenNotStuck
+    exact (RuleProofs.eo_typeof_ite_args_of_ne_stuck _ _ _ hThenNotStuck).1
   exact ⟨hCondX, hCondY⟩
 
 /-- From result being Bool, both args are eo-Real. -/

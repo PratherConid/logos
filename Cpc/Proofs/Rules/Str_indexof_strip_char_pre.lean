@@ -435,7 +435,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_str_prefixof_eq,
-          hSEval, hWholeEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+          hSEval, hWholeEval, RuleProofs.model_eval_boolean_eq]
           at hEval
         generalize hV : __smtx_model_eval_str_prefixof (SmtValue.Seq ss)
           (SmtValue.Seq sw) = v at hEval
@@ -454,7 +454,7 @@ private theorem facts___eo_prog_str_indexof_strip_char_pre_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq,
           StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-          hSEval, hWholeEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+          hSEval, hWholeEval, RuleProofs.model_eval_boolean_eq]
           at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval

@@ -47,25 +47,6 @@ private theorem shape_of_prog_ite_neg_branch_not_stuck
     ⟨rfl, rfl⟩
   rfl
 
-private theorem eo_typeof_eq_bool_same (A B : Term) :
-    __eo_typeof_eq A B = Term.Bool ->
-    A = B ∧ A ≠ Term.Stuck := by
-  intro hTy
-  exact RuleProofs.eo_typeof_eq_bool_same A B hTy
-
-private theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term) :
-    __eo_typeof_eq A B ≠ Term.Stuck ->
-    __eo_typeof_eq A B = Term.Bool := by
-  intro hNe
-  exact RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck A B hNe
-
-private theorem eo_typeof_ite_bool_args_of_bool (C X Y : Term) :
-    __eo_typeof_ite C X Y = Term.Bool ->
-      C = Term.Bool ∧ X = Term.Bool ∧ Y = Term.Bool := by
-  intro hTy
-  exact RuleProofs.eo_typeof_ite_eq_nonstuck_args C X Y Term.Bool hTy
-    (by decide)
-
 private theorem bool_arg_types_of_ite_neg_branch_body_bool
     (c1 x1 y1 : Term) :
     __eo_typeof
@@ -78,7 +59,7 @@ private theorem bool_arg_types_of_ite_neg_branch_body_bool
   change __eo_typeof_eq
     (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1))
     (__eo_typeof_eq (__eo_typeof c1) (__eo_typeof x1)) = Term.Bool at hTy
-  rcases eo_typeof_eq_bool_same
+  rcases RuleProofs.eo_typeof_eq_bool_same
       (__eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1))
       (__eo_typeof_eq (__eo_typeof c1) (__eo_typeof x1)) hTy with
     ⟨hSides, hLeftNe⟩
@@ -88,13 +69,13 @@ private theorem bool_arg_types_of_ite_neg_branch_body_bool
     exact hLeftNe
   have hRightBool :
       __eo_typeof_eq (__eo_typeof c1) (__eo_typeof x1) = Term.Bool :=
-    eo_typeof_eq_bool_of_ne_stuck (__eo_typeof c1) (__eo_typeof x1) hRightNe
+    RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck (__eo_typeof c1) (__eo_typeof x1) hRightNe
   have hLeftBool :
       __eo_typeof_ite (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1) =
         Term.Bool := by
     rw [hSides, hRightBool]
-  exact eo_typeof_ite_bool_args_of_bool
-    (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1) hLeftBool
+  exact RuleProofs.eo_typeof_ite_eq_nonstuck_args
+    (__eo_typeof c1) (__eo_typeof x1) (__eo_typeof y1) Term.Bool hLeftBool (by decide)
 
 private theorem typed___eo_prog_ite_neg_branch_impl
     (c1 x1 y1 p1 : Term) :

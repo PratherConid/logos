@@ -179,7 +179,7 @@ private theorem facts___eo_prog_str_repl_repl_src_tgt_no_ctn_impl
               (SmtTerm.Boolean false)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, smtx_eval_str_contains_term_eq,
-          hZEval, hWEval, smtx_eval_boolean_term_eq] at hEval
+          hZEval, hWEval, RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval
   have hEvalEq :

@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.SequenceSupport
 import all Cpc.Proofs.RuleSupport.SequenceSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -21,48 +22,6 @@ private abbrev lenZeroBaseRhs (x A : Term) : Term :=
 
 private abbrev lenZeroBaseConclusion (x A : Term) : Term :=
   Term.Apply (Term.Apply Term.eq (lenZeroBaseLhs x)) (lenZeroBaseRhs x A)
-
-private theorem eo_typeof_seq_empty_seq_of_ne_stuck
-    (T : Term)
-    (h : __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) ≠ Term.Stuck) :
-    __eo_typeof (__seq_empty (Term.Apply Term.Seq T)) =
-      Term.Apply Term.Seq T := by
-  by_cases hChar : T = Term.Char
-  · subst T
-    rfl
-  · have hDefault :
-        __seq_empty (Term.Apply Term.Seq T) =
-          Term.seq_empty (Term.Apply Term.Seq T) := by
-      simp [__seq_empty, hChar]
-    rw [hDefault] at h
-    rw [hDefault]
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof T))
-          (Term.Apply Term.Seq T) =
-        Term.Apply Term.Seq T
-    change
-      __eo_typeof_seq_empty
-          (__eo_typeof_Seq (__eo_typeof T))
-          (Term.Apply Term.Seq T) ≠ Term.Stuck at h
-    -- Only `__eo_typeof T = Type` avoids `Stuck`.
-    by_cases hTy : __eo_typeof T = Term.Type
-    · rw [hTy]
-      rfl
-    · simp [__eo_typeof_Seq, __eo_typeof_seq_empty, hTy] at h
-
-private theorem eo_typeof_eq_bool_of_ne_stuck (A B : Term)
-    (h : __eo_typeof_eq A B ≠ Term.Stuck) :
-    __eo_typeof_eq A B = Term.Bool := by
-  by_cases hA : A = Term.Stuck
-  · subst A
-    simp [__eo_typeof_eq] at h
-  · by_cases hB : B = Term.Stuck
-    · subst B
-      simp [__eo_typeof_eq] at h
-    · simp [__eo_typeof_eq, __eo_requires, __eo_eq, native_ite, native_teq,
-        native_not, SmtEval.native_not] at h ⊢
-      exact h
 
 private theorem prog_str_len_eq_zero_base_eq_of_ne_stuck
     (s T : Term)
@@ -296,7 +255,7 @@ by
                   have hRhsTypeBool : __eo_typeof rhs = Term.Bool := by
                     change __eo_typeof_eq (__eo_typeof a1)
                         (__eo_typeof (__seq_empty A)) = Term.Bool
-                    exact eo_typeof_eq_bool_of_ne_stuck
+                    exact RuleProofs.eo_typeof_eq_eq_bool_of_ne_stuck
                       (__eo_typeof a1) (__eo_typeof (__seq_empty A))
                       hRhsTypeNotStuck
                   have hEmptyTypeNotStuck :
@@ -307,7 +266,7 @@ by
                   have hEmptyType :
                       __eo_typeof (__seq_empty A) = A := by
                     simpa [A] using
-                      eo_typeof_seq_empty_seq_of_ne_stuck T
+                      RuleProofs.eo_typeof_seq_empty_seq_type_of_ne_stuck T
                         (by simpa [A] using hEmptyTypeNotStuck)
                   have hA1Ty : __eo_typeof a1 = A := by
                     have hTypesEq :=

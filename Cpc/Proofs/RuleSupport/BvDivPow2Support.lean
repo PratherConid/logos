@@ -1254,18 +1254,6 @@ def bvUremPow2Program
   __eo_prog_bv_urem_pow2_not_one x v n nmp pm
     (Proof.pf P1) (Proof.pf P2) (Proof.pf P3) (Proof.pf P4)
 
-private theorem pow2_and_true {a b : Term} :
-    __eo_and a b = Term.Boolean true ->
-    a = Term.Boolean true ∧ b = Term.Boolean true := by
-  intro h
-  cases a <;> cases b <;>
-    simp [__eo_and, __eo_requires, native_teq, native_ite, native_not,
-      SmtEval.native_not, SmtEval.native_and] at h ⊢
-  case Binary.Binary w1 n1 w2 n2 =>
-    by_cases hw : w1 = w2 <;> simp [hw] at h
-  case Boolean.Boolean b1 b2 =>
-    cases b1 <;> cases b2 <;> simp at h ⊢
-
 private def bvUremPow2Guard
     (x v n nmp pm vRef1 vRef2 nmpRef nRef vRef3 pmRef vRef4 : Term) :
     Term :=
@@ -1293,12 +1281,12 @@ private theorem bv_urem_pow2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvUremPow2Guard at hGuard
-  rcases pow2_and_true hGuard with ⟨hG6, hV4⟩
-  rcases pow2_and_true hG6 with ⟨hG5, hPm⟩
-  rcases pow2_and_true hG5 with ⟨hG4, hV3⟩
-  rcases pow2_and_true hG4 with ⟨hG3, hN⟩
-  rcases pow2_and_true hG3 with ⟨hG2, hNmp⟩
-  rcases pow2_and_true hG2 with ⟨hV1, hV2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hG6, hV4⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG6 with ⟨hG5, hPm⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG5 with ⟨hG4, hV3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG4 with ⟨hG3, hN⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG3 with ⟨hG2, hNmp⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG2 with ⟨hV1, hV2⟩
   exact ⟨support_eq_of_eo_eq_true v vRef1 hV1,
     support_eq_of_eo_eq_true v vRef2 hV2,
     support_eq_of_eo_eq_true nmp nmpRef hNmp,
@@ -1515,11 +1503,11 @@ private theorem bv_udiv_pow2_guard_refs
   intro hReq
   have hGuard := support_eo_requires_cond_eq_of_non_stuck hReq
   unfold bvUdivPow2Guard at hGuard
-  rcases pow2_and_true hGuard with ⟨hG5, hN⟩
-  rcases pow2_and_true hG5 with ⟨hG4, hNm⟩
-  rcases pow2_and_true hG4 with ⟨hG3, hV3⟩
-  rcases pow2_and_true hG3 with ⟨hG2, hPower⟩
-  rcases pow2_and_true hG2 with ⟨hV1, hV2⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hGuard with ⟨hG5, hN⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG5 with ⟨hG4, hNm⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG4 with ⟨hG3, hV3⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG3 with ⟨hG2, hPower⟩
+  rcases RuleProofs.eo_and_eq_true_args _ _ hG2 with ⟨hV1, hV2⟩
   exact ⟨support_eq_of_eo_eq_true v vRef1 hV1,
     support_eq_of_eo_eq_true v vRef2 hV2,
     support_eq_of_eo_eq_true power powerRef hPower,

@@ -43,30 +43,23 @@ private theorem typeof_width_one_not_ite_not_stuck_implies_cond
   · exact hCTy
   · exfalso
     apply hNotStuck
-    cases cTy <;> try rfl
-    rename_i f w
-    cases f <;> try rfl
-    rename_i op
-    cases op <;> try rfl
-    cases w <;> try rfl
-    rename_i n
-    by_cases hn : n = 1
-    · subst n
-      exact False.elim (hCTy rfl)
-    · have hOneTy :
-          __eo_typeof (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)) =
-            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
-        decide +kernel
-      have hZeroTy :
-          __eo_typeof (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0)) =
-            Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
-        decide +kernel
-      rw [hZeroTy, hOneTy]
-      have hn' : ¬ 1 = n := by
-        intro h
-        exact hn h.symm
+    have hOneTy :
+        __eo_typeof (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 1)) =
+          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
+      decide +kernel
+    have hZeroTy :
+        __eo_typeof (Term.Apply (Term.UOp1 UserOp1.int_to_bv (Term.Numeral 1)) (Term.Numeral 0)) =
+          Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) := by
+      decide +kernel
+    rw [hZeroTy, hOneTy]
+    -- Any other `cTy` makes the equality's type `Stuck`; no case split on `cTy` is needed.
+    by_cases hStuck : cTy = Term.Stuck
+    · subst cTy
+      rfl
+    · have hCTy' : ¬ Term.Apply (Term.UOp UserOp.BitVec) (Term.Numeral 1) = cTy :=
+        fun h => hCTy h.symm
       simp [__eo_typeof_ite, __eo_typeof_eq, __eo_requires, __eo_eq,
-        native_ite, native_teq, native_not, hn, hn']
+        native_ite, native_teq, native_not, hStuck, hCTy']
 
 private theorem typeof_arg_of_prog_bv_ite_width_one_not_bool (c1 : Term) :
     __eo_typeof (__eo_prog_bv_ite_width_one_not c1) = Term.Bool ->

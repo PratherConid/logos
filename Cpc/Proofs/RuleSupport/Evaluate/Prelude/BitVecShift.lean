@@ -205,7 +205,7 @@ theorem EvaluateProofInternal.native_binary_uts_eq_self_of_msb_false
       simpa [EvaluateProofInternal.smt_bv_msb_set, p, Int.sub_eq_add_neg] using
         EvaluateProofInternal.smt_bv_msb_false_eq_mod_of_pos
           (w := w) (n := n) hwpos hw0 hCanon hSign
-    rw [native_binary_uts]
+    simp only [native_binary_uts]
     change native_zplus
         (native_zmult 2
           (native_mod_total n
@@ -325,7 +325,7 @@ theorem EvaluateProofInternal.native_binary_uts_eq_sub_pow_of_msb_true
       native_int_pow2 (native_zplus w (native_zneg 1)) = p := by
     simp [p, native_zplus, SmtEval.native_zplus, native_zneg,
       SmtEval.native_zneg, Int.sub_eq_add_neg]
-  rw [native_binary_uts]
+  simp only [native_binary_uts]
   change
     native_zplus
         (native_zmult 2
@@ -395,7 +395,7 @@ theorem EvaluateProofInternal.native_neg_succ_div_pow2_eq_neg_div_succ
       Int.emod_lt_of_pos m hdPos
   have hUpper :
       native_div_total (-(m + 1)) d <= -(q + 1) := by
-    rw [native_div_total]
+    simp only [native_div_total]
     rw [(Int.ediv_le_iff_le_mul (k := d)
       (x := -(m + 1)) (y := -(q + 1)) hdPos)]
     have hEq : m + 1 = d * q + (r + 1) := by
@@ -427,7 +427,7 @@ theorem EvaluateProofInternal.native_neg_succ_div_pow2_eq_neg_div_succ
           _ = -(q + 1) * d + d := by rw [Int.one_mul]
   have hLower :
       -(q + 1) <= native_div_total (-(m + 1)) d := by
-    rw [native_div_total]
+    simp only [native_div_total]
     apply Int.le_of_not_gt
     intro hLt
     have hLtMul :=
@@ -569,7 +569,7 @@ theorem EvaluateProofInternal.native_bvashr_negative_payload_eq_signed_div
   change
     native_mod_total (P - (q + 1)) P =
       native_mod_total (-(q + 1)) P
-  rw [native_mod_total, native_mod_total]
+  simp only [native_mod_total]
   rw [Int.emod_eq_emod_iff_emod_sub_eq_zero]
   have hDiff : P - (q + 1) - (-(q + 1)) = P := by
     exact EvaluateProofInternal.int_sub_sub_neg_succ_eq P q

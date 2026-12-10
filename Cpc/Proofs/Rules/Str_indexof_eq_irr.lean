@@ -4,6 +4,7 @@ public import Cpc.Proofs.RuleSupport.CoreSupport
 import all Cpc.Proofs.RuleSupport.CoreSupport
 public import Cpc.Proofs.RuleSupport.NativeSeqSupport
 import all Cpc.Proofs.RuleSupport.NativeSeqSupport
+import Cpc.Proofs.RuleSupport.TypeInversionSupport
 
 open Eo
 open SmtEval
@@ -99,22 +100,6 @@ private theorem eqs10_of_requires_nested_and_eq_true_not_stuck
     RuleProofs.eq_of_eo_eq_true x9 y9 h9.2,
     RuleProofs.eq_of_eo_eq_true x10 y10 h10.2⟩
 
-private theorem eo_typeof_str_indexof_args_of_ne_stuck
-    (A B C : Term)
-    (h : __eo_typeof_str_indexof A B C ≠ Term.Stuck) :
-    ∃ T, A = Term.Apply Term.Seq T ∧ B = Term.Apply Term.Seq T ∧
-      C = Term.Int := by
-  -- Only the `Seq, Seq, Int` arm avoids `Stuck`: split on the arms rather than on each
-  -- argument and its operator.
-  unfold __eo_typeof_str_indexof at h
-  split at h
-  next T U =>
-    have hUT : U = T :=
-      support_eq_of_eo_eq_true T U (support_eo_requires_cond_eq_of_non_stuck h)
-    subst U
-    exact ⟨T, rfl, rfl, rfl⟩
-  next => exact absurd rfl h
-
 private theorem smtx_typeof_of_eo_seq
     (a T : Term)
     (hTrans : RuleProofs.eo_has_smt_translation a)
@@ -146,16 +131,6 @@ private theorem smtx_typeof_of_eo_int
     TranslationProofs.eo_to_smt_typeof_matches_translation a hTrans
   rw [hTy] at hTyRaw
   simpa [TranslationProofs.eo_to_smt_type_int] using hTyRaw
-
-private theorem smtx_eval_str_len_eq_irr_term_eq
-    (M : SmtModel) (x : SmtTerm) :
-    __smtx_model_eval M (SmtTerm.str_len x) =
-      __smtx_model_eval_str_len (__smtx_model_eval M x) := by
-  rw [__smtx_model_eval.eq_def] <;> simp only
-
-private theorem smtx_eval_boolean_term_eq (M : SmtModel) (b : native_Bool) :
-    __smtx_model_eval M (SmtTerm.Boolean b) = SmtValue.Boolean b := by
-  rw [__smtx_model_eval.eq_def]
 
 private theorem native_seq_indexof_eq_of_drop_eq
     (xs ys pat : List SmtValue) (i : native_Int)
@@ -378,8 +353,8 @@ private theorem facts___eo_prog_str_indexof_eq_irr_impl
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
-          hNEval, smtx_eval_str_len_eq_irr_term_eq, hTEval,
-          smtx_eval_boolean_term_eq] at hEval
+          hNEval, smtx_eval_str_len_term_eq, hTEval,
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_leq, __smtx_model_eval_str_len,
           __smtx_model_eval_eq, native_veq, native_zleq] using hEval
   have hNLeR :
@@ -394,8 +369,8 @@ private theorem facts___eo_prog_str_indexof_eq_irr_impl
               (SmtTerm.Boolean true)) =
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq, model_eval_leq_eq,
-          hNEval, smtx_eval_str_len_eq_irr_term_eq, hREval,
-          smtx_eval_boolean_term_eq] at hEval
+          hNEval, smtx_eval_str_len_term_eq, hREval,
+          RuleProofs.model_eval_boolean_eq] at hEval
         simpa [__smtx_model_eval_leq, __smtx_model_eval_str_len,
           __smtx_model_eval_eq, native_veq, native_zleq] using hEval
   have hExtractEq :
@@ -415,9 +390,9 @@ private theorem facts___eo_prog_str_indexof_eq_irr_impl
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq,
           model_eval_str_substr_eq,
-          hTEval, hNEval, smtx_eval_str_len_eq_irr_term_eq, hTEval,
+          hTEval, hNEval, smtx_eval_str_len_term_eq, hTEval,
           model_eval_str_substr_eq,
-          hREval, hNEval, smtx_eval_str_len_eq_irr_term_eq, hREval] at hEval
+          hREval, hNEval, smtx_eval_str_len_term_eq, hREval] at hEval
         have hBool :
             decide
               (SmtValue.Seq
@@ -490,7 +465,7 @@ private theorem facts___eo_prog_str_indexof_eq_irr_impl
         __smtx_model_eval M (__eo_to_smt rhs) := by
     rw [hInnerEvalTrue]
     change SmtValue.Boolean true = __smtx_model_eval M (SmtTerm.Boolean true)
-    rw [smtx_eval_boolean_term_eq]
+    rw [RuleProofs.model_eval_boolean_eq]
   rw [hProgEq]
   exact RuleProofs.eo_interprets_eq_of_rel M inner rhs hBoolEq <| by
     rw [hEvalEq]
@@ -627,7 +602,7 @@ by
                                         change __eo_typeof_str_indexof (__eo_typeof a1)
                                             (__eo_typeof a2) (__eo_typeof a4) ≠
                                           Term.Stuck at hLeftNotStuck
-                                        exact eo_typeof_str_indexof_args_of_ne_stuck
+                                        exact RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                                           (__eo_typeof a1) (__eo_typeof a2)
                                           (__eo_typeof a4) hLeftNotStuck
                                       have hRightTypes :
@@ -637,7 +612,7 @@ by
                                         change __eo_typeof_str_indexof (__eo_typeof a3)
                                             (__eo_typeof a2) (__eo_typeof a4) ≠
                                           Term.Stuck at hRightNotStuck
-                                        exact eo_typeof_str_indexof_args_of_ne_stuck
+                                        exact RuleProofs.eo_typeof_str_indexof_args_seq_of_ne_stuck
                                           (__eo_typeof a3) (__eo_typeof a2)
                                           (__eo_typeof a4) hRightNotStuck
                                       have hArgTypes := And.intro hLeftTypes hRightTypes

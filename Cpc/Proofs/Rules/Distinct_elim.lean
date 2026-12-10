@@ -40,70 +40,6 @@ private theorem smt_eval_not_eq_bool
   rw [hEq]
   cases b <;> simp [__smtx_model_eval_not, SmtEval.native_not]
 
-private theorem typed_list_cons_type_parts
-    (x xs : Term)
-    (hNN :
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) ≠
-        SmtType.None) :
-    __smtx_typeof (__eo_to_smt x) = __eo_to_smt_typed_list_elem_type xs ∧
-      __smtx_typeof (__eo_to_smt x) ≠ SmtType.None ∧
-      __eo_to_smt_typed_list_elem_type xs ≠ SmtType.None ∧
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
-        __smtx_typeof (__eo_to_smt x) := by
-  let headTy := __smtx_typeof (__eo_to_smt x)
-  let tailTy := __eo_to_smt_typed_list_elem_type xs
-  have hEqBool : native_Teq headTy tailTy = true := by
-    cases hEq : native_Teq headTy tailTy <;>
-      simp [__eo_to_smt_typed_list_elem_type, headTy, tailTy, native_ite, hEq]
-        at hNN ⊢
-  have hHeadTail : headTy = tailTy := by
-    simpa [native_Teq] using hEqBool
-  have hHeadNN : headTy ≠ SmtType.None := by
-    intro hHeadNone
-    apply hNN
-    simp [__eo_to_smt_typed_list_elem_type, headTy, native_ite, hHeadNone]
-  have hTailNN : tailTy ≠ SmtType.None := by
-    rw [← hHeadTail]
-    exact hHeadNN
-  have hConsEq :
-      __eo_to_smt_typed_list_elem_type
-        (Term.Apply
-          (Term.Apply (Term.UOp UserOp._at__at_TypedList_cons) x) xs) =
-        headTy := by
-    simp [__eo_to_smt_typed_list_elem_type, headTy, tailTy, native_ite,
-      hEqBool]
-  exact ⟨hHeadTail, hHeadNN, hTailNN, hConsEq⟩
-
-private theorem eo_requires_arg_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    x = y := by
-  intro hReq
-  by_cases hxy : x = y
-  · exact hxy
-  · have hStuck : __eo_requires x y z = Term.Stuck := by
-      simp [__eo_requires, native_teq, native_ite, hxy]
-    exact False.elim (hReq hStuck)
-
-private theorem eo_requires_result_eq_of_ne_stuck
-    {x y z : Term} :
-    __eo_requires x y z ≠ Term.Stuck ->
-    __eo_requires x y z = z := by
-  intro hReq
-  have hxy : x = y := eo_requires_arg_eq_of_ne_stuck hReq
-  subst y
-  have hx : x ≠ Term.Stuck := by
-    intro hx
-    subst x
-    simp [__eo_requires, native_teq, native_ite, native_not, SmtEval.native_not]
-      at hReq
-  cases x <;> simp [__eo_requires, native_teq, native_ite, native_not,
-    SmtEval.native_not] at hx ⊢
-
 private theorem term_ne_stuck_of_eval_boolean
     (M : SmtModel) (t : Term) :
     (∃ b : Bool, __smtx_model_eval M (__eo_to_smt t) = SmtValue.Boolean b) ->
@@ -113,15 +49,6 @@ private theorem term_ne_stuck_of_eval_boolean
   rcases hBool with ⟨b, hBool⟩
   rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl] at hBool
   simp [__smtx_model_eval] at hBool
-
-private theorem term_ne_stuck_of_smt_type_non_none
-    (t : Term) :
-    __smtx_typeof (__eo_to_smt t) ≠ SmtType.None ->
-    t ≠ Term.Stuck := by
-  intro hTy hStuck
-  subst t
-  rw [show __eo_to_smt Term.Stuck = SmtTerm.None by rfl] at hTy
-  simp at hTy
 
 private theorem list_singleton_elim_stuck
     (f : Term) :
@@ -148,7 +75,7 @@ private theorem distinct_pairs_eval_bool
           | UOp op =>
               cases op with
               | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hNN with
+                  rcases typed_list_elem_type_cons_parts x a hNN with
                     ⟨_hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
                   rcases distinct_pairs_eval_bool M s a hTailNN with
                     ⟨bt, hTail⟩
@@ -208,7 +135,7 @@ private theorem distinct_eval_bool
           | UOp op =>
               cases op with
               | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hNN with
+                  rcases typed_list_elem_type_cons_parts x a hNN with
                     ⟨_hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
                   rcases distinct_pairs_eval_bool M (__eo_to_smt x) a hTailNN with
                     ⟨bp, hPairs⟩
@@ -279,7 +206,7 @@ private theorem mk_distinct_elim_rec_eval
           | UOp op =>
               cases op with
               | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts y a hNN with
+                  rcases typed_list_elem_type_cons_parts y a hNN with
                     ⟨_hHeadTail, _hHeadNN, hTailNN, _hConsEq⟩
                   have hIH :=
                     mk_distinct_elim_rec_eval M x b hXNe a hTailNN hBEx
@@ -370,10 +297,10 @@ private theorem mk_distinct_elim_eval
           | UOp op =>
               cases op with
               | _at__at_TypedList_cons =>
-                  rcases typed_list_cons_type_parts x a hNN with
+                  rcases typed_list_elem_type_cons_parts x a hNN with
                     ⟨_hHeadTail, hHeadNN, hTailNN, _hConsEq⟩
                   have hXNe : x ≠ Term.Stuck :=
-                    term_ne_stuck_of_smt_type_non_none x hHeadNN
+                    RuleProofs.term_ne_stuck_of_has_smt_translation x hHeadNN
                   have hTailEval := mk_distinct_elim_eval M a hTailNN
                   rcases distinct_eval_bool M a hTailNN with ⟨bt, hTailBool⟩
                   have hB :
@@ -435,8 +362,9 @@ private theorem singleton_elim_and_eval_eq
   | Boolean b =>
       cases b <;>
         simp [__eo_list_singleton_elim, __eo_list_singleton_elim_2,
-          __eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
-          __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not]
+          __eo_is_list, __eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_eq,
+          eo_is_list_nil_and_other_eq, __eo_is_ok, native_ite, native_teq, native_not,
+          SmtEval.native_not]
           at hList ⊢
   | Apply f a =>
       cases f with
@@ -449,11 +377,7 @@ private theorem singleton_elim_and_eval_eq
                 by_cases hNil :
                     __eo_is_list_nil (Term.UOp UserOp.and) a =
                       Term.Boolean true
-                · have haTrue : a = Term.Boolean true := by
-                    cases a <;>
-                      simp [__eo_is_list_nil] at hNil ⊢
-                    case Boolean b =>
-                      cases b <;> simp at hNil ⊢
+                · have haTrue : a = Term.Boolean true := eo_is_list_nil_and_nil_unique hNil
                   subst a
                   rcases hBool with ⟨bc, hBool⟩
                   change
@@ -464,7 +388,7 @@ private theorem singleton_elim_and_eval_eq
                   have hRight :=
                     smt_eval_and_true_right_eq_of_boolean hBool
                   simp [__eo_list_singleton_elim, hList,
-                    __eo_list_singleton_elim_2, __eo_is_list_nil,
+                    __eo_list_singleton_elim_2, eo_is_list_nil_and_eq,
                     __eo_ite, native_ite, native_teq,
                     __eo_requires, native_not, SmtEval.native_not]
                   change
@@ -473,16 +397,18 @@ private theorem singleton_elim_and_eval_eq
                         (SmtTerm.and (__eo_to_smt x) (SmtTerm.Boolean true))
                   rw [RuleProofs.model_eval_and_eq, RuleProofs.model_eval_boolean_eq]
                   exact hRight
-                · simp only [__eo_list_singleton_elim, hList,
-                    __eo_list_singleton_elim_2]
-                  cases a <;>
-                    simp [__eo_is_list_nil, __eo_ite, __eo_is_list,
-                      __eo_get_nil_rec, __eo_is_ok, __eo_requires,
-                      native_ite, native_teq, native_not, SmtEval.native_not]
-                      at hNil hList ⊢
-                  all_goals
-                    rename_i bv
-                    cases bv <;> simp at hNil ⊢
+                · -- `a` is neither `Stuck` (the list check fails) nor the nil, so the
+                  -- elimination keeps the cell.
+                  have haNe : a ≠ Term.Stuck := by
+                    rintro rfl
+                    simp [__eo_is_list, __eo_get_nil_rec, __eo_is_ok, __eo_requires,
+                      native_ite, native_teq, native_not, SmtEval.native_not] at hList
+                  have haNil : a ≠ Term.Boolean true := by
+                    rintro rfl
+                    exact hNil eo_is_list_nil_and_eq
+                  simp [__eo_list_singleton_elim, hList, __eo_list_singleton_elim_2,
+                    eo_is_list_nil_and_other_eq haNe haNil, __eo_ite, __eo_requires,
+                    native_ite, native_teq, native_not, SmtEval.native_not]
               · simp [__eo_is_list, __eo_get_nil_rec, __eo_requires,
                   __eo_is_ok, native_ite, native_teq,
                   native_not, SmtEval.native_not, hOp] at hList
@@ -492,10 +418,10 @@ private theorem singleton_elim_and_eval_eq
                 native_not, SmtEval.native_not] at hList
       | _ =>
           simp [__eo_is_list, __eo_get_nil_rec, __eo_requires,
-            __eo_is_list_nil, __eo_is_ok, native_ite, native_teq,
+            eo_is_list_nil_and_other_eq, __eo_is_ok, native_ite, native_teq,
             native_not, SmtEval.native_not] at hList
   | _ =>
-      simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, __eo_is_list_nil,
+      simp [__eo_is_list, __eo_get_nil_rec, __eo_requires, eo_is_list_nil_and_other_eq,
         __eo_is_ok, native_ite, native_teq, native_not, SmtEval.native_not]
         at hList
 
@@ -523,7 +449,7 @@ private theorem prog_distinct_elim_eq_arg_of_typeof_bool
                         Term.Stuck := by
                     simpa [__eo_prog_distinct_elim, guard] using hProg
                   simpa [__eo_prog_distinct_elim, guard]
-                    using eo_requires_result_eq_of_ne_stuck hReq
+                    using eo_requires_result_eq _ _ _ hReq
               | _ =>
                   change Term.Stuck ≠ Term.Stuck at hProg
                   exact False.elim (hProg rfl)
@@ -579,7 +505,7 @@ private theorem distinct_elim_shape_of_typeof_bool
                         Term.Stuck := by
                     simpa [__eo_prog_distinct_elim, guard] using hProg
                   have hGuard : guard = b2 :=
-                    eo_requires_arg_eq_of_ne_stuck hReq
+                    eo_requires_args_eq hReq
                   refine ⟨b1, b2, rfl, ?_, ?_⟩
                   · simpa [guard] using hGuard
                   · intro hStuck
@@ -660,7 +586,7 @@ private theorem distinct_elim_sound
                       (__eo_list_singleton_elim_2
                         (__mk_distinct_elim distinctTerm)) ≠ Term.Stuck := by
                   simpa [distinctTerm, __eo_list_singleton_elim] using hGuardNe
-                exact eo_requires_arg_eq_of_ne_stuck hReq
+                exact eo_requires_args_eq hReq
               have hSingletonEval :=
                 singleton_elim_and_eval_eq M (__mk_distinct_elim distinctTerm)
                   hMkBool hMkList

@@ -614,11 +614,6 @@ theorem term_apply_ne_stuck0 (f x : Term) :
   intro h
   cases h
 
-theorem eo_mk_apply_of_ne_stuck0
-    {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
-    __eo_mk_apply f x = Term.Apply f x := by
-  simp only [__eo_mk_apply]
-
 def intRangeList : Nat -> Nat -> Term
   | _start, 0 =>
       Term.Apply (Term.UOp UserOp._at__at_TypedList_nil)
@@ -683,7 +678,7 @@ theorem intZeroList_repeat_rec_eq :
               (Term.Numeral 0) k) =
           intZeroList (Nat.succ k)
       rw [ih]
-      exact eo_mk_apply_of_ne_stuck0 (term_apply_ne_stuck0 _ _)
+      exact eo_mk_apply_apply_eq (term_apply_ne_stuck0 _ _)
         (intZeroList_ne_stuck k)
 
 theorem iota_rec_range_eq :
@@ -710,7 +705,7 @@ theorem iota_rec_range_eq :
             Term.Numeral (native_nat_to_int (start + 1)) := by
         simp [__eo_add, native_zplus, native_nat_to_int]
       rw [hAdd, ih (start + 1)]
-      exact eo_mk_apply_of_ne_stuck0 (term_apply_ne_stuck0 _ _)
+      exact eo_mk_apply_apply_eq (term_apply_ne_stuck0 _ _)
         (intRangeList_ne_stuck (start + 1) len)
 
 def scanRec (w a b : Nat) : Nat -> Nat -> Bool -> Bool -> Bool
@@ -991,7 +986,7 @@ theorem eval_binary (M : SmtModel) (w n : Int) :
 theorem eo_mk_apply_of_ne_stuck
     {f x : Term} (hf : f ≠ Term.Stuck) (hx : x ≠ Term.Stuck) :
     __eo_mk_apply f x = Term.Apply f x :=
-  eo_mk_apply_of_ne_stuck0 hf hx
+  eo_mk_apply_apply_eq hf hx
 
 theorem index_term_eq (w start : Nat) (hstart : start < w) :
     __eo_add

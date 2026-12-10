@@ -113,10 +113,6 @@ private theorem listConcatNilEqOfNeStuck (f a b : Term)
   have h3 := eo_requires_result_ne_stuck_of_ne_stuck _ _ _ h2
   exact support_eq_of_eo_eq_true _ _ (eo_requires_eq_of_ne_stuck _ _ _ h3)
 
-private theorem eoEqSelfTrue (N : Term) (hN : N ≠ Term.Stuck) :
-    __eo_eq N N = Term.Boolean true := by
-  cases N <;> simp [__eo_eq, native_teq] at hN ⊢
-
 /-- Two lists ending in the same nil concatenate. -/
 private theorem listConcatReduce (f a b : Term) :
     __eo_is_list f a = Term.Boolean true ->
@@ -124,7 +120,7 @@ private theorem listConcatReduce (f a b : Term) :
     __eo_get_nil_rec f a = __eo_get_nil_rec f b ->
     __eo_list_concat f a b = __eo_list_concat_rec a b := by
   intro hA hB hNil
-  have hEq := eoEqSelfTrue (__eo_get_nil_rec f b)
+  have hEq := TranslationProofs.eo_eq_self_of_non_stuck (__eo_get_nil_rec f b)
     (eo_get_nil_rec_ne_stuck_of_is_list_true f b hB)
   simp only [eo_list_concat_eq_guarded]
   rw [hA, hB, hNil, hEq]

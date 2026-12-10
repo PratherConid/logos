@@ -314,7 +314,7 @@ private theorem facts_strip_prefix_len
           SmtValue.Boolean true at hEval
         rw [smtx_eval_eq_term_eq,
           StrContainsReplCharSupport.smtx_eval_str_contains_term_eq,
-          hS₂Eval, hTEval, StrEqReplSupport.smtx_eval_boolean_term_eq]
+          hS₂Eval, hTEval, RuleProofs.model_eval_boolean_eq]
           at hEval
         simpa [__smtx_model_eval_str_contains, __smtx_model_eval_eq,
           native_veq] using hEval

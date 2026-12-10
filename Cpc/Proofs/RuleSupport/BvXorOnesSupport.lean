@@ -188,27 +188,6 @@ theorem typeof_bvxor_args_of_result_bitvec
   subst width
   exact ⟨hx, hy⟩
 
-private theorem list_concat_rec_cons_of_right_ne_stuck
-    (f x xs z : Term) :
-    z ≠ Term.Stuck ->
-    __eo_list_concat_rec (Term.Apply (Term.Apply f x) xs) z =
-      __eo_mk_apply (Term.Apply f x) (__eo_list_concat_rec xs z) := by
-  intro hZ
-  cases z <;> first | exact absurd rfl hZ | rfl
-
-private theorem mk_apply_right_stuck_local (f : Term) :
-    __eo_mk_apply f Term.Stuck = Term.Stuck := by
-  cases f <;> rfl
-
-private theorem mk_apply_eq_apply_of_ne_stuck
-    (f x : Term) :
-    f ≠ Term.Stuck ->
-    x ≠ Term.Stuck ->
-    __eo_mk_apply f x = Term.Apply f x := by
-  intro hF hX
-  -- `simp only` discharges the `Stuck` arms from `hF` and `hX`.
-  simp only [__eo_mk_apply]
-
 private theorem list_concat_rec_right_type
     (a z width : Term) :
     __eo_is_list (Term.UOp UserOp.bvxor) a = Term.Boolean true ->
@@ -231,13 +210,13 @@ private theorem list_concat_rec_right_type
         (Term.UOp UserOp.bvxor) x xs hList
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro h
-        rw [list_concat_rec_cons_of_right_ne_stuck
+        rw [eo_list_concat_rec_cons_eq
               (Term.UOp UserOp.bvxor) x xs z hz,
-          h, mk_apply_right_stuck_local] at hTy
+          h, eo_mk_apply_stuck_arg_eq] at hTy
         cases hTy
-      rw [list_concat_rec_cons_of_right_ne_stuck
+      rw [eo_list_concat_rec_cons_eq
             (Term.UOp UserOp.bvxor) x xs z hz,
-        mk_apply_eq_apply_of_ne_stuck _ _ (by simp) hTailNe] at hTy
+        eo_mk_apply_apply_eq (by simp) hTailNe] at hTy
       exact ih hTailList
         (typeof_bvxor_args_of_result_bitvec x
           (__eo_list_concat_rec xs z) width hTy).2
@@ -270,13 +249,13 @@ private theorem list_smt_type_or_nil_of_concat_type
       subst f
       have hTailNe : __eo_list_concat_rec xs z ≠ Term.Stuck := by
         intro hTail
-        rw [list_concat_rec_cons_of_right_ne_stuck
+        rw [eo_list_concat_rec_cons_eq
               (Term.UOp UserOp.bvxor) x xs z hz,
-          hTail, mk_apply_right_stuck_local] at hConcatTy
+          hTail, eo_mk_apply_stuck_arg_eq] at hConcatTy
         cases hConcatTy
-      rw [list_concat_rec_cons_of_right_ne_stuck
+      rw [eo_list_concat_rec_cons_eq
             (Term.UOp UserOp.bvxor) x xs z hz,
-        mk_apply_eq_apply_of_ne_stuck _ _ (by simp) hTailNe] at hConcatTy
+        eo_mk_apply_apply_eq (by simp) hTailNe] at hConcatTy
       have hXTypeof :=
         (typeof_bvxor_args_of_result_bitvec x
           (__eo_list_concat_rec xs z) (Term.Numeral W) hConcatTy).1
