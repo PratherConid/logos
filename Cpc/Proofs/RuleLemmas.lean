@@ -475,12 +475,16 @@ import Cpc.Proofs.Rules.Str_contains_emp
 import Cpc.Proofs.Rules.Str_contains_cnst_split_leq_one
 import Cpc.Proofs.Rules.Str_contains_strip_from_int_pre
 import Cpc.Proofs.Rules.Str_contains_strip_from_int_post
+import Cpc.Proofs.Rules.Str_contains_strip_from_int_post_char
+import Cpc.Proofs.Rules.Str_contains_strip_char_pre
+import Cpc.Proofs.Rules.Str_contains_strip_char_post
 import Cpc.Proofs.Rules.Str_contains_char
 import Cpc.Proofs.Rules.Str_at_elim
 import Cpc.Proofs.Rules.Str_replace_self
 import Cpc.Proofs.Rules.Str_replace_id
 import Cpc.Proofs.Rules.Str_replace_prefix
 import Cpc.Proofs.Rules.Str_replace_prefix_concat
+import Cpc.Proofs.Rules.Str_replace_strip_char_pre
 import Cpc.Proofs.Rules.Str_replace_no_contains
 import Cpc.Proofs.Rules.Str_replace_find_base
 import Cpc.Proofs.Rules.Str_replace_find_first_concat
@@ -2996,6 +3000,21 @@ by
         intro N hN _hAgree
         exact cmd_step_str_contains_strip_from_int_post_properties N hN s args premises
           (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_contains_strip_from_int_post_char =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_contains_strip_from_int_post_char_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_contains_strip_char_pre =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_contains_strip_char_pre_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_contains_strip_char_post =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_contains_strip_char_post_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
   | str_contains_char =>
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
         intro N hN _hAgree
@@ -3025,6 +3044,11 @@ by
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
         intro N hN _hAgree
         exact cmd_step_str_replace_prefix_concat_properties N hN s args premises
+          (by simpa using hCmdTrans) hPremisesBool hResultTy
+  | str_replace_strip_char_pre =>
+      exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
+        intro N hN _hAgree
+        exact cmd_step_str_replace_strip_char_pre_properties N hN s args premises
           (by simpa using hCmdTrans) hPremisesBool hResultTy
   | str_replace_no_contains =>
       exact cmd_step_facts_of_rule_properties M hM s premises hs hsStable <| by
